@@ -457,6 +457,41 @@ func TestLibraryValidateAllowsRetvalDirectionFromParamFlags(t *testing.T) {
 	}
 }
 
+
+func TestLibraryValidateVariableFlagsKnownBits(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		flags uint16
+		wantError string
+	}{
+		{name: "no flags"},
+		{name: "all documented flags", flags: VarFlagKnownMask},
+		{name: "immediate bind", flags: VarFlagImmediateBind},
+		{name: "reserved bit", flags: 0x2000, wantError: "unsupported VARFLAGS bits 0x2000"},
+		{name: "documented and reserved bits", flags: VarFlagReadOnly | 0x8000, wantError: "unsupported VARFLAGS bits 0x8000"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, scope := range []string{"library", "type"} {
+				t.Run(scope, func(t *testing.T) {
+					library := sampleLibrary()
+					variable := Variable{Name: "Value", Type: "Long", Kind: VariablePerInstance, Flags: tc.flags}
+					if scope == "library" {
+						library.Variables = []Variable{variable}
+					} else {
+						library.Types[0].Variables = []Variable{variable}
+					}
+					err := library.Validate()
+					if tc.wantError == "" {
+						if err != nil { t.Fatalf("documented VARFLAGS %#x rejected: %v", tc.flags, err) }
+					} else if err == nil || !strings.Contains(err.Error(), tc.wantError) {
+						t.Fatalf("VARFLAGS %#x error = %v, want %q", tc.flags, err, tc.wantError)
+					}
+				})
+			}
+		})
+	}
+}
+
 func TestLibraryValidateParamFlagsKnownBits(t *testing.T) {
 	tests := []struct {
 		name string
