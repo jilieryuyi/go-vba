@@ -32433,3 +32433,72 @@ func TestHostArgumentTransactionRegistryWALRepeatedConcurrentAppendAndCheckpoint
 		}
 	}
 }
+
+
+func TestHostArgumentTransactionRegistryWALRefreshDetectsSnapshotReplacementWithSameSizeAndModTime(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "snapshot-generation.wal")
+	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer wal.Close()
+
+	record := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "snapshot-generation-original")
+	if sequence, err := wal.Append(record); err != nil || sequence != 1 {
+		t.Fatalf("append sequence=%d err=%v", sequence, err)
+	}
+	if sequence, err := wal.Checkpoint(); err != nil || sequence != 1 {
+		t.Fatalf("checkpoint sequence=%d err=%v", sequence, err)
+	}
+
+	snapshotPath := path + ".snapshot"
+	originalInfo, err := os.Stat(snapshotPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	originalBytes, err := os.ReadFile(snapshotPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	dir := filepath.Dir(snapshotPath)
+	replacementPath := filepath.Join(dir, ".snapshot-generation-replacement.tmp")
+	backupPath := filepath.Join(dir, ".snapshot-generation-backup.tmp")
+	if err := os.WriteFile(replacementPath, originalBytes, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(replacementPath, originalInfo.ModTime(), originalInfo.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(snapshotPath, backupPath); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(replacementPath, snapshotPath); err != nil {
+		_ = os.Rename(backupPath, snapshotPath)
+		t.Fatal(err)
+	}
+	defer os.Remove(backupPath)
+
+	replacementInfo, err := os.Stat(snapshotPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if originalInfo.Size() != replacementInfo.Size() || !originalInfo.ModTime().Equal(replacementInfo.ModTime()) {
+		t.Fatalf("replacement metadata differs: old size/modtime=(%d, %v), new=(%d, %v)",
+			originalInfo.Size(), originalInfo.ModTime(), replacementInfo.Size(), replacementInfo.ModTime())
+	}
+	if os.SameFile(originalInfo, replacementInfo) {
+		t.Fatal("snapshot replacement unexpectedly retained the original file identity")
+	}
+
+	entries, err := wal.Entries()
+	if err != nil {
+		t.Fatalf("Entries after same-size/same-modtime snapshot replacement: %v", err)
+	}
+	if len(entries) != 1 || entries[0].Sequence != 1 || entries[0].Record != record {
+		t.Fatalf("entries after snapshot generation refresh = %+v, want original sequence 1", entries)
+	}
+	if wal.loadedSnapshotInfo == nil || !os.SameFile(wal.loadedSnapshotInfo, replacementInfo) {
+		t.Fatal("public Entries did not refresh the cached Snapshot file identity")
+	}
+}
