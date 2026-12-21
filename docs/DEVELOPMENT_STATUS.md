@@ -25484,3 +25484,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 
 
 - Follow-up test hygiene: moved the unsupported-directory-sync skip before lease acquisition, preventing a skipped Windows/generic test from leaving a live in-process lease and open directory handle.
+
+
+## 2026-12-22 — WAL lease marker replacement regression CI checkpoint
+
+- Current main source HEAD before this documentation checkpoint: `d8858ebb12bb31d1bd815a8bb6518302d5471428`.
+- Push workflow run `50891537363` (run #28333): Linux Go 1.23, Windows native Automation, and macOS Unix validation jobs are all queued; each has `steps=null` and no logs.
+- This is runner-allocation/infrastructure status, not a Go test failure and not a successful validation. Track with [Issue #10](https://github.com/jilieryuyi/go-vba/issues/10).
+- Continue implementation and test hardening independently; do not bypass CI or mark queued jobs as passed. Revisit the three jobs when runner allocation resumes.
