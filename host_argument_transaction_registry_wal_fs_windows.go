@@ -142,6 +142,8 @@ func removeHostArgumentTransactionWALLeaseMarker(path string, directoryInfo, mar
 		result = fmt.Errorf("govba: inspect WAL writer lease marker handle: %w", err)
 	} else if native.FileAttributes&(transactionStoreFileAttributeDir|transactionStoreFileAttributeReparse) != 0 {
 		result = fmt.Errorf("govba: WAL writer lease marker is not a regular non-reparse file")
+	} else if native.NumberOfLinks != 1 {
+		result = fmt.Errorf("govba: WAL writer lease marker must have exactly one hard link; refusing removal")
 	} else if openedInfo, err := marker.Stat(); err != nil {
 		result = fmt.Errorf("govba: inspect opened WAL writer lease marker: %w", err)
 	} else if !openedInfo.Mode().IsRegular() || !os.SameFile(markerInfo, openedInfo) {
