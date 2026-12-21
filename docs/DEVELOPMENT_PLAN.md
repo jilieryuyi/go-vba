@@ -17907,3 +17907,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Native macOS execution, full suite, race, vet, and Linux/Windows regression CI remain pending runner execution.
 - [ ] The quarantine-and-verify sequence is not an inode-conditional unlink primitive; the residual same-directory race remains bounded by the documented trusted-directory threat model.
 - Progress: duplicate coverage removed; the established shared test remains authoritative. The cleanup commit is `738d8622`.
+
+
+## 2026-12-22 — CI runner allocation checkpoint after Darwin regression reconciliation
+
+- [x] Remove redundant Darwin-only test file after confirming the exact same replacement scenario is already covered by `TestDarwinWALWriterLeaseMarkerRemovalRestoresEntryReplacedBeforeQuarantine` in `host_argument_platform_nonlinux_test.go`.
+- [x] Reconcile the plan so it points to the grouped existing regression and records cleanup commit `738d8622`.
+- [x] Inspect issue #10 and the latest push runs #28418–#28421: Linux, Windows, and macOS jobs remain queued with no steps/logs and no runner execution evidence.
+- [ ] Continue runner-allocation investigation under issue #10; do not classify queued jobs as Go failures or passing tests.
+- [ ] Continue independent WAL hardening while Actions infrastructure remains blocked; when jobs execute, inspect logs and fix actual source/test failures without bypassing validation.
+- Progress: duplicate test-file growth corrected; main HEAD at checkpoint `3fbee0dc48cb3f9ca0bf888ae060970bb6a764ac`. Runtime validation remains blocked before runner assignment.
