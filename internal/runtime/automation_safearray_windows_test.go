@@ -68,7 +68,7 @@ func TestNativeAutomationSafeArrayCloseCanRetryDestroyFailure(t *testing.T) {
 	defer func() { safeArrayDestroyCall = original }()
 	calls := 0
 	var received uintptr
-	safeArrayDestroyCall = func(pointer uintptr) uintptr {
+	safeArrayDestroyCall = func(pointer unsafe.Pointer) uintptr {
 		calls++
 		received = pointer
 		if calls == 1 {
@@ -80,7 +80,7 @@ func TestNativeAutomationSafeArrayCloseCanRetryDestroyFailure(t *testing.T) {
 	if err := array.Close(); err == nil {
 		t.Fatal("first Close succeeded despite SafeArrayDestroy failure")
 	}
-	if array.pointer != 0x1234 || array.closed {
+	if array.pointer != nilx1234 || array.closed {
 		t.Fatalf("failed destroy lost ownership: pointer=%#x closed=%v", array.pointer, array.closed)
 	}
 	if err := array.Close(); err != nil {
@@ -89,7 +89,7 @@ func TestNativeAutomationSafeArrayCloseCanRetryDestroyFailure(t *testing.T) {
 	if received != 0x1234 || calls != 2 {
 		t.Fatalf("destroy pointer=%#x calls=%d, want %#x and 2", received, calls, 0x1234)
 	}
-	if array.pointer != 0 || !array.closed {
+	if array.pointer != nil || !array.closed {
 		t.Fatalf("successful retry did not clear ownership: pointer=%#x closed=%v", array.pointer, array.closed)
 	}
 	if err := array.Close(); err != nil || calls != 2 {
@@ -271,17 +271,17 @@ safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointe
 	}
 	var clearCalls, destroyCalls int
 	var clearedPointer uintptr
-	variantClearCall = func(pointer uintptr) uintptr {
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
 		clearCalls++
-		clearedPointer = pointer
+		clearedPointer = uintptr(pointer)
 		if clearCalls == 1 {
 			return uintptr(uint32(0x80004005))
 		}
 		return 0
 	}
-	safeArrayDestroyCall = func(pointer uintptr) uintptr {
+	safeArrayDestroyCall = func(pointer unsafe.Pointer) uintptr {
 		destroyCalls++
-		if pointer != 0x44 {
+		if pointer != nilx44 {
 			t.Fatalf("SafeArrayDestroy pointer=%#x, want 0x44", pointer)
 		}
 		return 0
@@ -306,7 +306,7 @@ safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointe
 	if clearedPointer == 0 {
 		t.Fatal("VariantClear received a nil temporary VARIANT address")
 	}
-	if len(array.pendingScopes) != 0 || array.pointer != 0 || !array.closed {
+	if len(array.pendingScopes) != 0 || array.pointer != nil || !array.closed {
 		t.Fatalf("cleanup state pending=%d pointer=%#x closed=%v", len(array.pendingScopes), array.pointer, array.closed)
 	}
 }
@@ -318,14 +318,14 @@ func TestBuildNativeAutomationSafeArrayRetriesFailedTemporaryVariantClearFromSco
 		variantClearCall, safeArrayDestroyCall = originalClear, originalDestroy
 	}()
 	clearCalls, destroyCalls := 0, 0
-	variantClearCall = func(pointer uintptr) uintptr {
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
 		clearCalls++
 		if clearCalls == 1 {
 			return uintptr(uint32(0x80004005))
 		}
 		return originalClear(pointer)
 	}
-	safeArrayDestroyCall = func(pointer uintptr) uintptr {
+	safeArrayDestroyCall = func(pointer unsafe.Pointer) uintptr {
 		destroyCalls++
 		return originalDestroy(pointer)
 	}
@@ -379,7 +379,7 @@ safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointe
 		return 0
 	}
 	clearCalls := 0
-	variantClearCall = func(uintptr) uintptr {
+	variantClearCall = func(unsafe.Pointer) uintptr {
 		clearCalls++
 		return 0
 	}
@@ -412,7 +412,7 @@ safeArrayPutElementCall = func(array uintptr, indices unsafe.Pointer, value unsa
 		}
 		return originalPut(array, indices, value)
 	}
-	variantClearCall = func(pointer uintptr) uintptr {
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
 		clearCalls++
 		if clearCalls == 2 {
 			events = append(events, "temporary-clear-failed")
@@ -423,7 +423,7 @@ safeArrayPutElementCall = func(array uintptr, indices unsafe.Pointer, value unsa
 		}
 		return originalClear(pointer)
 	}
-	safeArrayDestroyCall = func(pointer uintptr) uintptr {
+	safeArrayDestroyCall = func(pointer unsafe.Pointer) uintptr {
 		destroyCalls++
 		if clearCalls < 3 {
 			t.Fatalf("SafeArrayDestroy ran after only %d temporary VariantClear calls", clearCalls)
@@ -479,14 +479,14 @@ func TestBuildNativeAutomationSafeArrayKeepsUnallocatedArrayAsNullPointer(t *tes
 	if array == nil {
 		t.Fatal("builder returned a nil owner; want an explicit unallocated-array wrapper")
 	}
-	if pointer := array.Pointer(); pointer != 0 {
+	if pointer := array.Pointer(); pointer != nil {
 		t.Fatalf("unallocated array pointer=%#x, want NULL", pointer)
 	}
 	pointer, err := array.TransferToVariant()
 	if err != nil {
 		t.Fatalf("TransferToVariant: %v", err)
 	}
-	if pointer != 0 {
+	if pointer != nil {
 		t.Fatalf("transferred pointer=%#x, want NULL for unallocated array", pointer)
 	}
 	if !array.closed {
@@ -548,7 +548,7 @@ safeArrayPutElementCall = func(gotArray uintptr, _ unsafe.Pointer, value unsafe.
 		pointer := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
 		switch AutomationVARTYPE(layout.vt) {
 		case AutomationVTDispatch, AutomationVTUnknown:
-			if pointer == 0 { t.Fatal("object array element has NULL interface pointer") }
+			if pointer == nil { t.Fatal("object array element has NULL interface pointer") }
 			copied = append(copied, pointer)
 			// Model SafeArrayPutElement's independent copy of the interface
 			// pointer. The temporary VARIANT is cleared immediately afterward.
@@ -559,7 +559,7 @@ safeArrayPutElementCall = func(gotArray uintptr, _ unsafe.Pointer, value unsafe.
 			return uintptr(uint32(0x80004005))
 		}
 	}
-	variantClearCall = func(value uintptr) uintptr {
+	variantClearCall = func(value unsafe.Pointer) uintptr {
 		layout := (*nativeVARIANTARGLayout)(value)
 		if layout.vt == uint16(AutomationVTDispatch) || layout.vt == uint16(AutomationVTUnknown) {
 			pointer := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
@@ -662,7 +662,7 @@ func TestNativeAutomationSafeArrayConcurrentCloseDestroysOnce(t *testing.T) {
 	if got != 1 {
 		t.Fatalf("SafeArrayDestroy calls=%d, want exactly 1", got)
 	}
-	if array.pointer != 0 || !array.closed {
+	if array.pointer != nil || !array.closed {
 		t.Fatalf("final state pointer=%#x closed=%v", array.pointer, array.closed)
 	}
 }
@@ -696,7 +696,7 @@ safeArrayGetElementCall = func(got uintptr, _ unsafe.Pointer, output unsafe.Poin
 		*(*int32)(unsafe.Pointer(&layout.alignment)) = 19
 		return 0
 	}
-	variantClearCall = func(uintptr) uintptr { return 0 }
+	variantClearCall = func(unsafe.Pointer) uintptr { return 0 }
 	var mu sync.Mutex
 	destroyCalls := 0
 	safeArrayDestroyCall = func(got uintptr) uintptr {
@@ -767,7 +767,7 @@ safeArrayGetElementCall = func(got uintptr, _ unsafe.Pointer, output unsafe.Poin
 		*(*int32)(unsafe.Pointer(&layout.alignment)) = 23
 		return 0
 	}
-	variantClearCall = func(uintptr) uintptr { return 0 }
+	variantClearCall = func(unsafe.Pointer) uintptr { return 0 }
 
 	array := &NativeAutomationSafeArray{pointer: pointer}
 	var scope AutomationResourceScope
@@ -872,12 +872,12 @@ safeArrayPutElementCall = func(array uintptr, _ unsafe.Pointer, element unsafe.P
 	}
 
 	var destroyed []uintptr
-	safeArrayDestroyCall = func(pointer uintptr) uintptr {
+	safeArrayDestroyCall = func(pointer unsafe.Pointer) uintptr {
 		destroyed = append(destroyed, pointer)
 		return 0
 	}
-	variantClearCall = func(pointer uintptr) uintptr {
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
+		layout := (*nativeVARIANTARGLayout)(pointer)
 		if AutomationVARTYPE(layout.vt)&AutomationVTArray != 0 {
 			nested := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
 			if nested != 0 {
@@ -938,9 +938,9 @@ safeArrayPutElementCall = func(array uintptr, _ unsafe.Pointer, _ unsafe.Pointer
 		return 0
 	}
 	var events []string
-	variantClearCall = func(pointer uintptr) uintptr {
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
 		clearCalls++
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
+		layout := (*nativeVARIANTARGLayout)(pointer)
 		nested := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
 		if clearCalls == 1 {
 			events = append(events, "nested-variant-clear-failed")
@@ -952,9 +952,9 @@ safeArrayPutElementCall = func(array uintptr, _ unsafe.Pointer, _ unsafe.Pointer
 		}
 		return safeArrayDestroyCall(nested)
 	}
-	safeArrayDestroyCall = func(pointer uintptr) uintptr {
-		if pointer == 0x4000 { events = append(events, "nested-destroyed") }
-		if pointer == 0x3000 { events = append(events, "outer-destroyed") }
+	safeArrayDestroyCall = func(pointer unsafe.Pointer) uintptr {
+		if pointer == nilx4000 { events = append(events, "nested-destroyed") }
+		if pointer == nilx3000 { events = append(events, "outer-destroyed") }
 		return 0
 	}
 
@@ -997,8 +997,8 @@ func TestNativeAutomationSafeArrayDoesNotDestroyBeforeTemporaryCleanupRetry(t *t
 	}); err != nil {
 		t.Fatal(err)
 	}
-	safeArrayDestroyCall = func(pointer uintptr) uintptr {
-		if pointer != 0x7788 {
+	safeArrayDestroyCall = func(pointer unsafe.Pointer) uintptr {
+		if pointer != nilx7788 {
 			t.Errorf("SafeArrayDestroy pointer=%#x, want 0x7788", pointer)
 		}
 		destroyCalls++
@@ -1055,7 +1055,7 @@ safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointe
 		panic(cause)
 	}
 	clearCalls, destroyCalls := 0, 0
-	variantClearCall = func(uintptr) uintptr { clearCalls++; return 0 }
+	variantClearCall = func(unsafe.Pointer) uintptr { clearCalls++; return 0 }
 	safeArrayDestroyCall = func(got uintptr) uintptr {
 		if got != pointer {
 			t.Errorf("SafeArrayDestroy pointer=%#x, want %#x", got, pointer)
@@ -1112,7 +1112,7 @@ func TestNativeAutomationSafeArrayCloseRetainsOwnershipAfterDestroyPanic(t *test
 	if err := array.Close(); err != nil {
 		t.Fatalf("retry Close: %v", err)
 	}
-	if calls != 2 || array.pointer != 0 || !array.closed {
+	if calls != 2 || array.pointer != nil || !array.closed {
 		t.Fatalf("after retry: calls=%d pointer=%#x closed=%v", calls, array.pointer, array.closed)
 	}
 	if err := array.Close(); err != nil || calls != 2 {
@@ -1130,11 +1130,11 @@ safeArrayPutElementCall = func(uintptr, unsafe.Pointer, unsafe.Pointer) uintptr 
 		putCalls++
 		panic(errors.New("injected SafeArrayPutElement panic"))
 	}
-	variantClearCall = func(uintptr) uintptr {
+	variantClearCall = func(unsafe.Pointer) uintptr {
 		clearCalls++
 		return 0
 	}
-	safeArrayDestroyCall = func(pointer uintptr) uintptr {
+	safeArrayDestroyCall = func(pointer unsafe.Pointer) uintptr {
 		destroyCalls++
 		return originalDestroy(pointer)
 	}
@@ -1238,8 +1238,8 @@ func TestNativeAutomationSafeArrayLenAllowsReentrantCloseDuringBoundsRead(t *tes
 	}()
 	array := &NativeAutomationSafeArray{pointer: 0x5566}
 	destroyCalls := 0
-	safeArrayDestroyCall = func(pointer uintptr) uintptr {
-		if pointer != 0x5566 {
+	safeArrayDestroyCall = func(pointer unsafe.Pointer) uintptr {
+		if pointer != nilx5566 {
 			t.Fatalf("destroy pointer=%#x, want 0x5566", pointer)
 		}
 		destroyCalls++
@@ -1262,7 +1262,7 @@ func TestNativeAutomationSafeArrayLenAllowsReentrantCloseDuringBoundsRead(t *tes
 	if got := array.Len(); got != 2 {
 		t.Fatalf("Len=%d, want 2", got)
 	}
-	if destroyCalls != 1 || array.pointer != 0 || !array.closed {
+	if destroyCalls != 1 || array.pointer != nil || !array.closed {
 		t.Fatalf("after reentrant Close: destroyCalls=%d pointer=%#x closed=%v", destroyCalls, array.pointer, array.closed)
 	}
 }
@@ -1352,7 +1352,7 @@ safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointe
 		}
 		panic("injected GetElement panic after partial output")
 	}
-	variantClearCall = func(uintptr) uintptr {
+	variantClearCall = func(unsafe.Pointer) uintptr {
 		clearCalls++
 		if destroyCalls != 0 {
 			t.Fatalf("temporary VARIANT cleared after parent destroy")
@@ -1362,8 +1362,8 @@ safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointe
 		}
 		return 0
 	}
-	safeArrayDestroyCall = func(pointer uintptr) uintptr {
-		if pointer != 0x6677 {
+	safeArrayDestroyCall = func(pointer unsafe.Pointer) uintptr {
+		if pointer != nilx6677 {
 			t.Fatalf("destroy pointer=%#x, want 0x6677", pointer)
 		}
 		destroyCalls++
@@ -1378,7 +1378,7 @@ safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointe
 	if clearCalls != 2 || destroyCalls != 1 {
 		t.Fatalf("cleanup ordering counts: VariantClear=%d SafeArrayDestroy=%d, want 2 and 1", clearCalls, destroyCalls)
 	}
-	if array.pointer != 0 || !array.closed || array.activeReads != 0 {
+	if array.pointer != nil || !array.closed || array.activeReads != 0 {
 		t.Fatalf("final array state: pointer=%#x closed=%v activeReads=%d", array.pointer, array.closed, array.activeReads)
 	}
 	if len(array.pendingScopes) != 0 {
@@ -1414,16 +1414,16 @@ safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointe
 		}
 		return 0
 	}
-	variantClearCall = func(pointer uintptr) uintptr {
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
 		clearCalls++
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
+		layout := (*nativeVARIANTARGLayout)(pointer)
 		if layout.vt != uint16(AutomationVTI4) {
 			t.Fatalf("temporary VARTYPE=%#x, want VT_I4", layout.vt)
 		}
 		*layout = nativeVARIANTARGLayout{}
 		return 0
 	}
-	safeArrayDestroyCall = func(uintptr) uintptr {
+	safeArrayDestroyCall = func(unsafe.Pointer) uintptr {
 		destroyCalls++
 		if destroyCalls == 1 {
 			return uintptr(uint32(0x80004005))
@@ -1441,13 +1441,13 @@ safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointe
 	if clearCalls != 1 || destroyCalls != 1 {
 		t.Fatalf("initial cleanup counts: VariantClear=%d SafeArrayDestroy=%d, want 1 and 1", clearCalls, destroyCalls)
 	}
-	if array.pointer != 0x778899 || array.closed || array.activeReads != 0 {
+	if array.pointer != nilx778899 || array.closed || array.activeReads != 0 {
 		t.Fatalf("state after failed destroy: pointer=%#x closed=%v activeReads=%d", array.pointer, array.closed, array.activeReads)
 	}
 	if err := array.Close(); err != nil {
 		t.Fatalf("retry Close: %v", err)
 	}
-	if clearCalls != 1 || destroyCalls != 2 || array.pointer != 0 || !array.closed {
+	if clearCalls != 1 || destroyCalls != 2 || array.pointer != nil || !array.closed {
 		t.Fatalf("final cleanup counts/state: clear=%d destroy=%d pointer=%#x closed=%v", clearCalls, destroyCalls, array.pointer, array.closed)
 	}
 }
