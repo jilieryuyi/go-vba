@@ -287,13 +287,14 @@ func TestBuildNativeAutomationSafeArrayPutElementUsesCOMDimensionOrder(t *testin
 	variantClearCall = func(unsafe.Pointer) uintptr { return 0 }
 	safeArrayDestroyCall = func(uintptr) uintptr { return 0 }
 
+	items := make([]AutomationValue, 12)
+	for i := range items {
+		items[i] = AutomationValue{VARTYPE: AutomationVTI4, Value: int32(i)}
+	}
 	value := AutomationValue{
 		VARTYPE: AutomationVTArray | AutomationVTVariant,
 		Bounds: []ArrayBound{{Lower: 4, Upper: 5}, {Lower: -2, Upper: 0}, {Lower: 7, Upper: 8}},
-		Value: make([]AutomationValue, 12),
-	}
-	for i := range value.Value {
-		value.Value[i] = AutomationValue{VARTYPE: AutomationVTI4, Value: int32(i)}
+		Value: items,
 	}
 	var scope AutomationResourceScope
 	array, err := BuildNativeAutomationSafeArray(value, &scope)
