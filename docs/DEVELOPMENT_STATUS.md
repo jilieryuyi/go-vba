@@ -24519,3 +24519,5 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - If validation fails, the pointer remains owned and a subsequent Close can be retried; after dispatch, the pointer is cleared before releasing to preserve idempotency.
 - COM Release's return value is a reference count, not an HRESULT; syscall last-error is therefore not misinterpreted as a COM failure.
 - Added regression coverage proving both wrappers retain their pointer after nil-vtable validation failure.
+
+- CI checkpoint update: source commit `ccbb99ae` triggered run #27063 (`50731230309`), which completed as `cancelled`; no jobs were exposed. This is an infrastructure/runner state, not a successful test result. The subsequent test/docs commits have no associated push run in the queried result. Runtime validation remains pending.
