@@ -500,3 +500,48 @@ func TestResolveInterfaceInheritanceWithProviderRequiresProviderOnlyForExternalR
 		t.Fatalf("external resolution error = %v, want missing-provider error", err)
 	}
 }
+
+
+func TestResolveCoClassInterfacesWithProviderAllowsProviderFreeLocalReferences(t *testing.T) {
+	local := &Library{
+		Identity: Identity{GUID: "{LOCAL-COCLASS}", Version: "1.0", LCID: "0"},
+		Name: "LocalCoClass",
+		Types: []Type{
+			{Name: "ILocal", Kind: KindInterface},
+			{
+				Name: "LocalObject", Kind: KindCoClass,
+				ImplementedInterfaces: []ImplementedInterface{{
+					Reference: TypeReference{Name: "ILocal"},
+					Default: true,
+				}},
+			},
+		},
+	}
+	resolved, err := local.ResolveCoClassInterfacesWithProvider(context.Background(), nil, "LocalObject")
+	if err != nil {
+		t.Fatalf("resolve local CoClass without provider: %v", err)
+	}
+	if resolved.Default == nil || resolved.Default.Name != "ILocal" {
+		t.Fatalf("default interface = %#v, want ILocal", resolved.Default)
+	}
+	if len(resolved.Implemented) != 1 || resolved.Implemented[0].Name != "ILocal" {
+		t.Fatalf("implemented interfaces = %#v, want ILocal", resolved.Implemented)
+	}
+
+	externalIdentity := Identity{GUID: "{EXTERNAL-COCLASS}", Version: "1.0", LCID: "0"}
+	external := &Library{
+		Identity: Identity{GUID: "{EXTERNAL-COCLASS-ROOT}", Version: "1.0", LCID: "0"},
+		Name: "ExternalCoClass",
+		References: []Identity{externalIdentity},
+		Types: []Type{{
+			Name: "ExternalObject", Kind: KindCoClass,
+			ImplementedInterfaces: []ImplementedInterface{{
+				Reference: TypeReference{Name: "IExternal", Library: &externalIdentity},
+			}},
+		}},
+	}
+	_, err = external.ResolveCoClassInterfacesWithProvider(context.Background(), nil, "ExternalObject")
+	if err == nil || !strings.Contains(err.Error(), "requires a provider") {
+		t.Fatalf("external CoClass resolution error = %v, want missing-provider error", err)
+	}
+}
