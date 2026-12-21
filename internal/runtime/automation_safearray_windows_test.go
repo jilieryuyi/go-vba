@@ -1621,6 +1621,69 @@ safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointe
 }
 
 
+func TestNativeAutomationSafeArrayDoesNotDestroyBeforePanickedVariantCleanupRetry(t *testing.T) {
+	oldClear, oldDestroy := variantClearCall, safeArrayDestroyCall
+	defer func() {
+		variantClearCall, safeArrayDestroyCall = oldClear, oldDestroy
+	}()
+
+	const arrayPointer = uintptr(0xDADA)
+	var clearCalls, destroyCalls int
+	panicCause := errors.New("injected temporary VariantClear panic")
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
+		clearCalls++
+		layout := (*nativeVARIANTARGLayout)(pointer)
+		if layout.vt != uint16(AutomationVTI4) {
+			t.Fatalf("temporary VARTYPE=%#x, want VT_I4", layout.vt)
+		}
+		if clearCalls == 1 {
+			panic(panicCause)
+		}
+		*layout = nativeVARIANTARGLayout{}
+		return 0
+	}
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
+		if pointer != arrayPointer {
+			t.Fatalf("SafeArrayDestroy pointer=%#x, want %#x", pointer, arrayPointer)
+		}
+		destroyCalls++
+		return 0
+	}
+
+	var temporary nativeVARIANTARGLayout
+	temporary.vt = uint16(AutomationVTI4)
+	cleanupScope := &AutomationResourceScope{}
+	if _, err := cleanupScope.Own(func() error {
+		return clearTemporaryNativeVariant(&temporary, "nested test element")
+	}); err != nil {
+		t.Fatalf("register temporary cleanup: %v", err)
+	}
+	array := &NativeAutomationSafeArray{pointer: arrayPointer}
+	array.retainVariantCleanup(cleanupScope)
+
+	firstErr := array.Close()
+	var panicErr *NativeAutomationCallbackPanicError
+	if !errors.As(firstErr, &panicErr) || !errors.Is(firstErr, panicCause) {
+		t.Fatalf("first Close error=%v, want retained VariantClear panic", firstErr)
+	}
+	if clearCalls != 1 || destroyCalls != 0 {
+		t.Fatalf("after failed cleanup: VariantClear=%d SafeArrayDestroy=%d, want 1 and 0", clearCalls, destroyCalls)
+	}
+	if array.pointer != arrayPointer || array.closed || array.closing {
+		t.Fatalf("ownership after cleanup panic: pointer=%#x closed=%v closing=%v", array.pointer, array.closed, array.closing)
+	}
+
+	if err := array.Close(); err != nil {
+		t.Fatalf("Close retry: %v", err)
+	}
+	if clearCalls != 2 || destroyCalls != 1 {
+		t.Fatalf("after retry: VariantClear=%d SafeArrayDestroy=%d, want 2 and 1", clearCalls, destroyCalls)
+	}
+	if array.pointer != 0 || !array.closed {
+		t.Fatalf("final array state: pointer=%#x closed=%v", array.pointer, array.closed)
+	}
+}
+
 func TestNativeAutomationSafeArrayCloseRetainsOwnershipAfterDestroyPanic(t *testing.T) {
 	original := safeArrayDestroyCall
 	defer func() { safeArrayDestroyCall = original }()

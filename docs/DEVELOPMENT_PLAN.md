@@ -1,3 +1,12 @@
+## 2026-12-21 — Preserve SAFEARRAY parent while temporary VARIANT cleanup panics
+
+- [x] Add regression coverage for a temporary VARIANT cleanup callback that panics during SAFEARRAY.Close.
+- [x] Verify the parent SAFEARRAY descriptor is not destroyed while nested/temporary VARIANT ownership remains unresolved.
+- [x] Verify retry clears the retained VARIANT once and destroys the parent exactly once.
+- [x] Keep the case with the existing SAFEARRAY native tests; no new test file.
+- [ ] Validate Windows native tests and CI when Actions executes.
+- Progress: panic path now has the same explicit parent-before-child cleanup ordering coverage as HRESULT failures.
+
 ## 2026-12-21 — Verify LoadRegTypeLib COM reference ownership
 
 - [x] Add an injectable LoadRegTypeLib call boundary without changing the production syscall ABI.
