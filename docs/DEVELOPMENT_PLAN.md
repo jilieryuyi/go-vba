@@ -16871,3 +16871,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused Linux WAL cleanup/checkpoint tests, full Go tests, race, Vet, and cross-platform CI; inspect actual job logs before marking validation complete.
 - [ ] Continue auditing recovery behavior for interrupted non-regular quarantine entries and concurrent path identity replacement.
 - Progress: regression update committed as 80e84116b5e0801c3962edab09354a591a94f8ce.
+
+## 2026-12-22 — Preserve interrupted non-regular WAL quarantine directories
+
+- [x] Add coverage beside existing Linux Snapshot-temp quarantine recovery cases for an interrupted quarantine entry that is a directory rather than a regular file.
+- [x] Verify cleanup rejects and restores the directory, preserves its nested sentinel data, and performs one pinned-directory sync for the rejected recovery transition.
+- [x] Keep the test in host_argument_platform_linux_test.go with the existing WAL cleanup cases; no additional test file introduced.
+- [ ] Run focused Linux WAL cleanup/checkpoint tests, full Go tests, race, Vet, and cross-platform CI; inspect actual execution logs before marking validation complete.
+- [ ] Continue reviewing directory-tree safety, nested mount behavior, and all cleanup failure diagnostics.
+- Progress: hard-link durability regression committed as 80e84116b5e0801c3962edab09354a591a94f8ce; interrupted-directory regression committed as 79cccd14a03e0993b2aa028dc5bee32f316dccb9.
