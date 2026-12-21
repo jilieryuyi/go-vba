@@ -13185,3 +13185,16 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - 状态：实现和回归测试已提交，待 CI 验证。
 - 实现提交：`80d9875b0efefc5926fd9780d6132beb6208ced1`。
 - 测试提交：`f0dbae5f87fd441576ed58aa765e9c2069db301d`。
+
+
+## 2026-12-21 — Windows Automation ownership audit continuation (main HEAD checkpoint)
+
+- [x] Reconcile the latest committed BYREF Sync/scope.Close ordering fix: release the per-instance operation gate before dropping the resource-scope use lease, so a waiting scope.Close cleanup callback does not observe a stale in-progress gate.
+- [x] Keep the regression in the existing `automation_byref_windows_test.go`; no new test file.
+- [x] Confirm the shared `variantClearCall` migration to `unsafe.Pointer` is already present in current main production and test call sites; the immediate OleAut32 call boundary alone converts to uintptr.
+- [x] Recheck current main HEAD and Actions: `d28e6d9957f4ccc6709204a323cd3ac077183095`, run #26797 (ID `50711538821`); Linux Go 1.23 and Windows native Automation jobs are both queued with zero steps. Previous run #26796 is also queued. No validation pass is claimed.
+- [ ] A2 — Finish SAFEARRAY test-only pointer-site classification and reconcile the historical 65 diagnostics against a fresh Windows Vet execution; do not infer a current count from the old run.
+- [ ] A3 — Reconcile the shared VariantClear migration and remaining BYREF/VARIANT diagnostics with fresh Windows Vet output; retain native ABI and ownership semantics.
+- [ ] A4 — Continue the Connection Point/Event Sink audit. First classify the six Connection Point production sites: distinguish COM-owned interface/vtable pointers from Go-owned output slots, keep foreign ABI values opaque, and retain typed owners for any Go-side storage dereference. Reuse `automation_connection_point_windows_test.go` and existing interface-reference tests.
+- [ ] A5 — Run Windows amd64 native tests/Vet and Linux full tests/race/vet, then Windows amd64/arm64 cross-compilation; record job-level evidence and repair actionable failures.
+- Progress: overall audit remains 1/5 work packages (20%); A1 inventory is complete. A2/A3/A4 remediation has meaningful committed increments but is not accepted until ownership classification and executable validation are complete. A5 remains pending.
