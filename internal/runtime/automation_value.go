@@ -660,7 +660,7 @@ func AutomationValueToVariant(value AutomationValue) (converted Variant, resultE
 		}
 	}()
 
-	converted, resultErr = automationValueToVariant(value, cleanup, &resources)
+	converted, resultErr = automationValueToVariant(value, cleanup, &resources, 0)
 	if resultErr != nil {
 		resultErr = errors.Join(resultErr, cleanup.Close())
 		completed = true
@@ -675,7 +675,10 @@ func AutomationValueToVariant(value AutomationValue) (converted Variant, resultE
 	return converted, nil
 }
 
-func automationValueToVariant(value AutomationValue, cleanup *AutomationResourceScope, resources *[]*AutomationResource) (Variant, error) {
+func automationValueToVariant(value AutomationValue, cleanup *AutomationResourceScope, resources *[]*AutomationResource, depth int) (Variant, error) {
+	if depth > maxAutomationVariantDepth {
+		return Variant{}, fmt.Errorf("Automation VARIANT nesting exceeds %d levels", maxAutomationVariantDepth)
+	}
 	if value.VARTYPE&AutomationVTByRef != 0 {
 		if value.Reference == nil || value.Value != nil || len(value.Bounds) != 0 {
 			return Variant{}, fmt.Errorf("invalid VT_BYREF descriptor")
@@ -698,10 +701,10 @@ func automationValueToVariant(value AutomationValue, cleanup *AutomationResource
 		if baseType != AutomationVTVariant && current.VARTYPE != baseType {
 			return Variant{}, fmt.Errorf("VT_BYREF reference contains VARTYPE %#x, descriptor requires %#x", current.VARTYPE, baseType)
 		}
-		if err := current.validateDepth(1); err != nil {
+		if err := current.validateDepth(depth + 1); err != nil {
 			return Variant{}, err
 		}
-		return automationValueToVariant(current, cleanup, resources)
+		return automationValueToVariant(current, cleanup, resources, depth + 1)
 	}
 	if err := value.Validate(); err != nil {
 		return Variant{}, err
@@ -711,7 +714,7 @@ func automationValueToVariant(value AutomationValue, cleanup *AutomationResource
 		converted := make([]Variant, len(items))
 		for i := range items {
 			var err error
-			converted[i], err = automationValueToVariant(items[i], cleanup, resources)
+			converted[i], err = automationValueToVariant(items[i], cleanup, resources, depth + 1)
 			if err != nil {
 				return Variant{}, fmt.Errorf("Automation array element %d: %w", i, err)
 			}
