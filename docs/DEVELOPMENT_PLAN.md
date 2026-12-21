@@ -13844,3 +13844,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: audit 1/1 (100%); regression coverage 1/1 (100%); CI validation 0/1 (0%); overall 80%.
 - Commit: `5f3feaf1`.
 - Next: inspect how callback-produced ByRef writes are handled for TypeLib [in] versus [out]/[in,out] contracts, and add tests only if the runtime contract currently permits an invalid write.
+
+## 2026-12-21 — Native TypeLib ByRef direction projection matrix
+
+- [x] Expanded the existing native function-member projection fixture to cover VT_PTR with PARAMFLAG_FIN and a non-pointer VARTYPE with PARAMFLAG_FOUT.
+- [x] Asserted the former remains DirectionIn while preserving ByReference=true, and the latter maps to DirectionOut with ByReference=true.
+- [x] Retained the existing retval/out and optional/default assertions in the same test; no new test file.
+- [x] Audited native Invoke DISPPARAMS construction: DirectionIn references are snapshotted but excluded from write-back eligibility; DirectionOut avoids reading caller storage; shared aliases become writable only when an output-bearing formal exists.
+- [ ] CI validation remains pending; no pass/fail result is available yet.
+- Progress: mapping regression coverage 1/1 (100%); direction/writeback audit 1/1 (100%); CI validation 0/1 (0%); overall 80%.
+- Commit: `10eea0de`.
+- Next: inspect metadata consumers outside native dispatch for direction loss and verify the Windows CI job actually executes this test.
