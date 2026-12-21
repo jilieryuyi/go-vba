@@ -1,3 +1,11 @@
+## 2026-12-21 — TypeLib PARAMFLAGS output-direction fixture correction
+
+- [x] Re-read Actions run #27177 Linux test output: the remaining typelib failures were in `TestLibraryValidateRequiresByRefWhenParamFlagsDeclareOutput`; the assertions reached normalized-metadata validation first because the reused sample parameter retained Optional/default metadata inconsistent with raw PARAMFLAGS 0x2/0x3.
+- [x] Normalize the fixture's convenience fields (Optional, HasDefault, IsRetval, IsLCID, IsParamArray) before applying raw output flags, so the regression tests the intended output-direction/ByRef invariant rather than a stale fixture conflict.
+- [x] Keep the correction in the existing `internal/typelib/model_test.go`; no new test file.
+- [ ] Validate the corrected focused test and full Linux/Windows matrix. Commit `a208dac1` has no associated push run at the time of this update; the latest workflow run #27191 is pending with no jobs exposed.
+- Progress: test-fixture correction committed; runtime validation pending. No CI pass is claimed.
+
 
 ## 2026-12-21 — Shared TypeLib temporary COM-reference cleanup
 
