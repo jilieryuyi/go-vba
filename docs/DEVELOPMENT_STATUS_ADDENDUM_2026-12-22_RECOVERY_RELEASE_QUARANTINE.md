@@ -120,3 +120,7 @@ No new test file was added. Keep Recovery Lease regressions with the existing re
 - Run #28565 (`50919859408`) for the Windows source change is queued; its Linux Go test, Windows native Automation, and macOS Unix validation jobs are all queued with no steps/logs.
 - The plan update commit `ffad6094` triggered run #28566 (`50919934212`), and this addendum update triggered run #28567 (`50919953911`); both were queued at inspection time.
 - No runner-backed validation is available yet. Continue monitoring the queued jobs; do not interpret queue state as a pass or failure.
+
+
+- Final Windows review also validates each matching name before the enumeration pass opens it relative to the pinned directory handle; malformed names are retained as explicit inspection errors rather than passed to the native open routine. Commit: `51507404`.
+- The new source commit's workflow association was not yet visible at inspection time. Existing runs #28565–#28567 remain queued; #28566's three jobs have no runner steps or logs.
