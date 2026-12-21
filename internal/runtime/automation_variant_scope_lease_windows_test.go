@@ -40,7 +40,7 @@ func TestNativeVariantDecodeHoldsScopeLeaseAcrossBorrowedPayloadRead(t *testing.
 		<-continueRead
 		return originalLength(value)
 	}
-	variantClearCall = func(address uintptr) uintptr {
+	variantClearCall = func(address unsafe.Pointer) uintptr {
 		clearCalls.Add(1)
 		return originalClear(address)
 	}
