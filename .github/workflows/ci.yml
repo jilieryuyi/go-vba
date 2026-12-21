@@ -256,7 +256,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          for target in freebsd/amd64 openbsd/amd64 netbsd/amd64 dragonfly/amd64; do
+          for target in freebsd/amd64 freebsd/arm64 openbsd/amd64 netbsd/amd64 dragonfly/amd64; do
             GOOS="${target%/*}" GOARCH="${target#*/}" go test -exec=/usr/bin/true -count=1 ./... || exit $?
           done 2>&1 | tee go-bsd-cross-compile.log
       - name: Upload macOS diagnostics
