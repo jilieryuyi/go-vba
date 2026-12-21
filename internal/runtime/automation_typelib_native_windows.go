@@ -1860,34 +1860,50 @@ func nativeAutomationIUnknownReleaseMethod(pointer uintptr) (uintptr, error) {
 // reference whose compensating Release failed. The cleanup scope keeps the
 // exact pointer reachable so callers can retry without repeating acquisition.
 type NativeAutomationCOMPointerReleaseError struct {
-	Cause error
+	Cause   error
 	Cleanup *AutomationResourceScope
 }
 
 func (err *NativeAutomationCOMPointerReleaseError) Error() string {
-	if err == nil { return "<nil>" }
+	if err == nil {
+		return "<nil>"
+	}
 	return fmt.Sprintf("%v (COM pointer Release remains pending)", err.Cause)
 }
 
 func (err *NativeAutomationCOMPointerReleaseError) Unwrap() error {
-	if err == nil { return nil }
+	if err == nil {
+		return nil
+	}
 	return err.Cause
 }
 
 // RetryCleanup retries only the pending Release operation.
 func (err *NativeAutomationCOMPointerReleaseError) RetryCleanup() error {
-	if err == nil || err.Cleanup == nil { return nil }
+	if err == nil || err.Cleanup == nil {
+		return nil
+	}
 	return err.Cleanup.Close()
 }
 
 func nativeAutomationReleaseCOMPointer(pointer uintptr) error {
-	if pointer == 0 { return nil }
+	if pointer == 0 {
+		return nil
+	}
 	var cleanup AutomationResourceScope
-	if _, err := cleanup.Own(func() error { return releaseNativeAutomationInterface(pointer) }); err != nil {
-		return &NativeAutomationCOMPointerReleaseError{Cause: fmt.Errorf("register COM pointer Release: %w", err), Cleanup: &cleanup}
+	if _, err := cleanup.Own(func() error {
+		return releaseNativeAutomationInterface(pointer)
+	}); err != nil {
+		return &NativeAutomationCOMPointerReleaseError{
+			Cause:   fmt.Errorf("register COM pointer Release: %w", err),
+			Cleanup: &cleanup,
+		}
 	}
 	if err := cleanup.Close(); err != nil {
-		return &NativeAutomationCOMPointerReleaseError{Cause: fmt.Errorf("release COM pointer: %w", err), Cleanup: &cleanup}
+		return &NativeAutomationCOMPointerReleaseError{
+			Cause:   fmt.Errorf("release COM pointer: %w", err),
+			Cleanup: &cleanup,
+		}
 	}
 	return nil
 }
