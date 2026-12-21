@@ -1266,6 +1266,112 @@ safeArrayPutElementCall = func(array uintptr, _ unsafe.Pointer, element unsafe.P
 }
 
 
+func TestBuildNativeAutomationSafeArrayCleansUpThreeNestedLevelsInOwnershipOrder(t *testing.T) {
+	oldCreate, oldPut, oldClear, oldDestroy := safeArrayCreateCall, safeArrayPutElementCall, variantClearCall, safeArrayDestroyCall
+	defer func() {
+		safeArrayCreateCall, safeArrayPutElementCall, variantClearCall, safeArrayDestroyCall = oldCreate, oldPut, oldClear, oldDestroy
+	}()
+
+	created := []uintptr{0xA000, 0xB000, 0xC000}
+	createCalls := 0
+	safeArrayCreateCall = func(_, _ uintptr, _ unsafe.Pointer) (uintptr, error) {
+		if createCalls >= len(created) {
+			t.Fatalf("unexpected SafeArrayCreate call %d", createCalls+1)
+		}
+		pointer := created[createCalls]
+		createCalls++
+		return pointer, nil
+	}
+	var inserted []struct {
+		parent uintptr
+		vartype uint16
+		nested uintptr
+	}
+	safeArrayPutElementCall = func(parent uintptr, _ unsafe.Pointer, element unsafe.Pointer) uintptr {
+		layout := (*nativeVARIANTARGLayout)(element)
+		entry := struct {
+			parent uintptr
+			vartype uint16
+			nested uintptr
+		}{parent: parent, vartype: layout.vt}
+		if AutomationVARTYPE(layout.vt)&AutomationVTArray != 0 {
+			entry.nested = uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
+		}
+		inserted = append(inserted, entry)
+		return 0
+	}
+	var events []string
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
+		events = append(events, fmt.Sprintf("destroy-%x", pointer))
+		return 0
+	}
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
+		layout := (*nativeVARIANTARGLayout)(pointer)
+		if AutomationVARTYPE(layout.vt)&AutomationVTArray != 0 {
+			nested := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
+			events = append(events, fmt.Sprintf("clear-array-%x", nested))
+			return safeArrayDestroyCall(nested)
+		}
+		events = append(events, "clear-scalar")
+		return 0
+	}
+
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds: []ArrayBound{{Lower: 0, Upper: 0}},
+		Value: []AutomationValue{{
+			VARTYPE: AutomationVTArray | AutomationVTVariant,
+			Bounds: []ArrayBound{{Lower: 1, Upper: 1}},
+			Value: []AutomationValue{{
+				VARTYPE: AutomationVTArray | AutomationVTVariant,
+				Bounds: []ArrayBound{{Lower: -1, Upper: -1}},
+				Value: []AutomationValue{{VARTYPE: AutomationVTI4, Value: int32(42)}},
+			}},
+		}},
+	}
+	var scope AutomationResourceScope
+	root, err := BuildNativeAutomationSafeArray(value, &scope)
+	if err != nil {
+		t.Fatalf("BuildNativeAutomationSafeArray: %v", err)
+	}
+	if root.Pointer() != created[0] {
+		t.Fatalf("root pointer=%#x, want %#x", root.Pointer(), created[0])
+	}
+	if createCalls != 3 || len(inserted) != 3 {
+		t.Fatalf("create calls=%d put calls=%d, want 3 each", createCalls, len(inserted))
+	}
+	wantInserted := []struct {
+		parent uintptr
+		vartype uint16
+		nested uintptr
+	}{
+		{parent: 0xC000, vartype: uint16(AutomationVTI4)},
+		{parent: 0xB000, vartype: uint16(AutomationVTArray | AutomationVTVariant), nested: 0xC000},
+		{parent: 0xA000, vartype: uint16(AutomationVTArray | AutomationVTVariant), nested: 0xB000},
+	}
+	if !reflect.DeepEqual(inserted, wantInserted) {
+		t.Fatalf("nested insertion chain=%+v, want %+v", inserted, wantInserted)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope.Close: %v", err)
+	}
+	wantEvents := []string{
+		"clear-scalar",
+		"clear-array-c000", "destroy-c000",
+		"clear-array-b000", "destroy-b000",
+		"destroy-a000",
+	}
+	if !reflect.DeepEqual(events, wantEvents) {
+		t.Fatalf("nested cleanup events=%v, want %v", events, wantEvents)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("repeated scope.Close: %v", err)
+	}
+	if !reflect.DeepEqual(events, wantEvents) {
+		t.Fatalf("cleanup repeated after successful Close: %v", events)
+	}
+}
+
 func TestBuildNativeAutomationSafeArrayRetriesNestedArrayVariantClearBeforeOuterDestroy(t *testing.T) {
 	oldCreate, oldPut, oldClear, oldDestroy := safeArrayCreateCall, safeArrayPutElementCall, variantClearCall, safeArrayDestroyCall
 	defer func() {
