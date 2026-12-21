@@ -24350,3 +24350,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - [ ] Existing Connection Point test matrix and concurrency/failure cleanup paths still require a targeted gap review.
 - [ ] Windows amd64 native tests/Vet and Linux full suite remain unverified; queued Actions runs are not passes.
 - Commit: `7f8e5e0a15acd78f084bd5be967e1c53152745ca`.
+
+
+## 2026-12-21 — Connection Point Advise/Close concurrency coverage
+
+- [x] Added in-flight Advise versus Close regression to the existing Connection Point Windows test file.
+- [x] Verified expected reservation contract in the test: Close cannot release the connection point while Advise is executing; successful Unadvise permits one final Release.
+- [ ] Windows test execution/Vet and Linux full suite remain pending CI; no pass is claimed.
+- Commit: `9846cfd25acc6675a79870d3213d275d481dd894`.
