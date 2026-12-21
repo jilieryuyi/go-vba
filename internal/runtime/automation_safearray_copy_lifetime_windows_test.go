@@ -29,9 +29,7 @@ func TestNativeAutomationSafeArrayElementRetainsCopiedInterfaceAfterSourceDestro
 			// A minimal fake COM object: only IUnknown's three vtable slots
 			// are consumed by the reference wrappers.
 			var vtable [3]uintptr
-			var object [2]uintptr
-			object[0] = uintptr(unsafe.Pointer(&vtable[0]))
-			interfacePointer := uintptr(unsafe.Pointer(&object[0]))
+			interfacePointer := newNativeSafeArrayTestCOMObject(t, &vtable)
 			refCount := 1 // the source SAFEARRAY's original element reference
 			vtable[1], vtable[2] = 1, 2
 			nativeCOMAddRefCall = func(function, pointer uintptr) uintptr {
