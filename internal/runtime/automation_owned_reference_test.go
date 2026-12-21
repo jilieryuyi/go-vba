@@ -9746,3 +9746,51 @@ func TestAutomationOwnedReferenceTransactionStageBatchCommitRollbackRace(t *test
 		}
 	}
 }
+
+
+func TestAutomationOwnedValueReplaceRetainsCleanupWhenOwnerClosesBeforeEnqueue(t *testing.T) {
+	oldStarted := make(chan struct{})
+	oldRelease := make(chan struct{})
+	oldDone := make(chan struct{})
+	var oldCalls atomic.Int32
+	oldObject := &transactionStageStatusObject{onClose: func() error {
+		oldCalls.Add(1)
+		close(oldStarted)
+		<-oldRelease
+		return nil
+	}}
+	owner, err := AdoptAutomationOwnedValue(AutomationValue{VARTYPE: AutomationVTUnknown, Value: oldObject})
+	if err != nil { t.Fatal(err) }
+	resource := owner.resources[0]
+	go func() { defer close(oldDone); _ = resource.Close() }()
+	select {
+	case <-oldStarted:
+	case <-time.After(2 * time.Second): t.Fatal("old resource Close did not start")
+	}
+	injected := errors.New("replacement cleanup fails once")
+	var replacementCalls atomic.Int32
+	replacement := AutomationValue{VARTYPE: AutomationVTUnknown, Value: &transactionStageStatusObject{onClose: func() error {
+		if replacementCalls.Add(1) == 1 {
+			if closeErr := owner.Close(); closeErr != nil { return errors.Join(injected, closeErr) }
+			close(oldRelease)
+			select {
+			case <-oldDone:
+			case <-time.After(2 * time.Second): return errors.Join(injected, errors.New("old resource Close did not finish"))
+			}
+			return injected
+		}
+		return nil
+	}}}
+	if _, err := owner.Replace(replacement); !errors.Is(err, injected) {
+		t.Fatalf("Replace error = %v, want injected replacement cleanup failure", err)
+	}
+	if got := replacementCalls.Load(); got != 2 {
+		t.Fatalf("replacement cleanup attempts = %d, want 2 after owner-close handoff", got)
+	}
+	if got := oldCalls.Load(); got != 1 { t.Fatalf("old resource cleanup calls = %d, want 1", got) }
+	owner.mu.Lock()
+	pending := len(owner.pendingCleanup)
+	closed := owner.closed
+	owner.mu.Unlock()
+	if !closed || pending != 0 { t.Fatalf("owner state closed=%v pendingCleanup=%d, want closed with no lost obligations", closed, pending) }
+}
