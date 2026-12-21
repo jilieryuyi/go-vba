@@ -372,3 +372,74 @@ func TestNativeAutomationQueryInterfacePanicReleasesPartialOutput(t *testing.T) 
 		t.Fatalf("Release attempts after completed cleanup retry=%d want=2", got)
 	}
 }
+
+func TestNativeAutomationReferenceReleaseReentrantCloseIsRejectedWithoutDoubleRelease(t *testing.T) {
+	originalRelease := nativeCOMReleaseCall
+	defer func() { nativeCOMReleaseCall = originalRelease }()
+
+	tests := []struct {
+		name string
+		newReference func(uintptr) (close func() error, pointer func() uintptr)
+	}{
+		{
+			name: "IUnknown",
+			newReference: func(pointer uintptr) (func() error, func() uintptr) {
+				ref := &NativeAutomationUnknownReference{pointer: pointer}
+				return ref.Close, ref.Pointer
+			},
+		},
+		{
+			name: "IDispatch",
+			newReference: func(pointer uintptr) (func() error, func() uintptr) {
+				ref := &NativeAutomationDispatchReference{pointer: pointer}
+				return ref.Close, ref.Pointer
+			},
+		},
+		{
+			name: "generic interface",
+			newReference: func(pointer uintptr) (func() error, func() uintptr) {
+				ref := &NativeAutomationInterfaceReference{pointer: pointer}
+				return ref.Close, ref.Pointer
+			},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			pointer, keepAlive := newFakeNativeAutomationReferencePointer()
+			defer keepAlive()
+			closeReference, currentPointer := test.newReference(pointer)
+			var attempts atomic.Int32
+			var reentrantErr error
+			nativeCOMReleaseCall = func(function, got uintptr) {
+				if function != 3 {
+					t.Errorf("Release function = %#x, want fake vtable entry 3", function)
+				}
+				if got != pointer {
+					t.Errorf("Release pointer = %#x, want %#x", got, pointer)
+				}
+				attempts.Add(1)
+				reentrantErr = closeReference()
+			}
+
+			if err := closeReference(); err != nil {
+				t.Fatalf("outer Close: %v", err)
+			}
+			if !errors.Is(reentrantErr, ErrNativeAutomationReferenceCloseInProgress) {
+				t.Fatalf("reentrant Close error = %v, want close-in-progress", reentrantErr)
+			}
+			if got := attempts.Load(); got != 1 {
+				t.Fatalf("Release attempts = %d, want exactly 1", got)
+			}
+			if got := currentPointer(); got != 0 {
+				t.Fatalf("pointer after outer Close = %#x, want zero", got)
+			}
+			if err := closeReference(); err != nil {
+				t.Fatalf("idempotent Close: %v", err)
+			}
+			if got := attempts.Load(); got != 1 {
+				t.Fatalf("Release attempts after idempotent Close = %d, want 1", got)
+			}
+		})
+	}
+}
