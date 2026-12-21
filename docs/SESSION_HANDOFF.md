@@ -8224,3 +8224,12 @@ Date: 2026-12-11
 - Latest push run #28108 (ID `50867339962`) has Linux Test, Windows native Automation, and macOS Unix validation all queued with no steps/logs. Do not treat queued jobs as passes.
 - Next: inspect the Linux lease-marker implementation from identity capture through quarantine/final unlink; close or explicitly bound the marker-entry TOCTOU. Add deterministic coverage in the existing Linux test file only if the real unlink boundary can be injected invocation-locally without global hooks.
 - Keep working on main, track validation separately from source completion, and continue independent development while Actions runners are queued.
+
+## Continuation — 2026-12-22 WAL lease-marker replacement-boundary regression
+
+- Latest source/test commit: `2155d67c7e89a358cd9a60103da1ec9d21005db1`.
+- Added one regression to existing `host_argument_platform_linux_test.go`; no new test file.
+- It deterministically replaces the public marker after initial inode validation and before quarantine, then verifies the replacement is restored and the originally observed marker inode is preserved.
+- Production implementation is in `host_argument_transaction_registry_wal_fs_linux.go`. The final quarantine unlink is bounded by the owner-controlled-directory trust assumption: effective-UID ownership, no group/world write bits; same-UID processes and ACL grants remain trusted.
+- Hooks are invocation-scoped; avoid introducing package-global test hooks.
+- Run focused Linux tests, full tests, race, Vet, and inspect the latest push CI jobs. Do not count queued jobs as passes; continue development independently of queue state.
