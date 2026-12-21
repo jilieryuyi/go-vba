@@ -13442,3 +13442,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Focused interpreter test and full Linux/Windows CI remain pending; Actions runs have not yet started jobs at last inspection.
 - Status: regression coverage committed; runtime validation pending. Existing implementation intentionally exposes bytes accepted by a failing provider rather than claiming a transactional write.
 - Test commit: `3e422555ee51c679400cc1e6e933fe0a3f518325`.
+
+
+## 2026-12-21 — LP-04 multidimensional array boundary regression coverage
+
+- [x] Extend the existing `internal/runtime/array_test.go` with a three-dimensional row-major boundary test using negative and non-zero lower bounds.
+- [x] Verify first/last coordinate combinations, each dimension's lower/upper rejection, and exact dimension-count mismatch errors.
+- [x] Verify the runtime rejects more than `maxArrayDimensions`, a full signed-int64 subscript span, and a multidimensional element-count product exceeding `maxArrayElements` before allocation.
+- [x] Reuse the existing runtime array test module; no new test file.
+- [ ] Focused runtime/interpreter tests, Linux race/Vet, and Windows CI remain pending execution.
+- Status: boundary regression coverage committed; no implementation defect confirmed by source review. Actions #26853 was pending with `0` jobs at last inspection.
+- Test commit: `1dc5b1b38e767ef48ceb538f668ff7bcffcdca73`.
