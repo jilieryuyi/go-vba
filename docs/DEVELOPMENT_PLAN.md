@@ -15,9 +15,9 @@
 - [x] Trace the ownership transfer from `NativeAutomationEventCall.AutomationArguments` through native Invoke, the synchronous event-source adapter, and the interpreter callback.
 - [x] Release each owned by-value object-reference clone after the synchronous callback returns, including callback-error paths; preserve cleanup errors with `errors.Join`.
 - [x] Keep borrowed ByRef arguments untouched and release clones in reverse argument order.
-- [x] Add grouped regression coverage to the existing `automation_event_sink_windows_test.go` for success, callback error, and ByRef borrowing; do not add another test file.
+- [x] Add grouped regression coverage to the existing `automation_event_sink_windows_test.go` for success, callback error, callback panic, and ByRef borrowing; do not add another test file.
 - [ ] Verify the regression and full Windows native/Vet/checkptr plus Linux full/race/Vet and Windows amd64/arm64 cross-compilation on actual runners.
-- Progress: confirmed a resource leak in `dispatchNativeAutomationEvent`: the argument adapter correctly created independent COM clones for by-value object arguments, but the synchronous dispatcher did not close them after handing the arguments to the handler. The dispatcher now closes those owned clones after callback completion and joins cleanup errors; borrowed ByRef values are excluded. Implementation commit `bc4c780b`; grouped regression commit `9d73ef3e`. Runner-backed validation is still pending.
+- Progress: confirmed a resource leak in `dispatchNativeAutomationEvent`: the argument adapter correctly created independent COM clones for by-value object arguments, but the synchronous dispatcher did not close them after handing the arguments to the handler. The dispatcher now closes those owned clones after callback completion and joins cleanup errors; borrowed ByRef values are excluded. Implementation commit `bc4c780b`; grouped regression commit `9d73ef3e`. Runner-backed validation is still pending. A follow-up regression now also proves the owned clone is closed when the callback panics; the panic remains observable to the native callback boundary.
 
 ## 2026-12-21 — Roll back owned event argument clones on mapping failure
 
