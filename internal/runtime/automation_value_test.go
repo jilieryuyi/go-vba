@@ -2591,3 +2591,55 @@ func TestAutomationValueByRefValidationEnforcesDepthLimitAcrossReferenceChain(t 
 	}
 }
 
+type depthLimitedAutomationReference struct {
+	next AutomationValue
+	identity string
+}
+
+func (reference *depthLimitedAutomationReference) Identity() string { return reference.identity }
+
+func (reference *depthLimitedAutomationReference) Read() (AutomationValue, uint64, error) {
+	return reference.next, 1, nil
+}
+
+func (*depthLimitedAutomationReference) Write(AutomationValue) error { return nil }
+
+func automationValueWithByRefDepth(depth int) AutomationValue {
+	value := AutomationValue{VARTYPE: AutomationVTI4, Value: int32(7)}
+	for i := 0; i < depth; i++ {
+		reference := &depthLimitedAutomationReference{
+			next: value,
+			identity: fmt.Sprintf("depth/%d", i),
+		}
+		value = AutomationValue{
+			VARTYPE: AutomationVTVariant | AutomationVTByRef,
+			Reference: reference,
+		}
+	}
+	return value
+}
+
+func TestAutomationValueByRefDepthLimitIsConsistentDuringConversion(t *testing.T) {
+	const limit = maxAutomationVariantDepth
+
+	withinLimit := automationValueWithByRefDepth(limit)
+	if err := withinLimit.Validate(); err != nil {
+		t.Fatalf("Validate at depth limit: %v", err)
+	}
+	converted, err := AutomationValueToVariant(withinLimit)
+	if err != nil {
+		t.Fatalf("AutomationValueToVariant at depth limit: %v", err)
+	}
+	if got, err := converted.Int64(); err != nil || got != 7 {
+		t.Fatalf("converted value = %v, %v; want 7", got, err)
+	}
+
+	overLimit := automationValueWithByRefDepth(limit + 1)
+	if err := overLimit.Validate(); err == nil || !strings.Contains(err.Error(), "nesting exceeds") {
+		t.Fatalf("Validate above depth limit = %v, want nesting error", err)
+	}
+	if _, err := AutomationValueToVariant(overLimit); err == nil || !strings.Contains(err.Error(), "nesting exceeds") {
+		t.Fatalf("AutomationValueToVariant above depth limit = %v, want nesting error", err)
+	}
+}
+
