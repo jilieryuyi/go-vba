@@ -25214,3 +25214,15 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Existing `TestWALWriterLeaseAcquireVerificationFailureCleansOnlyOwnedMarker` continues to cover the contrasting case: when the parent directory is replaced and a decoy marker is installed, cleanup refuses to touch the replacement.
 - No new test file or production code was added. Test commit: `19f11f75`.
 - Focused and full Linux/macOS/Windows runner-backed validation remains pending; current Actions jobs have no runner assignment or executed steps. Do not treat queued jobs as test passes.
+
+
+## 2026-12-22 — Linux WAL marker quarantine hardening
+
+- Changed Linux WAL lease marker removal to pin and verify the parent directory, atomically move the marker entry to a random quarantine name with `renameat2(RENAME_NOREPLACE)`, verify the moved inode, and only then unlink the quarantined entry.
+- If a replacement occupies the original marker name at the atomic rename boundary, the replacement is detected under quarantine and restored with no-replace semantics. It is not silently deleted.
+- Added `TestWALWriterLeaseMarkerRemovalRestoresEntryReplacedAtQuarantineBoundary` to the existing `host_argument_platform_linux_test.go`; no new test file was added.
+- Unsupported Linux architectures or kernels without `renameat2` fail closed; no check-then-unlink fallback is used.
+- Explicit limitation: Linux has no inode-conditional unlink primitive. A process able to mutate the same directory can still race replacement of the random quarantine name between its final identity check and `unlinkat`. The implementation narrows and documents this residual boundary; it does not claim absolute same-directory adversary protection.
+- Commits: implementation `4d8be411`, import correction `f399a5ff`, grouped race regression `2e30f82c`, guarantee clarification `36719f53`.
+- CI for the implementation/test commits is queued without runner assignment or executed steps; no test pass is claimed. Local test execution was unavailable because the environment could not resolve github.com to clone the repository.
+
