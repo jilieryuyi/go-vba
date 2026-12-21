@@ -18254,3 +18254,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Add only missing regression cases to the existing WAL/platform test files; keep same-module tests grouped and avoid new test files unless platform build constraints require them.
 - [ ] Execute focused cleanup tests, platform cross-builds, full suite, race, and vet when runners execute. Treat queued jobs as pending, not passes; fix any actionable CI errors without stopping independent development.
 - Progress: Linux and Windows cleanup paths audited at source level; remaining platform implementations and runner-backed validation are open.
+
+
+## 2026-12-22 — Portable WAL snapshot-temp hard-link validation
+
+- [x] Complete the source audit of Darwin, BSD, AIX/Solaris, and generic fallback snapshot-temp cleanup. These targets route through the portable pathname cleanup; unlike Linux/Windows, they do not have a per-entry directory-relative, identity-bound deletion path.
+- [x] Close a validation gap in the portable cleanup: after the pathname identity check, open the candidate, compare the opened handle identity with the observed entry, and call the platform WAL single-link verifier before removal. Keep the handle open through the removal attempt.
+- [x] Extend the existing grouped TestWALSnapshotPortableTempCleanupRejectsSymlinkAndContinues regression to include a hard-linked temp. Assert that cleanup reports the unsafe entry, preserves its directory entry, and leaves the external hard-link target contents unchanged. No new test file was added.
+- [ ] The final os.Remove still resolves the pathname and therefore retains a check-to-unlink replacement window. Do not describe the portable fallback as identity-conditional; investigate only documented platform primitives before attempting a stronger implementation.
+- [ ] Run focused portable cleanup tests, full tests, race, vet, and Darwin/BSD/AIX/Solaris/Windows cross-build or native CI. Queued Actions jobs are not validation passes; repair any actual runner-reported failures.
+- Progress: source audit complete and hard-link validation plus grouped regression committed. Runtime validation and the portable final-name replacement race remain open (approximately 75%).
