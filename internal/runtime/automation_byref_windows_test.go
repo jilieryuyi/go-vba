@@ -1845,3 +1845,53 @@ func TestNativeAutomationByRefOperationsRejectClosingScope(t *testing.T) {
 	if err := <-closed; err != nil { t.Fatalf("scope Close: %v", err) }
 	if argument.Pointer() != 0 { t.Fatal("native ByRef pointer remains after scope close") }
 }
+
+type sequencedOwnedByRefSnapshotReference struct {
+	reads int
+	closeCalls int
+	partial AutomationValue
+	readErr error
+}
+
+func (*sequencedOwnedByRefSnapshotReference) Identity() string { return "sequenced-owned-byref-snapshot" }
+func (reference *sequencedOwnedByRefSnapshotReference) Read() (AutomationValue, uint64, error) {
+	reference.reads++
+	if reference.reads == 1 {
+		return AutomationValue{VARTYPE: AutomationVTI4, Value: int32(7)}, 1, nil
+	}
+	return reference.partial, uint64(reference.reads), reference.readErr
+}
+func (*sequencedOwnedByRefSnapshotReference) Write(AutomationValue) error { return nil }
+func (*sequencedOwnedByRefSnapshotReference) ownsAutomationReferenceSnapshots() {}
+func (reference *sequencedOwnedByRefSnapshotReference) closeSnapshot(value AutomationValue) error {
+	reference.closeCalls++
+	return CloseOwnedAutomationValue(value)
+}
+
+func TestBuildNativeAutomationByRefArgumentReleasesSnapshotReturnedWithReadError(t *testing.T) {
+	state := &partialAutomationCloneRetryState{calls: make(map[string]int)}
+	partial := &partialAutomationCloneRetryObject{name: "NativePartialSnapshot", state: state}
+	readErr := errors.New("native ByRef snapshot read failed after acquiring a reference")
+	reference := &sequencedOwnedByRefSnapshotReference{
+		partial: AutomationValue{VARTYPE: AutomationVTUnknown, Value: partial},
+		readErr: readErr,
+	}
+	descriptor := AutomationValue{VARTYPE: AutomationVTVariant | AutomationVTByRef, Reference: reference}
+	var scope AutomationResourceScope
+	_, err := BuildNativeAutomationByRefArgument(descriptor, &scope)
+	if !errors.Is(err, readErr) {
+		t.Fatalf("BuildNativeAutomationByRefArgument error = %v, want read error", err)
+	}
+	if reference.reads != 2 {
+		t.Fatalf("reference Read calls = %d, want validation plus native snapshot", reference.reads)
+	}
+	if reference.closeCalls != 2 {
+		t.Fatalf("snapshot cleanup calls = %d, want 2 (validation and failed native read)", reference.closeCalls)
+	}
+	if state.calls["NativePartialSnapshot"] != 1 {
+		t.Fatalf("partial native snapshot Close calls = %d, want 1", state.calls["NativePartialSnapshot"])
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope Close: %v", err)
+	}
+}
