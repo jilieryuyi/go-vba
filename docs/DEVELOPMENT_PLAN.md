@@ -10,6 +10,15 @@
 - [x] Strengthen the existing `StageBatch`/`Commit`/`Rollback` race regression from one cell to two cells and assert only the complete old pair or complete new pair is observable.
 - Progress: the cell-level and transaction-scope audits found no additional confirmed production correctness defect. The prior StageBatch race test's one-cell setup could not detect partial multi-cell publication; it now races a two-cell batch against both terminal operations for 64 iterations and checks both values and versions remain atomic. It also validates that StageBatch either succeeds or is rejected because the transaction has already reached a terminal state. Regression coverage is grouped in `internal/runtime/automation_owned_reference_test.go` (commits `c51f07a0` and `c3bc63db`). CI now includes a dedicated Windows native Checkptr step with artifact logging and an enforced outcome; actual runner execution remains pending. Repeated push runs were being replaced by GitHub's one-pending-run-per-concurrency-group behavior before jobs were allocated (zero jobs), so none count as validation. The concurrency key now includes `github.run_id` to preserve each push run; verify subsequent Actions runs reach runners.
 
+## 2026-12-21 — Release owned by-value event argument clones after dispatch
+
+- [x] Trace the ownership transfer from `NativeAutomationEventCall.AutomationArguments` through native Invoke, the synchronous event-source adapter, and the interpreter callback.
+- [x] Release each owned by-value object-reference clone after the synchronous callback returns, including callback-error paths; preserve cleanup errors with `errors.Join`.
+- [x] Keep borrowed ByRef arguments untouched and release clones in reverse argument order.
+- [x] Add grouped regression coverage to the existing `automation_event_sink_windows_test.go` for success, callback error, and ByRef borrowing; do not add another test file.
+- [ ] Verify the regression and full Windows native/Vet/checkptr plus Linux full/race/Vet and Windows amd64/arm64 cross-compilation on actual runners.
+- Progress: confirmed a resource leak in `dispatchNativeAutomationEvent`: the argument adapter correctly created independent COM clones for by-value object arguments, but the synchronous dispatcher did not close them after handing the arguments to the handler. The dispatcher now closes those owned clones after callback completion and joins cleanup errors; borrowed ByRef values are excluded. Implementation commit `bc4c780b`; grouped regression commit `9d73ef3e`. Runner-backed validation is still pending.
+
 ## 2026-12-21 — Roll back owned event argument clones on mapping failure
 
 - [x] Track every independent object-reference clone created for by-value event arguments during metadata adaptation.
