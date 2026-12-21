@@ -25525,3 +25525,14 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - The test ensures the Darwin descriptor-relative removal helper rejects a symlink marker and preserves both the symlink entry and its external target.
 - This complements the same-file replacement, unsafe-directory-permission, and multi-hard-link regression cases.
 - Latest workflow run #28393 (ID `50898504197`) still has three queued jobs (Linux, Windows, macOS), each with `runner_id=null` and `steps=[]`. No runtime pass or source failure can be inferred. Continue Issue #10 investigation and source development independently.
+
+
+## 2026-12-22 — Darwin WAL lease marker-removal security audit and CI follow-up
+
+- Audited current Darwin removal path and confirmed its fail-closed checks: pinned directory identity, effective-user ownership, no group/world write permission, `openat(O_NOFOLLOW)`, regular-file identity match, and single-link requirement before descriptor-relative `Unlinkat`.
+- Reconciled grouped regressions in `host_argument_platform_nonlinux_test.go`: parent-path replacement, unsafe directory permissions, multiply-linked marker, and symlink marker with external-target preservation. No new test file was introduced.
+- Explicit limitation retained: Darwin has no general inode-conditional unlink primitive; the final-component replacement window between marker identity check and `Unlinkat` remains open within the documented trusted-directory boundary.
+- Plan checkpoint committed separately as `e966f35d`.
+- Current main HEAD before this status update: `e966f35dff625639e4e6432a24a6ce7c4ca78799`.
+- CI run #28396 (ID `50898710611`) targets the prior source/docs HEAD `9117301beb79921cf70cf0a559e22185b67338f2`; it is queued. Runs #28393–#28395 also remain queued with runner ID 0 and empty step lists. This is still the Issue #10 runner-allocation blocker, not a Go test failure or a passing validation.
+- Runtime status: **pending**. No local Go execution is available through this connector; focused Darwin tests, Linux/Windows suites, race, vet, and Windows checkptr remain unverified. Continue source work while queued and inspect/fix actual failures when runner logs become available.
