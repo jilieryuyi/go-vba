@@ -1164,7 +1164,7 @@ func TestNativeAutomationByRefDecimalRoundTripAndLayout(t *testing.T) {
 
 func TestNativeAutomationByRefDecimalRejectsUnrepresentableScale(t *testing.T) {
 	var storage [16]byte
-	err:=writeNativeAutomationDecimal(uintptr(unsafe.Pointer(&storage[0])),"0.00000000000000000000000000001")
+	err:=writeNativeAutomationDecimal(unsafe.Pointer(&storage[0]),"0.00000000000000000000000000001")
 	if err==nil { t.Fatal("expected scale overflow error") }
 }
 
