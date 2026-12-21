@@ -65,3 +65,16 @@ No new test file was added. Keep Recovery Lease regressions with the existing re
 - Commits: `d0206ee8` (Linux cleanup identity binding), `78341a51` (Linux regression), `6c4ef439` and `b1a20b9b` (generic Unix best-effort identity/root revalidation), `9e7660b5` (fallback regression), `b98d9fc8` (plan update).
 - CI: run #28546 (ID `50918738600`) for the Linux cleanup change, #28548 (`50918850962`) for generic fallback changes, #28549 (`50918867335`) for error handling, and #28550 (`50918898080`) for the fallback test are queued. Jobs have no runner steps/logs yet. No runtime pass is claimed.
 - Progress: Linux marker and temp cleanup use identity-bound quarantine; Windows remains handle-bound; generic Unix is best-effort with an explicit residual pathname race. Runtime validation remains open.
+
+
+## 2026-12-22 continuation — Enumeration-to-open replacement race
+
+- A follow-up caller-level audit found that the first identity-binding change still captured the candidate inode only after opening it. A same-name replacement installed after directory enumeration but before that open could therefore be mistaken for the enumerated orphan.
+- Linux cleanup now captures candidate identity by opening each matching name relative to the pinned directory before the enumeration hook, then compares the later opened file with that saved identity before passing it to the identity-bound quarantine remover.
+- Added `TestRecoveryTempCleanupRejectsReplacementAfterEnumeration` to the existing Linux platform test file. It replaces a same-content temp after enumeration and verifies the replacement survives while the original enumerated inode remains at its displaced path.
+- Windows cleanup now captures each candidate's identity before the enumeration hook, compares it with the subsequently opened handle, and deletes only through that verified handle.
+- Added `TestWindowsRecoveryTempCleanupRejectsReplacementAfterEnumeration` to the existing Windows platform test file.
+- The prior same-content pre-quarantine tests remain in place; these new tests exercise the earlier enumeration-to-open boundary rather than duplicating those checks.
+- Commits: `0f01116c` (Linux enumeration identity), `999ff8c6` (Linux caller-level regression), `1d68c3a4` (Windows enumeration identity), `9975dbfb` (Windows caller-level regression), `6ec5b476` (plan update).
+- CI: runs #28553 (`50919277531`), #28554 (`50919298238`), #28555 (`50919329512`), and #28556 (`50919350595`) are queued; each has Linux Go tests, Windows native Automation, and macOS Unix validation queued without runner steps or logs. No runtime pass is claimed.
+- Remaining: generic Unix final pathname check-to-remove race is documented and cannot be fully closed with the portable pathname-only fallback; cross-platform runtime validation remains pending.
