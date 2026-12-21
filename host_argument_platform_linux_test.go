@@ -2559,6 +2559,69 @@ func TestWALSnapshotTempQuarantineRestoreFailurePreservesBothEntries(t *testing.
 	}
 }
 
+func TestRecoveryLeaseReleasePreservesQuarantineAfterRestoreCollision(t *testing.T) {
+	root := t.TempDir()
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "recovery-lease-release-quarantine-restore-collision")
+	lease, err := store.Acquire(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fileLease, ok := lease.(*fileHostArgumentTransactionMutationBatchRecoveryLease)
+	if !ok {
+		t.Fatalf("lease type = %T, want *fileHostArgumentTransactionMutationBatchRecoveryLease", lease)
+	}
+
+	original, err := os.ReadFile(fileLease.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	replacement := []byte("replacement marker must survive Release restore collision")
+	injected := errors.New("injected post-quarantine Release failure")
+	var quarantineName string
+	fileLease.removeMarker = func(gotRoot string, identity os.FileInfo, name string, expected []byte) error {
+		return removeRecoveryEntryAtRootWithHooks(gotRoot, identity, name, expected, nil, func(gotPath, quarantine string) error {
+			if gotPath != fileLease.path {
+				t.Fatalf("post-quarantine path = %q, want %q", gotPath, fileLease.path)
+			}
+			quarantineName = quarantine
+			if err := os.WriteFile(gotPath, replacement, 0600); err != nil {
+				return err
+			}
+			return injected
+		})
+	}
+
+	err = lease.Release()
+	if !errors.Is(err, injected) {
+		t.Fatalf("Release error = %v, want injected post-quarantine failure", err)
+	}
+	if !errors.Is(err, syscall.EEXIST) {
+		t.Fatalf("Release error = %v, want restore-name collision", err)
+	}
+	got, readErr := os.ReadFile(fileLease.path)
+	if readErr != nil || !bytes.Equal(got, replacement) {
+		t.Fatalf("replacement marker changed: got=%q err=%v", got, readErr)
+	}
+	if quarantineName == "" {
+		t.Fatal("quarantine name was not recorded")
+	}
+	quarantined, readErr := os.ReadFile(filepath.Join(root, quarantineName))
+	if readErr != nil || !bytes.Equal(quarantined, original) {
+		t.Fatalf("original marker was not preserved under quarantine name %q: got=%q err=%v", quarantineName, quarantined, readErr)
+	}
+	entries, readErr := os.ReadDir(root)
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if len(entries) != 2 {
+		t.Fatalf("directory entries after Release restore collision = %v, want replacement and preserved quarantine", entries)
+	}
+}
+
 func TestRecoveryLeaseMarkerQuarantinePreservesSameContentReplacement(t *testing.T) {
 	root := t.TempDir()
 	identity, err := os.Stat(root)
