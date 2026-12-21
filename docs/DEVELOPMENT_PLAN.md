@@ -16,14 +16,12 @@
 - [x] Compare Linux, Windows, and generic Unix recovery-temp cleanup implementations and their shared caller contract. All paths restrict cleanup to supplied operation-specific prefixes and `.tmp` suffixes, validate entry names, and reject non-regular entries.
 - [x] Confirm Windows recovery-entry deletion is bound to the opened child handle; its read path rejects reparse points and directories and bounds marker reads to 64 KiB.
 - [x] Linux recovery marker removal carries the identity observed through the pinned root into the shared atomic quarantine/removal helper; Release-level and helper-level replacement tests cover different-content and same-content replacement.
-- [x] Linux temp cleanup captures candidate identity through the pinned directory before the enumeration hook, compares it with the later opened handle, and routes deletion through the identity-bound quarantine helper. A same-content replacement installed after enumeration is rejected.
-- [x] Add `TestRecoveryTempCleanupPreservesSameContentReplacement` and `TestRecoveryTempCleanupRejectsReplacementAfterEnumeration` to the existing Linux platform test group; no extra Linux test file was created.
-- [x] Windows temp cleanup now captures each candidate's identity before the enumeration hook, compares the later opened handle with that identity, and deletes only through the verified handle. A same-content replacement installed after enumeration is rejected.
-- [x] Add `TestWindowsRecoveryTempCleanupRejectsReplacementAfterEnumeration` to the existing Windows platform test group.
-- [x] Generic Unix fallback opens candidates with nonblocking semantics, compares opened-handle identity with the enumerated `Lstat` identity, revalidates the root and final pathname identity, then removes. This narrows replacement windows but remains best-effort: portable pathname removal retains a final check-to-remove race.
-- [x] Add `TestRecoveryTempFallbackRemovalPreservesReplacedIdentity` in one `!linux && !windows` build-tagged test file because the fallback implementation is excluded from Linux and Windows builds.
+- [x] Linux temp cleanup captures candidate identity through the pinned directory before the enumeration hook, compares it with the later opened handle, and routes deletion through identity-bound quarantine. Tests cover both same-content pre-quarantine replacement and replacement after enumeration.
+- [x] Windows temp cleanup captures each candidate's identity before the enumeration hook, compares it with the subsequently opened handle, and deletes only through that verified handle. A caller-level test covers same-content replacement after enumeration.
+- [x] Generic Unix fallback captures `DirEntry.Info` immediately after enumeration, compares it with a later nonblocking opened handle, revalidates the root and final pathname, then removes. The final pathname check-to-remove race remains inherent in this portable fallback.
+- [x] Add `TestRecoveryTempFallbackRemovalPreservesReplacedIdentity` and `TestRecoveryTempFallbackCleanupRejectsReplacementAfterEnumeration` in one `!linux && !windows` build-tagged test file.
 - [ ] Run Linux/Windows/macOS/BSD/AIX/Solaris focused tests and cross-builds, then full tests/race/vet/Checkptr when runners execute. Current GitHub Actions jobs remain queued with no runner steps; no runtime validation is claimed.
-- Progress: Linux and Windows cleanup now bind enumeration identity through deletion; generic Unix remains best-effort with a documented final pathname race. Cross-platform runtime validation remains (approximately 90%).
+- Progress: Linux and Windows bind enumeration identity through deletion; generic Unix now captures enumeration identity and rechecks opened-handle/path identity but retains the final pathname race. Cross-platform runtime validation remains (approximately 90%).
 
 ## 2026-12-22 — WAL writer-lease lifecycle and stale-marker audit
 
