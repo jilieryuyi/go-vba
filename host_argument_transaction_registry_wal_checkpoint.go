@@ -367,6 +367,7 @@ func cleanupStaleWALSnapshotTemps(snapshotPath string) error {
 		return fmt.Errorf("govba: enumerate stale WAL snapshot temps: %w", err)
 	}
 	removed := false
+	var cleanupErr error
 	for _, entry := range entries {
 		name := entry.Name()
 		if !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, ".tmp") {
@@ -378,20 +379,26 @@ func cleanupStaleWALSnapshotTemps(snapshotPath string) error {
 			if errors.Is(err, os.ErrNotExist) {
 				continue
 			}
-			return fmt.Errorf("govba: inspect stale WAL snapshot temp %s: %w", candidate, err)
+			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: inspect stale WAL snapshot temp %s: %w", candidate, err))
+			continue
 		}
 		if !info.Mode().IsRegular() {
-			return fmt.Errorf("govba: refusing to remove non-regular WAL snapshot temp %s", candidate)
+			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: refusing to remove non-regular WAL snapshot temp %s", candidate))
+			continue
 		}
-		if err := os.Remove(candidate); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("govba: remove stale WAL snapshot temp %s: %w", candidate, err)
+		if err := os.Remove(candidate); err != nil {
+			if !errors.Is(err, os.ErrNotExist) {
+				cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: remove stale WAL snapshot temp %s: %w", candidate, err))
+				continue
+			}
+			continue
 		}
 		removed = true
 	}
 	if removed {
 		if err := syncWALSnapshotDirectory(filepath.Dir(snapshotPath)); err != nil {
-			return fmt.Errorf("govba: persist stale WAL snapshot temp cleanup: %w", err)
+			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: persist stale WAL snapshot temp cleanup: %w", err))
 		}
 	}
-	return nil
+	return cleanupErr
 }
