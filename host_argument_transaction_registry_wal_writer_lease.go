@@ -386,7 +386,7 @@ func openVerifiedHostArgumentTransactionWALWriterLeaseDirectory(path string, exp
 // writer process is stopped and no other writer can access this WAL. This
 // function does not attempt PID-based liveness detection.
 func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verification string) (retErr error) {
-	if verification == "" {
+	if strings.TrimSpace(verification) == "" {
 		return fmt.Errorf("%w: explicit verification record is required", ErrInvalidHostArgumentTransaction)
 	}
 	absolute, err := filepath.Abs(walPath)
