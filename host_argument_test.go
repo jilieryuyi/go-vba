@@ -28564,11 +28564,12 @@ func TestWALWriterLeaseMarkerRemovalAtDirectoryRejectsReplacedMarker(t *testing.
 func TestWALWriterLeaseMarkerOpenAtDirectoryRejectsSymlink(t *testing.T) {
 	directory := t.TempDir()
 	walPath := filepath.Join(directory, "operations.wal")
-	directoryHandle, _, err := openHostArgumentTransactionWALFiles(walPath)
+	directoryHandle, walFile, err := openHostArgumentTransactionWALFiles(walPath)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer directoryHandle.Close()
+	defer walFile.Close()
 
 	target := filepath.Join(t.TempDir(), "external-marker-target")
 	const targetPayload = "external target must not be opened as a lease marker"
