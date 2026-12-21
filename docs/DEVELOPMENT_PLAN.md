@@ -1,3 +1,12 @@
+## 2026-12-22 — Portable snapshot open replacement regression
+
+- [x] Add a hook-free production wrapper and a test seam around portable snapshot pathname open, allowing the Lstat-to-open replacement window to be exercised deterministically.
+- [x] Add a portable-only regression test that replaces an existing regular snapshot after identity capture and verifies open rejection, no returned handle, and unchanged replacement/original contents.
+- [x] Keep the regression alongside the portable WAL open/create tests in `host_argument_transaction_registry_wal_other_test.go`; no extra test file.
+- [x] Commits on `main`: `5ef8ae357c3c30b22d8277c283d613e0744091db` and `2c051d07aab136f437b01a57fac9af550e166a08`.
+- [ ] Runtime test, gofmt, race, vet and supported-platform CI remain pending. No push workflow run has yet been returned for the latest test commit; do not interpret this as a pass.
+- Progress: regression seam and deterministic test committed; execution validation pending.
+
 ## 2026-12-22 — Portable WAL exclusive-create race
 
 - [x] Close the absent-entry adoption window in the portable WAL opener: when the pre-open `Lstat` reports not-exist, use `O_CREATE|O_EXCL|O_RDWR` so an entry created by a competing process is not adopted.
