@@ -195,3 +195,13 @@ Do not silence the `unsafeptr` analyzer, blanket-suppress files, or alter COM AB
 - Remaining concrete follow-up: `variantClearCall` is still a shared `func(uintptr) uintptr` seam. SAFEARRAY tests that inspect temporary VARIANT storage convert this callback argument back to `unsafe.Pointer`. Audit all consumers before changing the shared seam; a dedicated typed SAFEARRAY cleanup seam may be lower-risk, but it must preserve the immediate OleAut32 ABI conversion and retry semantics.
 - The prior 65 SAFEARRAY test diagnostics came from run #26538 before the recent typed callback and fake-COM fixture commits. They are a historical baseline, not a current count. No post-change Windows Vet output exists because latest run #26625 is queued with empty job steps.
 - Status: pointer classification refined; no additional production change made because the remaining callback contract is shared and requires a consumer-wide compatibility review. A2 remains in progress; no validation pass is claimed.
+
+
+## Shared VariantClear callback pointer migration (2026-12-21)
+
+- Changed the shared `variantClearCall` callback signature to accept `unsafe.Pointer`. The production wrapper converts the typed pointer to uintptr only for the immediate `procVariantClear.Call` ABI invocation.
+- Migrated production call sites in `automation_variant_windows.go`, `automation_safearray_windows.go`, `automation_event_sink_windows.go`, and `automation_byref_windows.go`. This removes the Go-memory uintptr round trip from VARIANT cleanup, SAFEARRAY temporary cleanup, Event Sink ByRef replacement, and ByRef VARIANT cell cleanup.
+- Migrated existing callbacks in the VARIANT, SAFEARRAY, SAFEARRAY lease/lifetime, Invoke, Event Sink, ByRef scope lease, and Invoke SAFEARRAY bounds tests. Existing test files were reused; no new files created.
+- Numeric pointer offsets retained in a few table tests are only for asserting contiguous VARIANT buffer slot order; they are not converted back to pointers or dereferenced.
+- Actions runs #26628–#26641 are queued; no Windows compile/test/Vet or Linux suite result is available at this checkpoint.
+- Status: typed callback migration committed; Windows diagnostics and runtime validation remain pending. No clean Vet result is claimed.
