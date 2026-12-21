@@ -77,6 +77,13 @@ type HostArgumentTransactionRegistryWAL struct {
 // OpenHostArgumentTransactionRegistryWAL opens the journal, replays valid
 // frames, and truncates only an incomplete final frame. A complete frame with
 // a checksum, sequence, version, or record error is treated as corruption.
+//
+// The WAL and its writer-lease marker are filesystem coordination state. Their
+// parent directory must be writable only by principals trusted to participate
+// in WAL coordination. The lease protects against cooperating independent
+// processes, not a hostile process that can rename or replace entries in the
+// same directory. Newly created directories use mode 0700, but existing
+// directory permissions and ACLs are not tightened or validated here.
 func OpenHostArgumentTransactionRegistryWAL(path string) (*HostArgumentTransactionRegistryWAL, error) {
 	if path == "" {
 		return nil, fmt.Errorf("%w: WAL path is required", ErrInvalidHostArgumentTransaction)
