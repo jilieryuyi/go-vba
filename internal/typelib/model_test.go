@@ -715,6 +715,36 @@ func TestLibraryValidateRejectsMalformedPropertyAccessorDescriptors(t *testing.T
 			},
 			want: "but is not a property",
 		},
+		{
+			name: "Property Let final value is output-only",
+			edit: func(library *Library) {
+				library.Types[0].Members = []Member{{
+					Name: "Value", Kind: MemberProperty, InvokeKind: InvokePropertyPut,
+					Parameters: []Parameter{{Name: "rhs", Type: "Variant", Direction: DirectionOut}},
+				}}
+			},
+			want: "final value parameter must be input-only",
+		},
+		{
+			name: "Property Set final value is retval",
+			edit: func(library *Library) {
+				library.Types[0].Members = []Member{{
+					Name: "Value", Kind: MemberProperty, InvokeKind: InvokePropertyPutRef,
+					Parameters: []Parameter{{Name: "rhs", Type: "Object", ParamFlags: ParamFlagIn | ParamFlagRetval, HasParamFlags: true}},
+				}}
+			},
+			want: "final value parameter must be input-only",
+		},
+		{
+			name: "Property Let final value is LCID metadata",
+			edit: func(library *Library) {
+				library.Types[0].Members = []Member{{
+					Name: "Value", Kind: MemberProperty, InvokeKind: InvokePropertyPut,
+					Parameters: []Parameter{{Name: "rhs", Type: "Long", ParamFlags: ParamFlagIn | ParamFlagLCID, HasParamFlags: true}},
+				}}
+			},
+			want: "final value parameter must be input-only",
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
