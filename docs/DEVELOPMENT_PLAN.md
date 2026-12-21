@@ -13885,3 +13885,16 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: metadata consumer audit 1/1 (100%); cross-layer regression 1/1 (100%); CI validation 0/1 (0%); overall 80%.
 - Commit: `1ef7e7ad`.
 - Next: inspect native TypeInfo extraction for consistency between PARAMFLAG_FHASDEFAULT, PARAMDESCEX presence, and optional flag handling; continue regardless of queued/cancelled CI runs.
+
+## 2026-12-21 — Native TypeInfo optional/default parameter descriptor audit
+
+- [x] Reconcile current `main` HEAD `957e935fde1d64228d58b4bea3ad9581e6b6cf26` and the latest completed PARAMFLAGS direction/retval projection increments before extending the plan.
+- [x] Re-inspect `internal/runtime/automation_event_typelib_windows.go`: event projection currently computes Optional from normalized `Parameter.Optional` OR raw `PARAMFLAG_FOPT`, and HasDefault from normalized `Parameter.HasDefault` OR raw `PARAMFLAG_FHASDEFAULT`; default conversion is attempted whenever either source marks a default.
+- [x] Re-inspect the existing `internal/runtime/automation_event_typelib_windows_test.go` and `internal/typelib/model_test.go`; current fixtures cover normalized optional/default, raw optional flags, raw direction fallback, and retval/LCID filtering. Keep further coverage in these existing module files.
+- [ ] Trace the Windows native TypeInfo import path from `ITypeInfo::GetFuncDesc` / `ELEMDESC` / `PARAMDESC` through `PARAMDESCEX` and confirm the importer reads the default VARIANT only when `PARAMFLAG_FHASDEFAULT` is set and the descriptor pointer is valid.
+- [ ] Add table-driven native-import regressions for FHASDEFAULT absent/present, nil/valid PARAMDESCEX, malformed/truncated default metadata where representable by the test seam, and the independent FOPT flag; assert no accidental default materialization.
+- [ ] Verify the normalized `Optional`, `HasDefault`, `Default`, `ParamFlags`, and `HasParamFlags` fields remain mutually consistent through validation, clone/serialization, and event projection.
+- [ ] Run focused TypeLib/event projection tests, Linux full/race/Vet, Windows amd64 native tests/Vet, and amd64/arm64 cross-compilation; inspect actual CI job logs and repair any concrete failures without pausing implementation.
+- Progress: planning and downstream projection audit 2/5 (40%); native importer trace, targeted regressions, and executable validation remain open. No test or CI pass is claimed by this audit.
+- CI checkpoint: push run #26993 (ID `50724391221`) for the inspected HEAD is pending and currently exposes no jobs; pending is not a pass.
+- Next: locate and audit the native TypeInfo parameter descriptor importer, then add only missing regressions to existing TypeLib/event TypeInfo test modules.
