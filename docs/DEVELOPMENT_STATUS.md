@@ -25405,3 +25405,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Linux now follows the same identity-before-hook rule and has a matching replacement-preservation regression in the existing Linux test module.
 - The `!linux && !windows` fallback still performs pathname-based cleanup bracketed by pinned-directory checks. Its source comments correctly disclose that it cannot close each unlink's parent-path replacement window; this limitation is retained rather than overstating portable security.
 - Latest CI evidence available during this continuation: runs #28135 and #28137 still report all three jobs queued (Linux, Windows, macOS). No runner logs or test conclusions are available. Do not mark validation complete until jobs execute.
+
+## 2026-12-22 — Pinned WAL writer-lease directory lifecycle audit / CI checkpoint
+
+- Current main HEAD observed: 8e1f5d9a70b2778578d7973029c9031fc938077a (docs: detail pinned WAL lease lifecycle plan).
+- Source audit confirms host_argument_transaction_registry_wal_writer_lease.go retains a directory handle for directory sync and final close, but host_argument_transaction_registry_wal_fs_linux.go still creates the marker using a separately opened-and-closed directory descriptor. Marker read/removal and failed-create cleanup also reopen the parent path. The full pinned-capability lifecycle is therefore in progress, not complete.
+- Next source increment: pass the retained directory handle through Linux marker creation, failed-create cleanup, normal release/quarantine, and directory sync; keep platform-specific fallbacks and their trust-boundary limitations explicit. Add boundary regressions to existing grouped platform test files.
+- Latest push workflow: https://github.com/jilieryuyi/go-vba/actions/runs/50880799438, run ID 50880799438, HEAD 8e1f5d9a70b2778578d7973029c9031fc938077a. Windows native Automation, macOS Unix validation, and Linux Test are all queued; jobs API reports steps=null. No test, race, vet, or native-platform pass/failure is available yet.
+- Continue source work while runners are queued; once jobs start, inspect job logs and repair actionable failures without blocking independent implementation. Do not mark queued jobs as passed.
