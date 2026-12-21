@@ -4930,3 +4930,38 @@ func TestAutomationResourceScopeCloseReconcilesConcurrentDirectClose(t *testing.
 		}
 	}
 }
+
+
+func TestAutomationResourceTransfersRejectClosedSourceWithPendingCleanup(t *testing.T) {
+	t.Run("single resource transfer", func(t *testing.T) {
+		transient := errors.New("transient cleanup failure")
+		attempts := 0
+		var source, target AutomationResourceScope
+		resource, err := source.Own(func() error { attempts++; if attempts == 1 { return transient }; return nil })
+		if err != nil { t.Fatal(err) }
+		if err := source.Close(); !errors.Is(err, transient) { t.Fatalf("first source Close = %v, want transient failure", err) }
+		if err := resource.TransferTo(&target); err == nil { t.Fatal("TransferTo succeeded after source Close was requested") }
+		if err := resource.TransferTo(&source); err == nil { t.Fatal("same-scope TransferTo succeeded after source Close was requested") }
+		if len(source.resources) != 1 || source.resources[0] != resource || len(target.resources) != 0 || resource.owner != &source { t.Fatal("rejected transfer changed resource ownership") }
+		if err := source.Close(); err != nil { t.Fatalf("source cleanup retry: %v", err) }
+		if attempts != 2 || len(source.resources) != 0 { t.Fatalf("cleanup attempts=%d, source resources=%d; want 2 and 0", attempts, len(source.resources)) }
+	})
+	t.Run("dependency group transfer", func(t *testing.T) {
+		transient := errors.New("root cleanup failure")
+		rootAttempts := 0
+		var source, target AutomationResourceScope
+		root, err := source.Own(func() error { rootAttempts++; if rootAttempts == 1 { return transient }; return nil })
+		if err != nil { t.Fatal(err) }
+		var dependentCalls atomic.Int32
+		dependent, err := source.OwnAfter(func() error { dependentCalls.Add(1); return nil }, root)
+		if err != nil { t.Fatal(err) }
+		closeErr := source.Close()
+		if !errors.Is(closeErr, transient) || !errors.Is(closeErr, ErrAutomationResourceDependencyPending) { t.Fatalf("first source Close = %v, want root failure and pending dependent", closeErr) }
+		if err := source.TransferResourcesTo(&target, root, dependent); err == nil { t.Fatal("group transfer succeeded after source Close was requested") }
+		if len(source.resources) != 2 || source.resources[0] != root || source.resources[1] != dependent || len(target.resources) != 0 { t.Fatal("rejected group transfer changed scope registries") }
+		if root.owner != &source || dependent.owner != &source { t.Fatal("rejected group transfer changed resource owners") }
+		if err := source.Close(); err != nil { t.Fatalf("source cleanup retry: %v", err) }
+		if rootAttempts != 2 || dependentCalls.Load() != 1 { t.Fatalf("cleanup attempts root=%d dependent=%d, want 2 and 1", rootAttempts, dependentCalls.Load()) }
+		if len(source.resources) != 0 || len(target.resources) != 0 { t.Fatal("scope registries not empty after successful retry") }
+	})
+}
