@@ -33053,7 +33053,6 @@ func TestVerifiedStaleWALWriterLeaseRejectsBlankVerification(t *testing.T) {
 	}
 }
 
-
 func TestValidateUniqueWALWriterLeaseJSONFieldsRejectsCaseInsensitiveAliases(t *testing.T) {
 	fields := []string{"version", "pid", "hostname", "token", "wal_path", "created_at"}
 	for _, field := range fields {
@@ -33090,7 +33089,6 @@ func TestVerifiedStaleWALWriterLeaseRejectsCaseInsensitiveDuplicateFields(t *tes
 		t.Fatalf("rejected cleanup changed marker: got %q, want %q", got, marker)
 	}
 }
-
 
 func TestValidateUniqueWALWriterLeaseJSONFieldsDecodesEscapedFieldNames(t *testing.T) {
 	aliases := []struct {
