@@ -32,3 +32,19 @@ Historical Actions job #156450673489 reported:
 
 - `bd00247764a3bd2de9b42201f946afdf3094a03e` — `test: expose locked revision from dispatch write lease`.
 - `f932a170599a64d86b7d8e8bba73bcea7118f9cb` — `test: assert enriched property-put argument diagnostic`.
+
+## Follow-up — re-entrant cleanup retry tests
+
+A further audit found two older test cases that contradicted the implementation's explicit non-blocking cleanup contract:
+
+- The cell-level "SerializesRelease" test expected a concurrent retry to wait for the active Release, although `RetryCleanupStatus` uses `TryLock` and must return promptly.
+- The transaction-level "ProcessesReentrantPendingWithoutLoss" test expected a concurrent retry to drain re-entrant work while another transaction cleanup pass was inside an external callback. The transaction cleanup lease intentionally prevents overlapping Release callbacks.
+
+Both tests now assert prompt return during the active pass, verify no duplicate/overlapping Release, and confirm the failed detached owner plus re-entrant pending owner remain queued and are drained in reverse acquisition order by the next retry. The Commit re-entry regression was corrected to the same contract.
+
+Commits:
+- `02a7c93615efeb1fb1fd6510baa65250eac003a8` — Commit re-entry test synchronization.
+- `3b5fec5ee67286d497d940f933094d52b9100716` — cell and transaction concurrent retry expectations.
+- `a68e1544af43f3809929d9491f8cab9e53b2f0e1` — development plan update.
+
+Current validation: Runs #27298–#27301 have independently allocated Linux/Windows jobs but remain queued. Run #27293 is still in progress on its earlier SHA; its Linux job log endpoint currently returns BlobNotFound, so no result is inferred from that missing log. No CI pass is claimed for the new tests yet.
