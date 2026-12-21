@@ -1046,3 +1046,46 @@ func TestNativeAutomationVariantArgMarshalsMissingAsDISP_E_PARAMNOTFOUND(t *test
 	}
 }
 
+func TestNativeAutomationVariantArgVARTYPEDoesNotReadDuringClear(t *testing.T) {
+	original := variantClearCall
+	defer func() { variantClearCall = original }()
+	variant := &NativeAutomationVariantArg{
+		initialized: true,
+	}
+	variant.layout.vt = uint16(AutomationVTI4)
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
+		if pointer != unsafe.Pointer(&variant.layout) {
+			t.Fatalf("VariantClear pointer=%p, want %p", pointer, &variant.layout)
+		}
+		// Simulate VariantClear mutating the native VARTYPE while the callback
+		// is active. VARTYPE must not observe this in-progress layout.
+		variant.layout.vt = uint16(AutomationVTEmpty)
+		close(entered)
+		<-release
+		return 0
+	}
+	clearDone := make(chan error, 1)
+	go func() { clearDone <- variant.Clear() }()
+	select {
+	case <-entered:
+	case <-time.After(time.Second):
+		t.Fatal("VariantClear callback did not start")
+	}
+	if got := variant.VARTYPE(); got != 0 {
+		t.Fatalf("VARTYPE during Clear=%#x, want unavailable (0)", got)
+	}
+	close(release)
+	select {
+	case err := <-clearDone:
+		if err != nil {
+			t.Fatalf("Clear: %v", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("Clear did not finish after releasing callback")
+	}
+	if got := variant.VARTYPE(); got != uint16(AutomationVTEmpty) {
+		t.Fatalf("VARTYPE after Clear=%#x, want VT_EMPTY", got)
+	}
+}
