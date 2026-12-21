@@ -32764,3 +32764,27 @@ func TestWALWriterLeaseVerifiedDirectoryOpenRejectsReplacement(t *testing.T) {
 		t.Fatalf("replacement directory was unexpectedly modified: %v", entries)
 	}
 }
+
+
+func TestVerifiedStaleWALWriterLeaseRejectsBlankVerification(t *testing.T) {
+	for _, verification := range []string{"", " ", "\t\n"} {
+		t.Run(fmt.Sprintf("verification_%q", verification), func(t *testing.T) {
+			walPath := filepath.Join(t.TempDir(), "blank-verification.wal")
+			markerPath := walPath + ".writer-lock"
+			marker := []byte("interrupted marker")
+			if err := os.WriteFile(markerPath, marker, 0600); err != nil {
+				t.Fatal(err)
+			}
+			if err := RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verification); err == nil {
+				t.Fatal("stale marker cleanup accepted a blank verification assertion")
+			}
+			got, err := os.ReadFile(markerPath)
+			if err != nil {
+				t.Fatalf("marker read after rejected cleanup: %v", err)
+			}
+			if !bytes.Equal(got, marker) {
+				t.Fatalf("rejected cleanup changed marker: got %q, want %q", got, marker)
+			}
+		})
+	}
+}
