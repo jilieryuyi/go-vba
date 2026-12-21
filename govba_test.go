@@ -2131,12 +2131,12 @@ func TestHostArgumentTransactionCallbacksRecoverLegacyNilPanics(t *testing.T) {
 }
 
 
-// TestFileHostArgumentTransactionRegistryCanonicalizesSymlinkedDirectories
-// ensures path aliases share one process-local lock, preventing concurrent
-// snapshot writers from bypassing each other's serialization.
-func TestFileHostArgumentTransactionRegistryCanonicalizesSymlinkedDirectories(t *testing.T) {
+// TestFileHostArgumentTransactionRegistryCanonicalizesSymlinkedPaths ensures
+// directory and file symlink aliases share one process-local lock, preventing
+// concurrent snapshot writers from bypassing each other's serialization.
+func TestFileHostArgumentTransactionRegistryCanonicalizesSymlinkedPaths(t *testing.T) {
 	if goruntime.GOOS == "windows" {
-		t.Skip("directory symlink creation requires platform privileges on Windows")
+		t.Skip("symlink creation may require platform privileges on Windows")
 	}
 	root := t.TempDir()
 	realDir := filepath.Join(root, "real")
@@ -2147,7 +2147,8 @@ func TestFileHostArgumentTransactionRegistryCanonicalizesSymlinkedDirectories(t 
 	if err := os.Symlink(realDir, aliasDir); err != nil {
 		t.Fatal(err)
 	}
-	first, err := OpenFileHostArgumentTransactionOperationRegistry(filepath.Join(realDir, "registry.json"))
+	registryPath := filepath.Join(realDir, "registry.json")
+	first, err := OpenFileHostArgumentTransactionOperationRegistry(registryPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2156,6 +2157,19 @@ func TestFileHostArgumentTransactionRegistryCanonicalizesSymlinkedDirectories(t 
 		t.Fatal(err)
 	}
 	if first.lock != second.lock {
-		t.Fatal("symlink aliases selected different registry locks")
+		t.Fatal("directory symlink alias selected a different registry lock")
+	}
+
+	// Existing file symlinks must resolve to the same canonical lock key too.
+	fileAlias := filepath.Join(root, "registry-alias.json")
+	if err := os.Symlink(registryPath, fileAlias); err != nil {
+		t.Fatal(err)
+	}
+	third, err := OpenFileHostArgumentTransactionOperationRegistry(fileAlias)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.lock != third.lock {
+		t.Fatal("file symlink alias selected a different registry lock")
 	}
 }
