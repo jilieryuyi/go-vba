@@ -175,48 +175,58 @@ func verifyHostArgumentTransactionWALSingleLink(file *os.File) error {
 }
 
 func openHostArgumentTransactionWALFiles(path string) (*os.File, *os.File, error) {
-	directory, err := os.Open(filepath.Dir(path))
+	directory, err := openHostArgumentTransactionStoreDirectory(filepath.Dir(path), nil)
 	if err != nil {
 		return nil, nil, err
 	}
-	closeDirectory := func() { _ = directory.Close() }
-
-	// Refuse an existing symlink/reparse point before opening. The post-open
-	// Lstat/Stat identity comparison below also catches replacement between
-	// this check and OpenFile, before the caller can chmod or write the handle.
-	beforeInfo, beforeErr := os.Lstat(path)
-	if beforeErr != nil && !os.IsNotExist(beforeErr) {
-		closeDirectory()
-		return nil, nil, beforeErr
-	}
-	if beforeErr == nil && !beforeInfo.Mode().IsRegular() {
-		closeDirectory()
-		return nil, nil, fmt.Errorf("WAL entry is not a regular file")
-	}
-
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0600)
+	name := filepath.Base(path)
+	wide, err := syscall.UTF16FromString(name)
 	if err != nil {
-		closeDirectory()
-		return nil, nil, err
+		return nil, nil, closeWindowsTransactionStoreFileOnError(directory, "encode WAL entry name", err)
 	}
-	fileInfo, statErr := file.Stat()
-	pathInfo, pathErr := os.Lstat(path)
-	if statErr != nil || pathErr != nil || !fileInfo.Mode().IsRegular() ||
-		!pathInfo.Mode().IsRegular() || !os.SameFile(fileInfo, pathInfo) {
-		_ = file.Close()
-		closeDirectory()
-		if statErr != nil {
-			return nil, nil, statErr
-		}
-		if pathErr != nil {
-			return nil, nil, pathErr
-		}
-		return nil, nil, fmt.Errorf("WAL entry changed or is not a regular file")
+	byteLength := (len(wide) - 1) * 2
+	u := transactionStoreUnicodeString{Length: uint16(byteLength), MaximumLength: uint16(byteLength), Buffer: &wide[0]}
+	oa := transactionStoreObjectAttributes{
+		Length: uint32(unsafe.Sizeof(transactionStoreObjectAttributes{})),
+		RootDirectory: directory.Fd(),
+		ObjectName: &u,
+		Attributes: transactionStoreObjCaseInsensitive,
 	}
+	var handle syscall.Handle
+	var iosb transactionStoreIOStatusBlock
+	status, _, _ := transactionStoreNtCreateFile.Call(
+		uintptr(unsafe.Pointer(&handle)),
+		transactionStoreDelete|transactionStoreFileReadData|transactionStoreFileWriteData|
+			transactionStoreFileReadAttributes|transactionStoreFileWriteAttributes|transactionStoreSynchronize,
+		uintptr(unsafe.Pointer(&oa)), uintptr(unsafe.Pointer(&iosb)), 0,
+		transactionStoreFileAttributeNormal,
+		transactionStoreShareRead|transactionStoreShareWrite|transactionStoreShareDelete,
+		3, // FILE_OPEN_IF: open the existing WAL or create it relative to the pinned directory.
+		transactionStoreFileNonDirectory|transactionStoreFileSynchronous|transactionStoreOpenReparsePoint,
+		0, 0,
+	)
+	runtime.KeepAlive(wide)
+	runtime.KeepAlive(u)
+	runtime.KeepAlive(oa)
+	runtime.KeepAlive(&iosb)
+	runtime.KeepAlive(&handle)
+	if err := windowsTransactionStoreNativeCallError("NtCreateFile WAL open-or-create", name, status, &iosb); err != nil {
+		return nil, nil, closeWindowsTransactionStoreFileOnError(directory, "open WAL entry", err)
+	}
+	file := os.NewFile(uintptr(handle), path)
 	if err := verifyHostArgumentTransactionWALSingleLink(file); err != nil {
-		_ = file.Close()
-		closeDirectory()
-		return nil, nil, err
+		return nil, nil, errors.Join(err,
+			closeWindowsTransactionStoreFileOnError(file, "reject WAL entry", err),
+			closeWindowsTransactionStoreFileOnError(directory, "close WAL directory after rejection", nil))
+	}
+	info, err := file.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		if err == nil {
+			err = fmt.Errorf("govba: WAL entry is not a regular file")
+		}
+		return nil, nil, errors.Join(err,
+			closeWindowsTransactionStoreFileOnError(file, "reject WAL entry", nil),
+			closeWindowsTransactionStoreFileOnError(directory, "close WAL directory after rejection", nil))
 	}
 	return directory, file, nil
 }
@@ -233,22 +243,39 @@ func verifyHostArgumentTransactionWALAtDirectory(directory *os.File, walPath str
 	if err != nil || !currentDirectoryInfo.IsDir() || !os.SameFile(pinnedDirectoryInfo, currentDirectoryInfo) {
 		return fmt.Errorf("%w: WAL parent directory was replaced", ErrHostArgumentTransactionWALPathReplaced)
 	}
-
-	if walFile == nil { return fmt.Errorf("%w: WAL file handle is unavailable", ErrHostArgumentTransactionWALPathReplaced) }
-	if knownInfo == nil {
-		var err error
-		knownInfo, err = walFile.Stat()
-		if err != nil { return err }
+	if walFile == nil {
+		return fmt.Errorf("%w: WAL file handle is unavailable", ErrHostArgumentTransactionWALPathReplaced)
 	}
-	pathInfo, err := os.Stat(walPath)
-	if err != nil {
-		if os.IsNotExist(err) { return ErrHostArgumentTransactionWALPathReplaced }
+	if knownInfo == nil {
+		knownInfo, err = walFile.Stat()
+		if err != nil {
+			return fmt.Errorf("govba: inspect open WAL: %w", err)
+		}
+	}
+	if err := verifyHostArgumentTransactionWALSingleLink(walFile); err != nil {
 		return err
 	}
-	if !os.SameFile(knownInfo, pathInfo) { return ErrHostArgumentTransactionWALPathReplaced }
-	if err := verifyHostArgumentTransactionWALSingleLink(walFile); err != nil { return err }
+	entry, err := openHostArgumentTransactionStoreEntryAt(directory, filepath.Base(walPath))
+	if err != nil {
+		return fmt.Errorf("%w: reopen WAL relative to pinned directory: %v", ErrHostArgumentTransactionWALPathReplaced, err)
+	}
+	defer entry.Close()
+	entryInfo, err := entry.Stat()
+	if err != nil {
+		return fmt.Errorf("govba: inspect WAL directory entry: %w", err)
+	}
+	if !entryInfo.Mode().IsRegular() {
+		return ErrHostArgumentTransactionWALPathReplaced
+	}
+	if err := verifyHostArgumentTransactionWALSingleLink(entry); err != nil {
+		return err
+	}
+	if !os.SameFile(knownInfo, entryInfo) {
+		return ErrHostArgumentTransactionWALPathReplaced
+	}
 	return nil
 }
+
 
 func readHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) ([]byte, error) {
 	file, err := openHostArgumentTransactionWALSnapshot(directory, walPath)
