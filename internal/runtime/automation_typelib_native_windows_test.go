@@ -96,6 +96,21 @@ func TestNativeAutomationTypeLibDescriptorABISizes(t *testing.T) {
 	}
 }
 
+func TestNativeAutomationDescriptorPointerAlignment(t *testing.T) {
+	alignment := unsafe.Alignof(nativeAutomationTypeDescLayout{})
+	if err := nativeAutomationValidateDescriptorPointer(alignment, alignment, "TYPEDESC"); err != nil {
+		t.Fatalf("aligned descriptor pointer rejected: %v", err)
+	}
+	for _, pointer := range []uintptr{0, 1, alignment + 1} {
+		if err := nativeAutomationValidateDescriptorPointer(pointer, alignment, "TYPEDESC"); err == nil {
+			t.Errorf("invalid descriptor pointer 0x%X accepted", pointer)
+		}
+	}
+	if err := nativeAutomationValidateDescriptorPointer(alignment, 0, "TYPEDESC"); err == nil {
+		t.Fatal("zero alignment accepted")
+	}
+}
+
 func TestNativeAutomationParameterArrayValidation(t *testing.T) {
 	if values, err := nativeAutomationParameterArray(0, 0); err != nil || len(values) != 0 {
 		t.Fatalf("empty parameter array = %#v, %v", values, err)
