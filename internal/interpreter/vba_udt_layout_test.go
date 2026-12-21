@@ -6114,6 +6114,10 @@ func TestGetFileUDTRecordDecodeFailureRestoresCursorAndLastLoc(t *testing.T) {
 	if got, err := ctx.Loc(35); err != nil || got != 1 {
 		t.Fatalf("prior Random Loc = %d, %v; want 1", got, err)
 	}
+	// Preserve an earlier incomplete-Get state as well as Loc/cursor when
+	// decoding a complete record fails at the UDT layer.
+	file := ctx.openFile(35, "Get")
+	file.lastGetIncomplete = true
 	if _, err := ctx.GetFileUDTRecord(35, 2, layout, destination); err == nil || !strings.Contains(err.Error(), "non-ASCII") {
 		t.Fatalf("GetFileUDTRecord decode error = %v, want non-ASCII failure", err)
 	}
@@ -6122,6 +6126,9 @@ func TestGetFileUDTRecordDecodeFailureRestoresCursorAndLastLoc(t *testing.T) {
 	}
 	if got, err := ctx.Loc(35); err != nil || got != 1 {
 		t.Fatalf("Random Loc after failed typed Get = %d, %v; want prior record 1", got, err)
+	}
+	if !file.lastGetIncomplete {
+		t.Fatal("failed typed Get cleared the prior incomplete-Get state")
 	}
 }
 
