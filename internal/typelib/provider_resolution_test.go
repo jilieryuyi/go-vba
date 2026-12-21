@@ -774,3 +774,24 @@ func TestResolveCoClassInterfacesWithProviderHonorsCanceledContextBeforeExternal
 		t.Fatalf("provider calls = %d, want 0 for canceled context", calls)
 	}
 }
+
+func TestResolveCoClassInterfacesWithProviderHonorsCanceledContextWithoutReferences(t *testing.T) {
+	root := &Library{
+		Identity: Identity{GUID: "{CANCELED-EMPTY-COCLASS-ROOT}", Version: "1.0", LCID: "0"},
+		Name: "CanceledEmptyCoClassRoot",
+		Types: []Type{{
+			Name: "EmptyObject",
+			Kind: KindCoClass,
+		}},
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	resolved, err := root.ResolveCoClassInterfacesWithProvider(ctx, nil, "EmptyObject")
+	if err != context.Canceled {
+		t.Fatalf("resolution error = %v, want context.Canceled", err)
+	}
+	if resolved.Default != nil || len(resolved.Implemented) != 0 || len(resolved.Sources) != 0 {
+		t.Fatalf("partial result = %#v, want empty result on canceled context", resolved)
+	}
+}
