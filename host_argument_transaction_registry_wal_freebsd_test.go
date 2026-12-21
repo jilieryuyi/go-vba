@@ -231,3 +231,45 @@ func TestFreeBSDRecoveryTempCleanupRemovesVerifiedOrphan(t *testing.T) {
 		t.Fatalf("verified orphan still exists or has unexpected stat error: %v", err)
 	}
 }
+
+
+func TestFreeBSDRecoveryTempCleanupSyncFailureCanBeRetried(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Chmod(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, ".recovery-lease-key-sync.tmp")
+	if err := os.WriteFile(path, []byte("orphan"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	syncErr := errors.New("injected directory sync failure")
+	syncCalls := 0
+	err = cleanupRecoveryTempsAtRootWithSyncHook(root, rootInfo, []string{".recovery-lease-key-"}, func(*os.File) error {
+		syncCalls++
+		return syncErr
+	}, nil)
+	if !errors.Is(err, syncErr) {
+		t.Fatalf("cleanup error = %v, want injected sync failure", err)
+	}
+	if _, statErr := os.Lstat(path); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("orphan remains after cleanup: %v", statErr)
+	}
+	if syncCalls != 1 {
+		t.Fatalf("directory sync calls = %d, want 1", syncCalls)
+	}
+
+	syncCalls = 0
+	if err := cleanupRecoveryTempsAtRootWithSyncHook(root, rootInfo, []string{".recovery-lease-key-"}, func(*os.File) error {
+		syncCalls++
+		return nil
+	}, nil); err != nil {
+		t.Fatalf("retry empty cleanup and sync directory: %v", err)
+	}
+	if syncCalls != 1 {
+		t.Fatalf("empty retry directory sync calls = %d, want 1", syncCalls)
+	}
+}
