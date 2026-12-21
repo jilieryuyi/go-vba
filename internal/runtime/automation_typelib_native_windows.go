@@ -56,9 +56,14 @@ func LoadNativeAutomationTypeLibrary(guid NativeAutomationTypeLibGUID, major, mi
 		uintptr(lcid), uintptr(unsafe.Pointer(&library)))
 	runtime.KeepAlive(&guid)
 	if int32(hr) < 0 {
-		if library != 0 { nativeAutomationReleaseCOMPointer(library) }
-		return nil, fmt.Errorf("LoadRegTypeLib(%s, %d.%d, LCID %d) failed: HRESULT 0x%08X (%v)",
+		failure := fmt.Errorf("LoadRegTypeLib(%s, %d.%d, LCID %d) failed: HRESULT 0x%08X (%v)",
 			guid.String(), major, minor, lcid, uint32(hr), callErr)
+		if library != 0 {
+			if releaseErr := nativeAutomationReleaseCOMPointer(library); releaseErr != nil {
+				return nil, errors.Join(failure, fmt.Errorf("release unexpected ITypeLib output: %w", releaseErr))
+			}
+		}
+		return nil, failure
 	}
 	if library == 0 {
 		return nil, errors.New("LoadRegTypeLib succeeded with a nil ITypeLib pointer")
@@ -136,8 +141,13 @@ func (library *NativeAutomationTypeLibrary) TypeInfo(index uint32) (*NativeAutom
 	hr, _, _ := syscall.SyscallN(method, pointer, uintptr(index), uintptr(unsafe.Pointer(&typeInfo)))
 	runtime.KeepAlive(library)
 	if int32(hr) < 0 {
-		if typeInfo != 0 { nativeAutomationReleaseCOMPointer(typeInfo) }
-		return nil, fmt.Errorf("ITypeLib.GetTypeInfo(%d) failed: HRESULT 0x%08X", index, uint32(hr))
+		failure := fmt.Errorf("ITypeLib.GetTypeInfo(%d) failed: HRESULT 0x%08X", index, uint32(hr))
+		if typeInfo != 0 {
+			if releaseErr := nativeAutomationReleaseCOMPointer(typeInfo); releaseErr != nil {
+				return nil, errors.Join(failure, fmt.Errorf("release unexpected ITypeInfo output: %w", releaseErr))
+			}
+		}
+		return nil, failure
 	}
 	if typeInfo == 0 { return nil, fmt.Errorf("ITypeLib.GetTypeInfo(%d) returned nil", index) }
 	return &NativeAutomationTypeInfo{pointer: typeInfo}, nil
@@ -356,15 +366,23 @@ func nativeAutomationContainingLibrary(info *NativeAutomationTypeInfo) (*typelib
 		uintptr(unsafe.Pointer(&libraryPointer)), uintptr(unsafe.Pointer(&index)))
 	runtime.KeepAlive(info)
 	if int32(hr) < 0 {
-		if libraryPointer != 0 { nativeAutomationReleaseCOMPointer(libraryPointer) }
-		return nil, fmt.Errorf("ITypeInfo.GetContainingTypeLib failed: HRESULT 0x%08X", uint32(hr))
+		failure := fmt.Errorf("ITypeInfo.GetContainingTypeLib failed: HRESULT 0x%08X", uint32(hr))
+		if libraryPointer != 0 {
+			if releaseErr := nativeAutomationReleaseCOMPointer(libraryPointer); releaseErr != nil {
+				return nil, errors.Join(failure, fmt.Errorf("release unexpected ITypeLib output: %w", releaseErr))
+			}
+		}
+		return nil, failure
 	}
 	if libraryPointer == 0 { return nil, errors.New("GetContainingTypeLib returned nil ITypeLib") }
 	library := &NativeAutomationTypeLibrary{pointer: libraryPointer}
 	defer library.Close()
 	metadata, err := library.Metadata()
 	closeErr := library.Close()
-	if err != nil { return nil, err }
+	if err != nil {
+		if closeErr != nil { return nil, errors.Join(err, fmt.Errorf("release containing ITypeLib: %w", closeErr)) }
+		return nil, err
+	}
 	if closeErr != nil { return nil, fmt.Errorf("release containing ITypeLib: %w", closeErr) }
 	identity := nativeAutomationPortableLibraryIdentity(metadata)
 	return &identity, nil
@@ -445,17 +463,31 @@ func nativeAutomationResolveTypeDesc(pointer uintptr, descriptor nativeAutomatio
 		var referenced uintptr
 		hr, _, _ := syscall.SyscallN(getRefTypeInfo, pointer, descriptor.Union, uintptr(unsafe.Pointer(&referenced)))
 		if int32(hr) < 0 {
-			if referenced != 0 { nativeAutomationReleaseCOMPointer(referenced) }
-			return result, fmt.Errorf("ITypeInfo.GetRefTypeInfo failed: HRESULT 0x%08X", uint32(hr))
+			failure := fmt.Errorf("ITypeInfo.GetRefTypeInfo failed: HRESULT 0x%08X", uint32(hr))
+			if referenced != 0 {
+				if releaseErr := nativeAutomationReleaseCOMPointer(referenced); releaseErr != nil {
+					return result, errors.Join(failure, fmt.Errorf("release unexpected referenced ITypeInfo: %w", releaseErr))
+				}
+			}
+			return result, failure
 		}
 		if referenced == 0 { return result, errors.New("GetRefTypeInfo returned nil ITypeInfo") }
 		child := &NativeAutomationTypeInfo{pointer: referenced}
+		defer child.Close()
 		metadata, metaErr := child.Metadata()
-		if metaErr != nil { child.Close(); return result, metaErr }
-		identity, identityErr := nativeAutomationContainingLibrary(child)
+		var identity *typelib.Identity
+		var identityErr error
+		if metaErr == nil { identity, identityErr = nativeAutomationContainingLibrary(child) }
 		closeErr := child.Close()
-		if identityErr != nil { return result, identityErr }
-		if closeErr != nil { return result, closeErr }
+		if metaErr != nil {
+			if closeErr != nil { return result, errors.Join(metaErr, fmt.Errorf("release referenced ITypeInfo: %w", closeErr)) }
+			return result, metaErr
+		}
+		if identityErr != nil {
+			if closeErr != nil { return result, errors.Join(identityErr, fmt.Errorf("release referenced ITypeInfo: %w", closeErr)) }
+			return result, identityErr
+		}
+		if closeErr != nil { return result, fmt.Errorf("release referenced ITypeInfo: %w", closeErr) }
 		result.Type = metadata.Name
 		result.TypeLibrary = identity
 		return result, nil
