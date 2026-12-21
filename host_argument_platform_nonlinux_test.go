@@ -426,3 +426,57 @@ func TestPortableWALWriterLeaseRemovalRejectsMarkerReplacementBeforeUnlink(t *te
 		t.Fatalf("displaced original marker changed: data=%q err=%v", original, err)
 	}
 }
+
+
+func TestPortableWALWriterLeaseRemovalRejectsSymlinkReplacementBeforeUnlink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows uses handle-relative marker deletion")
+	}
+	root := t.TempDir()
+	directory, err := os.Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	directoryInfo, err := directory.Stat()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	path := filepath.Join(root, "registry.wal.writer-lock")
+	if err := os.WriteFile(path, []byte("original lease marker"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	originalInfo, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	displaced := path + ".displaced"
+	if err := os.Rename(path, displaced); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(t.TempDir(), "outside-marker")
+	const targetPayload = "external target must survive"
+	if err := os.WriteFile(target, []byte(targetPayload), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, path); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+
+	if err := removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory, path, directoryInfo, originalInfo); err == nil {
+		t.Fatal("portable removal accepted a symlink replacing the captured marker")
+	}
+	linkInfo, err := os.Lstat(path)
+	if err != nil || linkInfo.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("replacement symlink changed: info=%v err=%v", linkInfo, err)
+	}
+	got, err := os.ReadFile(target)
+	if err != nil || string(got) != targetPayload {
+		t.Fatalf("external symlink target changed: data=%q err=%v", got, err)
+	}
+	original, err := os.ReadFile(displaced)
+	if err != nil || string(original) != "original lease marker" {
+		t.Fatalf("displaced original marker changed: data=%q err=%v", original, err)
+	}
+}
