@@ -777,18 +777,30 @@ func (r *AutomationResource) Disown() error {
 			r.mu.Unlock()
 			return errors.New("cannot disown Automation resource while its scope is closing or in use")
 		}
-		hasLinks := automationResourceHasDependencyLinksLocked(owner, r)
-		owner.mu.Unlock()
-		if hasLinks {
+		if automationResourceHasDependencyLinksLocked(owner, r) {
+			owner.mu.Unlock()
 			r.mu.Unlock()
 			return errors.New("Automation resource with dependency links cannot be disowned independently")
 		}
 	}
+	// Keep the owner lock until both resource state and registry membership
+	// change. Otherwise Scope.Close could begin after validation but before
+	// the resource is marked disowned, snapshotting a resource mid-transfer.
 	r.done = true
 	r.cleanup = nil
 	r.owner = nil
+	if owner != nil {
+		for i, candidate := range owner.resources {
+			if candidate == r {
+				copy(owner.resources[i:], owner.resources[i+1:])
+				owner.resources[len(owner.resources)-1] = nil
+				owner.resources = owner.resources[:len(owner.resources)-1]
+				break
+			}
+		}
+		owner.mu.Unlock()
+	}
 	r.mu.Unlock()
-	detachAutomationResource(owner, r)
 	return nil
 }
 
