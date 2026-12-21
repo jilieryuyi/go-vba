@@ -2479,6 +2479,60 @@ func TestNativeAutomationEventSinkCloseRetainsOwnershipWhenReleaseFails(t *testi
 }
 
 
+func TestNativeAutomationEventSinkFinalReleaseRetriesPartialVirtualFree(t *testing.T) {
+	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	pointer := sink.Pointer()
+	state := nativeEventState(pointer)
+	if state == nil {
+		t.Fatal("new sink has no native state")
+	}
+
+	originalFree := nativeEventFreeCall
+	originalRelease := nativeEventSinkOwnerReleaseCall
+	injected := errors.New("injected VirtualFree failure")
+	var attempts atomic.Int32
+	nativeEventFreeCall = func(storage unsafe.Pointer) error {
+		if attempts.Add(1) == 1 {
+			return injected
+		}
+		return originalFree(storage)
+	}
+	nativeEventSinkOwnerReleaseCall = nativeEventReleaseChecked
+	defer func() {
+		nativeEventFreeCall = originalFree
+		nativeEventSinkOwnerReleaseCall = originalRelease
+	}()
+
+	if err := sink.Close(); !errors.Is(err, injected) {
+		t.Fatalf("first Close error=%v; want injected VirtualFree failure", err)
+	}
+	if sink.Pointer() != pointer {
+		t.Fatalf("sink pointer after partial free=%#x; want %#x", sink.Pointer(), pointer)
+	}
+	if nativeEventState(pointer) != state {
+		t.Fatal("partial final Release discarded retryable native state")
+	}
+	if !state.vtableFreed || state.objectFreed {
+		t.Fatalf("partial free state: vtableFreed=%v objectFreed=%v; want true,false", state.vtableFreed, state.objectFreed)
+	}
+
+	if err := sink.Close(); err != nil {
+		t.Fatalf("retry Close: %v", err)
+	}
+	if sink.Pointer() != 0 {
+		t.Fatalf("sink pointer after successful retry=%#x; want 0", sink.Pointer())
+	}
+	if nativeEventState(pointer) != nil {
+		t.Fatal("successful final Release left native state registered")
+	}
+	if got := attempts.Load(); got != 3 {
+		t.Fatalf("VirtualFree attempts=%d; want 3 (one failure and two successful frees)", got)
+	}
+}
+
 func TestNativeAutomationEventSinkCloseWaitsForTemporaryLeaseAndRetriesRelease(t *testing.T) {
 	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error { return nil })
 	if err != nil { t.Fatal(err) }
