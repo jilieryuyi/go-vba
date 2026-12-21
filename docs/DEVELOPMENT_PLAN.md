@@ -18738,3 +18738,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: release-gate correction committed; native FreeBSD validation remains pending.
 
 - [x] Reconcile earlier plan entries that incorrectly used the FreeBSD 15.1 runtime boundary; the only supported syscall gate is now 16.0 (`kern.osreldate >= 1600000`).
+
+
+## 2026-12-22 — AIX and Solaris rename primitive audit
+
+- [x] Check IBM AIX 7.2 `rename`/`renameat` documentation: an existing destination file is replaced; the documented interface has no exclusive no-replace flag.
+- [x] Check Oracle Solaris 11.4 `renameat(2)` documentation: an existing destination link is removed and replaced; the documented interface has no exclusive no-replace flag.
+- [x] Do not implement quarantine using ordinary AIX/Solaris `renameat`; it has the same destination-overwrite race as the remaining BSD targets.
+- [ ] Check whether any supported AIX/Solaris release exposes a separately documented non-overwriting rename extension or whether the portable fallback should be explicitly fail-closed there.
+- Evidence: IBM AIX 7.2 https://www.ibm.com/docs/zh/aix/7.2.0?topic=r-rename-renameat-subroutine ; Oracle Solaris 11.4 https://docs.oracle.com/cd/E88353_01/html/E37841/renameat-2.html .
+- Progress: standard renameat replacement semantics verified on AIX and Solaris; no safe exclusive primitive established from these interfaces.
