@@ -78,6 +78,53 @@ func (tx *reentrantHostCloseCleanupTransaction) Close() error {
 	return nil
 }
 
+type reentrantDependentHostCloseCleanupTransaction struct {
+	*bridgeTestTransaction
+	adapter    *publicHostArgumentTransactionAdapter
+	closeCalls int
+}
+
+func (tx *reentrantDependentHostCloseCleanupTransaction) Close() error {
+	tx.closeCalls++
+	return tx.adapter.retainPendingDependentStageCleanup(runtimebridge.Nothing(), nil)
+}
+
+func TestPublicHostTransactionAdapterDoesNotCloseWithDependentCleanupRegisteredByHostClose(t *testing.T) {
+	tx := &reentrantDependentHostCloseCleanupTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+	tx.adapter = adapter
+
+	firstErr := adapter.Close()
+	if firstErr == nil || !strings.Contains(firstErr.Error(), "dependent-stage=1") {
+		t.Fatalf("first Close error = %v, want dependent Stage cleanup barrier", firstErr)
+	}
+	adapter.mu.Lock()
+	pending := len(adapter.pendingDependentStageCleanup)
+	closed := adapter.closed
+	hostCloseComplete := adapter.hostCloseComplete
+	adapter.mu.Unlock()
+	if pending != 1 || closed || !hostCloseComplete {
+		t.Fatalf("state after Host Close callback = (dependent=%d, closed=%v, hostCloseComplete=%v), want (1, false, true)", pending, closed, hostCloseComplete)
+	}
+	if tx.closeCalls != 1 {
+		t.Fatalf("Host Close calls = %d, want 1", tx.closeCalls)
+	}
+
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("second Close should drain dependent cleanup without repeating Host Close: %v", err)
+	}
+	adapter.mu.Lock()
+	pending = len(adapter.pendingDependentStageCleanup)
+	closed = adapter.closed
+	adapter.mu.Unlock()
+	if pending != 0 || !closed {
+		t.Fatalf("final state = (dependent=%d, closed=%v), want (0, true)", pending, closed)
+	}
+	if tx.closeCalls != 1 {
+		t.Fatalf("Host Close calls after cleanup retry = %d, want 1", tx.closeCalls)
+	}
+}
+
 func TestPublicHostTransactionAdapterRetriesCleanupRegisteredByHostClose(t *testing.T) {
 	owner := &hostCloseReentrantCleanupOwner{}
 	tx := &reentrantHostCloseCleanupTransaction{
