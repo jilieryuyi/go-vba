@@ -25023,3 +25023,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - No additional confirmed production defect was found in this pass; no speculative runtime change was made.
 - Latest main HEAD: `550f7fa2550b1a8add8310661b09af4ec3daabc8`. Actions runs #27838–#27841 are queued; Jobs API reports `runner_id=0`, empty steps. This is still runner-allocation state, not a Go test failure and not validation evidence. Issue [#10](https://github.com/jilieryuyi/go-vba/issues/10) remains open.
 - Required Linux full/race/Vet, Windows native Automation/Vet/checkptr, and Windows amd64/arm64 cross-compilation remain unverified. Continue development independently and fix source failures once actual runner logs are available.
+
+
+## 2026-12-21 — CI runner blocker follow-up and regression inventory
+
+- Rechecked Actions runs #27832–#27843 at main checkpoint 614cfa3cd4051fd37cc215f86ac1b08ada5ca1dd; runs remain queued, with no completed runner-backed validation available.
+- Re-inspected .github/workflows/ci.yml: Linux formatting, full tests, race, vet, Windows amd64/arm64 cross-compilation, and Windows formatting/full tests/vet/checkptr are configured. Aggregate enforcement remains enabled; no check was bypassed.
+- Re-inventoried existing resource-scope and owned-reference concurrency regressions. Coverage remains grouped in automation_resources_test.go and automation_owned_reference_test.go; no extra test file added.
+- Added current evidence and acceptance distinction to issue #10, comment ID 7917588398.
+- No additional confirmed production defect was found in this pass. Do not classify queued jobs as pass or failure; Linux and Windows runner execution and logs remain outstanding.
