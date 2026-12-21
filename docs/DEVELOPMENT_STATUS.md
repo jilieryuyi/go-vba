@@ -1,3 +1,13 @@
+## 2026-12-22 — WAL acquire verification failure injection
+
+- Source/test commits: `aa61eefe` (isolated final post-create verification seam), `f04e2f72` (end-to-end regression).
+- Added `verifyHostArgumentTransactionWALWriterDirectoryAfterCreate` as a narrow replaceable verification boundary; production default delegates to the existing directory identity verifier.
+- Added `TestWALWriterLeaseAcquireVerificationFailureCleansOnlyOwnedMarker` to existing `host_argument_test.go`. The injected failure moves the just-created marker's parent, creates a replacement directory and marker, and returns a sentinel error.
+- Assertions verify Acquire returns no lease, preserves the injected cause through `errors.Is`, reports the guarded cleanup refusal, and leaves the replacement marker byte-for-byte intact. The original marker remains in the displaced directory because cleanup correctly refuses to mutate a changed parent.
+- This closes deterministic end-to-end test coverage for the final verification rollback branch. It does not close the lower-level marker-entry race between identity check and unlink.
+- CI for the test commit has not yet exposed a workflow run in the commit workflow lookup; no test execution or pass is claimed.
+- Next: inspect platform-specific marker removal implementation and eliminate or explicitly bound the marker-entry TOCTOU, then monitor actual Linux/macOS/Windows CI execution.
+
 ## 2026-12-22 — WAL failed-acquire cleanup regression checkpoint
 
 - Latest source/test commit: `0da1a0bd511abe1d3d0935221c01a2714145ab0b`; development-plan update: `40ebb274823e81f731d731dd901b4f5303dc3e64`.
