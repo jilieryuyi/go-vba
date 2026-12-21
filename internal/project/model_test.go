@@ -1556,7 +1556,7 @@ func TestClassSemanticsDeriveDefaultInstanceAndGlobalAccess(t *testing.T) {
 func TestLoadSourcesRejectsNonBooleanClassHeaderValues(t *testing.T) {
 	for _, value := range []string{"1", "\"True\"", "Enabled", "Not False"} {
 		t.Run(value, func(t *testing.T) {
-			sourceText := "Attribute VB_Name = \"Widget\"\\nAttribute VB_Creatable = " + value + "\\nPublic Sub Run()\\nEnd Sub"
+			sourceText := "Attribute VB_Name = \"Widget\"\nAttribute VB_Creatable = " + value + "\nPublic Sub Run()\nEnd Sub"
 			loaded, _, err := LoadSources("Attributes", "", []ModuleSource{{
 				Name: "Widget", Kind: ast.ClassModule, Path: "Widget.cls", Text: sourceText,
 			}})
