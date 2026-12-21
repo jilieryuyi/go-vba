@@ -31354,6 +31354,67 @@ func TestHostAdapterCloseDrainsIndependentDependentStageAfterStageFailure(t *tes
 }
 
 
+// A Release callback may register a new dependent Stage obligation while its
+// Clone Rollback token is in flight. The released handle must remain retryable
+// until that reentrant dependent obligation is discharged.
+func TestHostAdapterCloseRetriesCloneTokenAfterReentrantDependentRegistration(t *testing.T) {
+	tx := &partialNestedStageArrayTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+	var cloneToken *interpreter.CleanupDependencyToken
+	var registrationErr error
+	callbackLease := &reentrantHostCleanupLease{
+		onClose: func() error {
+			registrationErr = adapter.retainPendingDependentStageCleanup(runtimebridge.Nothing(), cloneToken)
+			return registrationErr
+		},
+	}
+	initialErr := makePendingCloneCleanupForTest(t, &reentrantHostCleanupOwner{lease: callbackLease})
+	var err error
+	cloneToken, err = adapter.retainPendingCloneCleanup(initialErr)
+	if err != nil || cloneToken == nil {
+		t.Fatalf("retain initial Clone Rollback cleanup: token=%v err=%v", cloneToken, err)
+	}
+
+	firstErr := adapter.Close()
+	if !errors.Is(firstErr, interpreter.ErrCleanupDependencyBlocked) {
+		t.Fatalf("first Close error = %v, want reentrant dependency block", firstErr)
+	}
+	if registrationErr != nil {
+		t.Fatalf("Release callback dependent registration: %v", registrationErr)
+	}
+	if callbackLease.closes != 1 {
+		t.Fatalf("Clone Rollback Release callback calls = %d, want 1", callbackLease.closes)
+	}
+	if len(adapter.pendingCloneCleanup) != 1 || len(adapter.pendingCloneCleanupTokens) != 1 {
+		t.Fatalf("Clone Rollback retry queue = %d/%d, want 1/1", len(adapter.pendingCloneCleanup), len(adapter.pendingCloneCleanupTokens))
+	}
+	if len(adapter.pendingDependentStageCleanup) != 0 || len(adapter.pendingDependentStageCleanupTokens) != 0 {
+		t.Fatalf("dependent Stage queue after same-pass cleanup = %d/%d, want 0/0", len(adapter.pendingDependentStageCleanup), len(adapter.pendingDependentStageCleanupTokens))
+	}
+	if cloneToken.Owner() != hostCleanupOwnerClone {
+		t.Fatalf("Clone Rollback token owner after blocked completion = %q, want %q", cloneToken.Owner(), hostCleanupOwnerClone)
+	}
+	if tx.closeCalls != 0 {
+		t.Fatalf("underlying Host Close calls before Clone token completion = %d, want 0", tx.closeCalls)
+	}
+	if err := adapter.cleanupDependencies.Validate(); err != nil {
+		t.Fatalf("cleanup registry after reentrant dependent cleanup: %v", err)
+	}
+
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("second Close after reentrant dependent cleanup: %v", err)
+	}
+	if callbackLease.closes != 1 || tx.closeCalls != 1 {
+		t.Fatalf("final Release/Host Close calls = %d/%d, want 1/1", callbackLease.closes, tx.closeCalls)
+	}
+	if adapter.cleanupDependencies.Pending() != 0 {
+		t.Fatalf("pending cleanup tokens after convergence = %d, want 0", adapter.cleanupDependencies.Pending())
+	}
+	if err := adapter.cleanupDependencies.Validate(); err != nil {
+		t.Fatalf("cleanup registry after convergence: %v", err)
+	}
+}
+
 func TestHostAdapterCloseDrainsIndependentDependentStageDuringCloneRollbackFailure(t *testing.T) {
 	cloneOwner := &completionRaceStageOwner{failFirst: true}
 	cloneSource := runtimebridge.Array([]runtimebridge.Variant{
