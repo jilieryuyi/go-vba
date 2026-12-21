@@ -1,0 +1,27 @@
+# 2026-12-21 — Main-branch CI compile repair
+
+## Plan and progress
+
+- [x] Inspect the latest main-branch Actions run #26530 and retrieve both Linux and Windows job logs.
+- [x] Identify the root causes: duplicate standard/internal `runtime` imports and missing `runtimebridge` alias in root `host_argument_test.go`; malformed nested `GetFileStatement` AST fixture in `internal/semantic/project_test.go`.
+- [x] Repair the root test import aliases (`goruntime` for the Go standard library and `runtimebridge` for the internal runtime package); preserve the existing consolidated test file.
+- [x] Close the missing `GetFileStatement` composite literal in the existing semantic project test; do not create a new test file.
+- [ ] Validate the fixes through the latest main-branch Linux and Windows Actions runs; inspect logs and continue fixing any remaining formatting, vet, test, or cross-compilation failures.
+- [ ] Once the compile baseline is clean, resume the existing LP-03 / LP-06 Variant-array, UDT shape, Get/Put cursor, and failure-atomicity coverage tasks.
+
+## Commits
+
+- `984a85c754e597bcfa25c61312346d4127ab8fc1` — disambiguate standard and internal runtime imports in `host_argument_test.go`.
+- `2ab5c7473dfcf12c91d5c1513c8cfb29b63f09fc` — repair the nested GetFile AST fixture in `internal/semantic/project_test.go`.
+
+## CI evidence
+
+- Previous HEAD `f39daa14058e79cca3a05782bc8749a68ba8751d`, Actions run #26530: Linux and Windows jobs ran and failed.
+- Linux log showed root-package compilation failures from the runtime import collision / missing alias and a malformed struct literal at `internal/semantic/project_test.go:4938`.
+- Windows log additionally reported `possible misuse of unsafe.Pointer` in `internal/runtime/automation_variant_windows_test.go`; determine whether these are still present after compile repair and fix only with a semantically safe change.
+- Follow-up run #26531 was created for commit `984a85c754e597bcfa25c61312346d4127ab8fc1`; its Windows and Linux jobs were still running at the time this record was written. The subsequent semantic-test repair commit is `2ab5c7473dfcf12c91d5c1513c8cfb29b63f09fc`.
+- No validation pass is claimed until the run for the latest HEAD completes with real steps and successful outcomes.
+
+## File and test organization
+
+Both fixes extend existing module-level test files. No new test file was added.
