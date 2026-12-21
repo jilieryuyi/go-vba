@@ -269,19 +269,18 @@ func (info *NativeAutomationTypeInfo) Metadata() (NativeAutomationTypeInfoMetada
 		uintptr(unsafe.Pointer(&name)), uintptr(unsafe.Pointer(&documentation)),
 		uintptr(unsafe.Pointer(&helpContext)), uintptr(unsafe.Pointer(&helpFile)))
 	runtime.KeepAlive(info)
-	if int32(hr) < 0 {
+	defer func() {
 		nativeAutomationFreeBSTR(name)
 		nativeAutomationFreeBSTR(documentation)
 		nativeAutomationFreeBSTR(helpFile)
+	}()
+	if int32(hr) < 0 {
 		return result, fmt.Errorf("ITypeInfo.GetDocumentation failed: HRESULT 0x%08X", uint32(hr))
 	}
 	result.Name = nativeAutomationCopyBSTR(name)
 	result.Documentation = nativeAutomationCopyBSTR(documentation)
 	result.HelpContext = helpContext
 	result.HelpFile = nativeAutomationCopyBSTR(helpFile)
-	nativeAutomationFreeBSTR(name)
-	nativeAutomationFreeBSTR(documentation)
-	nativeAutomationFreeBSTR(helpFile)
 	return result, nil
 }
 
