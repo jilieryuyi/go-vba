@@ -66,7 +66,7 @@ func TestResolveNativeAutomationEventInterfacesFromTypeLibrary(t *testing.T) {
 	if len(parameters) != 2 || parameters[0].DISPID != 0 || parameters[1].DISPID != 1 {
 		t.Fatalf("event parameters=%+v", parameters)
 	}
-	if parameters[1].Direction != "inout" || !parameters[1].Optional {
+	if parameters[1].Direction != "inout" || !parameters[1].ByReference || !parameters[1].Optional {
 		t.Fatalf("ByRef/optional metadata not projected: %+v", parameters[1])
 	}
 }
