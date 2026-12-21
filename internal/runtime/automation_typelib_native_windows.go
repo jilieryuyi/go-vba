@@ -316,13 +316,28 @@ func nativeAutomationReleaseTypeInfoDescriptor(function, infoPointer, descriptor
 	if descriptorPointer == 0 {
 		return nil
 	}
+	// A failed descriptor Release can outlive the caller's ITypeInfo wrapper.
+	// Hold an independent COM reference until the descriptor cleanup succeeds,
+	// so RetryCleanup never calls through a pointer the caller has already closed.
+	if err := addRefNativeAutomationInterface(infoPointer); err != nil {
+		return fmt.Errorf("retain ITypeInfo for %s cleanup: %w", method, err)
+	}
 	var cleanup AutomationResourceScope
-	if _, err := cleanup.Own(func() error {
+	owner, err := cleanup.Own(func() error {
+		return releaseNativeAutomationInterface(infoPointer)
+	})
+	if err != nil {
+		_ = releaseNativeAutomationInterface(infoPointer)
+		return &NativeAutomationTypeInfoDescriptorReleaseError{
+			Cause: fmt.Errorf("register ITypeInfo owner cleanup: %w", err), Cleanup: &cleanup,
+		}
+	}
+	if _, err := cleanup.OwnAfter(func() error {
 		return runNativeAutomationCallback("ITypeInfo."+method, func() error {
 			nativeTypeInfoDescriptorReleaseCall(function, infoPointer, descriptorPointer)
 			return nil
 		})
-	}); err != nil {
+	}, owner); err != nil {
 		return &NativeAutomationTypeInfoDescriptorReleaseError{
 			Cause: fmt.Errorf("register ITypeInfo.%s cleanup: %w", method, err), Cleanup: &cleanup,
 		}

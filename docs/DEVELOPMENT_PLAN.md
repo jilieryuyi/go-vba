@@ -1,3 +1,11 @@
+## 2026-12-21 — Keep ITypeInfo alive across descriptor cleanup retries
+
+- [x] Descriptor cleanup now takes an independent ITypeInfo AddRef before retaining a pending Release obligation.
+- [x] Order cleanup so ReleaseTypeAttr/FuncDesc/VarDesc completes before the retained ITypeInfo reference is released.
+- [x] Add regression coverage for retrying a failed descriptor Release after the wrapper's own reference is closed.
+- [ ] Validate Windows native tests and cross-platform CI when Actions executes.
+- Progress: lifetime fix and regression test committed; runtime verification pending.
+
 ## 2026-12-21 — Validate implemented-interface flags
 
 - [x] Validate IMPLTYPEFLAGS against the four documented Automation bits before mapping interface relationships.

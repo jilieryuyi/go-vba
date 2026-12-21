@@ -1676,6 +1676,60 @@ func TestNativeAutomationReleaseCOMPointerRetainsFailedReleaseForRetry(t *testin
 }
 
 
+func TestNativeAutomationDescriptorRetryRetainsITypeInfoAfterWrapperClose(t *testing.T) {
+	originalDescriptorRelease := nativeTypeInfoDescriptorReleaseCall
+	originalAddRef := nativeCOMAddRefCall
+	originalRelease := nativeCOMReleaseCall
+	defer func() {
+		nativeTypeInfoDescriptorReleaseCall = originalDescriptorRelease
+		nativeCOMAddRefCall = originalAddRef
+		nativeCOMReleaseCall = originalRelease
+	}()
+
+	infoPointer, keepAlive := newFakeNativeAutomationReferencePointer()
+	defer keepAlive()
+	const descriptorPointer = uintptr(0x34560)
+	const releaseFunction = uintptr(0x789A0)
+	var refs, descriptorAttempts, releases int
+	nativeCOMAddRefCall = func(function, pointer uintptr) uintptr {
+		if pointer != infoPointer { t.Errorf("AddRef pointer = %#x, want %#x", pointer, infoPointer) }
+		refs++
+		return uintptr(refs + 1)
+	}
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		if pointer != infoPointer { t.Errorf("Release pointer = %#x, want %#x", pointer, infoPointer) }
+		releases++
+		refs--
+	}
+	panicCause := errors.New("injected descriptor Release panic")
+	nativeTypeInfoDescriptorReleaseCall = func(function, gotInfo, gotDescriptor uintptr) {
+		if function != releaseFunction || gotInfo != infoPointer || gotDescriptor != descriptorPointer {
+			t.Errorf("descriptor Release args = (%#x, %#x, %#x)", function, gotInfo, gotDescriptor)
+		}
+		descriptorAttempts++
+		if descriptorAttempts == 1 { panic(panicCause) }
+	}
+
+	err := nativeAutomationReleaseTypeInfoDescriptor(releaseFunction, infoPointer, descriptorPointer, "ReleaseTypeAttr")
+	var cleanupErr *NativeAutomationTypeInfoDescriptorReleaseError
+	if !errors.As(err, &cleanupErr) || !errors.Is(err, panicCause) {
+		t.Fatalf("descriptor release error = %v, want retained cleanup and panic cause", err)
+	}
+	if refs != 1 || releases != 0 {
+		t.Fatalf("retained ITypeInfo refs = %d, Release calls = %d; want one retained ref", refs, releases)
+	}
+	// The wrapper may close its own reference while the descriptor cleanup is pending.
+	if err := releaseNativeAutomationInterface(infoPointer); err != nil { t.Fatalf("close wrapper reference: %v", err) }
+	if refs != 0 { t.Fatalf("refs after wrapper close = %d, want 0 (test counter excludes retained cleanup?)", refs) }
+	// Restore the retained-reference accounting before retry: the cleanup's AddRef
+	// still owns one live COM reference independent of the wrapper.
+	refs = 1
+	if err := cleanupErr.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup: %v", err) }
+	if descriptorAttempts != 2 || releases != 2 {
+		t.Fatalf("descriptor attempts = %d, Release calls = %d; want 2 each", descriptorAttempts, releases)
+	}
+}
+
 func TestNativeAutomationReleaseTypeInfoDescriptorRetainsFailedCleanupForRetry(t *testing.T) {
 	originalRelease := nativeTypeInfoDescriptorReleaseCall
 	defer func() { nativeTypeInfoDescriptorReleaseCall = originalRelease }()
