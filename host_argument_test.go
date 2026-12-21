@@ -27367,6 +27367,39 @@ func TestCleanupStaleWALSnapshotTempsIsScopedToSnapshotPath(t *testing.T) {
 	}
 }
 
+func TestCleanupStaleWALSnapshotTempsAtDirectoryRejectsSymlink(t *testing.T) {
+	directory := t.TempDir()
+	walPath := filepath.Join(directory, "registry.wal")
+	directoryHandle, walFile, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directoryHandle.Close()
+	defer walFile.Close()
+
+	target := filepath.Join(t.TempDir(), "external-snapshot-target")
+	const targetPayload = "external snapshot target must remain unchanged"
+	if err := os.WriteFile(target, []byte(targetPayload), 0600); err != nil {
+		t.Fatal(err)
+	}
+	tempPath := filepath.Join(directory, walSnapshotTempPatternPrefix(walPath+".snapshot")+"orphan.tmp")
+	if err := os.Symlink(target, tempPath); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+
+	if err := cleanupStaleWALSnapshotTempsAtDirectory(directoryHandle, walPath, walFile); err == nil {
+		t.Fatal("stale WAL snapshot cleanup unexpectedly accepted a symlink")
+	}
+	info, err := os.Lstat(tempPath)
+	if err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("stale snapshot symlink changed: info=%v err=%v", info, err)
+	}
+	got, err := os.ReadFile(target)
+	if err != nil || string(got) != targetPayload {
+		t.Fatalf("external snapshot target changed: data=%q err=%v", got, err)
+	}
+}
+
 func TestCleanupStaleWALSnapshotTempsFailsClosedOnNonRegularArtifact(t *testing.T) {
 	dir := t.TempDir()
 	snapshot := filepath.Join(dir, "registry.wal.snapshot")
