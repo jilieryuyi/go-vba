@@ -18605,3 +18605,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Add deterministic replacement coverage around any proposed final mutation seam; retain the existing fallback test grouping rather than creating another test file.
 - [ ] Execute platform-specific tests once CI runners are assigned.
 - Progress: The remaining portable fallback limitation is now explicitly isolated as an open security item; Linux uses descriptor-relative quarantine and Windows uses handle-based deletion.
+
+
+## 2026-12-22 — Windows recovery-temp durability boundary audit
+
+- [x] Confirm Windows recovery-temp cleanup opens children relative to the pinned directory handle, requests DELETE access, rejects directory/reparse entries, compares the opened file identity with the enumerated identity, and applies deletion to the opened handle.
+- [x] Trace directory durability policy: `syncHostArgumentTransactionStoreDirectory` delegates to `syncWALSnapshotDirectory`; the `!unix` implementation is intentionally a no-op and reports `walSnapshotDirectorySyncSupported() == false`.
+- [x] Record the distinction: Windows handle-based deletion protects object identity, but the current implementation does not claim power-loss durability for directory-entry removal.
+- [ ] Investigate a supported Windows directory metadata flush strategy (including required handle access/flags and filesystem behavior) before enabling it; do not treat `FlushFileBuffers` on a directory as supported without native validation.
+- [ ] Add Windows-specific fault-injection coverage only after a real directory-sync operation is selected; retain existing Windows platform test grouping.
+- [ ] Run native Windows tests and crash/restart validation when Actions runners are available.
+- Progress: Windows identity-safe deletion is implemented and has replacement-after-enumeration coverage; directory-entry durability remains explicitly best-effort pending a verified native flush contract.
