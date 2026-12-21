@@ -17979,3 +17979,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] The BSD implementation still uses descriptor-relative `Unlinkat` after an identity check and does not gain Darwin's exclusive quarantine behavior. The final same-directory entry race remains a separate unresolved limitation.
 - Implementation commits: `975725b9` (BSD explicit rejection), `839e2e33` (portable fallback explicit rejection), `da4d5a30` (grouped regression).
 - Progress: unsupported test-hook behavior is now fail-closed and observable; native execution pending.
+
+
+## 2026-12-22 — BSD ACL and atomic-quarantine capability audit
+
+- [x] Inspect the repository-pinned `golang.org/x/sys v0.28.0` Unix sources for FreeBSD, OpenBSD, NetBSD, and DragonFly.
+- [x] Confirm the inspected generated syscall surfaces expose ordinary `Renameat`, but no common no-replace rename wrapper (`renameat2(RENAME_NOREPLACE)` / Darwin `RenameatxNp`) across these four BSD targets.
+- [x] Confirm the pinned `x/sys/unix` source set has no ACL API wrapper that can provide a common BSD ACL authorization check. The current UID and traditional mode-bit gate is therefore not an ACL audit.
+- [ ] Do not add a purported cross-BSD quarantine implementation based on ordinary `Renameat`: it can replace an existing destination and does not provide the required no-replace guarantee.
+- [ ] Evaluate per-OS ACL syscalls/libraries only with verified signatures, build constraints, and native tests; until then retain the trusted-directory assumption and document ACL grants as a limitation.
+- [ ] Evaluate a safe per-platform quarantine primitive separately. BSD final `Unlinkat` remains descriptor-relative but not inode-conditional; the same-directory replacement window is unresolved.
+- Audit scope: dependency source inspection at tag `v0.28.0`; this is an API-surface audit, not proof that no newer kernel-specific primitive exists.
+- Progress: capability limitations are now grounded in the pinned dependency surface; implementation changes are intentionally deferred rather than introducing an unsafe cross-platform approximation.
