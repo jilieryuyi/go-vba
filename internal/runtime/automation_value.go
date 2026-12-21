@@ -434,7 +434,7 @@ func (value AutomationValue) validateDepth(depth int) error {
 			}
 			return validationErr
 		}
-		validationErr := current.Validate()
+		validationErr := current.validateDepth(depth + 1)
 		if _, independentlyOwned := value.Reference.(interface{ ownsAutomationReferenceSnapshots() }); independentlyOwned {
 			return errors.Join(validationErr, closeAutomationReferenceSnapshot(value.Reference, current))
 		}
