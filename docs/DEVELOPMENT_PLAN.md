@@ -14535,3 +14535,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused TypeLib tests, Linux full/race/Vet, Windows amd64 native tests/Vet/checkptr, and Windows amd64/arm64 cross-compilation; inspect CI logs and repair failures.
 - Progress: setter contract validation and regression cases committed; CI runner remains pending.
 - Commits: `4a7d30d3`, `5af202e9`, `335b5768`.
+
+
+## 2026-12-21 — Reject lossy TYPEDESC modifier encodings
+
+- [x] Audit nested native TYPEDESC decoding and identify that masking with `0x0fff` silently discarded VT_VECTOR / VT_ARRAY / VT_BYREF / VT_RESERVED modifier bits.
+- [x] Reject modifier-bit encodings before decoding the base VARTYPE; native indirection and array descriptors must use VT_PTR, VT_SAFEARRAY, or VT_CARRAY structures.
+- [x] Add grouped Windows-native regression cases for all four modifier-bit classes in the existing `automation_typelib_native_windows_test.go`.
+- [ ] Run Windows amd64 native tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation; inspect CI logs and repair failures.
+- Progress: TYPEDESC lossy-modifier rejection and regression tests committed; latest CI remains pending with no runner jobs.
+- Commits: `85115e2b`, `9f7b9a83`.
