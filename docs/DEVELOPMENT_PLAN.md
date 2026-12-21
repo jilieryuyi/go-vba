@@ -16219,3 +16219,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Confirm resource-scope regressions remain grouped in `internal/runtime/automation_resources_test.go`.
 - [ ] Obtain actual runner-backed Linux full/race/Vet and Windows native/Vet/checkptr plus amd64/arm64 cross-compilation results.
 - Progress: this audit found no additional confirmed production defect beyond the already committed Replace cleanup handoff fix. No speculative runtime change was made. Latest main HEAD at checkpoint: `550f7fa2550b1a8add8310661b09af4ec3daabc8`. Actions runs #27838–#27841 are queued with `runner_id=0` and no steps; these are not test passes or source-level failures. Issue #10 remains open for runner allocation. Continue adjacent ownership-lifecycle audits and address any actionable CI diagnostics without stopping implementation work.
+
+
+## 2026-12-21 — CI runner blocker follow-up and resource-scope regression inventory
+
+- [x] Recheck current Actions queue after the latest main commits (#27832–#27843); record actual job execution state rather than treating queued runs as validation.
+- [x] Reinspect .github/workflows/ci.yml: Linux format/full tests/race/vet/Windows amd64+arm64 cross-compile and Windows format/full tests/vet/checkptr stages are present, independently executed where configured, and aggregate failures are enforced.
+- [x] Inventory existing resource-scope and owned-reference regression tests; keep coverage consolidated in the existing module test files.
+- [x] Update CI blocker issue #10 with the latest evidence and the distinction between runner allocation and source test failures.
+- [ ] Resume runner-backed validation when GitHub assigns jobs; resolve any actual source/test diagnostics without skipping stages.
+- Progress: issue #10 follow-up comment 7917588398; runs #27832–#27843 are still queued at this checkpoint. No new source defect was confirmed, so no speculative runtime patch was made. CI acceptance remains blocked by missing runner execution.
