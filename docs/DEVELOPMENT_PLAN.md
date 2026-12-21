@@ -17194,3 +17194,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Confirm recovery refresh reconciles the published snapshot with the still-complete WAL overlap before retry, preventing duplicate event application; no duplicate test or production change justified by this audit.
 - [ ] Await runner-backed execution for focused/full tests, Race, Vet, and native Windows/macOS; queued GitHub Actions are not validation results.
 - Progress: source audit complete; runtime CI evidence remains outstanding.
+
+
+## 2026-12-22 — Linux stale Snapshot-temp cleanup audit
+
+- [x] Trace pinned-directory cleanup from WAL path verification through enumeration, expected-inode capture, atomic no-replace quarantine, post-quarantine identity/type/link-count checks, and unlink.
+- [x] Confirm a replaced entry discovered after enumeration is restored/rejected rather than unlinked; existing Linux platform tests cover entry replacement, WAL path replacement during enumeration/quarantine, and non-regular entries.
+- [x] Confirm successful removals are followed by pinned-directory sync and that sync errors are surfaced to the caller; existing regression covers injected post-unlink sync failure.
+- [x] Reconfirm the documented security boundary: owner-controlled directory excludes group/world writes, but same-effective-UID actors and ACL grants remain trusted; do not overstate final quarantine-name unlink protection.
+- [ ] Obtain runner-backed Linux/Windows/macOS results. Latest push run 50874395743 has all three jobs queued (no steps started); older runs are also queued, so this is an infrastructure wait rather than a test pass or a known test failure.
+- Progress: source and existing regression coverage audited; no additional test or production change justified without a new reproducible gap.
