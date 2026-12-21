@@ -919,3 +919,84 @@ func TestBSDWALWriterLeaseMarkerCreationRejectsWritableDirectory(t *testing.T) {
 		t.Fatalf("unsafe directory unexpectedly received a marker: %v", err)
 	}
 }
+
+
+func TestBSDWALWriterLeaseMarkerRemovalRejectsSymlinkAndHardLinks(t *testing.T) {
+	switch runtime.GOOS {
+	case "freebsd", "openbsd", "netbsd", "dragonfly":
+	default:
+		t.Skip("BSD descriptor-relative WAL lease implementation only")
+	}
+	t.Run("symlink", func(t *testing.T) {
+		directoryPath := filepath.Join(t.TempDir(), "journal")
+		if err := os.Mkdir(directoryPath, 0700); err != nil {
+			t.Fatal(err)
+		}
+		directory, err := os.Open(directoryPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer directory.Close()
+		directoryInfo, err := directory.Stat()
+		if err != nil {
+			t.Fatal(err)
+		}
+		target := filepath.Join(t.TempDir(), "outside-marker")
+		if err := os.WriteFile(target, []byte("outside"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		markerPath := filepath.Join(directoryPath, "registry.wal.writer-lock")
+		if err := os.Symlink(target, markerPath); err != nil {
+			t.Skipf("symlink unavailable: %v", err)
+		}
+		markerInfo, err := os.Lstat(markerPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory, markerPath, directoryInfo, markerInfo); err == nil {
+			t.Fatal("marker removal accepted a symlink")
+		}
+		if _, err := os.Lstat(markerPath); err != nil {
+			t.Fatalf("symlink entry was removed: %v", err)
+		}
+		if data, err := os.ReadFile(target); err != nil || string(data) != "outside" {
+			t.Fatalf("symlink target changed: data=%q err=%v", data, err)
+		}
+	})
+	t.Run("hardlink", func(t *testing.T) {
+		directoryPath := filepath.Join(t.TempDir(), "journal")
+		if err := os.Mkdir(directoryPath, 0700); err != nil {
+			t.Fatal(err)
+		}
+		directory, err := os.Open(directoryPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer directory.Close()
+		directoryInfo, err := directory.Stat()
+		if err != nil {
+			t.Fatal(err)
+		}
+		markerPath := filepath.Join(directoryPath, "registry.wal.writer-lock")
+		if err := os.WriteFile(markerPath, []byte("marker"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		outside := filepath.Join(t.TempDir(), "marker-link")
+		if err := os.Link(markerPath, outside); err != nil {
+			t.Skipf("hard links unavailable: %v", err)
+		}
+		markerInfo, err := os.Lstat(markerPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory, markerPath, directoryInfo, markerInfo); err == nil {
+			t.Fatal("marker removal accepted a multiply-linked file")
+		}
+		if _, err := os.Lstat(markerPath); err != nil {
+			t.Fatalf("hard-linked marker entry was removed: %v", err)
+		}
+		if data, err := os.ReadFile(outside); err != nil || string(data) != "marker" {
+			t.Fatalf("external hard-link target changed: data=%q err=%v", data, err)
+		}
+	})
+}
