@@ -1,3 +1,12 @@
+## Continuation — 2026-12-21 18:02 +08:00
+
+- Added 32-level accepted and 33-level rejected recursive descriptor trees for VT_SAFEARRAY and CARRAY, in the same existing native TypeLib test. Existing pointer depth tests and pointer/SAFEARRAY/CARRAY self-cycle cases remain grouped there.
+- Test commit: `6c38166f39eadbd04ce7405fa3d7e1485143fe64`; plan/status updates follow this change.
+- Run #27398 (ID `50773350821`) for the prior code remains queued at last check; inspect the run for this test commit and do not claim CI success without completed jobs/logs.
+- Next: keep auditing native descriptor boundaries and follow up any real Windows/Linux CI errors.
+
+---
+
 ## Continuation — 2026-12-21 17:46 +08:00
 
 - Main-branch test commit: `91ac2c3399a4aa1129f8027a9cb5533021bf856d`; plan commit: `a243287b8a6d37927575a32c712e734cfff9c411`; status commit: `3980ce409b02656beeca2526207c3d8b20c6b449`.
