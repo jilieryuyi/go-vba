@@ -1,3 +1,4 @@
+- [2026-12-21 native TypeLib metadata cleanup hardening](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-21_TYPELIB_CLEANUP_HARDENING.md)
 - [2026-12-21 Linux staging publication CI repair](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-21_LINUX_STAGING_CI_REPAIR.md)
 - [2026-12-21 Windows unsafe.Pointer diagnostic inventory](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-21_WINDOWS_UNSAFEPTR_INVENTORY.md)
 - [2026-12-21 Windows Automation vet audit continuation](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-21_WINDOWS_AUTOMATION_VET_AUDIT.md)
