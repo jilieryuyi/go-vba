@@ -51,18 +51,18 @@ func TestNativeAutomationSafeArrayElementRetainsCopiedInterfaceAfterSourceDestro
 
 			array := &NativeAutomationSafeArray{pointer: 0x7788}
 			safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
-			safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-				*(*int32)(unsafe.Pointer(output)) = 0
+			safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+				*(*int32)(output) = 0
 				return 0
 			}
-			safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-				*(*int32)(unsafe.Pointer(output)) = 0
+			safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+				*(*int32)(output) = 0
 				return 0
 			}
-			safeArrayGetElementCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointer) uintptr {
 				// SafeArrayGetElement returns an independently owned VARIANT copy.
 				refCount++
-				layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+				layout := (*nativeVARIANTARGLayout)(output)
 				layout.vt = uint16(test.vt)
 				binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(interfacePointer))
 				// Simulate COM AddRef re-entering Close during the native copy.
