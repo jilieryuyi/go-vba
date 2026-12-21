@@ -1370,7 +1370,7 @@ func TestNativeAutomationEventExceptionInfoRollsBackAtEveryBSTRAllocationBoundar
 			if !reflect.DeepEqual(freed, wantFreed) {
 				t.Fatalf("freed pointers=%#v want=%#v", freed, wantFreed)
 			}
-			if info.Source != 0 || info.HelpFile != 0 || info.Description != 0 {
+			if info.Source != nil || info.HelpFile != nil || info.Description != nil {
 				t.Fatalf("EXCEPINFO retained a partially allocated BSTR: %+v", info)
 			}
 			if got := uint32(info.Scode); got != uint32(nativeCOMEOutOfMemory) {
