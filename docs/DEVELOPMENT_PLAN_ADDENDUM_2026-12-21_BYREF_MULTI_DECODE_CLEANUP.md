@@ -6,18 +6,19 @@
 - [x] Verify both earlier decoded ownership obligations remain pending after the third argument fails to decode.
 - [x] Inject a transient failure in the first `IUnknown::Release`; verify the failed cleanup retains both decoded dispatch values for retry.
 - [x] Retry the same resource scope and verify each native dispatch pointer is successfully released exactly once.
+- [x] Strengthen the retry case: allow one Release to succeed, fail the next Release, then prove retry does not release the completed pointer twice.
 - [ ] Obtain runner-backed Windows/amd64 execution and inspect the test result.
 - [ ] Recheck Linux full/race/Vet and Windows Vet/checkptr plus amd64/arm64 cross-compilation on a non-cancelled CI run.
 
 ## Progress
 
-Implementation and regression assertions: **4/6 plan items complete (about 67%)**. Validation remains explicitly pending; no Windows test pass is claimed.
+Implementation and regression assertions: **5/7 plan items complete (about 71%)**. Validation remains explicitly pending; no Windows test pass is claimed.
 
-The regression is consolidated in the existing `internal/runtime/automation_dispatch_windows_test.go`; no test file was added. The test uses two owned fake COM objects and a third scalar ByRef argument whose VARTYPE is changed to an unsupported value after construction. It asserts both earlier pending dispatch values survive decode failure and the first cleanup failure, then verifies a subsequent `Scope.Close` successfully releases both pointers.
+The regression is consolidated in the existing `internal/runtime/automation_dispatch_windows_test.go`; no test file was added. The test uses two owned fake COM objects and a third scalar ByRef argument whose VARTYPE is changed to an unsupported value after construction. It asserts both earlier pending dispatch values survive decode failure, then injects a failure on the second Release after the first has succeeded. It verifies the completed release is not repeated, the still-owned dispatch remains pending, and a subsequent `Scope.Close` releases the remaining pointer exactly once.
 
 ## CI
 
-- Commit: `b28ec48e2bc1bcc5ac34dc8a845b254fe480c041`.
-- Push workflow Run #27693 (ID `50819111268`) is **queued** with no result yet.
-- Earlier Run #27692 (ID `50818433318`) remains **pending** with zero jobs; preceding runs #27689–#27691 were cancelled before useful validation.
+- Regression commits: `b28ec48e2bc1bcc5ac34dc8a845b254fe480c041` (multi-result decode failure) and `a2049875940713d2eac37651196947d27853de7e` (partial cleanup retry).
+- Push workflow Run #27695 (ID `50819255006`) is **pending** with no runner-backed result yet.
+- Runs #27693 and #27694 were cancelled before useful validation; earlier runs #27689–#27692 were also cancelled or left without runner-backed results.
 - Queue/cancellation state is infrastructure status, not a source failure and not a test pass. Continue development while waiting for runner-backed evidence; do not weaken CI gates or mark validation complete.
