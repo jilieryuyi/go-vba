@@ -28185,6 +28185,50 @@ func TestVerifiedStaleWALWriterLeaseRejectsAmbiguousCompleteMarkers(t *testing.T
 	}
 }
 
+func TestWALWriterLeaseMarkerRemovalRejectsReplacedDirectory(t *testing.T) {
+	parent := t.TempDir()
+	directory := filepath.Join(parent, "journal")
+	if err := os.Mkdir(directory, 0700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(directory, "operations.wal.writer-lock")
+	marker := []byte("owned marker")
+	if err := os.WriteFile(path, marker, 0600); err != nil {
+		t.Fatal(err)
+	}
+	directoryInfo, err := os.Stat(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	markerInfo, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	displaced := filepath.Join(parent, "journal-original")
+	if err := os.Rename(directory, displaced); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(directory, 0700); err != nil {
+		t.Fatal(err)
+	}
+	replacementPath := filepath.Join(directory, filepath.Base(path))
+	replacement := []byte("replacement marker")
+	if err := os.WriteFile(replacementPath, replacement, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := removeHostArgumentTransactionWALLeaseMarker(path, directoryInfo, markerInfo); err == nil {
+		t.Fatal("anchored marker removal unexpectedly accepted a replaced parent directory")
+	}
+	got, err := os.ReadFile(replacementPath)
+	if err != nil {
+		t.Fatalf("replacement marker was removed: %v", err)
+	}
+	if !bytes.Equal(got, replacement) {
+		t.Fatalf("replacement marker changed: got %q, want %q", got, replacement)
+	}
+}
+
 func TestWALWriterLeaseFailedAcquireCleanupPreservesReplacedMarker(t *testing.T) {
 	directory := t.TempDir()
 	path := filepath.Join(directory, "operations.wal.writer-lock")
