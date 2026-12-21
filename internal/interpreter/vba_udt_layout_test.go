@@ -6641,3 +6641,39 @@ func TestVBAUDTLayoutCodecRevalidatesMutatedNestedFixedArrayBounds(t *testing.T)
 	}
 	_ = parentValue
 }
+
+
+func TestVBAUDTLayoutCodecRevalidatesMutatedNestedArrayElementBounds(t *testing.T) {
+	innerBounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	innerValues, err := runtime.ArrayWithBounds(innerBounds, runtime.Long(0))
+	if err != nil { t.Fatal(err) }
+	if err := innerValues.SetArrayAt([]int64{0}, runtime.Long(10)); err != nil { t.Fatal(err) }
+	if err := innerValues.SetArrayAt([]int64{1}, runtime.Long(20)); err != nil { t.Fatal(err) }
+	child, err := NewVBAUDTLayout("NestedArrayElement", []VBAUDTFieldLayout{{
+		Name: "Values", Kind: runtime.ArrayKind, Offset: 0,
+		ArrayBounds: innerBounds, ElementKind: runtime.LongKind,
+	}})
+	if err != nil { t.Fatal(err) }
+	childValue := runtime.UserDefinedValue("NestedArrayElement", map[string]runtime.Variant{"Values": innerValues})
+	outerBounds := []runtime.ArrayBound{{Lower: 1, Upper: 1}}
+	children, err := runtime.ArrayWithBounds(outerBounds, childValue)
+	if err != nil { t.Fatal(err) }
+	if err := children.SetArrayAt([]int64{1}, childValue); err != nil { t.Fatal(err) }
+	parent, err := NewVBAUDTLayout("NestedArrayElementContainer", []VBAUDTFieldLayout{{
+		Name: "Children", Kind: runtime.ArrayKind, Offset: 0,
+		ArrayBounds: outerBounds, ElementKind: runtime.UserDefinedKind, ArrayElementNested: &child,
+	}})
+	if err != nil { t.Fatal(err) }
+	encoded, err := parent.Encode(map[string]runtime.Variant{"Children": children})
+	if err != nil { t.Fatalf("encode valid nested UDT array: %v", err) }
+
+	// ArrayElementNested is independently exported metadata and must be
+	// recursively revalidated after callers mutate the constructed layout.
+	parent.Fields[0].ArrayElementNested.Fields[0].ArrayBounds[0].Upper = math.MaxInt64
+	if _, err := parent.Encode(map[string]runtime.Variant{"Children": children}); err == nil {
+		t.Fatal("Encode accepted mutated nested array-element bounds")
+	}
+	if _, err := parent.Decode(encoded); err == nil {
+		t.Fatal("Decode accepted mutated nested array-element bounds")
+	}
+}
