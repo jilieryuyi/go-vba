@@ -13143,3 +13143,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Windows amd64 原生 Automation/Vet 与 Linux 全量测试等待 CI 执行。
 - 状态：实现已提交，待 CI 验证。
 - 提交：`d32d73142476af6d329923e4ec3af5c858a464bd`、`1a606bec7ea9ce28e26544ed75fcdae46810b5a9`。
+
+
+## 2026-12-21 增量计划：VARIANTARG 构建与并发 Close 回归
+
+- [x] 复核 VT_DISPATCH / VT_UNKNOWN 的 AddRef、VariantClear/Release 与调用方原始引用隔离；确认已有测试覆盖一次 AddRef、一次临时引用 Release 和原始引用独立关闭。
+- [x] 在现有 `automation_variant_windows_test.go` 增加并发回归：AddRef 阶段暂停构建，同时调用 scope.Close，验证 Close 等待构建租约，构建注册完成后恰好清理一次。
+- [ ] Windows amd64 原生测试/Vet 与 Linux 全量测试等待 CI 执行。
+- 状态：测试已提交，待 CI 验证。
+- 提交：`5f9f4d0e82d9f4a0d04d360ad04aa395f1727a87`。
