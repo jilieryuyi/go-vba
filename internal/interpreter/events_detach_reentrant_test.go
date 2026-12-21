@@ -6,6 +6,60 @@ import (
 	"time"
 )
 
+func TestDetachWithEventsBoundsReentrantCleanupPublicationWaves(t *testing.T) {
+	failure := errors.New("nested unsubscribe failure")
+	var instance *classInstance
+	publishing := false
+	calls := 0
+	var churn func()
+	churn = func() {
+		calls++
+		if publishing {
+			panic(failure)
+		}
+		publishing = true
+		nestedErr := instance.rollbackWithEventsSubscriptions("source", []func(){churn})
+		publishing = false
+		if !errors.Is(nestedErr, failure) {
+			panic(fmt.Errorf("nested rollback error = %v, want %v", nestedErr, failure))
+		}
+	}
+	instance = &classInstance{
+		listeners: make(map[string]map[uint64]EventHandler),
+		withEventsUnsubs: map[string][]func(){"source": {churn}},
+		withEventsGeneration: make(map[string]uint64),
+	}
+
+	done := make(chan error, 1)
+	go func() { done <- instance.detachWithEvents() }()
+	var firstErr error
+	select {
+	case firstErr = <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("detach did not stop after bounded reentrant cleanup publication waves")
+	}
+	if firstErr == nil || firstErr.Error() != "WithEvents cleanup remains pending after reentrant retry pass" {
+		t.Fatalf("first detach error = %v, want pending-cleanup retry error", firstErr)
+	}
+	if calls != 4 {
+		t.Fatalf("cleanup callback invocations = %d, want 4 (two bounded passes)", calls)
+	}
+	if got := len(instance.withEventsUnsubs["source"]); got != 1 {
+		t.Fatalf("retained cleanup obligations = %d, want 1", got)
+	}
+	if instance.withEventsDetachActive {
+		t.Fatal("detach active flag remained set after bounded retry")
+	}
+
+	secondErr := instance.detachWithEvents()
+	if secondErr == nil || secondErr.Error() != "WithEvents cleanup remains pending after reentrant retry pass" {
+		t.Fatalf("second detach error = %v, want pending-cleanup retry error", secondErr)
+	}
+	if calls != 8 || len(instance.withEventsUnsubs["source"]) != 1 {
+		t.Fatalf("explicit retry calls/pending = %d/%d, want 8/1", calls, len(instance.withEventsUnsubs["source"]))
+	}
+}
+
 func TestDetachWithEventsDoesNotRetryReentrantFailedUnsubscribeForever(t *testing.T) {
 	failure := errors.New("persistent unsubscribe failure")
 	calls := 0
