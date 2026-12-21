@@ -159,36 +159,41 @@ func acquireHostArgumentTransactionWALWriterLeaseWithVerifier(
 			func() error { if closeErr != nil { return fmt.Errorf("govba: close non-regular WAL writer lease marker: %w", closeErr) }; return nil }(),
 		)
 	}
+
+	cleanupFailedCreate := func(cause error) error {
+		pending := &hostArgumentTransactionWALWriterLease{path: lockPath, data: data, directoryInfo: directoryInfo, directory: directoryHandle, syncDirectory: syncWALSnapshotDirectory}
+		cleanupErr := removeCreatedHostArgumentTransactionWALWriterLeaseMarker(directoryHandle, lockPath, directoryInfo, createdInfo)
+		if cleanupErr != nil {
+			// Keep the directory capability reachable so a later acquire can
+			// retry cleanup instead of closing the only safe cleanup handle.
+			hostArgumentTransactionWALWriterLeases.byPath[walPath] = &hostArgumentTransactionWALWriterLeaseEntry{lease: pending, refs: 0}
+			keepDirectoryHandle = true
+		}
+		return errors.Join(cause, cleanupErr)
+	}
 	if err := writeAll(file, data); err != nil {
 		closeErr := file.Close()
-		cleanupErr := removeCreatedHostArgumentTransactionWALWriterLeaseMarker(directoryHandle, lockPath, directoryInfo, createdInfo)
-		return nil, errors.Join(
+		return nil, cleanupFailedCreate(errors.Join(
 			fmt.Errorf("govba: write WAL writer lease marker: %w", err),
 			func() error { if closeErr != nil { return fmt.Errorf("govba: close WAL writer lease marker after write failure: %w", closeErr) }; return nil }(),
-			cleanupErr,
-		)
+		))
 	}
 	if err := file.Sync(); err != nil {
 		closeErr := file.Close()
-		cleanupErr := removeCreatedHostArgumentTransactionWALWriterLeaseMarker(directoryHandle, lockPath, directoryInfo, createdInfo)
-		return nil, errors.Join(
+		return nil, cleanupFailedCreate(errors.Join(
 			fmt.Errorf("govba: sync WAL writer lease marker: %w", err),
 			func() error { if closeErr != nil { return fmt.Errorf("govba: close WAL writer lease marker after sync failure: %w", closeErr) }; return nil }(),
-			cleanupErr,
-		)
+		))
 	}
 	if err := file.Close(); err != nil {
-		cleanupErr := removeCreatedHostArgumentTransactionWALWriterLeaseMarker(directoryHandle, lockPath, directoryInfo, createdInfo)
-		return nil, errors.Join(fmt.Errorf("govba: close WAL writer lease marker: %w", err), cleanupErr)
+		return nil, cleanupFailedCreate(fmt.Errorf("govba: close WAL writer lease marker: %w", err))
 	}
 	if err := directoryHandle.Sync(); err != nil {
-		cleanupErr := removeCreatedHostArgumentTransactionWALWriterLeaseMarker(directoryHandle, lockPath, directoryInfo, createdInfo)
-		return nil, errors.Join(fmt.Errorf("govba: persist WAL writer lease directory entry: %w", err), cleanupErr)
+		return nil, cleanupFailedCreate(fmt.Errorf("govba: persist WAL writer lease directory entry: %w", err))
 	}
 	lease := &hostArgumentTransactionWALWriterLease{path: lockPath, data: data, directoryInfo: directoryInfo, directory: directoryHandle, syncDirectory: syncWALSnapshotDirectory}
 	if err := verifyAfterCreate(lease); err != nil {
-		cleanupErr := removeCreatedHostArgumentTransactionWALWriterLeaseMarker(directoryHandle, lockPath, directoryInfo, createdInfo)
-		return nil, errors.Join(err, cleanupErr)
+		return nil, cleanupFailedCreate(err)
 	}
 	hostArgumentTransactionWALWriterLeases.byPath[walPath] = &hostArgumentTransactionWALWriterLeaseEntry{lease: lease, refs: 1}
 	keepDirectoryHandle = true
