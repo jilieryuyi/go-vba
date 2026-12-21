@@ -1,3 +1,12 @@
+## 2026-12-21 — Native type-library metadata cleanup hardening
+
+- [x] Make TLIBATTR release a deferred cleanup after descriptor pointer validation, so subsequent metadata lookup failures and unexpected Go panics cannot bypass ReleaseTLibAttr.
+- [x] Defer cleanup of all BSTR outputs from ITypeLib.GetDocumentation on both HRESULT failure and successful metadata-copy paths.
+- [x] Apply the same deferred BSTR cleanup to ITypeInfo.GetDocumentation, preventing partially copied documentation from leaking COM-allocated strings if conversion exits unexpectedly.
+- [ ] Add/execute Windows amd64 focused native metadata tests, Windows Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation. Current Actions run #27089 was cancelled; no validation pass is claimed.
+- Progress: resource-cleanup paths hardened in both ITypeLib and ITypeInfo metadata readers; runtime verification remains open.
+- Commits: `35f3afcb792226850c6a8c047daeb4fa37b3be65`, `d01790050793ecff7821b0b475605dbcf28cc76c`.
+
 ## 2026-12-21 — Linux staging publication CI repair
 
 - [x] Inspect Actions run #26542 (run ID `50701687184`) triggered by the Byte Variant-array coverage commit.
