@@ -1380,6 +1380,64 @@ func TestAutomationResourceScopeDependencyFailureBlocksTransitiveDependents(t *t
 	}
 }
 
+func TestAutomationResourceDirectPrerequisiteFailureRetainsDependentRetryOrder(t *testing.T) {
+	transient := errors.New("direct prerequisite cleanup failed")
+	rootAttempts := 0
+	var order []string
+	var scope AutomationResourceScope
+
+	root, err := scope.Own(func() error {
+		rootAttempts++
+		order = append(order, "root")
+		if rootAttempts == 1 {
+			return transient
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	middle, err := scope.OwnAfter(func() error {
+		order = append(order, "middle")
+		return nil
+	}, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := scope.OwnAfter(func() error {
+		order = append(order, "leaf")
+		return nil
+	}, middle); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := root.Close(); !errors.Is(err, transient) {
+		t.Fatalf("direct prerequisite Close = %v, want %v", err, transient)
+	}
+	if got, want := order, []string{"root"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("cleanup order after direct prerequisite failure = %v, want %v", got, want)
+	}
+	status := scope.Status()
+	if status.OwnedResources != 3 || status.PendingResources != 3 || status.CleanupComplete {
+		t.Fatalf("scope status after direct prerequisite failure = %+v, want three pending resources", status)
+	}
+
+	order = nil
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope Close retry = %v", err)
+	}
+	if got, want := order, []string{"root", "middle", "leaf"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("cleanup order on scope retry = %v, want %v", got, want)
+	}
+	if rootAttempts != 2 {
+		t.Fatalf("root cleanup attempts = %d, want 2", rootAttempts)
+	}
+	status = scope.Status()
+	if !status.CleanupComplete || status.OwnedResources != 0 || status.PendingResources != 0 {
+		t.Fatalf("scope status after retry = %+v, want complete cleanup", status)
+	}
+}
+
 func TestAutomationResourceScopeOwnAfterRaceWithFinalLeaseReleaseIsAtomic(t *testing.T) {
 	for iteration := 0; iteration < 128; iteration++ {
 		var scope AutomationResourceScope
