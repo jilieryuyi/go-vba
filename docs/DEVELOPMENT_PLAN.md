@@ -1,3 +1,12 @@
+## 2026-12-21 — Repair malformed UDT stream regression test scope
+
+- [x] Trace Windows CI parser diagnostics in `internal/interpreter/get_put_file_test.go` to the nested late-malformed Variant-array regression.
+- [x] Restore the missing closures for the nested mode test, malformed-element subtest, loop, and enclosing test function.
+- [x] Keep Binary/Random coverage together in the existing file.
+- [ ] Confirm formatting and full test results on CI.
+- Progress: source scope repaired; current CI run #27306 queued, validation pending.
+- Commits: `e0dc1a1c162d79f06c750df788d70eb9f2ce8be2`, `290b57012017e3ca4bdd867cabaabe45fc44d5da`.
+
 ## 2026-12-21 — Fix concurrent retry test result-channel reuse
 
 - [x] Re-review the updated cell-level concurrent RetryCleanup regression after changing its expected behavior to non-blocking.
