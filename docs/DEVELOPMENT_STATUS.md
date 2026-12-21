@@ -25608,7 +25608,7 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Quarantine names use 128 bits of randomness and exclusive rename. The moved entry is reopened with `O_NOFOLLOW`, checked against the original inode/type/single-link identity, and removed only after verification. Failure paths restore with no-replace semantics and preserve any conflicting replacement.
 - Unsupported filesystem semantics (including `EOPNOTSUPP`) fail closed; no ordinary `Renameat` fallback is attempted. FreeBSD pre-16 and the other BSDs retain their prior descriptor-relative unlink path and its documented final-component race limitation.
 - Added grouped tests in `host_argument_platform_nonlinux_test.go`: a no-op hook asserts the FreeBSD 16 atomic success path actually executes; a replacement hook verifies the unverified replacement is restored and both payloads survive. The test skips on pre-16 FreeBSD.
-- Commits: implementation `fe048016`; initial regression `d9e235b9`; success-path assertion `90ec2f10`; source comment clarification recorded in the subsequent documentation sequence.
+- Commits: implementation `fe048016`; initial regression `d9e235b9`; success-path assertion `90ec2f10`; source comment clarification commit: `7f38fabb`.
 - Validation: not executed locally. Native FreeBSD 16 execution is required to validate syscall ABI/flag behavior; FreeBSD 15 and BSD cross-compilation, full suite, race, and vet remain pending runner execution. Do not treat a queued job as a pass.
 - CI remains tracked by Issue #10; inspect the latest workflow jobs and fix any actionable runner-reported failures.
 
@@ -25619,3 +25619,9 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Residual security boundary: the random quarantine name is protected by exclusive creation/rename and a 128-bit unpredictable token, but the final `Unlinkat` is not inode-conditional. Continue to require the trusted owner-only directory boundary; do not claim protection against a same-UID adversary able to mutate that directory.
 - Filesystem support is not universal. `EOPNOTSUPP` is propagated without an unsafe ordinary-rename or unlink fallback on FreeBSD 16.
 - Latest observed Actions runs #28446–#28450 are queued; the Linux, Windows, and macOS jobs have not supplied executed steps/logs. This remains Issue #10 runner allocation, not an observed source failure or a passing validation.
+
+
+### Local FreeBSD syscall API probe
+
+- A standalone Go 1.23.2 compile probe for `syscall.BytePtrFromString`, `syscall.Syscall6`, and `runtime.KeepAlive` passed for `freebsd/amd64` and `freebsd/arm64`.
+- This checks only the Go standard-library syscall signature/ABI compilation. It is not a repository build, does not verify the kernel syscall behavior, and does not replace native FreeBSD 16 execution or CI.
