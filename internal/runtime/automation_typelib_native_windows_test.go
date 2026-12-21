@@ -372,6 +372,59 @@ func TestNativeAutomationVariantDefaultSpecialScalarValues(t *testing.T) {
 	}
 }
 
+func TestNativeAutomationVariantDefaultDecimal(t *testing.T) {
+	tests := []struct {
+		name string
+		scale byte
+		sign byte
+		hi uint32
+		lo uint64
+		want string
+	}{
+		{name: "integer", lo: 12345, want: "12345"},
+		{name: "fraction", scale: 2, lo: 12345, want: "123.45"},
+		{name: "negative fraction", scale: 4, sign: 0x80, lo: 1, want: "-0.0001"},
+		{name: "high word", hi: 1, want: "18446744073709551616"},
+		{name: "maximum coefficient scale 28", scale: 28, hi: 0xffffffff, lo: 0xffffffffffffffff, want: "792281625142643375935439.50335"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			value := nativeAutomationVariantLayout{VARTYPE: 14}
+			value.Reserved[0] = uint16(test.scale) | uint16(test.sign)<<8
+			value.Reserved[1] = uint16(test.hi)
+			value.Reserved[2] = uint16(test.hi >> 16)
+			binary.LittleEndian.PutUint64(value.Data[:8], test.lo)
+			got, err := nativeAutomationVariantDefault(value)
+			if err != nil { t.Fatal(err) }
+			if got.Kind != typelib.VariantDecimal || got.Text != test.want {
+				t.Fatalf("decoded decimal = %#v, want %q", got, test.want)
+			}
+			if err := got.Validate(); err != nil { t.Fatalf("decoded decimal failed validation: %v", err) }
+		})
+	}
+}
+
+func TestNativeAutomationVariantDefaultRejectsInvalidDecimalMetadata(t *testing.T) {
+	tests := []struct {
+		name string
+		scale byte
+		sign byte
+	}{
+		{name: "scale above 28", scale: 29},
+		{name: "invalid positive sign", sign: 1},
+		{name: "invalid sign", sign: 0x7f},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			value := nativeAutomationVariantLayout{VARTYPE: 14}
+			value.Reserved[0] = uint16(test.scale) | uint16(test.sign)<<8
+			if _, err := nativeAutomationVariantDefault(value); err == nil {
+				t.Fatal("invalid DECIMAL metadata was accepted")
+			}
+		})
+	}
+}
+
 func TestNativeAutomationVariantDefaultRejectsNoncanonicalBool(t *testing.T) {
 	for _, raw := range []uint16{1, 2, 0x7fff, 0x8000, 0xfffe} {
 		value := nativeAutomationVariantLayout{VARTYPE: 11}
