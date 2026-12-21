@@ -24452,3 +24452,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - [x] Added regression assertions in the existing `automation_typelib_native_windows_test.go` file.
 - [ ] Windows native tests and Linux full/race/Vet plus Windows amd64/arm64 cross-compilation await Actions execution.
 - Commit: pending this commit.
+
+
+## 2026-12-21 — Event Sink callback-owned final cleanup retry
+
+- [x] Added `RetryNativeAutomationEventSinkCleanup` for zero-reference Event Sink states retained after callback-owned final Release failure.
+- [x] Added regression coverage for owner Close during an active callback pin, transient VirtualFree failure on the callback's final Release, and successful idempotent retry.
+- [x] Reused the existing `automation_event_sink_windows_test.go` test module.
+- [ ] Focused Windows Event Sink tests, native Automation/Vet, Linux full/race/Vet and amd64/arm64 cross-compilation remain pending Actions execution.
+- Commit: pending this commit.

@@ -470,6 +470,30 @@ func nativeEventReleaseCore(this uintptr) (uintptr, error) {
 	return 0, nil
 }
 
+// RetryNativeAutomationEventSinkCleanup retries final native allocations whose
+// last COM Release was performed by a callback pin after the Go owner had
+// already closed. Such callbacks cannot return a retryable error to the owner;
+// their zero-reference state remains registered until both VirtualFree calls
+// complete, making it discoverable here.
+func RetryNativeAutomationEventSinkCleanup() error {
+	nativeAutomationEventSinks.RLock()
+	pending := make([]*nativeAutomationEventSinkState, 0)
+	for _, state := range nativeAutomationEventSinks.items {
+		if state != nil && state.refs.Load() == 0 {
+			pending = append(pending, state)
+		}
+	}
+	nativeAutomationEventSinks.RUnlock()
+
+	var result error
+	for _, state := range pending {
+		if err := nativeEventFreeSinkState(state); err != nil {
+			result = errors.Join(result, fmt.Errorf("retry final event sink cleanup %#x: %w", state.pointer, err))
+		}
+	}
+	return result
+}
+
 func nativeEventFreeSinkState(state *nativeAutomationEventSinkState) error {
 	if state == nil {
 		return nil

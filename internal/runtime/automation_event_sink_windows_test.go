@@ -2556,6 +2556,38 @@ func TestNativeAutomationEventSinkCloseRetainsOwnershipWhenReleaseFails(t *testi
 }
 
 
+func TestNativeAutomationEventSinkCallbackFinalReleaseCanRetryAfterOwnerClosed(t *testing.T) {
+	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error { return nil })
+	if err != nil { t.Fatal(err) }
+	pointer := sink.Pointer()
+	state := nativeEventAcquireState(pointer)
+	if state == nil { t.Fatal("could not acquire callback state pin") }
+
+	originalFree := nativeEventFreeCall
+	injected := errors.New("injected callback VirtualFree failure")
+	var attempts atomic.Int32
+	nativeEventFreeCall = func(storage unsafe.Pointer) error {
+		if attempts.Add(1) == 1 { return injected }
+		return originalFree(storage)
+	}
+	defer func() { nativeEventFreeCall = originalFree }()
+
+	// Closing the owner drops its initial reference, but the simulated in-flight
+	// callback still owns one pin and must perform the eventual final Release.
+	if err := sink.Close(); err != nil { t.Fatalf("close owner with callback pin: %v", err) }
+	if sink.Pointer() != 0 { t.Fatalf("closed owner exposed pointer %#x", sink.Pointer()) }
+	if count := nativeEventRelease(pointer); count != 0 { t.Fatalf("callback final Release count=%d, want 0", count) }
+	if nativeEventState(pointer) != state || state.refs.Load() != 0 {
+		t.Fatal("failed callback final Release did not retain zero-reference state")
+	}
+	if got := attempts.Load(); got != 1 { t.Fatalf("VirtualFree attempts=%d, want 1 before explicit retry", got) }
+
+	if err := RetryNativeAutomationEventSinkCleanup(); err != nil { t.Fatalf("retry callback-owned final cleanup: %v", err) }
+	if nativeEventState(pointer) != nil { t.Fatal("successful callback cleanup retry left state registered") }
+	if got := attempts.Load(); got != 3 { t.Fatalf("VirtualFree attempts=%d, want 3 (failed vtable, then vtable and object)", got) }
+	if err := RetryNativeAutomationEventSinkCleanup(); err != nil { t.Fatalf("idempotent cleanup retry: %v", err) }
+}
+
 func TestNativeAutomationEventSinkFinalReleaseRetriesPartialVirtualFree(t *testing.T) {
 	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error { return nil })
 	if err != nil {

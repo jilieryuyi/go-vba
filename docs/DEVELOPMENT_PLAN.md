@@ -14051,3 +14051,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: small semantic mapping correction and regression authored; runner verification pending.
 - Commit: pending this commit.
 - Next: continue checking native descriptor mappings and wait for an actual non-cancelled CI result.
+
+
+## 2026-12-21 — Retry Event Sink final cleanup after callback-owned Release
+
+- [x] Close the lifecycle gap where the Go owner closes while an in-flight COM callback holds the final reference and that callback's final `VirtualFree` fails.
+- [x] Add `RetryNativeAutomationEventSinkCleanup` to find registered zero-reference sink states and retry only allocations not already freed.
+- [x] Add a regression that closes the owner during a callback pin, injects a failed callback-owned final free, and verifies explicit retry frees both allocations exactly once.
+- [x] Reuse `automation_event_sink_windows_test.go`; no new test file.
+- [ ] Execute focused Windows Event Sink tests, native Automation/Vet, Linux full/race/Vet and Windows cross-compilation when Actions runners execute.
+- Progress: implementation and regression committed; Windows execution pending.
+- Commit: pending this commit.
+- Next: audit other callback-owned final-release paths for the same owner-closed retry gap; keep cleanup retry idempotent.
