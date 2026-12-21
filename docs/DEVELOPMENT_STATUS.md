@@ -1,3 +1,14 @@
+## 2026-12-21 — SAFEARRAY typed callback follow-up
+
+- [x] Re-inspected the six existing SAFEARRAY Windows test modules after the typed callback migration.
+- [x] Confirmed bounds/index/value/create memory arguments are typed across the current SAFEARRAY callback seams; fake COM object/vtable owners are typed and kept alive.
+- [x] Classified SAFEARRAY handles and fake native descriptor tokens as opaque uintptr identities, not Go pointers.
+- [ ] Remaining: shared `variantClearCall(uintptr)` still causes SAFEARRAY test callbacks to convert temporary VARIANT storage addresses back to pointers. Review all shared consumers before introducing a typed seam or migrating the contract.
+- [ ] Reconcile the historical 65 SAFEARRAY diagnostics against a new Windows Vet run; latest run #26625 is queued with no steps, so current diagnostic count and execution status are unknown.
+- Status: A2 remains in progress; no test/Vet pass is claimed. No new test file was created.
+
+---
+
 ## 2026-12-21 — LP-03/LP-06 Byte Variant-array coverage
 
 - [x] Added `Byte(0xFE)` to both existing Random and Binary scalar Variant-array round-trip fixtures.
