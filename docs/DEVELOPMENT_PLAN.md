@@ -13993,3 +13993,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: caller-side count/alignment/arithmetic validation now precedes every FUNCDESC parameter-array slice. The actual allocation extent remains the COM provider's contract and cannot be established from a raw pointer alone.
 - Commits: `b94a6a5c` (validation helper), `37425f58` (validation tests), `06b370b7` (address-overflow regression).
 - Next: inspect BSTR output ownership and all descriptor release paths for early-return consistency; consider a small COM vtable-call seam only if it avoids callback-based fake COM objects and materially improves cleanup tests.
+
+## 2026-12-21 — Harden nested TYPEDESC and PARAMDESCEX pointer alignment
+
+- [x] Add a shared pointer/alignment validator for native descriptor inputs.
+- [x] Validate nested TYPEDESC pointers before dereferencing pointer/SAFEARRAY forms.
+- [x] Validate ARRAYDESC alignment and reject zero or excessive dimensions before resolving its element descriptor.
+- [x] Validate PARAMDESCEX alignment before reading its size header.
+- [x] Add focused alignment-helper tests in the existing native TypeLib test file.
+- [ ] Execute Windows native tests and CI; no passing runner result has been observed for this batch yet.
+- Progress: caller-side alignment checks now precede dereferences of nested TYPEDESC, ARRAYDESC and PARAMDESCEX. As with other COM-owned pointers, actual allocation extent remains governed by the COM provider and cannot be proven from the address alone.
+- Commits: `be149c6d` (descriptor alignment checks), `9bbfbc4d` (alignment regression tests).
+- Next: continue reviewing descriptor release paths and output-pointer contracts, then consolidate CI validation after the next focused batch.
