@@ -89,6 +89,66 @@ func (tx *reentrantDependentHostCloseCleanupTransaction) Close() error {
 	return tx.adapter.retainPendingDependentStageCleanup(runtimebridge.Nothing(), nil)
 }
 
+type retryDependentHostCloseCleanupTransaction struct {
+	*bridgeTestTransaction
+	adapter    *publicHostArgumentTransactionAdapter
+	owner      *hostCloseReentrantCleanupOwner
+	closeCalls int
+}
+
+func (tx *retryDependentHostCloseCleanupTransaction) Close() error {
+	tx.closeCalls++
+	pending, err := runtimebridge.CloneOwnedObjectReferences(runtimebridge.ObjectValue(tx.owner))
+	if err != nil {
+		return err
+	}
+	return tx.adapter.retainPendingDependentStageCleanup(pending, nil)
+}
+
+func TestPublicHostTransactionAdapterRetriesFailedDependentCleanupAfterHostClose(t *testing.T) {
+	owner := &hostCloseReentrantCleanupOwner{releaseFailures: 1}
+	tx := &retryDependentHostCloseCleanupTransaction{
+		bridgeTestTransaction: &bridgeTestTransaction{},
+		owner: owner,
+	}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+	tx.adapter = adapter
+
+	firstErr := adapter.Close()
+	if firstErr == nil || !strings.Contains(firstErr.Error(), "dependent-stage=1") {
+		t.Fatalf("first Close error = %v, want dependent Stage cleanup barrier", firstErr)
+	}
+	if tx.closeCalls != 1 || owner.retains != 1 || owner.releases != 0 {
+		t.Fatalf("after Host Close: calls=%d retains=%d releases=%d, want 1/1/0", tx.closeCalls, owner.retains, owner.releases)
+	}
+
+	secondErr := adapter.Close()
+	if secondErr == nil || !strings.Contains(secondErr.Error(), "injected reentrant cleanup Release failure") {
+		t.Fatalf("second Close error = %v, want retryable dependent cleanup failure", secondErr)
+	}
+	adapter.mu.Lock()
+	pending := len(adapter.pendingDependentStageCleanup)
+	closed := adapter.closed
+	adapter.mu.Unlock()
+	if pending != 1 || closed || tx.closeCalls != 1 || owner.releases != 0 {
+		t.Fatalf("after failed dependent cleanup: pending=%d closed=%v calls=%d releases=%d, want 1/false/1/0", pending, closed, tx.closeCalls, owner.releases)
+	}
+
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("third Close should retry dependent cleanup: %v", err)
+	}
+	if tx.closeCalls != 1 || owner.releases != 1 {
+		t.Fatalf("after successful dependent cleanup: calls=%d releases=%d, want 1/1", tx.closeCalls, owner.releases)
+	}
+	adapter.mu.Lock()
+	pending = len(adapter.pendingDependentStageCleanup)
+	closed = adapter.closed
+	adapter.mu.Unlock()
+	if pending != 0 || !closed {
+		t.Fatalf("final state = (dependent=%d, closed=%v), want (0, true)", pending, closed)
+	}
+}
+
 func TestPublicHostTransactionAdapterDoesNotCloseWithDependentCleanupRegisteredByHostClose(t *testing.T) {
 	tx := &reentrantDependentHostCloseCleanupTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
 	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
