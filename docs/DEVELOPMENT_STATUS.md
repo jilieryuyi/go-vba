@@ -24588,3 +24588,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Existing consolidated test module retained; no test file added.
 - CI: source commit `6e1eb2d1` triggered Run #27103 (`50733955662`), cancelled before jobs were exposed; Run #27099 (`50733844487`) was also cancelled with zero jobs, while Run #27098 (`50733411525`) remained pending with zero jobs. None is a test pass or a code failure. Windows native/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation remain unverified.
 - Source commits: `a28337bf`, `7d277627`, `aefb5679`, `a96745fb`, `6e1eb2d1`.
+
+
+## 2026-12-21 — Implemented-type COM reference lifetime audit
+
+- `ImplementedTypes` now defers each successfully acquired child ITypeInfo Close immediately, so unexpected panics cannot leak child COM references; the existing explicit Close still reports normal-path release errors.
+- `nativeAutomationContainingLibrary` retains deferred cleanup and now checks/returns the normal-path ITypeLib Close error.
+- No new test file created; existing consolidated TypeLib native tests retained.
+- CI: prior Run #27107 (`50734168704`) was cancelled before jobs were exposed. No push run was visible for commit `96f9d6f4` at inspection time. Windows native/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation remain unverified.
+- Commit: `96f9d6f4`.
