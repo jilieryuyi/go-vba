@@ -5975,6 +5975,16 @@ func TestGetFileUDTRecordPreflightsRecordLengthAndDestination(t *testing.T) {
 		t.Fatalf("stream position after invalid destination = %d, %v; want 3", position, err)
 	}
 
+	extraFieldDestination := runtime.UserDefinedValue("Pair", map[string]runtime.Variant{
+		"Left": runtime.Long(0), "Right": runtime.Long(0), "Unexpected": runtime.Long(99),
+	})
+	if _, err := ctx.GetFileUDTRecord(33, 1, layout, extraFieldDestination); err == nil {
+		t.Fatal("expected destination with extra UDT field to be rejected")
+	}
+	if position, err := stream.Seek(0, 1); err != nil || position != 3 {
+		t.Fatalf("stream position after extra-field destination = %d, %v; want 3", position, err)
+	}
+
 	destination := runtime.UserDefinedValue("Pair", map[string]runtime.Variant{
 		"Left": runtime.Long(0), "Right": runtime.Long(0),
 	})
