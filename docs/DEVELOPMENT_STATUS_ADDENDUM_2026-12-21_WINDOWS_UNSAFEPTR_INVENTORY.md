@@ -59,3 +59,12 @@ Do not silence the `unsafeptr` analyzer, blanket-suppress files, or alter COM AB
 - Per-site ownership classification: pending.
 - Remediation: pending.
 - CI validation: pending; run #26545 was queued at the last check and is not a pass.
+
+## SAFEARRAY subsystem audit checkpoint (2026-12-21)
+
+- Reviewed `internal/runtime/automation_safearray_windows.go` end-to-end: descriptor creation and scope registration, nested-array ownership transfer, per-element temporary VARIANT registration/clear, read pins, deferred destruction, cleanup retry, and bounds/index conversion.
+- The SAFEARRAY production implementation itself does not appear in the 417-site `unsafeptr` diagnostic list. This is important: do not rewrite the production ABI conversions in this file merely to reduce the count.
+- SAFEARRAY-related diagnostics are test-only: 65 reports across the existing six SAFEARRAY-focused test files (39 in `automation_safearray_windows_test.go`, and 4/5/4/9/4 in the existing copy-lifetime, decode-lease, nested-lifetime, partial-cleanup, and reentrant-close tests). These sites mostly exercise uintptr-based native callback seams and fake COM/native addresses; each needs to be distinguished from actual Go pointer lifetime violations.
+- Existing coverage already exercises dimension order and HRESULT errors, invalid/inverted bounds, element count and row-major indexing, temporary VARIANT cleanup retry, nested SAFEARRAY copy lifetime, read leases, partial decode rollback, reentrant close, and deferred destroy retry. No redundant test file was added.
+- No source-code change is justified by this audit alone. The next SAFEARRAY action is to classify the 65 test sites and determine whether the test seams can be made typed without changing the production ABI or weakening the fake-native boundary.
+- A2 remains in progress until test-site classification and the Windows CI run are complete.
