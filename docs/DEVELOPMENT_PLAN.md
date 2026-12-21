@@ -15642,3 +15642,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: implementation and grouped regression committed; runner-backed execution remains pending.
 - Commits: `8251dbed08e2bed17672f24435899bd4792b79d6`, `ace9bf691e0283ccd97a00ce6f70a92821359214`, `598304c8f4989ef09ac555316371f9ad9a81c243`.
 
+
+
+## 2026-12-21 — Repair SAFEARRAY Windows test pointer comparisons
+
+- [x] Audit the existing consolidated `automation_safearray_windows_test.go` after the recent SAFEARRAY ownership-transfer work.
+- [x] Correct nine invalid comparisons of `uintptr` SAFEARRAY pointers against `nil`; use zero as the null-pointer value.
+- [x] Keep all fixes in the existing SAFEARRAY test file; add no test files.
+- [ ] Run focused Windows SAFEARRAY tests, Windows native Automation/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions; repair any additional failures.
+- Progress: fixed nine compile-time type errors found by source audit. Runtime validation remains pending; no test pass is claimed.
+- Commit: `d83c45946b10d9023f9b4c3501deae38c7fe1ef0`.
