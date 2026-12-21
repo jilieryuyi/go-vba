@@ -1355,3 +1355,29 @@ func TestWALSnapshotPinnedTempCleanupContinuesAfterSymlink(t *testing.T) {
 		t.Fatalf("symlink target changed: got %q, want %q", got, sentinel)
 	}
 }
+
+
+func TestWALSnapshotTempCleanupRejectsGroupWritableDirectory(t *testing.T) {
+	root := t.TempDir()
+	walPath := filepath.Join(root, "registry.wal")
+	directory, walFile, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer walFile.Close()
+
+	temp := filepath.Join(root, walSnapshotTempPatternPrefix(walPath+".snapshot")+"orphan.tmp")
+	if err := os.WriteFile(temp, []byte("orphan"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(root, 0770); err != nil {
+		t.Fatal(err)
+	}
+	if err := cleanupStaleWALSnapshotTempsAtDirectory(directory, walPath, walFile); err == nil {
+		t.Fatal("cleanup accepted a group-writable WAL directory")
+	}
+	if got, err := os.ReadFile(temp); err != nil || string(got) != "orphan" {
+		t.Fatalf("temp changed despite unsafe directory permissions: got=%q err=%v", got, err)
+	}
+}
