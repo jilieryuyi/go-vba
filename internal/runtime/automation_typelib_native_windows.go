@@ -792,7 +792,10 @@ func nativeAutomationVariantDefault(value nativeAutomationVariantLayout) (typeli
 		return typelib.AutomationValue{Kind: kind, Float64: n}, nil
 	case vtBool:
 		n := int16(binary.LittleEndian.Uint16(data))
-		return typelib.AutomationValue{Kind: typelib.VariantBool, Bool: n != 0}, nil
+		if n != 0 && n != -1 {
+			return typelib.AutomationValue{}, fmt.Errorf("default VARIANT_BOOL has noncanonical value 0x%04X", uint16(n))
+		}
+		return typelib.AutomationValue{Kind: typelib.VariantBool, Bool: n == -1}, nil
 	case vtBSTR:
 		pointer := uintptr(binary.LittleEndian.Uint64(data))
 		return typelib.AutomationValue{Kind: typelib.VariantBSTR, Text: nativeAutomationCopyBSTR(pointer)}, nil
