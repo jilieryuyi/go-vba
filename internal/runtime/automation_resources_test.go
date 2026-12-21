@@ -2685,6 +2685,45 @@ func waitForAutomationScopeClosing(t *testing.T, scope *AutomationResourceScope)
 	t.Fatal("scope.Close did not enter closing state")
 }
 
+func TestAutomationResourceDisownRejectsActiveScopeUse(t *testing.T) {
+	var scope AutomationResourceScope
+	var cleanupCalls atomic.Int32
+	resource, err := scope.Own(func() error {
+		cleanupCalls.Add(1)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	release, err := scope.BeginUse()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := resource.Disown(); err == nil {
+		t.Fatal("Disown succeeded while the owning scope had an active-use lease")
+	}
+	if got := scope.Status().OwnedResources; got != 1 {
+		t.Fatalf("owned resources after rejected Disown=%d, want 1", got)
+	}
+	if got := cleanupCalls.Load(); got != 0 {
+		t.Fatalf("cleanup ran during active lease: %d", got)
+	}
+
+	release()
+	if err := resource.Disown(); err != nil {
+		t.Fatalf("Disown after lease release: %v", err)
+	}
+	if got := scope.Status().OwnedResources; got != 0 {
+		t.Fatalf("owned resources after Disown=%d, want 0", got)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope.Close: %v", err)
+	}
+	if got := cleanupCalls.Load(); got != 0 {
+		t.Fatalf("disowned resource cleanup calls=%d, want 0", got)
+	}
+}
+
 func TestAutomationResourceScopeCloseWaitsForActiveUse(t *testing.T) {
 	var scope AutomationResourceScope
 	var cleanups atomic.Int32
