@@ -16330,3 +16330,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add the hard-link create/reject/remove/recover regression to the existing `host_argument_platform_unix_test.go`; no new test file.
 - [ ] Validate formatting and compile/runtime behavior on native Darwin/BSD runners, plus Linux full/race/Vet and Windows native/full/Vet/checkptr and amd64/arm64 cross-compilation.
 - Progress: source, grouped Unix regression, and this plan update are committed together; native Darwin/BSD runner validation remains pending.
+
+
+## 2026-12-22 — Add native macOS and BSD cross-platform validation
+
+- [x] Audit the CI matrix and confirm it had Linux and Windows jobs only, leaving the new Darwin/BSD WAL link-count implementation without compile or runtime coverage.
+- [x] Add a macOS native job for formatting, full race-enabled tests, and Vet.
+- [x] Add FreeBSD, OpenBSD, NetBSD, and DragonFly amd64 test-binary cross-compilation from the macOS runner; retain all failures as required gates and upload diagnostics.
+- [ ] Confirm the workflow reaches an actual macOS runner, validate all native tests and BSD cross-compiles, and fix any source or workflow failures revealed by executed logs.
+- Progress: workflow configuration committed; actual runner validation remains blocked by the repository's previously documented GitHub Actions runner-assignment issue (Issue #10). No CI pass is claimed.

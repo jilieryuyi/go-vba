@@ -25154,3 +25154,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Added a platform helper for those five Unix targets and narrowed the no-op fallback build constraint. Added regression coverage to the existing `host_argument_platform_unix_test.go`, verifying alias creation is rejected for both an existing handle and a new open, and that removing the alias restores the original handle.
 - No new test file was added. Linux already has its platform-specific regression; Windows retains its native handle-metadata helper and grouped Windows regression.
 - Validation: implementation is not yet runner-validated. Current Actions runs #27885–#27891 remain queued without executed steps; queued runs are not passes. Native Darwin/BSD runtime coverage is not currently configured in CI and remains an explicit validation gap.
+
+
+## 2026-12-22 — macOS and BSD CI coverage
+
+- CI audit confirmed that the existing workflow ran Linux and Windows only. The WAL hard-link helper now has Darwin/BSD-specific syscall metadata handling, but no runner-backed build covered those targets.
+- Added a required macOS job: formatting, native full tests under the race detector, Vet, and cross-compilation of FreeBSD/OpenBSD/NetBSD/DragonFly amd64 test binaries. The job uploads its diagnostics and fails if any stage fails.
+- Existing Linux and Windows gates remain unchanged. No tests are skipped and no failure is downgraded.
+- Validation limitation: latest main commit's Linux and Windows jobs remain queued without runner assignment or executed steps. Issue #10 documents the long-running infrastructure blocker. The new macOS job cannot be considered validated until it obtains a runner and exposes logs.

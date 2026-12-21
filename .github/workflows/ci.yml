@@ -214,3 +214,72 @@ jobs:
             Write-Error "One or more Windows validation stages failed: $($outcomes -join ', ')"
             exit 1
           }
+
+  macos:
+    name: macOS Unix validation (Go 1.23)
+    runs-on: macos-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.23.x"
+          cache: true
+      - name: Check formatting
+        id: formatting
+        continue-on-error: true
+        shell: bash
+        run: |
+          gofmt -l . | tee gofmt.log
+          if [ -s gofmt.log ]; then
+            gofmt -d $(cat gofmt.log)
+            exit 1
+          fi
+      - name: Run native tests with race detector
+        id: tests
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          go test -race -count=1 ./... 2>&1 | tee go-test-race.log
+      - name: Run vet
+        id: vet
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          go vet ./... 2>&1 | tee go-vet.log
+      - name: Cross-compile BSD test binaries
+        id: bsd_compile
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          for target in freebsd/amd64 openbsd/amd64 netbsd/amd64 dragonfly/amd64; do
+            GOOS="${target%/*}" GOARCH="${target#*/}" go test -exec=/usr/bin/true -count=1 ./... || exit $?
+          done 2>&1 | tee go-bsd-cross-compile.log
+      - name: Upload macOS diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-diagnostics-macos
+          path: |
+            gofmt.log
+            go-test-race.log
+            go-vet.log
+            go-bsd-cross-compile.log
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Enforce complete macOS validation result
+        if: always()
+        shell: bash
+        run: |
+          failed=0
+          for outcome in "${{ steps.formatting.outcome }}" "${{ steps.tests.outcome }}" "${{ steps.vet.outcome }}" "${{ steps.bsd_compile.outcome }}"; do
+            if [ "$outcome" != "success" ]; then
+              echo "macOS validation stage failed: $outcome"
+              failed=1
+            fi
+          done
+          exit "$failed"
