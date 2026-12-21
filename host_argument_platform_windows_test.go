@@ -1138,6 +1138,46 @@ func TestWindowsTransactionStagingRecoveryDoesNotDeleteTempsWhileWriterLeaseExis
 // proves the NT relative-entry primitives remain anchored to the directory
 // object opened before its configured pathname is replaced. Recovery Lease
 // must use one such handle for gate, marker, and epoch operations.
+func TestWindowsWALLeaseMarkerRemovalUsesVerifiedEntryHandle(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "wal")
+	if err := os.Mkdir(root, 0700); err != nil { t.Fatal(err) }
+	markerPath := filepath.Join(root, "journal.wal.writer-lock")
+	if err := os.WriteFile(markerPath, []byte("owned-marker"), 0600); err != nil { t.Fatal(err) }
+	directoryInfo, err := os.Stat(root)
+	if err != nil { t.Fatal(err) }
+	markerInfo, err := os.Lstat(markerPath)
+	if err != nil { t.Fatal(err) }
+
+	if err := removeHostArgumentTransactionWALLeaseMarker(markerPath, directoryInfo, markerInfo); err != nil {
+		t.Fatalf("remove marker through verified entry handle: %v", err)
+	}
+	if _, err := os.Lstat(markerPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("marker still exists after handle deletion: %v", err)
+	}
+}
+
+func TestWindowsWALLeaseMarkerRemovalRejectsReplacedMarker(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "wal")
+	if err := os.Mkdir(root, 0700); err != nil { t.Fatal(err) }
+	markerPath := filepath.Join(root, "journal.wal.writer-lock")
+	if err := os.WriteFile(markerPath, []byte("original-marker"), 0600); err != nil { t.Fatal(err) }
+	directoryInfo, err := os.Stat(root)
+	if err != nil { t.Fatal(err) }
+	markerInfo, err := os.Lstat(markerPath)
+	if err != nil { t.Fatal(err) }
+	if err := os.Remove(markerPath); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(markerPath, []byte("replacement-marker"), 0600); err != nil { t.Fatal(err) }
+
+	if err := removeHostArgumentTransactionWALLeaseMarker(markerPath, directoryInfo, markerInfo); err == nil {
+		t.Fatal("removal succeeded for a replaced marker; want identity rejection")
+	}
+	if got, err := os.ReadFile(markerPath); err != nil || string(got) != "replacement-marker" {
+		t.Fatalf("replacement marker changed: data=%q err=%v", got, err)
+	}
+}
+
 func TestWindowsTransactionStorePinnedDirectoryHandleSurvivesRootPathReplacement(t *testing.T) {
 	parent := t.TempDir()
 	root := filepath.Join(parent, "store")
