@@ -15492,3 +15492,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused Windows native TypeLib tests, full Windows Automation/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation; inspect actual runner logs and repair confirmed failures.
 - Progress: identified and closed a concrete COM output cleanup ownership gap; implementation and regression committed. Runner-backed validation pending.
 - Commits: e161bd5dd30b15218218e3f71b0a6d91132e1661, ce05ef089dd7f04fb29496cfd461b90defd7ace4.
+
+
+## 2026-12-21 — Retain failed TYPEATTR release obligations
+
+- [x] Audit the NativeAutomationTypeInfo.metadataWithDepth TYPEATTR acquisition/release path, including HRESULT failure with a non-NULL output and descriptor validation failure.
+- [x] Add a panic-contained ReleaseTypeAttr cleanup helper backed by AutomationResourceScope; expose NativeAutomationTypeInfoDescriptorReleaseError with Unwrap and RetryCleanup.
+- [x] Join cleanup errors with the primary metadata error instead of silently discarding a failed descriptor release.
+- [x] Add a retry regression to the existing automation_typelib_native_windows_test.go; no new test file.
+- [ ] Extend the same retained-cleanup handling to Functions() FUNCDESC and Variables() VARDESC paths, then inspect GetDocumentation BSTR cleanup.
+- [ ] Run focused Windows native TypeLib tests, Windows Automation/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation; repair confirmed runner failures.
+- Progress: Metadata() TYPEATTR cleanup is now retryable and its failure is surfaced with the primary operation error. FUNCDESC/VARDESC still need the same treatment. CI has not yet supplied runner-backed validation.
+- Commits: b3b1d1cee35d3881c0ea1e836bb4f2dd6fba05fd, e3be63c07129ccec7e6a2a78e9a6a5e5fd4495cd.
