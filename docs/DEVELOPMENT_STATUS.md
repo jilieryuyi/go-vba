@@ -1,3 +1,11 @@
+## 2026-12-21 — SAFEARRAY and CARRAY recursion depth boundaries
+
+- [x] Extended the existing `TestNativeAutomationResolveTypeDescBoundsActualRecursiveTrees` with real 32-level accepted and 33-level rejected SAFEARRAY chains.
+- [x] Added equivalent 32/33-level CARRAY chains using the inline ARRAYDESC.Element edge; retained existing pointer-depth and three-form cycle tests.
+- [x] Kept all regression coverage in the existing native TypeLib test file.
+- [ ] Validate through Windows native Automation and Linux Go/race/Vet CI; no runner result is assumed.
+- Test commit: `6c38166f39eadbd04ce7405fa3d7e1485143fe64`.
+
 ## 2026-12-21 — Cyclic native TYPEDESC regression expansion
 
 - [x] Extended the existing `internal/runtime/automation_typelib_native_windows_test.go` recursive-tree test to cover self-referential VT_SAFEARRAY and CARRAY/ARRAYDESC.Element edges in addition to VT_PTR.
