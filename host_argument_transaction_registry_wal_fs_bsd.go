@@ -27,8 +27,8 @@ func verifyBSDWALWriterLeaseDirectory(info os.FileInfo) error {
 	return nil
 }
 
-// BSD targets have descriptor-relative marker operations. FreeBSD 16 additionally
-// uses renameat2(RENAME_NOREPLACE) to quarantine the marker before unlink; older
+// BSD targets have descriptor-relative marker operations. FreeBSD 15.1 and newer
+// use renameat2(AT_RENAME_NOREPLACE) to quarantine the marker before unlink; older
 // FreeBSD and the other BSD targets retain descriptor-relative unlink with its
 // documented final-component race limitation.
 func createHostArgumentTransactionWALWriterLeaseMarker(path string, expectedDirectory os.FileInfo, mode os.FileMode) (*os.File, error) {
@@ -120,14 +120,14 @@ func removeHostArgumentTransactionWALLeaseMarkerAtDirectoryWithHookBSD(directory
 		if versionErr != nil {
 			return fmt.Errorf("govba: determine FreeBSD release for atomic WAL marker removal: %w", versionErr)
 		}
-		if osrel >= 1600000 {
+		if freeBSDSupportsWALLeaseRenameat2(osrel) {
 			return removeFreeBSDWALWriterLeaseMarkerAtDirectory(directory, name, path, markerInfo, beforeQuarantine)
 		}
 	}
 	if beforeQuarantine != nil {
 		return fmt.Errorf("govba: exclusive WAL marker quarantine hook is unavailable on this BSD release")
 	}
-	// FreeBSD before 16.0 and the other BSDs do not provide the verified
+	// FreeBSD before 15.1 and the other BSDs do not provide the verified
 	// no-replace rename primitive used below. Keep their descriptor-relative
 	// unlink behavior, with its documented final-component race limitation.
 	if err := unix.Unlinkat(int(directory.Fd()), name, 0); err != nil {
@@ -136,10 +136,13 @@ func removeHostArgumentTransactionWALLeaseMarkerAtDirectoryWithHookBSD(directory
 	return nil
 }
 
-// FreeBSD 16.0 added renameat2(AT_RENAME_NOREPLACE) as syscall 602.
-// The version gate prevents accidentally invoking a different/unimplemented
-// syscall on FreeBSD 15.x. Never substitute ordinary Renameat: it may replace
+// FreeBSD 15.1 added renameat2(AT_RENAME_NOREPLACE) as syscall 602; FreeBSD
+// 16.0 also provides it. The version gate prevents invoking an unimplemented
+// syscall on older kernels. Never substitute ordinary Renameat: it may replace
 // a concurrently-created quarantine entry.
+func freeBSDSupportsWALLeaseRenameat2(osrel uint32) bool {
+	return osrel >= 1501000
+}
 func renameFreeBSDWALLeaseEntryNoReplace(dirFD int, oldName, newName string) error {
 	oldPath, err := syscall.BytePtrFromString(oldName)
 	if err != nil {
