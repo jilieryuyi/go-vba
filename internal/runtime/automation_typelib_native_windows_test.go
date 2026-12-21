@@ -647,3 +647,22 @@ func TestNativeAutomationReleaseCOMPointerValidatesIUnknownRelease(t *testing.T)
 		t.Fatal("nil IUnknown.Release slot unexpectedly accepted")
 	}
 }
+
+func TestNativeAutomationCloseRetainsPointerWhenReleaseValidationFails(t *testing.T) {
+	var nilVTable uintptr
+	pointer := uintptr(unsafe.Pointer(&nilVTable))
+	info := &NativeAutomationTypeInfo{pointer: pointer}
+	if err := info.Close(); err == nil {
+		t.Fatal("TypeInfo.Close accepted an object with a nil vtable")
+	}
+	if info.pointer != pointer {
+		t.Fatal("TypeInfo.Close discarded its pointer after release validation failed")
+	}
+	library := &NativeAutomationTypeLibrary{pointer: pointer}
+	if err := library.Close(); err == nil {
+		t.Fatal("TypeLibrary.Close accepted an object with a nil vtable")
+	}
+	if library.pointer != pointer {
+		t.Fatal("TypeLibrary.Close discarded its pointer after release validation failed")
+	}
+}
