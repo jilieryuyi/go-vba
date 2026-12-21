@@ -217,6 +217,38 @@ func TestResolveInterfaceInheritanceWithProviderBoundsAliasDepth(t *testing.T) {
 	})
 }
 
+func TestResolveInterfaceInheritanceWithProviderHandlesDeepGraphsIteratively(t *testing.T) {
+	const interfaceCount = 8192
+	library := &Library{
+		Identity: Identity{GUID: "{DEEP-INHERITANCE}", Version: "1.0", LCID: "0"},
+		Name: "DeepInheritance",
+		Types: make([]Type, interfaceCount),
+	}
+	for index := range library.Types {
+		library.Types[index] = Type{
+			Name: fmt.Sprintf("ILevel%05d", index),
+			Kind: KindInterface,
+		}
+		if index+1 < interfaceCount {
+			library.Types[index].ImplementedInterfaces = []ImplementedInterface{{
+				Reference: TypeReference{Name: fmt.Sprintf("ILevel%05d", index+1)},
+			}}
+		}
+	}
+	got, err := library.ResolveInterfaceInheritanceWithProvider(
+		context.Background(), nil, TypeReference{Name: "ILevel00000"},
+	)
+	if err != nil {
+		t.Fatalf("resolve deep interface inheritance: %v", err)
+	}
+	if len(got) != interfaceCount {
+		t.Fatalf("resolved %d interfaces, want %d", len(got), interfaceCount)
+	}
+	if got[0].Name != "ILevel00000" || got[len(got)-1].Name != fmt.Sprintf("ILevel%05d", interfaceCount-1) {
+		t.Fatalf("inheritance order endpoints = %q ... %q", got[0].Name, got[len(got)-1].Name)
+	}
+}
+
 func TestResolveTypeReferenceWithProviderRejectsWrongLibraryIdentity(t *testing.T) {
 	requested := Identity{GUID: "{REQUESTED}", Version: "1.0", LCID: "0"}
 	root := &Library{
