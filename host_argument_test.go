@@ -28977,6 +28977,47 @@ func TestWALWriterLeaseReleaseDirectorySyncFailureRetriesBeforeReacquire(t *test
 	}
 }
 
+func TestWALWriterLeaseFinalCloseErrorRetiresUnusableDirectoryHandle(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "release-close-error.wal")
+	lease, err := acquireHostArgumentTransactionWALWriterLease(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	injected := errors.New("injected directory close error")
+	lease.closeDirectory = func() error {
+		closeErr := lease.directory.Close()
+		return errors.Join(injected, closeErr)
+	}
+
+	if err := releaseHostArgumentTransactionWALWriterLease(path, lease); !errors.Is(err, injected) {
+		t.Fatalf("final release error = %v, want injected directory close error", err)
+	}
+	if lease.directory != nil {
+		t.Fatal("final release retained a directory handle after Close reported an error")
+	}
+	if _, err := os.Lstat(lease.path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("lease marker after final close error = %v, want removed marker", err)
+	}
+
+	hostArgumentTransactionWALWriterLeases.Lock()
+	entry := hostArgumentTransactionWALWriterLeases.byPath[path]
+	hostArgumentTransactionWALWriterLeases.Unlock()
+	if entry != nil {
+		t.Fatal("final release retained bookkeeping for an unusable directory handle")
+	}
+
+	replacement, err := acquireHostArgumentTransactionWALWriterLease(path)
+	if err != nil {
+		t.Fatalf("reacquire after final directory close error: %v", err)
+	}
+	if replacement == lease {
+		t.Fatal("reacquire reused lease whose directory handle had been closed")
+	}
+	if err := releaseHostArgumentTransactionWALWriterLease(path, replacement); err != nil {
+		t.Fatalf("release replacement lease: %v", err)
+	}
+}
+
 func TestWALWriterLeaseProcessCrashPreservesAcknowledgedAppend(t *testing.T) {
 	if path := os.Getenv("GOVBA_WAL_LEASE_APPEND_CRASH_PATH"); path != "" {
 		wal, err := OpenHostArgumentTransactionRegistryWAL(path)
