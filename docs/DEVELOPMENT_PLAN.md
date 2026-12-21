@@ -14928,3 +14928,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep the regression in the existing malformed property-accessor test group.
 - Progress: fixture corrected; CI validation pending.
 - Test correction commit: `31a80f19`.
+
+
+## 2026-12-21 — Reject reserved FUNCFLAGS bits in portable TypeLib validation
+
+- [x] Define the complete documented FUNCFLAGS mask through FIMMEDIATEBIND.
+- [x] Reject reserved/unknown FUNCFLAGS bits during structural member validation, matching the existing PARAMFLAGS and native VARDESC validation policy.
+- [x] Add grouped coverage to the existing `internal/typelib/model_test.go`: reject a reserved bit and accept the full documented mask.
+- [ ] Run focused TypeLib tests, full Linux/race/Vet, and Windows native Automation CI; inspect actual job logs and repair confirmed failures.
+- Progress: implementation and regression committed; runner-backed validation pending.
