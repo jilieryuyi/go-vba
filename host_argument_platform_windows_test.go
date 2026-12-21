@@ -1525,3 +1525,40 @@ func TestWindowsWALSnapshotTempCleanupRejectsHardLinkAlias(t *testing.T) {
 	}
 }
 
+func TestWindowsWALSnapshotOpenRejectsHardLinkAlias(t *testing.T) {
+	directoryPath := t.TempDir()
+	walPath := filepath.Join(directoryPath, "registry.wal")
+	directory, walFile, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer walFile.Close()
+
+	snapshotPath := walPath + ".snapshot"
+	payload := []byte("snapshot payload must remain protected")
+	if err := writeAtomicWALSnapshot(snapshotPath, payload); err != nil {
+		t.Fatal(err)
+	}
+	aliasPath := snapshotPath + ".alias"
+	if err := os.Link(snapshotPath, aliasPath); err != nil {
+		t.Skipf("hard links unavailable: %v", err)
+	}
+
+	if _, err := readHostArgumentTransactionWALSnapshot(directory, walPath); !errors.Is(err, ErrHostArgumentTransactionWALPathReplaced) {
+		t.Fatalf("snapshot read error=%v, want hard-link alias rejection", err)
+	}
+	if _, err := statHostArgumentTransactionWALSnapshot(directory, walPath); !errors.Is(err, ErrHostArgumentTransactionWALPathReplaced) {
+		t.Fatalf("snapshot stat error=%v, want hard-link alias rejection", err)
+	}
+	for _, path := range []string{snapshotPath, aliasPath} {
+		got, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("hard-linked snapshot %s disappeared: %v", path, err)
+		}
+		if !bytes.Equal(got, payload) {
+			t.Fatalf("hard-linked snapshot %s changed: got %q", path, got)
+		}
+	}
+}
+
