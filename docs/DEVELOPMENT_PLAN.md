@@ -16497,3 +16497,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 
 - [ ] Continue reviewing writer-lease marker creation, removal, and directory replacement races; prefer pinned-directory-relative operations where supported.
 - [ ] Obtain runner-backed Linux race/Vet, Windows native/checkptr, macOS race/Vet, and BSD cross-compilation results.
+
+
+## 2026-12-22 — WAL quarantine guarantee and CI runner checkpoint
+
+- [x] Re-audit the Linux quarantine implementation against its actual syscall sequence and the deterministic replacement-at-rename-boundary regression.
+- [x] Confirm the quarantine rename protects against replacement at the original marker name: the moved entry is identity-checked, and a mismatching entry is restored with no-replace semantics.
+- [ ] Do not describe the implementation as closing every check/unlink race: an actor with write access to the same directory can still replace the random quarantine name after identity verification and before `unlinkat`. Keep this as an explicit residual threat-model boundary unless a kernel primitive or directory-ownership contract can close it.
+- [ ] Add a deterministic test for quarantine-name replacement between the final identity check and unlink, if a safe test seam can exercise the boundary without making the test flaky; otherwise document why the race is not atomically preventable.
+- [ ] Obtain runner-backed Linux focused/full/race/Vet and macOS/Windows CI results. Latest observed push run #27954 (ID `50850965067`) for HEAD `40ed57e83070f581f57b676bac56b834f7215385` is queued with no executed jobs; queued is not a pass or a source failure.
+- Progress: source audit and CI state refreshed. No production code or test execution is claimed in this checkpoint; continue implementation work independently of runner allocation.
