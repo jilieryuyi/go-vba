@@ -1306,6 +1306,7 @@ func (library *NativeAutomationTypeLibrary) Metadata() (NativeAutomationTypeLibr
 		syscall.SyscallN(releaseAttr, pointer, attrPointer)
 		return result, err
 	}
+	defer syscall.SyscallN(releaseAttr, pointer, attrPointer)
 	attr := *(*nativeAutomationTypeLibAttrLayout)(unsafe.Pointer(attrPointer))
 	result.GUID = attr.GUID
 	result.LCID = attr.LCID
@@ -1313,7 +1314,6 @@ func (library *NativeAutomationTypeLibrary) Metadata() (NativeAutomationTypeLibr
 	result.MajorVersion = attr.MajorVersion
 	result.MinorVersion = attr.MinorVersion
 	result.Flags = attr.Flags
-	syscall.SyscallN(releaseAttr, pointer, attrPointer)
 
 	getDocumentation, err := nativeAutomationTypeLibMethod(pointer, 9, "GetDocumentation")
 	if err != nil { return result, err }
@@ -1322,19 +1322,18 @@ func (library *NativeAutomationTypeLibrary) Metadata() (NativeAutomationTypeLibr
 	hr, _, _ = syscall.SyscallN(getDocumentation, pointer, ^uintptr(0),
 		uintptr(unsafe.Pointer(&name)), uintptr(unsafe.Pointer(&documentation)),
 		uintptr(unsafe.Pointer(&helpContext)), uintptr(unsafe.Pointer(&helpFile)))
-	if int32(hr) < 0 {
+	defer func() {
 		nativeAutomationFreeBSTR(name)
 		nativeAutomationFreeBSTR(documentation)
 		nativeAutomationFreeBSTR(helpFile)
+	}()
+	if int32(hr) < 0 {
 		return result, fmt.Errorf("ITypeLib.GetDocumentation failed: HRESULT 0x%08X", uint32(hr))
 	}
 	result.Name = nativeAutomationCopyBSTR(name)
 	result.Documentation = nativeAutomationCopyBSTR(documentation)
 	result.HelpContext = helpContext
 	result.HelpFile = nativeAutomationCopyBSTR(helpFile)
-	nativeAutomationFreeBSTR(name)
-	nativeAutomationFreeBSTR(documentation)
-	nativeAutomationFreeBSTR(helpFile)
 	runtime.KeepAlive(library)
 	return result, nil
 }
