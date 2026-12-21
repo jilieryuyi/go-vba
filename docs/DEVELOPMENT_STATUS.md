@@ -24340,3 +24340,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Test organization: extend `automation_connection_point_windows_test.go` and existing interface-reference tests; do not create one-off test files.
 - Audit progress remains 1/5 (20%) overall: inventory complete; SAFEARRAY/BYREF/VARIANT and Dispatch/Event Sink remediation increments are committed but not fully classified/validated; final cross-platform acceptance is pending.
 - CI policy: queued jobs are not passes. When a runner starts, inspect steps/logs, fix concrete failures, and continue other work while the queue is delayed.
+
+
+## 2026-12-21 — Connection Point pointer ownership audit increment
+
+- [x] Classified all seven unsafe pointer sites in `internal/runtime/automation_connection_point_windows.go`: native COM object/vtable/function addresses are foreign ABI memory; IID, FindConnectionPoint result, and Advise cookie are Go-owned synchronous call-frame values.
+- [x] Added explanatory comments at those boundaries without changing COM ABI types or pointer conversions.
+- [x] Confirmed native COM object/vtable dereferences are protected by owned interface references and operation/subscription lifetime accounting.
+- [ ] Existing Connection Point test matrix and concurrency/failure cleanup paths still require a targeted gap review.
+- [ ] Windows amd64 native tests/Vet and Linux full suite remain unverified; queued Actions runs are not passes.
+- Commit: `7f8e5e0a15acd78f084bd5be967e1c53152745ca`.
