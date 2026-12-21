@@ -88,10 +88,15 @@ func nativeAutomationTypeLibMethod(pointer uintptr, slot uintptr, label string) 
 	if vtable == 0 {
 		return 0, errors.New("ITypeLib vtable is nil")
 	}
-	if slot > (^uintptr(0))/unsafe.Sizeof(uintptr(0)) {
+	entrySize := unsafe.Sizeof(uintptr(0))
+	if slot > (^uintptr(0))/entrySize {
 		return 0, fmt.Errorf("ITypeLib %s vtable slot overflows uintptr", label)
 	}
-	method := *(*uintptr)(unsafe.Pointer(vtable + slot*unsafe.Sizeof(uintptr(0))))
+	offset := slot * entrySize
+	if offset > (^uintptr(0))-vtable {
+		return 0, fmt.Errorf("ITypeLib %s vtable address overflows uintptr", label)
+	}
+	method := *(*uintptr)(unsafe.Pointer(vtable + offset))
 	if method == 0 {
 		return 0, fmt.Errorf("ITypeLib %s vtable method is nil", label)
 	}
