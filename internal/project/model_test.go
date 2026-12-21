@@ -1,14 +1,15 @@
 package project
 
 import (
-	"testing"
-	"testing/fstest"
-	"github.com/jilieryuyi/go-vba/internal/ast"
+	"context"
 	"errors"
 	"io/fs"
-	"github.com/jilieryuyi/go-vba/internal/source"
-	"context"
 	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/source"
 	"github.com/jilieryuyi/go-vba/internal/typelib"
 )
 
