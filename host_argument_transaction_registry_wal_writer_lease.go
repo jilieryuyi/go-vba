@@ -32,6 +32,7 @@ type hostArgumentTransactionWALWriterLease struct {
 	path          string
 	data          []byte
 	directoryInfo os.FileInfo
+	syncDirectory func(string) error
 }
 
 var hostArgumentTransactionWALWriterLeases = struct {
@@ -141,7 +142,7 @@ func acquireHostArgumentTransactionWALWriterLeaseWithVerifier(
 		cleanupErr := removeCreatedHostArgumentTransactionWALWriterLeaseMarker(lockPath, directoryInfo, createdInfo)
 		return nil, errors.Join(fmt.Errorf("govba: persist WAL writer lease directory entry: %w", err), cleanupErr)
 	}
-	lease := &hostArgumentTransactionWALWriterLease{path: lockPath, data: data, directoryInfo: directoryInfo}
+	lease := &hostArgumentTransactionWALWriterLease{path: lockPath, data: data, directoryInfo: directoryInfo, syncDirectory: syncWALSnapshotDirectory}
 	if err := verifyAfterCreate(lease); err != nil {
 		cleanupErr := removeCreatedHostArgumentTransactionWALWriterLeaseMarker(lockPath, directoryInfo, createdInfo)
 		return nil, errors.Join(err, cleanupErr)
@@ -192,6 +193,16 @@ func verifyHostArgumentTransactionWALWriterDirectory(lease *hostArgumentTransact
 		return fmt.Errorf("govba: WAL writer lease directory changed; refusing marker mutation at %s", filepath.Dir(lease.path))
 	}
 	return nil
+}
+
+func syncHostArgumentTransactionWALWriterLeaseDirectory(lease *hostArgumentTransactionWALWriterLease) error {
+	if lease != nil && lease.syncDirectory != nil {
+		return lease.syncDirectory(filepath.Dir(lease.path))
+	}
+	if lease == nil {
+		return fmt.Errorf("govba: WAL writer lease is unavailable")
+	}
+	return syncWALSnapshotDirectory(filepath.Dir(lease.path))
 }
 
 func removeHostArgumentTransactionWALWriterLeaseMarkerLocked(lease *hostArgumentTransactionWALWriterLease) error {
