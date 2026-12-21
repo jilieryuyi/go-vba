@@ -1694,6 +1694,49 @@ func TestBuildNativeAutomationSafeArrayCreateErrorRetainsReturnedDescriptor(t *t
 	}
 }
 
+func TestBuildNativeAutomationSafeArrayCreatePanicRetainsAssignedDescriptor(t *testing.T) {
+	originalCreate, originalDestroy := safeArrayCreateCall, safeArrayDestroyCall
+	defer func() {
+		safeArrayCreateCall, safeArrayDestroyCall = originalCreate, originalDestroy
+	}()
+	createCalls, destroyCalls := 0, 0
+	safeArrayCreateCall = func(uintptr, uintptr, unsafe.Pointer) (uintptr, error) {
+		createCalls++
+		// Simulate a callback that publishes a descriptor before panicking.
+		// The caller must retain ownership even though the callback did not
+		// return normally.
+		pointer = 0xabc124
+		panic(errors.New("injected SafeArrayCreate panic after descriptor assignment"))
+	}
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
+		destroyCalls++
+		if pointer != 0xabc124 {
+			t.Fatalf("SafeArrayDestroy pointer=%#x, want %#x", pointer, uintptr(0xabc124))
+		}
+		return 0
+	}
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds:  []ArrayBound{{Lower: 0, Upper: 0}},
+		Value:   []AutomationValue{{VARTYPE: AutomationVTI4, Value: int32(7)}},
+	}
+	var scope AutomationResourceScope
+	_, err := BuildNativeAutomationSafeArray(value, &scope)
+	var panicErr *NativeAutomationCallbackPanicError
+	if !errors.As(err, &panicErr) {
+		t.Fatalf("Build error=%v, want NativeAutomationCallbackPanicError", err)
+	}
+	if createCalls != 1 || destroyCalls != 0 {
+		t.Fatalf("calls before scope cleanup: create=%d destroy=%d, want 1 and 0", createCalls, destroyCalls)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope Close should destroy descriptor assigned before panic: %v", err)
+	}
+	if destroyCalls != 1 {
+		t.Fatalf("SafeArrayDestroy calls=%d, want exactly 1", destroyCalls)
+	}
+}
+
 func TestBuildNativeAutomationSafeArrayCreatePanicIsRecovered(t *testing.T) {
 	originalCreate, originalDestroy := safeArrayCreateCall, safeArrayDestroyCall
 	defer func() {
