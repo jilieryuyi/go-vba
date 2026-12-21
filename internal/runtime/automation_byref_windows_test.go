@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"runtime"
 	"testing"
 	"unsafe"
 )
@@ -15,6 +16,13 @@ func (r *byRefTestReference) Read() (Variant, error) { return r.value.Clone(), n
 func (r *byRefTestReference) Write(value Variant) error { r.value = value.Clone(); return nil }
 type byRefTestIdentity struct { *byRefTestReference; id string }
 func (r *byRefTestIdentity) DispatchReferenceIdentity() any { return r.id }
+
+type byRefTestNativeCOMObject struct { vtable unsafe.Pointer }
+
+func newByRefTestNativeCOMObject(vtable *[3]uintptr) (*byRefTestNativeCOMObject, uintptr) {
+	object := &byRefTestNativeCOMObject{vtable: unsafe.Pointer(&vtable[0])}
+	return object, uintptr(unsafe.Pointer(object))
+}
 
 func TestNativeAutomationByRefArgumentRoundTrip(t *testing.T) {
 	initial := AutomationValue{VARTYPE:AutomationVTI4, Value:int32(12)}
@@ -781,10 +789,9 @@ func TestNativeAutomationByRefCloseRetriesMixedArrayInterfaceCleanup(t *testing.
 
     dispatchVTable := [3]uintptr{1, 2, 3}
     unknownVTable := [3]uintptr{4, 5, 6}
-    dispatchObject := [1]uintptr{uintptr(unsafe.Pointer(&dispatchVTable[0]))}
-    unknownObject := [1]uintptr{uintptr(unsafe.Pointer(&unknownVTable[0]))}
-    dispatchPointer := uintptr(unsafe.Pointer(&dispatchObject[0]))
-    unknownPointer := uintptr(unsafe.Pointer(&unknownObject[0]))
+    dispatchObject, dispatchPointer := newByRefTestNativeCOMObject(&dispatchVTable)
+    unknownObject, unknownPointer := newByRefTestNativeCOMObject(&unknownVTable)
+    defer func() { runtime.KeepAlive(dispatchObject); runtime.KeepAlive(unknownObject) }()
     dispatchFirst, err := AdoptNativeAutomationDispatchReference(dispatchPointer)
     if err != nil { t.Fatal(err) }
     dispatchSecond, err := AdoptNativeAutomationDispatchReference(dispatchPointer)
