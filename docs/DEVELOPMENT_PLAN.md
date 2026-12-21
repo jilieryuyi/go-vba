@@ -17494,3 +17494,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add a grouped regression covering empty, space-only, and tab/newline-only assertions and verifying the marker remains byte-for-byte unchanged.
 - [ ] Execute focused/full Go tests, race, vet, and native Linux/Windows/macOS CI.
 - Progress: API guard and regression are committed; runtime validation remains pending while Actions runner allocation is blocked.
+
+
+## 2026-12-22 — Verification guard implementation reconciliation
+
+- [x] Reconcile the stale-lease verification guard with its already-added regression: the implementation now uses `strings.TrimSpace(verification) == ""`, so space-only and tab/newline-only assertions are actually rejected.
+- [x] Re-read the committed grouped regression and confirm it preserves the marker byte-for-byte for all three blank-input cases.
+- [ ] Execute the focused test and full validation matrix; no local runtime execution is available in this workflow.
+- Progress: implementation correction committed as `0d43d946`. The previous checkpoint's completion claim was premature because its implementation edit had not changed the guard; this checkpoint records and closes that discrepancy.
+- CI: run `50885663119` targets `0d43d9461665ed23e002e6a3f843215eb3aae65a`; Linux, Windows, and macOS jobs remain queued with no steps/logs.
