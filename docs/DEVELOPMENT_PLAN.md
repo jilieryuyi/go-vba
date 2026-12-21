@@ -16935,3 +16935,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep coverage in the existing Linux platform test module; no additional test file or process-global hook.
 - [ ] Execute the focused test, Linux full/race/Vet suites, and macOS/Windows CI; inspect actual logs and fix any failures before claiming validation.
 - Progress: implementation commit ad190d5149b1afa1774d01004112959bc9cd4c65; regression commit 2a480857e646602c7012ef63cb2f52e9ecd3c64c. Push run 50864160607 is queued; runtime validation remains pending.
+
+
+## 2026-12-22 — WAL cleanup abort semantics after enumeration errors
+
+- [x] Add a focused Linux regression beside the existing pinned Snapshot-temp cleanup cases: inject an error immediately after pinned-directory enumeration and before any quarantine operation.
+- [x] Verify the injected error remains discoverable through errors.Is, no directory sync is attempted because no mutation occurred, and the stale temp remains byte-for-byte intact.
+- [x] Reuse the invocation-scoped enumeration seam and existing Linux test file; no new test file or global hook.
+- [ ] Run focused WAL cleanup/checkpoint tests, full Linux tests, race, Vet, and cross-platform CI; inspect execution logs and fix failures.
+- [ ] Continue reviewing platform-specific cleanup guarantees; Windows and other non-Linux implementations intentionally use pathname operations bracketed by pinned-directory identity checks and have a narrower race guarantee than Linux directory-relative cleanup.
+- Progress: regression committed as b80672334deb105b8dd69622b21c47ba0502bfeb. The current main CI workflow is queued in the GitHub Actions backlog; runtime validation is still pending and no queued job is counted as passed.
