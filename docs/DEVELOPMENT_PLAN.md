@@ -16675,3 +16675,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused tests plus Linux race/Vet/full, Windows native/full/Vet/checkptr, macOS full/race/Vet, and BSD compile checks on actual runners.
 - [ ] Continue Windows/macOS/BSD stale-marker removal audit; do not substitute path-based `os.Remove` for a handle-conditional delete without verifying native API semantics and required access/share flags.
 - Progress: regression committed as `afe98a309cefb730b4c6dbc9a20feef274022d85`. Runtime test execution is pending; latest known Actions jobs remain queued without runner execution.
+
+## 2026-12-22 — Use Windows handle-relative deletion for WAL lease markers
+
+- [x] Reuse the repository's existing Windows NT directory-relative open and handle-disposition primitives for WAL writer-marker cleanup; no new dependency.
+- [x] Open the marker with DELETE access relative to a directory handle validated against the captured directory identity; reject directory/reparse entries and compare the opened file identity with the captured marker identity before applying deletion disposition to that handle.
+- [x] Add grouped Windows regressions for successful handle deletion and refusal to delete a replaced marker in the existing Windows platform test file.
+- [x] Split the generic WAL filesystem fallback build constraint so Windows uses the dedicated handle-relative implementation.
+- [ ] Run Windows native/full/Vet/checkptr plus Linux/macOS/BSD build and test jobs on actual runners; source edits are not runtime validation.
+- [ ] Continue macOS/BSD review: their path-based fallback remains identity-checked but not handle-conditional. Assess dirfd-relative unlinkat implementations and supported OS build constraints before adding platform-specific code.
+- Progress: implementation `e1f07244c696ed9f80f8d6d9704a29331c04bc0c`, fallback split `220d6a647d6038222ccd0675c4952435fc37d728`, and tests `305a0ffb926253de742a4dfda981fce19df7380a` are on main. Windows CI validation remains pending.
