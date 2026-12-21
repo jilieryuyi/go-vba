@@ -17849,3 +17849,17 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Continue Issue #10 runner-allocation investigation and repair any actionable source/test failure once jobs execute; do not let the infrastructure blocker stop independent WAL work.
 - Progress: source and grouped security regressions are committed; security-boundary audit is complete, but runtime validation remains pending.
 - CI checkpoint: main HEAD `9117301beb79921cf70cf0a559e22185b67338f2`, push run #28396 (ID `50898710611`) is queued. The immediately preceding runs #28393–#28395 are also queued; inspect their job records for runner assignment and logs before interpreting outcomes.
+
+
+## 2026-12-22 — Darwin WAL lease marker quarantine before removal
+
+- [x] Align Darwin marker removal with the safer Linux strategy: atomically move the stable marker name to a random quarantine name using `renameatx_np(RENAME_EXCL)` relative to the retained directory descriptor.
+- [x] Reopen and verify the quarantined entry against the originally observed inode, regular-file type, and single-link requirement before unlinking it.
+- [x] Restore the quarantined entry with an exclusive rename on inspection, identity, or unlink failure; never overwrite a concurrently created stable marker name.
+- [x] Add a callback-scoped deterministic Darwin regression in the existing `host_argument_platform_nonlinux_test.go`: replace the stable marker after initial identity validation, then assert the replacement is rejected/restored and the displaced original bytes remain intact.
+- [x] Clarify the remaining trusted-directory boundary: the random quarantine name still relies on the owner-only directory because Darwin's final `Unlinkat` is not inode-conditional.
+- [ ] Run gofmt, focused Darwin regression, Darwin full/race/vet, Linux and Windows full/race/vet/checkptr, and cross-compilation. Connector-side repository access cannot provide a local checkout; current Actions runs are still queued with no runner steps.
+- [ ] Inspect the new push runs when runners are assigned and repair any real compile/test failures without blocking further WAL work.
+- Implementation commit: `4bbfc385`; grouped regression commit: `abf2f9f5`; trust-boundary comment: `1816b2be`.
+- Progress: implementation, regression, and boundary documentation committed; runtime and formatting verification remain pending.
+- CI checkpoint at the time of this plan update: run #28400 (ID `50899514122`) targets the grouped regression commit and is queued; run #28399 (ID `50899494236`) targets the implementation commit and is queued. Neither provides test execution evidence.
