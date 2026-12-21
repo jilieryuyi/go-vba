@@ -1603,3 +1603,58 @@ func TestWALSnapshotTempQuarantineRestoreCollisionPreservesBothEntries(t *testin
 		t.Fatalf("directory has %d entries, want exactly replacement plus preserved quarantine: %v", len(entries), entries)
 	}
 }
+
+func TestWALSnapshotPinnedCleanupPersistsRestoreCollisionQuarantine(t *testing.T) {
+	root := t.TempDir()
+	walPath := filepath.Join(root, "registry.wal")
+	directory, walFile, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer walFile.Close()
+
+	target := filepath.Join(t.TempDir(), "outside-target")
+	if err := os.WriteFile(target, []byte("external data"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	prefix := walSnapshotTempPatternPrefix(walPath + ".snapshot")
+	name := prefix + "interrupted.tmp"
+	if err := os.Symlink(target, filepath.Join(root, name)); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+
+	var quarantineName string
+	syncCalls := 0
+	err = cleanupStaleWALSnapshotTempsAtDirectoryWithHooks(directory, walPath, walFile, func(got *os.File) error {
+		syncCalls++
+		if got != directory {
+			t.Fatal("directory sync callback received a different directory handle")
+		}
+		return got.Sync()
+	}, func(quarantine string) error {
+		quarantineName = quarantine
+		return os.WriteFile(filepath.Join(root, name), []byte("replacement must survive"), 0600)
+	})
+	if err == nil {
+		t.Fatal("cleanup succeeded despite a restore-name collision")
+	}
+	if quarantineName == "" || !strings.Contains(err.Error(), quarantineName) {
+		t.Fatalf("cleanup error %q does not identify surviving quarantine entry %q", err, quarantineName)
+	}
+	if syncCalls != 1 {
+		t.Fatalf("directory sync calls = %d, want 1 after quarantine/restore collision", syncCalls)
+	}
+	replacement, readErr := os.ReadFile(filepath.Join(root, name))
+	if readErr != nil || string(replacement) != "replacement must survive" {
+		t.Fatalf("restore collision destination changed: data=%q err=%v", replacement, readErr)
+	}
+	quarantinedInfo, statErr := os.Lstat(filepath.Join(root, quarantineName))
+	if statErr != nil || quarantinedInfo.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("quarantine entry was not preserved: info=%v err=%v", quarantinedInfo, statErr)
+	}
+	external, readErr := os.ReadFile(target)
+	if readErr != nil || string(external) != "external data" {
+		t.Fatalf("external target changed: data=%q err=%v", external, readErr)
+	}
+}
