@@ -789,7 +789,6 @@ func (info *NativeAutomationTypeInfo) Functions() ([]NativeAutomationFunctionMet
 			var namesReturned uint32
 			hr, _, _ = syscall.SyscallN(getNames, pointer, uintptr(uint32(desc.MemberID)),
 				uintptr(unsafe.Pointer(&namePointers[0])), uintptr(nameCapacity), uintptr(unsafe.Pointer(&namesReturned)))
-			defer func() { nativeAutomationFreeBSTR(memberName); nativeAutomationFreeBSTR(help); nativeAutomationFreeBSTR(helpFile) }()
 			if int32(hr) >= 0 {
 				count := int(namesReturned)
 				if count > len(namePointers) { count = len(namePointers) }
@@ -803,13 +802,13 @@ func (info *NativeAutomationTypeInfo) Functions() ([]NativeAutomationFunctionMet
 			hr, _, _ = syscall.SyscallN(getDocumentation, pointer, uintptr(uint32(desc.MemberID)),
 				uintptr(unsafe.Pointer(&memberName)), uintptr(unsafe.Pointer(&help)),
 				uintptr(unsafe.Pointer(&helpContext)), uintptr(unsafe.Pointer(&helpFile)))
+			defer func() { nativeAutomationFreeBSTR(memberName); nativeAutomationFreeBSTR(help); nativeAutomationFreeBSTR(helpFile) }()
 			if int32(hr) >= 0 {
 				if entry.Name == "" { entry.Name = nativeAutomationCopyBSTR(memberName) }
 				entry.HelpString = nativeAutomationCopyBSTR(help)
 			}
 			if entry.Name == "" { entry.Name = fmt.Sprintf("member_%d", desc.MemberID) }
-					result = append(result, entry)
-			return entry, nil
+				return entry, nil
 		}()
 		if entryErr != nil { return nil, entryErr }
 		result = append(result, entry)
