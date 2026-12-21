@@ -43,6 +43,8 @@ func TestResolveNativeAutomationEventInterfacesFromTypeLibrary(t *testing.T) {
 					{Name:"lcid", Type:"Long", Direction:typelib.DirectionIn, IsLCID:true},
 					{Name:"SaveAsUI", Type:"Boolean", Direction:typelib.DirectionIn},
 					{Name:"Cancel", Type:"Boolean", Direction:typelib.DirectionInOut, ByReference:true, Optional:true},
+					// Raw PARAMFLAGS is a supported direction source when Direction is omitted.
+					{Name:"RawOutput", Type:"Long", ParamFlags:typelib.ParamFlagOut, HasParamFlags:true, ByReference:true},
 					{Name:"Result", Type:"Boolean", Direction:typelib.DirectionOut, IsRetval:true},
 				}},
 			}},
@@ -63,11 +65,14 @@ func TestResolveNativeAutomationEventInterfacesFromTypeLibrary(t *testing.T) {
 		t.Fatalf("event members=%+v", got.Members)
 	}
 	parameters := got.Members[0].Parameters
-	if len(parameters) != 2 || parameters[0].DISPID != 0 || parameters[1].DISPID != 1 {
+	if len(parameters) != 3 || parameters[0].DISPID != 0 || parameters[1].DISPID != 1 || parameters[2].DISPID != 2 {
 		t.Fatalf("event parameters=%+v", parameters)
 	}
 	if parameters[1].Direction != "inout" || !parameters[1].ByReference || !parameters[1].Optional {
 		t.Fatalf("ByRef/optional metadata not projected: %+v", parameters[1])
+	}
+	if parameters[2].Direction != "out" || !parameters[2].ByReference {
+		t.Fatalf("raw PARAMFLAGS output direction not projected: %+v", parameters[2])
 	}
 }
 
