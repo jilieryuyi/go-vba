@@ -15636,8 +15636,9 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 
 - [x] Identify that a failed nested SAFEARRAY build could leave retryable resources in its child scope; if the immediate child-scope Close also failed, the buffer builder discarded the only remaining reference to that scope.
 - [x] Transfer failed child-scope cleanup responsibility to the caller's durable VARIANTARG resource scope before returning the construction error.
+- [x] Apply the same retained-child-scope handoff when SAFEARRAY ownership transfer into a VARIANTARG is rejected and child cleanup also fails.
 - [x] Add a regression to the existing `automation_variant_windows_test.go`: fail nested `SafeArrayPutElement`, fail both the immediate temporary `VariantClear` and the child-scope retry, then verify the outer scope retries the retained child cleanup and releases the COM reference exactly once.
 - [ ] Run focused Windows amd64 Automation tests, Windows native Automation/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on actual runners; repair any confirmed failures.
 - Progress: implementation and grouped regression committed; runner-backed execution remains pending.
-- Commits: `8251dbed08e2bed17672f24435899bd4792b79d6`, `598304c8f4989ef09ac555316371f9ad9a81c243`.
+- Commits: `8251dbed08e2bed17672f24435899bd4792b79d6`, `ace9bf691e0283ccd97a00ce6f70a92821359214`, `598304c8f4989ef09ac555316371f9ad9a81c243`.
 
