@@ -14,6 +14,51 @@ import (
 	"unsafe"
 )
 
+// createHostArgumentTransactionWALWriterLeaseMarker creates the lease
+// marker relative to a verified directory handle, so a pathname replacement
+// cannot redirect O_EXCL publication into an attacker-controlled directory.
+func createHostArgumentTransactionWALWriterLeaseMarker(path string, expectedDirectory os.FileInfo, mode os.FileMode) (*os.File, error) {
+	if expectedDirectory == nil || !expectedDirectory.IsDir() {
+		return nil, fmt.Errorf("govba: WAL writer lease directory identity is unavailable")
+	}
+	directory, err := openHostArgumentTransactionStoreDirectory(filepath.Dir(path), expectedDirectory)
+	if err != nil { return nil, err }
+	name := filepath.Base(path)
+	if err := validateHostArgumentTransactionStoreEntryName(name); err != nil {
+		return nil, closeWindowsTransactionStoreFileOnError(directory, "validate WAL writer lease entry name", err)
+	}
+	wide, err := syscall.UTF16FromString(name)
+	if err != nil { return nil, closeWindowsTransactionStoreFileOnError(directory, "encode WAL writer lease entry name", err) }
+	byteLength := (len(wide)-1)*2
+	u := transactionStoreUnicodeString{Length:uint16(byteLength), MaximumLength:uint16(byteLength), Buffer:&wide[0]}
+	oa := transactionStoreObjectAttributes{Length:uint32(unsafe.Sizeof(transactionStoreObjectAttributes{})), RootDirectory:directory.Fd(), ObjectName:&u, Attributes:transactionStoreObjCaseInsensitive}
+	var handle syscall.Handle
+	var iosb transactionStoreIOStatusBlock
+	status, _, _ := transactionStoreNtCreateFile.Call(
+		uintptr(unsafe.Pointer(&handle)),
+		transactionStoreFileWriteData|transactionStoreFileReadAttributes|transactionStoreSynchronize,
+		uintptr(unsafe.Pointer(&oa)), uintptr(unsafe.Pointer(&iosb)), 0,
+		transactionStoreFileAttributeNormal,
+		transactionStoreShareRead|transactionStoreShareWrite|transactionStoreShareDelete,
+		transactionStoreFileCreate,
+		transactionStoreFileNonDirectory|transactionStoreFileSynchronous|transactionStoreOpenReparsePoint,
+		0, 0,
+	)
+	runtime.KeepAlive(wide)
+	runtime.KeepAlive(u)
+	runtime.KeepAlive(oa)
+	runtime.KeepAlive(&iosb)
+	runtime.KeepAlive(&handle)
+	if err := windowsTransactionStoreNativeCallError("NtCreateFile WAL writer lease marker", name, status, &iosb); err != nil {
+		return nil, closeWindowsTransactionStoreFileOnError(directory, "create WAL writer lease marker", err)
+	}
+	file := os.NewFile(uintptr(handle), path)
+	if err := directory.Close(); err != nil {
+		return nil, errors.Join(fmt.Errorf("govba: close pinned WAL writer lease directory after create: %w", err), file.Close())
+	}
+	return file, nil
+}
+
 // cleanupStaleWALSnapshotTempsAtDirectory enumerates through the pinned
 // directory handle and deletes each verified temp through its opened file
 // handle. Windows' transaction-store NtCreateFile helper resolves children
