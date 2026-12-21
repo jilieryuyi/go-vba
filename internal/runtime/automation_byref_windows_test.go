@@ -1619,3 +1619,80 @@ func TestNativeAutomationByRefCoordinatorContainsDirectWritebackPanic(t *testing
 	}
 	if err := scope.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestNativeAutomationVariantByRefReplacementPreservesOriginalOnMarshalFailure(t *testing.T) {
+	cell, err := NewAutomationReferenceCell("variant-byref-transactional-marshal", AutomationValue{
+		VARTYPE: AutomationVTI4,
+		Value: int32(41),
+	})
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTVariant)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	argument, err := BuildNativeAutomationByRefArgument(descriptor, &scope)
+	if err != nil { t.Fatal(err) }
+	defer func() {
+		if err := scope.Close(); err != nil { t.Errorf("scope Close: %v", err) }
+	}()
+
+	layout := (*nativeVARIANTARGLayout)(argument.storage)
+	before := *layout
+	if err := argument.writeNative(AutomationValue{VARTYPE: AutomationVTDate, Value: time.Time{}}); err == nil {
+		t.Fatal("writeNative accepted an out-of-range zero time")
+	}
+	if *layout != before {
+		t.Fatalf("original VARIANT changed after replacement marshal failure: got %#v, want %#v", *layout, before)
+	}
+}
+
+func TestNativeAutomationVariantByRefReplacementRetainsTemporaryWhenOriginalClearFails(t *testing.T) {
+	cell, err := NewAutomationReferenceCell("variant-byref-transactional-clear", AutomationValue{
+		VARTYPE: AutomationVTI4,
+		Value: int32(41),
+	})
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTVariant)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	argument, err := BuildNativeAutomationByRefArgument(descriptor, &scope)
+	if err != nil { t.Fatal(err) }
+
+	originalClear := variantClearCall
+	defer func() { variantClearCall = originalClear }()
+	target := argument.storage
+	calls := 0
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
+		calls++
+		if pointer == target && calls == 1 {
+			return uintptr(uint32(0x8002000d)) // DISP_E_TYPEMISMATCH
+		}
+		layout := (*nativeVARIANTARGLayout)(pointer)
+		*layout = nativeVARIANTARGLayout{}
+		return 0
+	}
+
+	original := *(*nativeVARIANTARGLayout)(argument.storage)
+	err = argument.writeNative(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(99)})
+	if err == nil {
+		t.Fatal("writeNative succeeded despite failed VariantClear of original cell")
+	}
+	if got := *(*nativeVARIANTARGLayout)(argument.storage); got != original {
+		t.Fatalf("original VARIANT changed after clear failure: got %#v, want %#v", got, original)
+	}
+	if scope.Status().OwnedResources != 2 {
+		t.Fatalf("scope owns %d resources after failed replacement, want original cell and staged replacement", scope.Status().OwnedResources)
+	}
+	if err := scope.Close(); err == nil {
+		t.Fatal("scope Close succeeded despite the injected first VariantClear failure")
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope Close retry: %v", err)
+	}
+	if argument.Pointer() != 0 {
+		t.Fatal("ByRef storage remains allocated after successful cleanup retry")
+	}
+	if calls != 4 {
+		t.Fatalf("VariantClear calls=%d, want 4 (failed original, staged replacement, retry original)", calls)
+	}
+}
