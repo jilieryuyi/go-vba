@@ -1568,3 +1568,63 @@ func TestVersionedArrayArgumentReferenceCompareAndWriteIsConditional(t *testing.
 		t.Fatalf("version conflict mutated metadata: got %#v, want %#v", adapter.metadata, before)
 	}
 }
+
+type reDimRetryLeaseState struct {
+	active int
+	attempts int
+	failFirst bool
+}
+
+type reDimRetryLeaseOwner struct { state *reDimRetryLeaseState }
+
+type reDimRetryLease struct {
+	state *reDimRetryLeaseState
+	closed bool
+}
+
+func (owner *reDimRetryLeaseOwner) RetainObjectReference() (ObjectReferenceLease, error) {
+	owner.state.active++
+	return &reDimRetryLease{state: owner.state}, nil
+}
+
+func (lease *reDimRetryLease) Close() error {
+	if lease.closed { return nil }
+	lease.state.attempts++
+	if lease.state.failFirst {
+		lease.state.failFirst = false
+		return errors.New("injected ReDim rollback release failure")
+	}
+	lease.closed = true
+	lease.state.active--
+	return nil
+}
+
+func TestReDimPreserveRetainsFailedRollbackCleanupForSourceRetry(t *testing.T) {
+	state := &reDimRetryLeaseState{failFirst: true}
+	source, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 1}}, ObjectValue(&reDimRetryLeaseOwner{state: state}))
+	if err != nil { t.Fatalf("create source: %v", err) }
+	// Remove one source element from the declared object shape after releasing
+	// its owned lease, so the second preserved element triggers a late failure.
+	if err := CloseOwnedObjectReferences(source.array[1]); err != nil { t.Fatalf("close replaced source element: %v", err) }
+	source.array[1] = String("not an object")
+
+	_, err = source.ReDim([]ArrayBound{{Lower: 0, Upper: 2}}, true)
+	if err == nil || !strings.Contains(err.Error(), "release incomplete ReDim result") {
+		t.Fatalf("ReDim Preserve error = %v, want primary failure plus rollback cleanup failure", err)
+	}
+	if state.active != 1 {
+		t.Fatalf("active leases after failed ReDim = %d, want exactly one failed rollback lease retained for retry", state.active)
+	}
+
+	if err := CloseOwnedObjectReferences(source); err != nil {
+		t.Fatalf("source cleanup should retry failed ReDim rollback lease: %v", err)
+	}
+	if state.active != 0 {
+		t.Fatalf("active leases after source cleanup retry = %d, want zero", state.active)
+	}
+	attempts := state.attempts
+	if err := CloseOwnedObjectReferences(source); err != nil { t.Fatalf("idempotent source cleanup: %v", err) }
+	if state.active != 0 || state.attempts != attempts {
+		t.Fatalf("idempotent cleanup changed lease state: active=%d attempts=%d (before %d)", state.active, state.attempts, attempts)
+	}
+}
