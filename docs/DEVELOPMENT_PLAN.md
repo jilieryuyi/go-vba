@@ -1,11 +1,11 @@
 ## 2026-12-21 — Verify CoClass cache reuse across transitive dependencies
 
 - [x] Add a regression with two external alias libraries sharing one transitive declaring library; assert the shared library is loaded once during the CoClass resolution.
-- [x] Add the negative counterpart: after the transitive snapshot is cached through one owner, a second owner that does not declare it must still be rejected.
+- [x] Add the negative counterpart: after the transitive snapshot is cached through one owner, a second owner's invalid snapshot (which omits the alias target from References) must still fail validation.
 - [x] Keep both cases in the existing provider-resolution test file.
 - [ ] Run focused TypeLib tests, full Linux/race/Vet, and Windows native Automation CI; inspect actual runner logs.
-- Progress: transitive cache and declaration-boundary regressions committed; execution validation pending.
-- Commit: `8b98af23`.
+- Progress: transitive cache reuse and invalid-snapshot regression committed; execution validation pending.
+- Commits: `8b98af23` (transitive coverage), `f59d71d4` (assert validation error).
 
 ## 2026-12-21 — Reuse provider snapshots during CoClass interface resolution
 
