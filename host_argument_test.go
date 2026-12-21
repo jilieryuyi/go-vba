@@ -33222,8 +33222,8 @@ func TestHostArgumentTransactionRegistryWALTailRepairFailureAfterTruncateRequire
 	validSize := validInfo.Size()
 
 	// Simulate a crash residue appended after this handle loaded its last
-	// generation. The repair callback truncates the incomplete suffix, then
-	// reports the injected post-mutation sync failure.
+	// generation. The repair must truncate the incomplete suffix, then report
+	// the injected sync failure without trusting the mutated live handle.
 	file, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0600)
 	if err != nil {
 		t.Fatal(err)
@@ -33236,15 +33236,7 @@ func TestHostArgumentTransactionRegistryWALTailRepairFailureAfterTruncateRequire
 		t.Fatal(err)
 	}
 	injected := errors.New("injected incomplete-tail repair sync failure")
-	wal.truncateTailFn = func(offset int64) error {
-		if offset != validSize {
-			t.Fatalf("repair offset=%d; want valid prefix size %d", offset, validSize)
-		}
-		if err := wal.file.Truncate(offset); err != nil {
-			return err
-		}
-		return injected
-	}
+	wal.syncTailFn = func() error { return injected }
 
 	if _, err := wal.Entries(); !errors.Is(err, injected) {
 		t.Fatalf("Entries after tail repair sync failure = %v; want injected failure", err)
