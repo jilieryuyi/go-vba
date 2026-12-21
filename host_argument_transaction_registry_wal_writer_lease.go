@@ -91,6 +91,12 @@ func acquireHostArgumentTransactionWALWriterLeaseWithVerifier(
 		if err := removeHostArgumentTransactionWALWriterLeaseMarkerLocked(entry.lease); err != nil {
 			return nil, err
 		}
+		if entry.lease.directory != nil {
+			if err := entry.lease.directory.Close(); err != nil {
+				return nil, fmt.Errorf("govba: close pinned WAL writer lease directory before reacquire: %w", err)
+			}
+			entry.lease.directory = nil
+		}
 		delete(hostArgumentTransactionWALWriterLeases.byPath, walPath)
 	}
 
