@@ -144,3 +144,11 @@ Do not silence the `unsafeptr` analyzer, blanket-suppress files, or alter COM AB
 - Updated the existing event-sink tests to read/free typed BSTR fields, and added Windows/amd64 EXCEPINFO size/offset assertions (64 bytes; Source 8, Description 16, HelpFile 24). No new test file was added.
 - Commits: `8482d868bd3b1fc97206e42a0b4a349cc3180945`, `6619e366af5895a24e071bc9d15e0566b3fa7e0c`, `6c3e960c8aaa98373ea26f4ea6121ee2fe4f90ee`, `8927822a7014530e5c1b7701ee23c57856288823`, `5e3b35acc484614729844e8335dfe3ea6faf2170`.
 - Actions runs #26588–#26592 were queued at the latest inspection; no Windows or Linux validation pass is claimed.
+
+## Event Sink BSTR snapshots and GetIDsOfNames pointer walk (2026-12-21)
+
+- The ByRef BSTR reader and ordinary VARIANTARG BSTR snapshot now load the BSTR slot as `unsafe.Pointer`, read UTF-16 units directly from that typed pointer, and convert only for the immediate `SysStringLen` call.
+- `IDispatch::GetIDsOfNames` now views the incoming name-pointer array as `[]unsafe.Pointer` and advances each UTF-16 name with `unsafe.Add`; removed uintptr pointer arithmetic and the uintptr-to-pointer round trip for each character.
+- Updated existing Event Sink test call sites to pass typed pointers to the ByRef argument snapshot and DECIMAL helpers after their signatures changed. No new test file was created.
+- Commits: `6f10617f987fc176108076363b24a6609b3627d2`, `e2247620350a665b37deb1f16669231e0c177330`, `0588955e199130464a66a25bee702ac0a18f1865`.
+- Latest Actions run #26597 is queued; Windows compilation, native tests, and Vet remain unverified.
