@@ -16516,3 +16516,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Continue evaluating whether the directory ownership/permission contract can be made explicit and tested, or whether a stronger kernel primitive is available; do not claim a stronger guarantee than the implementation provides.
 - [ ] Recheck CI for the implementation-comment commit and obtain runner-backed Linux/macOS/Windows validation. Commit `16ad1abc8742dba56429943613c9a01727f0411b` had no associated push run at the time of inspection.
 - Progress: security guarantee documentation now matches the actual syscall boundary. No runtime behavior changed and no test pass is claimed.
+
+
+## 2026-12-22 — Direct Linux renameat2 no-replace regression
+
+- [x] Add a focused test for `renameat2NoReplace` to the existing `host_argument_platform_linux_test.go`; keep Linux filesystem tests grouped in the existing module test file.
+- [x] Assert a pre-existing destination returns `EEXIST` and both source and destination payloads remain unchanged.
+- [ ] Execute the focused test and full Linux race/Vet checks on a real runner; confirm amd64/arm64 Linux behavior and review any unsupported architecture/kernel result.
+- [ ] Continue documenting the non-conditional final quarantine unlink boundary; this regression validates rename no-replace semantics only and does not claim to close the later unlink race.
+- Progress: regression committed in `a09e4e7980bdfec5201e09d5404d86b93f7b5c68`, with a follow-up compile-time correction in `38a1e6333e520810ce4e210075ff6dbaaed3ac83`. No local test execution is claimed.
