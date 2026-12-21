@@ -13208,3 +13208,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Review fake COM object lifetime and concurrent Advise/Unadvise/Close regression coverage in the existing `automation_connection_point_windows_test.go`; add only missing cases there.
 - [ ] Reconcile the A4 classification with fresh Windows Vet/native execution; latest Actions runners remain queued.
 - Status: A4 pointer classification increment complete; A4 overall remains open pending tests and executable CI evidence. A5 remains pending.
+
+
+## 2026-12-21 — Connection Point Advise/Close race regression
+
+- [x] Added `TestNativeAutomationConnectionPointCloseWaitsForInFlightAdvise` to the existing `automation_connection_point_windows_test.go`.
+- [x] The test blocks the native Advise callback, verifies concurrent point.Close returns `ErrNativeAutomationConnectionPointHasSubscriptions` without releasing the COM reference, then resumes Advise and verifies Unadvise plus final Close release exactly once.
+- [x] No new test file; existing module suite reused.
+- [ ] Execute focused Windows test, native Automation suite, Vet/checkptr, and Linux full suite when Actions runners start.
+- Commit: `9846cfd25acc6675a79870d3213d275d481dd894`.
+- Status: regression authored; execution evidence pending.
