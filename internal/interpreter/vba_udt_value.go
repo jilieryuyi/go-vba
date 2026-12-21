@@ -100,7 +100,7 @@ func (c *EvaluationContext) GetFileUDTRecord(number int, record int64, layout VB
 		return runtime.Variant{}, fmt.Errorf("VBA UDT %s: configured Random record length is %d bytes; layout requires exactly %d", layout.Name, file.recordLen, layout.Size)
 	}
 	codec := c.currentFileTextCodec()
-	if _, err := EncodeVBAUDTValueWithCodec(layout, destination, codec); err != nil {
+	if err := validateVBAUDTDestinationShape(layout, destination); err != nil {
 		return runtime.Variant{}, fmt.Errorf("VBA UDT %s: invalid Get destination: %w", layout.Name, err)
 	}
 
@@ -112,6 +112,82 @@ func (c *EvaluationContext) GetFileUDTRecord(number int, record int64, layout VB
 		return runtime.Variant{}, fmt.Errorf("VBA UDT %s: Random record has %d bytes; layout requires exactly %d", layout.Name, len(data), layout.Size)
 	}
 	return decodeVBAUDTIntoWithCodec(layout, destination, data, codec)
+}
+
+// validateVBAUDTDestinationShape checks only the writable destination
+// structure. Current scalar/enum/string values are deliberately not encoded:
+// Get replaces them with values decoded from the record.
+func validateVBAUDTDestinationShape(layout VBAUDTLayout, destination runtime.Variant) error {
+	validated, err := validateVBAUDTLayoutSnapshot(layout, make(map[*VBAUDTLayout]bool))
+	if err != nil {
+		return err
+	}
+	return validateVBAUDTDestinationShapeSnapshot(validated, destination)
+}
+
+func validateVBAUDTDestinationShapeSnapshot(layout VBAUDTLayout, destination runtime.Variant) error {
+	if destination.Kind() != runtime.UserDefinedKind {
+		return fmt.Errorf("destination has kind %s, want UserDefined", destination.Kind())
+	}
+	typeName, err := destination.UserDefinedTypeName()
+	if err != nil {
+		return err
+	}
+	if typeName != "" && !strings.EqualFold(typeName, layout.Name) {
+		return fmt.Errorf("destination type is %s", typeName)
+	}
+	if layout.TypeIdentity != "" {
+		identity, identityErr := destination.UserDefinedTypeIdentity()
+		if identityErr != nil {
+			return identityErr
+		}
+		if identity != layout.TypeIdentity {
+			return fmt.Errorf("%w: destination requires declaration %s, got %s", ErrUDTTypeMismatch, layout.TypeIdentity, identity)
+		}
+	}
+	for _, field := range layout.Fields {
+		current, fieldErr := destination.Field(field.Name)
+		if fieldErr != nil {
+			return fmt.Errorf("%s: %w", field.Name, fieldErr)
+		}
+		if field.Nested != nil {
+			if fieldErr := validateVBAUDTDestinationShapeSnapshot(*field.Nested, current); fieldErr != nil {
+				return fmt.Errorf("%s: %w", field.Name, fieldErr)
+			}
+			continue
+		}
+		if field.Kind != runtime.ArrayKind {
+			continue
+		}
+		if current.Kind() != runtime.ArrayKind {
+			return fmt.Errorf("%s: destination has kind %s, want Array", field.Name, current.Kind())
+		}
+		bounds, boundsErr := current.ArrayBounds()
+		if boundsErr != nil {
+			return fmt.Errorf("%s: %w", field.Name, boundsErr)
+		}
+		if len(bounds) != len(field.ArrayBounds) {
+			return fmt.Errorf("%s: destination has %d dimensions, layout requires %d", field.Name, len(bounds), len(field.ArrayBounds))
+		}
+		for dimension, expected := range field.ArrayBounds {
+			if bounds[dimension] != expected {
+				return fmt.Errorf("%s: destination dimension %d bounds %d To %d do not match layout bounds %d To %d", field.Name, dimension+1, bounds[dimension].Lower, bounds[dimension].Upper, expected.Lower, expected.Upper)
+			}
+		}
+		if field.ArrayElementNested == nil {
+			continue
+		}
+		elements, elementsErr := current.Elements()
+		if elementsErr != nil {
+			return fmt.Errorf("%s: %w", field.Name, elementsErr)
+		}
+		for index, element := range elements {
+			if elementErr := validateVBAUDTDestinationShapeSnapshot(*field.ArrayElementNested, element); elementErr != nil {
+				return fmt.Errorf("%s element %d: %w", field.Name, index, elementErr)
+			}
+		}
+	}
+	return nil
 }
 
 func decodeVBAUDTInto(layout VBAUDTLayout, destination runtime.Variant, data []byte) (runtime.Variant, error) {
