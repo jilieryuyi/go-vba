@@ -25689,3 +25689,13 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Added host_argument_transaction_registry_wal_fs_unix_fallback.go for Darwin, FreeBSD, OpenBSD, NetBSD, DragonFly, AIX, and Solaris. It performs the conservative portable cleanup between before/after checks that the pinned directory and WAL path still identify the opened objects, joining both cleanup and revalidation errors.
 - This is a compile-coverage repair, not a stronger deletion guarantee. The final pathname-based os.Remove retains its same-directory replacement race; no identity-conditional unlink claim is made.
 - The portable hard-link validation and grouped regression remain in the previously committed changes. Native and cross-platform builds have not yet executed because the latest Actions jobs remain queued; duplicate-symbol and target-specific compile validation are still pending runner execution.
+
+
+## 2026-12-22 — Portable recovery lease marker read-name validation
+
+- Status: **source and regression committed; runtime validation pending**.
+- Audit finding: readRecoveryLeaseMarkerAtRoot validated the pinned root but did not validate the supplied entry name before filepath.Join, unlike the paired removal path.
+- Fix: apply validateHostArgumentTransactionStoreEntryName before path construction. Empty, nested, and parent-traversal names are rejected.
+- Regression: TestRecoveryLeaseFallbackReadRejectsInvalidEntryNames is grouped in host_argument_platform_unix_test.go; no new test file.
+- Commits: 4d1c0087 (source validation), 0311946e (grouped regression).
+- CI: check the test commit's push workflow; no runtime pass is claimed until jobs execute and publish logs.
