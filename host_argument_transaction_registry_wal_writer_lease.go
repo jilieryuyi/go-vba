@@ -466,7 +466,7 @@ func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verificat
 	decodeErr := decoder.Decode(&firstValue)
 	if decodeErr != nil && decodeErr != io.EOF {
 		var syntaxErr *json.SyntaxError
-		if !errors.As(decodeErr, &syntaxErr) || syntaxErr.Offset < int64(len(data)) {
+		if !errors.As(decodeErr, &syntaxErr) || syntaxErr.Offset < int64(len(data)) || !strings.Contains(syntaxErr.Error(), "unexpected end of JSON input") {
 			return fmt.Errorf("govba: malformed WAL writer lease marker; refusing stale cleanup: %w", decodeErr)
 		}
 	}
