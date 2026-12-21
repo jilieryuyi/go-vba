@@ -16186,3 +16186,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Reuse existing `TestAutomationResourceScopeDisownRacingCloseHasSingleOwner`, `TestAutomationResourceDisownDuringScopeCloseKeepsSnapshotStable`, and `TestAutomationResourceOwnAfterRacingPrerequisiteDisownHasSingleOutcome` coverage; no additional test file.
 - [ ] Execute focused/full Go tests, race detector, and Windows native Automation/checkptr on assigned CI runners.
 - Progress: production fix committed as `18cea3c10e91d9d4d73a41dfd10ab9e06f8f69c2`; CI validation pending.
+
+## 2026-12-21 — Atomic batch resource disown and deterministic lock ordering
+
+- [x] Serialize batch disown against other multi-resource ownership transfers.
+- [x] Sort resource and owning-scope locks by stable pointer order, independent of caller argument order.
+- [x] Validate owning scopes are open and unused, resources remain registered, and dependency edges do not cross the disowned set.
+- [x] Commit resource state changes and remove all disowned resources from owner registries while the owner locks remain held.
+- [x] Add same-file regression tests for batch disown racing Scope.Close and opposite-order concurrent batch disown; no extra test file.
+- [ ] Execute focused/full Go tests, race detector, and Windows native Automation/checkptr on assigned CI runners.
+- Progress: production fix `681fa98fbc855d66fdebb9141b4d05bc208aceb0`; tests `f5198b7c4e4006134918db62941aea41cf5f2c03`; CI validation pending.
