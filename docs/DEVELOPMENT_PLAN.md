@@ -14920,3 +14920,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused TypeLib tests and Linux/Windows CI; inspect runner logs and repair confirmed failures.
 - Progress: validation hardening and regression cases committed; runner-backed validation pending.
 - Test commit: `5182a372`; fix commit: `10dcaf2f`.
+
+
+### Follow-up — Verify the Property Set default-value rejection path
+
+- [x] Align the regression fixture's `Optional` flag with `HasDefault`, so generic metadata validation does not intercept the case before property-family validation.
+- [x] Keep the regression in the existing malformed property-accessor test group.
+- Progress: fixture corrected; CI validation pending.
+- Test correction commit: `31a80f19`.
