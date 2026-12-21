@@ -30,7 +30,7 @@ func TestNativeAutomationByRefArgumentRoundTrip(t *testing.T) {
 	if argument.Pointer() == 0 || argument.VARTYPE() != AutomationVTI4|AutomationVTByRef {
 		t.Fatal("native ByRef argument has invalid pointer or VARTYPE")
 	}
-	binary.LittleEndian.PutUint32(unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8), 42)
+	binary.LittleEndian.PutUint32(unsafe.Slice((*byte)(argument.storage), 8), 42)
 	if err := argument.Sync(); err != nil { t.Fatal(err) }
 	value, _, err := cell.Read()
 	if err != nil { t.Fatal(err) }
@@ -78,7 +78,7 @@ func TestNativeAutomationVariantByRefReplacesWholeVariant(t *testing.T) {
 	}
 
 	// Simulate COM replacing the complete VARIANT with a newly allocated BSTR.
-	layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(argument.Pointer()))
+	layout := (*nativeVARIANTARGLayout)(argument.storage)
 	if err := populateNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTBSTR, Value: "replacement"}, layout); err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +152,7 @@ func TestNativeAutomationDispatchByRefNullRoundTrip(t *testing.T) {
 	if argument.VARTYPE() != AutomationVTDispatch|AutomationVTByRef {
 		t.Fatalf("VARTYPE = %#x, want VT_DISPATCH|VT_BYREF", argument.VARTYPE())
 	}
-	if got := binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8)); got != 0 {
+	if got := binary.LittleEndian.Uint64(unsafe.Slice((*byte)(argument.storage), 8)); got != 0 {
 		t.Fatalf("initial IDispatch pointer = %#x, want NULL", got)
 	}
 	if err := argument.Sync(); err != nil { t.Fatal(err) }
@@ -246,7 +246,7 @@ func TestNativeAutomationSafeArrayByRefNullRoundTrip(t *testing.T) {
 	var scope AutomationResourceScope
 	argument, err := BuildNativeAutomationByRefArgument(descriptor, &scope)
 	if err != nil { t.Fatal(err) }
-	if got := binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8)); got != 0 {
+	if got := binary.LittleEndian.Uint64(unsafe.Slice((*byte)(argument.storage), 8)); got != 0 {
 		t.Fatalf("empty SAFEARRAY pointer = %#x, want NULL", got)
 	}
 	if err := argument.Sync(); err != nil { t.Fatal(err) }
@@ -266,7 +266,7 @@ func TestNativeAutomationByRefInitializeOutputRetainsBSTRWhenFreeFails(t *testin
 	if err != nil { t.Fatal(err) }
 	pointer, err := native.TransferToVariant()
 	if err != nil { t.Fatal(err) }
-	storage := unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8)
+	storage := unsafe.Slice((*byte)(argument.storage), 8)
 	binary.LittleEndian.PutUint64(storage, uint64(pointer))
 
 	original := freeNativeAutomationBSTRCall
@@ -296,7 +296,7 @@ func TestNativeAutomationByRefInitializeOutputRetainsDispatchWhenReleaseFails(t 
 	argument, err := BuildNativeAutomationByRefArgumentUninitialized(descriptor, &scope)
 	if err != nil { t.Fatal(err) }
 	const ownedPointer = uintptr(0x123450)
-	storage := unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8)
+	storage := unsafe.Slice((*byte)(argument.storage), 8)
 	binary.LittleEndian.PutUint64(storage, uint64(ownedPointer))
 
 	original := releaseNativeAutomationByRefDispatchCall
@@ -338,7 +338,7 @@ func TestNativeAutomationByRefInitializeOutputRetainsSafeArrayWhenDestroyFails(t
 	if err != nil { t.Fatal(err) }
 	pointer, err := array.TransferToVariant()
 	if err != nil { t.Fatal(err) }
-	storage := unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8)
+	storage := unsafe.Slice((*byte)(argument.storage), 8)
 	binary.LittleEndian.PutUint64(storage, uint64(pointer))
 
 	original := safeArrayDestroyCall
@@ -379,7 +379,7 @@ func TestNativeAutomationByRefSyncRetainsRejectedDispatchUntilReleaseSucceeds(t 
 	// compensating Release failing once and succeeding on retry.
 	var invalidObject [2]uintptr
 	pointer := uintptr(unsafe.Pointer(&invalidObject[0]))
-	storage := unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8)
+	storage := unsafe.Slice((*byte)(argument.storage), 8)
 	binary.LittleEndian.PutUint64(storage, uint64(pointer))
 
 	original := releaseNativeAutomationByRefDispatchCall
@@ -422,7 +422,7 @@ func TestNativeAutomationByRefCloseRetainsBSTRWhenFreeFails(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	pointer, err := native.TransferToVariant()
 	if err != nil { t.Fatal(err) }
-	storage := unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8)
+	storage := unsafe.Slice((*byte)(argument.storage), 8)
 	binary.LittleEndian.PutUint64(storage, uint64(pointer))
 
 	original := freeNativeAutomationBSTRCall
@@ -462,7 +462,7 @@ func TestNativeAutomationByRefDispatchSyncRetriesWritebackWithoutLosingReference
 	vtable := [3]uintptr{1, 2, 3}
 	object := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
 	pointer := uintptr(unsafe.Pointer(&object[0]))
-	storage := unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8)
+	storage := unsafe.Slice((*byte)(argument.storage), 8)
 	binary.LittleEndian.PutUint64(storage, uint64(pointer))
 
 	originalRelease := nativeCOMReleaseCall
@@ -512,7 +512,7 @@ func TestNativeAutomationByRefCloseDisposesPendingDispatchAfterWritebackFailure(
 	vtable := [3]uintptr{1, 2, 3}
 	object := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
 	pointer := uintptr(unsafe.Pointer(&object[0]))
-	storage := unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8)
+	storage := unsafe.Slice((*byte)(argument.storage), 8)
 	binary.LittleEndian.PutUint64(storage, uint64(pointer))
 
 	originalRelease := nativeCOMReleaseCall
@@ -562,7 +562,7 @@ func TestNativeAutomationByRefCloseRetainsSafeArrayWhenDestroyFails(t *testing.T
 	if err != nil { t.Fatal(err) }
 	pointer, err := array.TransferToVariant()
 	if err != nil { t.Fatal(err) }
-	storage := unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8)
+	storage := unsafe.Slice((*byte)(argument.storage), 8)
 	binary.LittleEndian.PutUint64(storage, uint64(pointer))
 
 	original := safeArrayDestroyCall
@@ -631,7 +631,7 @@ func TestNativeAutomationVariantByRefSyncRetainsNestedDispatchAcrossWritebackRet
 	vtable := [3]uintptr{1, 2, 3}
 	object := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
 	pointer := uintptr(unsafe.Pointer(&object[0]))
-	layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(argument.Pointer()))
+	layout := (*nativeVARIANTARGLayout)(argument.storage)
 	layout.vt = uint16(AutomationVTDispatch)
 	binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(pointer))
 
@@ -684,7 +684,7 @@ func TestNativeAutomationVariantByRefCloseReleasesPendingNestedDispatch(t *testi
 	vtable := [3]uintptr{1, 2, 3}
 	object := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
 	pointer := uintptr(unsafe.Pointer(&object[0]))
-	layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(argument.Pointer()))
+	layout := (*nativeVARIANTARGLayout)(argument.storage)
 	layout.vt = uint16(AutomationVTDispatch)
 	binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(pointer))
 
@@ -717,7 +717,7 @@ func TestNativeAutomationSafeArrayByRefSyncRetainsNestedDispatchAcrossWritebackR
 	argument, err := BuildNativeAutomationByRefArgumentUninitialized(descriptor, &scope)
 	if err != nil { t.Fatal(err) }
 	const arrayPointer = uintptr(0x123400)
-	storage := unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8)
+	storage := unsafe.Slice((*byte)(argument.storage), 8)
 	binary.LittleEndian.PutUint64(storage, uint64(arrayPointer))
 
 	vtable := [3]uintptr{1, 2, 3}
@@ -841,7 +841,7 @@ func TestNativeAutomationByRefVariantMarshalsInitialSafeArray(t *testing.T) {
 	var scope AutomationResourceScope
 	argument, err := BuildNativeAutomationByRefArgument(descriptor, &scope)
 	if err != nil { t.Fatalf("marshal initial SAFEARRAY into VT_VARIANT|VT_BYREF: %v", err) }
-	layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(argument.Pointer()))
+	layout := (*nativeVARIANTARGLayout)(argument.storage)
 	if layout.vt != uint16(AutomationVTArray|AutomationVTVariant) {
 		t.Fatalf("ByRef VARIANT VARTYPE=%#x want VT_ARRAY|VT_VARIANT", layout.vt)
 	}
@@ -941,7 +941,7 @@ func TestNativeAutomationByRefVariantMarshalsMixedCOMArray(t *testing.T) {
 	argument, err := BuildNativeAutomationByRefArgument(descriptor, &scope)
 	if err != nil { t.Fatalf("build ByRef VARIANT with mixed COM array: %v", err) }
 
-	layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(argument.Pointer()))
+	layout := (*nativeVARIANTARGLayout)(argument.storage)
 	if layout.vt != uint16(AutomationVTArray|AutomationVTVariant) {
 		t.Fatalf("ByRef VARIANT VARTYPE=%#x", layout.vt)
 	}
@@ -1023,7 +1023,7 @@ func TestNativeAutomationByRefVariantArrayReplacementIsTransactional(t *testing.
 	var scope AutomationResourceScope
 	argument, err := BuildNativeAutomationByRefArgument(descriptor, &scope)
 	if err != nil { t.Fatalf("build initial ByRef VARIANT: %v", err) }
-	layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(argument.Pointer()))
+	layout := (*nativeVARIANTARGLayout)(argument.storage)
 	if got := uintptr(binary.LittleEndian.Uint64(layout.unionBytes())); got != oldArray {
 		t.Fatalf("initial array pointer=%#x want %#x", got, oldArray)
 	}
@@ -1101,7 +1101,7 @@ func TestNativeAutomationUnknownByRefNullRoundTrip(t *testing.T) {
 	if argument.VARTYPE() != AutomationVTUnknown|AutomationVTByRef {
 		t.Fatalf("VARTYPE = %#x, want VT_UNKNOWN|VT_BYREF", argument.VARTYPE())
 	}
-	if got := binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8)); got != 0 {
+	if got := binary.LittleEndian.Uint64(unsafe.Slice((*byte)(argument.storage), 8)); got != 0 {
 		t.Fatalf("initial IUnknown pointer = %#x, want NULL", got)
 	}
 	if err := argument.Sync(); err != nil { t.Fatal(err) }
@@ -1141,7 +1141,7 @@ func TestNativeAutomationByRefErrorCodeRoundTrip(t *testing.T) {
 	descriptor, err := AutomationByRefValue(cell, AutomationVTError); if err != nil { t.Fatal(err) }
 	var scope AutomationResourceScope
 	argument, err := BuildNativeAutomationByRefArgument(descriptor,&scope); if err != nil { t.Fatalf("build native ByRef: %v",err) }
-	binary.LittleEndian.PutUint32(unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())),4),unsignedCode)
+	binary.LittleEndian.PutUint32(unsafe.Slice((*byte)(argument.storage),4),unsignedCode)
 	if err:=argument.Sync(); err!=nil { t.Fatalf("Sync: %v",err) }
 	got,_,err:=cell.Read(); if err!=nil { t.Fatal(err) }
 	if got.VARTYPE!=AutomationVTError || got.Value!=code { t.Fatalf("error result=%#v want SCODE %#x",got,unsignedCode) }
@@ -1154,7 +1154,7 @@ func TestNativeAutomationByRefDecimalRoundTripAndLayout(t *testing.T) {
 	descriptor, err := AutomationByRefValue(cell, AutomationVTDecimal); if err != nil { t.Fatal(err) }
 	var scope AutomationResourceScope
 	argument, err := BuildNativeAutomationByRefArgument(descriptor,&scope); if err != nil { t.Fatalf("build native Decimal ByRef: %v",err) }
-	bytes:=unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())),16)
+	bytes:=unsafe.Slice((*byte)(argument.storage),16)
 	if bytes[2]!=0 || bytes[3]!=0x80 { t.Fatalf("DECIMAL scale/sign = %d/%#x",bytes[2],bytes[3]) }
 	if binary.LittleEndian.Uint32(bytes[4:8])!=0xffffffff || binary.LittleEndian.Uint64(bytes[8:16])!=0xffffffffffffffff { t.Fatalf("unexpected 96-bit DECIMAL magnitude: %x",bytes) }
 	got,err:=argument.readNative(); if err!=nil { t.Fatal(err) }
@@ -1174,7 +1174,7 @@ func TestNativeAutomationVariantByRefDecimalRoundTrip(t *testing.T) {
 	descriptor,err:=AutomationByRefValue(cell,AutomationVTVariant); if err!=nil { t.Fatal(err) }
 	var scope AutomationResourceScope
 	argument,err:=BuildNativeAutomationByRefArgument(descriptor,&scope); if err!=nil { t.Fatalf("build VT_VARIANT ByRef: %v",err) }
-	layout:=(*nativeVARIANTARGLayout)(unsafe.Pointer(argument.Pointer()))
+	layout:=(*nativeVARIANTARGLayout)(argument.storage)
 	if layout.vt!=uint16(AutomationVTDecimal) { t.Fatalf("initial nested VARTYPE=%#x",layout.vt) }
 	replacement:=AutomationValue{VARTYPE:AutomationVTDecimal,Value:"-79228162514264337593543950335"}
 	if err:=argument.writeNative(replacement); err!=nil { t.Fatalf("replace nested DECIMAL: %v",err) }
@@ -1195,7 +1195,7 @@ func TestNativeAutomationByRefCloseRetriesDispatchRelease(t *testing.T) {
 
 	var invalidObject [2]uintptr
 	pointer := uintptr(unsafe.Pointer(&invalidObject[0]))
-	storage := unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8)
+	storage := unsafe.Slice((*byte)(argument.storage), 8)
 	binary.LittleEndian.PutUint64(storage, uint64(pointer))
 
 	original := releaseNativeAutomationByRefDispatchCall
@@ -1312,7 +1312,7 @@ func TestNativeAutomationByRefInitializeOutputRetainsSafeArrayAfterDestroyPanic(
 	argument, err := BuildNativeAutomationByRefArgumentUninitialized(descriptor, &scope)
 	if err != nil { t.Fatal(err) }
 	const pointer = uintptr(0x7a77)
-	storage := unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8)
+	storage := unsafe.Slice((*byte)(argument.storage), 8)
 	binary.LittleEndian.PutUint64(storage, uint64(pointer))
 
 	original := safeArrayDestroyCall
@@ -1349,7 +1349,7 @@ func TestNativeAutomationUnknownByRefCloseDisposesPendingAfterWritebackFailure(t
 	vtable := [3]uintptr{1, 2, 3}
 	object := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
 	pointer := uintptr(unsafe.Pointer(&object[0]))
-	storage := unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8)
+	storage := unsafe.Slice((*byte)(argument.storage), 8)
 	binary.LittleEndian.PutUint64(storage, uint64(pointer))
 
 	originalAddRef, originalRelease := nativeCOMAddRefCall, nativeCOMReleaseCall
@@ -1409,7 +1409,7 @@ func TestNativeAutomationUnknownByRefCloseRetriesPendingReleaseFailure(t *testin
 	vtable := [3]uintptr{1, 2, 3}
 	object := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
 	pointer := uintptr(unsafe.Pointer(&object[0]))
-	storage := unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8)
+	storage := unsafe.Slice((*byte)(argument.storage), 8)
 	binary.LittleEndian.PutUint64(storage, uint64(pointer))
 
 	originalAddRef, originalRelease := nativeCOMAddRefCall, nativeCOMReleaseCall
@@ -1520,7 +1520,7 @@ func TestNativeAutomationDecimalByRefInitializeOutputClearsFullStructure(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	storage := unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 16)
+	storage := unsafe.Slice((*byte)(argument.storage), 16)
 	for i := range storage {
 		storage[i] = 0xa5
 	}
