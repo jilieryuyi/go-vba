@@ -75,7 +75,13 @@ func openHostArgumentTransactionWALFilesWithHook(path string, beforeOpen func() 
 		}
 	}
 
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0600)
+	openFlags := os.O_CREATE | os.O_RDWR
+	if os.IsNotExist(beforeErr) {
+		// When the entry was absent at identity capture, never adopt a file
+		// created by a competing process before OpenFile resolves the path.
+		openFlags |= os.O_EXCL
+	}
+	file, err := os.OpenFile(path, openFlags, 0600)
 	if err != nil {
 		closeDirectory()
 		return nil, nil, err
