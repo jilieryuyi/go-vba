@@ -15844,3 +15844,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add a regression in the existing automation_event_sink_windows_test.go proving a closing sink rejects the change and preserves its current apartment.
 - [ ] Validate with Windows native Automation tests and the Linux full/race/Vet plus Windows cross-compilation CI matrix.
 - Progress: guard and grouped regression committed; runtime validation remains pending on actual runners.
+
+
+## 2026-12-21 — Owned ByRef transaction cleanup ordering audit
+
+- [x] Trace transaction Begin snapshot pinning and partial-failure cleanup, including source-cell Close racing a later snapshot clone failure.
+- [x] Trace Stage/StageBatch admission ordering, partial-clone rollback, replacement cleanup, and re-entrant Release queue restoration.
+- [x] Trace Commit/Rollback ownership transfer, deterministic cell ordering, conflict cleanup, and post-publication cleanup error semantics.
+- [x] Confirm regression coverage is consolidated in `internal/runtime/automation_owned_reference_test.go`; no additional test file is needed.
+- [ ] Add targeted regression coverage only if a concrete uncovered transaction-level ordering or lifecycle defect is identified; then run focused runtime tests and the full Linux/Windows matrix on real runners.
+- [ ] Obtain actual runner-backed Linux full/race/Vet and Windows native Automation/Vet/checkptr plus amd64/arm64 cross-compilation results.
+- Progress: source audit completed without a confirmed defect; no speculative code change made. Current Actions push run #27685 (ID `50816865288`) is pending with zero jobs, so execution validation remains outstanding.
