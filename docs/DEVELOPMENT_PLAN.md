@@ -17375,3 +17375,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Exercise the regression on Windows and macOS CI; runner execution remains pending.
 - [ ] Continue the broader pinned-directory lifecycle refactor: keep one directory handle alive through marker creation, marker write/sync, directory durability sync, failed-create cleanup, and final release. The current helper closes its temporary directory handle immediately after creation, so the later phases still reopen the parent path.
 - Progress: regression committed as 2b295c86 in the existing consolidated platform test file; source lifecycle refactor and runtime validation remain open.
+
+## 2026-12-22 — Pinned WAL writer-lease directory lifecycle: source audit checkpoint
+
+- [x] Re-read the current main implementation and confirmed the lease retains a parent *os.File for directory sync and closes it after final release (or retries cleanup before reacquisition).
+- [x] Confirmed the remaining gap is narrower but still security-relevant: Linux marker creation opens a second directory descriptor and closes it before returning; failed-create cleanup, marker inspection/removal, and stale-marker cleanup still resolve the parent pathname independently. The retained handle is not yet the single capability used throughout the full marker lifecycle.
+- [ ] Next implementation increment: introduce descriptor-relative marker create/write/cleanup/release helpers that accept the already-retained directory handle; preserve existing owner-controlled-directory and inode/quarantine checks, and keep non-Linux fallback limitations explicit.
+- [ ] Add deterministic rename/replacement tests at marker-write, failed-create cleanup, and final-release boundaries to existing grouped Linux/non-Linux platform test files; do not add one-off test files.
+- [ ] Validate focused WAL lease tests, full Go suite, race, vet, and native Linux/Windows/macOS CI. Queued Actions jobs are not validation.
+- Progress: audit/checkpoint only; no source lifecycle completion is claimed. Current source still has pathname-based lifecycle phases listed above.
