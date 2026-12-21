@@ -166,6 +166,15 @@ func renameFreeBSDWALLeaseEntryNoReplace(dirFD int, oldName, newName string) err
 }
 
 func removeFreeBSDWALWriterLeaseMarkerAtDirectory(directory *os.File, name, path string, markerInfo os.FileInfo, beforeQuarantine func() error) error {
+	return removeFreeBSDWALWriterLeaseMarkerAtDirectoryWithRename(directory, name, path, markerInfo, beforeQuarantine, renameFreeBSDWALLeaseEntryNoReplace)
+}
+
+// Keep the rename primitive invocation-scoped so unsupported-filesystem errors
+// can be tested without weakening the production no-replace requirement.
+func removeFreeBSDWALWriterLeaseMarkerAtDirectoryWithRename(directory *os.File, name, path string, markerInfo os.FileInfo, beforeQuarantine func() error, renameEntry func(int, string, string) error) error {
+	if renameEntry == nil {
+		return fmt.Errorf("govba: exclusive FreeBSD WAL marker rename primitive is unavailable")
+	}
 	if beforeQuarantine != nil {
 		if err := beforeQuarantine(); err != nil {
 			return fmt.Errorf("govba: prepare FreeBSD WAL writer lease marker quarantine: %w", err)
@@ -178,14 +187,14 @@ func removeFreeBSDWALWriterLeaseMarkerAtDirectory(directory *os.File, name, path
 			return fmt.Errorf("govba: generate FreeBSD WAL writer lease quarantine name: %w", err)
 		}
 		quarantine := ".govba-wal-lease-remove-" + hex.EncodeToString(token)
-		if err := renameFreeBSDWALLeaseEntryNoReplace(dirFD, name, quarantine); err != nil {
+		if err := renameEntry(dirFD, name, quarantine); err != nil {
 			if errors.Is(err, syscall.EEXIST) {
 				continue
 			}
 			return fmt.Errorf("govba: atomically quarantine FreeBSD WAL writer lease marker: %w", err)
 		}
 		restore := func(cause error) error {
-			restoreErr := renameFreeBSDWALLeaseEntryNoReplace(dirFD, quarantine, name)
+			restoreErr := renameEntry(dirFD, quarantine, name)
 			if restoreErr != nil {
 				return errors.Join(cause, fmt.Errorf("govba: restore quarantined FreeBSD WAL writer lease marker without replacement: %w", restoreErr))
 			}
