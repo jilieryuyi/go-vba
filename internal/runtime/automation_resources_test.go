@@ -2449,10 +2449,16 @@ func TestAutomationResourceCompleteGroupTransferRacingSourceClose(t *testing.T) 
 func TestAutomationResourceScopeReportsIndependentCleanupInProgress(t *testing.T) {
 	started := make(chan struct{})
 	release := make(chan struct{})
+	cleanupFailure := errors.New("independent cleanup failed")
+	cleanupAttempts := 0
 	var scope AutomationResourceScope
 	resource, err := scope.Own(func() error {
-		close(started)
-		<-release
+		cleanupAttempts++
+		if cleanupAttempts == 1 {
+			close(started)
+			<-release
+			return cleanupFailure
+		}
 		return nil
 	})
 	if err != nil {
@@ -2477,17 +2483,25 @@ func TestAutomationResourceScopeReportsIndependentCleanupInProgress(t *testing.T
 	close(release)
 	select {
 	case err := <-resourceCloseDone:
-		if err != nil {
-			t.Fatalf("independent resource Close: %v", err)
+		if !errors.Is(err, cleanupFailure) {
+			t.Fatalf("independent resource Close error = %v, want %v", err, cleanupFailure)
 		}
 	case <-time.After(time.Second):
 		t.Fatal("independent resource cleanup did not finish")
 	}
-	if err := scope.Close(); err != nil {
-		t.Fatalf("scope Close retry after resource cleanup: %v", err)
+	status := scope.Status()
+	if status.OwnedResources != 1 || status.PendingResources != 1 || status.CleanupComplete {
+		t.Fatalf("scope status after failed independent cleanup = %+v, want one retryable resource", status)
 	}
-	if !resource.isDone() {
-		t.Fatal("resource not done after independent cleanup completed")
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope Close retry after independent cleanup failure: %v", err)
+	}
+	if !resource.isDone() || cleanupAttempts != 2 {
+		t.Fatalf("resource done=%v cleanup attempts=%d, want done after exactly two attempts", resource.isDone(), cleanupAttempts)
+	}
+	status = scope.Status()
+	if !status.CleanupComplete || status.OwnedResources != 0 || status.PendingResources != 0 {
+		t.Fatalf("scope status after successful retry = %+v, want complete cleanup", status)
 	}
 }
 
