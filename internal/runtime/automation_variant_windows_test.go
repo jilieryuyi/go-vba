@@ -783,14 +783,14 @@ func TestBuildNativeAutomationVariantArgBufferRetainsFailedNestedArrayBuildClean
 	if addRefs != 1 || releases != 0 {
 		t.Fatalf("COM refs after failed child cleanup: AddRef=%d Release=%d, want 1 and 0", addRefs, releases)
 	}
-	if dispatchClearCalls != 3 || destroyCalls != 1 || emptyClearCalls != 1 {
+	if dispatchClearCalls != 2 || destroyCalls != 1 || emptyClearCalls != 1 {
 		t.Fatalf("initial cleanup: dispatch VariantClear=%d SafeArrayDestroy=%d empty VariantClear=%d, want 2, 1, 1", dispatchClearCalls, destroyCalls, emptyClearCalls)
 	}
 
 	if err := scope.Close(); err != nil {
 		t.Fatalf("outer scope Close should retry retained child cleanup: %v", err)
 	}
-	if releases != 1 || dispatchClearCalls != 2 || destroyCalls != 1 {
+	if releases != 1 || dispatchClearCalls != 3 || destroyCalls != 1 {
 		t.Fatalf("after child cleanup retry: Release=%d dispatch VariantClear=%d SafeArrayDestroy=%d, want 1, 3, 1", releases, dispatchClearCalls, destroyCalls)
 	}
 	if err := scope.Close(); err != nil {
