@@ -25040,3 +25040,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Re-inspected the resource-scope dependency scheduler and the consolidated resource/owned-reference test modules. The scheduler enforces prerequisite completion at both scope scheduling and direct resource Close; the tests remain grouped in existing module files. No additional production defect was confirmed in this pass, so no speculative runtime change was made.
 - CI acceptance remains unchanged: Linux full/race/Vet; Windows native Automation/full/Vet/checkptr; Windows amd64/arm64 cross-compilation must execute on real runners. Queued runs and empty job logs do not satisfy validation.
 - Next: continue transaction-scope terminal/rollback and retry-state audit while monitoring the queued Actions runs; fix concrete source failures when runner logs become available. Keep regression tests in existing module files.
+
+## 2026-12-21 — Transaction callback nil-panic hardening
+
+- Audited `HostArgumentTransactionOperationCoordinator.Execute` callback panic boundaries. Found both staging and publication wrappers relied on `recover() != nil`, which fails to distinguish normal return from panic(nil) under legacy `GODEBUG=panicnil=1` behavior.
+- Updated both wrappers to use completion flags; panic paths now clear outputs and return errors, allowing the existing Execute state machine to persist Unknown. Error-valued panic payloads remain represented in the returned error.
+- Added grouped stage/publish regression coverage for error-valued and nil panics in existing `govba_test.go`; no additional test file.
+- Implementation commit: `d476464a4e9f90e07dfbbd1f4ccb428fe1624fce`; test commit: `e1a202b5804e2552a2e8931cb80456d70e8faa9f`.
+- No test execution is claimed. Repeated Actions runs remain queued before runner assignment; actual Linux/Windows validation is still required.
