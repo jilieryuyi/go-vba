@@ -6,6 +6,8 @@
 - [x] Keep the regression alongside the existing Automation value conversion tests.
 - [ ] Validate focused runtime tests, full Linux/race/Vet, and Windows native Automation CI; inspect runner logs and repair confirmed failures.
 - Progress: nested cross-branch repeated-alias rollback regression committed; execution validation pending.
+- Code commit: `f811adc055f651a7a8c743311692dd7c69af3cd3`.
+- CI status at update: pending; no local test execution is claimed.
 ## 2026-12-21 — Roll back prior alias snapshots when a later clone fails
 
 - [x] Inject a clone failure specifically on the second occurrence of a repeated owned ByRef alias.
