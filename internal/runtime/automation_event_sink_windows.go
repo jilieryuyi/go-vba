@@ -1553,7 +1553,7 @@ func (sink *NativeAutomationEventSink) Pointer() uintptr {
 	if sink == nil { return 0 }
 	sink.mu.Lock()
 	defer sink.mu.Unlock()
-	if sink.closed || sink.pointer == 0 { return 0 }
+	if sink.closed || sink.closing || sink.pointer == 0 { return 0 }
 	// A failed final Release may leave a retryable registry entry after the
 	// COM reference count has reached zero. Its native vtable may already be
 	// partially freed, so never expose that address as a callable interface.
@@ -1568,7 +1568,7 @@ func (sink *NativeAutomationEventSink) SupportsOutgoingInterface(iid NativeAutom
 	if sink == nil { return false }
 	sink.mu.Lock()
 	defer sink.mu.Unlock()
-	if sink.closed || sink.pointer == 0 { return false }
+	if sink.closed || sink.closing || sink.pointer == 0 { return false }
 	state := nativeEventState(sink.pointer)
 	return state != nil && state.refs.Load() != 0 && state.outgoingIID == nativeCOMGUID(iid)
 }
