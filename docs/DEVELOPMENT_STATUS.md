@@ -25057,3 +25057,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Test commit: `9d600b4fd5122ba7576ff94f9cdd1b96eae20ecd`.
 - The preceding Actions run #27850 was queued with Linux and Windows jobs but had no runner execution at the last inspection. The new commit triggers another push run; only completed runner-backed steps count as validation.
 - Required Linux full/race/Vet and Windows full/Vet/checkptr plus amd64/arm64 cross-compilation remain pending. Continue implementation audits independently; fix concrete failures once logs are available.
+
+
+## CI checkpoint — 2026-12-21 23:50 +08:00
+
+- Latest code regression `9d600b4f` and plan update `9d9e875a` are on `main`; current documentation checkpoint is `1467986a`.
+- Push Actions Run #27853 (ID `50838546032`) is queued. The Jobs API exposes Linux Go 1.23 and Windows native Automation jobs, both still queued with no executed steps/logs.
+- Combined commit status has no completed status checks. No pass or source failure is inferred from this state.
+- Legacy `GODEBUG=panicnil=1` subprocess regression is now included in the existing `govba_test.go`; Windows and Linux runner validation remain required.
