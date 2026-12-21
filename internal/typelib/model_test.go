@@ -785,6 +785,36 @@ func TestLibraryValidateRejectsMalformedPropertyAccessorDescriptors(t *testing.T
 			},
 			want: "final value parameter must be input-only",
 		},
+		{
+			name: "Property Let final value is optional",
+			edit: func(library *Library) {
+				library.Types[0].Members = []Member{{
+					Name: "Value", Kind: MemberProperty, InvokeKind: InvokePropertyPut,
+					Parameters: []Parameter{{Name: "rhs", Type: "Variant", Direction: DirectionIn, Optional: true}},
+				}}
+			},
+			want: "final value parameter must be input-only and required",
+		},
+		{
+			name: "Property Set final value has a default",
+			edit: func(library *Library) {
+				library.Types[0].Members = []Member{{
+					Name: "Value", Kind: MemberProperty, InvokeKind: InvokePropertyPutRef,
+					Parameters: []Parameter{{Name: "rhs", Type: "Object", Direction: DirectionIn, HasDefault: true, Default: "Nothing"}},
+				}}
+			},
+			want: "final value parameter must be input-only and required",
+		},
+		{
+			name: "Property Let final value is a ParamArray",
+			edit: func(library *Library) {
+				library.Types[0].Members = []Member{{
+					Name: "Value", Kind: MemberProperty, InvokeKind: InvokePropertyPut,
+					Parameters: []Parameter{{Name: "rhs", Type: "Variant", Direction: DirectionIn, IsParamArray: true}},
+				}}
+			},
+			want: "final value parameter must be input-only and required",
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
