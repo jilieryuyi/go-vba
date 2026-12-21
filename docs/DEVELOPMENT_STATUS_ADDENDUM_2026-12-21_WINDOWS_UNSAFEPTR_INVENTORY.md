@@ -274,3 +274,12 @@ Do not silence the `unsafeptr` analyzer, blanket-suppress files, or alter COM AB
 - Changed Close to use the same seam. This preserves the cell pointer until Release succeeds and makes the existing retry regression exercise the real final cleanup path without adding a test file.
 - Commit: `0b7c1ecfe7aabd6e543afeb27082e96e043c3bbb`.
 - Validation: not yet executed; CI runs are queued.
+
+
+## BYREF initial VARIANT construction cleanup ownership (2026-12-21)
+
+- Found that `buildNativeAutomationByRefArgument` registered its native allocation with `AutomationResourceScope` only after initial payload marshalling. On a failed `writeNative`, it ignored `clearVariantCell` errors and unconditionally freed the CoTaskMem allocation. That could discard the only retry path if a partially initialized VARIANT owned native payload and VariantClear failed.
+- Register the result owner immediately after allocation. If initial marshalling fails, attempt `result.Close()` and join its error with the marshal error. A failed cleanup leaves the callback in the scope, retaining the typed storage and retry path; the allocation is freed only after successful cleanup.
+- Added `TestNativeAutomationByRefBuilderRetainsFailedInitialVariantClear` in the existing BYREF test file. It injects one VariantClear HRESULT failure during rejected initial VT_UI8 marshalling and verifies that scope.Close retries VariantClear.
+- Commits: `bfd10f9b7cbdf50b190aa49de41a935ad9329eef`, `c52b142e0ea182cc5cb6fe7f955cc351c2280efd`.
+- Validation: pending Actions; no pass claim.
