@@ -18538,3 +18538,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 
 
 - [x] Preserve Linux compilation of the shared Unix regression file: its build tag includes Linux while the portable fallback hook is excluded there. Added a Linux-test-only compile stub; the regression itself skips on Linux because Linux uses the descriptor-relative implementation.
+
+
+## 2026-12-22 — Portable recovery lease marker validation boundaries
+
+- [x] Add grouped non-Linux Unix regression coverage for content-mismatched and oversized recovery lease markers.
+- [x] Assert invalid marker entries are rejected without changing either their filesystem identity or bytes.
+- [x] Keep both cases in the existing `host_argument_platform_unix_test.go`; no additional test file.
+- [ ] Run native macOS/BSD validation and full cross-platform CI. GitHub Actions is still queued before runner assignment; no runtime pass is claimed.
+- Progress: source-level rejection/preservation cases added; runtime validation and the documented portable final unlink race remain open.
