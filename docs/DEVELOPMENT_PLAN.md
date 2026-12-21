@@ -1,3 +1,11 @@
+## 2026-12-21 — CoClass alias-depth hardening
+
+- [x] Audit remaining iterative TypeLib alias-resolution paths; identify the CoClass interface resolver as a second independently implemented unbounded loop.
+- [x] Apply the shared 128-hop alias-depth ceiling to CoClass default, implemented, and source-interface resolution.
+- [x] Add exact-limit and over-limit cross-library CoClass regression cases in the existing `coclass_resolution_test.go`.
+- [ ] Validate focused TypeLib tests and the Linux/Windows CI matrix; continue monitoring Actions queue state.
+- Progress: implementation and regression source committed; runtime/CI validation pending.
+
 ## 2026-12-21 — Interface-inheritance alias-depth hardening
 
 - [x] Audit adjacent TypeLib resolution paths after bounding recursive type-reference resolution; identify the iterative alias traversal in `ResolveInterfaceInheritanceWithProvider`.
