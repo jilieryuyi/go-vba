@@ -7,9 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"math/big"
 	"runtime"
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 	"unicode/utf16"
@@ -721,6 +723,36 @@ func nativeAutomationParameterDefault(flags uint16, extraPointer unsafe.Pointer)
 	return &value, true, nil
 }
 
+// nativeAutomationDecimalDefault decodes the DECIMAL overlay used by VT_DECIMAL.
+// DECIMAL occupies the first 16 bytes of VARIANT, so its scale/sign/Hi32
+// fields overlap the normal VARIANT reserved words rather than Data alone.
+func nativeAutomationDecimalDefault(value nativeAutomationVariantLayout) (typelib.AutomationValue, error) {
+	scale := byte(value.Reserved[0])
+	sign := byte(value.Reserved[0] >> 8)
+	if scale > 28 {
+		return typelib.AutomationValue{}, fmt.Errorf("default DECIMAL scale %d exceeds 28", scale)
+	}
+	if sign != 0 && sign != 0x80 {
+		return typelib.AutomationValue{}, fmt.Errorf("default DECIMAL has invalid sign byte 0x%02X", sign)
+	}
+	hi := uint32(value.Reserved[1]) | uint32(value.Reserved[2])<<16
+	lo := binary.LittleEndian.Uint64(value.Data[:8])
+	coefficient := new(big.Int).SetUint64(lo)
+	coefficient.Add(coefficient, new(big.Int).Lsh(new(big.Int).SetUint64(uint64(hi)), 64))
+	digits := coefficient.String()
+	if scale > 0 {
+		if len(digits) <= int(scale) {
+			digits = strings.Repeat("0", int(scale)+1-len(digits)) + digits
+		}
+		point := len(digits) - int(scale)
+		digits = digits[:point] + "." + digits[point:]
+	}
+	if sign == 0x80 && coefficient.Sign() != 0 {
+		digits = "-" + digits
+	}
+	return typelib.AutomationValue{Kind: typelib.VariantDecimal, Text: digits}, nil
+}
+
 func nativeAutomationVariantDefault(value nativeAutomationVariantLayout) (typelib.AutomationValue, error) {
 	const (
 		vtEmpty = 0
@@ -746,6 +778,11 @@ func nativeAutomationVariantDefault(value nativeAutomationVariantLayout) (typeli
 		vtArray = 0x2000
 	)
 	vt := value.VARTYPE
+	// VT_DECIMAL is the one scalar VARIANT whose DECIMAL payload overlays
+	// the normal header; its reserved words carry scale, sign, and Hi32.
+	if vt == 14 {
+		return nativeAutomationDecimalDefault(value)
+	}
 	for index, reserved := range value.Reserved {
 		if reserved != 0 {
 			return typelib.AutomationValue{}, fmt.Errorf("default VARIANT reserved field %d is nonzero (0x%04X)", index+1, reserved)
