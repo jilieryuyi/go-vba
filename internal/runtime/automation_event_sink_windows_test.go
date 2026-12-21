@@ -494,6 +494,48 @@ func TestNativeAutomationEventSinkUsesMemberScopedParameterNames(t *testing.T) {
 	if ids[0] != 11 || ids[1] != 0 { t.Fatalf("DISPID mapping=%v want [11 0]", ids) }
 }
 
+
+func TestNativeAutomationEventSinkCopiesMemberMetadataAndDefaultValues(t *testing.T) {
+	iid := NativeAutomationInterfaceID{Data1: 0x10203042, Data2: 0x1122, Data3: 0x3344, Data4: [8]byte{1,2,3,4,5,6,7,8}}
+	defaultValue := Array([]Variant{Long(7), Long(8)})
+	members := []NativeAutomationEventMember{{
+		Name: "BeforeSave",
+		DISPID: 13,
+		Parameters: []NativeAutomationEventParameter{{
+			Name: "Options",
+			DISPID: 0,
+			Optional: true,
+			HasDefault: true,
+			Default: defaultValue,
+		}},
+	}}
+	sink, err := NewNativeAutomationEventSinkWithMetadata(iid, func(NativeAutomationEventCall) error { return nil }, members)
+	if err != nil { t.Fatal(err) }
+	defer sink.Close()
+
+	// Mutate every caller-owned metadata container after construction. The
+	// sink must continue to expose the snapshot it accepted at creation time.
+	members[0].Name = "Changed"
+	members[0].Parameters[0].Name = "ChangedParameter"
+	members[0].Parameters[0].Default = String("replaced")
+	if err := defaultValue.SetElement(0, Long(99)); err != nil { t.Fatal(err) }
+
+	state := nativeEventState(sink.Pointer())
+	if state == nil { t.Fatal("event sink state is unavailable") }
+	member, ok := state.members[13]
+	if !ok { t.Fatal("copied event member is missing") }
+	if member.Name != "BeforeSave" { t.Fatalf("stored member name=%q want BeforeSave", member.Name) }
+	if len(member.Parameters) != 1 { t.Fatalf("stored parameter count=%d want=1", len(member.Parameters)) }
+	parameter := member.Parameters[0]
+	if parameter.Name != "Options" { t.Fatalf("stored parameter name=%q want Options", parameter.Name) }
+	if parameter.Default.Kind() != ArrayKind { t.Fatalf("stored default kind=%v want Array", parameter.Default.Kind()) }
+	first, err := parameter.Default.Element(0)
+	if err != nil { t.Fatal(err) }
+	if got, err := first.Int64(); err != nil || got != 7 {
+		t.Fatalf("stored default first element=%v, err=%v; want 7", got, err)
+	}
+}
+
 func TestNativeAutomationEventSinkMetadataRejectsDuplicateMembers(t *testing.T) {
 	iid := NativeAutomationInterfaceID{Data1: 0x10203041, Data2: 0x1122, Data3: 0x3344, Data4: [8]byte{1,2,3,4,5,6,7,8}}
 	_, err := NewNativeAutomationEventSinkWithMetadata(iid, func(NativeAutomationEventCall) error { return nil }, []NativeAutomationEventMember{
