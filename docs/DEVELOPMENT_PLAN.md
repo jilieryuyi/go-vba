@@ -14981,3 +14981,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Extend the existing native TypeLib mapping test for non-virtual, static, pure-virtual, and dispatch cases.
 - [ ] Validate on Windows native Automation CI and Linux Go test/race/vet jobs; inspect and fix any confirmed failures.
 - Progress: native mapping and consolidated regression committed; CI validation pending.
+
+
+## 2026-12-21 — Validate copied VARDESC constant payload consistency
+
+- [x] Validate the relationship between VARKIND, HasValue, and the copied VARIANT payload pointer before returning native variable metadata.
+- [x] Validate the decoded AutomationValue structure at the VARDESC boundary.
+- [x] Prevent the portable variable adapter from copying stray payload pointers for non-constant variables.
+- [x] Add regression cases for missing constant payloads, unexpected non-constant payloads, and malformed decoded values in the existing native TypeLib test file.
+- [ ] Run Windows native Automation tests and Linux full/race/Vet CI; inspect runner logs and fix confirmed failures.
+- Progress: validation and regression committed; CI execution pending.
