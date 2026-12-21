@@ -16054,3 +16054,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Reuse `internal/interpreter/vba_udt_layout_test.go`; no extra test file and no production change.
 - [ ] Execute focused/full Go tests, race, Vet, Windows native Automation/checkptr, and amd64/arm64 cross-compilation when Actions runners are assigned.
 - Progress: regression committed as `1902918dfac2d43ca3606118adbd3da2b6f44c65`; CI execution remains unverified pending runner availability.
+
+## 2026-12-21 — Multidimensional nested UDT fixed-array layout
+
+- [x] Add a four-element, two-dimensional fixed-array regression with non-zero and negative lower bounds and nested UDT elements.
+- [x] Verify row-major element placement, per-element tail-padding zero fill, full encoded width, and indexed Decode values.
+- [x] Keep coverage in the existing `internal/interpreter/vba_udt_layout_test.go`; no new test file or production change.
+- [ ] Execute focused/full Go tests, race, Vet, Windows native Automation/checkptr, and amd64/arm64 cross-compilation on actual Actions runners.
+- Progress: regression committed as `addf78cec0a93976f14845482dfcfa3fb6aa8d76`; CI execution is not yet verified.
