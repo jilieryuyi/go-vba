@@ -320,7 +320,13 @@ func nativeAutomationReleaseTypeInfoDescriptor(function, infoPointer, descriptor
 	// Hold an independent COM reference until the descriptor cleanup succeeds,
 	// so RetryCleanup never calls through a pointer the caller has already closed.
 	if err := addRefNativeAutomationInterface(infoPointer); err != nil {
-		return fmt.Errorf("retain ITypeInfo for %s cleanup: %w", method, err)
+		retainErr := fmt.Errorf("retain ITypeInfo for %s cleanup: %w", method, err)
+		releaseErr := runNativeAutomationCallback("ITypeInfo."+method, func() error {
+			nativeTypeInfoDescriptorReleaseCall(function, infoPointer, descriptorPointer)
+			return nil
+		})
+		runtime.KeepAlive(infoPointer)
+		return errors.Join(retainErr, releaseErr)
 	}
 	var cleanup AutomationResourceScope
 	owner, err := cleanup.Own(func() error {

@@ -1690,7 +1690,7 @@ func TestNativeAutomationDescriptorRetryRetainsITypeInfoAfterWrapperClose(t *tes
 	defer keepAlive()
 	const descriptorPointer = uintptr(0x34560)
 	const releaseFunction = uintptr(0x789A0)
-	var refs, descriptorAttempts, releases int
+	refs, descriptorAttempts, releases := 1, 0, 0
 	nativeCOMAddRefCall = func(function, pointer uintptr) uintptr {
 		if pointer != infoPointer { t.Errorf("AddRef pointer = %#x, want %#x", pointer, infoPointer) }
 		refs++
@@ -1715,18 +1715,17 @@ func TestNativeAutomationDescriptorRetryRetainsITypeInfoAfterWrapperClose(t *tes
 	if !errors.As(err, &cleanupErr) || !errors.Is(err, panicCause) {
 		t.Fatalf("descriptor release error = %v, want retained cleanup and panic cause", err)
 	}
-	if refs != 1 || releases != 0 {
-		t.Fatalf("retained ITypeInfo refs = %d, Release calls = %d; want one retained ref", refs, releases)
+	if refs != 2 || releases != 0 {
+		t.Fatalf("ITypeInfo refs after AddRef = %d, Release calls = %d; want wrapper plus retained reference", refs, releases)
 	}
 	// The wrapper may close its own reference while the descriptor cleanup is pending.
 	if err := releaseNativeAutomationInterface(infoPointer); err != nil { t.Fatalf("close wrapper reference: %v", err) }
-	if refs != 0 { t.Fatalf("refs after wrapper close = %d, want 0 (test counter excludes retained cleanup?)", refs) }
-	// Restore the retained-reference accounting before retry: the cleanup's AddRef
-	// still owns one live COM reference independent of the wrapper.
-	refs = 1
+	if refs != 1 || releases != 1 {
+		t.Fatalf("refs after wrapper close = %d, Release calls = %d; want only retained reference", refs, releases)
+	}
 	if err := cleanupErr.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup: %v", err) }
-	if descriptorAttempts != 2 || releases != 2 {
-		t.Fatalf("descriptor attempts = %d, Release calls = %d; want 2 each", descriptorAttempts, releases)
+	if descriptorAttempts != 2 || releases != 2 || refs != 0 {
+		t.Fatalf("descriptor attempts = %d, Release calls = %d, refs = %d; want 2 releases and no remaining refs", descriptorAttempts, releases, refs)
 	}
 }
 
