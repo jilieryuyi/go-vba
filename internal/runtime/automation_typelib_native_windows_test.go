@@ -540,6 +540,32 @@ func TestNativeAutomationValidateVariableFlags(t *testing.T) {
 	}
 }
 
+func TestNativeAutomationValidateVariableMetadataValue(t *testing.T) {
+	valid := &typelib.AutomationValue{Kind: typelib.VariantI4, Int64: 42}
+	invalid := &typelib.AutomationValue{Kind: typelib.VariantArray}
+	for _, tc := range []struct {
+		name string
+		kind int32
+		hasValue bool
+		value *typelib.AutomationValue
+		wantError string
+	}{
+		{name: "constant with payload", kind: 2, hasValue: true, value: valid},
+		{name: "nonconstant without payload", kind: 0},
+		{name: "constant missing payload", kind: 2, hasValue: true, wantError: "no decoded VARIANT"},
+		{name: "nonconstant with payload", kind: 0, value: valid, wantError: "must not expose"},
+		{name: "invalid automation payload", kind: 2, hasValue: true, value: invalid, wantError: "invalid VARDESC VARIANT"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := nativeAutomationValidateVariableMetadataValue(tc.kind, tc.hasValue, tc.value)
+			if tc.wantError == "" && err != nil { t.Fatalf("valid metadata rejected: %v", err) }
+			if tc.wantError != "" && (err == nil || !strings.Contains(err.Error(), tc.wantError)) {
+				t.Fatalf("validation error = %v, want %q", err, tc.wantError)
+			}
+		})
+	}
+}
+
 func TestNativeAutomationValidateVariableValue(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -753,7 +779,7 @@ func TestNativeAutomationVariableMapping(t *testing.T) {
 		got := nativeAutomationVariable(NativeAutomationVariableMetadata{
 			Name: "Answer", VARTYPE: 3, Kind: test.kind,
 			Flags: typelib.VarFlagReadOnly | typelib.VarFlagHidden,
-			HasValue: test.kind == 2, Value: &value, HelpString: "A constant or field",
+			HasValue: test.kind == 2, HelpString: "A constant or field",
 		})
 		if got.Name != "Answer" || got.Type != "Long" || got.Kind != test.want ||
 			got.Flags != (typelib.VarFlagReadOnly|typelib.VarFlagHidden) ||
@@ -767,6 +793,13 @@ func TestNativeAutomationVariableMapping(t *testing.T) {
 		} else if got.HasValue {
 			t.Fatalf("non-constant %s unexpectedly has value", test.name)
 		}
+	}
+	// A stray payload must not leak into a non-constant portable variable.
+	mapped := nativeAutomationVariable(NativeAutomationVariableMetadata{
+		Name: "Field", Kind: 0, Value: &value,
+	})
+	if mapped.HasValue || mapped.Value != nil {
+		t.Fatalf("non-constant variable retained stray payload: %#v", mapped)
 	}
 }
 
