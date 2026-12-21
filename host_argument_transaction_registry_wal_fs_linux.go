@@ -102,6 +102,21 @@ func cleanupStaleWALSnapshotTempsAtDirectoryWithEnumerationHook(directory *os.Fi
 	if err != nil {
 		return fmt.Errorf("govba: enumerate stale WAL snapshot temps in pinned directory: %w", err)
 	}
+	prefix := walSnapshotTempPatternPrefix(walPath + ".snapshot")
+	enumeratedInfo := make(map[string]os.FileInfo)
+	enumeratedInfoErr := make(map[string]error)
+	for _, entry := range entries {
+		name := entry.Name()
+		if !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, ".tmp") {
+			continue
+		}
+		info, infoErr := entry.Info()
+		if infoErr != nil {
+			enumeratedInfoErr[name] = infoErr
+			continue
+		}
+		enumeratedInfo[name] = info
+	}
 	if afterEnumeration != nil {
 		if err := afterEnumeration(); err != nil {
 			return fmt.Errorf("govba: after WAL snapshot-temp enumeration: %w", err)
@@ -120,7 +135,6 @@ func cleanupStaleWALSnapshotTempsAtDirectoryWithEnumerationHook(directory *os.Fi
 	if !ok || directoryStat.Uid != uint32(os.Geteuid()) || directoryInfo.Mode().Perm()&0022 != 0 {
 		return fmt.Errorf("govba: WAL directory must be owned by the effective user and not group/world-writable before stale-temp cleanup")
 	}
-	prefix := walSnapshotTempPatternPrefix(walPath + ".snapshot")
 	// Quarantine rename/restore operations mutate directory metadata even
 	// when an unsafe entry is rejected and restored. Persist those transitions
 	// too: otherwise a crash can replay an older directory state and strand or
@@ -143,12 +157,15 @@ func cleanupStaleWALSnapshotTempsAtDirectoryWithEnumerationHook(directory *os.Fi
 		if !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, ".tmp") {
 			continue
 		}
-		expectedInfo, infoErr := entry.Info()
-		if infoErr != nil {
+		if infoErr := enumeratedInfoErr[name]; infoErr != nil {
 			if errors.Is(infoErr, os.ErrNotExist) {
 				continue
 			}
 			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: inspect enumerated stale WAL snapshot temp %s: %w", name, infoErr))
+			continue
+		}
+		expectedInfo := enumeratedInfo[name]
+		if expectedInfo == nil {
 			continue
 		}
 		directoryMutated = true
