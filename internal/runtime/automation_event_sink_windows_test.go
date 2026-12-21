@@ -810,7 +810,7 @@ func TestNativeAutomationEventSinkByRefVariantBSTRReadsAndWritesBack(t *testing.
 	caller := newNativeEventBSTRTarget()
 	if err := populateNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTBSTR, Value: "variant-before"}, caller); err != nil { t.Fatal(err) }
 	defer func() {
-		if hr := variantClearCall(uintptr(unsafe.Pointer(caller))); int32(uint32(hr)) < 0 {
+		if hr := variantClearCall(unsafe.Pointer(caller)); int32(uint32(hr)) < 0 {
 			t.Errorf("VariantClear caller VARIANT HRESULT=%#x", uint32(hr))
 		}
 	}()
@@ -851,7 +851,7 @@ func TestNativeAutomationEventVariantByRefSupportsDispatchPayload(t *testing.T) 
 	caller := newNativeEventVARIANT()
 	if err := populateNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTDispatch, Value: dispatch}, caller); err != nil { t.Fatal(err) }
 	defer func() {
-		if hr := variantClearCall(uintptr(unsafe.Pointer(caller))); int32(uint32(hr)) < 0 {
+		if hr := variantClearCall(unsafe.Pointer(caller)); int32(uint32(hr)) < 0 {
 			t.Errorf("VariantClear caller VARIANT HRESULT=%#x", uint32(hr))
 		}
 	}()
@@ -872,7 +872,7 @@ func TestNativeAutomationEventVariantByRefSupportsSAFEARRAYPayload(t *testing.T)
 	var caller nativeVARIANTARGLayout
 	if err := populateNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTBSTR, Value: "before-array"}, &caller); err != nil { t.Fatal(err) }
 	defer func() {
-		if hr := variantClearCall(uintptr(unsafe.Pointer(&caller))); int32(uint32(hr)) < 0 {
+		if hr := variantClearCall(unsafe.Pointer(&caller)); int32(uint32(hr)) < 0 {
 			t.Errorf("VariantClear caller VARIANT HRESULT=%#x", uint32(hr))
 		}
 	}()
@@ -906,7 +906,7 @@ func TestNativeAutomationEventSinkByRefVariantCanChangePayloadType(t *testing.T)
 	caller := newNativeEventVARIANT()
 	if err := populateNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTBSTR, Value: "before"}, caller); err != nil { t.Fatal(err) }
 	defer func() {
-		if hr := variantClearCall(uintptr(unsafe.Pointer(caller))); int32(uint32(hr)) < 0 {
+		if hr := variantClearCall(unsafe.Pointer(caller)); int32(uint32(hr)) < 0 {
 			t.Errorf("VariantClear caller VARIANT HRESULT=%#x", uint32(hr))
 		}
 	}()
@@ -1390,7 +1390,7 @@ func TestNativeAutomationEventByRefVariantClearPanicPreservesCallerAndCleansRepl
 		t.Fatal(err)
 	}
 	defer func() {
-		if hr := variantClearCall(uintptr(unsafe.Pointer(caller))); int32(uint32(hr)) < 0 {
+		if hr := variantClearCall(unsafe.Pointer(caller)); int32(uint32(hr)) < 0 {
 			t.Errorf("VariantClear caller VARIANT HRESULT=%#x", uint32(hr))
 		}
 	}()
@@ -1401,7 +1401,7 @@ func TestNativeAutomationEventByRefVariantClearPanicPreservesCallerAndCleansRepl
 	defer func() { variantClearCall = original }()
 	calls := 0
 	cause := errors.New("injected event ByRef VariantClear panic")
-	variantClearCall = func(pointer uintptr) uintptr {
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
 		calls++
 		if calls == 1 { panic(cause) }
 		return original(pointer)
@@ -1702,8 +1702,8 @@ func TestNativeAutomationEventByRefPartialSafeArrayDecodeRetainsFailedInterfaceR
 		layout.vt = 0x7fff
 		return 0
 	}
-	variantClearCall = func(pointer uintptr) uintptr {
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
+		layout := (*nativeVARIANTARGLayout)(pointer)
 		if AutomationVARTYPE(layout.vt) == AutomationVTDispatch {
 			refCount-- // clear SafeArrayGetElement's temporary VARIANT copy
 		}
@@ -1809,8 +1809,8 @@ func TestNativeAutomationEventInvokePartialByRefSafeArrayFailureQueuesOwningSTAC
 		layout.vt = 0x7fff
 		return 0
 	}
-	variantClearCall = func(pointer uintptr) uintptr {
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
+		layout := (*nativeVARIANTARGLayout)(pointer)
 		if AutomationVARTYPE(layout.vt) == AutomationVTDispatch { refCount-- }
 		*layout = nativeVARIANTARGLayout{}
 		return 0
