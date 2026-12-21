@@ -2091,6 +2091,52 @@ func TestWALSnapshotPinnedTempCleanupDetectsWALReplacementAfterEnumeration(t *te
 }
 
 
+func TestWALSnapshotPinnedTempCleanupPreservesEntryReplacedAfterEnumeration(t *testing.T) {
+	root := t.TempDir()
+	walPath := filepath.Join(root, "registry.wal")
+	directory, walFile, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer walFile.Close()
+
+	temp := filepath.Join(root, walSnapshotTempPatternPrefix(walPath+".snapshot")+"owned.tmp")
+	const originalPayload = "enumerated stale temp"
+	const replacementPayload = "replacement must not be deleted"
+	if err := os.WriteFile(temp, []byte(originalPayload), 0600); err != nil {
+		t.Fatal(err)
+	}
+	originalPath := temp + ".original"
+	syncCalls := 0
+	err = cleanupStaleWALSnapshotTempsAtDirectoryWithEnumerationHook(directory, walPath, walFile, func(got *os.File) error {
+		syncCalls++
+		if got != directory {
+			t.Fatal("directory sync callback received a different directory handle")
+		}
+		return got.Sync()
+	}, func() error {
+		if err := os.Rename(temp, originalPath); err != nil {
+			return err
+		}
+		return os.WriteFile(temp, []byte(replacementPayload), 0600)
+	}, nil)
+	if err == nil || !strings.Contains(err.Error(), "replaced after directory enumeration") {
+		t.Fatalf("cleanup error = %v, want replaced-entry rejection", err)
+	}
+	if syncCalls != 1 {
+		t.Fatalf("directory sync calls = %d, want 1 after quarantine/restore", syncCalls)
+	}
+	gotOriginal, readErr := os.ReadFile(originalPath)
+	if readErr != nil || string(gotOriginal) != originalPayload {
+		t.Fatalf("enumerated inode changed: data=%q err=%v", gotOriginal, readErr)
+	}
+	gotReplacement, readErr := os.ReadFile(temp)
+	if readErr != nil || string(gotReplacement) != replacementPayload {
+		t.Fatalf("replacement entry was not restored unchanged: data=%q err=%v", gotReplacement, readErr)
+	}
+}
+
 func TestWALSnapshotPinnedTempCleanupAbortsAfterEnumerationError(t *testing.T) {
 	root := t.TempDir()
 	walPath := filepath.Join(root, "registry.wal")
