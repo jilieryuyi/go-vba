@@ -1,3 +1,13 @@
+## Continuation — 2026-12-22 WAL lease-marker restore collision
+
+- New Linux regression commit: `ef264f57ba0d0e31afacdd237cdb8e67324451ed`.
+- Added `TestWALLeaseMarkerRemovalPreservesQuarantineAfterRestoreCollision` to the existing `host_argument_platform_linux_test.go`: post-quarantine failure + replacement at the original marker path forces restore collision; test verifies both errors via `errors.Is`, replacement unchanged, and original marker preserved at quarantine name.
+- No production fix needed; existing implementation preserves the quarantine object and joins restore failure.
+- Plan/status updated; registered task count 0/0 (NaN%). No local Go tests claimed. Previous run #28104 was still queued on Linux/Windows/macOS with no logs; inspect new commit's CI when available.
+- Next: validate CI when runners start; continue reviewing platform lease removal only for concrete missing guarantees. Windows deletion is performed by handle through NT file disposition; Linux final unlink race is explicitly bounded to same-effective-UID/ACL trust boundary and owner-controlled directory.
+
+---
+
 ## Continuation — 2026-12-22 repeated WAL restore-collision aggregation
 
 - Main-branch test commit: `c2237263f2fa3b4419d1efb4cc7acde549b1b6e2`.
