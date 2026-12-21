@@ -28,9 +28,14 @@ func createHostArgumentTransactionWALWriterLeaseMarker(path string, expectedDire
 	directory := os.NewFile(uintptr(dirFD), filepath.Dir(path))
 	dirInfo, err := directory.Stat()
 	if err != nil || !os.SameFile(expectedDirectory, dirInfo) {
-		_ = directory.Close()
-		if err != nil { return nil, err }
-		return nil, fmt.Errorf("govba: WAL writer lease directory changed before marker creation")
+		closeErr := directory.Close()
+		if err != nil {
+			return nil, errors.Join(fmt.Errorf("govba: inspect pinned WAL writer lease directory: %w", err), closeErr)
+		}
+		return nil, errors.Join(
+			fmt.Errorf("govba: WAL writer lease directory changed before marker creation"),
+			func() error { if closeErr != nil { return fmt.Errorf("govba: close pinned WAL writer lease directory after identity mismatch: %w", closeErr) }; return nil }(),
+		)
 	}
 	fd, err := syscall.Openat(dirFD, filepath.Base(path), syscall.O_WRONLY|syscall.O_CREAT|syscall.O_EXCL|syscall.O_CLOEXEC|syscall.O_NOFOLLOW, uint32(mode.Perm()))
 	closeErr := directory.Close()
