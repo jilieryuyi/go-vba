@@ -121,3 +121,115 @@ func TestFreeBSDWALLeaseRemovalRefusesUnsupportedFilesystem(t *testing.T) {
 	}
 }
 
+
+
+func TestFreeBSDRecoveryTempRemovalRefusesUnsupportedFilesystem(t *testing.T) {
+	directoryPath := t.TempDir()
+	if err := os.Chmod(directoryPath, 0700); err != nil {
+		t.Fatal(err)
+	}
+	directory, err := os.Open(directoryPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+
+	path := filepath.Join(directoryPath, ".recovery-lease-key-unsupported.tmp")
+	const payload = "original recovery temp"
+	if err := os.WriteFile(path, []byte(payload), 0600); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = removeFreeBSDRecoveryTempAtDirectoryWithRename(
+		directory, filepath.Base(path), info, nil,
+		func(int, string, string) error { return syscall.EOPNOTSUPP },
+	)
+	if !errors.Is(err, syscall.EOPNOTSUPP) {
+		t.Fatalf("cleanup error = %v, want EOPNOTSUPP", err)
+	}
+	current, statErr := os.Lstat(path)
+	if statErr != nil || !os.SameFile(info, current) {
+		t.Fatalf("unsupported filesystem changed recovery temp identity: info=%v err=%v", current, statErr)
+	}
+	if got, readErr := os.ReadFile(path); readErr != nil || string(got) != payload {
+		t.Fatalf("unsupported filesystem changed recovery temp data: data=%q err=%v", got, readErr)
+	}
+}
+
+func TestFreeBSDRecoveryTempCleanupPreservesReplacementAfterEnumeration(t *testing.T) {
+	osrel, err := unix.SysctlUint32("kern.osreldate")
+	if err != nil {
+		t.Fatalf("read FreeBSD kernel release: %v", err)
+	}
+	if !freeBSDSupportsWALLeaseRenameat2(osrel) {
+		t.Skipf("renameat2 is unavailable before FreeBSD 15.1 (kern.osreldate=%d)", osrel)
+	}
+
+	root := t.TempDir()
+	if err := os.Chmod(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, ".recovery-lease-key-replaced.tmp")
+	displaced := path + ".displaced"
+	payload := []byte("same-content FreeBSD recovery temp replacement")
+	if err := os.WriteFile(path, payload, 0600); err != nil {
+		t.Fatal(err)
+	}
+	originalInfo, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = cleanupRecoveryTempsAtRootWithEnumerationHook(root, rootInfo, []string{".recovery-lease-key-"}, func() error {
+		if err := os.Rename(path, displaced); err != nil {
+			return err
+		}
+		return os.WriteFile(path, payload, 0600)
+	})
+	if err == nil {
+		t.Fatal("FreeBSD cleanup accepted a replacement after enumeration")
+	}
+	replacement, err := os.ReadFile(path)
+	if err != nil || string(replacement) != string(payload) {
+		t.Fatalf("replacement recovery temp changed: data=%q err=%v", replacement, err)
+	}
+	displacedInfo, err := os.Lstat(displaced)
+	if err != nil || !os.SameFile(originalInfo, displacedInfo) {
+		t.Fatalf("original recovery temp identity was not preserved: info=%v err=%v", displacedInfo, err)
+	}
+}
+
+func TestFreeBSDRecoveryTempCleanupRemovesVerifiedOrphan(t *testing.T) {
+	osrel, err := unix.SysctlUint32("kern.osreldate")
+	if err != nil {
+		t.Fatalf("read FreeBSD kernel release: %v", err)
+	}
+	if !freeBSDSupportsWALLeaseRenameat2(osrel) {
+		t.Skipf("renameat2 is unavailable before FreeBSD 15.1 (kern.osreldate=%d)", osrel)
+	}
+	root := t.TempDir()
+	if err := os.Chmod(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, ".recovery-lease-key-success.tmp")
+	if err := os.WriteFile(path, []byte("verified orphan"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := cleanupRecoveryTempsAtRoot(root, rootInfo, []string{".recovery-lease-key-"}); err != nil {
+		t.Fatalf("cleanup verified orphan: %v", err)
+	}
+	if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("verified orphan still exists or has unexpected stat error: %v", err)
+	}
+}
