@@ -1,4 +1,13 @@
 
+## 2026-12-21 — Shared TypeLib temporary COM-reference cleanup
+
+- [x] Centralize panic-safe temporary COM reference cleanup in generic nativeAutomationReadOwnedResource; fallback release runs only if metadata reading panics, while normal release is attempted exactly once even if it panics.
+- [x] Apply the helper to referenced ITypeInfo resolution, containing ITypeLib identity reads, and implemented-type metadata reads; remove loop/local deferred Close plus explicit Close duplication.
+- [x] Add grouped regression tests for exactly-once normal release, read/release error preservation, read-panic fallback, and no retry after release panic.
+- [ ] Validate Windows amd64 TypeLib tests/Vet/checkptr, Linux full/race/Vet, and Windows amd64/arm64 cross-compilation on Actions.
+- Progress: source and grouped tests committed; CI validation pending.
+
+
 ## 2026-12-21 — Implemented-type child ITypeInfo cleanup scope
 
 - [x] Remove the loop-scoped deferred child Close in ImplementedTypes; it retained one deferred closure per implemented interface and redundantly called Close after the explicit normal-path release.
