@@ -28185,6 +28185,41 @@ func TestVerifiedStaleWALWriterLeaseRejectsAmbiguousCompleteMarkers(t *testing.T
 	}
 }
 
+func TestWALWriterLeaseFailedAcquireCleanupPreservesReplacedMarker(t *testing.T) {
+	directory := t.TempDir()
+	path := filepath.Join(directory, "operations.wal.writer-lock")
+	original := []byte("created marker")
+	if err := os.WriteFile(path, original, 0600); err != nil {
+		t.Fatal(err)
+	}
+	directoryInfo, err := os.Stat(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	createdInfo, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	replacement := []byte("replacement marker")
+	if err := os.WriteFile(path, replacement, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := removeCreatedHostArgumentTransactionWALWriterLeaseMarker(path, directoryInfo, createdInfo); err == nil || !strings.Contains(err.Error(), "marker changed") {
+		t.Fatalf("cleanup of replaced marker = %v, want identity mismatch", err)
+	}
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("replacement marker was removed: %v", err)
+	}
+	if !bytes.Equal(got, replacement) {
+		t.Fatalf("replacement marker changed: got %q, want %q", got, replacement)
+	}
+}
+
 func TestWALWriterLeaseReleaseRejectsMarkerSymlink(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "symlink-release.wal")
 	lease, err := acquireHostArgumentTransactionWALWriterLease(path)
