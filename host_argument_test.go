@@ -14940,21 +14940,34 @@ func TestRemoveVerifiedStaleRecoveryLeaseAcceptsStrictlyValidMarker(t *testing.T
 
 
 func TestFileRecoveryLeaseValidatorRejectsDuplicateMarkerFields(t *testing.T) {
-	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
-	if err != nil { t.Fatal(err) }
-	request := newCoordinatorTestRequest(t, "lease-validator-duplicate-fields")
-	lease, err := store.Acquire(context.Background(), request)
-	if err != nil { t.Fatal(err) }
-	path := store.leasePath(request)
-	data, err := os.ReadFile(path)
-	if err != nil { t.Fatal(err) }
-	duplicated := strings.Replace(string(data), `"epoch":1`, `"epoch":0,"epoch":1`, 1)
-	if duplicated == string(data) { t.Fatal("test fixture did not find epoch field") }
-	if err := os.WriteFile(path, []byte(duplicated), 0600); err != nil { t.Fatal(err) }
-	if err := store.ValidateActiveRecoveryLease(context.Background(), request,
-		lease.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider).OwnershipToken(),
-		lease.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider).FencingEpoch()); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
-		t.Fatalf("validator accepted duplicate epoch field: %v", err)
+	cases := []struct {
+		name string
+		duplicate string
+	}{
+		{name: "exact duplicate", duplicate: `"epoch":0,"epoch":1`},
+		{name: "case-insensitive alias", duplicate: `"epoch":0,"EPOCH":1`},
+		{name: "mixed-case alias", duplicate: `"epoch":0,"EpOcH":1`},
+		{name: "escaped case-insensitive alias", duplicate: `"epoch":0,"\\u0045POCH":1`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
+			if err != nil { t.Fatal(err) }
+			request := newCoordinatorTestRequest(t, "lease-validator-duplicate-fields-"+tc.name)
+			lease, err := store.Acquire(context.Background(), request)
+			if err != nil { t.Fatal(err) }
+			path := store.leasePath(request)
+			data, err := os.ReadFile(path)
+			if err != nil { t.Fatal(err) }
+			duplicated := strings.Replace(string(data), `"epoch":1`, tc.duplicate, 1)
+			if duplicated == string(data) { t.Fatal("test fixture did not find epoch field") }
+			if err := os.WriteFile(path, []byte(duplicated), 0600); err != nil { t.Fatal(err) }
+			if err := store.ValidateActiveRecoveryLease(context.Background(), request,
+				lease.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider).OwnershipToken(),
+				lease.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider).FencingEpoch()); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
+				t.Fatalf("validator accepted duplicate epoch field: %v", err)
+			}
+		})
 	}
 }
 
