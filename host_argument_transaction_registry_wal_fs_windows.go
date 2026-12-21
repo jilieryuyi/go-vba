@@ -14,7 +14,7 @@ import (
 // through a handle opened relative to the expected directory handle. Unlike
 // os.Remove(path), the final disposition applies to the opened file object,
 // not to a possibly replaced directory entry at the original pathname.
-func removeHostArgumentTransactionWALLeaseMarker(path string, directoryInfo, markerInfo os.FileInfo) error {
+func removeHostArgumentTransactionWALLeaseMarker(path string, directoryInfo, markerInfo os.FileInfo) (result error) {
 	if directoryInfo == nil || markerInfo == nil || !markerInfo.Mode().IsRegular() {
 		return fmt.Errorf("govba: WAL writer lease marker identity is unavailable")
 	}
@@ -26,13 +26,16 @@ func removeHostArgumentTransactionWALLeaseMarker(path string, directoryInfo, mar
 	if err != nil {
 		return fmt.Errorf("govba: open pinned WAL writer lease directory: %w", err)
 	}
-	defer directory.Close()
+	defer func() {
+		if err := directory.Close(); err != nil {
+			result = errors.Join(result, fmt.Errorf("govba: close pinned WAL writer lease directory handle: %w", err))
+		}
+	}()
 
 	marker, err := openHostArgumentTransactionStoreEntryForCleanupAt(directory, name)
 	if err != nil {
 		return fmt.Errorf("govba: open WAL writer lease marker relative to pinned directory: %w", err)
 	}
-	var result error
 	var native syscall.ByHandleFileInformation
 	if err := syscall.GetFileInformationByHandle(syscall.Handle(marker.Fd()), &native); err != nil {
 		result = fmt.Errorf("govba: inspect WAL writer lease marker handle: %w", err)
