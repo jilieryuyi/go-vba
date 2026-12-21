@@ -56,3 +56,11 @@ Progress: source-level VARDESC kind/value/flag validation is implemented and has
 - [ ] Run Windows amd64 native tests and Linux full/race/Vet plus Windows amd64/arm64 cross-compilation. No execution result is available yet; no test pass is claimed.
 - Commits: `33845c4e376b9d179beaeedc21cb4c45791a9f56` (decoder), `a00eed9c301be70cfa0478701c8dcbd11bbbf58d` (tests), `7d65cb64dc38465d4065369d63bee4f07efe8d97` (maximum-scale expectation correction).
 - Progress: decoder and focused regression source are committed; runtime validation remains open.
+
+## Follow-up — VT_DECIMAL scale preservation and signed zero
+
+- [x] Extended the existing DECIMAL test table to verify that the decoder preserves the declared scale (for example, `1.00` rather than `1`) and normalizes negative zero to canonical decimal text (`0.00`).
+- [x] Re-reviewed the 16-byte DECIMAL overlay: `wReserved/VT_DECIMAL` remains in the VARTYPE word, scale/sign occupy the next word, Hi32 spans the following two words, and Lo64 occupies the first eight payload bytes. This matches the current layout representation.
+- [ ] Windows amd64 execution and the Linux/Vet/race plus Windows cross-compilation matrix remain outstanding; no CI run is currently associated with the latest push and no test pass is claimed.
+- Commit: `5b08104e86f53da4f636d32dece94c7ffde1859c`.
+- Progress: scale-preservation and signed-zero regression cases authored; runtime validation pending.
