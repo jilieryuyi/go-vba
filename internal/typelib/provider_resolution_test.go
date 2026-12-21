@@ -741,3 +741,36 @@ func TestResolveCoClassInterfacesWithProviderChecksTransitiveDeclarationsBeforeC
 		}
 	})
 }
+
+// TestResolveCoClassInterfacesWithProviderHonorsCanceledContextBeforeExternalLoad
+// keeps CoClass resolution consistent with interface-inheritance resolution.
+func TestResolveCoClassInterfacesWithProviderHonorsCanceledContextBeforeExternalLoad(t *testing.T) {
+	externalIdentity := Identity{GUID: "{CANCELED-COCLASS-EXTERNAL}", Version: "1.0", LCID: "0"}
+	root := &Library{
+		Identity: Identity{GUID: "{CANCELED-COCLASS-ROOT}", Version: "1.0", LCID: "0"},
+		Name: "CanceledCoClassRoot",
+		References: []Identity{externalIdentity},
+		Types: []Type{{
+			Name: "CanceledObject",
+			Kind: KindCoClass,
+			ImplementedInterfaces: []ImplementedInterface{{
+				Reference: TypeReference{Name: "IExternal", Library: &externalIdentity},
+			}},
+		}},
+	}
+	calls := 0
+	provider := resolverProviderFunc(func(context.Context, Identity) (*Library, error) {
+		calls++
+		return nil, fmt.Errorf("provider must not be called for canceled context")
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	_, err := root.ResolveCoClassInterfacesWithProvider(ctx, provider, "CanceledObject")
+	if err != context.Canceled {
+		t.Fatalf("resolution error = %v, want context.Canceled", err)
+	}
+	if calls != 0 {
+		t.Fatalf("provider calls = %d, want 0 for canceled context", calls)
+	}
+}
