@@ -310,8 +310,13 @@ func scanWALSnapshotJSONValue(decoder *json.Decoder, token json.Token, depth int
 			if !ok {
 				return fmt.Errorf("JSON object key is not a string")
 			}
-			if _, exists := seen[key]; exists {
-				return fmt.Errorf("duplicate JSON object key %q", key)
+			// encoding/json matches struct field names case-insensitively.
+			// Reject aliases as well as byte-identical duplicates so WAL and
+			// snapshot ownership/state fields cannot be overwritten on decode.
+			for previous := range seen {
+				if strings.EqualFold(previous, key) {
+					return fmt.Errorf("duplicate case-insensitive JSON object key %q (also %q)", key, previous)
+				}
 			}
 			seen[key] = struct{}{}
 			valueToken, err := decoder.Token()
