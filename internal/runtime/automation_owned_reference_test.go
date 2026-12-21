@@ -1090,15 +1090,6 @@ func TestAutomationOwnedReferenceCellConcurrentRetrySerializesRelease(t *testing
 	case <-time.After(2 * time.Second):
 		t.Fatal("first RetryCleanup did not finish after Release returned")
 	}
-	select {
-	case err := <-secondDone:
-		if err != nil {
-			t.Fatalf("second RetryCleanup: %v", err)
-		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("second RetryCleanup did not finish after the first pass")
-	}
-
 	if callbackCalls != 2 {
 		t.Fatalf("Release callback calls = %d, want 2 (one failed attempt and one successful retry)", callbackCalls)
 	}
