@@ -1,3 +1,11 @@
+## 2026-12-21 — Retain and retry deeply nested VT_BYREF rollback failures
+
+- [x] Inject a transient Release failure for a VT_BYREF snapshot nested inside a SAFEARRAY.
+- [x] Verify outer-array conversion failure retains the nested cleanup obligation on its reference cell.
+- [x] Verify retry releases only the failed snapshot, and a second retry is idempotent without releasing the source object early.
+- [x] Keep the regression in the existing `internal/runtime/automation_value_test.go`; no new test file.
+- [ ] Validate focused runtime tests, full Linux/race/Vet, and Windows native Automation CI; inspect runner logs and repair confirmed failures.
+- Progress: deep nested rollback-retry regression committed; execution validation pending.
 ## 2026-12-21 — Cover multi-level nested VT_BYREF snapshot ownership
 
 - [x] Add rollback coverage for a VT_BYREF object snapshot nested inside an inner SAFEARRAY when a later outer-array sibling fails conversion.

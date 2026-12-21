@@ -1993,3 +1993,62 @@ func TestAutomationValueToVariantTransfersDeeplyNestedByRefSnapshotOnSuccess(t *
 		t.Fatalf("source object Release calls = %d, want 1", object.closed)
 	}
 }
+
+
+func TestAutomationValueToVariantRetainsDeeplyNestedByRefRollbackFailure(t *testing.T) {
+	object := &automationOwnedObjectFixture{failClose: true}
+	cell, err := NewAutomationOwnedReferenceCell(
+		"convert/deep-nested-byref-rollback-retry",
+		AutomationValue{VARTYPE: AutomationVTUnknown, Value: object},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inner := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds:  []ArrayBound{{Lower: 1, Upper: 1}},
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTUnknown | AutomationVTByRef, Reference: cell},
+		},
+	}
+	outer := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds:  []ArrayBound{{Lower: 0, Upper: 1}},
+		Value: []AutomationValue{
+			inner,
+			{VARTYPE: AutomationVTDecimal, Value: strings.Repeat("9", 100)},
+		},
+	}
+
+	if _, err := AutomationValueToVariant(outer); err == nil {
+		t.Fatal("expected outer sibling Decimal conversion and nested snapshot rollback to fail")
+	}
+	if object.lastClone == nil || object.lastClone.closed != 1 {
+		t.Fatalf("nested snapshot Release attempts = %v, want one failed attempt", object.lastClone)
+	}
+	if object.closed != 0 {
+		t.Fatal("nested rollback released the source reference-cell object")
+	}
+
+	object.lastClone.failClose = false
+	if err := cell.RetryCleanup(); err != nil {
+		t.Fatalf("retry deeply nested snapshot rollback: %v", err)
+	}
+	if object.lastClone.closed != 2 {
+		t.Fatalf("nested snapshot Release attempts after retry = %d, want 2", object.lastClone.closed)
+	}
+	if err := cell.RetryCleanup(); err != nil {
+		t.Fatalf("idempotent nested snapshot cleanup retry: %v", err)
+	}
+	if object.lastClone.closed != 2 {
+		t.Fatal("successful nested snapshot Release was repeated")
+	}
+
+	object.failClose = false
+	if err := cell.Close(); err != nil {
+		t.Fatalf("close source reference cell: %v", err)
+	}
+	if object.closed != 1 {
+		t.Fatalf("source object Release calls = %d, want 1", object.closed)
+	}
+}
