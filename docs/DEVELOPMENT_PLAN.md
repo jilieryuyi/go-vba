@@ -1,3 +1,11 @@
+## 2026-12-21 — UDT Get regression CI queue checkpoint
+
+- [x] Re-open the consolidated Binary/Random UDT late-malformed Variant-array regression and verify the nested mode subtest, malformed-element subtest, loops, and enclosing test function now have balanced closures.
+- [x] Confirm the latest formatting-only follow-up commit changes only the test comment; the underlying regression remains grouped in `internal/interpreter/get_put_file_test.go`.
+- [x] Inspect Actions run #27306 for HEAD `290b57012017e3ca4bdd867cabaabe45fc44d5da`; both Linux Go 1.23 and Windows native Automation jobs have been allocated.
+- [ ] Wait for both jobs to execute, inspect their actual step/log results, and fix any real compile/test/Vet failures without stopping other planned work.
+- Progress: source-scope review complete; CI jobs are queued (not yet running or passing). No test pass is claimed.
+
 ## 2026-12-21 — Repair malformed UDT stream regression test scope
 
 - [x] Trace Windows CI parser diagnostics in `internal/interpreter/get_put_file_test.go` to the nested late-malformed Variant-array regression.
