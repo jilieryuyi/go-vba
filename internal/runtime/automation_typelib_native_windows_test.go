@@ -730,3 +730,51 @@ func TestNativeAutomationValidateReturnedNameCount(t *testing.T) {
 		})
 	}
 }
+
+func TestNativeAutomationSnapshotTypeInfoCleanup(t *testing.T) {
+	t.Run("normal close reports errors once", func(t *testing.T) {
+		want := errors.New("release failed")
+		closeCalls := 0
+		value, snapshotErr, closeErr := nativeAutomationSnapshotTypeInfo(
+			func() (typelib.Type, error) { return typelib.Type{Name: "Example"}, nil },
+			func() error { closeCalls++; return want },
+		)
+		if value.Name != "Example" || snapshotErr != nil || !errors.Is(closeErr, want) {
+			t.Fatalf("snapshot result = %#v, %v, %v", value, snapshotErr, closeErr)
+		}
+		if closeCalls != 1 {
+			t.Fatalf("Close calls = %d; want 1", closeCalls)
+		}
+	})
+
+	t.Run("snapshot panic still closes child", func(t *testing.T) {
+		closeCalls := 0
+		func() {
+			defer func() {
+				if recovered := recover(); recovered != "snapshot panic" {
+					t.Fatalf("panic = %#v; want snapshot panic", recovered)
+				}
+			}()
+			_, _, _ = nativeAutomationSnapshotTypeInfo(
+				func() (typelib.Type, error) { panic("snapshot panic") },
+				func() error { closeCalls++; return nil },
+			)
+		}()
+		if closeCalls != 1 {
+			t.Fatalf("Close calls after panic = %d; want 1", closeCalls)
+		}
+	})
+
+	t.Run("snapshot and close errors are both retained", func(t *testing.T) {
+		snapshotFailure := errors.New("snapshot failed")
+		closeFailure := errors.New("close failed")
+		_, snapshotErr, closeErr := nativeAutomationSnapshotTypeInfo(
+			func() (typelib.Type, error) { return typelib.Type{}, snapshotFailure },
+			func() error { return closeFailure },
+		)
+		if !errors.Is(snapshotErr, snapshotFailure) || !errors.Is(closeErr, closeFailure) {
+			t.Fatalf("snapshot error = %v, close error = %v", snapshotErr, closeErr)
+		}
+	})
+}
+
