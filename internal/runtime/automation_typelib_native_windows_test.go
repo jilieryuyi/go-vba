@@ -99,13 +99,13 @@ func TestNativeAutomationReadParamDescExValidatesBeforeReading(t *testing.T) {
 
 func TestNativeAutomationParameterDefaultFlagGate(t *testing.T) {
 	// FOPT without FHASDEFAULT must not inspect Extra, even when it is nil.
-	if value, hasDefault, err := nativeAutomationParameterDefault(0x0010, nil); err != nil || hasDefault || value != nil {
+	if value, hasDefault, err := nativeAutomationParameterDefault(typelib.ParamFlagOptional, nil); err != nil || hasDefault || value != nil {
 		t.Fatalf("optional-only parameter default = %#v, %v, %v", value, hasDefault, err)
 	}
 	if value, hasDefault, err := nativeAutomationParameterDefault(0, nil); err != nil || hasDefault || value != nil {
 		t.Fatalf("parameter without default flags = %#v, %v, %v", value, hasDefault, err)
 	}
-	if _, hasDefault, err := nativeAutomationParameterDefault(0x0020, nil); err == nil || hasDefault {
+	if _, hasDefault, err := nativeAutomationParameterDefault(typelib.ParamFlagHasDefault, nil); err == nil || hasDefault {
 		t.Fatalf("FHASDEFAULT with nil descriptor = hasDefault %v, err %v", hasDefault, err)
 	}
 
@@ -113,12 +113,12 @@ func TestNativeAutomationParameterDefaultFlagGate(t *testing.T) {
 		Size: uint32(unsafe.Sizeof(nativeAutomationParamDescExLayout{})),
 		Default: nativeAutomationVariantLayout{VARTYPE: 3},
 	}
-	value, hasDefault, err := nativeAutomationParameterDefault(0x0020, unsafe.Pointer(&descriptor))
+	value, hasDefault, err := nativeAutomationParameterDefault(typelib.ParamFlagHasDefault, unsafe.Pointer(&descriptor))
 	if err != nil || !hasDefault || value == nil || value.Kind != typelib.VariantI4 {
 		t.Fatalf("FHASDEFAULT with valid descriptor = %#v, %v, %v", value, hasDefault, err)
 	}
 	descriptor.Size = 4
-	if _, hasDefault, err := nativeAutomationParameterDefault(0x0020, unsafe.Pointer(&descriptor)); err == nil || hasDefault {
+	if _, hasDefault, err := nativeAutomationParameterDefault(typelib.ParamFlagHasDefault, unsafe.Pointer(&descriptor)); err == nil || hasDefault {
 		t.Fatalf("FHASDEFAULT with truncated descriptor = hasDefault %v, err %v", hasDefault, err)
 	}
 }
