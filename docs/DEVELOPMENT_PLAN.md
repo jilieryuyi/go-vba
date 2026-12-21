@@ -1,3 +1,12 @@
+## 2026-12-21 — Stable declaring-library snapshots during member resolution
+
+- [x] Audit inherited member materialization: previously the same external declaring library was loaded once per inherited interface, potentially mixing provider snapshots within one resolution.
+- [x] Cache one validated provider snapshot per declaring-library identity for the duration of `ResolveInterfaceMembersWithProvider`; preserve direct loading semantics for transitive/nested declaring libraries.
+- [x] Add a grouped regression with two inherited interfaces from one external library and assert only one member-materialization load after the inheritance traversal.
+- [ ] Run focused TypeLib tests, full Linux/race/Vet, and Windows amd64/arm64 CI; inspect actual runner logs.
+- Progress: snapshot reuse and regression committed; execution validation pending.
+- Commits: `ed14203e` (initial implementation), `60ddcd68` (preserve transitive loading), `78afcc9b` (regression).
+
 ## 2026-12-21 — Honor cancellation before external TypeLib loads
 
 - [x] Audit shared `loadReferencedLibrary` path used by interface inheritance, alias traversal, and CoClass interface resolution.
