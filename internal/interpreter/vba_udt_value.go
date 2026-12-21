@@ -63,8 +63,27 @@ func DecodeVBAUDTValueWithCodec(layout VBAUDTLayout, data []byte, codec VBAFileT
 // writes exactly one Random-mode record. The record length must match the
 // declared layout size; implicit ABI padding is never guessed.
 func (c *EvaluationContext) PutFileUDTRecord(number int, record int64, layout VBAUDTLayout, value runtime.Variant) error {
+	// Validate the file and fixed-record contract before encoding caller data.
+	// Besides preserving VBA error precedence, this prevents host codecs from
+	// running for a write that cannot possibly target a compatible record.
+	file := c.openFile(number, "Put")
+	if file == nil {
+		return fmt.Errorf("%w: Put file number %d is not open", ErrBadFileNumber, number)
+	}
+	if err := validateVBAFileOperation(file, "Put"); err != nil {
+		return fmt.Errorf("Put file number %d: %w", number, err)
+	}
+	if file.mode != VBAFileRandom || file.recordLen < 1 {
+		return fmt.Errorf("%w: Put UDT requires Random mode and a record length", ErrBadFileMode)
+	}
 	if layout.Size < 1 {
 		return fmt.Errorf("VBA UDT %s: invalid record size %d", layout.Name, layout.Size)
+	}
+	if file.recordLen != int64(layout.Size) {
+		return fmt.Errorf("VBA UDT %s: configured Random record length is %d bytes; layout requires exactly %d", layout.Name, file.recordLen, layout.Size)
+	}
+	if _, err := randomRecordOffset(record, file.recordLen); err != nil {
+		return fmt.Errorf("Put: %w", err)
 	}
 	data, err := EncodeVBAUDTValueWithCodec(layout, value, c.currentFileTextCodec())
 	if err != nil {
