@@ -445,6 +445,27 @@ func nativeAutomationReadParamDescEx(pointer unsafe.Pointer) (nativeAutomationPa
 	return *(*nativeAutomationParamDescExLayout)(pointer), nil
 }
 
+// nativeAutomationParameterDefault decodes PARAMDESCEX only when the
+// parameter advertises PARAMFLAG_FHASDEFAULT. Optional-only parameters must
+// never cause the Extra pointer to be dereferenced.
+func nativeAutomationParameterDefault(flags uint16, extraPointer unsafe.Pointer) (*typelib.AutomationValue, bool, error) {
+	if flags&0x0020 == 0 {
+		return nil, false, nil
+	}
+	if extraPointer == nil {
+		return nil, false, errors.New("parameter advertises a default but has nil PARAMDESCEX")
+	}
+	extra, err := nativeAutomationReadParamDescEx(extraPointer)
+	if err != nil {
+		return nil, false, err
+	}
+	value, err := nativeAutomationVariantDefault(extra.Default)
+	if err != nil {
+		return nil, false, err
+	}
+	return &value, true, nil
+}
+
 func nativeAutomationVariantDefault(value nativeAutomationVariantLayout) (typelib.AutomationValue, error) {
 	const (
 		vtEmpty = 0
@@ -595,24 +616,15 @@ func (info *NativeAutomationTypeInfo) Functions() ([]NativeAutomationFunctionMet
 			}
 			p.Type = parameterType.Type
 			p.TypeLibrary = parameterType.TypeLibrary
-			if param.Param.Flags&0x20 != 0 {
-				if param.Param.Extra == 0 {
-					syscall.SyscallN(releaseFuncDesc, pointer, descPointer)
-					return nil, fmt.Errorf("FUNCDESC %d parameter %d advertises a default but has nil PARAMDESCEX", index, paramIndex)
-				}
-				extra, extraErr := nativeAutomationReadParamDescEx(unsafe.Pointer(param.Param.Extra))
-				if extraErr != nil {
-					syscall.SyscallN(releaseFuncDesc, pointer, descPointer)
-					return nil, fmt.Errorf("FUNCDESC %d parameter %d: %w", index, paramIndex, extraErr)
-				}
-				defaultValue, decodeErr := nativeAutomationVariantDefault(extra.Default)
-				if decodeErr != nil {
-					syscall.SyscallN(releaseFuncDesc, pointer, descPointer)
-					return nil, fmt.Errorf("FUNCDESC %d parameter %d default: %w", index, paramIndex, decodeErr)
-				}
-				p.HasDefault = true
-				p.Default = &defaultValue
+			defaultValue, hasDefault, defaultErr := nativeAutomationParameterDefault(
+				param.Param.Flags, unsafe.Pointer(param.Param.Extra),
+			)
+			if defaultErr != nil {
+				syscall.SyscallN(releaseFuncDesc, pointer, descPointer)
+				return nil, fmt.Errorf("FUNCDESC %d parameter %d default: %w", index, paramIndex, defaultErr)
 			}
+			p.HasDefault = hasDefault
+			p.Default = defaultValue
 			entry.Parameters[paramIndex] = p
 		}
 
