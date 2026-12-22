@@ -3149,7 +3149,7 @@ func TestVBAUDTStreamFixedNestedArrayRejectsEveryTruncatedPrefix(t *testing.T) {
 
 
 
-func TestVBAUDTStreamDynamicNestedArrayRejectsMalformedDescriptors(t *testing.T) {
+func TestVBAUDTStreamDynamicNestedArrayRejectsMalformedDescriptorsAtFieldDecoder(t *testing.T) {
 	child, err := NewVBAUDTStreamLayout("MalformedDescriptorChild", []VBAUDTStreamField{
 		{Name: "Value", Kind: runtime.LongKind},
 	})
