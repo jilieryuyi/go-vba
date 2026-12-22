@@ -19585,3 +19585,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] User still reports 1 instead of 4/7/3 for the three With tests. This is inconsistent with the fetched `main` implementation; do not add another speculative patch until the test worktree is identified.
 - [ ] Request exact `git rev-parse HEAD`, `git status --short`, and `git log -1 --oneline` from the directory where `go test` ran. Then rerun the three focused tests on the verified HEAD. The 149-case report does not include panic/timeout stacks, so those remain untriaged. Go tests not run here; CI ignored.
 
+
+
+## 2026-12-22 — Follow-up: 148-failure With/Get-target report
+
+- [x] Corrected the Get-target regression fixture: its declared class instance is `customerValue`, but the explicit and With receivers still referred to the undeclared/class-type name `customer`. All three member-target cases now consistently use the declared instance.
+- [x] Removed receiver cloning from `bindWithRelativeGetTarget`. The binder now preserves the exact receiver node identity, matching its public helper contract and composite-expression regression; `ResolveStatements` still collects each syntactic occurrence because it appends expression bindings per occurrence and does not deduplicate them.
+- [x] Removed the now-unused receiver-cloning helper.
+- [x] Updated the existing statement-resolution regression to assert both receiver occurrences while ensuring the implicit member name itself is not bound. Tests remain grouped in the existing semantic test files.
+- [ ] Run the focused semantic regressions and full Go suite in a Go-enabled checkout. This GitHub editing session cannot execute Go tests; no test pass is claimed.
+- [ ] Reconcile the remaining 148 reported failures and panic/timeout stacks from a complete fresh local run. CI results are ignored as requested.
+- Progress: three reported failures have concrete source/fixture/test corrections committed; runtime verification and the remaining failure set are open.
