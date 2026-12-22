@@ -3803,8 +3803,20 @@ func TestNativeAutomationEventSinkConcurrentCleanupRetriesSerializeFinalFree(t *
 	case <-time.After(2 * time.Second):
 		t.Fatal("first cleanup retry did not enter native free")
 	}
+	secondStarted := make(chan struct{})
 	secondDone := make(chan error, 1)
-	go func() { secondDone <- RetryNativeAutomationEventSinkCleanup() }()
+	go func() {
+		close(secondStarted)
+		secondDone <- RetryNativeAutomationEventSinkCleanup()
+	}()
+	select {
+	case <-secondStarted:
+	case <-time.After(2 * time.Second):
+		t.Fatal("second cleanup retry did not start")
+	}
+	// Let the first retry complete while the second retry is either waiting
+	// on the per-state mutex or about to take its snapshot. Both orderings
+	// must be safe and must never free either allocation twice.
 	resumeOnce.Do(func() { close(resume) })
 	for name, done := range map[string]<-chan error{"first": firstDone, "second": secondDone} {
 		select {
