@@ -1127,11 +1127,9 @@ func ownedValueMapValues(cells []*AutomationOwnedReferenceCell, owners map[*Auto
 		ordinary.mu.Unlock()
 		return fmt.Errorf("ByRef transaction coordinator: transaction is closed")
 	}
-	if owned.activeStages != 0 {
-		owned.mu.Unlock()
-		ordinary.mu.Unlock()
-		return fmt.Errorf("ByRef transaction coordinator: owned transaction has Stage operations in progress")
-	}
+	// An admitted owned Stage may still be running provider Clone code.
+	// The coordinated terminal publication wins; the late Stage observes the
+	// closed transaction and discharges its candidate without publishing it.
 
 	// Use a fixed global-lock order. Cell writes take only their own family's
 	// commit lock, so no reverse nested acquisition exists.
@@ -1250,10 +1248,10 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 		tx.mu.Unlock()
 		return fmt.Errorf("owned Automation transaction is closed")
 	}
-	if tx.activeStages != 0 {
-		tx.mu.Unlock()
-		return fmt.Errorf("owned Automation transaction has Stage operations in progress")
-	}
+	// A terminal operation may win while a Stage/StageBatch provider Clone
+	// callback is in flight. Publish the terminal state now; the admitted
+	// staging operation will observe tx.closed when it returns and release its
+	// late candidate instead of publishing it.
 	automationOwnedReferenceCommitMu.Lock()
 	cells := make([]*AutomationOwnedReferenceCell, 0, len(tx.snapshots))
 	for cell := range tx.snapshots { cells = append(cells, cell) }
@@ -1494,7 +1492,11 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 		ready := make([]*AutomationCloneError, 0, len(cloneCleanup))
 		deferred := make([]*AutomationCloneError, 0, len(cloneCleanup))
 		for _, cloneErr := range cloneCleanup {
-			if cloneErr != nil && cloneErr.deferFirstRetry {
+			if cloneErr != nil && cloneErr.deferFirstRetry && !cloneErr.cleanupPanicked() {
+				// A nested rollback that returned an ordinary error remains
+				// deferred to an explicit RetryCleanup call. A cleanup panic is
+				// different: a terminal Commit/Rollback drain is the first safe
+				// retry boundary after in-flight Stage operations have quiesced.
 				cloneErr.deferFirstRetry = false
 				deferred = append(deferred, cloneErr)
 				continue
