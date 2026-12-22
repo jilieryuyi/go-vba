@@ -653,3 +653,21 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 
 - [x] Expanded `diagnose-owned-reference.ps1` to run both newly failing regression tests as well as the two prior StageBatch tests and the Commit timeout test, serially in the same focused diagnostic invocation.
 - [ ] Execute the updated diagnostic script from a clean checkout at current `origin/main`; its full log is still required to verify the two code fixes and identify the Commit wait site.
+
+## 2026-12-22 — Repeated failures and diagnostic runner repair
+
+- [x] Confirmed the latest report repeats the same two retry-boundary failures and the Commit timeout, but does not include the local tested HEAD or the full application goroutine stack. Therefore it does not establish whether the previous source commits were present during this run.
+- [x] Found and repaired a defect in `diagnose-owned-reference.ps1`: the five-test regular-expression assignment was missing its closing quote, and a duplicate test pipeline remained after `exit`. Rewrote the script as one valid, single pipeline and retained clean/synchronized `main` checks, 60-second focused timeout, `GOTRACEBACK=all`, temp/cache redirection, and full log capture.
+- [x] Rechecked the two affected tests against current source. `retainRejectedOwner` now performs only the initial failed close and retains the owner for explicit cell retry. Reentrant `closeOwners` work is queued in `tx.pending`; the active pass's immediate drain is restricted to `tx.pendingImmediate`.
+- [ ] Run the repaired diagnostic script from current `origin/main`. If the two tests still fail, include the script's printed HEAD and full log; do not infer runtime state from the 10-second package summary.
+- [ ] Commit test is a straight-line Begin/Stage/Commit/Read/Close test with a duplicated cell argument (deduplicated by Begin). A timeout may be caused by a lock left held by an earlier test/goroutine, not necessarily this test's own callbacks. Use the serial five-test run and full stack to identify the first blocked lock acquisition before changing lock ordering.
+- [ ] After the five focused tests pass, run the full Go suite with the repository temp/cache script. CI remains ignored; no local tests are claimed as passing from GitHub editing.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Rejected Write retry boundary | Source fix present; runtime result not yet verified | 95% |
+| Reentrant pending retention | Source fix present; runtime result not yet verified | 95% |
+| Commit timeout | Full stack still required; possible earlier leaked lock | 20% |
+| Diagnostic script | Syntax and duplicate-pipeline defects repaired | 100% |
+| Focused tests | Awaiting Windows diagnostic log | 0% |
+| Full Go suite | Awaiting focused verification | 0% |
