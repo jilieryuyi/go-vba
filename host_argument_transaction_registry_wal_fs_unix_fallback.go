@@ -5,8 +5,8 @@ package govba
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"golang.org/x/sys/unix"
@@ -26,6 +26,11 @@ func cleanupStaleWALSnapshotTempsAtDirectory(directory *os.File, walPath string,
 func cleanupStaleWALSnapshotTempsAtDirectoryWithEnumerationHook(directory *os.File, walPath string, walFile *os.File, afterEnumeration func() error) error {
 	if err := verifyHostArgumentTransactionWALAtDirectory(directory, walPath, walFile, nil); err != nil {
 		return err
+	}
+	// os.File.ReadDir advances the directory stream. Rewind the pinned
+	// descriptor so repeated cleanup passes inspect newly-created entries too.
+	if _, err := directory.Seek(0, io.SeekStart); err != nil {
+		return fmt.Errorf("govba: rewind pinned WAL directory for snapshot-temp cleanup: %w", err)
 	}
 	entries, err := directory.ReadDir(-1)
 	if err != nil {
