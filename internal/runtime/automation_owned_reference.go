@@ -496,9 +496,9 @@ func (state AutomationOwnedReferenceTransactionState) String() string {
 // transfers staged owners into cells only after every version check succeeds.
 type AutomationOwnedReferenceTransaction struct {
 	mu sync.Mutex
-	// cleanupMu serializes external Release callbacks across Commit/Rollback
-	// cleanup and RetryCleanup. TryLock keeps callback re-entry non-blocking:
-	// re-entrant work is queued for the next cleanup pass.
+	// cleanupMu serializes single-owner close paths. RetryCleanup passes
+	// detach disjoint batches under tx.mu and may execute their callbacks
+	// concurrently; inFlightOwners prevents duplicate owner cleanup.
 	cleanupMu sync.Mutex
 	// cleanupGeneration changes whenever new cleanup work is admitted. A pass
 	// compares its starting generation before reporting completion so work
@@ -1490,9 +1490,6 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 		tx.assignCloneCleanupOrderLocked(cloneErr)
 	}
 	passGeneration := tx.cleanupGeneration
-	// This pass now owns the queued work that caused the previous re-entrant
-	// attempt to defer. Any further nested attempt sets the flag again.
-	tx.reentrantCleanupPending = false
 	pending := tx.pending
 	tx.pending = nil
 	if tx.inFlightOwners == nil {
