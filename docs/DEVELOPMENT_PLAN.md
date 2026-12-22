@@ -1,3 +1,13 @@
+## 2026-12-22 — Repair semantic Get-target regressions and test build breakages
+
+- [x] Fix the multi-hop qualified class shorthand resolver: when the AST has an alias path but no explicit module segment, use the terminal class name as the owning module. Preserve explicit `ModuleName` when supplied. Regression coverage remains in the existing multi-hop Get-target test.
+- [x] Fix two Get-target regression fixtures that reused the class type name as the variable name (`record`/ `Record`, `customer`/ `Customer`), causing value-namespace declarations to shadow the intended type lookup. Rename only the local variables and their receiver references.
+- [x] Align Windows Automation tests with the current native SAFEARRAY/BSTR ABI: SAFEARRAY descriptor callbacks use `uintptr`; indices/value/bounds pointers use `unsafe.Pointer`; compare pointer values against `nil` or zero according to their declared type; correct the malformed `nilx7788` fixture and BSTR pointer conversion.
+- [x] Restore the missing `countingNestedMemberHost` fixture in the existing consolidated Interpreter test file and pass `float32` to the `runtime.Single` constructor.
+- [ ] Run `go test ./... -count=1 -v -timeout 10s` and Windows amd64 compile/tests locally. The current execution environment cannot resolve github.com, so a local checkout is unavailable; do not infer test success from source inspection. CI remains intentionally ignored.
+- Commits: `bf38fa1`, `02e2fb9`, `2614624`, `9a575c7`, `1b4a770`, `b1d700e`, `d7b01f4`, `ce85b8f`, `5bd2643`, `a742725`, `8f91595`, `b1609e2`, `02db86d`, `b98ff05`, `56c11cd`, `f71511a`.
+- Progress: source and test-fixture repairs are committed; execution verification remains open.
+
 ## 2026-12-22 — Default-member Optional and ParamArray signature regression expansion
 
 - [x] Extend the existing `TestDefaultMemberAcceptsArgumentCount` table with typed Optional parameters both with and without defaults, including omitted/supplied argument counts.
