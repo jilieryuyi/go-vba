@@ -60,3 +60,10 @@ GitHub source inspection only. This session did not execute Go commands. No pass
 - Current main source checks show the Parser guards are present; Semantic passes a resolved `*project.Module`; all SAFEARRAY output callbacks use `unsafe.Pointer`; and Interpreter's `releaseRetryRecoveryReference` helper exists in the shared `class_byref_test.go`. The two helper identifiers quoted in the report are not used by current main.
 - The report therefore appears to come from a stale or different checkout. Please run the command at the exact current main HEAD before further source edits; otherwise patches would duplicate already-committed fixes.
 - The panic/timeout stack is truncated, so its cause cannot be diagnosed from the excerpt. No Go tests were run in this session; CI was not inspected.
+
+## 2026-12-22 — File I/O test compile compatibility
+
+- [x] Updated the three open-file-preservation assertions in `internal/interpreter/get_put_file_test.go` to inspect the existing `ctx.openFiles` map directly; the removed `EvaluationContext.IsFileNumberOpen` API is not part of current main.
+- [x] Removed two obsolete `.(*memoryVBAStream)` assertions because `memoryFileSystem.files` is already typed as `map[string]*memoryVBAStream`.
+- [ ] Full Go test/build execution remains pending; no claim of passing tests.
+- CI remains intentionally ignored.
