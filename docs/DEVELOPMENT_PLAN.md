@@ -105,3 +105,20 @@
 | Restore full-suite build capacity | Pending temp/cache relocation and serial retry | 10% |
 | Automation Owned Reference reentrant Stage / nested Clone | Existing source-path reconciliation still pending exact-checkout execution | 85% |
 | Automation Owned Reference Commit timeout | Still requires complete blocked-goroutine dump | 20% |
+
+## 2026-12-22 — Go testmain write failure confirms Cygwin temp volume is still full
+
+- [x] Classified the latest failure: Go cannot write C:\cygwin64\tmp\go-build395542736\b162\_testmain.go; this is again temporary build-workspace exhaustion, now with the active temp path explicitly visible.
+- [x] Confirmed this invocation is still using C:\cygwin64\tmp. The earlier TMP/TEMP relocation has therefore not taken effect for the process that launched this test (or the configured target still resolves to the same full volume). This is not a source-code or test assertion failure.
+- [ ] Before rerunning, verify an alternate drive has free capacity and create a dedicated Go temp directory there. In the same PowerShell window, set process-level $env:TEMP, $env:TMP, and $env:GOTMPDIR to that directory; set GOCACHE to a separate directory on the same roomy volume. Verify with $env:TEMP, $env:TMP, $env:GOTMPDIR, go env GOCACHE GOTMPDIR, and Get-PSDrive -PSProvider FileSystem immediately before starting Go.
+- [ ] Stop stale Go processes before cleaning stale C:\cygwin64\tmp\go-build* directories. Do not delete active work directories.
+- [ ] Retry go test -p 1 ./... -count=1 -v -timeout 10s only after confirming the temp/cache paths and free space. If no alternate volume has sufficient free space, free or expand space on the volume backing C:\cygwin64\tmp first.
+- [ ] After the build is able to complete, continue focused Owned Reference tests and separately investigate actual test failures. Keep same-module tests together; CI ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Classify current _testmain.go write failure | Confirmed temp-volume exhaustion at C:\\cygwin64\\tmp | 100% |
+| Ensure Go process uses a roomy alternate temp/cache volume | Not yet demonstrated; latest run still uses Cygwin temp | 10% |
+| Restore full-suite build capacity | Blocked on host disk capacity/configuration | 10% |
+| Automation Owned Reference reentrant Stage / nested Clone | Awaiting executable test run on corrected environment | 85% |
+| Automation Owned Reference Commit timeout | Requires complete blocked-goroutine dump after successful package build | 20% |
