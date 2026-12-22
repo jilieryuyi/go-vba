@@ -19805,3 +19805,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Re-run the reported focused runtime and semantic tests against the exact current `main` SHA, then the affected package tests. Group the remaining failures by root cause before making further changes; retain all assertions and avoid speculative fixes.
 - [ ] Run the full local Go suite only after the focused failures are understood. CI results are ignored by user request and are not a progress or acceptance gate.
 - Validation boundary: GitHub source inspection only in this session; the local checkout could not be cloned because github.com DNS resolution failed. No Go tests or formatting commands were executed, and no passing result is claimed.
+
+
+## 2026-12-22 — Reconcile 178-failure report against current main
+
+- [x] Recheck the latest branch head: `main` at `08b4e7713a43923b1b6fe71f608b31ef99dcb41a`.
+- [x] Compare both reported Semantic line locations with current `internal/semantic/project_test.go`. Current line 881 is an entry in a direct legacy-metadata fixture; current line 1861 is the closing brace of `project.New` error handling. Neither line calls `AddProjectReference`. The reported `reference name already exists in project` therefore comes from a different/older local source snapshot. Current main already contains the direct metadata fixture correction; do not weaken the production duplicate-reference guard.
+- [x] Re-read the exact Runtime regression body in `internal/runtime/automation_owned_reference_test.go`. It is a synchronous Begin(cell, cell) → Stage → Commit → Read → Close flow; Begin deduplicates repeated cell pointers. Current Commit releases cell/global locks before cleanup callbacks, and cleanup retries use `TryLock`. No deterministic lock cycle is established by the abbreviated alarm-only stack.
+- [ ] Compare the failing Windows checkout SHA with current `main` and update it before rerunning Semantic tests. Confirm the two named tests no longer report the stale `AddProjectReference` failure.
+- [ ] Capture the complete timeout goroutine dump for the Runtime test, not just the alarm goroutine. Include the blocked test goroutine and all goroutines waiting on/holding `automationOwnedReferenceCommitMu`, transaction mutexes, cell mutexes, and cleanup mutexes.
+- [ ] Reproduce the Runtime test alone and in the full `internal/runtime` package on the exact same checkout. Only then change synchronization or cleanup ownership. Preserve the existing test assertions and keep tests in the existing module test files.
+- Validation boundary: GitHub source inspection only. A local `git ls-remote`/clone attempt failed because github.com DNS resolution is unavailable; Go tests and gofmt were not run. No passing result is claimed.
+- CI remains intentionally ignored and was not inspected.
