@@ -26173,3 +26173,15 @@ Current source snapshot inspected: `main`, latest visible commit `9badc952063ad2
 - Next required evidence: exact failing checkout `git rev-parse HEAD`, full untruncated `go test` output, and the complete timeout goroutine dump (especially the test goroutine and lock owners). Reproduce focused tests before modifying synchronization or semantic validation.
 - Local validation limitation: attempted a shallow clone of current `main`, but the environment could not resolve github.com. No Go tests, gofmt, or local build ran; no pass is claimed.
 - CI: intentionally ignored per the user's instruction; no workflow status was inspected or used.
+
+
+## 2026-12-22 — Triage of the reported 178 failures
+
+- User report: `go test ./... -count=1 -v -timeout 10s` reports 178 failures; latest displayed failures are Runtime `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases` timeout and two Semantic tests reporting duplicate reference names at lines 881 and 1861.
+- Current branch verified: `main`, HEAD `08b4e7713a43923b1b6fe71f608b31ef99dcb41a`.
+- Semantic discrepancy confirmed by reading the exact current file: line 881 is a struct-literal edge in a fixture that appends `project.Reference` values directly; line 1861 is the end of project-construction error handling. Both tests already bypass `AddProjectReference` for intentionally malformed legacy metadata. Thus the supplied error/line mapping does not correspond to current main's source. Production duplicate-name/target validation is retained.
+- Runtime inspection: the named test is synchronous and calls Begin with the same cell twice (the Begin implementation deduplicates identical cell pointers), then Stage, Commit, Read, Close. Commit unlocks the sorted cell locks and global commit mutex before invoking owner cleanup. The displayed timeout excerpt omits the test goroutine's blocked frame, so it cannot establish whether the wait is at Begin, Stage, Commit, cleanup, or a mutex inherited from an earlier test.
+- No speculative runtime synchronization change was made. The complete goroutine dump and exact local `git rev-parse HEAD` are still required to identify the wait site. The supplied output is truncated before the relevant goroutine frames.
+- Local execution limitation reconfirmed: `git ls-remote https://github.com/jilieryuyi/go-vba.git refs/heads/main` fails because github.com DNS cannot be resolved in this session. No local Go tests or formatting commands were executed.
+- Tests remain consolidated in `internal/runtime/automation_owned_reference_test.go` and `internal/semantic/project_test.go`; no test files added.
+- CI: ignored per user instruction; no CI result was checked.
