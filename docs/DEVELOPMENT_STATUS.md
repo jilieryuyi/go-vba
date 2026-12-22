@@ -1,3 +1,12 @@
+## 2026-12-22 — semantic With binding and CoClass identity validation
+
+- Fixed duplicate `ResolveStatements` bindings caused by implicit With-member rewriting revisiting the same receiver AST node. Added node-level deduplication; the existing semantic regression test is retained.
+- Fixed CoClass structural validation so it does not reject same-named references solely because their library qualifiers differ. The registry-backed resolver now owns the cross-library identity conflict check; the existing provider conflict test can reach that path.
+- Commits: semantic `6e0401b9c97bdb0b68e200ce243ff8e6dd49a563`; typelib `1b0ae9ca3905566907e4a6a5c2d41559b63d1cc6`; plan `644eb12d70cae70fcef16057d4f7f64dd7cccbc1`.
+- Still open: `TestDiagnoseImplementsDirectiveUsesReferencedProjectTypeIdentity` currently lacks expected `SEM048`; investigate project scope/owner resolution. Full 50-failure output is truncated and needs a complete diagnostic capture.
+- The compile examples named in the report were checked against current `main` source: duplicate UDT test name, stale `testHostObject`, incorrect LOF helper arity, and undefined MacID constant are already corrected in current source; Windows callback test signatures shown in the report also differ from current checked-in declarations. This is source inspection only, not a successful build claim.
+- No Go tests, vet, race tests, or CI runs were executed or consulted. Test verification remains pending.
+
 ## 2026-12-22 — TypeLib semantic VARFLAGS regression
 
 - Added `TestVariableExposesSemanticVARFLAGSWithoutLosingRaw` to the existing `internal/typelib/model_test.go`; no new test file and no production change.
