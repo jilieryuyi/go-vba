@@ -5532,7 +5532,7 @@ func TestAnalyzeProjectSemanticsRejectsIndexedPropertyGetTargets(t *testing.T) {
 		Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
-				Name: "record", Type: &ast.TypeReference{Name: "Record"},
+				Name: "recordValue", Type: &ast.TypeReference{Name: "Record"},
 			}}},
 			&ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure, Body: []ast.Statement{
 				&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: &ast.IndexExpression{
