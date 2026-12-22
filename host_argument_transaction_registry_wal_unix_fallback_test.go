@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+
+	"golang.org/x/sys/unix"
 )
 
 func TestUnixFallbackWALSnapshotTempCleanupRemovesVerifiedOrphan(t *testing.T) {
@@ -121,5 +123,38 @@ func TestUnixFallbackWALDirectorySyncCapability(t *testing.T) {
 	}
 	if err := syncWALSnapshotDirectory(directory.Name()); err != nil {
 		t.Fatalf("sync snapshot directory: %v", err)
+	}
+}
+
+func TestUnixFallbackWALSnapshotTempCleanupDoesNotBlockOnFIFOReplacement(t *testing.T) {
+	root := t.TempDir()
+	walPath := filepath.Join(root, "registry.wal")
+	directory, walFile, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer walFile.Close()
+
+	tempPath := filepath.Join(root, walSnapshotTempPatternPrefix(walPath+".snapshot")+"fifo-race.tmp")
+	displacedPath := tempPath + ".displaced"
+	if err := os.WriteFile(tempPath, []byte("original regular temp"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	err = cleanupStaleWALSnapshotTempsAtDirectoryWithEnumerationHook(directory, walPath, walFile, func() error {
+		if err := os.Rename(tempPath, displacedPath); err != nil {
+			return err
+		}
+		return unix.Mkfifo(tempPath, 0600)
+	})
+	if err == nil {
+		t.Fatal("cleanup accepted a FIFO replacement installed after enumeration")
+	}
+	info, statErr := os.Lstat(tempPath)
+	if statErr != nil || info.Mode()&os.ModeNamedPipe == 0 {
+		t.Fatalf("FIFO replacement was not preserved: info=%v err=%v", info, statErr)
+	}
+	if got, readErr := os.ReadFile(displacedPath); readErr != nil || string(got) != "original regular temp" {
+		t.Fatalf("displaced original temp changed: data=%q err=%v", got, readErr)
 	}
 }
