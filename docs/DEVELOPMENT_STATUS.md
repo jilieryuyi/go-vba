@@ -25902,3 +25902,12 @@ Commits on main:
 **Stale-diagnostic reconciliation:** the current main versions of `automation_connection_point_windows_test.go` and `automation_dispatch_fixture_windows_test.go` already use the no-result Release callback and `unsafe.Pointer` VariantClear callback signatures. The supplied Windows callback diagnostics therefore do not match the current main source snapshot and were not re-applied.
 
 **Validation boundary:** source inspection only; no local Go toolchain execution was performed. The user explicitly requested ignoring CI, so no CI runs or results were inspected. The provided output is truncated; remaining unshown failures and runtime panic/timeout traces are not yet diagnosed. No test pass is claimed.
+
+
+## 2026-12-22 — TypeLib raw Automation flag failure triage
+
+- Reconciled the three named TypeLib test failures against current `main`: snapshot round-trip coverage is in `internal/typelib/codec_test.go`, PARAMDESC import coverage is in `internal/typelib/import_test.go`, and semantic/raw VARFLAGS coverage is in `internal/typelib/model_test.go`. Existing module test files were retained.
+- Inspected importer and snapshot paths. `importMembers` copies raw `ParamFlags` and `HasParamFlags` and derives documented semantic properties; `importVariables` copies raw `Flags` and clones external `TypeLibrary` identity; snapshot traversal includes module/type VARDESC values and member parameter defaults. The raw descriptor flag fields remain uint16 data in the snapshot model.
+- The previously open Implements ownership diagnostic has a source-level fix committed as `3bf4d72ad3f59e6c972a087ddc5320d804187f4c`; focused execution remains unverified.
+- No additional production patch was made: the supplied report is truncated and current-main code already contains the named regressions and relevant metadata-preservation paths. A complete diagnostic set is required before attributing the other failures.
+- No Go test, formatting, race, vet, or CI result is claimed or consulted. CI was intentionally ignored as requested.
