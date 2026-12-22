@@ -19196,3 +19196,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute `go test ./internal/parser ./internal/semantic ./internal/typelib ./internal/interpreter -count=1` and Windows amd64 test compilation, followed by `go test ./... -count=1 -v -timeout 10s`, against the exact updated main checkout.
 - [x] Ignore CI results; no CI workflow or status was queried.
 - Progress: two parser defects and one semantic test compile defect corrected and committed; remaining listed failures are reconciled as stale against current main. Runtime verification remains pending because this session can edit/read GitHub sources but cannot execute Go.
+
+## 2026-12-22 — Follow-up parser diagnostics (3 reported failures)
+
+- [x] Dispatch every `Width` statement to the dedicated parser, even when the required `#` marker is absent. The parser now diagnoses a missing marker instead of accepting `Width 1, 80` as a generic expression statement.
+- [x] Harden `Write #` field-list parsing: after every comma, explicitly reject newline, EOF, colon, and comment boundaries. This protects against trailing-comma inputs such as `Write #1,` even if expression parsing behavior changes.
+- [x] Apply the same post-comma boundary validation to `Input #` target lists.
+- [x] Harden invalid numeric line-label recovery: after consuming the invalid label and optional colon, discard tokens through the next physical newline (not merely the next colon statement boundary). This prevents colon-separated trailing content on a rejected physical line from leaking into the statement list.
+- [x] Keep all parser regression coverage in the existing `internal/parser/parser_test.go`; no test files added.
+- [x] Reconcile the repeated Windows Event Sink, Semantic Implements helper, and Interpreter diagnostics: current main source already has the pointer callback signatures, project.Module helper argument, and interpreter test symbol/import/API fixes. The supplied compiler excerpts do not match current main.
+- [ ] Execute parser-focused tests, Windows amd64 package test compilation, and full `go test ./... -count=1 -v -timeout 10s` against the exact updated main head. This session has no Go execution capability; no test pass is claimed.
+- [x] Ignore CI results entirely.
+- Progress: all three currently reported parser cases have direct production-code guards; exact-head runtime test verification remains pending.
