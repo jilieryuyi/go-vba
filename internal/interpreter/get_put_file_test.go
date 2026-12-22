@@ -7389,6 +7389,7 @@ func TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPrese
 			}
 		})
 	}
+	})
 }
 
 // TestRandomGetVariantExtendedLengthMarkerPreservesDestinationAndConsumesRecord
