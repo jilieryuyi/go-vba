@@ -471,7 +471,7 @@ func TestFreeBSDWALSnapshotTempCleanupPreservesQuarantineWhenRestoreTargetExists
 		if renameCalls == 2 {
 			return syscall.EEXIST
 		}
-		return fmt.Errorf("unexpected rename call %d", renameCalls)
+		return errors.New("unexpected rename call")
 	}
 	injectedErr := errors.New("injected post-quarantine validation failure")
 	_, err = quarantineAndRemoveFreeBSDWALSnapshotTempWithRename(
