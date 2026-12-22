@@ -176,6 +176,60 @@ func TestFreeBSDWALSnapshotQuarantineCollisionExhaustionPreservesEntry(t *testin
 	}
 }
 
+func TestFreeBSDWALSnapshotQuarantineRenameFailurePreservesEntry(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "snapshot.tmp")
+	const payload = "entry must survive quarantine syscall failure"
+	if err := os.WriteFile(path, []byte(payload), 0600); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	calls := 0
+	removed, err := quarantineAndRemoveFreeBSDWALSnapshotTempWithRename(
+		-1, filepath.Base(path), "snapshot-", info, nil,
+		func(int, string, string) error {
+			calls++
+			return syscall.EIO
+		},
+	)
+	if !errors.Is(err, syscall.EIO) {
+		t.Fatalf("quarantine error = %v, want EIO", err)
+	}
+	if removed || calls != 1 {
+		t.Fatalf("removed=%v rename attempts=%d, want false and one attempt", removed, calls)
+	}
+	current, statErr := os.Lstat(path)
+	if statErr != nil || !os.SameFile(info, current) {
+		t.Fatalf("failed quarantine changed original entry identity: info=%v err=%v", current, statErr)
+	}
+	if got, readErr := os.ReadFile(path); readErr != nil || string(got) != payload {
+		t.Fatalf("failed quarantine changed original entry data: data=%q err=%v", got, readErr)
+	}
+}
+
+func TestFreeBSDWALSnapshotQuarantineMissingEntryIsNoop(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "snapshot.tmp")
+	calls := 0
+	removed, err := quarantineAndRemoveFreeBSDWALSnapshotTempWithRename(
+		-1, filepath.Base(path), "snapshot-", nil, nil,
+		func(int, string, string) error {
+			calls++
+			return syscall.ENOENT
+		},
+	)
+	if err != nil {
+		t.Fatalf("missing snapshot temp cleanup: %v", err)
+	}
+	if removed || calls != 1 {
+		t.Fatalf("removed=%v rename attempts=%d, want false and one attempt", removed, calls)
+	}
+}
+
 func TestFreeBSDWALLeaseRenameat2VersionGate(t *testing.T) {
 	tests := []struct {
 		osrel uint32
