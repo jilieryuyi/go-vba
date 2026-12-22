@@ -315,12 +315,13 @@ func resolveGetTargetExpression(expression ast.Expression, moduleName string, sc
 		if qualifiedModule, ok := node.Receiver.(*ast.MemberExpression); ok && qualifiedModule != nil {
 			if alias, ok := qualifiedModule.Receiver.(*ast.IdentifierExpression); ok && alias != nil {
 				aliasSymbol, shadowed := scope.Lookup(alias.Name)
-				// Project-reference aliases are intentionally registered in scope
-				// for name binding; their presence is not a value-variable shadow.
-				// Only an actual local/value declaration should suppress the
-				// Alias.Module.Member resolution path.
-				isReferenceAlias := shadowed && aliasSymbol != nil && aliasSymbol.Kind == ProjectReferenceSymbol
-				if (!shadowed || isReferenceAlias) && references != nil {
+				// Use the resolver's alias table as the authoritative indication
+				// that this syntactic qualifier is a loaded project reference. The
+				// lexical lookup can encounter a same-named imported declaration
+				// before the alias layer; only a value declaration shadows it.
+				_, isReferenceAlias := references.aliases[normalizeName(alias.Name)]
+				valueShadow := shadowed && aliasSymbol != nil && (aliasSymbol.Kind == VariableSymbol || aliasSymbol.Kind == ParameterSymbol || aliasSymbol.Kind == ConstantSymbol)
+				if isReferenceAlias && !valueShadow && references != nil {
 					member, err := references.ResolveQualified(alias.Name, qualifiedModule.Name, node.Name)
 					if err == nil && member != nil {
 						if member.Kind != VariableSymbol {
