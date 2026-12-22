@@ -1,4 +1,4 @@
-//go:build freebsd || openbsd || netbsd || dragonfly || aix || solaris
+//go:build openbsd || netbsd || dragonfly || aix || solaris
 
 package govba
 
