@@ -1365,7 +1365,7 @@ func TestRandomDynamicArrayDescriptorAcceptsVBAExtremeLongBounds(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := array.SetElement(int32(test.bound.Lower), runtime.Long(0x12345678)); err != nil {
+			if err := array.SetElement(int(test.bound.Lower), runtime.Long(0x12345678)); err != nil {
 				t.Fatal(err)
 			}
 
@@ -2603,7 +2603,7 @@ func TestVBAFileDynamicArrayFixedStringWidthValidation(t *testing.T) {
 	if err := array.SetArrayAt([]int64{0}, runtime.String("A")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := encodeVBAFileDynamicArray(array, runtime.StringKind, maxVBAUDTFixedStringLength+1); err == nil {
+	if _, err := encodeVBAFileDynamicArrayWithFixedStringSize(array, runtime.StringKind, maxVBAUDTFixedStringLength+1); err == nil {
 		t.Fatal("expected oversized fixed String width to be rejected by encoder")
 	}
 	if _, _, err := decodeVBAFileDynamicArrayWithConsumedAndFixedStringSize(runtime.String(""), []byte{1, 0, 1, 0, 0, 0, 0, 0, 0, 0}, maxVBAUDTFixedStringLength+1); err == nil {
@@ -2703,7 +2703,7 @@ func TestVBAFileFixedArrayDecoderRejectsEveryTruncatedPrefixAtomically(t *testin
 		t.Fatal(err)
 	}
 	for i, value := range []int64{11, 22, 33} {
-		if err := destination.SetArrayAt([]int64{int64(i - 1)}, runtime.Long(value)); err != nil {
+		if err := destination.SetArrayAt([]int64{int64(i - 1)}, runtime.Long(int32(value))); err != nil {
 			t.Fatal(err)
 		}
 	}
