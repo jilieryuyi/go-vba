@@ -19244,3 +19244,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Rechecked current main: obsolete `IsFileNumberOpen` calls and `*memoryVBAStream` type assertions are absent.
 - [ ] Parser regressions and panic/timeout still require a fresh run at the exact latest main revision. Source guards exist, but this environment cannot execute Go tests.
 - CI remains ignored.
+
+## 2026-12-22 — Repeated stale test report reconciliation
+
+- [x] Rechecked current `main` after the repeated report. The reported `IsFileNumberOpen`, concrete-stream type assertion, and void-helper-as-error call sites are absent from the current `get_put_file_test.go`; the result-returning helper is present.
+- [x] Rechecked parser dispatch and guards: `Width` dispatch is unconditional by case-insensitive lexeme; `Write` dispatches when followed by `#`; missing trailing fields produce diagnostics; out-of-range numeric labels discard the rest of the physical line.
+- [x] Rechecked the current semantic test and Windows SAFEARRAY callback test files against the previously reported incompatible signatures; the earlier fixes remain present.
+- [ ] The same failures in the report do not match the current `main` source snapshot. Do not layer duplicate fixes onto already-correct code. Obtain the test checkout's `git rev-parse HEAD`, `git status --short`, and complete untruncated output (including panic/timeout stack) before diagnosing remaining failures.
+- [ ] Full Go test execution remains unverified in this environment. CI remains intentionally ignored.
