@@ -2171,7 +2171,7 @@ func TestNativeAutomationEventByRefSnapshotFailureReturnsLeaseForFinalCleanup(t 
 	if err := reference.close(); err != nil {
 		t.Fatalf("close retained ByRef lease after snapshot failure: %v", err)
 	}
-	if reference.active || reference.pointer != 0 {
+	if reference.active || reference.pointer != nil {
 		t.Fatal("ByRef lease remained active after final cleanup")
 	}
 }
@@ -2219,18 +2219,18 @@ func TestNativeAutomationEventByRefPartialSafeArrayDecodeRetainsFailedInterfaceR
 	}
 
 	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
-	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
 		return 0
 	}
-	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 1
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 1
 		return 0
 	}
 	getCalls := 0
-	safeArrayGetElementCall = func(_ uintptr, indices, output uintptr) uintptr {
-		index := *(*int32)(unsafe.Pointer(indices))
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+	safeArrayGetElementCall = func(_ uintptr, indices, output unsafe.Pointer) uintptr {
+		index := *(*int32)(indices)
+		layout := (*nativeVARIANTARGLayout)(output)
 		getCalls++
 		if index == 0 {
 			// First element decodes and acquires an independent interface lease.
@@ -2330,17 +2330,17 @@ func TestNativeAutomationEventInvokePartialByRefSafeArrayFailureQueuesOwningSTAC
 	}
 
 	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
-	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
 		return 0
 	}
-	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 1
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 1
 		return 0
 	}
-	safeArrayGetElementCall = func(_ uintptr, indices, output uintptr) uintptr {
-		index := *(*int32)(unsafe.Pointer(indices))
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+	safeArrayGetElementCall = func(_ uintptr, indices, output unsafe.Pointer) uintptr {
+		index := *(*int32)(indices)
+		layout := (*nativeVARIANTARGLayout)(output)
 		if index == 0 {
 			refCount++ // SafeArrayGetElement temporary VARIANT owns one reference.
 			layout.vt = uint16(AutomationVTDispatch)
