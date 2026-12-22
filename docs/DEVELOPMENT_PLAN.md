@@ -19707,3 +19707,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Kept normal non-panic cleanup failures on the existing automatic retry path; no test assertions were weakened and no new test file was added.
 - [ ] `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases` still requires a complete timeout stack to identify the blocked goroutine/lock. The test body itself is a simple synchronous begin/stage/commit/read/close flow; no speculative lock-order change is safe without the stack.
 - [ ] Go tests were not run in this environment; no pass is claimed. CI remains ignored.
+
+
+## 2026-12-22 — Defer nested snapshot cleanup retries until explicit retry
+
+- [x] Traced the Read/Write duplicate Release: when the final source snapshot pin fails cleanup, `snapshotPinned` also closes the failed cloned snapshot. Calling the eager `retainPendingCleanup` helper in that branch immediately called `owner.Close()` again because the source owner was already closed, causing a second Release attempt before the caller could retry.
+- [x] Added `retainPendingCleanupDeferred` and used it for the cloned snapshot cleanup obligation so the source owner and clone cleanup remain reachable without retrying on the same Read/Begin call path.
+- [x] Added `retainPendingOwnerDeferred` for Begin failure paths. When a reentrant Clone callback closes the source cell, the late owner obligation is retained but not immediately drained; explicit `cell.RetryCleanup()` performs the later retry.
+- [x] Preserved eager retry behavior in unrelated late-cleanup paths; existing tests remain in the same runtime test file.
+- [ ] `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases` still needs a complete goroutine dump to identify the blocked operation. No lock-order changes were made without that evidence.
+- [ ] Go tests were not run in this environment; no pass is claimed. CI remains ignored.
