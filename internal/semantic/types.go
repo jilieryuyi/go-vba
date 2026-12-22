@@ -149,8 +149,24 @@ func (p *ProjectScopes) ResolveTypeReference(moduleName string, reference *ast.T
 
 	moduleScope, moduleExists := p.ModuleScope(moduleName)
 	if moduleExists {
+		// VBA value members and type declarations occupy distinct semantic
+		// namespaces. A same-named local variable must not hide a public UDT
+		// declared in a sibling standard module (for example, a class member
+		// named SafePayload whose declared type is SafePayload).
 		if local := moduleScope.LookupLocalAll(name); len(local) > 0 {
-			return resolvedDeclaredType(name, local)
+			var localTypes []*Symbol
+			for _, candidate := range local {
+				if candidate == nil {
+					continue
+				}
+				switch candidate.Kind {
+				case EnumSymbol, UserTypeSymbol, ClassSymbol:
+					localTypes = append(localTypes, candidate)
+				}
+			}
+			if len(localTypes) > 0 {
+				return resolvedDeclaredType(name, localTypes)
+			}
 		}
 		// Class modules are project-level type declarations rather than
 		// members of a module scope. Resolve them before walking imported and
