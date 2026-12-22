@@ -19362,3 +19362,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 
 - [x] Follow-up scan found additional Windows Automation callback assignments later in the same test file; corrected every SAFEARRAY element/lower-bound/upper-bound test seam to use the production `unsafe.Pointer` arguments and corrected the remaining BSTR-length callback to accept `uintptr`.
 - [ ] Re-run the complete Windows-targeted runtime test compile and the interpreter package compile when a local Go toolchain is available.
+
+
+## 2026-12-22 — Native Windows TypeLib descriptor and BSTR cleanup audit
+
+- [x] Trace NativeAutomationTypeInfo.Metadata: TYPEATTR remains owned until deferred ReleaseTypeAttr; all three GetDocumentation BSTR outputs (name, documentation, help file) are registered for release immediately after the call, before HRESULT handling or string copying. Partial outputs on a failing HRESULT are therefore included in cleanup.
+- [x] Trace Functions and Variables: each successful FUNCDESC/VARDESC is released by a per-entry defer; GetNames and member GetDocumentation output BSTRs are independently released, including when metadata validation or decoding returns an error. TYPEATTR cleanup remains outer-scoped and is joined into the returned error.
+- [x] Trace implemented-type child ITypeInfo ownership: GetRefTypeInfo outputs are released on failed HRESULT when non-nil; successful child wrappers are closed through nativeAutomationReadOwnedResource so read and close failures are both retained.
+- [x] Compare with existing grouped Windows regressions for descriptor-release retry, BSTR-release retry, and child-reference cleanup. No concrete production ownership gap was established by this source audit; avoid speculative changes.
+- [ ] Add deterministic coverage for partially populated BSTR outputs on failed GetDocumentation HRESULT and descriptor acquisition failures with non-nil output pointers. Current direct syscall.SyscallN sites prevent injecting those exact call outcomes; first introduce a narrow invocation-scoped seam in the existing Windows TypeLib test group, without creating another test file.
+- [ ] Continue pending full-suite and Windows amd64 local verification only when an executable checkout is available. Do not use or record CI outcomes.
+- Progress: descriptor/BSTR/child-reference cleanup paths source-audited; runtime validation remains unclaimed. Next slice is deterministic partial-output failure injection.
