@@ -760,17 +760,17 @@ func TestAutomationValueFromNativeVariantDecodesNestedSafeArrays(t *testing.T) {
 		return 0
 	}
 	getCalls := 0
-	safeArrayGetElementCall = func(pointer, indices, output uintptr) uintptr {
+	safeArrayGetElementCall = func(pointer uintptr, indices, output unsafe.Pointer) uintptr {
 		getCalls++
-		if indices == 0 { t.Fatal("SafeArrayGetElement received NULL indices") }
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+		if indices == nil { t.Fatal("SafeArrayGetElement received NULL indices") }
+		layout := (*nativeVARIANTARGLayout)(output)
 		switch pointer {
 		case 0x1000:
-			if *(*int32)(unsafe.Pointer(indices)) != 4 { t.Fatalf("outer index=%d, want 4", *(*int32)(unsafe.Pointer(indices))) }
+			if *(*int32)(indices) != 4 { t.Fatalf("outer index=%d, want 4", *(*int32)(indices)) }
 			layout.vt = uint16(AutomationVTArray | AutomationVTVariant)
 			binary.LittleEndian.PutUint64(layout.unionBytes(), 0x2000)
 		case 0x2000:
-			if *(*int32)(unsafe.Pointer(indices)) != -3 { t.Fatalf("nested index=%d, want -3", *(*int32)(unsafe.Pointer(indices))) }
+			if *(*int32)(indices) != -3 { t.Fatalf("nested index=%d, want -3", *(*int32)(indices)) }
 			layout.vt = uint16(AutomationVTI4)
 			binary.LittleEndian.PutUint32(layout.unionBytes(), 1234)
 		default:
@@ -837,12 +837,12 @@ func TestAutomationValueFromNativeSafeArrayReleasesEarlierDispatchWhenLaterEleme
 		if releases == 1 { panic("injected first Release failure") }
 	}
 	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
-	safeArrayGetLBoundCall = func(_, _, output uintptr) uintptr { *(*int32)(output) = 0; return 0 }
-	safeArrayGetUBoundCall = func(_, _, output uintptr) uintptr { *(*int32)(output) = 1; return 0 }
-	safeArrayGetElementCall = func(pointer, indices, output uintptr) uintptr {
+	safeArrayGetLBoundCall = func(_, _ uintptr, output unsafe.Pointer) uintptr { *(*int32)(output) = 0; return 0 }
+	safeArrayGetUBoundCall = func(_, _ uintptr, output unsafe.Pointer) uintptr { *(*int32)(output) = 1; return 0 }
+	safeArrayGetElementCall = func(pointer uintptr, indices, output unsafe.Pointer) uintptr {
 		if pointer != 0x5000 { t.Fatalf("SAFEARRAY pointer=%#x", pointer) }
-		index := *(*int32)(unsafe.Pointer(indices))
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+		index := *(*int32)(indices)
+		layout := (*nativeVARIANTARGLayout)(output)
 		switch index {
 		case 0:
 			layout.vt = uint16(AutomationVTDispatch)
@@ -919,21 +919,21 @@ func TestAutomationValueFromNativeSafeArrayRollsBackNestedMixedCOMReferences(t *
 		if pointer != 0x7000 && pointer != 0x8000 { t.Fatalf("unexpected SAFEARRAY %#x", pointer) }
 		return 1, 0
 	}
-	safeArrayGetLBoundCall = func(pointer, _, output uintptr) uintptr {
+	safeArrayGetLBoundCall = func(pointer, _ uintptr, output unsafe.Pointer) uintptr {
 		bound := int32(0)
 		if pointer == 0x8000 { bound = -1 }
 		*(*int32)(output) = bound
 		return 0
 	}
-	safeArrayGetUBoundCall = func(pointer, _, output uintptr) uintptr {
+	safeArrayGetUBoundCall = func(pointer, _ uintptr, output unsafe.Pointer) uintptr {
 		bound := int32(2)
 		if pointer == 0x8000 { bound = -1 }
 		*(*int32)(output) = bound
 		return 0
 	}
-	safeArrayGetElementCall = func(pointer, indices, output uintptr) uintptr {
-		index := *(*int32)(unsafe.Pointer(indices))
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+	safeArrayGetElementCall = func(pointer uintptr, indices, output unsafe.Pointer) uintptr {
+		index := *(*int32)(indices)
+		layout := (*nativeVARIANTARGLayout)(output)
 		switch {
 		case pointer == 0x7000 && index == 0:
 			layout.vt = uint16(AutomationVTDispatch)
@@ -1100,7 +1100,7 @@ func TestCopyNativeEXCEPINFOPreservesReadableFieldsWhenOneBSTRFails(t *testing.T
 	info.dwHelpContext = 42
 	info.scode = int32(-2147352571)
 
-	nativeBSTRLenCall = func(pointer unsafe.Pointer) uintptr {
+	nativeBSTRLenCall = func(pointer uintptr) uintptr {
 		if pointer == uintptr(description) {
 			return ^uintptr(0)
 		}
