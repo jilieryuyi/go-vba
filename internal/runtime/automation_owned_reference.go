@@ -1442,8 +1442,12 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanupStatus() (complete bo
 	tx.mu.Lock()
 	// Assign order to any legacy/directly seeded pending entries before
 	// detaching the batch. Normal enqueue paths assign it at acquisition time.
+	ownerSequences := make(map[*AutomationOwnedValue]uint64, len(tx.pending))
 	for _, owner := range tx.pending {
 		tx.assignPendingOrderLocked(owner)
+		if owner != nil {
+			ownerSequences[owner] = tx.pendingOrder[owner]
+		}
 	}
 	for _, cloneErr := range tx.pendingCloneCleanup {
 		tx.assignCloneCleanupOrderLocked(cloneErr)
@@ -1467,7 +1471,7 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanupStatus() (complete bo
 	}
 	items := make([]cleanupItem, 0, len(pending)+len(cloneCleanup))
 	for _, owner := range pending {
-		if owner != nil { items = append(items, cleanupItem{sequence: sequences[owner], owner: owner}) }
+		if owner != nil { items = append(items, cleanupItem{sequence: ownerSequences[owner], owner: owner}) }
 	}
 	for _, cloneErr := range cloneCleanup {
 		if cloneErr != nil { items = append(items, cleanupItem{sequence: tx.pendingCloneOrder[cloneErr], clone: cloneErr}) }
@@ -1529,7 +1533,7 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanupStatus() (complete bo
 				continue
 			}
 			seen[owner] = struct{}{}
-			items = append(items, cleanupItem{sequence: tx.pendingOrder[owner], owner: owner})
+			items = append(items, cleanupItem{sequence: sequences[owner], owner: owner})
 		}
 		sort.SliceStable(items, func(i, j int) bool { return items[i].sequence > items[j].sequence })
 		for _, item := range items {
