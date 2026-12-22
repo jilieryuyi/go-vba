@@ -5,6 +5,7 @@ package govba
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -84,5 +85,41 @@ func TestUnixFallbackWALSnapshotTempCleanupRescansPinnedDirectory(t *testing.T) 
 		if _, err := os.Lstat(tempPath); !os.IsNotExist(err) {
 			t.Fatalf("%s pass left temp behind: %v", name, err)
 		}
+	}
+}
+
+
+func TestUnixFallbackWALDirectorySyncCapability(t *testing.T) {
+	directory, err := os.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+
+	calls := 0
+	lease := &hostArgumentTransactionWALWriterLease{
+		directory: directory,
+		syncDirectoryHandle: func(*os.File) error {
+			calls++
+			return nil
+		},
+	}
+	if err := syncHostArgumentTransactionWALWriterLeaseDirectory(lease); err != nil {
+		t.Fatalf("sync writer lease directory: %v", err)
+	}
+	wantCalls := 1
+	if runtime.GOOS == "aix" {
+		wantCalls = 0
+		if walSnapshotDirectorySyncSupported() {
+			t.Fatal("AIX unexpectedly reports directory fsync support")
+		}
+	} else if !walSnapshotDirectorySyncSupported() {
+		t.Fatalf("%s unexpectedly reports directory fsync as unsupported", runtime.GOOS)
+	}
+	if calls != wantCalls {
+		t.Fatalf("directory sync callback calls = %d, want %d", calls, wantCalls)
+	}
+	if err := syncWALSnapshotDirectory(directory.Name()); err != nil {
+		t.Fatalf("sync snapshot directory: %v", err)
 	}
 }
