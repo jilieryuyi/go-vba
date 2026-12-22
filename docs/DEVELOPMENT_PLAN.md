@@ -19943,3 +19943,22 @@ No source or test file changed in this follow-up. Local Go tests remain unavaila
 | Direct partial-clone immediate retry compatibility | Must be regression-verified | 85% |
 | Commit timeout root cause | Blocked on complete goroutine dump | 20% |
 | Focused and Runtime package test verification | Not run in this environment | 0% |
+
+
+## 2026-12-22 — StageBatch respects deferred first rollback retry
+
+- [x] Reproduced the control-flow defect by source inspection: `CloneOwnedAutomationValue` marks nested sibling rollback failures and panicking partial-clone cleanup with `AutomationCloneError.deferFirstRetry`, but `StageBatch` unconditionally entered `RetryCleanupStatus` before returning. This violated the one-attempt-per-failed-call boundary and allowed the same cleanup obligation to be retried before the caller's explicit retry/Rollback.
+- [x] Updated the StageBatch clone-failure branch to return the clone error without starting a transaction cleanup pass when `deferFirstRetry` is set. The obligation remains queued and its next caller-driven cleanup pass may retry it. Ordinary provider-returned partial clone failures retain their immediate retry behavior.
+- [x] Kept the change in existing `internal/runtime/automation_owned_reference.go`; regressions remain grouped in `internal/runtime/automation_owned_reference_test.go`.
+- [ ] Verify focused regressions: `TestAutomationOwnedReferenceStageBatchRetainsNestedCloneRollbackCleanup`, `TestAutomationOwnedReferenceStageBatchRetainsCleanupPanicWhilePeerBatchIsInFlight`, and the existing Stage partial-clone retry tests.
+- [ ] Diagnose `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases` timeout from the complete goroutine dump. The supplied report truncates the stack before the blocked test goroutine's frames, so no lock change is justified yet.
+- Implementation commit: `a3af2e43eb047a56edb3f6ba0e414e1ed474d107`.
+- Validation: source-level control-flow review only; local Go tests/gofmt unavailable in this environment. CI is intentionally ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| StageBatch nested rollback single-attempt boundary | Implemented; tests pending | 95% |
+| StageBatch partial-clone panic single-attempt boundary | Implemented; tests pending | 95% |
+| Ordinary partial-clone immediate retry compatibility | Preserved; tests pending | 90% |
+| Commit transfer/release timeout | Awaiting complete blocked-goroutine stack | 20% |
+| Focused and full local Go test verification | Not run | 0% |
