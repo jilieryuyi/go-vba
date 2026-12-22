@@ -9247,8 +9247,8 @@ func TestEvaluationContextAggregatesHostByRefRecoveryQueues(t *testing.T) {
 	ctx.registerClassInstance(first)
 	ctx.registerClassInstance(second)
 	first.pendingByRefRecovery = []*hostByRefRecovery{
-		{status: HostByRefCompensationPending, failureKind: HostByRefCompensationFailureAcquireError, recoveryLease: &recoveryLeaseHostByRefReference{retryableHostByRefReference: &retryableHostByRefReference{}}},
-		{status: HostByRefCompensationFailed, failureKind: HostByRefCompensationFailureReleaseError, restoreCompleted: true, recoveryLease: &recoveryLeaseHostByRefReference{retryableHostByRefReference: &retryableHostByRefReference{}}, recoveryLeaseRelease: func() error { return nil }},
+		{status: HostByRefCompensationPending, failureKind: HostByRefCompensationFailureAcquireError, recoveryLease: &releaseRetryRecoveryReference{}},
+		{status: HostByRefCompensationFailed, failureKind: HostByRefCompensationFailureReleaseError, restoreCompleted: true, recoveryLease: &releaseRetryRecoveryReference{}, recoveryLeaseRelease: func() error { return nil }},
 	}
 	second.pendingByRefRecovery = []*hostByRefRecovery{{status: HostByRefCompensationFailed, failureKind: HostByRefCompensationFailureWriteError}}
 	stats := ctx.HostByRefRecoveryStats()
