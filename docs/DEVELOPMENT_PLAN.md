@@ -19383,3 +19383,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Fixed one remaining stale compile-time pointer comparison in `automation_safearray_late_cleanup_windows_test.go`: SafeArrayDestroy callback receives a `uintptr` handle, so NULL is checked against `0`, not `nil`. Commit: `b129bd1c1a2589386d2d33d7f9d27fc846102391`.
 - [ ] Re-run the full command locally when a working checkout is available. No local Go execution is available through the GitHub-only environment; no test pass is claimed. CI is intentionally ignored.
 - Progress: all concrete compile errors visible in the supplied excerpt have corresponding source/fixture repairs; remaining truncated diagnostics cannot be assessed without the complete compiler output. Runtime verification remains pending.
+
+
+## 2026-12-22 — Reconcile latest truncated build report against main
+
+- [x] Confirm exact inspected main HEAD: `c9ecb634afc327181c9b61f6edd2d2581a462bf4`; latest commits include the SAFEARRAY handle NULL-comparison repair.
+- [x] Reconcile visible compile diagnostics with the existing plan: `ast.ArrayDimension` is absent and the ParamArray fixed-dimension fixture uses `[]*ast.ArrayBound`; the consolidated Interpreter test fixture and `float32` constructor argument repairs are already recorded and committed; the Windows SAFEARRAY destroy callback compares its `uintptr` handle with zero.
+- [x] Preserve existing module test grouping; no test files or duplicate fixtures added during this reconciliation.
+- [ ] Obtain the complete, untruncated diagnostics and panic/timeout stack from the exact current HEAD before changing further code. The report excerpt does not establish whether any remaining failures are current.
+- [ ] Continue the planned Windows TypeLib partial-BSTR-output failure-injection slice using an invocation-scoped seam in the existing TypeLib test group; cover cleanup when GetDocumentation returns failure after populating one or more output pointers.
+- [ ] Execute focused package tests and the full Go suite only in a Go-enabled checkout; no test execution is claimed in this source-editing session.
+- CI is explicitly ignored and is not a plan gate.
+- Progress: all concrete compile blockers visible in the supplied excerpt are already represented by committed fixes; unresolved truncated diagnostics and executable validation remain open.
