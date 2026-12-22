@@ -284,5 +284,19 @@ func ResolveStatements(statements []ast.Statement, scope *Scope) []IdentifierBin
 	for _, statement := range statements {
 		visit(statement)
 	}
-	return bindings
+	// A With-relative rewrite can revisit the receiver node while walking an
+	// implicit member target. Normalize once more at the API boundary so each
+	// concrete AST node produces exactly one lexical binding.
+	unique := make([]IdentifierBinding, 0, len(bindings))
+	seen := make(map[ast.Node]struct{}, len(bindings))
+	for _, binding := range bindings {
+		if binding.Node != nil {
+			if _, exists := seen[binding.Node]; exists {
+				continue
+			}
+			seen[binding.Node] = struct{}{}
+		}
+		unique = append(unique, binding)
+	}
+	return unique
 }
