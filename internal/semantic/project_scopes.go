@@ -348,19 +348,13 @@ func (p *ProjectScopes) ResolveUnqualified(moduleName, name string) (*Symbol, er
 // modules. Class members are intentionally excluded: they require an instance
 // receiver and are resolved by object/member semantics, not module lookup.
 func (p *ProjectScopes) ResolveQualifiedModuleMember(fromModule, targetModule, memberName string) (*Symbol, bool) {
-	if p == nil || p.Project == nil {
+	if p == nil {
 		return nil, false
 	}
-	target, ok := p.ModuleScope(targetModule)
-	if !ok || target == nil {
-		return nil, false
-	}
-	// The project namespace is authoritative for distinguishing a standard
-	// module from a Class module. Do not infer module-ness solely from the
-	// cached child-scope kind: scope graphs may be wrapped/reused while their
-	// owning declaration identity remains stable.
-	module, found := p.Project.LookupLocal(targetModule)
-	if !found || module == nil || module.Kind != ModuleSymbol {
+	target, ok := p.Modules[normalizeName(targetModule)]
+	if !ok || target == nil || target.Kind != ModuleScope {
+		// Module scopes are created only for standard modules. A ClassScope
+		// must never be treated as a qualified module receiver.
 		return nil, false
 	}
 	members := target.LookupLocalAll(memberName)
