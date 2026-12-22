@@ -1,3 +1,13 @@
+## 2026-12-22 — semantic With binding and CoClass identity validation
+
+- [x] Fix duplicate lexical bindings when implicit `With` member rewriting reuses the receiver AST node; `ResolveStatements` now emits at most one expression binding per AST node. Existing `TestResolveStatementsSkipsImplicitWithMemberNames` remains the regression.
+- [x] Separate structural TypeLib validation from provider-dependent identity resolution for CoClass default interfaces. Structural validation checks the reference names; cross-library identity conflicts are deferred to `ResolveCoClassInterfacesWithProvider`. Existing `TestResolveCoClassInterfacesWithProviderRejectsDefaultIdentityConflict` now reaches the resolver path.
+- [ ] Diagnose `TestDiagnoseImplementsDirectiveUsesReferencedProjectTypeIdentity`: investigate why the loaded referenced-project class parameter identity mismatch currently produces no `SEM048`. Do not weaken the identity comparison or change the expected diagnostic without proving ownership semantics.
+- [ ] Obtain and reconcile the complete, untruncated compiler diagnostics for the reported 50 failures. The named compile examples in the supplied excerpt were inspected against current `main`; several appear already corrected in source, but no local build is available to confirm.
+- [ ] Run focused semantic/typelib tests and the full suite when a local execution environment is available. CI is intentionally excluded from all validation and progress decisions.
+- Commits: semantic `6e0401b9c97bdb0b68e200ce243ff8e6dd49a563`; typelib `1b0ae9ca3905566907e4a6a5c2d41559b63d1cc6`.
+- Progress: two reported semantic/typelib regressions have source fixes committed; referenced-project type ownership and remaining truncated failures are still open. No test pass is claimed.
+
 ## 2026-12-22 — TypeLib semantic VARFLAGS and raw-bit regression
 
 - [x] Add `TestVariableExposesSemanticVARFLAGSWithoutLosingRaw` to the existing `internal/typelib/model_test.go` module test group. The regression combines documented semantic bits with unknown raw bit `0x8000`, checks the semantic helpers independently, verifies unrelated semantics remain false, and asserts the complete raw bitset remains queryable and unchanged.
