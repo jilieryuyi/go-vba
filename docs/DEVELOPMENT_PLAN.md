@@ -19395,3 +19395,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused package tests and the full Go suite only in a Go-enabled checkout; no test execution is claimed in this source-editing session.
 - CI is explicitly ignored and is not a plan gate.
 - Progress: all concrete compile blockers visible in the supplied excerpt are already represented by committed fixes; unresolved truncated diagnostics and executable validation remain open.
+
+
+## 2026-12-22 — Repair current semantic fixture and Interpreter array-index compile error
+
+- [x] Fix the confirmed Semantic fixture namespace collision: rename the local `customer` variable to `customerValue` in `TestAnalyzeProjectSemanticsRejectsImplicitDefaultPropertyGetTargets`, including its call receiver, so the class module type `Customer` remains resolvable. Keep the regression in the existing `internal/semantic/project_test.go`. Commit: `6687eabd40debf35f0ba46d110406f27d4a9b117`.
+- [x] Fix the current Interpreter compile error by converting the validated VBA Long lower bound to the array API's `int32` index in `TestRandomDynamicArrayDescriptorAcceptsVBAExtremeLongBounds`. Keep coverage in the existing `internal/interpreter/vba_binary_codec_test.go`. Commit: `2fd0d0fe85ab67b962049ccd94ddfa6c991a9a63`.
+- [x] Reconcile the visible Windows SAFEARRAY callback/null checks and Single special-value inputs against current main: those shown signatures/casts are already corrected in the checked-in tests; do not reapply stale changes.
+- [ ] Reconcile the remaining two reported SEM015 diagnostics (explicit Record and nested Customer) against a fresh run of the exact current HEAD; current fixtures use `recordValue` and `customerValue`, so the supplied output does not yet identify a matching namespace collision in those tests.
+- [ ] Obtain the complete remaining compiler diagnostics and panic/timeout stack; the supplied report is truncated and cannot support safe diagnosis of the other reported failures.
+- [ ] Run focused Semantic/Interpreter/Windows-targeted builds and full Go tests only when a local Go-enabled checkout is available. No execution result is claimed here.
+- CI is explicitly ignored.
+- Progress: two confirmed current-source defects fixed and committed; remaining report reconciliation and executable validation remain open.
