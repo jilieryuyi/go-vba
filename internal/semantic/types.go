@@ -152,6 +152,21 @@ func (p *ProjectScopes) ResolveTypeReference(moduleName string, reference *ast.T
 		if local := moduleScope.LookupLocalAll(name); len(local) > 0 {
 			return resolvedDeclaredType(name, local)
 		}
+		// Class modules are project-level type declarations rather than
+		// members of a module scope. Resolve them before walking imported and
+		// sibling-member visibility layers, whose same-named non-type symbols
+		// must not turn a valid class type into an invalid type target.
+		if classes := p.Project.LookupLocalAll(name); len(classes) > 0 {
+			var classTypes []*Symbol
+			for _, candidate := range classes {
+				if candidate != nil && candidate.Kind == ClassSymbol {
+					classTypes = append(classTypes, candidate)
+				}
+			}
+			if len(classTypes) > 0 {
+				return resolvedDeclaredType(name, classTypes)
+			}
+		}
 		// The integrated project analysis places loaded project-reference
 		// exports between the local module and owning project scopes.
 		if imported := moduleScope.LookupAll(name); len(imported) > 0 {
