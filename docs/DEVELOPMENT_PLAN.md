@@ -1,3 +1,20 @@
+## 2026-12-22 — Enforce synchronized checkout for recurring Runtime failures
+
+- [x] Re-fetched current remote `main` and compared the checked-in Runtime source with the reported assertions. The current source has the intended pending-queue merge in `closeRejectedStage` and avoids an implicit cleanup retry in `closeOwners`; the reported behavior is consistent with running a checkout that does not contain those changes, but the user's local HEAD has not been provided, so this remains a diagnosis rather than a confirmed cause.
+- [x] Found a defect in the diagnostic script committed in the previous iteration: its PowerShell regex assignment was missing the closing quote and the test pipeline was duplicated. Replaced the script completely with a syntactically coherent single pipeline.
+- [x] The script now fetches `origin/main`, requires the local `main` HEAD to match `origin/main`, requires a clean worktree, checks for at least 8 GiB free space, redirects TEMP/TMP/GOTMPDIR/GOCACHE, and runs the exact three reported tests serially with a 60-second timeout and `GOTRACEBACK=all`.
+- [ ] Run `diagnose-owned-reference.ps1` on the user's Windows checkout. If it stops on the HEAD check, synchronize the local branch before interpreting test output. If tests run, inspect the complete log including every goroutine for the Commit timeout.
+- [ ] No production-code change is made in this iteration: current main already contains the queue behavior that contradicts the repeated local assertions. Do not claim the regressions fixed until the synchronized focused tests pass.
+- [ ] After focused tests pass, run `test-with-temp.ps1` for the full suite. CI remains ignored. This GitHub editing session cannot execute the user's Windows Go test command.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Verify rejected-stage cleanup logic on current main | Source inspection complete; local HEAD unverified | 90% |
+| Verify concurrent reentrant pending visibility | Source inspection complete; local HEAD unverified | 90% |
+| Repair and harden focused diagnostic script | Committed; awaiting Windows execution | 100% |
+| Diagnose basic Commit transfer timeout | Awaiting full synchronized goroutine dump | 20% |
+| Full Go suite | Not run in this editing session | 0% |
+
 ## 2026-12-22 — Recheck recurring rejected-stage and Commit failures
 
 - [x] Re-fetched remote `main` and inspected the exact current implementation. HEAD before this update was `4667828e5edf7559f58324b69a251af0aedc0692`.
