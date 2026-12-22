@@ -1,4 +1,14 @@
 
+## 2026-12-22 — 158-failure repeated Get-target report follow-up
+
+- [x] Add a declaration-scope fallback when resolving an unqualified field type inside an imported UDT. The fallback searches the UDT symbol's own lexical declaration scope for type symbols, preserving the declaration owner's name-resolution context before consulting its nested reference resolver. Commit: `98fda28ff766315a0fa409fc4c75f644e523be88`.
+- [x] Resolve qualified standard-module members directly from the indexed standard `ModuleScope` map and reject `ClassScope`. Avoid requiring a second lookup through the project symbol scope, which could reject a valid indexed module receiver. Commit: `3a42486116a9f422bc8bfb8b81bbf566f49bcf1f`.
+- [x] Correct the imported indexed UDT-array fixture's two incomplete bound pairs to explicit `0 To 1` bounds in the existing semantic test file. Commit: `f46d607602b6f310feb130f5c0aabdaa1bfba365`.
+- [ ] Run the three reported focused tests and full `go test ./... -count=1 -v -timeout 10s` on this exact main HEAD. The source changes have not been executed in Go during this session; no passing result is claimed.
+- [ ] Capture complete failure names and panic/timeout stack if failures persist. The supplied report exposes only three of 158 failures.
+- Test placement remains `internal/semantic/project_test.go`; no new test files. CI remains ignored.
+
+
 ## 2026-12-22 — Repeated imported UDT / qualified-module Get-target failures
 
 - [x] Harden imported UDT field type resolution: when the canonical owner project's scope cannot resolve an unqualified field type, consult that project's own `ResolveUnqualifiedType` reference graph before treating the Get target as unknown. This covers UDTs whose fields refer to types exported by the UDT owner's dependencies. Commit: `92a7d8e7de36ab561fe326facfbbdea485cc15b7`.
