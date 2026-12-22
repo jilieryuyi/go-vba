@@ -42,6 +42,12 @@ func DiagnoseOptionalParameterDefaults(declaration ast.Declaration, scope *Scope
 			continue
 		}
 		expression := parameter.Default
+		// An ambiguous imported identifier is diagnosed precisely as SEM013
+		// by the project-reference binding pass. Do not add SEM026/SEM027
+		// merely because constant evaluation cannot choose one candidate.
+		if references != nil && hasAmbiguousProjectReferenceName(expression, references) {
+			continue
+		}
 		if !isConstantDefaultExpressionWithReferences(expression, scope, make(map[*Symbol]bool), references) {
 			add("SEM026", expression, "Optional parameter default must resolve entirely to compile-time constants")
 			continue
