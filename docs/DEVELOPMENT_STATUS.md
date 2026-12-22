@@ -26136,3 +26136,17 @@ Current source snapshot inspected: `main`, latest visible commit `9badc952063ad2
 - **Plan C — Revalidate transaction lifecycle regressions (0%, pending):** run the focused owned-reference transaction tests and then the package/full Go test suite on the same checkout; preserve all existing assertions and cleanup retry guarantees.
 - **Plan D — Update status from verified evidence (in progress):** append findings to this file and keep module tests consolidated. No test execution or CI result is claimed in this GitHub editing session; CI remains ignored.
 - **Next action:** obtain the full goroutine dump or exact local reproduction. The current source snapshot does not justify a speculative lock-order or mutex change.
+
+
+## 2026-12-22 — Semantic legacy-reference fixtures and runtime Commit timeout
+
+- **Semantic diagnosis:** the two reported failures are fixture/API-boundary issues, not evidence that duplicate project targets should be accepted by the public API. The graph and qualified-path tests exercise traversal of imported legacy metadata, so their references are now populated directly on the model. The production `AddProjectReference` duplicate-target guard remains unchanged.
+- **Semantic implementation:** updated only the existing `internal/semantic/project_test.go`; no new test file. The acyclic diamond/duplicate-edge graph and same-project/different-alias cycle fixtures now explicitly model loaded metadata.
+- **Semantic status:** implementation committed; focused tests have not been run in this GitHub editing session. Verification remains pending.
+- **Runtime diagnosis:** reviewed `AutomationOwnedReferenceTransaction.Commit`, `Stage`, `RetryCleanupStatus`, `AutomationOwnedReferenceCell.Read/Close`, and `AutomationOwnedValue.Close/finishSnapshot`. The supplied timeout excerpt omits the blocked test goroutine and lock-owner stacks, so the precise wait site and lock cycle cannot yet be established. No speculative mutex change was made.
+- **Runtime status:** blocked pending the complete timeout dump. Please retain the full goroutine sections after the alarm goroutine, especially the goroutine executing `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases` and any goroutines holding `automationOwnedReferenceCommitMu`, `tx.mu`, `cell.mu`, or cleanup locks.
+- **Plan A — Correct semantic graph fixtures:** 100%, implementation committed; test verification pending.
+- **Plan B — Isolate runtime Commit timeout:** 25%, source review complete; exact blocked frame not available.
+- **Plan C — Regression verification:** 0%, pending focused semantic/runtime tests and then `go test ./... -count=1 -v -timeout 10s`. CI is ignored by request.
+- **Plan D — Keep module tests consolidated and status current:** 100%, maintained in the existing semantic/runtime test files and this status document.
+- **Next action:** use the complete goroutine dump to identify the runtime wait site before modifying synchronization; then run the focused tests and full suite locally.
