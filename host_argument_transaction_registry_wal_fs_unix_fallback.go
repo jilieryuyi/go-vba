@@ -24,6 +24,14 @@ func cleanupStaleWALSnapshotTempsAtDirectory(directory *os.File, walPath string,
 // The hook is invocation-scoped to make the enumerate/replace boundary
 // deterministic in platform regression tests.
 func cleanupStaleWALSnapshotTempsAtDirectoryWithEnumerationHook(directory *os.File, walPath string, walFile *os.File, afterEnumeration func() error) error {
+	return cleanupStaleWALSnapshotTempsAtDirectoryWithHooks(directory, walPath, walFile, func(directory *os.File) error {
+		return directory.Sync()
+	}, afterEnumeration)
+}
+
+// The sync callback is invocation-scoped so durability failures and empty-pass
+// retries can be tested without process-global hooks.
+func cleanupStaleWALSnapshotTempsAtDirectoryWithHooks(directory *os.File, walPath string, walFile *os.File, syncDirectory func(*os.File) error, afterEnumeration func() error) error {
 	if err := verifyHostArgumentTransactionWALAtDirectory(directory, walPath, walFile, nil); err != nil {
 		return err
 	}
@@ -147,7 +155,7 @@ func cleanupStaleWALSnapshotTempsAtDirectoryWithEnumerationHook(directory *os.Fi
 		// when the target is not a regular file. Do not turn
 		// every successful AIX cleanup into EBADF/EINVAL; directory-entry
 		// crash durability remains a documented AIX limitation.
-		if err := directory.Sync(); err != nil {
+		if err := syncDirectory(directory); err != nil {
 			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: persist stale WAL snapshot-temp cleanup: %w", err))
 		}
 	}
