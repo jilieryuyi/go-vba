@@ -9724,19 +9724,6 @@ func TestRandomPutStreamLayoutUDTRejectsRecordOverflowWithoutMutation(t *testing
 }
 
 
-// invalidReadCountVBAStream models a provider violating io.Reader's byte-count contract.
-type invalidReadCountVBAStream struct {
-	VBAFileStream
-	count int
-}
-
-func (s invalidReadCountVBAStream) Read(data []byte) (int, error) {
-	if len(data) > 0 {
-		data[0] = 'X'
-	}
-	return s.count, nil
-}
-
 func TestReadFullVBAStreamRejectsInvalidProviderByteCounts(t *testing.T) {
 	for _, count := range []int{-1, 5} {
 		t.Run(fmt.Sprintf("count_%d", count), func(t *testing.T) {
