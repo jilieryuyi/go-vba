@@ -7413,6 +7413,28 @@ func TestDiagnoseImplementsDirectiveUsesReferencedProjectTypeIdentity(t *testing
 	if implementationType.IdentityKey() == interfaceType.IdentityKey() {
 		t.Fatalf("same-spelled parameter types unexpectedly share identity: implementation=%#v interface=%#v", implementationType, interfaceType)
 	}
+	if len(implementation.Implements) != 1 || implementation.Implements[0] != "Contracts.IWorker" {
+		t.Fatalf("implementation Implements directives = %v; want [Contracts.IWorker]", implementation.Implements)
+	}
+	target, targetProject, targetOK := resolveQualifiedImplementsTarget(implementationContext.references, implementation.Implements[0])
+	if !targetOK || target == nil || targetProject != library {
+		t.Fatalf("qualified Implements target = module %#v, project %#v, ok=%t; want Contracts.IWorker", target, targetProject, targetOK)
+	}
+	var required *ast.ProcedureDeclaration
+	for _, declaration := range target.Syntax.Declarations {
+		if candidate, ok := declaration.(*ast.ProcedureDeclaration); ok && candidate.Name == "Run" {
+			required = candidate
+			break
+		}
+	}
+	if required == nil {
+		t.Fatalf("resolved interface %q does not expose its Run declaration: %#v", target.Name, target.Syntax.Declarations)
+	}
+	directDiagnostics := requireImplementedMethod(implementation, target, required, implementationContext, interfaceContext)
+	if !hasDiagnosticCode(directDiagnostics, "SEM048") {
+		t.Fatalf("direct interface member conformance diagnostics = %+v; implementation type=%#v interface type=%#v",
+			directDiagnostics, implementationType, interfaceType)
+	}
 
 	got := DiagnoseImplementsDirectives(consumer)
 	if !hasDiagnosticCode(got, "SEM048") {
