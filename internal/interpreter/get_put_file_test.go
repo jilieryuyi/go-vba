@@ -32,6 +32,19 @@ func executeFileSource(t *testing.T, ctx *EvaluationContext, source string) {
 	}
 }
 
+func executeFileSourceResult(t *testing.T, ctx *EvaluationContext, source string) error {
+	t.Helper()
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	return ctx.Execute(statements)
+}
+
 func TestResetClosesAllOpenFilesFromSource(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["first.bin"] = &memoryVBAStream{}
@@ -8707,10 +8720,10 @@ func TestBinaryGetStatementAtExplicitPositionKeepsDestinationAtomicOnEOF(t *test
 	path := "binary-get-explicit-position-atomic.dat"
 	fs.files[path] = &memoryVBAStream{data: []byte("xxAB")}
 	if err := ctx.Variables.Declare("value", runtime.Long(123456), false); err != nil { t.Fatal(err) }
-	if err := executeFileSource(t, ctx, "Open \""+path+"\" For Binary Access Read Write As #128"); err != nil { t.Fatal(err) }
+	executeFileSource(t, ctx, "Open \""+path+"\" For Binary Access Read Write As #128")
 	file := ctx.openFiles[128]
 	file.stream = prefixThenErrorReadVBAStream{VBAFileStream: file.stream, limit: 2, err: io.EOF}
-	if err := executeFileSource(t, ctx, "Get #128, 3, value"); !errors.Is(err, io.ErrUnexpectedEOF) { t.Fatalf("explicit-position Get error = %v; want io.ErrUnexpectedEOF", err) }
+	if err := executeFileSourceResult(t, ctx, "Get #128, 3, value"); !errors.Is(err, io.ErrUnexpectedEOF) { t.Fatalf("explicit-position Get error = %v; want io.ErrUnexpectedEOF", err) }
 	got, err := ctx.Variables.Get("value")
 	if err != nil { t.Fatal(err) }
 	if number, err := got.Int64(); err != nil || number != 123456 { t.Fatalf("destination after truncated explicit-position Get = %v, %v; want unchanged 123456", got, err) }
