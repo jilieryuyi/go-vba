@@ -475,13 +475,10 @@ func (l *Library) Validate() error {
 			}
 		}
 		if defaultImplementedRef != nil && typ.DefaultInterfaceRef != nil {
-			implementedLibrary := defaultImplementedRef.Library
-			explicitLibrary := typ.DefaultInterfaceRef.Library
-			libraryMismatch := (implementedLibrary == nil) != (explicitLibrary == nil)
-			if implementedLibrary != nil && explicitLibrary != nil {
-				libraryMismatch = implementedLibrary.Key() != explicitLibrary.Key()
-			}
-			if !strings.EqualFold(strings.TrimSpace(defaultImplementedRef.Name), strings.TrimSpace(typ.DefaultInterfaceRef.Name)) || libraryMismatch {
+			// Validate structural name consistency here. Whether two equally
+			// named references identify the same interface depends on the
+			// referenced-library registry and is checked during resolution.
+			if !strings.EqualFold(strings.TrimSpace(defaultImplementedRef.Name), strings.TrimSpace(typ.DefaultInterfaceRef.Name)) {
 				return fmt.Errorf("CoClass %q implemented default interface %q conflicts with default interface reference %q", name, defaultImplementedRef.Name, typ.DefaultInterfaceRef.Name)
 			}
 		}
