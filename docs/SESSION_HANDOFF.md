@@ -59,3 +59,13 @@
 
 - Current report is only `compile: writing output: write $WORK\\b138\\_pkg_.a: There is not enough space on the disk` for `internal/runtime`. This is a build-storage failure, not a code-level test failure.
 - No user diagnostics yet confirm which volume `$WORK` maps to or whether TMP/TEMP/GOTMPDIR changes were applied to the actual Go process. Request exact environment and per-drive free space from the same PowerShell session; redirect all three temp variables and GOCACHE to a spacious volume before rerunning. Stop Go processes before cleaning caches/temp directories. CI ignored.
+
+
+## Continuation — 2026-12-22 semantic/interpreter/runtime archive writes fail
+
+- Current user report: `go test ./... -count=1 -v -timeout 10s` cannot write package archives for `internal/semantic`, `internal/interpreter`, and `internal/runtime`; all report `There is not enough space on the disk`.
+- This is a Go temporary build-workspace capacity failure. It does not establish a source compile error or test regression; no production code was changed for it.
+- Updated `docs/DEVELOPMENT_PLAN.md` with the diagnosis, status, and next steps (commit `82255883b29e77f74fb560cd65b382c206d01820`).
+- On the same PowerShell session that runs Go, collect `$env:TEMP`, `$env:TMP`, `$env:GOTMPDIR`, `go env GOCACHE GOTMPDIR`, and `Get-PSDrive -PSProvider FileSystem`. Identify the actual volume used by `$WORK`.
+- Stop Go processes; move TMP/TEMP/GOTMPDIR and GOCACHE to a volume with adequate free space; then retry `go test -p 1 ./... -count=1 -v -timeout 10s` to reduce peak concurrent build workspace use. Clean stale temporary/cache data only after confirming no Go process is using it.
+- After the build succeeds, continue the existing Owned Reference focused tests. CI ignored; no test pass is claimed.
