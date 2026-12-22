@@ -1,3 +1,9 @@
+## CI follow-up — AIX/Solaris WAL lease regression commits
+
+- Test commit `aa482cf277e6a7d02b60c61cc3a18201641bd53b` triggered Go workflow run #28789 (ID `50937899369`); plan commit `4f91e87daa7ddb5bb8332556fc0a999aab4c887d` triggered run #28790 (ID `50937933491`).
+- Both runs currently report Linux Go test, Windows native Automation, and macOS Unix validation as queued, with `steps=null` and no logs. No runner has executed the new tests at this checkpoint.
+- Do not infer native AIX/Solaris test execution from these workflow jobs; current workflow only cross-compiles those targets. Keep Issue #10 open and continue implementation independently.
+
 ## 2026-12-22 — AIX/Solaris WAL writer-lease cleanup regressions
 
 - Commit `aa482cf277e6a7d02b60c61cc3a18201641bd53b` adds two tests to the existing Unix fallback WAL test file: unsupported quarantine-hook rejection (including preservation of the original marker) and hard-link alias rejection (including successful cleanup after alias removal).
