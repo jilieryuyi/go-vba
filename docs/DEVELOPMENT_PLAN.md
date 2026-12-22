@@ -313,3 +313,23 @@
 | Restore Interpreter and Runtime package archive writes | Blocked on host disk availability | 10% |
 | Run full Go test suite | Blocked on successful build | 0% |
 | Resume Owned Reference transaction regression investigation | Blocked on successful build | 20% |
+
+
+## 2026-12-22 — Runtime cleanup regressions and focused timeout diagnostics
+
+- [x] Classified the latest report as mixed: three Runtime regression failures plus independent Windows disk exhaustion while linking `internal/token.test` and compiling the root/interpreter packages. Disk-full compiler/linker messages are not source diagnostics.
+- [x] Fixed the reentrant Stage test fixture to declare the cell's `VT_I4` ByRef contract with `AutomationOwnedByRefValue`. Without this declaration the cell is intentionally unconstrained, so `Stage(VT_UNKNOWN)` was valid and the test's expected rejection was not established by its setup.
+- [x] Fixed the incidental Commit/Rollback owner-drain path: nested Clone rollback scopes whose first rollback already failed are now left pending during the incidental drain and are retried by the next explicit `RetryCleanup` call. The drain still processes older owner cleanup and retains deferred clone scopes. Public `RetryCleanupStatus` remains an explicit retry path.
+- [x] Added `diagnose-owned-reference.ps1`, which redirects Go temp/cache to a verified volume, enables `GOTRACEBACK=all`, runs the three named Runtime tests serially with a 30-second timeout, and saves the complete output to `go-vba-build\\owned-reference-diagnostic.log`.
+- [ ] Run `powershell -NoProfile -ExecutionPolicy Bypass -File .\\diagnose-owned-reference.ps1` from the repository root and inspect all three focused test outcomes. The script's log is on the selected volume; provide the complete log if Commit still times out.
+- [ ] If Commit still times out, use the complete goroutine dump to identify the exact mutex/callback wait before changing transaction lock ordering. Do not infer the blocked lock from the truncated stack excerpt.
+- [ ] After focused tests pass, run `powershell -NoProfile -ExecutionPolicy Bypass -File .\\test-with-temp.ps1` for the full suite. The latest bare `go test ./...` still writes under an unverified `$WORK` and continues to exhaust disk space; do not treat it as a valid post-fix verification.
+- CI remains excluded from completion decisions. No Go test pass is claimed from GitHub-only edits.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Correct reentrant Stage test's missing ByRef type declaration | Complete in source | 100% |
+| Defer nested Clone rollback retry during incidental Rollback drain | Implemented; awaiting focused test | 90% |
+| Diagnose Commit timeout with full goroutine dump | Diagnostic runner added; awaiting execution | 30% |
+| Verify Windows temp/cache redirection for focused tests | Awaiting script output | 10% |
+| Verify full Go suite and remaining Runtime regressions | Blocked on focused tests and disk configuration | 0% |
