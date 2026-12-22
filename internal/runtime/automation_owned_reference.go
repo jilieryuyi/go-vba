@@ -699,6 +699,13 @@ func (tx *AutomationOwnedReferenceTransaction) Stage(cell *AutomationOwnedRefere
 			tx.mu.Lock()
 			tx.enqueueCloneCleanupWithOrderLocked(cloneErr, sequence)
 			tx.mu.Unlock()
+			// A panic during partial-clone Release is a terminal result for this
+			// Stage attempt. Keep the obligation queued for an explicit later
+			// RetryCleanup/Rollback instead of immediately invoking the same
+			// callback a second time on the failing call path.
+			if errors.Is(err, ErrAutomationResourceCleanupPanicked) {
+				return err
+			}
 			_, cleanupErr := tx.RetryCleanupStatus()
 			return errors.Join(err, cleanupErr)
 		}
@@ -948,8 +955,15 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 			tx.reserveCleanupOrderLocked(owners)
 			tx.mergePendingLocked(owners)
 			tx.mu.Unlock()
+			stageErr := fmt.Errorf("stage owned Automation cell %q: %w", cell.identity, err)
+			// A cleanup panic must remain observable and retryable. Do not
+			// immediately drain the retained clone scope (or peer candidates)
+			// again before StageBatch returns.
+			if errors.Is(err, ErrAutomationResourceCleanupPanicked) {
+				return stageErr
+			}
 			_, cleanupErr := tx.RetryCleanupStatus()
-			return errors.Join(fmt.Errorf("stage owned Automation cell %q: %w", cell.identity, err), cleanupErr)
+			return errors.Join(stageErr, cleanupErr)
 		}
 		tx.mu.Lock()
 		tx.assignPendingOrderSequenceLocked(owner, sequence)
