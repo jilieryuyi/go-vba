@@ -9,8 +9,9 @@
 - [x] Review official rename/renameat manuals for OpenBSD, NetBSD, DragonFly, AIX, and Solaris. Their documented interfaces replace/remove an existing destination; none of these reviewed interfaces exposes a no-replace flag. Do not use ordinary rename as a substitute. This is a verified negative finding for the documented interfaces, not a claim that no vendor/private extension can exist.
 - [x] Add deterministic FreeBSD WAL snapshot-quarantine tests to the existing `host_argument_transaction_registry_wal_freebsd_test.go`: collision exhaustion (`EEXIST`, exactly eight attempts), non-collision syscall failure (`EIO`, one attempt), missing-entry handling (`ENOENT`, no-op), successful restoration of the original inode/payload after a post-quarantine validation error, and preservation of the quarantined inode/payload when restoration itself fails. Existing coverage also verifies restoration failure does not overwrite a replacement at the original name.
 - [ ] Add further deterministic collision/replacement/restore tests for any additional platform primitive once its availability is verified. Keep tests grouped; do not create per-case files.
-- [ ] Where no safe primitive is available, preserve fail-closed behavior or explicitly retain/document the residual race rather than claiming atomic removal.
+- [x] Where no safe primitive is available, preserve the documented final-component race but improve the OpenBSD/NetBSD/DragonFly/AIX/Solaris snapshot-temp cleanup to enumerate, open, identity-check, and unlink relative to the pinned directory descriptor; keep the residual check-to-unlink race explicit.
 - [ ] Run focused tests, full Go tests, race, vet, Checkptr, and cross-builds on functioning native runners. Do not mark runtime validation complete from queued jobs.
+- [x] Add grouped platform-fallback regressions for verified orphan removal and replacement-after-enumeration preservation in `host_argument_transaction_registry_wal_unix_fallback_test.go`.
 
 ## Audit findings
 
@@ -33,6 +34,14 @@ The following official manuals/source references were reviewed for the documente
 Conclusion: do not implement quarantine on these targets using plain rename/renameat. Keep the existing descriptor-relative validation/unlink fallback and its explicitly documented final-component race limitation until a target-specific, documented atomic primitive is verified. The review does not rule out non-public or vendor-specific extensions; such an extension must be supported by primary documentation and native tests before use.
 
 FreeBSD syscall provenance was also rechecked: [the FreeBSD source change adding syscall 602](https://cgit.freebsd.org/src/commit/sys/kern/syscalls.master?id=28599a1e5f1b90676a818e0a4818cddd0839ad25) adds renameat2, while [the 15.1 release notes](https://www.freebsd.org/releases/15.1R/relnotes/) document the extended syscall. [The 15.1-STABLE manual](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+15.1-STABLE&query=rename&sektion=2) describes AT_RENAME_NOREPLACE and EEXIST behavior. The kernel/filesystem must support the flag; EOPNOTSUPP remains fail-closed.
+
+## Pinned-directory fallback implementation (2026-12-22)
+
+- Replaced pathname/glob-based stale snapshot-temp cleanup on OpenBSD, NetBSD, DragonFly, AIX, and Solaris with descriptor-relative enumeration, `openat(O_NOFOLLOW|O_NONBLOCK)`, inode/single-link verification, and `unlinkat`.
+- This prevents parent-directory path replacement from redirecting cleanup and rejects a replacement installed after enumeration. It does **not** make the final component identity-conditional: a replacement can still race between the opened-file identity check and `unlinkat`. The implementation and tests deliberately do not claim to eliminate that race.
+- Directory sync is performed after successful mutation, and also on a clean pass so a retry can persist a prior cleanup whose directory sync failed.
+- Added two grouped tests in `host_argument_transaction_registry_wal_unix_fallback_test.go`: verified orphan removal and preservation of a replacement installed after enumeration.
+- Runtime/native validation remains pending; these targets are not represented by the currently queued Ubuntu/macOS/Windows jobs.
 
 ## CI checkpoint
 
