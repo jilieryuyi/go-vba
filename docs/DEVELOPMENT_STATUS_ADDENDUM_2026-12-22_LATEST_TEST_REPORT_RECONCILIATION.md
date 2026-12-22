@@ -147,3 +147,14 @@ GitHub source inspection only. This session did not execute Go commands. No pass
 - [ ] Verify the reported implicit Customer SEM015 on exact current HEAD. The visible fixture's declaration is `customerValue As Customer`; the resolver's project-class fallback is present, but local test execution is unavailable here.
 - [ ] Need complete truncated compiler output and panic/timeout stack.
 - No Go tests/cross-builds were executed. No pass is claimed. CI was ignored.
+
+
+## 2026-12-22 — Follow-up: repeated 26-failure report reconciliation
+
+- Starting HEAD: `6f405375d41702d87e201ac25c6db790f5614cf6`.
+- [x] Fixed missing-module Get target classification: allow a visible `ProjectReferenceSymbol` alias through to the explicit project-reference resolver, but preserve real local/value shadowing. Commit: `d6ffe0141aba7a813e3c1bfeabf567fdbb03164c`.
+- [x] Fixed missed inline SAFEARRAY uint64 pointer check in the Windows VARIANT test. Commit: `bd41277e27b674cfcff2d2c866a16bd8ff2db092`.
+- [x] Confirmed current checked-in source already fixes reported TypeLib overflow/dimension comparisons and Interpreter array-index, fixed-string encoder, Long conversion, and UDT duplicate declaration errors.
+- [ ] Reproduce SEM015 for `Record` and `Customer` on exact current HEAD; the current fixtures use `recordValue`/`customerValue`, and the project class-type fallback exists. Repeated output has not been verified against the latest source.
+- [ ] Need complete remaining compiler diagnostics and panic/timeout stack.
+- No Go tests or cross-builds executed. No pass claimed. CI ignored.
