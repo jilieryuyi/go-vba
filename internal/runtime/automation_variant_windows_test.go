@@ -445,7 +445,7 @@ func TestBuildNativeAutomationVariantArgClosedScopeRetriesLateBSTRCleanupOnce(t 
 	calls := 0
 	variantClearCall = func(pointer unsafe.Pointer) uintptr {
 		calls++
-		if pointer == 0 {
+		if pointer == nil {
 			t.Fatal("VariantClear received a nil VARIANT pointer")
 		}
 		if calls == 1 {
