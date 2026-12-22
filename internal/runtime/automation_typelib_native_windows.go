@@ -775,7 +775,7 @@ type nativeAutomationFuncDescLayout struct {
 	_2 [6]byte
 }
 
-// nativeAutomationValidateFunctionFlags rejects reserved FUNCFLAGS bits at the native boundary.
+// nativeAutomationValidateFunctionFlags accepts and preserves the complete raw FUNCFLAGS bitset.
 func nativeAutomationValidateImplTypeFlags(flags int32) error {
 	const knownMask uint32 = 0x000f // FDEFAULT, FSOURCE, FRESTRICTED, FDEFAULTVTABLE
 	if unknown := uint32(flags) &^ knownMask; unknown != 0 {
@@ -784,31 +784,16 @@ func nativeAutomationValidateImplTypeFlags(flags int32) error {
 	return nil
 }
 
-func nativeAutomationValidateFunctionFlags(flags uint16) error {
-	if unknown := flags &^ typelib.FuncFlagKnownMask; unknown != 0 {
-		return fmt.Errorf("FUNCDESC contains unknown FUNCFLAGS bits 0x%04X", unknown)
-	}
-	return nil
-}
+func nativeAutomationValidateFunctionFlags(uint16) error { return nil }
 
-// nativeAutomationValidateParameterFlags rejects reserved PARAMFLAGS bits before
-// interpreting direction, optionality, or a borrowed PARAMDESCEX pointer.
-func nativeAutomationValidateParameterFlags(flags uint16) error {
-	if unknown := flags &^ typelib.ParamFlagKnownMask; unknown != 0 {
-		return fmt.Errorf("PARAMDESC contains unknown PARAMFLAGS bits 0x%04X", unknown)
-	}
-	return nil
-}
+// nativeAutomationValidateParameterFlags preserves unknown raw PARAMFLAGS bits.
+// Only documented bits influence normalized semantics; unknown bits are metadata.
+func nativeAutomationValidateParameterFlags(uint16) error { return nil }
 
 // nativeAutomationValidateFunctionDescriptorCodes rejects unknown FUNCKIND and INVOKEKIND values.
-// nativeAutomationValidateVariableFlags rejects reserved VARFLAGS bits while
-// preserving every flag defined by Automation, including FIMMEDIATEBIND.
-func nativeAutomationValidateVariableFlags(flags uint16) error {
-	if unknown := flags &^ typelib.VarFlagKnownMask; unknown != 0 {
-		return fmt.Errorf("VARDESC contains unknown VARFLAGS bits 0x%04X", unknown)
-	}
-	return nil
-}
+// nativeAutomationValidateVariableFlags preserves the complete raw VARFLAGS bitset.
+// Unknown bits remain available to callers without changing known semantic flags.
+func nativeAutomationValidateVariableFlags(uint16) error { return nil }
 
 func nativeAutomationValidateVariableValue(kind int32, hasValue bool) error {
 	if kind == 2 && !hasValue {
