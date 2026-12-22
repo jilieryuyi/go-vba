@@ -181,3 +181,12 @@ GitHub source inspection only. This session did not execute Go commands. No pass
 - Confirmed integer pointer representations (`uintptr` and `uint64`) retain zero comparisons.
 - Commits: `51f2b503e92e293e4c5bc9548c547a48f5e8ff02`, `21d27ff415c0f8b52b50883e686d5d962b40f996`.
 - Latest reported UDT compile failures are already corrected in current main source; likely report/checkout mismatch. Reference SEM030 still needs a focused run on exact current HEAD. No Go tests/cross-builds executed; CI ignored.
+
+
+## Nested / qualified Get-target follow-up
+
+- Qualified module lookup now ignores non-value symbols when deciding whether a local declaration shadows `Module.Member`; value declarations still shadow. Commit: `f01b379cef18a50b1841ac0f4bb97265dcccf1f8`.
+- Nested UDT forbidden-type traversal now recurses with the UDT-owning scope and reference resolver rather than the consumer's root context. This retains the imported project's type namespace while inspecting nested UDT fields. Commit: `d39c8c1b28b454baab5c92824be59dbd8d043086`.
+- Updated With-relative UDT array test fixtures to supply valid upper bounds; prior empty bounds caused SEM018 and invalidated the intended nested-member test. Commit: `085ef539527b6fa1cb42398ae0e01d24c180c837`.
+- Current main already contains the Windows unsafe.Pointer nil comparisons and UDT int32/MinInt32 conversions. The corresponding reported compiler errors therefore appear to come from a checkout older than the current main.
+- No Go tests or cross-compiles executed; no pass claimed. CI ignored. Full panic/timeout stack still needed.
