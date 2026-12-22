@@ -8256,3 +8256,12 @@ Date: 2026-12-11
 - Test commit `c41ad26e66e89d4a8968acdd84caa46b1e1baf96` triggered run #28731 (ID `50932672809`).
 - Linux Go 1.23, Windows native Automation, and macOS Unix validation remain queued with no steps/logs. The workflow does not provide native FreeBSD execution.
 - Do not claim these FreeBSD build-tagged tests passed; continue source audit while waiting for actual runner allocation.
+
+
+## Continuation — 2026-12-22 owned-reference Commit timeout re-audit
+
+- Current remote `main` HEAD inspected: `7cac37adc8e1750307ce2107df01b867e0e76fd8`.
+- Re-read the synchronous Commit transfer test and current implementation. Commit releases `tx.mu`, global commit mutex, and all cell mutexes before external Release callbacks run through `closeOwners`; cleanup retry is non-blocking via `TryLock`.
+- No deterministic deadlock is established by source inspection. Do not alter lock ordering speculatively.
+- Next required evidence: exact failing checkout SHA plus the complete goroutine dump including the blocked test goroutine. Then reproduce the focused test and Runtime package locally; keep any regression in the existing `internal/runtime/automation_owned_reference_test.go`.
+- No Go commands were run and CI was not inspected (ignored by user request). No test pass is claimed.
