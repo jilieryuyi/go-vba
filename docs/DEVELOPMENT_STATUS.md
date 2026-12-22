@@ -25717,3 +25717,12 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Tests: FIFO replacement and oversized-marker regressions are grouped in host_argument_platform_unix_test.go and host_argument_platform_linux_test.go; no new test files.
 - Commits: 10bc8969 (native portable reader), d90ab667 (target build-tag scoping), 54460922 (FIFO regression), 13e6b841 (js/wasip1 reader), 43506b04 (Linux bound), dae2b81c (portable size regression), e0f778f9 (Linux size regression).
 - CI: issue #10 remains open; inspect each push run for runner assignment. No tests or target builds are claimed passed until actual logs exist.
+
+
+## 2026-12-22 — FreeBSD WAL quarantine primitive unavailable
+
+- Added `TestFreeBSDWALSnapshotTempCleanupFailsClosedWhenRenamePrimitiveUnavailable` to the existing `host_argument_transaction_registry_wal_freebsd_test.go`.
+- Subtests cover a nil exclusive-rename callback, `EOPNOTSUPP`, and `EIO`. They assert that no fallback occurs, unexpected errors are preserved, and the original temp inode and payload remain unchanged.
+- No production code or new test file was added. The prior 8-collision, unsupported-filesystem, and restore-collision regressions remain grouped in the same file.
+- Validation: no native FreeBSD execution is available through the repository workflow at this checkpoint. Do not claim the FreeBSD-only test has run.
+- Next: inspect actual Actions runner allocation for the new test commit; continue auditing directory-sync failure and multi-entry cleanup error aggregation without broadening platform claims.
