@@ -181,3 +181,27 @@ The latest diagnostics exposed additional real compile-time issues in the interp
 - [ ] Review the complete, untruncated compiler output for any further errors.
 
 **Verification limitation:** GitHub source inspection only. This environment cannot clone the repository or execute the full Go test suite; no CI run was used as a development gate.
+
+
+## Eighth pass — preserve unknown raw Automation descriptor flag bits
+
+The new importer failures exposed a policy contradiction: descriptor fields explicitly retain complete raw bitsets, but `Library.Validate` rejected bits outside the currently documented semantic masks. This prevented import and snapshot round-trips from preserving forward-compatible/reserved descriptor data.
+
+Changes on `main`:
+- Removed rejection of unknown raw bits from `FUNCFLAGS`, `PARAMFLAGS`, and `VARFLAGS` validation. The raw `uint16` values remain untouched; semantic helpers continue to interpret only their documented bits.
+- Kept `FuncFlagKnownMask`, `ParamFlagKnownMask`, and `VarFlagKnownMask` as semantic/documented-bit masks rather than treating them as a data-loss gate.
+- Updated validation tests so unknown bits such as `0x0080`, `0x2000`, and `0x8000` are accepted and retained.
+- Added explicit validation coverage for unknown raw FUNCFLAGS.
+- Existing importer/snapshot tests continue to cover raw high-bit preservation through ImportLibrary, MarshalLibrary, UnmarshalLibrary, and Clone.
+
+## Eighth-pass plan status
+
+- [x] Remove the contradictory unknown-bit rejection for FUNCFLAGS.
+- [x] Remove the contradictory unknown-bit rejection for PARAMFLAGS.
+- [x] Remove the contradictory unknown-bit rejection for VARFLAGS.
+- [x] Update and extend validation tests for unknown raw-bit retention.
+- [x] Re-fetch current main and verify no remaining unsupported-flag rejection checks.
+- [ ] Run `gofmt` and the full Go test command in a complete checkout.
+- [ ] Obtain fresh, untruncated compiler/test output after syncing the latest main commit.
+
+**Verification limitation:** source-level inspection only; no Go test suite or CI was run in this session.
