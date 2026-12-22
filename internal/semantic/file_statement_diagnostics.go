@@ -415,7 +415,10 @@ func resolveGetTargetExpression(expression ast.Expression, moduleName string, sc
 						}
 						resolved, ok := resolveGetTargetSymbolType(member, member.ModuleName, scopes, references)
 						if !ok {
-							return ResolvedType{}, false, false
+							// The module and variable declaration are already known.
+							// A type-resolution failure must not turn a variable into
+							// SEM030; leave only the type-specific restriction unknown.
+							return ResolvedType{}, true, true
 						}
 						return resolved, true, true
 					}
