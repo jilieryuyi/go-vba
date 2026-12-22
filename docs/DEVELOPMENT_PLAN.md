@@ -19310,3 +19310,6 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused Semantic tests and the complete Go test suite against the updated main checkout. No local Go execution is available in this session; CI remains intentionally ignored.
 - [ ] Triage the remaining 38 reported failures and panic/timeout stacks only from a fresh test run on the current main HEAD, since the supplied Windows/Interpreter compile diagnostics are already fixed in current source.
 - Commits: `cb9d239e57460e674d3f4cd1456b38d9f7ade23d` (Optional/ParamArray fixture corrections), `15a7bf3470909f82894a5460b0c3bbaaef19517c` (remaining argument-count ParamArray fixtures).
+
+- [x] Follow-up review corrected the remaining negative-case Optional fixtures in the same two test functions to Variant as well. This ensures duplicate-name, positional-after-named, invalid-argument, and Optional-before-ParamArray cases reach the behavior they intend to test instead of being rejected first for an invalid `Optional Long` signature.
+- Additional fixture cleanup commit: `37c097118bb81975f0bab5e1f17d6c1938460193`.
