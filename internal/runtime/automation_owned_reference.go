@@ -1479,6 +1479,14 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanupStatus() (complete bo
 			}
 			continue
 		}
+		if item.clone.deferFirstRetry {
+			// CloneOwnedAutomationValue already attempted this rollback. A
+			// nested rollback callback or a panicking Release must not be
+			// invoked a second time by the same StageBatch admission pass.
+			item.clone.deferFirstRetry = false
+			failedCloneCleanup = append(failedCloneCleanup, item.clone)
+			continue
+		}
 		if cleanupErr := item.clone.RetryCleanup(); cleanupErr != nil {
 			result = errors.Join(result, cleanupErr)
 			failedCloneCleanup = append(failedCloneCleanup, item.clone)
@@ -1552,6 +1560,11 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanupStatus() (complete bo
 					delete(tx.pendingOrder, item.owner)
 					tx.mu.Unlock()
 				}
+				continue
+			}
+			if item.clone.deferFirstRetry {
+				item.clone.deferFirstRetry = false
+				failedCloneCleanup = append(failedCloneCleanup, item.clone)
 				continue
 			}
 			if cleanupErr := item.clone.RetryCleanup(); cleanupErr != nil {
