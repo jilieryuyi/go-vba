@@ -19170,3 +19170,17 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run the focused semantic test, TypeLib package, Windows amd64 test compilation, interpreter package, and full suite on the exact checkout. No local Go execution is available through repository source editing; no passing result is claimed. Ignore CI.
 - Progress: one concrete semantic panic source removed; remaining runtime panic/timeout evidence must be captured against the exact main SHA.
 - [x] Correct the remaining out-of-range `runtime.Long(vbObjectError + 513)` test literal to `runtime.LongLong`; the previous source check had identified other LongLong coverage but missed this separate stale call.
+
+
+## 2026-12-22 — Reconcile latest 52-failure report against current main
+
+- [x] Pin the inspected branch head from the latest main commit listing: `508320b3bafa4344dc3e2b70fc0ab95e3c0530bf`.
+- [x] Reconcile `TestDiagnoseImplementsDirectiveResolvesQualifiedReferencedClass`: current `internal/semantic/project_test.go` no longer indexes empty parameter slices; the separate same-name/different-project parameter identity regression remains in its dedicated test.
+- [x] Reconcile `TestResolveCoClassInterfacesWithProviderRejectsDefaultIdentityConflict`: current `internal/typelib/coclass_resolution_test.go` explicitly expects structural validation to reject the local-vs-qualified default identity conflict, then independently tests resolver rejection with an unregistered invalid root. The supplied “fixture must be structurally valid” assertion is from a different/older test revision.
+- [x] Reconcile Windows Event Sink test ABI: current `internal/runtime/automation_event_sink_windows_test.go` uses `nil` for the nullable ByRef pointer and `unsafe.Pointer` outputs for SAFEARRAY bounds callbacks.
+- [x] Reconcile interpreter compiler examples: current `context_test.go` uses `releaseRetryRecoveryReference`; `err_object_test.go` uses `runtime.LongLong`; `execution_frame_test.go` imports `strings`; and `get_put_file_test.go` uses the current `Loc` API.
+- [x] Reconcile the Implements project identity regression: the prior main-branch scope-precedence correction is present in the documented implementation history; the panic-producing empty-parameter assertion was removed.
+- [ ] Resolve the remaining reported multi-level Property Get default-member failure only after reproducing it against this exact head. Current `project_analysis.go` resolves each public parameterless Property Get hop from its owning class module, falls back to project class declarations for same-spelled member/type names, and the existing grouped test separately asserts both intermediate receiver identities and the default member's argument acceptance. Do not add a speculative production change without a reproducible failing stage.
+- [ ] Run focused semantic, typelib, interpreter, and Windows amd64 tests plus `go test ./... -count=1 -v -timeout 10s` against this exact head in a Go-capable checkout. No execution result is available from GitHub source-edit operations; no test pass is claimed.
+- [x] Ignore CI results completely; no CI data was queried or used.
+- Progress: the reported panic, CoClass fixture assertion, Windows pointer callback mismatches, and named interpreter compile errors are reconciled as stale relative to inspected main. One semantic runtime assertion remains unverified; overall suite completion remains blocked on exact-head local execution.
