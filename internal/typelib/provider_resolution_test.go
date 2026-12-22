@@ -2,6 +2,7 @@ package typelib
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -562,7 +563,7 @@ func TestResolveInterfaceInheritanceWithProviderHonorsCanceledContextBeforeExter
 	_, err := root.ResolveInterfaceInheritanceWithProvider(ctx, NewRegistry(), TypeReference{
 		Name: "IExternal", Library: &externalIdentity,
 	})
-	if err != context.Canceled {
+	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("resolution error = %v, want context.Canceled", err)
 	}
 }
