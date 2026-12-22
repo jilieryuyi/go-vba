@@ -326,6 +326,10 @@ func resolveGetTargetExpression(expression ast.Expression, moduleName string, sc
 						}
 						return resolved, true, true
 					}
+					// The alias-qualified form is unambiguously a project-reference
+					// lookup. A missing module/member is unresolved, not a late-bound
+					// instance property and must not produce SEM030.
+					return ResolvedType{}, false, false
 				}
 			}
 		}
