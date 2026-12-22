@@ -147,7 +147,7 @@ func TestNativeAutomationBSTRByRefReplacesPointerAndWritesBack(t *testing.T) {
 	if argument.VARTYPE() != AutomationVTBSTR|AutomationVTByRef {
 		t.Fatalf("VARTYPE = %#x, want VT_BSTR|VT_BYREF", argument.VARTYPE())
 	}
-	if cellPointer == 0 { t.Fatal("BSTR* cell pointer is NULL") }
+	if argument.Pointer() == 0 { t.Fatal("BSTR* cell pointer is NULL") }
 	storage := unsafe.Slice((*byte)(argument.storage), 8)
 	oldPointer := uintptr(binary.LittleEndian.Uint64(storage))
 	if oldPointer == 0 { t.Fatal("initial BSTR pointer is NULL") }
@@ -770,13 +770,13 @@ func TestNativeAutomationSafeArrayByRefSyncRetainsNestedDispatchAcrossWritebackR
 	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
 	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, out unsafe.Pointer) uintptr { *(*int32)(out) = 4; return 0 }
 	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, out unsafe.Pointer) uintptr { *(*int32)(out) = 4; return 0 }
-	safeArrayGetElementCall = func(_ uintptr, _ uintptr, out uintptr) uintptr {
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(out))
+	safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, out unsafe.Pointer) uintptr {
+		layout := (*nativeVARIANTARGLayout)(out)
 		layout.vt = uint16(AutomationVTDispatch)
 		binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(objectPointer))
 		return 0
 	}
-	variantClearCall = func(pointer uintptr) uintptr { clear((*nativeVARIANTARGLayout)(unsafe.Pointer(pointer)).unionBytes()); (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer)).vt = uint16(AutomationVTEmpty); return 0 }
+	variantClearCall = func(pointer unsafe.Pointer) uintptr { clear((*nativeVARIANTARGLayout)(pointer).unionBytes()); (*nativeVARIANTARGLayout)(pointer).vt = uint16(AutomationVTEmpty); return 0 }
 	safeArrayDestroyCall = func(got uintptr) uintptr { if got != arrayPointer { t.Fatalf("SafeArrayDestroy pointer = %#x, want %#x", got, arrayPointer) }; return 0 }
 	addRefs, releases := 0, 0
 	nativeCOMAddRefCall = func(uintptr, uintptr) uintptr { addRefs++; return 2 }
@@ -924,16 +924,16 @@ func TestNativeAutomationByRefVariantMarshalsMixedCOMArray(t *testing.T) {
 	nativeCOMReleaseCall = func(_ uintptr, pointer uintptr) { releases[pointer]++ }
 
 	const arrayPointer = uintptr(0x779900)
-	safeArrayCreateCall = func(vartype, dimensions, bounds uintptr) (uintptr, error) {
-		if vartype != uintptr(AutomationVTVariant) || dimensions != 1 || bounds == 0 {
-			t.Fatalf("SafeArrayCreate arguments: vartype=%#x dimensions=%d bounds=%#x", vartype, dimensions, bounds)
+	safeArrayCreateCall = func(vartype, dimensions uintptr, bounds unsafe.Pointer) (uintptr, error) {
+		if vartype != uintptr(AutomationVTVariant) || dimensions != 1 || bounds == nil {
+			t.Fatalf("SafeArrayCreate arguments: vartype=%#x dimensions=%d bounds=%p", vartype, dimensions, bounds)
 		}
 		return arrayPointer, nil
 	}
 	var copied []uintptr
-	safeArrayPutElementCall = func(gotArray, _ uintptr, value uintptr) uintptr {
+	safeArrayPutElementCall = func(gotArray uintptr, _ unsafe.Pointer, value unsafe.Pointer) uintptr {
 		if gotArray != arrayPointer { t.Fatalf("SafeArrayPutElement array=%#x", gotArray) }
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(value))
+		layout := (*nativeVARIANTARGLayout)(value)
 		pointer := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
 		if layout.vt != uint16(AutomationVTDispatch) && layout.vt != uint16(AutomationVTUnknown) {
 			t.Fatalf("unexpected element VARTYPE %#x", layout.vt)
@@ -947,8 +947,8 @@ func TestNativeAutomationByRefVariantMarshalsMixedCOMArray(t *testing.T) {
 		for _, pointer := range copied { nativeCOMReleaseCall(3, pointer) }
 		return 0
 	}
-	variantClearCall = func(pointer uintptr) uintptr {
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
+		layout := (*nativeVARIANTARGLayout)(pointer)
 		if layout.vt == uint16(AutomationVTArray|AutomationVTVariant) {
 			array := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
 			if array != arrayPointer { t.Fatalf("VariantClear array pointer=%#x", array) }
@@ -1014,21 +1014,21 @@ func TestNativeAutomationByRefVariantArrayReplacementIsTransactional(t *testing.
 	const replacementArray = uintptr(0x782000)
 	createCalls := 0
 	failCreate := false
-	safeArrayCreateCall = func(_, _, _ uintptr) (uintptr, error) {
+	safeArrayCreateCall = func(_, _ uintptr, _ unsafe.Pointer) (uintptr, error) {
 		createCalls++
 		if failCreate { return 0, fmt.Errorf("injected SafeArrayCreate failure") }
 		if createCalls == 1 { return oldArray, nil }
 		return replacementArray, nil
 	}
-	safeArrayPutElementCall = func(_, _, _ uintptr) uintptr { return 0 }
+	safeArrayPutElementCall = func(_ uintptr, _ unsafe.Pointer, _ unsafe.Pointer) uintptr { return 0 }
 	destroyed := map[uintptr]int{}
 	safeArrayDestroyCall = func(pointer uintptr) uintptr {
 		destroyed[pointer]++
 		return 0
 	}
 	clearCalls := 0
-	variantClearCall = func(pointer uintptr) uintptr {
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
+		layout := (*nativeVARIANTARGLayout)(pointer)
 		if layout.vt == uint16(AutomationVTEmpty) { return 0 }
 		if layout.vt != uint16(AutomationVTArray|AutomationVTVariant) {
 			t.Fatalf("VariantClear VARTYPE=%#x", layout.vt)
