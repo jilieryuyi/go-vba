@@ -4985,6 +4985,9 @@ func TestAutomationOwnedReferenceRetryCleanupContinuesAndPreservesFailureOrder(t
 func TestAutomationOwnedReferenceRetryCleanupPreservesReentrantPendingOwner(t *testing.T) {
 	cell, err := NewAutomationOwnedReferenceCell("com/transaction/retry-reentrant-pending", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)})
 	if err != nil { t.Fatal(err) }
+	// The reentrant candidate below must be rejected by the ByRef contract,
+	// not merely accepted as an unconstrained owned cell value.
+	if _, err := AutomationOwnedByRefValue(cell, AutomationVTI4); err != nil { t.Fatal(err) }
 	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
 	if err != nil { t.Fatal(err) }
 
