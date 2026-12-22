@@ -18847,3 +18847,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Preserve fail-closed handling for symlinks, non-regular files, missing entries, FIFO races, and close/stat errors; keep existing grouped orphan-removal, replacement-after-enumeration, and repeated-pass regressions.
 - [ ] Execute fallback tests on native OpenBSD/NetBSD/DragonFly/AIX/Solaris runners; execute the full Linux/Windows/macOS workflow and inspect concrete logs. The current workflow cross-compiles AIX/Solaris only.
 - Progress: production source fix committed; existing grouped tests directly exercise the previously broken successful orphan-removal path. Native runtime validation remains pending.
+
+
+## 2026-12-22 — Unix fallback WAL cleanup FIFO replacement regression
+
+- [x] Extend the existing grouped Unix fallback WAL cleanup tests with a deterministic post-enumeration replacement of a regular stale temp by a FIFO.
+- [x] Assert cleanup fails closed, preserves the FIFO replacement and displaced original payload, and relies on descriptor-relative `O_NONBLOCK` open so the race cannot hang cleanup.
+- [x] Keep the regression in `host_argument_transaction_registry_wal_unix_fallback_test.go`; do not add a per-case test file.
+- [ ] Run focused fallback tests and native OpenBSD/NetBSD/DragonFly/AIX/Solaris suites when runners are available; inspect actual CI step logs before claiming execution.
+- Progress: deterministic source-level regression committed; runtime validation remains blocked by Actions runner allocation (Issue #10).
