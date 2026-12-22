@@ -612,3 +612,24 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Basic Commit transfer/release timeout | Requires complete blocked-goroutine stack | 20% |
 | Focused diagnostic runner | Present on main; awaiting Windows execution | 100% |
 | Full Go suite | Not run; blocked on focused diagnosis | 0% |
+
+
+## 2026-12-22 — Same three failures reported again; verification evidence still missing
+
+- [x] Rechecked remote `main`: current HEAD remains the plan/diagnostic commit `3f1260edd34b9c2cb3d0c64ace5f055d564079e6`; no intervening source commit is present.
+- [x] Confirmed the two StageBatch tests and the basic Commit test remain in the consolidated `internal/runtime/automation_owned_reference_test.go`. The new report repeats the same cleanup counts and timeout, but again truncates the Commit stack before any application goroutine frames.
+- [x] Re-inspected `closeOwners` and `retryCleanupStatus(false)`. The terminal drain deliberately avoids retrying pre-existing owner obligations while selectively admitting eligible clone cleanup. The observed result alone does not show whether the test ran this HEAD, whether a pending owner caused the drain to be skipped, or whether the cleanup lock was still held.
+- [x] Verified that `diagnose-owned-reference.ps1` already checks clean `main` against `origin/main`, runs only these three tests serially with `-timeout 60s`, enables `GOTRACEBACK=all`, and writes the full output to `go-vba-build\\owned-reference-diagnostic.log`. Repeating the same truncated 10-second package summary does not substitute for this focused run.
+- [ ] Obtain the diagnostic script output including local HEAD and the complete log. If its HEAD is not `3f1260edd34b9c2cb3d0c64ace5f055d564079e6`, synchronize `main` before drawing conclusions.
+- [ ] If focused StageBatch tests reproduce, capture `pending`, `pendingImmediate`, `pendingCloneCleanup`, `inFlightOwners`, `inFlightCloneCleanup`, `cleanupGeneration`, and each clone scope's `deferFirstRetry` immediately before/after terminal drain. Add narrowly scoped test instrumentation in the existing test file; do not introduce another test file or broaden retry semantics without evidence.
+- [ ] For Commit timeout, obtain the complete blocked goroutine stack from the focused log before changing lock ordering. The ordinary Commit test has no intentional blocking callback, so its stack is essential to distinguish a mutex deadlock from a stuck cleanup callback or unrelated test harness issue.
+- [ ] After all three focused tests pass, run the full local Go suite with the repository's temp/cache redirection script. CI remains intentionally ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| StageBatch panic cleanup retry | Repeated failure reported; actual tested HEAD and queue state unknown | 90% |
+| Clone cleanup queued during peer pass | Repeated failure reported; actual tested HEAD and queue state unknown | 90% |
+| Commit transfer/release timeout | Repeated timeout; application stack still truncated | 20% |
+| Focused diagnostic runner | Present and reviewed on main | 100% |
+| Focused tests | Awaiting diagnostic execution and complete log | 0% |
+| Full Go suite | Not run; blocked on focused diagnosis | 0% |
