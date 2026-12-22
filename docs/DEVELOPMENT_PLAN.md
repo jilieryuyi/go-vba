@@ -18952,3 +18952,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Reconcile any further Windows compile diagnostics from the complete, untruncated compiler output. This report was truncated, so no claim is made that every Windows test error is covered.
 - [ ] Obtain a complete local compile/test run if available; do not use CI results as requested.
 - Progress: the concrete callback type mismatches reproduced by source inspection are corrected on main. Typelib unknown raw flag rejection, the WAL test syntax issue, and the listed interpreter fixture/type/duplicate declarations were not present in the current fetched main files; those excerpts appear stale relative to current main and were not changed again.
+
+
+## 2026-12-22 — AIX/Solaris ACL binding strategy evidence pass
+
+- [x] Inspect the exact pinned `golang.org/x/sys v0.28.0` AIX/Solaris Unix wrapper sources (`syscall_aix.go`, `syscall_solaris.go`, and the generated AIX/ppc64 and Solaris/amd64 syscall files); no `aclx_fget`, `facl_get`, or ACL-library wrapper is exposed by this dependency version.
+- [x] Evaluate the identified `github.com/joshlf/go-acl` pure-Go-facing package as a candidate; its documented supported platform is Linux only, so it cannot satisfy AIX/Solaris ACL inspection.
+- [x] Preserve the platform API distinction: AIX `aclx_fget` and Solaris `facl_get` are library interfaces operating on an open descriptor, not ordinary portable POSIX ACL syscalls that can be safely guessed from generic `unix.Syscall` wrappers.
+- [ ] Establish and document whether this repository supports cgo on AIX and Solaris, including native toolchain/header availability and CGO-disabled build expectations; do not introduce C bindings before this policy is explicit.
+- [ ] If cgo is disallowed, continue searching for a maintained AIX/Solaris-capable pure-Go implementation or retain the explicitly partial owner/mode gate. Any fallback must not claim extended-ACL verification.
+- [ ] Only after the binding decision, define fail-closed parsing for AIX ACL type/buffer-size variants and Solaris POSIX/NFSv4 ACLs, including incomplete/privilege-limited views; add regressions to the existing grouped Unix WAL test file.
+- Progress: the pinned dependency and one commonly surfaced Go ACL package are ruled out as drop-in AIX/Solaris bindings. No production code change is justified yet; the repository cgo policy and native ABI verification remain the blocking decisions.
+
