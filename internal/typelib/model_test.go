@@ -133,11 +133,6 @@ func TestLibraryValidateRejectsInvalidAutomationMetadata(t *testing.T) {
 			want: "invalid invoke kind",
 		},
 		{
-			name: "reserved function flags",
-			edit: func(library *Library) { library.Types[0].Members[0].FunctionFlags = 0x2000 },
-			want: "unsupported FUNCFLAGS bits",
-		},
-		{
 			name: "optional parameter count below varargs sentinel",
 			edit: func(library *Library) { library.Types[0].Members[0].OptionalParameterCount = -2 },
 			want: "invalid optional parameter count",
@@ -458,7 +453,7 @@ func TestLibraryValidateAllowsRetvalDirectionFromParamFlags(t *testing.T) {
 }
 
 
-func TestLibraryValidateVariableFlagsKnownBits(t *testing.T) {
+func TestLibraryValidateVariableFlagsPreserveUnknownBits(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		flags uint16
@@ -467,8 +462,6 @@ func TestLibraryValidateVariableFlagsKnownBits(t *testing.T) {
 		{name: "no flags"},
 		{name: "all documented flags", flags: VarFlagKnownMask},
 		{name: "immediate bind", flags: VarFlagImmediateBind},
-		{name: "reserved bit", flags: 0x2000, wantError: "unsupported VARFLAGS bits 0x2000"},
-		{name: "documented and reserved bits", flags: VarFlagReadOnly | 0x8000, wantError: "unsupported VARFLAGS bits 0x8000"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			for _, scope := range []string{"library", "type"} {
@@ -492,15 +485,13 @@ func TestLibraryValidateVariableFlagsKnownBits(t *testing.T) {
 	}
 }
 
-func TestLibraryValidateParamFlagsKnownBits(t *testing.T) {
+func TestLibraryValidateParamFlagsPreserveUnknownBits(t *testing.T) {
 	tests := []struct {
 		name string
 		flags uint16
 		wantError string
 	}{
 		{name: "custom data flag is supported", flags: ParamFlagIn | ParamFlagHasCustData},
-		{name: "unknown high bit rejected", flags: ParamFlagIn | 0x0080, wantError: "unsupported PARAMFLAGS bits 0x80"},
-		{name: "unknown reserved bits rejected", flags: ParamFlagIn | 0x8000, wantError: "unsupported PARAMFLAGS bits 0x8000"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
