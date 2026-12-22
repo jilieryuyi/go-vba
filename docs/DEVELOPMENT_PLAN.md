@@ -18941,3 +18941,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] If cgo is not supported, identify a maintained pure-Go binding or explicitly retain the documented partial owner/mode gate and its ACL limitation. Any chosen path must fail closed for unsupported ACL models and retrieval errors.
 - [ ] Add ACL fixtures and grouped tests to the existing Unix WAL platform test file only after the binding and semantics can be verified on native AIX and Solaris.
 - Progress: dependency/build-policy reconnaissance recorded; no unsafe or unverified ACL code added. ACL enforcement remains **not implemented**; traditional UID/mode checks must not be described as extended-ACL validation.
+
+
+## 2026-12-22 — Windows Automation test callback signature reconciliation
+
+- [x] Compare the reported Windows test compile errors with the current `main` declarations: `nativeCOMReleaseCall` is a no-result callback, while `variantClearCall` accepts `unsafe.Pointer` and returns an HRESULT-sized `uintptr`.
+- [x] Update the stale connection-point test callback to the no-result release signature and remove its obsolete return value.
+- [x] Update VariantClear fixture callbacks to accept `unsafe.Pointer`; change the tracked pointer collection and failed-slot sentinel to the same pointer type.
+- [x] Keep fixes in the two existing Windows Automation test files; no new test files.
+- [ ] Reconcile any further Windows compile diagnostics from the complete, untruncated compiler output. This report was truncated, so no claim is made that every Windows test error is covered.
+- [ ] Obtain a complete local compile/test run if available; do not use CI results as requested.
+- Progress: the concrete callback type mismatches reproduced by source inspection are corrected on main. Typelib unknown raw flag rejection, the WAL test syntax issue, and the listed interpreter fixture/type/duplicate declarations were not present in the current fetched main files; those excerpts appear stale relative to current main and were not changed again.
