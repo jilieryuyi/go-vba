@@ -323,6 +323,13 @@ func (p *Project) AddReference(reference Reference) error {
 		if strings.EqualFold(existing.Name, reference.Name) {
 			return ErrDuplicateReference
 		}
+		// A loaded project is a single reference target within an importing
+		// project. Allowing multiple aliases for the same target makes name
+		// resolution ambiguous even when the aliases themselves are unique.
+		if existing.Target != nil && reference.Target != nil &&
+			(existing.Target == reference.Target || existing.Target.Identity() == reference.Target.Identity()) {
+			return ErrDuplicateReference
+		}
 	}
 	p.References = append(p.References, reference)
 	return nil
