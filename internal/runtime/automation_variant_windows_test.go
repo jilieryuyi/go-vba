@@ -656,7 +656,7 @@ func TestNativeAutomationVariantArgBufferDecimalSafeArrayRoundTrip(t *testing.T)
 	if layout.vt != uint16(AutomationVTArray|AutomationVTVariant) {
 		t.Fatalf("argument VARTYPE=%#x, want VT_ARRAY|VT_VARIANT", layout.vt)
 	}
-	if pointer := binary.LittleEndian.Uint64(layout.unionBytes()); pointer == nil {
+	if pointer := binary.LittleEndian.Uint64(layout.unionBytes()); pointer == 0 {
 		t.Fatal("SAFEARRAY pointer is NULL")
 	}
 
