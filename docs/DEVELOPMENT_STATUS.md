@@ -25947,3 +25947,16 @@ Rechecked the repeated interpreter/CoClass compiler diagnostics: current `main` 
 The semantic test source and current `ResolveStatements` implementation both include AST-node deduplication. The supplied duplicate binding output cannot be reconciled to this exact source snapshot without a fresh test run and matching commit SHA. The Implements test currently expects SEM048 and current scope order places the consumer project class declarations ahead of referenced-project exports; runtime confirmation is still needed.
 
 No local Go test execution was available through the repository connector. No CI result was inspected or used. Panic/timeout stacks remain unclassified because their complete stack traces were not supplied.
+
+
+## 2026-12-22 — Current-main semantic/TypeLib regression reconciliation
+
+Current baseline: `main` at `bec23129bcf207bc69135ab3885a7ba0f002c31d`.
+
+Source-level changes confirmed in the current tree:
+- Implements project type shadowing: local project declarations precede referenced-project exports (`3bf4d72a`).
+- Implicit `With` receiver binding: duplicate bindings for the same AST node are suppressed (`6e0401b9`).
+- CoClass default interface identity: structural name validation is separated from provider-based identity resolution; the regression fixture uses local `ILocalSecond` and external `ISecond` (`1b0ae9ca`, `9fbc6f7d`).
+- Windows event sink compile repairs: declare `SysFreeString` and assert the existing fixture `closed` counter (`c57c8be1`, `86747462`).
+
+No new test files were added; existing semantic and TypeLib module test files remain the regression locations. These changes are confirmed by source/commit inspection only. The complete 50-failure diagnostic set is still unavailable in the supplied excerpt, and no focused or full Go test pass is claimed. CI is intentionally ignored and was not consulted.
