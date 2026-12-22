@@ -703,7 +703,15 @@ func (tx *AutomationOwnedReferenceTransaction) Stage(cell *AutomationOwnedRefere
 	tx.mu.Lock()
 	if tx.closed {
 		tx.mu.Unlock()
-		return fmt.Errorf("owned Automation transaction is closed")
+		// A rejected Stage still takes ownership of the supplied candidate
+		// long enough to clone and discharge its independent references. This
+		// matters for Release callbacks that re-enter Stage during Rollback or
+		// Commit: returning here would silently abandon the callback's value.
+		next, cloneErr := NewAutomationOwnedValue(value)
+		if cloneErr != nil {
+			return cloneErr
+		}
+		return tx.closeRejectedStage(next, fmt.Errorf("owned Automation transaction is closed"))
 	}
 	tx.activeOperations++
 	tx.activeStages++
