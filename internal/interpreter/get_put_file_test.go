@@ -7288,7 +7288,6 @@ func TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPrese
 		{name: "truncated Long payload", data: []byte{0x03, 0x00, 0xd2, 0x04}},
 	}
 	for _, malformed := range malformedElements {
-		t.Run(malformed.name, func(t *testing.T) {
 			record := make([]byte, recordLength)
 			binary.LittleEndian.PutUint16(record[:2], 0x1234) // Prefix
 			copy(record[2:12], []byte{
@@ -7308,7 +7307,7 @@ func TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPrese
 		{name: "Binary", open: "For Binary Access Read", wantPosition: 1},
 		{name: "Random", open: "For Random Access Read", recordLength: recordLength, wantPosition: recordLength},
 	} {
-		t.Run(mode.name, func(t *testing.T) {
+		t.Run(malformed.name+"/"+mode.name, func(t *testing.T) {
 			ctx, fs := newFileIOContext()
 			path := "udt-dynamic-variant-late-malformed-" + strings.ToLower(mode.name) + ".dat"
 			streamData := append([]byte(nil), record...)
@@ -7388,8 +7387,7 @@ func TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPrese
 				}
 			}
 		})
-	}
-	})
+		}
 	}
 }
 
