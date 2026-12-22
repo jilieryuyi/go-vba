@@ -215,14 +215,16 @@ func buildImplementsProjectContext(model *project.Project) (*implementsProjectCo
 	}
 	importScope := references.importScope(referenceScope)
 	if scopes.ProjectMembers != nil {
-		// Preserve the ordinary project name-precedence order: module-local
-		// declarations, project-wide declarations (including class types),
-		// referenced-project exports, then reference aliases and built-ins.
-		// Putting imported exports ahead of the owning project scope can make
-		// an identically named referenced class shadow a local class type.
-		scopes.ProjectMembers.Parent = importScope
+		// Preserve VBA name precedence: module-local declarations, exported
+		// project members, project-wide declarations (including class types),
+		// referenced-project exports, reference aliases, external type-library
+		// declarations, then built-ins. The owning project's class type must
+		// not be shadowed by a same-named class exported by a reference.
+		scopes.ProjectMembers.Parent = scopes.Project
+		scopes.Project.Parent = importScope
 		importScope.Parent = referenceScope
-		referenceScope.Parent = scopes.Project
+		referenceScope.Parent = scopes.TypeLibraries
+		scopes.TypeLibraries.Parent = scopes.Builtins
 	}
 	for _, module := range model.Modules {
 		if module == nil {
