@@ -6620,6 +6620,16 @@ func TestProjectAnalysisResolveDefaultMemberInvocation(t *testing.T) {
 		resolvedChild.ProjectIdentity != analysis.Scopes.ProjectIdentity {
 		t.Fatalf("Property Get Child receiver type = %#v, ok=%t; want this project's Child class", resolvedChild, childOK)
 	}
+	leafReceiver := &ast.MemberExpression{Receiver: childReceiver, Name: "Leaf"}
+	resolvedLeaf, leafOK := analysis.ResolveReceiverType("Orders", procedure, leafReceiver)
+	if !leafOK || resolvedLeaf.Kind != ClassInstanceType || resolvedLeaf.ModuleName != "Leaf" ||
+		resolvedLeaf.ProjectIdentity != analysis.Scopes.ProjectIdentity {
+		t.Fatalf("chained Property Get Leaf receiver type = %#v, ok=%t; want this project's Leaf class", resolvedLeaf, leafOK)
+	}
+	leafDefault := analysis.Scopes.DefaultMembers["leaf"]
+	if leafDefault == nil || !leafDefault.AcceptsArguments([]*ast.Argument{arg}) {
+		t.Fatalf("Leaf default member = %#v; want Item accepting one positional argument", leafDefault)
+	}
 	cases := []struct {
 		name string
 		expression ast.Expression
