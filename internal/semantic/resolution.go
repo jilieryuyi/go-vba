@@ -74,12 +74,24 @@ func ResolveExpression(expression ast.Expression, scope *Scope) []IdentifierBind
 // unresolved for later Option Explicit and assignment-semantics checks.
 func ResolveStatements(statements []ast.Statement, scope *Scope) []IdentifierBinding {
 	var bindings []IdentifierBinding
+	var seenExpressionNodes = make(map[ast.Node]struct{})
 	var withReceivers []ast.Expression
 	addExpression := func(expression ast.Expression) {
 		if len(withReceivers) > 0 {
 			expression = bindWithRelativeGetTarget(expression, withReceivers[len(withReceivers)-1])
 		}
-		bindings = append(bindings, ResolveExpression(expression, scope)...)
+		for _, binding := range ResolveExpression(expression, scope) {
+			// Implicit With member rewriting can reuse the exact receiver
+			// identifier node already visited for the With statement. Emit a
+			// lexical binding once per AST node, not once per rewritten path.
+			if binding.Node != nil {
+				if _, exists := seenExpressionNodes[binding.Node]; exists {
+					continue
+				}
+				seenExpressionNodes[binding.Node] = struct{}{}
+			}
+			bindings = append(bindings, binding)
+		}
 	}
 	addName := func(name string, node ast.Node) {
 		if name == "" {
