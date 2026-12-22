@@ -66,6 +66,17 @@ func hasAmbiguousProjectReferenceName(expression ast.Expression, references *Pro
 	if expression == nil || references == nil {
 		return false
 	}
+	// Use the same expression walker as project binding diagnostics. This
+	// keeps suppression aligned with the identifiers that can actually emit
+	// SEM013, including expression node forms added to the AST over time.
+	for _, binding := range ResolveExpression(expression, nil) {
+		if binding.Name == "" {
+			continue
+		}
+		if _, err := references.ResolveUnqualified(binding.Name); errors.Is(err, ErrAmbiguousReferencedName) {
+			return true
+		}
+	}
 	switch node := expression.(type) {
 	case *ast.IdentifierExpression:
 		_, err := references.ResolveUnqualified(node.Name)
