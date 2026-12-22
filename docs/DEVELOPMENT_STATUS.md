@@ -25929,3 +25929,21 @@ Commits on main:
 **Stale build diagnostic reconciliation:** the current fetched main already contains the earlier consolidated interpreter test fixes recorded above. In particular, the malformed UDT tests have distinct names, array tests use the existing `arrayIdentityTestObject`, the LOF helper's single-return contract is respected, and the MacID input is a quoted VBA expression with a local int32 expected value. The newly supplied compiler lines do not match the current fetched source snapshot and were not patched a second time.
 
 **Validation:** no local Go execution environment is available through the repository connector, so focused tests and full `go test ./...` remain unverified. No CI was inspected or used. No passing-test claim is made.
+
+
+## 2026-12-22 — Windows event sink compile repair and stale diagnostic reconciliation
+
+Fixed two reproducible compile defects in current `main`:
+
+- `internal/runtime/automation_event_sink_windows.go`: added the missing `oleaut32!SysFreeString` lazy procedure declaration. The Windows event sink tests already call it to release EXCEPINFO BSTR fields; it is declared beside `SysStringLen` and the allocation procedures.
+- `internal/runtime/automation_event_sink_windows_test.go`: changed the five assertions from nonexistent `automationOwnedObjectFixture.closeCalls` to the fixture's actual `closed` counter. Assertions still require exactly one cleanup.
+
+Commits:
+- `c57c8be1` — declare native SysFreeString procedure.
+- `86747462` — use the fixture's real close counter.
+
+Rechecked the repeated interpreter/CoClass compiler diagnostics: current `main` has distinct UDT test names (`...RejectsMalformedDescriptors` and `...AtFieldDecoder`), uses `arrayIdentityTestObject`, calls the LOF helper according to its one-value return contract, uses an int32 MacID value and VBA expression strings, and has the `ILocalSecond`/external `ISecond` fixture. The repeated diagnostics for those locations are stale relative to the fetched current source.
+
+The semantic test source and current `ResolveStatements` implementation both include AST-node deduplication. The supplied duplicate binding output cannot be reconciled to this exact source snapshot without a fresh test run and matching commit SHA. The Implements test currently expects SEM048 and current scope order places the consumer project class declarations ahead of referenced-project exports; runtime confirmation is still needed.
+
+No local Go test execution was available through the repository connector. No CI result was inspected or used. Panic/timeout stacks remain unclassified because their complete stack traces were not supplied.
