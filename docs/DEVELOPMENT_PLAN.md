@@ -19161,3 +19161,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Reconfirm the previously reported Windows SAFEARRAY pointer signatures, `testHostObject`, Err.Raise LongLong argument, and TypeLib qualified default-identity validation are already corrected in current main.
 - [ ] Run interpreter, semantic, and TypeLib focused tests plus Windows amd64 test compilation and full Go suite on a local checkout. No test execution is available from source-edit operations; no pass is claimed. Ignore CI.
 - Progress: repaired three concrete current-main test-source inconsistencies; remaining panic/timeout and semantic behavior require execution against this exact HEAD.
+
+## 2026-12-22 — remove invalid Implements test parameter assumptions
+
+- [x] Fix the panic in `TestDiagnoseImplementsDirectiveResolvesQualifiedReferencedClass`: its interface and implementation procedures intentionally declare no parameters, but an accidentally copied parameter-identity assertion indexed both empty parameter slices at element zero.
+- [x] Keep the separate `TestDiagnoseImplementsDirectiveUsesReferencedProjectTypeIdentity` as the focused same-name/different-project-identity parameter conformance regression; it owns the parameter fixtures and assertions.
+- [x] Recheck current main: TypeLib tests now explicitly expect structural validation to reject the local-vs-qualified default identity conflict; Windows SAFEARRAY pointer callbacks and the previously reported interpreter helper/import/API/LongLong compile issues are corrected in source. The supplied messages for those failures refer to older source content.
+- [ ] Run the focused semantic test, TypeLib package, Windows amd64 test compilation, interpreter package, and full suite on the exact checkout. No local Go execution is available through repository source editing; no passing result is claimed. Ignore CI.
+- Progress: one concrete semantic panic source removed; remaining runtime panic/timeout evidence must be captured against the exact main SHA.
