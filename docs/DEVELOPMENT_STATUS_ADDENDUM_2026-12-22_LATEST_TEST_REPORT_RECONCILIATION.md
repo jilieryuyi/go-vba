@@ -51,3 +51,5 @@ GitHub source inspection only. This session did not execute Go commands. No pass
 - The parser source at current main already has explicit Width dispatch/missing-marker rejection, Write trailing-field rejection, and full-physical-line recovery for invalid numeric labels. Repeated test output for those cases should be checked against the exact current main commit rather than patched blindly.
 - Semantic and Interpreter source checks also show the previously reported LongLong, strings import, project.Module helper argument, and Loc API corrections already present.
 - No Go tests were executed in this session; no pass is claimed. CI was not inspected.
+
+- Follow-up commit `2ca18a009b513a0dd4207db5061fe00fe6364520` completed the callback audit across the entire Windows-only SAFEARRAY bounds test file, including all named output-buffer callbacks.
