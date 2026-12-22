@@ -1744,8 +1744,10 @@ func TestVBAMacIDPreservesAllFourByteValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if negativeValue != int64(int32(0xff414243)) {
-		t.Fatalf("MacID high-bit signature = %d, want signed Long %d", negativeValue, int64(int32(0xff414243)))
+	negativeBits := uint32(0xff414243)
+	wantNegative := int64(int32(negativeBits))
+	if negativeValue != wantNegative {
+		t.Fatalf("MacID high-bit signature = %d, want signed Long %d", negativeValue, wantNegative)
 	}
 }
 
