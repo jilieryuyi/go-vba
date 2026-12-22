@@ -504,6 +504,11 @@ type AutomationOwnedReferenceTransaction struct {
 	staged map[*AutomationOwnedReferenceCell]*AutomationOwnedValue
 	pending []*AutomationOwnedValue
 	pendingCloneCleanup []*AutomationCloneError
+	// pendingImmediate contains rejected Stage owners whose cleanup callback
+	// re-entered while another cleanup pass held cleanupMu. They are drained
+	// by that pass after its current callback returns, without retrying failed
+	// owners from the original batch.
+	pendingImmediate []*AutomationOwnedValue
 	// inFlightCloneCleanup prevents callbacks from re-enqueuing the same
 	// clone obligation while it is detached and being processed.
 	inFlightCloneCleanup map[*AutomationCloneError]struct{}
@@ -768,10 +773,34 @@ func (tx *AutomationOwnedReferenceTransaction) Stage(cell *AutomationOwnedRefere
 }
 
 func (tx *AutomationOwnedReferenceTransaction) closeRejectedStage(owner *AutomationOwnedValue, cause error) error {
-	if closeErr := tx.closeOneOwned(owner); closeErr != nil {
-		return errors.Join(cause, closeErr)
+	if tx == nil || owner == nil {
+		return cause
 	}
-	return cause
+	// Rejected Stage values are created after a terminal transition. If the
+	// rejection happens inside another owner's Release callback, retain this
+	// new obligation for the active cleanup pass to process after that callback
+	// returns. Do not make it wait for a separate caller-driven retry.
+	if !tx.cleanupMu.TryLock() {
+		tx.mu.Lock()
+		tx.assignPendingOrderLocked(owner)
+		tx.mergePendingLocked([]*AutomationOwnedValue{owner})
+		tx.pendingImmediate = append(tx.pendingImmediate, owner)
+		tx.mu.Unlock()
+		return cause
+	}
+	defer tx.cleanupMu.Unlock()
+	tx.mu.Lock()
+	tx.assignPendingOrderLocked(owner)
+	tx.mu.Unlock()
+	closeErr := owner.Close()
+	tx.mu.Lock()
+	if closeErr != nil || owner.cleanupPendingStatus() {
+		tx.mergePendingLocked([]*AutomationOwnedValue{owner})
+	} else {
+		delete(tx.pendingOrder, owner)
+	}
+	tx.mu.Unlock()
+	return errors.Join(cause, closeErr)
 }
 
 // closeOneOwned reserves the owner's cleanup sequence before invoking its
@@ -982,14 +1011,11 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 			tx.mergePendingLocked(owners)
 			tx.mu.Unlock()
 			stageErr := fmt.Errorf("stage owned Automation cell %q: %w", cell.identity, err)
-			// A cleanup panic must remain observable and retryable. Do not
-			// immediately drain the retained clone scope (or peer candidates)
-			// again before StageBatch returns.
-			if errors.Is(err, ErrAutomationResourceCleanupPanicked) || cloneErr.cleanupPanicked() {
-				return stageErr
-			}
-			_, cleanupErr := tx.RetryCleanupStatus()
-			return errors.Join(stageErr, cleanupErr)
+			// CloneOwnedAutomationValue has already attempted rollback. Any
+			// retained scope represents a failed Release and must remain pending
+			// for an explicit retry; draining it here would invoke the same
+			// failing nested Release twice in one StageBatch call.
+			return stageErr
 		}
 		tx.mu.Lock()
 		tx.assignPendingOrderSequenceLocked(owner, sequence)
@@ -1446,6 +1472,35 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanupStatus() (complete bo
 		if cleanupErr := item.clone.RetryCleanup(); cleanupErr != nil {
 			result = errors.Join(result, cleanupErr)
 			failedCloneCleanup = append(failedCloneCleanup, item.clone)
+		}
+	}
+
+	// Rejected Stage calls made by a Release callback are safe to attempt once
+	// that callback has returned. Drain only those newly admitted owners here;
+	// never retry failed owners from the original batch in the same pass.
+	for {
+		tx.mu.Lock()
+		immediate := tx.pendingImmediate
+		tx.pendingImmediate = nil
+		tx.mu.Unlock()
+		if len(immediate) == 0 {
+			break
+		}
+		for i := len(immediate) - 1; i >= 0; i-- {
+			owner := immediate[i]
+			if owner == nil {
+				continue
+			}
+			if closeErr := owner.Close(); closeErr != nil {
+				result = errors.Join(result, closeErr)
+				failed = append(failed, owner)
+			} else if owner.cleanupPendingStatus() {
+				failed = append(failed, owner)
+			} else {
+				tx.mu.Lock()
+				delete(tx.pendingOrder, owner)
+				tx.mu.Unlock()
+			}
 		}
 	}
 	tx.mu.Lock()
