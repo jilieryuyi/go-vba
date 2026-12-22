@@ -19765,3 +19765,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Implementation commits: `6a97e111c1809347f013838c2fbfc1cfb1d70268`, `cd3edebc8af5f03fd7e28ef1d6b863f5d5fb0e62`.
 
 - Follow-up commit `0fbec520135d9aa17a1e0e17da2fb8f573595d88` removes a reentrantly rejected owner from the shared pending slice after its immediate cleanup succeeds. This prevents a successfully released owner from remaining as a stale retry obligation.
+
+
+## 2026-12-22 — Reentrant Stage after terminal transition
+
+- [x] Fixed `AutomationOwnedReferenceTransaction.Stage` so a call re-entered after Commit/Rollback does not return before taking responsibility for the supplied value. The terminal path now clones the candidate and routes it through `closeRejectedStage`; if a cleanup callback is already active, the rejected owner is queued for that pass to drain after the callback returns.
+- [x] This completes the missing admission step in `TestAutomationOwnedReferenceRollbackRetainsReentrantRejectedStageCleanup`: the nested object is now cloned and its Release callback can run after the outer callback returns, while preserving the explicit error for staging into a terminal transaction.
+- [ ] Re-run the Rollback reentrant test and StageBatch nested clone test against the updated main SHA. StageBatch's retained clone-scope path already avoids immediate second retry; the repeated report may come from a checkout that does not include the earlier fix and must be verified against the current SHA.
+- [ ] Commit timeout remains unlocalized because the supplied timeout stack ends before the blocked test goroutine's frame. No lock-order change is justified without the complete goroutine dump.
+- Validation: source review only; this GitHub editing session cannot run Go tests. CI remains ignored.
+- Implementation commit: `1f054432c61efd6b394d45567bbf3a9482310568`.
