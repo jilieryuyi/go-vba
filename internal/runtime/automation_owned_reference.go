@@ -281,7 +281,6 @@ func (cell *AutomationOwnedReferenceCell) retainRejectedOwner(owner *AutomationO
 	if closeErr := owner.Close(); closeErr != nil {
 		cell.mu.Lock()
 		cell.pending = append(cell.pending, owner)
-		closed := cell.closed
 		cell.mu.Unlock()
 		// A rejected Write transfers the failed candidate to the cell's
 		// retry queue. Even when the cell is already closed, do not perform a
