@@ -166,19 +166,39 @@ func (p *ProjectScopes) ResolveTypeReference(moduleName string, reference *ast.T
 		// namespaces. A same-named local variable must not hide a public UDT
 		// declared in a sibling standard module (for example, a class member
 		// named SafePayload whose declared type is SafePayload).
-		if local := moduleScope.LookupLocalAll(name); len(local) > 0 {
-			var localTypes []*Symbol
-			for _, candidate := range local {
+		local := moduleScope.LookupLocalAll(name)
+		var localTypes []*Symbol
+		for _, candidate := range local {
+			if candidate == nil {
+				continue
+			}
+			switch candidate.Kind {
+			case EnumSymbol, UserTypeSymbol, ClassSymbol:
+				localTypes = append(localTypes, candidate)
+			}
+		}
+		if len(localTypes) > 0 {
+			return resolvedDeclaredType(name, localTypes)
+		}
+		if len(local) > 0 && moduleScope.Parent != nil {
+			// A local value declaration shadows inherited values, not types.
+			// Search the inherited type namespace independently so a Class
+			// member can legally have the same spelling as a Public UDT.
+			var inheritedTypes []*Symbol
+			for _, candidate := range moduleScope.Parent.LookupAll(name) {
 				if candidate == nil {
 					continue
 				}
 				switch candidate.Kind {
-				case EnumSymbol, UserTypeSymbol, ClassSymbol:
-					localTypes = append(localTypes, candidate)
+				case EnumSymbol, UserTypeSymbol, ClassSymbol, ExternalTypeSymbol:
+					inheritedTypes = append(inheritedTypes, candidate)
 				}
 			}
-			if len(localTypes) > 0 {
-				return resolvedDeclaredType(name, localTypes)
+			if len(inheritedTypes) == 1 && inheritedTypes[0].Kind == ExternalTypeSymbol {
+				return resolvedExternalType(inheritedTypes[0])
+			}
+			if len(inheritedTypes) > 0 {
+				return resolvedDeclaredType(name, inheritedTypes)
 			}
 		}
 		// Class modules are project-level type declarations rather than
