@@ -9018,7 +9018,7 @@ func TestBinaryAndRandomGetCompleteReadWinsOverDeferredProviderError(t *testing.
 			fs.files[path] = base
 			if err := ctx.OpenFileNumber(135, path, mode, VBAFileRead); err != nil { t.Fatal(err) }
 			if mode == VBAFileRandom {
-				if err := ctx.SetRandomRecordLength(135, int64(len(payload))); err != nil { t.Fatal(err) }
+				if err := ctx.SetRandomRecordLength(135, len(payload)); err != nil { t.Fatal(err) }
 			}
 			file := ctx.openFiles[135]
 			file.stream = prefixThenErrorReadVBAStream{
@@ -9030,7 +9030,7 @@ func TestBinaryAndRandomGetCompleteReadWinsOverDeferredProviderError(t *testing.
 			var got []byte
 			var err error
 			if mode == VBAFileBinary {
-				got, err = ctx.GetFileBytes(135, nil, int64(len(payload)))
+				got, err = ctx.GetFileBytes(135, nil, len(payload))
 			} else {
 				got, err = ctx.GetFileRecord(135, 1)
 			}
@@ -10237,7 +10237,7 @@ func TestSeekCurrentPositionUsesOneBasedByteAndRecordPositions(t *testing.T) {
 	tests := []struct {
 		name string
 		mode VBAFileMode
-		recordLen int64
+		recordLen int
 		offset int64
 		want int64
 	}{
@@ -10350,7 +10350,7 @@ func TestSeekCurrentPositionRejectsUnrepresentableLogicalPosition(t *testing.T) 
 	for _, tc := range []struct {
 		name      string
 		mode      VBAFileMode
-		recordLen int64
+		recordLen int
 	}{
 		{name: "Binary byte position", mode: VBAFileBinary},
 		{name: "Random record position", mode: VBAFileRandom, recordLen: 1},
@@ -10387,7 +10387,7 @@ func TestSeekPositionVariantLetCoercionErrorsPreserveFileState(t *testing.T) {
 	for _, mode := range []struct {
 		name      string
 		fileMode  VBAFileMode
-		recordLen int64
+		recordLen int
 	}{
 		{name: "Binary", fileMode: VBAFileBinary},
 		{name: "Random", fileMode: VBAFileRandom, recordLen: 4},
