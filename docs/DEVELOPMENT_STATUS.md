@@ -36,3 +36,10 @@
 - User still reports `[B A N]`; this does not match the current remote source's per-callback pendingImmediate drain. Require local checkout SHA and `git status --short` before changing this code again.
 - Separate infrastructure issue: Windows linker cannot resize `interpreter.test.exe` because disk is full. This explains a build failure, not by itself the runtime Commit timeout.
 - Nested Clone and Commit timeout remain open pending reproducible current-HEAD output and full goroutine dump. No local Go tests run here. CI ignored.
+
+
+## 2026-12-22 — Build blocked by temporary-volume capacity
+
+- User's latest run reports multiple `There is not enough space on the disk` errors under `C:\cygwin64\tmp\go-build...`, including parser test main generation, project temp directory creation, and runtime archive output.
+- This is an environment/storage blocker, not evidence of a new Go source regression. Remote main HEAD verified: `3122aae0ac24c50efdcf3d28edcdc2fa065c596a`.
+- Do not count incomplete package builds as source test failures. Relocate `TMP`/`TEMP` and optionally `GOCACHE` to a volume with free space, then rerun focused and full tests. Prior AutomationOwnedReference cleanup/Commit issues remain unverified until compilation completes; CI ignored.
