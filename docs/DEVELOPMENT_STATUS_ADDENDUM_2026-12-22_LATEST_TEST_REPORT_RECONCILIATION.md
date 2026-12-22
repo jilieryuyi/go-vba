@@ -123,3 +123,15 @@ GitHub source inspection only. This session did not execute Go commands. No pass
 - [ ] The other two SEM015 examples do not match an obvious same-name local variable in current fixtures (`recordValue`, `customerValue`). Need a fresh exact-HEAD reproduction before modifying resolver semantics.
 - [ ] The compiler output and panic/timeout stack are truncated; request/retrieve complete output before addressing unseen failures.
 - No Go tests or cross-builds were executed in this GitHub-only pass; no pass is claimed. CI was ignored.
+
+
+## 2026-12-22 — Follow-up: repeated 28-failure report
+
+- Inspected current `main` from HEAD `7eab4271d5f9e1e2b6fccc12acca581f267ce846`.
+- [x] Updated `ResolveTypeReference` to consult the project class-type namespace before classifying a same-spelled imported non-type as SEM015. Commit: `85400b4f48fd3ed5d3f25ea2147c24ce59dce5e5`.
+- [x] Fixed Interpreter binary codec test API mismatches: array index now uses `int`, fixed-width String validation uses `encodeVBAFileDynamicArrayWithFixedStringSize`, and the VBA Long fixture explicitly converts int64 to int32. Commit: `113e0c604caf02dfaf1dfe1a322fd6c93b5f1012`.
+- [x] Fixed duplicate `childValue` declaration in the maximum-rank UDT test by renaming the decoded local. Commit: `d8ca4954eb0393a30c59a8ec876e2e7415fb3c7d`.
+- [x] Current Windows SAFEARRAY test files already use the expected uintptr descriptor and unsafe.Pointer callback ABI; no stale callback edits were reapplied.
+- [ ] Need fresh exact-HEAD reproduction to verify the resolver correction covers all three Property Get tests; no Go test runner is available in this GitHub editing session.
+- [ ] Need the complete non-truncated remaining build errors and panic/timeout stack before safely addressing unshown failures.
+- No Go tests or cross-builds were executed; no pass is claimed. CI was ignored.
