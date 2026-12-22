@@ -19373,3 +19373,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Add deterministic coverage for partially populated BSTR outputs on failed GetDocumentation HRESULT and descriptor acquisition failures with non-nil output pointers. Current direct syscall.SyscallN sites prevent injecting those exact call outcomes; first introduce a narrow invocation-scoped seam in the existing Windows TypeLib test group, without creating another test file.
 - [ ] Continue pending full-suite and Windows amd64 local verification only when an executable checkout is available. Do not use or record CI outcomes.
 - Progress: descriptor/BSTR/child-reference cleanup paths source-audited; runtime validation remains unclaimed. Next slice is deterministic partial-output failure injection.
+
+
+## 2026-12-22 — Follow-up compile-error repair: SAFEARRAY handle null check
+
+- [x] Rechecked the reported semantic AST fixture: ParamArray fixed-dimension regression uses the actual `[]*ast.ArrayBound` type (not the nonexistent `ast.ArrayDimension`).
+- [x] Rechecked Windows BSTR test: `copyNativeBSTR` accepts `unsafe.Pointer`, and the test converts the VARIANT union payload to that pointer type.
+- [x] Rechecked SAFEARRAY callback declarations and interpreter fixtures: SAFEARRAY handles use `uintptr`, index/value buffers use `unsafe.Pointer`; `countingNestedMemberHost` is defined in the existing consolidated test file; `runtime.Single` test inputs use `float32`.
+- [x] Fixed one remaining stale compile-time pointer comparison in `automation_safearray_late_cleanup_windows_test.go`: SafeArrayDestroy callback receives a `uintptr` handle, so NULL is checked against `0`, not `nil`. Commit: `b129bd1c1a2589386d2d33d7f9d27fc846102391`.
+- [ ] Re-run the full command locally when a working checkout is available. No local Go execution is available through the GitHub-only environment; no test pass is claimed. CI is intentionally ignored.
+- Progress: all concrete compile errors visible in the supplied excerpt have corresponding source/fixture repairs; remaining truncated diagnostics cannot be assessed without the complete compiler output. Runtime verification remains pending.
