@@ -50,8 +50,17 @@ Write-Host "GOTMPDIR=$(go env GOTMPDIR)"
 Write-Host "GOCACHE=$(go env GOCACHE)"
 Write-Host "Full diagnostic log: $logFile"
 
-$pattern = '^(TestAutomationOwnedReferenceRetryCleanupPreservesReentrantPendingOwner|TestAutomationOwnedReferenceStageBatchRetainsNestedCloneRollbackCleanup|TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases)$'
-go test -p 1 ./internal/runtime -run $pattern -count=1 -v -timeout 30s 2>&1 |
+$pattern = '^(TestAutomationOwnedReferenceStageConcurrentTerminalRejectsLateCandidate|TestAutomationOwnedReferenceStageBatchRetainsCleanupPanicWhilePeerBatchIsInFlight|TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases)
+    Tee-Object -FilePath $logFile
+$testExitCode = $LASTEXITCODE
+
+Write-Host 'Filesystem space after test:'
+Get-PSDrive -PSProvider FileSystem |
+    Format-Table -AutoSize Name, Root, Free, Used
+
+exit $testExitCode
+
+go test -p 1 ./internal/runtime -run $pattern -count=1 -v -timeout 60s 2>&1 |
     Tee-Object -FilePath $logFile
 $testExitCode = $LASTEXITCODE
 
