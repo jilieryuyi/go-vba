@@ -19817,3 +19817,16 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Reproduce the Runtime test alone and in the full `internal/runtime` package on the exact same checkout. Only then change synchronization or cleanup ownership. Preserve the existing test assertions and keep tests in the existing module test files.
 - Validation boundary: GitHub source inspection only. A local `git ls-remote`/clone attempt failed because github.com DNS resolution is unavailable; Go tests and gofmt were not run. No passing result is claimed.
 - CI remains intentionally ignored and was not inspected.
+
+
+## 2026-12-22 — StageBatch partial-clone cleanup retry regression
+
+- [x] Reproduce the reported assertions by tracing the existing consolidated tests at lines 7203 and 7507: both expect the partial-clone rollback scope's first cleanup attempt (performed by Clone) to be followed immediately by the transaction's unified retry pass.
+- [x] Fix `AutomationOwnedReferenceTransaction.StageBatch`: after enqueueing a partial `AutomationCloneError.Cleanup` with the batch admission sequence and merging already-cloned candidates into the shared queue, always invoke `RetryCleanupStatus`. Removed the early return that stranded the failed scope for a later explicit retry.
+- [x] Preserve unified sequence ordering: the partial clone keeps its acquisition sequence, so RetryCleanupStatus sorts it ahead of earlier candidate owners and performs the expected LIFO cleanup.
+- [x] Keep both regressions in `internal/runtime/automation_owned_reference_test.go`; no new test file and no weakened assertions.
+- [ ] Re-run the two focused StageBatch regressions and runtime package tests on the exact updated main SHA.
+- [ ] Continue isolating `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases` timeout. Its reported excerpt still omits the test goroutine's blocked frame; do not make an unproven lock-order change.
+- Validation: source-level patch only; no local Go tests or gofmt executed in this session because GitHub DNS/network prevents obtaining a local checkout. No test pass is claimed.
+- Implementation commit: `2fef539c0f8458295cb379bdbc2f846b68245a67`.
+- CI ignored per user instruction.
