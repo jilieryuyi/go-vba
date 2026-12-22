@@ -26185,3 +26185,13 @@ Current source snapshot inspected: `main`, latest visible commit `9badc952063ad2
 - Local execution limitation reconfirmed: `git ls-remote https://github.com/jilieryuyi/go-vba.git refs/heads/main` fails because github.com DNS cannot be resolved in this session. No local Go tests or formatting commands were executed.
 - Tests remain consolidated in `internal/runtime/automation_owned_reference_test.go` and `internal/semantic/project_test.go`; no test files added.
 - CI: ignored per user instruction; no CI result was checked.
+
+
+## 2026-12-22 — Fix StageBatch partial-clone cleanup retry
+
+- Reported regressions: `TestAutomationOwnedReferenceFailedStageBatchDoesNotCompleteWhileAnotherBatchIsInFlight` expected the partial clone Release sequence twice (initial rollback + immediate transaction retry); `TestAutomationOwnedReferenceStageBatchCloneFailureUsesUnifiedLIFOCleanup` expected cleanup order `PartialStageCandidate, PartialStageCandidate, EarlierStageCandidate`.
+- Root cause: `StageBatch` enqueued a failed partial-clone cleanup scope but returned immediately when `AutomationCloneError.Cleanup` was non-nil. This skipped the transaction's shared ordered cleanup drain, unlike the single-value `Stage` path.
+- Fix committed in `2fef539c0f8458295cb379bdbc2f846b68245a67`: always run `RetryCleanupStatus` after enqueuing the partial clone scope and the already-cloned owners. The common sequence sorter retries the newest partial clone first, then releases earlier candidate owners. Tests and production logic remain in their existing files.
+- Remaining: `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases` still reports a 10-second timeout, but the supplied stack is truncated before the test goroutine's blocked frame. Current test body is synchronous Begin → Stage → Commit → Read → Close. Commit's source path releases global/cell locks before cleanup callbacks. Exact blocked frame and local checkout SHA are required before safely changing lock acquisition.
+- Validation: no local Go test or gofmt run; the editing environment cannot resolve github.com to create a checkout. Fix is source-reviewed but unverified by execution.
+- CI intentionally ignored.
