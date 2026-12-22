@@ -308,3 +308,8 @@ The newly repeated output is byte-for-byte the same three failure signatures rec
 - Current `main` HEAD remains `816defbad0ba24200c46661c8d34da961cf7d663`.
 
 Therefore this output does not demonstrate execution of the current `main` source; it strongly indicates the test workspace is still on an older checkout (or is testing a different worktree). No additional speculative source edit was made. Required next evidence: `git rev-parse HEAD`, `git status --short`, then the focused three-test command after `git pull origin main`. Full-suite panic/timeout remains untriaged until its stack is provided from the current HEAD. Go tests were not run in this session; CI ignored.
+
+
+## 149-failure report — nested With reference count recheck
+
+The report now names `TestResolveStatementsBindsNestedWithRelativeReferences` and still reports 1 reference for the nested and control-flow cases. Fetched `main` (`internal/semantic/resolution.go`, `file_statement_diagnostics.go`) already has occurrence-based `ResolveStatements` traversal and receiver cloning for implicit member expressions. Those code paths imply the expected receiver occurrences should be visited. Since the reported counts still match the pre-fix behavior, the exact tested worktree must be identified before another source change: collect `git rev-parse HEAD`, `git status --short`, and `git log -1 --oneline`, then run the three focused tests. The panic/timeout stack is not present in this report. No Go tests run here; CI ignored.
