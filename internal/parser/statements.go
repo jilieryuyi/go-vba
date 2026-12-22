@@ -100,6 +100,13 @@ func (p *Parser) parseStatement() ast.Statement {
 				lineNumber, err := strconv.ParseUint(t.Lexeme, 10, 32)
 				if err != nil || lineNumber > 2147483647 {
 					p.errorAt(t, diagPAR252, "numeric statement label must be in the range 0 through 2147483647")
+					// A rejected numeric label invalidates its entire physical
+					// statement. Consume an optional label colon and discard the
+					// statement body so it cannot be reparsed as an unlabeled line.
+					if p.peek().Kind == token.Colon {
+						p.advance()
+					}
+					p.synchronizeStatement()
 					return nil
 				}
 			}
