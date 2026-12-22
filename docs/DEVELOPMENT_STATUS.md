@@ -26161,3 +26161,15 @@ Current source snapshot inspected: `main`, latest visible commit `9badc952063ad2
 - **Plan C — Focused/full regression tests:** 0%, not run from this GitHub editing session; CI ignored.
 - **Plan D — Development record:** 100%, this repeated-report triage appended.
 - **Next action:** update the local checkout to current `main` before rerunning Semantic tests; for Runtime, capture the complete timeout output (not only the first alarm frames), e.g. rerun the single test with a longer timeout and preserve all goroutine stacks.
+
+
+## 2026-12-22 — Current-main continuation: owned-reference timeout and stale semantic report
+
+- Repository branch: `main`; latest inspected commit: `26a1661bda65b45101d4c2229c095e6b8f95eaf8`.
+- The latest user-provided test summary includes `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases` alongside semantic reference-graph/type-path failures. The complete test list and the blocked test goroutine's stack are not present in the summary.
+- Semantic source reconciliation: the acyclic-diamond/duplicate-edge and same-project/different-alias fixtures on current main already model legacy loaded metadata directly. The public duplicate-target guard in `Project.AddReference` remains intentional; do not weaken it to satisfy an older fixture shape.
+- Runtime source review: inspected `AutomationOwnedReferenceTransaction.Commit`, `closeOwners`, `RetryCleanupStatus`, transaction Begin, and cell Read. Commit releases transaction/global/cell locks before invoking cleanup callbacks; cleanup retry uses a non-blocking `TryLock`. The named Commit test is a synchronous Begin → Stage → Commit → Read → Close path and has no explicit blocking callback. This source review does not identify a defensible lock-cycle fix.
+- Existing tests remain consolidated in `internal/runtime/automation_owned_reference_test.go` and `internal/semantic/project_test.go`; no new test file was added.
+- Next required evidence: exact failing checkout `git rev-parse HEAD`, full untruncated `go test` output, and the complete timeout goroutine dump (especially the test goroutine and lock owners). Reproduce focused tests before modifying synchronization or semantic validation.
+- Local validation limitation: attempted a shallow clone of current `main`, but the environment could not resolve github.com. No Go tests, gofmt, or local build ran; no pass is claimed.
+- CI: intentionally ignored per the user's instruction; no workflow status was inspected or used.
