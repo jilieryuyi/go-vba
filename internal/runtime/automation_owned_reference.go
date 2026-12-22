@@ -1381,7 +1381,7 @@ func (tx *AutomationOwnedReferenceTransaction) LifecycleStatus() (state Automati
 	}
 	cleanupComplete = state != AutomationOwnedReferenceTransactionActive &&
 		tx.activeOperations == 0 &&
-		len(tx.pending) == 0 && len(tx.pendingCloneCleanup) == 0
+		len(tx.pending) == 0 && len(tx.pendingCloneCleanup) == 0 && len(tx.pendingImmediate) == 0
 	tx.mu.Unlock()
 	return state, cleanupComplete
 }
@@ -1554,7 +1554,7 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanupStatus() (complete bo
 	for _, cloneErr := range failedCloneCleanup {
 		tx.enqueueCloneCleanupLocked(cloneErr)
 	}
-	complete = tx.activeOperations == 0 && len(tx.pending) == 0 && len(tx.pendingCloneCleanup) == 0
+	complete = tx.activeOperations == 0 && len(tx.pending) == 0 && len(tx.pendingCloneCleanup) == 0 && len(tx.pendingImmediate) == 0
 	tx.mu.Unlock()
 	return complete, result
 }
