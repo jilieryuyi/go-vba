@@ -94,3 +94,22 @@ The next report surfaced two new Typelib assertions while repeating several olde
 - [ ] Obtain full, untruncated output for diagnostics not included in the report.
 
 **Verification limitation:** latest source ranges were fetched from `main` after the changes. No Go test, formatting command, or CI workflow was executed in this session; passing status is not claimed.
+
+
+## Fourth pass — interpreter nested test structure
+
+The repeated report still contains compiler diagnostics from the earlier source snapshot. The current `main` already contains the corresponding runtime/WAL/test fixes and the Typelib validation-order and wrapped-cancellation fixes. A fresh interpreter diagnostic exposed an additional structural issue in the malformed UDT test: the nested parent subtest was unnecessary and made the closing structure fragile.
+
+- Removed the redundant outer `t.Run(malformed.name, ...)` wrapper.
+- Kept the two malformed payload cases and both Binary/Random modes together in the existing test function, with subtest names `<malformed case>/<mode>`.
+- This leaves one malformed-case loop, one mode loop, and one mode subtest callback, reducing nesting and making the closure structure explicit.
+
+## Fourth-pass plan status
+
+- [x] Simplify the malformed UDT regression test nesting.
+- [x] Preserve coverage for both malformed payloads and Binary/Random stream modes.
+- [x] Normalize the Typelib test import order.
+- [ ] Run `gofmt` and the complete Go test suite in a Go-enabled checkout.
+- [ ] Confirm the test runner is using the latest `main` commit before interpreting repeated diagnostics.
+
+**Verification limitation:** the changes were committed to `main` and the updated source was fetched again. This session did not execute Go tests or CI; passing status is not claimed. The repeated runtime/WAL compiler diagnostics in the supplied report match the pre-fix code and should disappear when testing the current branch head.
