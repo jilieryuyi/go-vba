@@ -50,7 +50,7 @@ Write-Host "GOTMPDIR=$(go env GOTMPDIR)"
 Write-Host "GOCACHE=$(go env GOCACHE)"
 Write-Host "Full diagnostic log: $logFile"
 
-$pattern = '^(TestAutomationOwnedReferenceStageBatchAfterRollbackRetainsRejectedCleanup|TestAutomationOwnedReferenceStageBatchConcurrentCommitRejectsLateBatch|TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases)$'
+$pattern = '^(TestAutomationOwnedReferenceStageBatchAfterRollbackRetainsRejectedCleanup|TestAutomationOwnedReferenceStageBatchConcurrentCommitRejectsInFlightBatch|TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases)$'
 go test -p 1 ./internal/runtime -run $pattern -count=1 -v -timeout 60s 2>&1 |
     Tee-Object -FilePath $logFile
 $testExitCode = $LASTEXITCODE
