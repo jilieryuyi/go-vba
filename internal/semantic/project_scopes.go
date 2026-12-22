@@ -365,7 +365,7 @@ func isExportedStandardModuleMember(symbol *Symbol) bool {
 	if symbol == nil {
 		return false
 	}
-	return symbol.Access == ast.PublicAccess || symbol.Access == ast.GlobalAccess
+	return symbol.Access == ast.DefaultAccess || symbol.Access == ast.PublicAccess || symbol.Access == ast.GlobalAccess
 }
 
 // ResolveClassInstanceMember resolves a member through a class instance whose
