@@ -607,7 +607,7 @@ func BeginAutomationOwnedReferenceTransaction(cells ...*AutomationOwnedReference
 		for i := len(pinned)-1; i >= 0; i-- {
 			if finishErr := pinned[i].owner.finishSnapshot(); finishErr != nil {
 				cleanupErr = errors.Join(cleanupErr, finishErr)
-				cleanupErr = errors.Join(cleanupErr, pinned[i].cell.retainPendingOwnerDeferred(pinned[i].owner))
+				cleanupErr = pinned[i].cell.retainPendingOwnerDeferred(pinned[i].owner)
 			}
 		}
 		return nil, errors.Join(pinErr, cleanupErr)
@@ -618,11 +618,11 @@ func BeginAutomationOwnedReferenceTransaction(cells ...*AutomationOwnedReference
 		if err != nil {
 			var cleanupErr error
 			cleanupErr = errors.Join(cleanupErr, tx.cleanupBeginSnapshots())
-			cleanupErr = errors.Join(cleanupErr, item.cell.retainPendingOwnerDeferred(item.owner))
+			cleanupErr = item.cell.retainPendingOwnerDeferred(item.owner)
 			for j := len(pinned)-1; j > i; j-- {
 				if finishErr := pinned[j].owner.finishSnapshot(); finishErr != nil {
 					cleanupErr = errors.Join(cleanupErr, finishErr)
-					cleanupErr = errors.Join(cleanupErr, pinned[j].cell.retainPendingOwnerDeferred(pinned[j].owner))
+					cleanupErr = pinned[j].cell.retainPendingOwnerDeferred(pinned[j].owner)
 				}
 			}
 			return nil, errors.Join(fmt.Errorf("snapshot owned Automation cell %q: %w", item.cell.identity, err), cleanupErr)
@@ -634,7 +634,7 @@ func BeginAutomationOwnedReferenceTransaction(cells ...*AutomationOwnedReference
 			for j := len(pinned)-1; j > i; j-- {
 				if finishErr := pinned[j].owner.finishSnapshot(); finishErr != nil {
 					cleanupErr = errors.Join(cleanupErr, finishErr)
-					cleanupErr = errors.Join(cleanupErr, pinned[j].cell.retainPendingOwnerDeferred(pinned[j].owner))
+					cleanupErr = pinned[j].cell.retainPendingOwnerDeferred(pinned[j].owner)
 				}
 			}
 			return nil, errors.Join(err, cleanupErr)
