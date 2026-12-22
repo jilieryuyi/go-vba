@@ -19466,3 +19466,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Verify the still-reported project-reference SEM030 cases and class-type SEM015 on exact latest HEAD. The latest code has explicit alias-map resolution and project-scope ClassSymbol lookup, but the supplied test output appears not to reflect those current source revisions. Need focused test output from latest HEAD to isolate whether the remaining failure is current.
 - [ ] Obtain full panic/timeout stack and full test/build output; supplied output remains truncated.
 - No Go tests/cross-compiles executed in this GitHub-only pass; no pass claimed. CI ignored.
+
+
+## 2026-12-22 — Follow-up: Windows pointer test compilation
+
+- [x] Corrected Windows test callbacks to compare `unsafe.Pointer` values with `nil` in SAFEARRAY late-cleanup and VARIANT tests. Commits: `51f2b503e92e293e4c5bc9548c547a48f5e8ff02`, `21d27ff415c0f8b52b50883e686d5d962b40f996`.
+- [x] Kept integer-encoded pointer checks (`uintptr` / `uint64`) compared against zero; they are integer values, not Go pointers.
+- [ ] Reference-qualified Get-target SEM030 cases remain unverified against latest HEAD; current resolver path returns unknown for inaccessible/missing alias members. Reported UDT layout errors also do not match latest source, which already contains the int32 conversions and MinInt32 bit-pattern fixes.
+- No Go tests or Windows cross-compiles executed. CI ignored; no pass claimed. Full panic/timeout stack still required.
