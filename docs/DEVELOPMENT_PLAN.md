@@ -19784,3 +19784,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run the focused Automation Owned Reference tests and full Go suite on the exact updated main checkout. No Go tests were executed in this GitHub editing session; no pass is claimed.
 - Commits: 452d5e9 (runtime status), 483ff59 (regression test).
 - CI ignored by request.
+
+
+## 2026-12-22 — Project reference duplicate-target fixture compatibility
+
+- [x] Updated the acyclic-diamond graph fixture to inject a legacy duplicate edge directly into the loaded project metadata after constructing valid references through AddProjectReference.
+- [x] Updated the same-project/different-alias cycle fixture the same way. This preserves the defensive graph/resolver test while respecting the public API invariant that one loaded target cannot be added under two aliases.
+- [x] Clarified ProjectReferenceGraph documentation: graph traversal preserves raw loaded edges; Project.AddReference rejects creation of duplicate target aliases.
+- [ ] Re-run the two focused semantic tests and semantic package suite on the updated main checkout. Tests were not executed in this editing session.
+- [ ] Runtime CommitTransfersAndReleases timeout remains unlocalized. Current source review found no evident self-deadlock in the sequential Begin → Stage → Commit → Read → Close path; the supplied stack omits the blocked test goroutine frame. Obtain the complete goroutine dump before changing lock ordering.
+- CI ignored by request.
