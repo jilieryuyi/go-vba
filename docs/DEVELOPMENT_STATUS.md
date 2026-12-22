@@ -20,3 +20,11 @@
 - The provided timeout remains truncated before the blocked test goroutine. A complete `GOTRACEBACK=all` dump is required.
 - Shell-level GitHub access fails DNS resolution in this session; no local Go tests were run. No passing result claimed. CI ignored.
 
+
+
+## 2026-12-22 — Reentrant cleanup ordering fix
+
+- New failure detail: first cleanup pass emitted [B A N] rather than required [B N A]. This showed rejected Stage work was retained but drained only after the entire detached batch, violating global LIFO acquisition order.
+- Committed a change in internal/runtime/automation_owned_reference.go: RetryCleanupStatus now drains the immediate rejected-Stage queue after each detached callback, before processing older detached owners. Cleanup callbacks remain outside tx.mu; failures remain queued for retry.
+- Nested Clone assertion and Commit timeout remain unresolved. The visible Clone path attempts rollback of the earlier acquired sibling before returning its retained cleanup scope; the local test result still needs exact checkout verification. Commit excerpt still omits the blocked goroutine.
+- No Go tests run in this GitHub-only session. No passing result claimed. CI ignored.
