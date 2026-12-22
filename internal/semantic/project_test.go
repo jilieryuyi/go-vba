@@ -613,8 +613,8 @@ func TestAnalyzeProjectSemanticsHonorsOptionPrivateForImportedConstants(t *testi
 			count++
 		}
 	}
-	if count != 3 {
-		t.Fatalf("Option Private Module must hide both exports; SEM026 count=%d diagnostics=%+v", count, analysis.Diagnostics)
+	if count != 2 {
+		t.Fatalf("Option Private Module must hide both exports; SEM026 count=%d diagnostics=%+v; want one diagnostic per hidden optional default", count, analysis.Diagnostics)
 	}
 }
 
