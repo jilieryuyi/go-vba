@@ -178,9 +178,10 @@ func (member *DefaultMember) AcceptsArgumentCount(argumentCount int) bool {
 			return false
 		}
 		seenNames[key] = struct{}{}
-		if parameter.Passing != ast.ByRef && parameter.Passing != ast.ByVal {
-			return false
-		}
+		// An omitted Passing field represents VBA's default ByRef mode.
+		// Both ByRef and ByVal are valid for ordinary parameters; only
+		// ParamArray has a mandatory ByVal constraint below. The AST also
+		// carries the zero-value/default mode before semantic normalization.
 		if parameter.ParamArray {
 			if index != len(parameters)-1 || optionalSeen || parameter.Optional ||
 				parameter.Default != nil || parameter.Passing != ast.ByVal ||
