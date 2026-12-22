@@ -18930,3 +18930,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Obtain the complete, untruncated list of all 53 failing test names/diagnostics if additional failures remain after the supplied compile errors are reconciled.
 - [ ] Run `gofmt` and `go test ./... -count=1 -v -timeout 10s` in a full local checkout when execution is available. No test pass is claimed by source inspection alone.
 - Progress: all individually supplied diagnostics above have corresponding source fixes present on current `main`; execution verification remains outstanding. Do not infer that every one of the 53 reported failures is resolved from the truncated excerpt.
+
+
+## 2026-12-22 — AIX/Solaris extended-ACL implementation gate
+
+- [x] Inspect the module dependency surface: `go.mod` targets Go 1.23 and currently declares only `golang.org/x/sys v0.28.0` as an external dependency.
+- [x] Search the repository's indexed source for cgo imports/directives and existing AIX/Solaris ACL bindings; no matching implementation was found in the indexed results.
+- [x] Keep the existing descriptor-based research findings: AIX `aclx_fget` and Solaris `facl_get` are the candidate descriptor APIs; pathname-only inspection is not an acceptable substitute for checking the retained directory descriptor.
+- [ ] Decide and document the repository's cgo support policy before adding platform ACL bindings. The current module/build surface does not establish that cgo is permitted or that native AIX/Solaris C toolchains are available; do not add a cgo dependency based only on API discovery.
+- [ ] If cgo is not supported, identify a maintained pure-Go binding or explicitly retain the documented partial owner/mode gate and its ACL limitation. Any chosen path must fail closed for unsupported ACL models and retrieval errors.
+- [ ] Add ACL fixtures and grouped tests to the existing Unix WAL platform test file only after the binding and semantics can be verified on native AIX and Solaris.
+- Progress: dependency/build-policy reconnaissance recorded; no unsafe or unverified ACL code added. ACL enforcement remains **not implemented**; traditional UID/mode checks must not be described as extended-ACL validation.
