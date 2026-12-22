@@ -19483,3 +19483,10 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Corrected two With-relative UDT-array test fixtures to use complete, valid upper bounds rather than incomplete array dimensions (which generated unrelated SEM018 diagnostics). Commit: `085ef539527b6fa1cb42398ae0e01d24c180c837`.
 - [ ] Verify the focused semantic tests and full suite on this exact HEAD. No Go tests/cross-compiles executed in this pass; CI ignored. The supplied Windows pointer and UDT layout compile errors are already corrected in current source and do not match the current checkout.
 - [ ] Obtain the full panic/timeout stack; the current report is truncated.
+
+
+## 2026-12-22 — Follow-up: qualified module visibility and vet
+
+- [x] Standard-module qualified member lookup now treats `DefaultAccess` members as visible alongside Public/Global members, matching the existing qualified-module Get-target expectations. Explicit Private remains hidden. Commit: `880afbd2b804cc1297697861b16b758374ad5372`.
+- [x] Fixed the vet format mismatch for `VBAFileMode` in the Put UDT error path (`%s` → `%v`). Commit: `dda7dc9b7512cd0c462557d2735baaf0c5a0ac27`.
+- [ ] Re-run focused semantic tests and full Go suite on the exact current main HEAD; tests were not executable from this GitHub-only workflow. CI ignored.
