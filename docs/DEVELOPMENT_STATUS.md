@@ -25992,3 +25992,14 @@ The supplied report omits the tested commit SHA, most of the 50 failures, and co
 - Therefore, the repeated Windows and Interpreter compile diagnostics in the user-provided report are stale relative to the current main source. The three Semantic failures also correspond to the pre-`ast.ByVal` fixture snapshot; current test fixtures contain the fix.
 - No Go test command was executed in this session, so these are source-level verifications, not test-pass claims. Full current-main test status and the truncated panic/timeout failures remain unverified. CI was not inspected or used.
 - Plan reconciliation commit: `92f5d0f3af9509b3b543ecd112b5043e8a888c49`.
+
+## 2026-12-22 — Default-member argument-count and Optional fixture corrections
+
+- The newer Semantic failures exposed malformed synthetic test signatures, not a reason to relax `DefaultMember.AcceptsArgumentCount` or `AcceptsArguments`.
+- `TestDefaultMemberAcceptsArgumentCount`: all ParamArray signature fixtures now set `Passing: ast.ByVal`; this aligns with the existing validator and VBA ParamArray declaration rules.
+- Successful Optional parameters without an explicit default now use Variant in the fixtures. The previous `Optional Long` signatures without a default were invalid, so the validator's rejection was correct.
+- `TestDefaultMemberAcceptsArguments`: corrected `optional omitted` and `optional named case insensitive` fixtures to Variant. `TestDefaultMemberAcceptsArgumentCount`: corrected Optional omission/supply fixtures likewise.
+- Production validation remains strict: required fixed arguments are still required; ParamArray must remain final, ByVal, Variant, and array; Optional non-Variant parameters need a default.
+- Commits: `cb9d239e57460e674d3f4cd1456b38d9f7ade23d`, `15a7bf3470909f82894a5460b3c3baaef19517c`.
+- Plan update: `3ab713f571c0b237ca483511be5bbc736aa29760`.
+- Tests were not executed in this session; no pass claim is made. CI remains intentionally ignored. The reported panic/timeout stacks are still unavailable in full.
