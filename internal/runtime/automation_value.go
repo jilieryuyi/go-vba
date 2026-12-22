@@ -128,6 +128,11 @@ func (err *AutomationCloseError) RetryCleanup() error {
 type AutomationCloneError struct {
 	Cause error
 	Cleanup *AutomationResourceScope
+
+	// deferFirstRetry prevents the transaction-level admission pass from
+	// immediately repeating a rollback that already failed inside a nested
+	// clone or panicked. The obligation remains queued for an explicit retry.
+	deferFirstRetry bool
 }
 
 func (err *AutomationCloneError) Error() string {
@@ -244,6 +249,7 @@ func CloneOwnedAutomationValue(value AutomationValue) (AutomationValue, error) {
 	return AutomationValue{}, &AutomationCloneError{
 		Cause: errors.Join(fmt.Errorf("clone Automation value: %w", err), rollbackErr),
 		Cleanup: &cleanup,
+		deferFirstRetry: hasNestedCleanup || errors.Is(rollbackErr, ErrAutomationResourceCleanupPanicked),
 	}
 }
 
