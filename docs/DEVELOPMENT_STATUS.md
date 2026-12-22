@@ -26006,3 +26006,13 @@ The supplied report omits the tested commit SHA, most of the 50 failures, and co
 
 - Follow-up review normalized the remaining Optional fixtures in the two default-member test functions to Variant, including negative cases. This prevents unrelated invalid `Optional Long` signatures from short-circuiting tests for duplicate names, positional-after-named, nil arguments, and Optional-before-ParamArray.
 - Additional commit: `37c097118bb81975f0bab5e1f17d6c1938460193`.
+
+
+## 2026-12-22 — Default-member fixture normalization checkpoint
+
+- Current inspected `main` head before this documentation update: `5d132c7cc63737f616f4dbc6ded09d9d32749e20`.
+- Re-read the complete default-member argument-count and argument-shape test tables in `internal/semantic/project_test.go`. The corrected fixtures now model Optional-without-default as Variant and ParamArray as ByVal Variant array.
+- Required fixed-parameter rejection is still explicitly covered, including omitted placeholders before the ParamArray position. ParamArray named-argument rejection, duplicate names, positional-after-named, nil argument/value, and omitted ParamArray element cases remain in the same test function/file.
+- No production behavior was changed: the previous failure report is stale relative to the newly normalized fixtures, and there is no exact-current-head execution evidence to justify changing the validator or weakening signature checks.
+- No new test file was created. No Go tests were executed. CI was not queried, inspected, or used.
+- Next: reconcile a fresh full test report against the exact current `main` SHA; reproduce any remaining Semantic failure in isolation, then fix and extend the existing module test file only.
