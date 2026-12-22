@@ -19830,3 +19830,22 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Validation: source-level patch only; no local Go tests or gofmt executed in this session because GitHub DNS/network prevents obtaining a local checkout. No test pass is claimed.
 - Implementation commit: `2fef539c0f8458295cb379bdbc2f846b68245a67`.
 - CI ignored per user instruction.
+
+
+## 2026-12-22 — Repeated StageBatch failures after the retry fix
+
+- Latest observed remote `main` HEAD: `250ffd1405773572e7256ffb9d917f2ebad48a05`.
+- Verified that `main` contains implementation commit `2fef539c0f8458295cb379bdbc2f846b68245a67` (`fix(runtime): retry partial StageBatch clone cleanup immediately`). Its diff removes the early return for a non-nil `AutomationCloneError.Cleanup`; the current `StageBatch` path enqueues the partial cleanup and earlier candidates, then calls `RetryCleanupStatus` unconditionally.
+- The two reported test assertions are present at the supplied test-file line locations on current `main`. Therefore the repeated result is not explained by the previously fixed early-return branch if the failing checkout contains this implementation commit.
+- Remaining possible divergence is the failing checkout not containing the fix, or `RetryCleanupStatus` declining the drain because `cleanupMu.TryLock()` reports another cleanup pass active. The latter must be established with the exact local SHA and blocked goroutine/lock trace; replacing TryLock with a blocking lock is unsafe because cleanup callbacks may re-enter.
+- `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases` still cannot be diagnosed from an alarm-only, truncated stack. Its test body remains synchronous; no lock-order patch is justified without the test goroutine frame.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Confirm StageBatch retry fix is on remote main | Complete | 100% |
+| Reconcile failing local checkout with remote main | Blocked on local `git rev-parse HEAD` | 50% |
+| Identify why cleanup drain does not retry in the reported run | Blocked on local lock/stack trace | 40% |
+| Diagnose Commit timeout | Blocked on complete test goroutine stack | 20% |
+| Further source patch and focused test verification | Not started; avoid speculative synchronization changes | 0% |
+
+No source or test file changed in this follow-up. Local Go tests remain unavailable in this execution environment; no test pass is claimed. CI remains ignored.
