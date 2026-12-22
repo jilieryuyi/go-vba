@@ -1772,14 +1772,14 @@ func TestPutRejectsDynamicUDTArrayWithNestedDeclarationIdentityMismatchAtomicall
 	if !bytes.Equal(fs.files["nested-identity.dat"].data, original) {
 		t.Fatalf("failed Put changed file bytes: got %x, want %x", fs.files["nested-identity.dat"].data, original)
 	}
-	position, err := ctx.LocFileNumber(46)
+	position, err := ctx.Loc(46)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if position != 0 {
 		t.Fatalf("file position after rejected Put = %d, want 0", position)
 	}
-	if !ctx.IsFileNumberOpen(46) {
+	if _, open := ctx.openFiles[46]; !open {
 		t.Fatal("file was closed after rejected Put")
 	}
 	_ = ctx.CloseFileNumber(46)
