@@ -81,3 +81,10 @@
 - Latest run cannot complete linking `go-vba.test.exe` or `internal/semantic.test.exe`; `internal/runtime` compilation also cannot write `_pkg_.a`. All fail with Windows `There is not enough space on the disk`.
 - The reported failing work directory is `$WORK` but this run does not include its resolved path, nor the actual `TMP`/`TEMP`/`GOTMPDIR`, cache location, or volume free-space output. Previous requests for these diagnostics have not yet been answered, so the actual active temp volume remains unknown. Repeating source edits would be unjustified.
 - Next action: in the exact PowerShell session that launches Go, inspect `Get-PSDrive -PSProvider FileSystem`, `$env:TEMP`, `$env:TMP`, `$env:GOTMPDIR`, and `go env GOCACHE`; then set `TMP`, `TEMP`, and `GOTMPDIR` to a directory on a genuinely spacious volume, move `GOCACHE` there too, stop all Go processes before cleaning stale caches/work dirs, and rerun. CI ignored.
+
+
+## 2026-12-22 — Runtime archive write still blocked by disk capacity
+
+- Latest `go test ./... -count=1 -v -timeout 10s` again fails while compiling `internal/runtime`: `write $WORK\\b138\\_pkg_.a: There is not enough space on the disk`.
+- This is the same build-workspace storage failure as prior reports. The user has not supplied the requested PowerShell environment/free-space diagnostics, so the actual `$WORK` volume and whether TMP/TEMP/GOTMPDIR relocation took effect remain unknown. No source-level failure is demonstrated; do not modify runtime code or count this as a failing test case.
+- Next: from the exact PowerShell process launching Go, print `$env:TMP`, `$env:TEMP`, `$env:GOTMPDIR`, `go env GOCACHE`, `go env GOTMPDIR`, and `Get-PSDrive -PSProvider FileSystem`; then set TMP/TEMP/GOTMPDIR to a spacious volume, move GOCACHE there, stop Go processes before cleanup, and retry. CI ignored.
