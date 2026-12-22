@@ -1,3 +1,11 @@
+## 2026-12-22 — TypeLib semantic VARFLAGS and raw-bit regression
+
+- [x] Add `TestVariableExposesSemanticVARFLAGSWithoutLosingRaw` to the existing `internal/typelib/model_test.go` module test group. The regression combines documented semantic bits with unknown raw bit `0x8000`, checks the semantic helpers independently, verifies unrelated semantics remain false, and asserts the complete raw bitset remains queryable and unchanged.
+- [x] Keep the change test-only: current `Variable.HasFlag` and semantic helpers already implement the intended known-bit interpretation while retaining the original uint16 value; no production change or new test file was justified.
+- [ ] Execute the focused TypeLib tests and the full Go test suite when a local execution environment is available. This item remains open; source inspection and commit creation are not test execution.
+- Code/test commit: 6e1cee0d0a790aa801e345926e5f8abfb55d7f94.
+- Progress: the semantic/raw-bit regression is committed; snapshot round-trip and native Automation import regressions remain separate acceptance paths.
+
 ## 2026-12-22 — Recovery lease release marker identity revalidation
 
 - [x] Close the release gap identified in the prior audit: `Release` now passes the exact marker bytes captured when the lease was acquired into the removal helper, instead of asking the helper to unlink an unchecked name.
