@@ -1,3 +1,10 @@
+## 2026-12-22 — Implements project type shadowing
+
+- Fixed `buildImplementsProjectContext` scope chaining: own project declarations now precede referenced-project exports, preventing a same-spelled imported class from shadowing the local class type during interface signature comparison.
+- Existing regression `TestDiagnoseImplementsDirectiveUsesReferencedProjectTypeIdentity` is the acceptance test; not executed in this environment.
+- Commit: `3bf4d72ad3f59e6c972a087ddc5320d804187f4c`; plan update: `80a3c392f9222d64ffbcb38f822cec7e988dbb14`.
+- Verification remains pending. CI was not inspected or used.
+
 ## 2026-12-22 — semantic With binding and CoClass identity validation
 
 - Fixed duplicate `ResolveStatements` bindings caused by implicit With-member rewriting revisiting the same receiver AST node. Added node-level deduplication; the existing semantic regression test is retained.
