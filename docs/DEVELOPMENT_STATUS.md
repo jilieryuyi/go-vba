@@ -26016,3 +26016,14 @@ The supplied report omits the tested commit SHA, most of the 50 failures, and co
 - No production behavior was changed: the previous failure report is stale relative to the newly normalized fixtures, and there is no exact-current-head execution evidence to justify changing the validator or weakening signature checks.
 - No new test file was created. No Go tests were executed. CI was not queried, inspected, or used.
 - Next: reconcile a fresh full test report against the exact current `main` SHA; reproduce any remaining Semantic failure in isolation, then fix and extend the existing module test file only.
+
+
+## 2026-12-22 — DefaultMember default-passing and Windows/GoSub test build repair
+
+- Fixed `internal/semantic/default_members.go`: omitted parameter-passing metadata is accepted as VBA's default ByRef mode for ordinary parameters. ParamArray continues to require explicit ByVal Variant array semantics. This addresses the supplied `required_then_paramarray_supplied`, `optional_omitted`, and `optional_named_case_insensitive` failures at their common cause.
+- Fixed Windows Automation test seam mismatches in `internal/runtime/automation_invoke_windows_test.go`: pointer/uintptr comparisons, BSTR length callback parameter type, and SAFEARRAY lower/upper-bound output pointer types now match the production declarations.
+- Restored shared For Each test fixtures in `internal/interpreter/gosub_test.go` for the existing GoSub Resume/Exit For tests, including enumerator lifecycle counters and the injected ByRef writeback error. No separate fixture/test file was created.
+- Source-level recheck confirms the reported old callback signatures and missing fixture declarations are no longer present.
+- No Go tests were executed in this session; test status remains unverified. CI was intentionally ignored.
+- Commits: `be67f5d479f03e35b4ff8332fa576f82e004092b`, `2c9609806aee5cb0d6e4dbd0277d1094f89b1472`, `fa24b22a51ccb6a05fc167aa2ac2aa79f007850d`.
+- Next: run focused and full local Go tests against the resulting `main`; fix any remaining genuine compile/runtime failures before marking this workstream complete.
