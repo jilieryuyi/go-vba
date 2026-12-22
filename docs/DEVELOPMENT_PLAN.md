@@ -19581,7 +19581,7 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 ## 2026-12-22 — 149-failure report (nested With receiver references)
 
 - [x] Re-inspected current `main`: `ResolveStatements` contains no AST-node de-duplication pass; `addExpression` applies `bindWithRelativeGetTarget` and appends `ResolveExpression` results per statement occurrence. The `WithStatement` branch binds a nested receiver against the enclosing receiver before pushing it.
-- [x] Re-inspected `bindWithRelativeGetTarget`: implicit member expressions clone the active receiver expression; clone covers identifier, member, index, parenthesized, unary, binary, call, and case-test expressions.
+- [x] Re-inspected `bindWithRelativeGetTarget`: implicit member expressions are bound to the active receiver while preserving the source AST; composite recursion covers identifier-independent expression branches.
 - [ ] User still reports 1 instead of 4/7/3 for the three With tests. This is inconsistent with the fetched `main` implementation; do not add another speculative patch until the test worktree is identified.
 - [ ] Request exact `git rev-parse HEAD`, `git status --short`, and `git log -1 --oneline` from the directory where `go test` ran. Then rerun the three focused tests on the verified HEAD. The 149-case report does not include panic/timeout stacks, so those remain untriaged. Go tests not run here; CI ignored.
 
@@ -19596,3 +19596,6 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run the focused semantic regressions and full Go suite in a Go-enabled checkout. This GitHub editing session cannot execute Go tests; no test pass is claimed.
 - [ ] Reconcile the remaining 148 reported failures and panic/timeout stacks from a complete fresh local run. CI results are ignored as requested.
 - Progress: three reported failures have concrete source/fixture/test corrections committed; runtime verification and the remaining failure set are open.
+
+
+- [x] Follow-up review corrected the Get-target fixture's expected forbidden-target diagnostic count to 3 (local Object variable, explicit class field, and With-relative class field). Updated stale binder comments to reflect receiver identity preservation and per-occurrence traversal.
