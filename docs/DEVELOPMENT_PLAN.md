@@ -19229,3 +19229,10 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Re-run the exact failing command against the latest main HEAD and provide the complete panic/timeout stack if it persists. This environment cannot execute Go commands, so source inspection is not a substitute for test execution.
 - [x] CI results remain ignored.
 - Progress: all visible compiler diagnostics are stale/mismatched against current main; parser source already contains direct guards for the three repeated failures. Runtime test execution remains unverified.
+
+## 2026-12-22 — File I/O test compile compatibility
+
+- [x] Updated the three open-file-preservation assertions in `internal/interpreter/get_put_file_test.go` to inspect the existing `ctx.openFiles` map directly; the removed `EvaluationContext.IsFileNumberOpen` API is not part of current main.
+- [x] Removed two obsolete `.(*memoryVBAStream)` assertions because `memoryFileSystem.files` is already typed as `map[string]*memoryVBAStream`.
+- [ ] Full Go test/build execution remains pending; no claim of passing tests.
+- CI remains intentionally ignored.
