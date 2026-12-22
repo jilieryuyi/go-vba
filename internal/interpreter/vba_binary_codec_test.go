@@ -1365,7 +1365,7 @@ func TestRandomDynamicArrayDescriptorAcceptsVBAExtremeLongBounds(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := array.SetElement(test.bound.Lower, runtime.Long(0x12345678)); err != nil {
+			if err := array.SetElement(int32(test.bound.Lower), runtime.Long(0x12345678)); err != nil {
 				t.Fatal(err)
 			}
 
