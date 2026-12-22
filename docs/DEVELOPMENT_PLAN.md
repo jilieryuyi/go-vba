@@ -19049,3 +19049,17 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused semantic/TypeLib tests and the full Go test suite when a local Go execution environment is available. Source inspection and commits are not test-pass evidence.
 - [x] Ignore CI completely for prioritization, validation, and completion decisions, per user instruction.
 - Progress: the three named semantic/CoClass issues have corresponding source/test-fixture changes committed; Windows event sink compile repairs are also committed. Runtime verification and the remaining untruncated failure audit are open.
+
+
+## 2026-12-22 — Reconcile supplied 50-failure report against current main
+
+- [x] Re-fetch the named semantic, TypeLib, Windows Event Sink, and interpreter test/source files from `main`; use current blob revisions rather than assuming the supplied diagnostics match HEAD.
+- [x] Confirm `ResolveStatements` has both per-expression and final API-boundary AST-node deduplication. The reported duplicate `customer` binding cannot be reproduced from this checked-in implementation; treat that output as stale or from a different source revision until its tested SHA is supplied.
+- [x] Confirm the CoClass fixture currently uses local `ILocalSecond` as the default implemented interface and external `ISecond` as the explicit default reference; `Library.Validate` now performs only structural name checks and leaves qualified identity comparison to provider resolution. The supplied structural-validation failure describes an older fixture.
+- [x] Confirm current Windows Event Sink test uses the fixture's `closed` counter and calls the declared `nativeEventSysFreeString`; supplied `closeCalls` and undefined procedure diagnostics do not match current `main`.
+- [x] Confirm current interpreter sources contain `arrayIdentityTestObject`, the one-result `evalFileIOBuiltin` helper, a local `macID` value instead of `H54455854`, and runtime uint32-to-int32 conversion for high-bit MacID. Supplied compile excerpts for those locations are stale against current files.
+- [ ] Investigate the remaining live semantic acceptance failure `TestDiagnoseImplementsDirectiveUsesReferencedProjectTypeIdentity`: current test still expects SEM048, but supplied output reports no diagnostics. Trace qualified target discovery, method visibility, and type identity resolution without weakening owner identity checks.
+- [ ] Obtain the exact commit SHA used by the failing local `go test` invocation and the complete untruncated 50-failure output, including panic/timeout stacks. Do not patch from truncated or revision-mismatched compiler excerpts.
+- [ ] Run focused semantic tests and full local Go tests when an execution environment matching the repository is available. No test pass is claimed by source inspection.
+- [x] Ignore CI entirely as requested; do not query or use CI status in this plan.
+- Progress: four named diagnostic groups (With, CoClass fixture, Windows event sink, interpreter compile examples) are reconciled as stale relative to current `main`; the Implements no-diagnostic regression remains open for source-level investigation. Runtime verification remains pending.
