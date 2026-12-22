@@ -18866,3 +18866,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep coverage in `host_argument_transaction_registry_wal_unix_fallback_test.go`; no new test file.
 - [ ] Run focused OpenBSD/NetBSD/DragonFly/AIX/Solaris tests and cross-builds on assigned runners; inspect actual step logs.
 - Progress: test seam and regression committed; runtime validation remains pending Issue #10 runner allocation.
+
+
+## 2026-12-22 — WAL public durability capability parity
+
+- [x] Audit the public `DurabilityCapabilities()` report against Unix and portable directory-sync implementations.
+- [x] Document that AIX supports WAL file-content sync but not the current directory-entry fsync path; document the same explicit false capability for non-Unix fallback targets.
+- [x] Extend the existing grouped Unix fallback capability test to open a WAL and assert public `AppendOnlyJournal`, `FileContentSync`, and `DirectoryEntrySync` fields match the implementation helper.
+- [ ] Run the public API regression on OpenBSD/NetBSD/DragonFly/AIX/Solaris native runners and inspect CI logs; runner allocation remains outstanding.
+- Progress: API-level assertion and ADR clarification committed; runtime validation pending.
