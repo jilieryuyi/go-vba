@@ -85,7 +85,7 @@ func TestBuildNativeAutomationSafeArrayClosedScopeDoesNotRetryFailedDestroyImmed
 
 	destroyCalls := 0
 	safeArrayDestroyCall = func(pointer uintptr) uintptr {
-		if pointer == nil { t.Fatal("SafeArrayDestroy received NULL") }
+		if pointer == 0 { t.Fatal("SafeArrayDestroy received NULL") }
 		destroyCalls++
 		if destroyCalls == 1 { return uintptr(uint32(0x80004005)) }
 		return originalDestroy(pointer)
