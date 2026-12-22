@@ -1,3 +1,22 @@
+## 2026-12-22 — Serialize transaction cleanup passes and preserve reentrant work
+
+- [x] Verified the exact remote `main` HEAD before this change: `0273972819a75db22a96cfa53e3dbfe4ddc2bca4`. The three reported tests and their assertions are present in the existing `internal/runtime/automation_owned_reference_test.go`.
+- [x] Root-caused the reentrant pending-owner failure: transaction `retryCleanupStatus` detached and ran cleanup without acquiring `cleanupMu`; nested cleanup could therefore execute concurrently and consume the owner instead of leaving it queued for the active pass.
+- [x] Root-caused the StageBatch duplicate-attempt failure: the same missing transaction-level cleanup serialization allowed a failed batch's immediate retry to run while another Release callback owned the cleanup pass.
+- [x] Updated `retryCleanupStatus` to use non-blocking `cleanupMu.TryLock`. Concurrent/reentrant retry requests now return incomplete without running Release callbacks in parallel; queued obligations remain available to the active pass or a later explicit retry.
+- [x] Updated `closeRejectedStage`: when a cleanup pass is active, a rejected Stage owner is assigned its acquisition order and queued in `pendingImmediate`; the active pass drains it immediately after its current callback. Duplicate queueing of the same owner is prevented.
+- [x] Kept all regression coverage in the existing `internal/runtime/automation_owned_reference_test.go`; no new test file added.
+- [ ] Run the three focused tests and the full `go test ./... -count=1 -v -timeout 10s` in the user's Windows checkout; local Go execution is unavailable in this GitHub editing session.
+- [ ] Investigate `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases` only with its complete untruncated blocked-goroutine stack if it still times out after this serialization correction. The supplied stack excerpt does not identify the blocked operation; no speculative Commit lock change was made.
+- CI results intentionally ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reentrant cleanup queues nested rejected-Stage owner | Source fix committed; focused execution pending | 95% |
+| StageBatch avoids immediate retry during peer cleanup pass | Source fix committed; focused execution pending | 95% |
+| Commit transfer/release timeout | Still unlocalized; requires complete goroutine dump | 20% |
+| Focused and full local Go tests | Not run in this environment | 0% |
+
 
 
 ## 2026-12-22 — Reconcile latest three Owned Reference failures
