@@ -18828,3 +18828,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Obtain runner-backed AIX and Solaris execution (the current workflow only cross-compiles these targets), plus Linux/Windows/macOS workflow execution; inspect actual logs and repair concrete failures.
 - [ ] Continue the platform audit of AIX/Solaris WAL marker and snapshot publication durability, separating regular-file sync guarantees from directory-entry durability and preserving explicit failure semantics.
 - Progress: repeated-scan stream handling and AIX unsupported-directory-sync behavior are implemented and documented; AIX/Solaris native execution and broader publication-durability audit remain open.
+
+
+## 2026-12-22 — AIX WAL directory-sync capability consistency
+
+- [x] Trace every WAL directory-sync caller after the AIX stale-temp cleanup correction: checkpoint snapshot publication, writer-lease acquire/release/retry, and stale marker removal all use the shared capability helper or sync entry point.
+- [x] Fix the remaining inconsistency in `host_argument_transaction_registry_wal_dirsync_unix.go`: AIX now returns without attempting unsupported directory `fsync`, and `walSnapshotDirectorySyncSupported()` reports false so writer-lease paths do not call the retained directory handle's `Sync` callback.
+- [x] Add `TestUnixFallbackWALDirectorySyncCapability` to the existing grouped Unix fallback test file. It asserts AIX reports unsupported and bypasses the sync callback, while other fallback Unix targets retain the supported callback path. No new test file.
+- [ ] Run the new test and WAL checkpoint/writer-lease lifecycle suite on native AIX; cross-compilation cannot validate AIX filesystem sync semantics. Recheck Solaris and the other Unix fallback targets for unchanged sync behavior.
+- [ ] Review API durability reporting and documentation so AIX's file-content sync and directory-entry durability are not conflated.
+- Progress: shared AIX capability reporting and all common writer-lease/checkpoint callers are aligned; source/test commits are on main, runtime validation remains pending.
