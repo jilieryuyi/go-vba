@@ -31,7 +31,7 @@ AIX/Solaris likewise pin and validate the directory descriptor and open the mark
 ## Latest implementation checkpoint
 
 - Added `TestFreeBSDWALSnapshotQuarantineCollisionExhaustionPreservesEntry` to the existing FreeBSD WAL test file. The injected rename primitive returns `EEXIST` on every call; the test checks exactly eight attempts, `removed == false`, and preservation of the original inode and bytes.
-- Commit: `a5cfbb49e3d28f9fce297b1ab76297dc44a77229`.
+- Initial test commit: `a5cfbb49e3d28f9fce297b1ab76297dc44a77229`; follow-up assertion type correction: `5296b8baf91ad7bf26e346d1bb5c7e191ceb3e7f`.
 - This regression is source-added but not yet runtime-validated: the GitHub Actions runners have remained queued in the observed snapshots.
 
 ## Progress
