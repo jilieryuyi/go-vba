@@ -62,7 +62,7 @@ func TestBuildNativeAutomationVariantArgTransfersBSTRToVariantClear(t *testing.T
 		t.Fatal(err)
 	}
 	pointer := uintptr(binary.LittleEndian.Uint64(value.layout.unionBytes()[:]))
-	if pointer == nil {
+	if pointer == 0 {
 		t.Fatal("BSTR pointer is NULL")
 	}
 	length, _, _ := procSysStringLen.Call(pointer)
@@ -445,7 +445,7 @@ func TestBuildNativeAutomationVariantArgClosedScopeRetriesLateBSTRCleanupOnce(t 
 	calls := 0
 	variantClearCall = func(pointer unsafe.Pointer) uintptr {
 		calls++
-		if pointer == nil {
+		if pointer == 0 {
 			t.Fatal("VariantClear received a nil VARIANT pointer")
 		}
 		if calls == 1 {
