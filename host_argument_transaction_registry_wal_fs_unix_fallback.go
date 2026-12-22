@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"runtime"
 	"strings"
 
 	"golang.org/x/sys/unix"
@@ -125,7 +126,13 @@ func cleanupStaleWALSnapshotTempsAtDirectoryWithEnumerationHook(directory *os.Fi
 		}
 		mutated = true
 	}
-	if mutated || cleanupErr == nil {
+	if (mutated || cleanupErr == nil) && runtime.GOOS != "aix" {
+		// AIX fsync requires a descriptor opened for writing and is documented
+		// for regular files; this pinned directory descriptor is read-only.
+		// fsync_range does not require write access, but is likewise not a
+		// documented directory-metadata synchronization primitive. Do not turn
+		// every successful AIX cleanup into EBADF/EINVAL; directory-entry
+		// crash durability remains a documented AIX limitation.
 		if err := directory.Sync(); err != nil {
 			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: persist stale WAL snapshot-temp cleanup: %w", err))
 		}
