@@ -7,3 +7,13 @@
 - Commit timeout remains unlocalized because the supplied excerpt omits the blocked test goroutine. Do not change lock ordering without complete `GOTRACEBACK=all` output.
 - Next commands on the user's checkout: `git rev-parse HEAD`; `git status --short`; run the two focused failing tests; then `GOTRACEBACK=all go test ./internal/runtime -run '^TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases$' -count=1 -v -timeout 30s`.
 - No Go tests were executed in this GitHub-only editing session. No passing result claimed. CI ignored. Keep all related tests in `internal/runtime/automation_owned_reference_test.go`.
+
+ 
+
+## Continuation — repeated 155-failure report
+
+- Report count fell from 172 to 155, but all three displayed failures repeat at the same test lines. Current remote `main` at review: `2c10feb6d8463954f06f8548dc5128de11dff9b1`.
+- Source/test paths rechecked: VT_I4 declaration precedes transaction creation and Stage's type mismatch returns a non-nil error; nested Clone rollback closes the earlier sibling and sets deferred-first-retry when cleanup fails; Commit releases tx/cell/global locks before external cleanup.
+- No source changes made: the local failing checkout SHA/worktree and complete Commit blocked-goroutine stack are still absent. Avoid guessing at synchronization changes.
+- Next required evidence from the tested checkout: `git rev-parse HEAD`, `git status --short`, both focused assertion test outputs, and complete `GOTRACEBACK=all go test ./internal/runtime -run '^TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases$' -count=1 -v -timeout 30s` output.
+- Tests not run in this environment; CI ignored. Keep tests in `internal/runtime/automation_owned_reference_test.go`.
