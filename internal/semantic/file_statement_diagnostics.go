@@ -192,6 +192,33 @@ func bindWithRelativeGetTarget(expression, receiver ast.Expression) ast.Expressi
 }
 
 
+// getGetTargetProjectContext returns the canonical semantic snapshots for
+// a declaration owner. Rebuilding scopes here loses the reference-import
+// layers attached during project analysis and can make imported UDT fields
+// appear unresolved even though their export snapshot is complete.
+func getGetTargetProjectContext(projectIdentity string, scopes *ProjectScopes, references *ProjectReferenceResolver) (*ProjectScopes, *ProjectReferenceResolver) {
+	if projectIdentity == "" || scopes == nil || projectIdentity == scopes.ProjectIdentity {
+		return scopes, references
+	}
+	if references == nil {
+		return nil, nil
+	}
+	if view := references.nestedViews[projectIdentity]; view != nil && view.scopes != nil {
+		return view.scopes, references.nestedResolvers[projectIdentity]
+	}
+	for alias, view := range references.aliases {
+		if view == nil || view.ProjectIdentity != projectIdentity || view.scopes == nil {
+			continue
+		}
+		resolver, err := references.ReferencedResolver(alias)
+		if err != nil {
+			return nil, nil
+		}
+		return view.scopes, resolver
+	}
+	return nil, nil
+}
+
 // resolveGetTargetUDTField resolves a UDT field in the project that owns the
 // UDT declaration. Imported UDT symbols retain their source declaration, but
 // their fields cannot be looked up in the consumer project's scope tree.
@@ -203,28 +230,7 @@ func resolveGetTargetUDTField(receiverType ResolvedType, fieldName string, scope
 	if !ok || declaration == nil {
 		return ResolvedType{}, nil, false
 	}
-	ownerScopes := scopes
-	ownerReferences := references
-	if receiverType.ProjectIdentity != "" && scopes != nil && receiverType.ProjectIdentity != scopes.ProjectIdentity {
-		ownerScopes = nil
-		if references != nil {
-			for alias, view := range references.aliases {
-				if view == nil || view.ProjectIdentity != receiverType.ProjectIdentity || view.project == nil {
-					continue
-				}
-				var err error
-				ownerScopes, err = BuildProjectScopes(view.project)
-				if err != nil {
-					return ResolvedType{}, nil, false
-				}
-				ownerReferences, err = references.ReferencedResolver(alias)
-				if err != nil {
-					return ResolvedType{}, nil, false
-				}
-				break
-			}
-		}
-	}
+	ownerScopes, ownerReferences := getGetTargetProjectContext(receiverType.ProjectIdentity, scopes, references)
 	if ownerScopes == nil {
 		return ResolvedType{}, nil, false
 	}
@@ -545,21 +551,9 @@ func getTargetTypeForbidden(resolved ResolvedType, scopes *ProjectScopes, refere
 		if !ok || declaration == nil {
 			return false
 		}
-		fieldScopes := scopes
-		fieldReferences := references
-		if references != nil && resolved.ProjectIdentity != "" {
-			for alias, view := range references.aliases {
-				if view == nil || view.ProjectIdentity != resolved.ProjectIdentity || view.project == nil {
-					continue
-				}
-				if referencedScopes, scopeErr := BuildProjectScopes(view.project); scopeErr == nil {
-					fieldScopes = referencedScopes
-				}
-				if referencedResolver, resolverErr := references.ReferencedResolver(alias); resolverErr == nil {
-					fieldReferences = referencedResolver
-				}
-				break
-			}
+		fieldScopes, fieldReferences := getGetTargetProjectContext(resolved.ProjectIdentity, scopes, references)
+		if fieldScopes == nil {
+			return false
 		}
 		for _, field := range declaration.Fields {
 			if field == nil || field.Type == nil {
