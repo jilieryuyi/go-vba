@@ -1011,7 +1011,8 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 		owner, err := NewAutomationOwnedValue(values[cell])
 		if err != nil {
 			var cloneErr *AutomationCloneError
-			if errors.As(err, &cloneErr) && cloneErr != nil && cloneErr.Cleanup != nil {
+			deferCloneRetry := errors.As(err, &cloneErr) && cloneErr != nil && cloneErr.deferFirstRetry
+			if cloneErr != nil && cloneErr.Cleanup != nil {
 				tx.mu.Lock()
 				tx.enqueueCloneCleanupWithOrderLocked(cloneErr, sequence)
 				tx.mu.Unlock()
@@ -1031,7 +1032,7 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 			// later caller-driven cleanup pass: retrying it here would invoke the
 			// same failed Release twice before StageBatch returns. Preserve that
 			// boundary even when another StageBatch cleanup pass is in flight.
-			if cloneErr != nil && cloneErr.deferFirstRetry {
+			if deferCloneRetry {
 				return stageErr
 			}
 			// Provider-returned partial clones retain the established immediate
@@ -1492,110 +1493,54 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanupStatus() (complete bo
 			}
 			continue
 		}
-		if item.clone.deferFirstRetry {
-			// CloneOwnedAutomationValue already attempted this rollback. A
-			// nested rollback callback or a panicking Release must not be
-			// invoked a second time by the same StageBatch admission pass.
-			item.clone.deferFirstRetry = false
-			failedCloneCleanup = append(failedCloneCleanup, item.clone)
-			continue
-		}
 		if cleanupErr := item.clone.RetryCleanup(); cleanupErr != nil {
 			result = errors.Join(result, cleanupErr)
 			failedCloneCleanup = append(failedCloneCleanup, item.clone)
 		}
 	}
 
-	// Cleanup callbacks may admit more work while this pass owns cleanupMu.
-	// Drain that newly queued work after the active callback returns. Keep it
-	// separate from the detached batch above: a failed item from the original
-	// batch must not be retried twice in one RetryCleanupStatus call.
+	// Only rejected Stage candidates are marked for same-pass cleanup.
+	// Ordinary work admitted re-entrantly by a Release callback remains queued
+	// for the next caller-driven RetryCleanupStatus pass. Reporting complete
+	// while such work is pending would lose the non-blocking re-entry contract.
 	for {
 		tx.mu.Lock()
-		queuedOwners := tx.pending
-		tx.pending = nil
-		queuedClones := tx.pendingCloneCleanup
-		tx.pendingCloneCleanup = nil
 		immediate := tx.pendingImmediate
 		tx.pendingImmediate = nil
-		for _, owner := range queuedOwners {
-			tx.assignPendingOrderLocked(owner)
-		}
 		for _, owner := range immediate {
 			tx.assignPendingOrderLocked(owner)
 		}
-		for _, cloneErr := range queuedClones {
-			tx.assignCloneCleanupOrderLocked(cloneErr)
-			if cloneErr != nil {
-				tx.inFlightCloneCleanup[cloneErr] = struct{}{}
-			}
-		}
 		tx.mu.Unlock()
 
-		if len(queuedOwners) == 0 && len(queuedClones) == 0 && len(immediate) == 0 {
+		if len(immediate) == 0 {
 			break
 		}
-
-		newItems := make([]cleanupItem, 0, len(queuedOwners)+len(queuedClones)+len(immediate))
-		seenOwners := make(map[*AutomationOwnedValue]struct{}, len(queuedOwners)+len(immediate))
-		for _, owner := range append(queuedOwners, immediate...) {
+		seen := make(map[*AutomationOwnedValue]struct{}, len(immediate))
+		items := make([]cleanupItem, 0, len(immediate))
+		for _, owner := range immediate {
 			if owner == nil {
 				continue
 			}
-			if _, duplicate := seenOwners[owner]; duplicate {
+			if _, duplicate := seen[owner]; duplicate {
 				continue
 			}
-			seenOwners[owner] = struct{}{}
-			tx.mu.Lock()
-			sequence := tx.pendingOrder[owner]
-			tx.mu.Unlock()
-			newItems = append(newItems, cleanupItem{sequence: sequence, owner: owner})
+			seen[owner] = struct{}{}
+			items = append(items, cleanupItem{sequence: tx.pendingOrder[owner], owner: owner})
 		}
-		for _, cloneErr := range queuedClones {
-			if cloneErr == nil {
-				continue
-			}
-			tx.mu.Lock()
-			sequence := tx.pendingCloneOrder[cloneErr]
-			tx.mu.Unlock()
-			newItems = append(newItems, cleanupItem{sequence: sequence, clone: cloneErr})
-		}
-		sort.SliceStable(newItems, func(i, j int) bool { return newItems[i].sequence > newItems[j].sequence })
-		for _, item := range newItems {
-			if item.owner != nil {
-				if closeErr := item.owner.Close(); closeErr != nil {
-					result = errors.Join(result, closeErr)
-					failed = append(failed, item.owner)
-				} else if item.owner.cleanupPendingStatus() {
-					failed = append(failed, item.owner)
-				} else {
-					tx.mu.Lock()
-					delete(tx.pendingOrder, item.owner)
-					tx.mu.Unlock()
-				}
-				continue
-			}
-			if item.clone.deferFirstRetry {
-				item.clone.deferFirstRetry = false
-				failedCloneCleanup = append(failedCloneCleanup, item.clone)
-				continue
-			}
-			if cleanupErr := item.clone.RetryCleanup(); cleanupErr != nil {
-				result = errors.Join(result, cleanupErr)
-				failedCloneCleanup = append(failedCloneCleanup, item.clone)
+		sort.SliceStable(items, func(i, j int) bool { return items[i].sequence > items[j].sequence })
+		for _, item := range items {
+			owner := item.owner
+			if closeErr := owner.Close(); closeErr != nil {
+				result = errors.Join(result, closeErr)
+				failed = append(failed, owner)
+			} else if owner.cleanupPendingStatus() {
+				failed = append(failed, owner)
 			} else {
 				tx.mu.Lock()
-				delete(tx.pendingCloneOrder, item.clone)
+				delete(tx.pendingOrder, owner)
 				tx.mu.Unlock()
 			}
 		}
-		tx.mu.Lock()
-		for _, cloneErr := range queuedClones {
-			if cloneErr != nil {
-				delete(tx.inFlightCloneCleanup, cloneErr)
-			}
-		}
-		tx.mu.Unlock()
 	}
 	tx.mu.Lock()
 	// The detached batch has finished. Clear in-flight identities before
