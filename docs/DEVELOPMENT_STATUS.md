@@ -1,3 +1,11 @@
+## 2026-12-22 — TypeLib semantic VARFLAGS regression
+
+- Added `TestVariableExposesSemanticVARFLAGSWithoutLosingRaw` to the existing `internal/typelib/model_test.go`; no new test file and no production change.
+- The regression verifies that `FREADONLY`, `FBINDABLE`, and `FHIDDEN` semantic accessors still work when the raw `VARFLAGS` value also contains unknown bit `0x8000`; it also checks unrelated semantic helpers remain false and `HasFlag(0x8000)` preserves unknown metadata.
+- Code/test commit: 6e1cee0d0a790aa801e345926e5f8abfb55d7f94; plan commit: 776446cb69e49c582eb6d73ed1db444a01bdcfe0.
+- Validation: not executed. No Go test, formatting, race, vet, or platform result is claimed. CI results were not inspected or used, per the current instruction.
+- Remaining: focused/full TypeLib tests; native descriptor import and snapshot round-trip coverage; reconcile any remaining entries from the complete, untruncated 53-failure report.
+
 ## CI follow-up — AIX/Solaris WAL lease regression commits
 
 - Test commit `aa482cf277e6a7d02b60c61cc3a18201641bd53b` triggered Go workflow run #28789 (ID `50937899369`); plan commit `4f91e87daa7ddb5bb8332556fc0a999aab4c887d` triggered run #28790 (ID `50937933491`).
