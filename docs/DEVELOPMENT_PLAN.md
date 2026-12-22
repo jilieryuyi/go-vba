@@ -19421,3 +19421,16 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute targeted package tests and the full suite in a Go-enabled checkout. No tests were executed in this GitHub-only pass.
 - CI remains explicitly ignored.
 - Progress: one resolver correction and three Interpreter test compile fixes committed; runtime report reconciliation, panic diagnosis, and executable validation remain open.
+
+
+## 2026-12-22 — Follow-up repair for 26-failure report
+
+- [x] Fixed the indexed Property Get fixture's remaining case-insensitive namespace collision: module variable `record` shadowed class type `Record`; renamed it to `recordValue`. Commit: `0ea9c4a95aeb37c567401f7c5b30e6e660b88778`.
+- [x] Fixed unresolved project-reference Get-target classification. When a target has the explicit `Alias.Module.Member` shape and the reference lookup fails, it now remains unresolved instead of falling through to instance-member classification and emitting SEM030. Commit: `05ef21ea0b0777f50c9eb607507039f62e782c41`.
+- [x] Fixed visible Windows test compile errors: uintptr/uint64 null comparisons use zero; the negative Currency fixture uses a representable unsigned bit pattern; SAFEARRAY dimension comparison converts uint16 to int. Commits: `ed44fc85`, `b8929acd`, `fd25439c`.
+- [x] Rechecked the previously reported Interpreter codec and UDT compile errors against current main; the current files contain the corrected APIs, conversions, and variable names from prior commits.
+- [ ] Reproduce the remaining SEM015 for the implicit Customer fixture on the exact current HEAD. The fixture declares `customerValue As Customer`, and the resolver now includes a project ClassSymbol fallback; without executable tests, the supplied output cannot establish whether it came from this HEAD or an earlier checkout.
+- [ ] Obtain complete remaining compiler output and panic/timeout stack; the supplied output is truncated.
+- [ ] Run focused tests and full suite in a Go-enabled checkout. No tests executed in this GitHub-only pass; no pass is claimed.
+- CI remains explicitly ignored.
+- Progress: 5 source/test files repaired or reconciled in this pass; unresolved SEM015 reproduction and runtime panic/timeout diagnosis remain open.
