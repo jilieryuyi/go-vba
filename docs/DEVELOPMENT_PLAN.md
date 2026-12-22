@@ -18810,3 +18810,10 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add a grouped regression for eight consecutive `EEXIST` responses from the exclusive quarantine rename seam; verify the retry budget is bounded and the original temp inode and payload remain unchanged.
 - [ ] Execute the collision-exhaustion regression and the FreeBSD 15.1+ cleanup suite on a native FreeBSD runner; verify filesystem behavior and directory durability.
 - Progress: bounded retry/fail-closed behavior is now covered in the existing FreeBSD WAL test file; native execution remains pending.
+
+
+## 2026-12-22 — FreeBSD WAL quarantine primitive unavailable
+
+- [x] Add grouped fail-closed regressions for a missing exclusive-rename primitive, `EOPNOTSUPP`, and unexpected `EIO`; assert no fallback, bounded invocation count, and preservation of the original temp inode and bytes.
+- [ ] Execute the grouped regressions and full FreeBSD 15.1+ WAL cleanup suite on a native runner; verify directory-sync and renameat2 behavior on supported filesystems.
+- Progress: source contract was already fail-closed; the missing-primitive and non-collision error branches now have explicit grouped regression coverage. Native execution remains pending.
