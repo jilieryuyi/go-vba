@@ -1256,7 +1256,7 @@ func TestInvokeNativeAutomationDispatchResolvesPropertyPutValuePUArgErr(t *testi
 		if AutomationVARTYPE(valueArg.vt) != AutomationVTBSTR {
 			t.Fatalf("native property value VARTYPE=%#x want VT_BSTR", valueArg.vt)
 		}
-		value, err := copyNativeBSTR(uintptr(binary.LittleEndian.Uint64(valueArg.unionBytes())))
+		value, err := copyNativeBSTR(unsafe.Pointer(uintptr(binary.LittleEndian.Uint64(valueArg.unionBytes()))))
 		if err != nil { t.Fatalf("copy native property value: %v", err) }
 		if value != "replacement" { t.Fatalf("native property value=%q want replacement", value) }
 		exception := (*nativeEXCEPINFOLayout)(unsafe.Pointer(args[7]))
