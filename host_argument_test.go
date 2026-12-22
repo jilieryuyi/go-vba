@@ -25419,7 +25419,6 @@ func TestHostArgumentTransactionRegistryWALRejectsDuplicateSnapshotJSONKeys(t *t
 			name: "literal unicode escape text in nested field",
 			data: `{"payload":{"baseline":{"last_sequence":1,"\\u004cast_sequence":2}}}`,
 		},
-		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
