@@ -19671,3 +19671,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] **Reconcile test checkout:** before changing implementation again, compare the failing machine's `git rev-parse HEAD` and checked-out branch with current `main`; then rerun the two runtime tests and the semantic test individually from a clean, synchronized checkout. Capture the exact source revision and complete focused-test output if any still fail.
 - [ ] **Remaining 138 failures:** the provided excerpt names only three of 141 failures and omits the complete failure list/stack traces. Obtain the complete output or rerun the full suite on the synchronized checkout, then group remaining failures by package/root cause and fix them in their existing module/test files.
 - [ ] **Verification limitation:** GitHub source inspection is not execution of Go tests. No `go test` pass is claimed. CI results remain intentionally ignored.
+
+
+## 2026-12-22 — Retain partial-clone cleanup after Release panic
+
+- [x] **Single-cell Stage:** when a failed Clone carries a partial cleanup scope whose Release panicked (classified as `ErrAutomationResourceCleanupPanicked`), Stage now returns the original classified error and leaves the cleanup obligation queued. It no longer immediately calls `RetryCleanupStatus`, which previously invoked the panicking Release a second time before Stage returned.
+- [x] **StageBatch:** applies the same rule to partial clone cleanup. Any successfully cloned peer candidates are retained in the transaction's shared pending queue and are not drained again on the panic path; later explicit cleanup preserves the shared acquisition order.
+- [x] **Existing regression coverage reused:** changes are confined to `internal/runtime/automation_owned_reference.go`; the panic-retention cases already live together in `automation_owned_reference_test.go`. No additional test file was created.
+- [ ] **CommitTransfersAndReleases timeout:** current main's test body is a short synchronous ownership-transfer regression, and the supplied excerpt omits the goroutine stack frames that would identify the blocked lock/callback. Inspect the complete timeout stack and the exact tested source revision before changing Commit lock ordering speculatively.
+- [ ] **Verification:** Go tests were not run in this environment. No test pass is claimed; CI remains ignored as requested.
