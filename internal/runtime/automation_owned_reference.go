@@ -875,6 +875,13 @@ func (tx *AutomationOwnedReferenceTransaction) enqueueCloneCleanupWithOrderLocke
 	if cloneErr == nil || cloneErr.Cleanup == nil {
 		return
 	}
+	// Preserve panic deferral even when the panic classification is recorded
+	// only by the retained cleanup scope (for example, a nested rollback).
+	// Every queue admission path must make the same decision before an active
+	// cleanup pass can detach and retry this obligation.
+	if cloneErr.cleanupPanicked() {
+		cloneErr.deferFirstRetry = true
+	}
 	// A detached obligation remains owned by this transaction while its
 	// callback is executing. Re-enqueueing that same identity is redundant:
 	// ResourceScope.Close observes resources registered during its active
