@@ -44,3 +44,10 @@ GitHub source inspection only. This session did not execute Go commands. No pass
 - Regression tests remain in the existing parser test file.
 - The Windows, Semantic, and Interpreter compile errors shown in the report were compared against current main and are stale relative to the checked-in source.
 - Go tests were not executable in this source-editing session. Do not infer a passing test result. CI was not inspected.
+
+## Follow-up: Windows SAFEARRAY bounds test build error
+
+- Commit `63f3f0cfcb016c0f3c2c0f744e0651ac2845c079` updates the Windows-only SAFEARRAY bounds test callbacks to use `unsafe.Pointer` output/buffer parameters, matching `automation_safearray_windows.go`.
+- The parser source at current main already has explicit Width dispatch/missing-marker rejection, Write trailing-field rejection, and full-physical-line recovery for invalid numeric labels. Repeated test output for those cases should be checked against the exact current main commit rather than patched blindly.
+- Semantic and Interpreter source checks also show the previously reported LongLong, strings import, project.Module helper argument, and Loc API corrections already present.
+- No Go tests were executed in this session; no pass is claimed. CI was not inspected.
