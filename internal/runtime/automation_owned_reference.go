@@ -1647,6 +1647,10 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 		}
 		drainImmediate()
 	}
+	// Also drain work queued by a reentrant callback from a single-owner
+	// cleanup operation that completed before this pass acquired cleanupMu.
+	// This matters when the detached batch itself was empty.
+	drainImmediate()
 	tx.mu.Lock()
 	// The detached batch has finished. Clear in-flight identities before
 	// re-queuing failures so enqueueCloneCleanupLocked can restore them.
