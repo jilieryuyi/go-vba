@@ -25749,3 +25749,10 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Shared Unix sync now treats AIX as unsupported: `syncWALSnapshotDirectory` avoids the invalid directory sync and `walSnapshotDirectorySyncSupported` returns false. The grouped Unix fallback test verifies that AIX bypasses the writer-lease sync callback; other targets retain it.
 - Commits: `ea3ac1a1`, `cae1aa3b`. No native AIX execution has been observed; cross-compilation is not a runtime pass.
 - Next: validate native AIX behavior, verify Solaris remains unchanged, and audit the public durability report against the platform capability boundary.
+
+
+### 2026-12-22 — Unix fallback WAL cleanup entry-inspection correction
+
+- Fixed a deterministic enumeration issue: `DirEntry.Info()` used the synthetic `os.NewFile` name and attempted an invalid pathname lookup. Candidate metadata is now collected through descriptor-relative `openat(O_NOFOLLOW|O_NONBLOCK)` and descriptor `Stat`.
+- Commit: `4aeb5fb4`. Existing grouped orphan-removal, replacement, and repeated-pass tests cover the corrected flow; no test file added.
+- Native OpenBSD/NetBSD/DragonFly/AIX/Solaris execution remains pending. The CI workflow currently cross-compiles AIX/Solaris but does not run native jobs.
