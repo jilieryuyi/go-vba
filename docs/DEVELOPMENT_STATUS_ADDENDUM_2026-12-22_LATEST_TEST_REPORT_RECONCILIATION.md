@@ -282,3 +282,11 @@ GitHub source inspection only. This session did not execute Go commands. No pass
 - [x] Preserve variable classification for known qualified-module members when type resolution fails, avoiding a secondary SEM030: `197c3e5df1a723f0cfda344454731f1c9911197c`.
 - [ ] Focused and full Go tests remain unexecuted in this session; do not interpret source commits as a passing test result. Further Enum SEM029 / qualified-module SEM030 reproduction needs complete focused output and panic stack.
 - Existing test file retained; CI ignored.
+
+
+## 150-failure follow-up — With lexical receiver references
+
+- [x] Root cause found in `ResolveStatements`: per-node de-duplication collapsed the same With receiver AST node reused by separately rewritten leading-dot member expressions. `bindWithRelativeGetTarget` now clones the inserted receiver expression tree for each implicit member, so each source occurrence has independent node identity. Commit: `3105a4c982120b02ab67fb26f06d0009f40ce978`.
+- [ ] Verify the two reported With tests (expected counts 7 and 3) with focused Go tests.
+- [ ] Parameter-default SEM026 remains reported alongside SEM013 even though current `main` has a guard calling the same resolver and ambiguity sentinel used by SEM013 generation. This is inconsistent for the same AST identifier and resolver; check test checkout HEAD and focused output before making another code change.
+- No Go tests executed in this session; no passing status claimed. CI ignored; tests remain in `internal/semantic/project_test.go`.
