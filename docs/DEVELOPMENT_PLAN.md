@@ -19326,3 +19326,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute focused Semantic tests and the full Go suite only when a local Go environment is available. No test execution is claimed in this GitHub-only pass.
 - CI is explicitly ignored and is not part of the plan or validation gate.
 - Progress: test-fixture normalization and source-level review complete; current-head runtime verification and any remaining genuine behavior defect are pending.
+
+
+## 2026-12-22 — DefaultMember default-passing and Windows/GoSub test build repair
+
+- [x] Corrected `DefaultMember.AcceptsArgumentCount`: an omitted AST parameter-passing field is a valid VBA default ByRef mode. Ordinary parameters may be ByRef or ByVal; the previous guard incorrectly rejected the zero-value/default mode and consequently rejected Optional Variant fixtures and required-fixed-plus-ParamArray signatures. ParamArray remains explicitly constrained to ByVal Variant array.
+- [x] Corrected Windows Automation test callback signatures to match production seams: VariantClear addresses are compared as uintptr values, BSTR length callbacks accept uintptr, and SAFEARRAY bound callbacks accept unsafe.Pointer output storage.
+- [x] Restored the small Host-backed For Each test fixtures used by the existing GoSub regression tests in the same `internal/interpreter/gosub_test.go` file: enumerator, collection providers, cleanup tracking, and the injected ByRef writeback sentinel.
+- [x] Kept all related tests grouped in their existing module test files; no new test files added.
+- [ ] Run focused package tests and `go test ./... -count=1 -v -timeout 10s` on the updated checkout to discover any remaining compile/test failures. Local execution is not available in this GitHub editing session, so no pass claim is made.
+- CI is explicitly ignored; no CI result is queried or used.
+- Progress: reported semantic rejection and the identified Windows/GoSub compile blockers have been addressed in source; runtime verification remains pending.
