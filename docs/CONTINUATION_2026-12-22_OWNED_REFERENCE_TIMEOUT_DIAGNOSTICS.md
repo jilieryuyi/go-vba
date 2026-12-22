@@ -103,3 +103,28 @@ To make a safe code change, the next report needs:
 3. If available, a focused run of the three named tests with `-count=1 -v`; CI remains excluded.
 
 No implementation change is justified until these establish whether the local checkout matches remote `main` and identify the cleanup lock owner / blocked Commit frame.
+
+
+## Repeated report — 2026-12-22 (same three failures)
+
+The user repeated the same 176-failure summary and the same truncated timeout excerpt. No local checkout SHA or additional goroutine frames were included, so this is not new diagnostic evidence.
+
+### Current source cross-check
+
+- Inspected branch HEAD: `b500ad709ab88b79c23128b36ae2a7b1b68ad0e9`.
+- `StageBatch` does enqueue the `AutomationCloneError.Cleanup` scope and already-cloned batch owners before calling the shared `RetryCleanupStatus` drain.
+- `RetryCleanupStatus` uses `cleanupMu.TryLock()`; if another drain owns the mutex it returns `(false, nil)` immediately. This is intentional for Release-callback re-entry, but means an external caller can leave the just-enqueued obligations pending until a later retry. Changing this to a blocking lock without a re-entry-safe design can deadlock a Release callback that re-enters Stage/cleanup.
+- The LIFO queue sorts owner and partial-clone cleanup obligations by acquisition sequence, descending. The expected sequence in the supplied regression is partial clone (newer) retry, then earlier staged candidate.
+- `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases` is straight-line and uses a fixture with non-blocking Clone/Close callbacks. The current source does not establish which operation is blocked. The supplied output again ends before the test goroutine stack.
+
+### Plan update
+
+| Item | Status | Progress |
+|---|---|---:|
+| Recheck current main against repeated three-failure report | Complete | 100% |
+| Make StageBatch cleanup drain safe under concurrent/re-entrant cleanup | Needs a reproducible lock-owner trace; no safe change proven | 65% |
+| Verify unified LIFO acquisition sequence in failing local checkout | Blocked on exact checkout SHA | 35% |
+| Locate Commit timeout frame and lock owner | Blocked on untruncated stack | 20% |
+| Minimal code fix and focused regression validation | Not started; no speculative patch committed | 0% |
+
+No source or test file was changed in this follow-up. The repeated truncated report does not justify a safe synchronization change. CI remains excluded.
