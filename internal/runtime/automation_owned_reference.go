@@ -1435,6 +1435,11 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanupStatus() (complete bo
 			if closeErr := item.owner.Close(); closeErr != nil {
 				result = errors.Join(result, closeErr)
 				failed = append(failed, item.owner)
+			} else if item.owner.cleanupPendingStatus() {
+				// A transaction may be rolled back while a transaction Read is
+				// still cloning a pinned snapshot. Close then defers the final
+				// Release and returns nil; retain the owner until that pin drains.
+				failed = append(failed, item.owner)
 			}
 			continue
 		}
