@@ -438,6 +438,87 @@ func TestFreeBSDWALSnapshotTempCleanupRefusesUnsupportedFilesystem(t *testing.T)
 }
 
 
+func TestFreeBSDWALSnapshotTempCleanupFailsClosedWhenRenamePrimitiveUnavailable(t *testing.T) {
+	tests := []struct {
+		name       string
+		rename     func(int, string, string) error
+		wantErr    error
+		wantCalls  int
+	}{
+		{
+			name: "missing primitive",
+		},
+		{
+			name: "unsupported operation",
+			rename: func(int, string, string) error {
+				return syscall.EOPNOTSUPP
+			},
+			wantErr:   syscall.EOPNOTSUPP,
+			wantCalls: 1,
+		},
+		{
+			name: "unexpected I/O failure",
+			rename: func(int, string, string) error {
+				return syscall.EIO
+			},
+			wantErr:   syscall.EIO,
+			wantCalls: 1,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			root := t.TempDir()
+			if err := os.Chmod(root, 0700); err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(root, "registry.wal.snapshot-unavailable.tmp")
+			const payload = "original WAL snapshot temp"
+			if err := os.WriteFile(path, []byte(payload), 0600); err != nil {
+				t.Fatal(err)
+			}
+			expected, err := os.Lstat(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			directory, err := os.Open(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer directory.Close()
+
+			calls := 0
+			rename := test.rename
+			if rename != nil {
+				originalRename := rename
+				rename = func(dirFD int, oldName, newName string) error {
+					calls++
+					return originalRename(dirFD, oldName, newName)
+				}
+			}
+			_, cleanupErr := quarantineAndRemoveFreeBSDWALSnapshotTempWithRename(
+				int(directory.Fd()), filepath.Base(path), "registry.wal.snapshot-", expected, nil, rename,
+			)
+			if cleanupErr == nil {
+				t.Fatal("cleanup unexpectedly succeeded without a working exclusive rename")
+			}
+			if test.wantErr != nil && !errors.Is(cleanupErr, test.wantErr) {
+				t.Fatalf("cleanup error = %v, want %v", cleanupErr, test.wantErr)
+			}
+			if calls != test.wantCalls {
+				t.Fatalf("rename calls = %d, want %d", calls, test.wantCalls)
+			}
+			current, statErr := os.Lstat(path)
+			if statErr != nil || !os.SameFile(expected, current) {
+				t.Fatalf("unavailable primitive changed temp identity: info=%v err=%v", current, statErr)
+			}
+			if got, readErr := os.ReadFile(path); readErr != nil || string(got) != payload {
+				t.Fatalf("unavailable primitive changed temp data: data=%q err=%v", got, readErr)
+			}
+		})
+	}
+}
+
 func TestFreeBSDWALSnapshotTempCleanupFailsClosedAfterQuarantineNameCollisions(t *testing.T) {
 	root := t.TempDir()
 	if err := os.Chmod(root, 0700); err != nil {
