@@ -3580,7 +3580,7 @@ func TestAnalyzeProjectSemanticsDiagnosesGetClassMembersAndLocalTypes(t *testing
 		Name: "Main", Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
-				{Name: "customer", Type: &ast.TypeReference{Name: "Customer"}},
+				{Name: "customerValue", Type: &ast.TypeReference{Name: "Customer"}},
 			}},
 			procedure,
 		},
@@ -4298,7 +4298,7 @@ func TestAnalyzeProjectSemanticsRejectsPropertyAccessorsAsGetFileTargets(t *test
 		Name: "Main", Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
-				Name: "record", Type: &ast.TypeReference{Name: "Record"},
+				Name: "recordValue", Type: &ast.TypeReference{Name: "Record"},
 			}}},
 			&ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure, Body: []ast.Statement{
 				&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: &ast.MemberExpression{
@@ -5539,7 +5539,7 @@ func TestAnalyzeProjectSemanticsRejectsIndexedPropertyGetTargets(t *testing.T) {
 					NodeBase: ast.NodeBase{Span: testSpan()},
 					Target: &ast.MemberExpression{
 						NodeBase: ast.NodeBase{Span: testSpan()},
-						Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "record"},
+						Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "recordValue"},
 						Name: "Item",
 					},
 					Indices: []ast.Expression{&ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "index"}},
@@ -5715,7 +5715,7 @@ func TestAnalyzeProjectSemanticsRejectsNestedImplicitDefaultPropertyGetTargets(t
 	}
 	defaultInvocation := &ast.CallExpression{
 		NodeBase: ast.NodeBase{Span: testSpan()},
-		Callee: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "customer"},
+		Callee: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "customerValue"},
 		Arguments: []*ast.Argument{{Value: &ast.LiteralExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "1", Span: testSpan()}}}},
 	}
 	main := &ast.Module{
