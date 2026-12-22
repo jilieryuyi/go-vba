@@ -25982,3 +25982,13 @@ The supplied report omits the tested commit SHA, most of the 50 failures, and co
 - Semantic `AcceptsArguments` source currently accepts the ParamArray omitted-placeholder cases by treating `*ast.MissingExpression` at the ParamArray slot as a skipped element. The three repeated false results remain unresolved pending a runnable reproduction from the exact failing checkout; required fixed parameters remain mandatory.
 - No Go tests were executed in this GitHub-only editing pass. CI was not inspected or used. Panic/timeout and the remaining truncated compile diagnostics remain open; no test pass is claimed.
 - Plan update: `b238a29b86614600d46e6603e9d2c49acd3e5e45`.
+
+## 2026-12-22 — Repeated failure report reconciled with current main
+
+- Verified branch head before this status update: `68026e265aef867824730c58dd6eb7bb5b9d8d83`.
+- Semantic: current `internal/semantic/project_test.go` has `Passing: ast.ByVal` on all ParamArray fixtures, including the three omitted-placeholder cases. The correction is in commit `9423dd9de0d62e03640c087787fc195a6f1cbac5`. `DefaultMember.AcceptsArguments` continues to allow omitted placeholders only once positional arguments reach the ParamArray slot, while preserving rejection when a required fixed prefix is omitted.
+- Runtime: all six current Windows SAFEARRAY element test callbacks match the production function type `(uintptr, unsafe.Pointer, unsafe.Pointer) uintptr`; commit `f219cd0eb6260599e4a8e9f2ba48c0d111163330`.
+- Interpreter: current file tests use `int` for the API byte-count and record-length parameters, including the three record-length fixture fields; commit `32784f3ed29ad09fde6e633509b2b6f06e43b944`.
+- Therefore, the repeated Windows and Interpreter compile diagnostics in the user-provided report are stale relative to the current main source. The three Semantic failures also correspond to the pre-`ast.ByVal` fixture snapshot; current test fixtures contain the fix.
+- No Go test command was executed in this session, so these are source-level verifications, not test-pass claims. Full current-main test status and the truncated panic/timeout failures remain unverified. CI was not inspected or used.
+- Plan reconciliation commit: `92f5d0f3af9509b3b543ecd112b5043e8a888c49`.
