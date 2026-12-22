@@ -11,6 +11,31 @@ import (
 	"testing"
 )
 
+func TestDarwinWALSnapshotTempCleanupRemovesVerifiedOrphan(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Chmod(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	walPath := filepath.Join(root, "registry.wal")
+	directory, wal, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer wal.Close()
+
+	tempPath := filepath.Join(root, walSnapshotTempPatternPrefix(walPath+".snapshot")+"orphan.tmp")
+	if err := os.WriteFile(tempPath, []byte("verified orphan"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := cleanupStaleWALSnapshotTempsAtDirectory(directory, walPath, wal); err != nil {
+		t.Fatalf("cleanup verified Darwin WAL snapshot orphan: %v", err)
+	}
+	if _, err := os.Lstat(tempPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("verified Darwin WAL snapshot orphan remains: %v", err)
+	}
+}
+
 func TestDarwinWALSnapshotTempCleanupQuarantinesAndPreservesReplacement(t *testing.T) {
 	root := t.TempDir()
 	if err := os.Chmod(root, 0700); err != nil {
