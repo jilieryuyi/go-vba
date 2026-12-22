@@ -19983,3 +19983,21 @@ No source or test file changed in this follow-up. Local Go tests remain unavaila
 | Empty cleanup helper does not retry unrelated obligations | Implemented; regression verification pending | 95% |
 | Commit transfer/release timeout | Awaiting complete blocked-goroutine stack | 20% |
 | Focused and full local Go test verification | Not run | 0% |
+
+
+## 2026-12-22 — Stage partial-clone panic deferral and retry-status ordering
+
+- [x] Fixed `Stage` retry policy: after enqueueing a failed partial-clone cleanup scope, capture `deferFirstRetry` while holding `tx.mu` and return without an immediate retry when the clone operation already attempted rollback or its cleanup panicked. This makes `TestAutomationOwnedReferenceStageRetainsPartialCloneCleanupPanic`'s later explicit retry the second Release attempt rather than allowing Stage to consume it prematurely.
+- [x] Fixed `RetryCleanupStatus` pending-owner ordering: snapshot each pending owner's sequence while `tx.mu` is held, then sort and process detached cleanup items using that immutable local map. This also removes an unsynchronized pending-order map read and keeps sequence values stable while callbacks re-enter the transaction.
+- [x] Rechecked reentrant cleanup semantics: work admitted by `closeOwners` from inside an active Release callback stays in `tx.pending`; completion is calculated after merge-back and must report incomplete until the next explicit retry. The detached batch's acquisition sequences are now captured before callbacks begin.
+- [ ] Verify `TestAutomationOwnedReferenceRetryCleanupStatusReportsReentrantWork` and `TestAutomationOwnedReferenceStageRetainsPartialCloneCleanupPanic` locally, including repeated runs to expose ordering races.
+- [ ] Diagnose `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases` timeout. The test path is sequential (Begin with duplicate cell aliases, Stage, Commit, cell Read, snapshot close, cell Close); Commit releases transaction/global/cell locks before invoking owner Release callbacks. The provided timeout excerpt omits the test goroutine's blocked frames, so do not infer a lock cycle from the alarm goroutine alone. Request the complete stack with `GOTRACEBACK=all` and a longer timeout.
+- Implementation commits: `60952ac7a1ab640e5eec7c53c8255f46247919ce`, `84fbfdee1e7363fbde436cf6789aa54b82d78339`.
+- Validation: source-level review only; Go tests were not executable in this environment. No test pass is claimed. CI is intentionally ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| RetryCleanupStatus reentrant work reporting and sequence capture | Implemented; focused test pending | 98% |
+| Stage partial-clone cleanup panic retry deferral | Implemented; focused test pending | 98% |
+| Commit transfer/release timeout | Awaiting complete test goroutine stack | 20% |
+| Focused and full local Go test verification | Not run | 0% |
