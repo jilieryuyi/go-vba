@@ -32,7 +32,7 @@ func TestBuildNativeAutomationSafeArrayClosedScopeRetriesLateVariantCleanupOnce(
 		return 0
 	}
 	variantClearCall = func(pointer unsafe.Pointer) uintptr {
-		if pointer == 0 {
+		if pointer == nil {
 			t.Fatal("VariantClear received a nil VARIANT pointer")
 		}
 		clearCalls++
