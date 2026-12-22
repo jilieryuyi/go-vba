@@ -66,6 +66,19 @@ func (owned *AutomationOwnedValue) retainPendingCleanup(scope *AutomationResourc
 	return nil
 }
 
+// retainPendingCleanupDeferred records a cleanup obligation without starting a
+// retry. Snapshot completion uses this while it is still assembling the full
+// error result: immediately calling Close here could retry the source owner's
+// failed final Release on the same Read/Begin call path.
+func (owned *AutomationOwnedValue) retainPendingCleanupDeferred(scope *AutomationResourceScope) {
+	if owned == nil || scope == nil {
+		return
+	}
+	owned.mu.Lock()
+	owned.pendingCleanup = append(owned.pendingCleanup, scope)
+	owned.mu.Unlock()
+}
+
 // Snapshot returns a separately owned copy. The returned value must be
 // closed with CloseOwnedAutomationValue or adopted by another owner.
 func (owned *AutomationOwnedValue) beginSnapshot() (AutomationValue, error) {
@@ -105,7 +118,7 @@ func (owned *AutomationOwnedValue) snapshotPinned(value AutomationValue) (Automa
 		}
 		releaseErr := scope.Close()
 		if releaseErr != nil {
-			releaseErr = errors.Join(releaseErr, owned.retainPendingCleanup(scope))
+			owned.retainPendingCleanupDeferred(scope)
 		}
 		return AutomationValue{}, errors.Join(cleanupErr, releaseErr)
 	}
