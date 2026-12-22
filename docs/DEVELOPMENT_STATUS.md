@@ -26150,3 +26150,14 @@ Current source snapshot inspected: `main`, latest visible commit `9badc952063ad2
 - **Plan C — Regression verification:** 0%, pending focused semantic/runtime tests and then `go test ./... -count=1 -v -timeout 10s`. CI is ignored by request.
 - **Plan D — Keep module tests consolidated and status current:** 100%, maintained in the existing semantic/runtime test files and this status document.
 - **Next action:** use the complete goroutine dump to identify the runtime wait site before modifying synchronization; then run the focused tests and full suite locally.
+
+
+## 2026-12-22 — Repeated failure report triage
+
+- **Semantic repeated failures:** the latest report still names the old failing call sites at `project_test.go:881` and `project_test.go:1861`. On current `main` (`9551c3563f7eed42e75757f8ec19990f70fea9b9`), both fixtures have already been rewritten to append legacy `project.Reference` metadata directly; those line locations now contain the new fixture setup, and neither test calls `AddProjectReference` for the duplicate aliases. This report therefore appears to have been produced from a checkout that does not include commit `b2e753b797996ea8d9842bb6c983fba10b026774`. Do not weaken the production duplicate-reference validation to address a stale checkout.
+- **Runtime repeated timeout:** the new report again truncates immediately after the timeout alarm and test runner frames. It still omits the test goroutine's blocked stack, so it does not add evidence identifying the wait site. Commit lock acquisition and cleanup callback paths were re-reviewed; no safe targeted production change can be justified from the available trace.
+- **Plan A — Semantic legacy graph fixtures:** 100%, committed in `b2e753b`; current `main` verified to contain both fixture rewrites. Local test verification is still unconfirmed because the reported line numbers correspond to pre-fix source.
+- **Plan B — Runtime Commit timeout:** 25%, pending full goroutine dump or local trace with stack output. No speculative synchronization change.
+- **Plan C — Focused/full regression tests:** 0%, not run from this GitHub editing session; CI ignored.
+- **Plan D — Development record:** 100%, this repeated-report triage appended.
+- **Next action:** update the local checkout to current `main` before rerunning Semantic tests; for Runtime, capture the complete timeout output (not only the first alarm frames), e.g. rerun the single test with a longer timeout and preserve all goroutine stacks.
