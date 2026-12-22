@@ -447,12 +447,22 @@ func (p *ProjectAnalysis) ResolveReceiverType(moduleName string, procedure *ast.
 				return ResolvedType{}, false
 			}
 		}
-		if getter == nil || getterSymbol == nil || getterSymbol.ReturnType == nil ||
+		if getter == nil || getterSymbol == nil ||
 			!(&DefaultMember{Procedure: getter}).AcceptsArguments(nil) {
 			return ResolvedType{}, false
 		}
-		resolved := *getterSymbol.ReturnType
-		if resolved.Kind != ClassInstanceType || resolved.ProjectIdentity != p.Scopes.ProjectIdentity {
+		// Return-type bindings are normally populated during project analysis.
+		// Resolve from the declaration as a fallback so nested Property Get
+		// chains remain class-typed even when a symbol snapshot lacks the cache.
+		resolved, bound := ResolvedType{}, false
+		if getterSymbol.ReturnType != nil {
+			resolved, bound = *getterSymbol.ReturnType, true
+		} else if getter.ReturnType != nil {
+			var err error
+			resolved, err = p.Scopes.ResolveTypeReference(receiverType.ModuleName, getter.ReturnType)
+			bound = err == nil
+		}
+		if !bound || resolved.Kind != ClassInstanceType || resolved.ProjectIdentity != p.Scopes.ProjectIdentity {
 			return ResolvedType{}, false
 		}
 		return resolved, true
