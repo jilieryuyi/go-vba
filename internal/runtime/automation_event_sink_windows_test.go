@@ -243,7 +243,7 @@ func TestNativeAutomationEventCallReleasesEarlierByValueClonesWhenLaterArgumentI
 	if object.clones != 1 {
 		t.Fatalf("object clone count=%d want=1", object.clones)
 	}
-	if object.lastClone == nil || object.lastClone.closeCalls != 1 {
+	if object.lastClone == nil || object.lastClone.closed != 1 {
 		t.Fatalf("earlier by-value clone cleanup=%+v; want exactly one Release", object.lastClone)
 	}
 }
@@ -754,7 +754,7 @@ func TestDispatchNativeAutomationEventReleasesByValueObjectClonesAfterCallback(t
 				if len(arguments) != 1 {
 					t.Fatalf("callback arguments=%d; want 1", len(arguments))
 				}
-				if object.lastClone == nil || object.lastClone.closeCalls != 0 {
+				if object.lastClone == nil || object.lastClone.closed != 0 {
 					t.Fatalf("by-value clone during callback=%+v; want live clone", object.lastClone)
 				}
 				return test.handlerErr
@@ -765,7 +765,7 @@ func TestDispatchNativeAutomationEventReleasesByValueObjectClonesAfterCallback(t
 			if test.handlerErr == nil && err != nil {
 				t.Fatalf("dispatch: %v", err)
 			}
-			if object.lastClone == nil || object.lastClone.closeCalls != 1 {
+			if object.lastClone == nil || object.lastClone.closed != 1 {
 				t.Fatalf("by-value clone after callback=%+v; want exactly one Close", object.lastClone)
 			}
 		})
@@ -806,13 +806,13 @@ func TestDispatchNativeAutomationEventReleasesByValueObjectClonesAfterCallbackPa
 			DISPID: 8,
 			Arguments: []NativeAutomationEventArgument{{Value: ObjectValue(object)}},
 		}, func([]AutomationEventArgument) error {
-			if object.lastClone == nil || object.lastClone.closeCalls != 0 {
+			if object.lastClone == nil || object.lastClone.closed != 0 {
 				t.Fatalf("by-value clone during callback=%+v; want live clone", object.lastClone)
 			}
 			panic(panicValue)
 		})
 	}()
-	if object.lastClone == nil || object.lastClone.closeCalls != 1 {
+	if object.lastClone == nil || object.lastClone.closed != 1 {
 		t.Fatalf("by-value clone after callback panic=%+v; want exactly one Close", object.lastClone)
 	}
 }
