@@ -74,24 +74,15 @@ func ResolveExpression(expression ast.Expression, scope *Scope) []IdentifierBind
 // unresolved for later Option Explicit and assignment-semantics checks.
 func ResolveStatements(statements []ast.Statement, scope *Scope) []IdentifierBinding {
 	var bindings []IdentifierBinding
-	var seenExpressionNodes = make(map[ast.Node]struct{})
 	var withReceivers []ast.Expression
 	addExpression := func(expression ast.Expression) {
 		if len(withReceivers) > 0 {
 			expression = bindWithRelativeGetTarget(expression, withReceivers[len(withReceivers)-1])
 		}
-		for _, binding := range ResolveExpression(expression, scope) {
-			// Implicit With member rewriting can reuse the exact receiver
-			// identifier node already visited for the With statement. Emit a
-			// lexical binding once per AST node, not once per rewritten path.
-			if binding.Node != nil {
-				if _, exists := seenExpressionNodes[binding.Node]; exists {
-					continue
-				}
-				seenExpressionNodes[binding.Node] = struct{}{}
-			}
-			bindings = append(bindings, binding)
-		}
+		// Each statement expression is a distinct lexical occurrence. In
+		// particular, implicit With members each reference the receiver even
+		// though the original With receiver node is shared by the syntax tree.
+		bindings = append(bindings, ResolveExpression(expression, scope)...)
 	}
 	addName := func(name string, node ast.Node) {
 		if name == "" {
@@ -284,19 +275,5 @@ func ResolveStatements(statements []ast.Statement, scope *Scope) []IdentifierBin
 	for _, statement := range statements {
 		visit(statement)
 	}
-	// A With-relative rewrite can revisit the receiver node while walking an
-	// implicit member target. Normalize once more at the API boundary so each
-	// concrete AST node produces exactly one lexical binding.
-	unique := make([]IdentifierBinding, 0, len(bindings))
-	seen := make(map[ast.Node]struct{}, len(bindings))
-	for _, binding := range bindings {
-		if binding.Node != nil {
-			if _, exists := seen[binding.Node]; exists {
-				continue
-			}
-			seen[binding.Node] = struct{}{}
-		}
-		unique = append(unique, binding)
-	}
-	return unique
+	return bindings
 }
