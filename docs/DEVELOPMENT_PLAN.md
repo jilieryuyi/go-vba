@@ -19619,3 +19619,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] The Get-target report still cannot be attributed to a specific branch without observing the resolved receiver type, returned class member symbol kind, and lookup result at runtime. Changing classification based only on the aggregate diagnostic list risks incorrectly treating property accessors as variable storage.
 - [ ] Local test execution was attempted by cloning the public repository, but this environment cannot resolve `github.com`; no Go test was executed and no test pass is claimed.
 - Status: no source change made in this pass. The report is unchanged from the previous two requests; prioritize collecting the exact local HEAD and full focused-test output before altering semantics. CI remains ignored.
+
+## 2026-12-22 — Revalidation against current main after repeated 148-failure report
+
+- [x] Enumerated the current `internal/semantic` source tree and located the actual lexical resolver in `resolution.go`.
+- [x] Verified `ResolveStatements` handles a With receiver before pushing it, then binds each body expression using the active receiver; `ResolveExpression` traverses the resulting MemberExpression receiver. The focused With test's expected three bindings correspond exactly to the current traversal.
+- [x] Re-read the exact composite test and implementation: CallExpression arguments are copied when changed, BinaryExpression.Left and Right are both recursively visited, and IndexExpression indices are recursively visited. The supplied assertion should succeed against this exact source.
+- [x] Re-read the Get fixture and analysis call site: procedure scope is used, and the explicit receiver is the module-level `customerValue` variable. The resolver's intended path should classify Customer.Payload as a variable field and Customer.PayloadProperty as a non-variable property accessor.
+- [ ] The three supplied failures remain unreproducible from the source state visible on `main`: two assertions are logically satisfied by the checked-in implementation, while the Get diagnostics imply a runtime lookup result not exposed by the supplied output.
+- [ ] No semantic source change made: changing code without a reproducer would risk corrupting correct With binding and property-vs-field classification. This environment has no checked-out repository and no Go execution tool; CI is intentionally ignored.
+- Status: blocked on identifying the exact source revision used by the failing `go test` invocation or receiving the complete focused-test output including local HEAD and relevant scope/type lookup values. No test pass is claimed.
