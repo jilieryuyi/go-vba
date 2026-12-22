@@ -890,7 +890,7 @@ func TestBuildNativeAutomationVariantArgBufferClearsTransferredSafeArraysInRever
 		createCalls++
 		return pointer, nil
 	}
-	safeArrayPutElementCall = func(pointer, indices, value uintptr) uintptr {
+	safeArrayPutElementCall = func(pointer uintptr, indices, value unsafe.Pointer) uintptr {
 		putCalls++
 		if pointer != pointers[0] && pointer != pointers[1] { t.Errorf("SafeArrayPutElement pointer=%#x is unknown", pointer) }
 		if indices == 0 || value == 0 { t.Errorf("SafeArrayPutElement indices=%#x value=%#x", indices, value) }
