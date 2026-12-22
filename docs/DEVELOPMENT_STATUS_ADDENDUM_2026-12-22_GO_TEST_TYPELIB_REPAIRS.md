@@ -135,3 +135,8 @@ The latest diagnostics still contain older errors that are already absent from c
 - [ ] Reconcile the repeated stale diagnostics with the exact tested commit SHA and collect the complete, untruncated output for any remaining failures.
 
 **Verification limitation:** current source files were re-fetched from `main` after the changes, and delimiter balance was checked for the edited interpreter test function. The complete Go test suite and Windows cross-compilation were not run in this session; passing status is not claimed.
+
+
+### Typelib diagnostic hardening follow-up
+
+A direct setter-value guard was also added immediately before the generic per-parameter PARAMFLAGS checks in `Library.Validate`. It explicitly rejects a final Property Let/Set value parameter marked [out], [retval], or [lcid] with the accessor-specific diagnostic. This keeps the diagnostic precedence local to the exact generic-validation boundary, in addition to the earlier accessor-family consistency validation.
