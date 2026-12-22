@@ -62,3 +62,27 @@ func TestUnixFallbackWALSnapshotTempCleanupPreservesReplacementAfterEnumeration(
 		t.Fatalf("displaced original temp changed: data=%q err=%v", got, readErr)
 	}
 }
+
+func TestUnixFallbackWALSnapshotTempCleanupRescansPinnedDirectory(t *testing.T) {
+	root := t.TempDir()
+	walPath := filepath.Join(root, "registry.wal")
+	directory, walFile, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer walFile.Close()
+
+	for _, name := range []string{"first", "second"} {
+		tempPath := filepath.Join(root, walSnapshotTempPatternPrefix(walPath+".snapshot")+name+".tmp")
+		if err := os.WriteFile(tempPath, []byte(name), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := cleanupStaleWALSnapshotTempsAtDirectory(directory, walPath, walFile); err != nil {
+			t.Fatalf("cleanup %s pass: %v", name, err)
+		}
+		if _, err := os.Lstat(tempPath); !os.IsNotExist(err) {
+			t.Fatalf("%s pass left temp behind: %v", name, err)
+		}
+	}
+}
