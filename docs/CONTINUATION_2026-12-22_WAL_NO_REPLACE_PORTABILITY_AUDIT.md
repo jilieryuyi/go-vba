@@ -62,3 +62,5 @@ Audit slice: **complete (4/4 inspection checks)**.
 FreeBSD quarantine regression coverage: **implemented (5 targeted tests added across this audit slice; runtime validation pending)**.
 Cross-platform portability implementation: **pending (0%); documented-interface audit completed for five targets, with no safe no-replace primitive identified**.
 Runtime validation: **pending (0%)**.
+
+- Follow-up correctness fix: rewind the retained directory descriptor to offset zero before each `ReadDir(-1)` pass. Go documents that subsequent `File.ReadDir` calls return later entries, so without rewinding a reused descriptor a second cleanup pass could miss newly-created stale temps. Added a regression that performs two cleanup passes through the same descriptor.
