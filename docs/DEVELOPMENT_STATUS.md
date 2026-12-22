@@ -25733,3 +25733,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Source/test commit `c41ad26e66e89d4a8968acdd84caa46b1e1baf96` triggered Go workflow run #28731 (ID `50932672809`).
 - Linux Go 1.23, Windows native Automation, and macOS Unix validation are all queued; each job has `steps: null`, no runner assignment, and no logs. No execution result or pass is claimed.
 - The workflow matrix does not include a native FreeBSD job, so the FreeBSD build-tagged regressions still require a native FreeBSD environment.
+
+
+### 2026-12-22 — Unix WAL cleanup and AIX durability checkpoint
+
+- The Unix fallback now opens a fresh scan stream relative to the pinned WAL directory for each cleanup invocation. Grouped tests cover orphan removal, replacement after enumeration, and repeated cleanup passes.
+- AIX does not support the current read-only directory-handle sync path for this cleanup; the implementation skips that sync on AIX and records directory-entry crash durability as an explicit limitation. It does not silently claim durability.
+- Latest main HEAD at this checkpoint: `b03b8bb8e47592ad6ab120427d8322179f6f4003`. Actions run #28761 (ID `50934881423`) is queued; no runner steps/logs are available, so no validation pass is claimed.
+- Next: audit AIX/Solaris WAL marker and snapshot publication durability, and follow actual CI execution while continuing source work.
