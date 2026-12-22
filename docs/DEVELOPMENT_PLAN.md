@@ -18896,3 +18896,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Continue platform-native ABI/ACL research, especially Solaris/AIX WAL marker durability and OpenBSD/NetBSD/DragonFly atomic rename options. Any implementation must be isolated by build tags and covered in the existing grouped platform test files.
 - [ ] Run the existing fallback tests and native target validation on actual runners. Latest status-document push run #28786 (ID `50937506120`) is queued; inspect jobs for runner assignment and logs.
 - Progress: pinned dependency wrapper surface checked on five target families; no safe new atomic primitive was established. Conservative behavior retained; runtime validation remains pending.
+
+
+## 2026-12-22 — AIX/Solaris WAL writer-lease cleanup boundary regressions
+
+- [x] Add a grouped AIX/Solaris regression for the unsupported atomic-quarantine hook: the hook must not run, removal must fail closed, and the original marker payload must remain intact; then verify the ordinary descriptor-relative cleanup path still works.
+- [x] Add a grouped AIX/Solaris hard-link alias regression: removal must reject a marker with link count greater than one, preserve both names and payloads, and succeed after the alias is removed.
+- [x] Keep both cases in the existing `host_argument_transaction_registry_wal_unix_fallback_test.go` under its existing `openbsd || netbsd || dragonfly || aix || solaris` build constraint; no new test file.
+- [ ] Execute on native AIX and Solaris. Existing CI only cross-compiles these targets; cross-compilation does not execute ACL, link-count, or unlink semantics.
+- [ ] Continue ACL and directory-entry durability research. AIX traditional ACL inheritance differs from NFSv4 ACL behavior; Solaris ZFS inheritable ACEs may affect newly created directories. Do not claim mode 0700 alone proves a quarantine directory is private.
+- Validation: source/test commit `aa482cf277e6a7d02b60c61cc3a18201641bd53b`; native test execution remains pending. Inspect the push workflow for runner assignment and concrete logs.
+- Progress: two targeted fail-closed regressions committed; platform-native execution and full ACL-safe quarantine design remain open.
