@@ -1,3 +1,12 @@
+## 2026-12-22 — Semantic Get-target and test build repairs
+
+- Semantic: `ResolveQualifiedTypeReference` now supports a multi-hop project alias path ending in a class shorthand when `ModuleName` is absent; explicit module segments remain authoritative. Commit: `bf38fa1` (comment cleanup: `02e2fb9`).
+- Semantic regression fixtures: renamed same-spelled local value variables so they no longer shadow their class type names during type lookup. The tests still exercise explicit Property Get rejection and nested implicit default Property Get rejection. Multi-hop fixture now also uses a distinct variable name. Commit: `2614624`.
+- Windows Automation test ABI: corrected BSTR pointer conversion, SAFEARRAY destroy callback types, pointer-zero comparisons, malformed pointer literal, SAFEARRAY put/create callback pointer types, and native SAFEARRAY cleanup test signatures. Commits: `9a575c7`, `1b4a770`, `b1d700e`, `d7b01f4`, `ce85b8f`, `5bd2643`, `a742725`, `8f91595`, `b1609e2`.
+- Interpreter test build: added the missing `countingNestedMemberHost` fixture to the existing UDT-array ByRef-chain test file and corrected `runtime.Single` arguments to `float32`. Commits: `02db86d`, `b98ff05`, `56c11cd`, `f71511a`.
+- Validation: source review confirms the reported malformed callbacks, pointer comparisons, undefined helper, and Single constructor argument mismatches have been addressed. A local Go test/build run was not possible: `git clone` failed because github.com DNS could not be resolved. No test pass is claimed. CI was not queried or used.
+- Remaining: execute the requested full Go test command and Windows amd64 compile/tests from a working local checkout; inspect any newly exposed failures and continue repairs. Do not use CI results.
+
 ## 2026-12-22 — Default-member Optional and ParamArray signature regression expansion
 
 - Extended the existing `TestDefaultMemberAcceptsArgumentCount` table with seven cases: typed Optional parameters with defaults (omitted and supplied), typed Optional without a default (rejected), and invalid ParamArray passing mode, element type, array marker, and dimensions.
