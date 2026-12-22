@@ -19074,3 +19074,17 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] If reproduced on this exact HEAD, fix the narrow binding/scope defect and extend the existing `internal/semantic/project_test.go` test with assertions for both resolved owners; do not add a new test file or weaken identity comparison.
 - [ ] Execute the focused semantic test locally when an execution environment is available. CI is ignored completely per instruction; no test pass is claimed.
 - Progress: source-level control-flow and scope wiring audit complete; root cause is not yet proven and production code remains unchanged. This is an explicit investigation gate, not a completed fix.
+
+
+## 2026-12-22 — Reconcile latest semantic failures and restore interpreter test fixture
+
+- [x] Confirm current `main` is based on the prior plan-trace commit; inspect the live implementations and fixtures rather than assuming all supplied diagnostics match HEAD.
+- [x] Confirm the Implements regression's current context builder explicitly orders the implementation project's local module members and project declarations before imported referenced-project exports; type conformance continues to compare resolved `IdentityKey()` values. No fallback to spelling equality was introduced.
+- [x] Confirm `ResolveStatements` tracks visited AST expression nodes and suppresses duplicate bindings caused by implicit `With` rewriting; the grouped test still expects exactly the receiver and explicit value bindings.
+- [x] Confirm the CoClass conflict fixture is structurally valid: local `ILocalSecond` and external default `ISecond` are intentionally distinct, allowing provider-level identity conflict detection.
+- [x] Reconcile the Windows event sink diagnostics: current test uses the fixture's `closed` field, and the Windows source declares `nativeEventSysFreeString`; the reported `closeCalls` / undefined-procedure messages do not match current `main`.
+- [x] Fix a live interpreter test compilation defect: several existing class tests referenced a missing package-level `testHostObject` fixture. Restore the minimal opaque fixture in the existing `internal/interpreter/class_runtime_test.go`; no new test file added.
+- [ ] Obtain and reconcile the complete untruncated panic/timeout stack traces and all remaining compiler diagnostics against this exact HEAD; the user-provided excerpt is truncated and does not include the tested source SHA.
+- [ ] Run focused `internal/interpreter`, `internal/semantic`, and `internal/typelib` tests plus the full Go suite in a local Go execution environment. No runtime pass is claimed; CI is intentionally ignored.
+- [x] Keep all changes on `main` and keep same-module tests in existing files.
+- Progress: one reproducible source-level interpreter compile defect fixed and committed; the three named semantic/CoClass behaviors and Windows event-sink diagnostics reconcile to current source. Panic/timeout diagnosis and runtime verification remain open.
