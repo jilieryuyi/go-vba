@@ -138,6 +138,44 @@ func TestFreeBSDWALSnapshotTempCleanupRevalidatesQuarantinedIdentity(t *testing.
 	}
 }
 
+func TestFreeBSDWALSnapshotQuarantineCollisionExhaustionPreservesEntry(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "snapshot.tmp")
+	const payload = "entry must survive quarantine-name collisions"
+	if err := os.WriteFile(path, []byte(payload), 0600); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	calls := 0
+	removed, err := quarantineAndRemoveFreeBSDWALSnapshotTempWithRename(
+		-1, filepath.Base(path), "snapshot-", info, nil,
+		func(int, string, string) error {
+			calls++
+			return syscall.EEXIST
+		},
+	)
+	if err == nil {
+		t.Fatal("quarantine unexpectedly succeeded after every destination collided")
+	}
+	if removed {
+		t.Fatal("collision exhaustion reported that the entry was removed")
+	}
+	if calls != 8 {
+		t.Fatalf("rename attempts = %d, want bounded retry count 8", calls)
+	}
+	current, statErr := os.Lstat(path)
+	if statErr != nil || !os.SameFile(info, current) {
+		t.Fatalf("collision exhaustion changed original entry identity: info=%v err=%v", current, statErr)
+	}
+	if got, readErr := os.ReadFile(path); readErr != nil || got != payload {
+		t.Fatalf("collision exhaustion changed original entry data: data=%q err=%v", got, readErr)
+	}
+}
+
 func TestFreeBSDWALLeaseRenameat2VersionGate(t *testing.T) {
 	tests := []struct {
 		osrel uint32
