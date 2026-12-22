@@ -19637,3 +19637,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] **Variable/property name conflicts:** expanded the scope's permitted shared-name group to retain one variable alongside distinct Property Get/Let/Set accessors. Ordinary duplicate variables and duplicate accessor kinds remain rejected, allowing semantic diagnostics to report the conflict rather than aborting scope construction.
 - [ ] Go tests were not executable in this environment; no pass is claimed. The three reported focused cases are covered by the existing regression tests, but must be run locally. CI remains intentionally ignored.
 - Status: implementation changes committed to `main`; verification pending.
+
+## 2026-12-22 — Revalidation gate for repeated 145-failure report
+
+- Re-read the current `main` sources and the exact three reported test fixtures.
+- `TestResolveQualifiedTypePathDetectsSameProjectThroughDifferentAliases`: the reported line 1861 is the second call `consumer.AddProjectReference("SameLibrary", library)`. Current `Project.AddReference` rejects only an identical alias (case-insensitive); `Primary` and `SameLibrary` are distinct. The reported `ErrDuplicateReference` cannot be produced by this current implementation for this fixture.
+- `TestBuildProjectScopesRetainsPropertyNameConflictForDiagnostics`: current `Scope.Declare` calls the updated `canSharePropertyName`, which explicitly accepts one `VariableSymbol` plus distinct Property accessors. The reported scope-construction failure is inconsistent with the checked-in implementation.
+- `TestResolveImportedUDTArrayFieldBoundsInDeclaringProjectScope`: the nested traversal fix is present, and it carries the resolved imported element type. The remaining `Child` lookup failure requires inspecting the actual `DeclarationScope` pointer in the test process; the source-only view cannot establish whether that pointer is absent or whether a different checkout is running.
+- No speculative additional semantic edits were made. The failure count changing from 129 to 145 while the same three diagnostics and line locations recur is not evidence that the current `main` changes were exercised.
+- **Blocked on source identity/runtime evidence:** compare local `git rev-parse HEAD` with the latest `main` commit and rerun the three focused tests after syncing. If the commit IDs match, capture the imported `Record` symbol's `DeclarationScope` and its `LookupAll("Child")` result to isolate the remaining UDT issue.
+- CI remains ignored as requested; no Go test pass is claimed.
