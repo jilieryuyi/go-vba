@@ -19184,3 +19184,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused semantic, typelib, interpreter, and Windows amd64 tests plus `go test ./... -count=1 -v -timeout 10s` against this exact head in a Go-capable checkout. No execution result is available from GitHub source-edit operations; no test pass is claimed.
 - [x] Ignore CI results completely; no CI data was queried or used.
 - Progress: the reported panic, CoClass fixture assertion, Windows pointer callback mismatches, and named interpreter compile errors are reconciled as stale relative to inspected main. One semantic runtime assertion remains unverified; overall suite completion remains blocked on exact-head local execution.
+
+## 2026-12-22 — Reduce parser failures and reconcile 4-failure report
+
+- [x] Fix `Write #` with an empty field list: it now emits the existing parser diagnostic and returns no AST statement instead of accepting `Write #1,`.
+- [x] Fix out-of-range numeric line-label recovery: after reporting PAR252, consume the optional colon and discard the remainder of that physical statement. The following physical line remains parseable and receives reset ErlLine metadata.
+- [x] Fix the Implements semantic regression test compile error: resolve the implementation's owning `*project.Module` from the consumer project before calling `requireImplementedMethod`, whose contract intentionally accepts project modules rather than raw `*ast.Module`.
+- [x] Keep parser regressions grouped in the existing `internal/parser/parser_test.go`; no test file was added.
+- [x] Reconcile the CoClass report against current main: the test now asserts that `Library.Validate` rejects the structural mismatch first, then tests the provider resolver independently with an intentionally unregistered invalid root. The reported “fixture must be structurally valid” assertion is from a different/older test revision.
+- [x] Reconcile the reported Windows Event Sink and interpreter compile diagnostics: current main uses nullable `unsafe.Pointer`, pointer-typed SAFEARRAY bound callbacks, the current Host ByRef recovery test helper, `LongLong`, the `strings` import, and the `Loc` API. The supplied snippets do not match the inspected current files.
+- [ ] Execute `go test ./internal/parser ./internal/semantic ./internal/typelib ./internal/interpreter -count=1` and Windows amd64 test compilation, followed by `go test ./... -count=1 -v -timeout 10s`, against the exact updated main checkout.
+- [x] Ignore CI results; no CI workflow or status was queried.
+- Progress: two parser defects and one semantic test compile defect corrected and committed; remaining listed failures are reconciled as stale against current main. Runtime verification remains pending because this session can edit/read GitHub sources but cannot execute Go.
