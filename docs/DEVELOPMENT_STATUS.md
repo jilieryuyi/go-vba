@@ -26300,3 +26300,14 @@ No source or test file changed in this follow-up. Local Go tests remain unavaila
 - Nested clone rollback logic in current main defers transaction retry after the clone traversal already attempted rollback of earlier siblings. The supplied failing result may come from a different local checkout; compare `git rev-parse HEAD` before further changes.
 - Commit timeout remains unresolved because the supplied stack is truncated before the blocked test goroutine's call frames. Request full `GOTRACEBACK=all`; no lock-order change is justified from the alarm goroutine alone.
 - Validation: source-level review only. Go tests were not executed in this environment. CI intentionally ignored; no passing result claimed.
+
+
+## 2026-12-22 — StageBatch cleanup-panic retry deferral correction
+
+- Current branch: `main`.
+- Root cause: StageBatch captured `cloneErr.deferFirstRetry` before enqueue. `enqueueCloneCleanupWithOrderLocked` sets that flag when the retained cleanup scope reports a panic. The earlier capture remained false and incorrectly triggered an immediate transaction retry.
+- Fix committed: `73fd1daf8b694ae7075c1ccc3679f4e9d0ce4fd4`. StageBatch now reads the flag after enqueue has normalized the cleanup obligation, while holding `tx.mu`.
+- Regression placement: reused `internal/runtime/automation_owned_reference_test.go`; no additional test file.
+- Pending: run focused StageBatch panic and nested rollback tests, then the Runtime package and full `go test ./... -count=1 -v -timeout 10s` on the exact main HEAD. This GitHub-only editing session did not execute Go tests; no pass is claimed.
+- Separate blocker: the Commit transfer/release timeout still requires the complete `GOTRACEBACK=all` stack for the blocked test goroutine. No speculative lock-order change was made.
+- CI results ignored.
