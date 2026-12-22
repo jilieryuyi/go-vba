@@ -1,3 +1,21 @@
+## 2026-12-22 — Second failure-count update: isolate cleanup queue ownership
+
+- [x] Re-verified remote `main` is still at `7083625a41cf1f5ea9e52fa0951d2ba5a79b8551`; the reported test line numbers still match the checked-in regression tests.
+- [x] Traced the reentrant status test: the callback invokes `closeOwners` while `retryCleanupStatus` is executing. `closeOwners` merges the nested owner into `tx.pending`, then its nested retry must fail the transaction `cleanupMu.TryLock`. The active pass only detaches its initial `pending` slice, so the newly merged owner should survive the pass. The reported nil queue contradicts this expected state; add runtime-state evidence before altering queue semantics.
+- [x] Traced the StageBatch race: the peer replacement Stage enters `closeOneOwned` and holds `cleanupMu` across its blocking Release callback. The failed StageBatch's first partial-clone rollback occurs inside `CloneOwnedAutomationValue`; its subsequent transaction retry should fail TryLock and leave one queued clone scope. The observed second initial attempt means either the cleanup mutex is not held on the actual failing path or another cleanup entry point retries the scope. The current source alone cannot distinguish these.
+- [x] Confirmed Commit publishes under `automationOwnedReferenceCommitMu` and sorted cell locks, then releases them before invoking provider cleanup. The supplied timeout excerpt contains no blocked Commit/test goroutine frames, so a deadlock site cannot be identified safely.
+- [ ] Add narrowly scoped diagnostic assertions or capture a complete stack/trace from the exact Windows checkout to determine which queue/mutex path differs at runtime; do not weaken the existing regression expectations.
+- [ ] After identifying the concrete divergence, patch the shared cleanup coordinator and keep the related tests in `automation_owned_reference_test.go` / existing `automation_value_test.go` as appropriate.
+- [ ] Re-run the three focused tests, then the full Go suite. Ignore CI results.
+- Note: no production source change is made in this update because the observed states contradict the current lock/queue control flow; a speculative change could conceal a lifecycle leak or introduce another deadlock.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reentrant pending owner retained | Runtime divergence not yet explained | 80% |
+| StageBatch partial clone single initial attempt | Runtime divergence not yet explained | 80% |
+| Commit transfer/release timeout | Full goroutine dump still missing | 20% |
+| Focused/full verification | Not run in this GitHub editing session | 0% |
+
 ## 2026-12-22 — Reconcile repeated failure report against remote main
 
 - [x] Re-read the live `main` source and confirm the previous retry-serialization changes are present: `retryCleanupStatus` holds `cleanupMu` across the full pass; reentrant rejected Stage work is queued in `pendingImmediate`; each pass drains that queue even for an initially empty detached batch.
