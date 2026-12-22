@@ -86,3 +86,10 @@
 - Ask for the following output from the same PowerShell process immediately before running Go: `$env:TEMP`, `$env:TMP`, `$env:GOTMPDIR`, `go env GOCACHE GOTMPDIR`, and `Get-PSDrive -PSProvider FileSystem` with free space. Ensure all four Go temp/cache settings resolve to a sufficiently roomy volume.
 - `go test -p 1 ./... -count=1 -v -timeout 10s` may reduce peak temporary storage, but must only be retried after confirming destination capacity. Stop Go processes before cleaning stale build directories; never remove active `$WORK`.
 - After the environment can build, resume the Automation Owned Reference focused tests. Keep tests grouped in existing module test files; CI ignored. No tests passed or production code changed in this turn.
+## Continuation — 2026-12-22 repeated package archive disk failure
+
+- Latest report repeats the same `$WORK` package archive write failures in internal/semantic, internal/interpreter, and internal/runtime. It contains no source-level compiler diagnostic, vet finding, or failing assertion.
+- No production code change is justified by this output. The host storage remediation remains unverified because the requested TEMP/TMP/GOTMPDIR/GOCACHE and drive-free-space diagnostics have not been provided.
+- Updated docs/DEVELOPMENT_PLAN.md with the repeated failure and paused code-level work until compilation is possible (commit e0aef040d95120e2e7cb95c44c93a5d1c7f6a48b).
+- Next required input: from the exact PowerShell shell that launches Go, provide TEMP, TMP, GOTMPDIR, `go env GOCACHE GOTMPDIR`, and `Get-PSDrive -PSProvider FileSystem` with free space. Confirm temp and cache destinations resolve to a roomy volume immediately before testing.
+- After remediation, retry serially with `go test -p 1 ./... -count=1 -v -timeout 10s`; then resume Owned Reference code-level work. CI ignored; no tests passed in this turn.
