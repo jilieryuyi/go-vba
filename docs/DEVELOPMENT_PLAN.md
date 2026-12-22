@@ -6,6 +6,9 @@
 - Commit: `83a7f0813aec2c9af283941212a60bb7fcc1a39c`.
 - Progress: seven additional signature-boundary cases are committed; runtime verification remains open.
 
+
+- [x] Follow-up fixture correction: use the AST's actual `[]*ast.ArrayBound` dimension type in the fixed-dimensions ParamArray case. Commit: `6f9c294c9df4a94eff4fb3a31d1d94e7dc84fa4a`.
+
 ## 2026-12-22 — Implements project type shadowing
 
 - [x] Correct `buildImplementsProjectContext` scope precedence so the implementing project's own declarations (including same-named local class types) are visible before referenced-project exports. Imported symbols must not shadow locally owned class type identities during signature conformance.
