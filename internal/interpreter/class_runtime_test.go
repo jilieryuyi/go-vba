@@ -13,6 +13,10 @@ import (
 	"time"
 )
 
+// testHostObject is a minimal opaque host object shared by class runtime tests.
+// These tests exercise object-reference preservation, not host dispatch behavior.
+type testHostObject struct{}
+
 // Source: class_runtime_lifecycle_concurrency_test.go
 func TestClassInstanceRetainAndAliveChecksSynchronizeTerminationTransitions(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
