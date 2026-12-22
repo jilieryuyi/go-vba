@@ -1359,7 +1359,7 @@ func TestNativeAutomationByRefCloseRetainsVARIANTAfterClearPanic(t *testing.T) {
 	original := variantClearCall
 	defer func() { variantClearCall = original }()
 	calls := 0
-	variantClearCall = func(pointer uintptr) uintptr {
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
 		calls++
 		if calls == 1 { panic("injected VariantClear panic") }
 		return original(pointer)
