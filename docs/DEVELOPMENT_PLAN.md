@@ -18803,3 +18803,10 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add grouped regressions for FIFO replacement and oversized markers to the existing Unix/Linux platform test files; no extra test files.
 - [ ] Run gofmt, focused marker tests, full tests/race/vet/Checkptr, and native Windows/macOS plus BSD/AIX/Solaris/js/wasip1 build validation. GitHub Actions runner allocation remains blocked; no runtime pass is claimed.
 - Progress: source hardening and targeted regression commits are on main. Runtime and target build verification remain pending. The portable path still has its documented pathname check-to-open race outside the specific FIFO blocking mitigation.
+
+
+## 2026-12-22 — FreeBSD WAL quarantine-name collision exhaustion
+
+- [x] Add a grouped regression for eight consecutive `EEXIST` responses from the exclusive quarantine rename seam; verify the retry budget is bounded and the original temp inode and payload remain unchanged.
+- [ ] Execute the collision-exhaustion regression and the FreeBSD 15.1+ cleanup suite on a native FreeBSD runner; verify filesystem behavior and directory durability.
+- Progress: bounded retry/fail-closed behavior is now covered in the existing FreeBSD WAL test file; native execution remains pending.
