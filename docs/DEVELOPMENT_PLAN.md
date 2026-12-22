@@ -51,3 +51,12 @@
 | Nested Clone rollback exact-once | Still inconsistent with current clone rollback path; reproduction pending | 85% |
 | Commit transfer/release timeout | Blocked goroutine stack unavailable | 20% |
 | Focused/full Go tests | Not run in this environment | 0% |
+
+
+## 2026-12-22 — 80-failure report and checkout verification
+
+- New report: 80 failures; the same three AutomationOwnedReference tests still appear, including [B A N] instead of [B N A]. Also observed an independent Windows linker failure: `link.exe: resize output file failed: ... There is not enough space on the disk.`
+- Rechecked remote main at `5a1f5f21223a2a03b9ca91a8df1ecd6e0ae7d9eb`; it contains commit `48ff6a392eca41dd27f9632211323828ab30d62b`, whose RetryCleanupStatus drains pendingImmediate after every detached callback. The repeated [B A N] output is inconsistent with that source path and therefore requires the user's actual local HEAD/status before another source edit.
+- The nested clone path in current main rolls back acquired siblings in reverse order and retains failed cleanup in an AutomationCloneError scope; StageBatch defers same-pass retry when that first rollback already failed. The reported assertion still needs exact checkout confirmation.
+- Commit timeout remains unlocalized because the stack is truncated before the blocked test goroutines. Do not conflate it with the separate disk-space linker error.
+- [ ] Obtain local HEAD, dirty status, complete Commit goroutine stack, and free disk details; then reproduce against the exact checkout. Go tests not run in this session; CI ignored.
