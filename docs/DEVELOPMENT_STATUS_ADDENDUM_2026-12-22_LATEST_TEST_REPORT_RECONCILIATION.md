@@ -158,3 +158,11 @@ GitHub source inspection only. This session did not execute Go commands. No pass
 - [ ] Reproduce SEM015 for `Record` and `Customer` on exact current HEAD; the current fixtures use `recordValue`/`customerValue`, and the project class-type fallback exists. Repeated output has not been verified against the latest source.
 - [ ] Need complete remaining compiler diagnostics and panic/timeout stack.
 - No Go tests or cross-builds executed. No pass claimed. CI ignored.
+
+
+## 2026-12-22 — Follow-up: 25-failure report
+
+- Latest source fixes: explicit reference alias lookup now consults the resolver alias map and preserves value-shadowing; commits `d78681fc`, `b77f6507`.
+- Project Class Module names are resolved directly from the project type namespace before imported/sibling layers after module-local lookup; commit `d6acd64e`. This addresses the reported `Record`/`Customer` SEM015 path and should allow Property Get target checks to classify correctly; requires Go test verification.
+- Reported Windows/Interpreter compiler errors conflict with current source: the exact TypeLib and VARIANT sites use integer zero/comparable dimensions, Interpreter uses `int(test.bound.Lower)`, the fixed-string-size encoder, `runtime.Long(int32(value))`, and the UDT variable has a distinct name. The `int32` index and old encoder signature in the report indicate an older checkout.
+- No Go tests or cross-compiles executed. Panic/timeout stack and complete remaining failures not supplied. CI ignored.
