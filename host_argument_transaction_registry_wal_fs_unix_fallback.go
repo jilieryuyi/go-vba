@@ -60,9 +60,23 @@ func cleanupStaleWALSnapshotTempsAtDirectoryWithEnumerationHook(directory *os.Fi
 		if !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, ".tmp") {
 			continue
 		}
-		info, infoErr := entry.Info()
-		if infoErr != nil {
-			infoErrors[name] = infoErr
+		// DirEntry.Info resolves through the File name supplied to
+		// os.NewFile. That name is intentionally not a pathname for this
+		// descriptor, so use openat relative to the pinned directory instead.
+		// O_NOFOLLOW prevents symlink traversal and O_NONBLOCK prevents a
+		// raced FIFO from hanging cleanup.
+		fd, openErr := unix.Openat(int(directory.Fd()), name, unix.O_RDONLY|unix.O_CLOEXEC|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
+		if openErr != nil {
+			if !errors.Is(openErr, unix.ENOENT) {
+				infoErrors[name] = openErr
+			}
+			continue
+		}
+		candidate := os.NewFile(uintptr(fd), name)
+		info, infoErr := candidate.Stat()
+		closeCandidateErr := candidate.Close()
+		if infoErr != nil || closeCandidateErr != nil {
+			infoErrors[name] = errors.Join(infoErr, closeCandidateErr)
 			continue
 		}
 		infos[name] = info
