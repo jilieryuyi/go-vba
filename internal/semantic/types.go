@@ -185,7 +185,7 @@ func (p *ProjectScopes) ResolveTypeReference(moduleName string, reference *ast.T
 		}
 		// The integrated project analysis places loaded project-reference
 		// exports between the local module and owning project scopes.
-		if imported := moduleScope.LookupAll(name); len(imported) > 0 {
+		if imported := moduleScope.LookupAll(name); len(imported) > 0 && len(moduleScope.LookupLocalAll(name)) == 0 {
 			var typeSymbols []*Symbol
 			hasNonType := false
 			for _, candidate := range imported {
