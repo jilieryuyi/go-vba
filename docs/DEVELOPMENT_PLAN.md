@@ -19217,3 +19217,5 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Exact-head Go test execution remains pending; this environment cannot run Go commands.
 - [x] CI remains intentionally ignored.
 - Progress: Windows SAFEARRAY callback test compilation issue addressed; Parser source contains all three previously reported guards. Full runtime verification pending.
+
+- [x] Follow-up refinement: all SAFEARRAY GetLBound/GetUBound/GetElement test callbacks in the Windows-only test file now use the exact `unsafe.Pointer` callback parameter types (not just the first reported assignments).
