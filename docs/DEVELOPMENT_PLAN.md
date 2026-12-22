@@ -1,3 +1,23 @@
+## 2026-12-22 — Reconcile repeated failure report against remote main
+
+- [x] Re-read the live `main` source and confirm the previous retry-serialization changes are present: `retryCleanupStatus` holds `cleanupMu` across the full pass; reentrant rejected Stage work is queued in `pendingImmediate`; each pass drains that queue even for an initially empty detached batch.
+- [x] Confirmed the reported regression tests still exist in the consolidated `internal/runtime/automation_owned_reference_test.go`.
+- [x] Re-traced the three reports against the checked-in implementation. The first two reports describe behavior that the current `main` implementation is explicitly designed to prevent. The repeated identical output therefore does not establish a new source-level root cause; first verify the failing Windows checkout is actually at the current `main` commit before layering another speculative lock/queue change.
+- [ ] User-side checkout synchronization: `git fetch origin; git switch main; git pull --ff-only origin main; git rev-parse HEAD`. Compare the result with the commit recorded below.
+- [ ] Re-run the three focused tests on the synchronized checkout. If either of the first two still fails, capture the complete test output and inspect the exact checkout/source lines rather than making a second overlapping queue implementation.
+- [ ] For the Commit timeout, capture the complete timeout goroutine dump, including every goroutine after the truncated excerpt. The basic test has no deliberate blocking callback; without the blocked stack, changing Commit lock order would be speculative and risks introducing a real deadlock.
+- [ ] Run the full `go test ./... -count=1 -v -timeout 10s` after focused tests pass. Prior local reports also included Windows temporary-disk exhaustion; ensure Go's `GOTMPDIR` and `GOCACHE` have sufficient free space if build failures recur.
+- CI results intentionally ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Verify previous reentrant cleanup fix on synchronized main | Source verified; local test confirmation pending | 95% |
+| Verify StageBatch partial-clone retry fix on synchronized main | Source verified; local test confirmation pending | 95% |
+| Commit transfer/release timeout | Requires complete goroutine dump | 20% |
+| Full test suite | Not run in this GitHub editing session | 0% |
+
+Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
+
 ## 2026-12-22 — Serialize transaction cleanup passes and preserve reentrant work
 
 - [x] Verified the exact remote `main` HEAD before this change: `0273972819a75db22a96cfa53e3dbfe4ddc2bca4`. The three reported tests and their assertions are present in the existing `internal/runtime/automation_owned_reference_test.go`.
