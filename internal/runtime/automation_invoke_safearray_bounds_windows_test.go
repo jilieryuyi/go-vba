@@ -123,21 +123,21 @@ func TestAutomationValueFromNativeSafeArrayPartialDecodeFailureKeepsSourceOwnedB
 		}
 		return 1, 0
 	}
-	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
 		*(*int32)(output) = 0
 		return 0
 	}
-	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
 		*(*int32)(output) = 1
 		return 0
 	}
 	getCalls, clearCalls, destroyCalls := 0, 0, 0
-	safeArrayGetElementCall = func(got, _ uintptr, output uintptr) uintptr {
+	safeArrayGetElementCall = func(got, _ uintptr, output unsafe.Pointer) uintptr {
 		if got != sourcePointer {
 			t.Errorf("SafeArrayGetElement pointer=%#x, want %#x", got, sourcePointer)
 		}
 		getCalls++
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+		layout := (*nativeVARIANTARGLayout)(output)
 		if getCalls == 1 {
 			layout.vt = uint16(AutomationVTI4)
 			*(*int32)(unsafe.Pointer(&layout.alignment)) = 31
@@ -198,19 +198,19 @@ func TestAutomationValueFromNativeSafeArrayPartialDecodeRetriesCOMReleaseFailure
 		if got != sourcePointer { t.Errorf("SafeArrayGetDim pointer=%#x, want %#x", got, sourcePointer) }
 		return 1, 0
 	}
-	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
 		*(*int32)(output) = 0
 		return 0
 	}
-	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
 		*(*int32)(output) = 1
 		return 0
 	}
 	getCalls := 0
-	safeArrayGetElementCall = func(got, _ uintptr, output uintptr) uintptr {
+	safeArrayGetElementCall = func(got, _ uintptr, output unsafe.Pointer) uintptr {
 		if got != sourcePointer { t.Errorf("SafeArrayGetElement pointer=%#x, want %#x", got, sourcePointer) }
 		getCalls++
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+		layout := (*nativeVARIANTARGLayout)(output)
 		if getCalls == 1 {
 			layout.vt = uint16(AutomationVTDispatch)
 			binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(objectPointer))
@@ -280,12 +280,12 @@ func TestAutomationValueFromNativeSafeArrayNestedPartialDecodeRetriesCOMReleaseA
 		}
 		return 1, 0
 	}
-	safeArrayGetLBoundCall = func(pointer, _ uintptr, output uintptr) uintptr {
+	safeArrayGetLBoundCall = func(pointer, _ uintptr, output unsafe.Pointer) uintptr {
 		if pointer != outerArray && pointer != innerArray { t.Errorf("LBound pointer=%#x", pointer) }
 		*(*int32)(output) = 0
 		return 0
 	}
-	safeArrayGetUBoundCall = func(pointer, _ uintptr, output uintptr) uintptr {
+	safeArrayGetUBoundCall = func(pointer, _ uintptr, output unsafe.Pointer) uintptr {
 		upper := int32(0)
 		if pointer == outerArray { upper = 1 }
 		if pointer != outerArray && pointer != innerArray { t.Errorf("UBound pointer=%#x", pointer) }
@@ -294,9 +294,9 @@ func TestAutomationValueFromNativeSafeArrayNestedPartialDecodeRetriesCOMReleaseA
 	}
 
 	getCalls := map[uintptr]int{}
-	safeArrayGetElementCall = func(pointer, _ uintptr, output uintptr) uintptr {
+	safeArrayGetElementCall = func(pointer, _ uintptr, output unsafe.Pointer) uintptr {
 		getCalls[pointer]++
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+		layout := (*nativeVARIANTARGLayout)(output)
 		switch {
 		case pointer == outerArray && getCalls[pointer] == 1:
 			layout.vt = uint16(AutomationVTArray | AutomationVTVariant)
@@ -422,9 +422,9 @@ func TestAutomationValueFromNativeSafeArrayRetriesTemporaryVariantClearFailure(t
 		*(*int32)(output) = 0
 		return 0
 	}
-	safeArrayGetElementCall = func(got, _, output uintptr) uintptr {
+	safeArrayGetElementCall = func(got, _, output unsafe.Pointer) uintptr {
 		if got != pointer { t.Errorf("SafeArrayGetElement pointer=%#x, want %#x", got, pointer) }
-		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+		layout := (*nativeVARIANTARGLayout)(output)
 		layout.vt = uint16(AutomationVTI4)
 		*(*int32)(unsafe.Pointer(&layout.alignment)) = 73
 		return 0
