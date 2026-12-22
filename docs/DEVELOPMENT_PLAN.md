@@ -19730,3 +19730,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Apply the same deferred-owner retention rule to transaction cleanup retries: a nil `Close` result is not proof of completed cleanup when a snapshot pin is still active.
 - [ ] The reported Commit timeout remains unclassified because the supplied panic output truncates before the blocked test goroutine. Obtain the complete goroutine dump before changing lock order or callback scheduling.
 - Validation: reviewed the current `main` implementations and updated the transaction retry path. Go tests were not run in this editing session; CI results are intentionally excluded.
+
+
+## 2026-12-22 — Reconcile repeated 177-failure Automation Owned Reference report
+
+- [x] Confirmed current `main` includes the earlier deferred-cleanup fixes: `snapshotPinned` retains nested snapshot rollback scopes without eager retry; failed Begin retains the source owner through `retainPendingOwnerDeferred`; cell cleanup keeps owners whose `Close` returned nil while snapshot pins remain; transaction cleanup applies the same `cleanupPendingStatus` retention rule. The relevant implementation is in `internal/runtime/automation_owned_value.go` and `internal/runtime/automation_owned_reference.go`.
+- [x] Re-read the three named regression bodies in the existing `internal/runtime/automation_owned_reference_test.go`. The Read/Write case expects one source-owner Release before explicit retry; the Begin case expects one retained source owner after two initial Release attempts; the CommitTransfersAndReleases case is a short synchronous Begin/Stage/Commit/Read/Close test with no blocking callback.
+- [ ] The reported Read/Write count (2 instead of 1) and Begin retained-owner count (0 instead of 1) are inconsistent with the current-main paths just inspected. Obtain the failing checkout's `git rev-parse HEAD` and run those two tests individually on that exact revision before changing ownership semantics or weakening assertions.
+- [ ] The Commit timeout remains unlocalized: the supplied stack is truncated before the test goroutine's blocked frame. Capture the complete timeout dump, including the test goroutine and all mutex-owning goroutines, before changing lock order.
+- [ ] The other 174 failures are not named in the supplied output. Obtain the full test log and group failures by package/root cause before making further broad changes.
+- No source/test behavior was changed in this reconciliation because the supplied symptoms do not yet identify a reproducible defect in the fetched current-main source. Tests were not executable through this GitHub editing session; no pass is claimed. CI results are intentionally ignored.
