@@ -43,6 +43,7 @@ var (
 	nativeEventVirtualFree = nativeEventKernel32.NewProc("VirtualFree")
 	nativeEventSOKernel32 = syscall.NewLazyDLL("oleaut32.dll")
 	nativeEventSysStringLen = nativeEventSOKernel32.NewProc("SysStringLen")
+	nativeEventSysFreeString = nativeEventSOKernel32.NewProc("SysFreeString")
 	nativeEventSysAllocStringLen = nativeEventSOKernel32.NewProc("SysAllocStringLen")
 	nativeEventSysReAllocStringLen = nativeEventSOKernel32.NewProc("SysReAllocStringLen")
 )
