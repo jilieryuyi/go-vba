@@ -1426,7 +1426,7 @@ func (tx *AutomationOwnedReferenceTransaction) LifecycleStatus() (state Automati
 		state = AutomationOwnedReferenceTransactionActive
 	}
 	cleanupComplete = state != AutomationOwnedReferenceTransactionActive &&
-		tx.activeOperations == 0 && tx.activeCleanupPasses == 0 &&
+		tx.activeOperations == 0 && tx.activeCleanupOperations == 0 &&
 		len(tx.pending) == 0 && len(tx.pendingCloneCleanup) == 0 && len(tx.pendingImmediate) == 0
 	tx.mu.Unlock()
 	return state, cleanupComplete
@@ -1479,7 +1479,7 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 	// Cleanup passes detach disjoint batches under tx.mu and then run external
 	// Release callbacks independently. This lets a later retry make progress
 	// while an earlier pass is blocked in a provider callback.
-	tx.activeCleanupPasses++
+	tx.activeCleanupOperations++
 	// Assign order to any legacy/directly seeded pending entries before
 	// detaching the batch. Normal enqueue paths assign it at acquisition time.
 	ownerSequences := make(map[*AutomationOwnedValue]uint64, len(tx.pending))
@@ -1657,8 +1657,8 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 	for _, cloneErr := range failedCloneCleanup {
 		tx.enqueueCloneCleanupLocked(cloneErr)
 	}
-	tx.activeCleanupPasses--
-	complete = tx.activeOperations == 0 && tx.activeCleanupPasses == 0 &&
+	tx.activeCleanupOperations--
+	complete = tx.activeOperations == 0 && tx.activeCleanupOperations == 0 &&
 		tx.cleanupGeneration == passGeneration &&
 		len(tx.pending) == 0 && len(tx.pendingCloneCleanup) == 0 && len(tx.pendingImmediate) == 0
 	tx.mu.Unlock()
