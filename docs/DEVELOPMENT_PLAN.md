@@ -18838,3 +18838,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run the new test and WAL checkpoint/writer-lease lifecycle suite on native AIX; cross-compilation cannot validate AIX filesystem sync semantics. Recheck Solaris and the other Unix fallback targets for unchanged sync behavior.
 - [ ] Review API durability reporting and documentation so AIX's file-content sync and directory-entry durability are not conflated.
 - Progress: shared AIX capability reporting and all common writer-lease/checkpoint callers are aligned; source/test commits are on main, runtime validation remains pending.
+
+
+## 2026-12-22 — Unix fallback WAL cleanup descriptor-relative entry inspection
+
+- [x] Reproduce the fallback cleanup enumeration bug: `DirEntry.Info()` on entries returned from an `os.NewFile` whose name is the synthetic label `WAL directory scan` resolves `lstat WAL directory scan/<entry>` and fails with ENOENT.
+- [x] Replace pathname-based `DirEntry.Info()` with `openat` against the retained directory descriptor using `O_NOFOLLOW|O_NONBLOCK`, then obtain identity through the opened descriptor's `Stat` and close it before mutation.
+- [x] Preserve fail-closed handling for symlinks, non-regular files, missing entries, FIFO races, and close/stat errors; keep existing grouped orphan-removal, replacement-after-enumeration, and repeated-pass regressions.
+- [ ] Execute fallback tests on native OpenBSD/NetBSD/DragonFly/AIX/Solaris runners; execute the full Linux/Windows/macOS workflow and inspect concrete logs. The current workflow cross-compiles AIX/Solaris only.
+- Progress: production source fix committed; existing grouped tests directly exercise the previously broken successful orphan-removal path. Native runtime validation remains pending.
