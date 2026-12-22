@@ -43,3 +43,10 @@
 - User's latest run reports multiple `There is not enough space on the disk` errors under `C:\cygwin64\tmp\go-build...`, including parser test main generation, project temp directory creation, and runtime archive output.
 - This is an environment/storage blocker, not evidence of a new Go source regression. Remote main HEAD verified: `3122aae0ac24c50efdcf3d28edcdc2fa065c596a`.
 - Do not count incomplete package builds as source test failures. Relocate `TMP`/`TEMP` and optionally `GOCACHE` to a volume with free space, then rerun focused and full tests. Prior AutomationOwnedReference cleanup/Commit issues remain unverified until compilation completes; CI ignored.
+
+
+## 2026-12-22 — Link stage also fails from insufficient disk space
+
+- Latest full test command cannot finish building: `link.exe` fails to resize `interpreter.test.exe` and `typelib.test.exe`, while runtime compilation cannot write `_pkg_.a`. All errors explicitly report insufficient disk space.
+- Not a code regression diagnosis; test execution remains blocked. Prior temp relocation/cache-cleaning advice has not been verified as applied. Need actual PowerShell output for `$env:TEMP`, `$env:TMP`, `go env GOCACHE`, `Get-PSDrive`, and the configured Go work/temp path. Ensure the shell/process launching Go receives the updated environment and enough space exists on both the temp volume and system/toolchain volume.
+- No source edits; retry focused runtime and full tests only after storage is available. CI ignored.
