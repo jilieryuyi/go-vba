@@ -1,3 +1,14 @@
+## 2026-12-22 — Nested-array rollback fixture correction and remaining failures
+
+- Updated the existing StageBatch nested-clone regression fixture with the required SAFEARRAY bounds (0..1). Without bounds, the outer array validation failed before nested cloning, making the test's `first.lastClone` assertion invalid.
+- Commit: `22ef1758d621e528960c805421c36ee8044e3a1b` on `main`.
+- Reentrant Stage failure and Commit timeout are not yet fixed. The current declared-type setter/check path was inspected, but no speculative source change was made without a matching focused reproduction. The Commit timeout excerpt lacks the blocked test goroutine stack.
+- Next diagnostics: run the two focused tests on the exact updated main checkout; run Commit test alone with `GOTRACEBACK=all` and a 30-second test timeout, preserving the complete goroutine dump.
+- Tests/gofmt not executed in this GitHub editing session. No pass claimed. CI ignored.
+- Progress: malformed test fixture correction 95% pending execution; reentrant Stage 60%; Commit timeout 20%; local test verification 0%.
+
+---
+
 ## 2026-12-22 — Automation Owned Reference failure-report reconciliation
 
 - Branch: `main`; inspected remote HEAD before this status update: `9b1677eeab32682d0f72736ef5f6ba0f3e7dae67`.
