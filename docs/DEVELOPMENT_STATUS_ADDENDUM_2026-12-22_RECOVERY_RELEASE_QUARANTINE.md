@@ -228,3 +228,14 @@ No new test file was added. Keep Recovery Lease regressions with the existing re
 - [ ] Continue the platform cleanup audit. The current Darwin/BSD/AIX/Solaris stale-temp cleanup uses pathname `os.Remove` after handle validation; this residual check-to-unlink race is documented and not yet fixed. Do not silently upgrade the platform security claim.
 - CI: no workflow run was returned for commit `409735f5` at the time of the check. The prior #28699 run remains queued without runner logs; Issue #10 remains open.
 - Test commit: `409735f5`. Existing grouped test file only.
+
+
+## 2026-12-22 continuation — Darwin WAL snapshot-temp cleanup hardening
+
+- [x] Removed Darwin from the generic Unix pathname-cleanup fallback build constraint and added a Darwin-specific cleanup implementation using the already-supported `unix.RenameatxNp(..., RENAME_EXCL)`, pinned directory FD, no-follow child open, inode identity check, single-link check, and directory sync.
+- [x] The Darwin cleanup captures each candidate identity before the enumeration hook, atomically quarantines the entry without replacing a pre-existing quarantine name, revalidates the quarantined inode, and restores it with no-replace semantics if validation or the post-quarantine hook fails.
+- [x] Added focused Darwin-only tests in the existing `host_argument_transaction_recovery_temp_cleanup_darwin_test.go`: verified orphan removal, replacement after enumeration, and replacement at the quarantine name. No additional test file was created.
+- [x] Tightened the cross-platform hard-link regression in `host_argument_test.go` so successful hard-link creation must be rejected by the production link-count guard rather than silently skipped.
+- [ ] Run Darwin Go tests and the full platform matrix on actual runners. Review the remaining FreeBSD/OpenBSD/NetBSD/DragonFly/AIX/Solaris pathname fallback separately; no security-equivalence claim is made for those targets yet.
+- Implementation commits: `8be58006` (narrow fallback build tags), `e17a05a6` (initial Darwin cleanup), `878a4383` (file-scope helper correction), `50560341` / `12499edb` / `243f3ef6` (Darwin race and success tests); earlier hard-link regression correction: `409735f5`.
+- CI: no workflow run returned for the latest commits at the time of the check. The previous #28699 run was queued with no runner logs; Issue #10 remains the CI allocation blocker. Do not mark validation complete without a real Darwin runner execution.
