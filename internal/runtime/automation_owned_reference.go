@@ -283,9 +283,10 @@ func (cell *AutomationOwnedReferenceCell) retainRejectedOwner(owner *AutomationO
 		cell.pending = append(cell.pending, owner)
 		closed := cell.closed
 		cell.mu.Unlock()
-		if closed {
-			return errors.Join(cause, closeErr, cell.RetryCleanup())
-		}
+		// A rejected Write transfers the failed candidate to the cell's
+		// retry queue. Even when the cell is already closed, do not perform a
+		// second Release before Write returns: callers must observe the first
+		// failure and choose the explicit RetryCleanup boundary.
 		return errors.Join(cause, closeErr)
 	}
 	return cause
@@ -805,7 +806,18 @@ func (tx *AutomationOwnedReferenceTransaction) closeRejectedStage(owner *Automat
 		// callback returns, while concurrent status/retry calls remain nonblocking.
 		tx.mu.Lock()
 		tx.assignPendingOrderLocked(owner)
-		tx.mergePendingLocked([]*AutomationOwnedValue{owner})
+		// Rejected Stage cleanup is the one class that the active pass
+		// drains immediately after its current Release callback. Generic
+		// reentrant closeOwners work stays in pending for the next explicit
+		// retry, so it cannot be consumed or hidden by this callback's drain.
+		for _, existing := range tx.pendingImmediate {
+			if existing == owner {
+				tx.mu.Unlock()
+				return cause
+			}
+		}
+		tx.pendingImmediate = append(tx.pendingImmediate, owner)
+		tx.cleanupGeneration++
 		tx.mu.Unlock()
 		return cause
 	}
@@ -1595,12 +1607,8 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 			// observers can see the obligation while this callback is blocked.
 			// Once the callback returns, promote that newly queued work into the
 			// active pass before older detached owners are released.
-			immediate := tx.pending
-			tx.pending = nil
-			if len(tx.pendingImmediate) != 0 {
-				immediate = append(immediate, tx.pendingImmediate...)
-				tx.pendingImmediate = nil
-			}
+			immediate := tx.pendingImmediate
+			tx.pendingImmediate = nil
 			if tx.inFlightOwners == nil {
 				tx.inFlightOwners = make(map[*AutomationOwnedValue]struct{}, len(immediate))
 			}
