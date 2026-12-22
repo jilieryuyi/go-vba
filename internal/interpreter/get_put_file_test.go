@@ -7387,7 +7387,7 @@ func TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPrese
 						t.Fatalf("Loc after complete malformed Random Get = %d, err=%v; want record 1", loc, locErr)
 					}
 				}
-				})
+			})
 		}
 		})
 	}
