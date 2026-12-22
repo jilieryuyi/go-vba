@@ -26272,3 +26272,22 @@ No source or test file changed in this follow-up. Local Go tests remain unavaila
 | Capture failing checkout SHA and full blocked-goroutine stack | Blocked on local reproduction/report | 20% |
 | Focused Runtime regression execution | Not run | 0% |
 | Root-cause fix and grouped regression | Not started; evidence required | 0% |
+
+
+## 2026-12-22 — Defer StageBatch retry for failed nested-array sibling rollback
+
+- [x] Reproduced the reported assertion path by source tracing: a later array element can fail after an earlier sibling clone succeeded; the outer clone rollback then fails to Release that earlier sibling. StageBatch queues the resulting clone-cleanup scope and immediately calls RetryCleanupStatus, which repeated that sibling Release in the same admission pass.
+- [x] Distinguish provider-returned partial clones from already-acquired successful siblings. Track whether a provider returned an owned partial clone during recursive cloning. Preserve immediate retry for the established direct partial-clone case; defer the first transaction-queue retry when earlier successful siblings alone require rollback.
+- [x] Implemented in `internal/runtime/automation_value.go`; no new source or test file created.
+- [ ] Run focused regression `TestAutomationOwnedReferenceStageBatchRetainsNestedCloneRollbackCleanup` and direct partial-clone retry tests; verify the direct partial-clone contract remains unchanged.
+- [ ] Fix `TestAutomationOwnedReferenceStageBatchRetainsCleanupPanicWhilePeerBatchIsInFlight`: reported Release count is already 2 before explicit retry despite the panic deferral marker; trace actual queue admission/retry interleaving and add a deterministic regression in the existing owned-reference test file.
+- [ ] Diagnose `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases` timeout using the complete goroutine dump, including the blocked test goroutine and all lock waiters. The user-provided excerpt is truncated before the blocked goroutine stack; no lock-order patch is justified yet.
+- Validation boundary: GitHub source edit only. No local Go command was run; no test pass is claimed. CI is intentionally ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Defer repeated rollback of successfully cloned array siblings | Implemented; focused verification pending | 80% |
+| Preserve immediate retry for provider-returned partial clones | Implemented; regression verification pending | 85% |
+| Prevent premature retry of panicking partial clone during peer cleanup | Failing report still unresolved | 35% |
+| Diagnose Commit timeout | Blocked on complete goroutine dump | 20% |
+| Focused owned-reference regressions | Not run | 0% |
