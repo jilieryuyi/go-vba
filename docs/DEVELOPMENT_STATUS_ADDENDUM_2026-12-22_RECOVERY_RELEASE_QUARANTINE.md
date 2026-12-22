@@ -297,3 +297,12 @@ No new test file was added. Keep Recovery Lease regressions with the existing re
 - Existing tests in `host_argument_transaction_registry_wal_unix_fallback_test.go` already group success, replacement-after-enumeration, and repeated-scan coverage across the fallback build targets; no new test file was added.
 - CI: latest main run #28761 (ID `50934881423`) for HEAD `b03b8bb8e47592ad6ab120427d8322179f6f4003` is queued. Its runner-backed stages have not yet produced logs/results; do not report tests, race, vet, or cross-build as passed.
 - Next: audit AIX/Solaris WAL marker and snapshot publication durability separately from temp cleanup; obtain native AIX/Solaris execution where possible, and continue monitoring the Linux/Windows/macOS jobs for concrete failures.
+
+
+## 2026-12-22 continuation — AIX WAL directory-sync capability consistency
+
+- Follow-up call-graph audit found the stale-temp cleanup fix was not sufficient: checkpoint publication and WAL writer-lease acquire/release still used the shared Unix directory-sync capability, which reported AIX as supported and could call `Sync` on the retained read-only directory handle.
+- Fixed `host_argument_transaction_registry_wal_dirsync_unix.go`: AIX now treats `syncWALSnapshotDirectory` as an explicit no-op and reports `walSnapshotDirectorySyncSupported() == false`. This makes checkpoint publication and writer-lease cleanup follow the same declared capability boundary as stale-temp cleanup; file-content sync remains separate, while directory-entry crash durability is not guaranteed on AIX.
+- Added `TestUnixFallbackWALDirectorySyncCapability` to the existing `host_argument_transaction_registry_wal_unix_fallback_test.go`. It checks that AIX bypasses the writer-lease directory-sync callback and that other Unix fallback targets retain the callback path. No test file added.
+- Commits: `ea3ac1a1` (shared capability fix), `cae1aa3b` (grouped regression).
+- Validation: GitHub Actions has not yet provided a native AIX runner; no AIX runtime result is claimed. Check the latest Linux/Windows/macOS workflow and AIX/Solaris cross-compilation once jobs start.
