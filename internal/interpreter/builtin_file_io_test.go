@@ -7622,7 +7622,7 @@ func TestLOFEnforcesVBALongLengthBoundary(t *testing.T) {
 				if err == nil || !strings.Contains(err.Error(), "exceeds VBA Long range") {
 					t.Fatalf("LOF error = %v, want VBA Long range error", err)
 				}
-				if _, builtinErr := evalFileIOBuiltin(t, ctx, "LOF(1)"); builtinErr == nil {
+				if _, builtinErr := ctx.Evaluate(parseFileIOBuiltinExpr(t, "LOF(1)")); builtinErr == nil {
 					t.Fatal("LOF builtin accepted a file length above VBA Long maximum")
 				}
 				return
