@@ -505,9 +505,6 @@ type AutomationOwnedReferenceTransaction struct {
 	// admitted re-entrantly by a Release callback cannot be hidden by queue
 	// detach/merge bookkeeping.
 	cleanupGeneration uint64
-	// reentrantCleanupPending records that a callback attempted a nested
-	// retry while cleanupMu was owned and left work for a later pass.
-	reentrantCleanupPending bool
 	snapshots map[*AutomationOwnedReferenceCell]automationOwnedReferenceSnapshot
 	staged map[*AutomationOwnedReferenceCell]*AutomationOwnedValue
 	pending []*AutomationOwnedValue
@@ -527,6 +524,11 @@ type AutomationOwnedReferenceTransaction struct {
 	activeOperations int
 	activeStages int
 	activeStageBatches int
+	// activeCleanupPasses counts detached cleanup batches. Different batches
+	// may release independent owners concurrently; each pass restores failures
+	// under tx.mu using their original acquisition sequence.
+	activeCleanupPasses int
+	inFlightOwners map[*AutomationOwnedValue]struct{}
 	state AutomationOwnedReferenceTransactionState
 }
 
@@ -798,20 +800,23 @@ func (tx *AutomationOwnedReferenceTransaction) closeRejectedStage(owner *Automat
 	// rejection happens inside another owner's Release callback, retain this
 	// new obligation for the active cleanup pass to process after that callback
 	// returns. Do not make it wait for a separate caller-driven retry.
-	if !tx.cleanupMu.TryLock() {
-		tx.mu.Lock()
-		tx.assignPendingOrderLocked(owner)
-		tx.mergePendingLocked([]*AutomationOwnedValue{owner})
-		tx.pendingImmediate = append(tx.pendingImmediate, owner)
-		tx.mu.Unlock()
-		return cause
+	locked := tx.cleanupMu.TryLock()
+	if locked {
+		defer tx.cleanupMu.Unlock()
 	}
-	defer tx.cleanupMu.Unlock()
+	// A rejected candidate is a fresh, independent owner. Even when another
+	// cleanup callback is active, close it synchronously: the active callback
+	// may itself be waiting for this re-entrant Stage call to return.
 	tx.mu.Lock()
 	tx.assignPendingOrderLocked(owner)
+	if tx.inFlightOwners == nil {
+		tx.inFlightOwners = make(map[*AutomationOwnedValue]struct{})
+	}
+	tx.inFlightOwners[owner] = struct{}{}
 	tx.mu.Unlock()
 	closeErr := owner.Close()
 	tx.mu.Lock()
+	delete(tx.inFlightOwners, owner)
 	if closeErr != nil || owner.cleanupPendingStatus() {
 		tx.mergePendingLocked([]*AutomationOwnedValue{owner})
 	} else {
@@ -957,6 +962,7 @@ func (tx *AutomationOwnedReferenceTransaction) mergePendingLocked(owners []*Auto
 	}
 	for _, owner := range owners {
 		if owner == nil { continue }
+		if _, inFlight := tx.inFlightOwners[owner]; inFlight { continue }
 		if _, exists := present[owner]; exists { continue }
 		tx.assignPendingOrderLocked(owner)
 		tx.pending = append(tx.pending, owner)
@@ -1417,8 +1423,7 @@ func (tx *AutomationOwnedReferenceTransaction) LifecycleStatus() (state Automati
 		state = AutomationOwnedReferenceTransactionActive
 	}
 	cleanupComplete = state != AutomationOwnedReferenceTransactionActive &&
-		tx.activeOperations == 0 &&
-		!tx.reentrantCleanupPending &&
+		tx.activeOperations == 0 && tx.activeCleanupPasses == 0 &&
 		len(tx.pending) == 0 && len(tx.pendingCloneCleanup) == 0 && len(tx.pendingImmediate) == 0
 	tx.mu.Unlock()
 	return state, cleanupComplete
@@ -1467,19 +1472,11 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 	if tx == nil {
 		return true, nil
 	}
-	if !tx.cleanupMu.TryLock() {
-		// A Release callback is already active. Record queued work explicitly:
-		// the current pass must not report completion merely because its
-		// detached batch finished after a nested cleanup attempt returned.
-		tx.mu.Lock()
-		if len(tx.pending) != 0 || len(tx.pendingCloneCleanup) != 0 || len(tx.pendingImmediate) != 0 {
-			tx.reentrantCleanupPending = true
-		}
-		tx.mu.Unlock()
-		return false, nil
-	}
-	defer tx.cleanupMu.Unlock()
 	tx.mu.Lock()
+	// Cleanup passes detach disjoint batches under tx.mu and then run external
+	// Release callbacks independently. This lets a later retry make progress
+	// while an earlier pass is blocked in a provider callback.
+	tx.activeCleanupPasses++
 	// Assign order to any legacy/directly seeded pending entries before
 	// detaching the batch. Normal enqueue paths assign it at acquisition time.
 	ownerSequences := make(map[*AutomationOwnedValue]uint64, len(tx.pending))
@@ -1498,6 +1495,12 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 	tx.reentrantCleanupPending = false
 	pending := tx.pending
 	tx.pending = nil
+	if tx.inFlightOwners == nil {
+		tx.inFlightOwners = make(map[*AutomationOwnedValue]struct{}, len(pending))
+	}
+	for _, owner := range pending {
+		if owner != nil { tx.inFlightOwners[owner] = struct{}{} }
+	}
 	cloneCleanup := tx.pendingCloneCleanup
 	tx.pendingCloneCleanup = nil
 	if !allowDeferredCloneRetry && len(cloneCleanup) != 0 {
@@ -1555,11 +1558,15 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 			tx.mu.Lock()
 			immediate := tx.pendingImmediate
 			tx.pendingImmediate = nil
+			if tx.inFlightOwners == nil {
+				tx.inFlightOwners = make(map[*AutomationOwnedValue]struct{}, len(immediate))
+			}
 			sequences := make(map[*AutomationOwnedValue]uint64, len(immediate))
 			for _, owner := range immediate {
 				tx.assignPendingOrderLocked(owner)
 				if owner != nil {
 					sequences[owner] = tx.pendingOrder[owner]
+					tx.inFlightOwners[owner] = struct{}{}
 				}
 			}
 			tx.mu.Unlock()
@@ -1582,15 +1589,19 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 			sort.SliceStable(immediateItems, func(i, j int) bool { return immediateItems[i].sequence > immediateItems[j].sequence })
 			for _, immediateItem := range immediateItems {
 				owner := immediateItem.owner
-				if closeErr := owner.Close(); closeErr != nil {
+				closeErr := owner.Close()
+				stillPending := owner.cleanupPendingStatus()
+				tx.mu.Lock()
+				delete(tx.inFlightOwners, owner)
+				if closeErr == nil && !stillPending {
+					delete(tx.pendingOrder, owner)
+				}
+				tx.mu.Unlock()
+				if closeErr != nil {
 					result = errors.Join(result, closeErr)
 					failed = append(failed, owner)
-				} else if owner.cleanupPendingStatus() {
+				} else if stillPending {
 					failed = append(failed, owner)
-				} else {
-					tx.mu.Lock()
-					delete(tx.pendingOrder, owner)
-					tx.mu.Unlock()
 				}
 			}
 		}
@@ -1629,6 +1640,7 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 		if owner == nil {
 			continue
 		}
+		delete(tx.inFlightOwners, owner)
 		if _, remainsPending := failedSet[owner]; !remainsPending {
 			delete(tx.pendingOrder, owner)
 		}
@@ -1645,8 +1657,9 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 	for _, cloneErr := range failedCloneCleanup {
 		tx.enqueueCloneCleanupLocked(cloneErr)
 	}
-	complete = tx.activeOperations == 0 && tx.cleanupGeneration == passGeneration &&
-		!tx.reentrantCleanupPending &&
+	tx.activeCleanupPasses--
+	complete = tx.activeOperations == 0 && tx.activeCleanupPasses == 0 &&
+		tx.cleanupGeneration == passGeneration &&
 		len(tx.pending) == 0 && len(tx.pendingCloneCleanup) == 0 && len(tx.pendingImmediate) == 0
 	tx.mu.Unlock()
 	return complete, result
