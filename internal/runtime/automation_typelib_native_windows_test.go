@@ -446,7 +446,7 @@ func TestNativeAutomationVariantDefaultScalarBoundaries(t *testing.T) {
 		{name: "R8", vt: 5, write: func(b []byte) { binary.LittleEndian.PutUint64(b, math.Float64bits(1.125)) }, kind: typelib.VariantR8, float64: 1.125},
 		{name: "BOOL true", vt: 11, write: func(b []byte) { binary.LittleEndian.PutUint16(b, 0xffff) }, kind: typelib.VariantBool, boolean: true},
 		{name: "BOOL false", vt: 11, write: func(b []byte) { binary.LittleEndian.PutUint16(b, 0) }, kind: typelib.VariantBool, boolean: false},
-		{name: "CY negative fraction", vt: 6, write: func(b []byte) { binary.LittleEndian.PutUint64(b, uint64(int64(-1))) }, kind: typelib.VariantCurrency, text: "-0.0001"},
+		{name: "CY negative fraction", vt: 6, write: func(b []byte) { binary.LittleEndian.PutUint64(b, ^uint64(0)) }, kind: typelib.VariantCurrency, text: "-0.0001"},
 		{name: "CY positive fraction", vt: 6, write: func(b []byte) { binary.LittleEndian.PutUint64(b, 1) }, kind: typelib.VariantCurrency, text: "0.0001"},
 		{name: "CY zero", vt: 6, write: func(b []byte) { binary.LittleEndian.PutUint64(b, 0) }, kind: typelib.VariantCurrency, text: "0.0000"},
 		{name: "CY minimum", vt: 6, write: func(b []byte) { binary.LittleEndian.PutUint64(b, 0x8000000000000000) }, kind: typelib.VariantCurrency, text: "-922337203685477.5808"},
@@ -1743,7 +1743,7 @@ func TestNativeAutomationResolveTypeDescMixedKindsShareDepthBudget(t *testing.T)
 				wantDimensions++
 			}
 		}
-		if got.Type != wantType || got.ArrayDimensions != wantDimensions || got.ByPointer != wantByPointer {
+		if got.Type != wantType || int(got.ArrayDimensions) != wantDimensions || got.ByPointer != wantByPointer {
 			t.Fatalf("mixed descriptor metadata = %#v, want Type %q, ArrayDimensions %d, ByPointer %v",
 				got, wantType, wantDimensions, wantByPointer)
 		}
