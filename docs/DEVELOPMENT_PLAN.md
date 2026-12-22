@@ -536,3 +536,22 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Basic Commit transfer timeout | Awaiting complete goroutine dump | 20% |
 | Focused diagnostic runner | Updated; awaiting execution | 100% |
 | Full Go test suite | Blocked on focused tests | 0% |
+
+## 2026-12-22 — Recheck repeated three-test failure report
+
+- [x] Re-fetched `main`: current HEAD is `06003818a5bcb286bc88aa87434f8b750810cf96`. The diagnostic runner is present and its regex, quoting, and duplicate-pipeline defects are corrected.
+- [x] Re-inspected the exact current implementations and test assertions. On this revision, `closeRejectedStage` queues a rejected owner when a cleanup pass owns `cleanupMu`; `mergePendingLocked` excludes only identities already in `inFlightOwners`. The rejected-stage test's Rollback path checks the pre-existing pending queue and deliberately does not retry it implicitly.
+- [x] Confirmed the concurrent regression specifically inspects `tx.pending` while the first provider Release callback is blocked. Current code has a queue publication path for this reentrant Stage. The reported zero-length queue therefore still does not identify a production-code defect on current main without the actual checkout revision and execution trace.
+- [x] Confirmed the Commit failure report still truncates before any useful application goroutine stack. The visible testing alarm and goroutine 1 frames do not identify the blocked lock or callback; changing Commit lock ordering from that evidence would be unsafe.
+- [ ] Obtain the local diagnostic runner's console output and full `owned-reference-diagnostic.log`. It prints local HEAD and origin/main and refuses to run when they differ or the worktree is dirty.
+- [ ] If the runner confirms the exact HEAD and the focused tests still fail, use the full 60-second `GOTRACEBACK=all` dump to identify the first application frame for each blocked goroutine, then make a narrowly scoped fix and add/adjust assertions in the existing `automation_owned_reference_test.go`.
+- [ ] Only after the focused tests pass, run the full suite using `test-with-temp.ps1`. CI remains ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Rejected Stage cleanup / Rollback behavior | Current-main source and assertion path rechecked; runtime reproduction absent | 90% |
+| Reentrant pending visibility during active cleanup | Current-main source and assertion path rechecked; runtime reproduction absent | 90% |
+| Basic Commit transfer timeout | Root cause unknown; complete goroutine dump required | 20% |
+| Focused diagnostic runner | Committed and revalidated by source inspection | 100% |
+| Full Go suite | Not run in this editing session | 0% |
+
