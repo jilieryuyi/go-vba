@@ -20036,3 +20036,19 @@ No source or test file changed in this follow-up. Local Go tests remain unavaila
 | Stage malformed partial-clone panic retry | Direct cleanup scope preserved; test pending | 99% |
 | Commit transfer/release timeout | Awaiting complete goroutine dump | 20% |
 | Focused and full local Go test verification | Not run | 0% |
+
+
+## 2026-12-22 — Reentrant cleanup regressions and failing-checkout reconciliation
+
+- [x] Reconfirmed remote `main` HEAD: `655e5b0c8c8b1baab2a4f6e2761c423fbef49fa2`; current source contains the StageBatch deferred-first-retry path for nested sibling rollback.
+- [x] Corrected the concurrent reentrant Stage regression setup: explicitly declare the cell's VT_I4 ByRef contract before expecting a VT_UNKNOWN Stage candidate to be rejected. The prior test omitted the declaration and therefore exercised a valid untyped-cell Stage rather than the incompatible-value cleanup path.
+- [x] Re-audited `TestAutomationOwnedReferenceStageBatchRetainsNestedCloneRollbackCleanup`: the current implementation snapshots `deferFirstRetry` from the Clone attempt and returns before transaction cleanup when earlier successful siblings failed rollback. Its reported repeat-release failure does not match this current source path; reconcile the failing checkout SHA before changing cleanup synchronization.
+- [ ] Obtain the complete `GOTRACEBACK=all` output for `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases`, including the test goroutine's blocked frames. The truncated alarm-only stack cannot identify the wait site; do not change lock ordering speculatively.
+- [ ] Run the three focused tests and full Runtime package on a local checkout matching the exact main SHA. No local Go execution is available in this editing session; no test pass is claimed. CI is intentionally ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Concurrent reentrant Stage regression setup | Corrected; execution pending | 95% |
+| Nested sibling rollback first-retry boundary | Implemented in current main; failing checkout reconciliation pending | 90% |
+| Commit cleanup timeout root cause | Blocked on complete goroutine dump | 20% |
+| Focused and Runtime test verification | Not run | 0% |

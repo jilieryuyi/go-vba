@@ -5040,6 +5040,9 @@ func TestAutomationOwnedReferenceRetryCleanupPreservesReentrantPendingOwner(t *t
 func TestAutomationOwnedReferenceConcurrentRetryCleanupProcessesReentrantPendingWithoutLoss(t *testing.T) {
 	cell, err := NewAutomationOwnedReferenceCell("com/transaction/retry-concurrent-reentrant-pending", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)})
 	if err != nil { t.Fatal(err) }
+	// Declare the ByRef contract explicitly: Stage must reject the VT_UNKNOWN
+	// candidate below because this cell is constrained to VT_I4.
+	if _, err := AutomationOwnedByRefValue(cell, AutomationVTI4); err != nil { t.Fatal(err) }
 	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
 	if err != nil { t.Fatal(err) }
 

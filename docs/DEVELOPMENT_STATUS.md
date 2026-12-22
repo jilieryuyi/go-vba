@@ -26291,3 +26291,12 @@ No source or test file changed in this follow-up. Local Go tests remain unavaila
 | Prevent premature retry of panicking partial clone during peer cleanup | Failing report still unresolved | 35% |
 | Diagnose Commit timeout | Blocked on complete goroutine dump | 20% |
 | Focused owned-reference regressions | Not run | 0% |
+
+
+## 2026-12-22 — Reentrant cleanup regression follow-up
+
+- Current remote `main` inspected at `655e5b0c8c8b1baab2a4f6e2761c423fbef49fa2`.
+- Fixed the concurrent reentrant Stage test fixture to declare `VT_I4` through `AutomationOwnedByRefValue` before asserting that a `VT_UNKNOWN` candidate is incompatible. Without that declaration the test did not establish the contract named by its assertion.
+- Nested clone rollback logic in current main defers transaction retry after the clone traversal already attempted rollback of earlier siblings. The supplied failing result may come from a different local checkout; compare `git rev-parse HEAD` before further changes.
+- Commit timeout remains unresolved because the supplied stack is truncated before the blocked test goroutine's call frames. Request full `GOTRACEBACK=all`; no lock-order change is justified from the alarm goroutine alone.
+- Validation: source-level review only. Go tests were not executed in this environment. CI intentionally ignored; no passing result claimed.
