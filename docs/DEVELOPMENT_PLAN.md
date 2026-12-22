@@ -18856,3 +18856,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep the regression in `host_argument_transaction_registry_wal_unix_fallback_test.go`; do not add a per-case test file.
 - [ ] Run focused fallback tests and native OpenBSD/NetBSD/DragonFly/AIX/Solaris suites when runners are available; inspect actual CI step logs before claiming execution.
 - Progress: deterministic source-level regression committed; runtime validation remains blocked by Actions runner allocation (Issue #10).
+
+
+## 2026-12-22 — Unix fallback WAL cleanup directory-sync retry coverage
+
+- [x] Add an invocation-scoped directory-sync callback to the existing Unix fallback cleanup helper; retain the production default of syncing the pinned directory handle.
+- [x] Add a grouped regression proving a directory-sync failure is returned after successful orphan removal, and an empty retry invokes directory sync again and can succeed.
+- [x] Assert the callback receives the retained directory descriptor; skip native AIX because its documented directory-fsync capability is unsupported.
+- [x] Keep coverage in `host_argument_transaction_registry_wal_unix_fallback_test.go`; no new test file.
+- [ ] Run focused OpenBSD/NetBSD/DragonFly/AIX/Solaris tests and cross-builds on assigned runners; inspect actual step logs.
+- Progress: test seam and regression committed; runtime validation remains pending Issue #10 runner allocation.
