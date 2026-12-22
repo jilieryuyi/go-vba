@@ -137,6 +137,7 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 			}
 		}
 		result.Diagnostics = append(result.Diagnostics, DiagnoseProjectReferenceBindings(declarationBindings, references)...)
+		result.Diagnostics = suppressAmbiguousParameterDefaultDiagnostics(result.Diagnostics)
 		moduleBodyBindings := ResolveStatements(module.Syntax.Body, moduleScope)
 		if err := result.Bindings.bindIdentifiers(moduleBodyBindings); err != nil {
 			return nil, err
@@ -152,6 +153,33 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 		result.Diagnostics = append(result.Diagnostics, DiagnoseGetFileTargets(module.Name, module.Syntax.Body, moduleScope, scopes, references)...)
 	}
 	return result, nil
+}
+
+// suppressAmbiguousParameterDefaultDiagnostics removes the secondary
+// constant-validation error when the same source expression already has the
+// authoritative SEM013 ambiguity diagnostic. The check is performed after
+// reference binding so it follows the diagnostic actually emitted, rather
+// than relying on a second independent resolution attempt.
+func suppressAmbiguousParameterDefaultDiagnostics(diagnostics []source.Diagnostic) []source.Diagnostic {
+	ambiguous := make(map[source.Span]struct{})
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Code == "SEM013" {
+			ambiguous[diagnostic.Span] = struct{}{}
+		}
+	}
+	if len(ambiguous) == 0 {
+		return diagnostics
+	}
+	filtered := diagnostics[:0]
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Code == "SEM026" {
+			if _, exists := ambiguous[diagnostic.Span]; exists {
+				continue
+			}
+		}
+		filtered = append(filtered, diagnostic)
+	}
+	return filtered
 }
 
 func resolveDeclarationExpressions(declaration ast.Declaration, scope *Scope) []IdentifierBinding {
