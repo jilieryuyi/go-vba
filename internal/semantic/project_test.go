@@ -6614,6 +6614,12 @@ func TestProjectAnalysisResolveDefaultMemberInvocation(t *testing.T) {
 	analysis, err := AnalyzeProjectSemantics(model)
 	if err != nil { t.Fatal(err) }
 	arg := &ast.Argument{Value: &ast.IdentifierExpression{Name: "index"}}
+	childReceiver := &ast.MemberExpression{Receiver: &ast.IdentifierExpression{Name: "customer"}, Name: "Child"}
+	resolvedChild, childOK := analysis.ResolveReceiverType("Orders", procedure, childReceiver)
+	if !childOK || resolvedChild.Kind != ClassInstanceType || resolvedChild.ModuleName != "Child" ||
+		resolvedChild.ProjectIdentity != analysis.Scopes.ProjectIdentity {
+		t.Fatalf("Property Get Child receiver type = %#v, ok=%t; want this project's Child class", resolvedChild, childOK)
+	}
 	cases := []struct {
 		name string
 		expression ast.Expression
