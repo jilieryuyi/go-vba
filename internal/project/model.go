@@ -323,10 +323,6 @@ func (p *Project) AddReference(reference Reference) error {
 		if strings.EqualFold(existing.Name, reference.Name) {
 			return ErrDuplicateReference
 		}
-		if reference.Target != nil && existing.Target != nil &&
-			strings.EqualFold(existing.Target.Name, reference.Target.Name) {
-			return ErrDuplicateReference
-		}
 	}
 	p.References = append(p.References, reference)
 	return nil
