@@ -1,3 +1,11 @@
+## 2026-12-22 — Implements project type shadowing
+
+- [x] Correct `buildImplementsProjectContext` scope precedence so the implementing project's own declarations (including same-named local class types) are visible before referenced-project exports. Imported symbols must not shadow locally owned class type identities during signature conformance.
+- [x] Retain the existing `TestDiagnoseImplementsDirectiveUsesReferencedProjectTypeIdentity` regression as the acceptance case for same-spelled, differently-owned class parameter types.
+- [ ] Execute the focused semantic test and full Go suite locally; no test result is claimed. Ignore CI as requested.
+- Commit: `3bf4d72ad3f59e6c972a087ddc5320d804187f4c`.
+- Progress: the third reported logic issue now has a targeted scope-precedence fix; local verification remains pending.
+
 ## 2026-12-22 — semantic With binding and CoClass identity validation
 
 - [x] Fix duplicate lexical bindings when implicit `With` member rewriting reuses the receiver AST node; `ResolveStatements` now emits at most one expression binding per AST node. Existing `TestResolveStatementsSkipsImplicitWithMemberNames` remains the regression.
