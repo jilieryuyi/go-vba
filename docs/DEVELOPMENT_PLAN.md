@@ -392,3 +392,21 @@
 | Focused diagnostic script correctness | Repaired; awaiting execution | 100% |
 | Basic Commit transfer timeout | Awaiting complete stack from latest main | 20% |
 | Full suite and temp/cache verification | Blocked on focused tests | 0% |
+
+
+## 2026-12-22 — Concurrent cleanup retry and re-entrant Stage regressions
+
+- [x] Root-caused the re-entrant rejected-Stage deadlock: when a Release callback re-entered Stage, the rejected candidate was only queued for the active cleanup pass, while the callback waited for Stage to return. Changed rejected-candidate cleanup to synchronously close that independent owner even when another cleanup path is active; failed cleanup is retained.
+- [x] Corrected the concurrent single-publisher regression setup: the superseded owner now explicitly injects its first Release failure, matching the assertion that the winning Commit returns an `AutomationOwnedReferenceCommitCleanupError`.
+- [x] Changed RetryCleanup to detach independent pending batches under `tx.mu` and process them concurrently, so a later acquired owner can be cleaned while an earlier Release callback is blocked. Added active-pass accounting for lifecycle completion and in-flight owner identities to prevent duplicate cleanup; failed batches merge back by their stable acquisition sequence.
+- [x] Updated the focused diagnostic runner to target the three newly reported regressions with full goroutine output and redirected temp/cache.
+- [ ] Run the focused diagnostic script on a synchronized latest `main` checkout. GitHub editing cannot execute the user's Windows Go test environment; no local test pass is claimed.
+- [ ] Inspect any remaining failures from the complete focused log, then run the full suite with `test-with-temp.ps1`. CI remains ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Re-entrant rejected Stage cleanup | Implemented; awaiting focused test | 90% |
+| Concurrent Commit cleanup-failure regression setup | Corrected; awaiting focused test | 100% |
+| Concurrent RetryCleanup batches and acquisition-order restoration | Implemented; awaiting focused test | 85% |
+| Focused diagnostic runner | Updated; awaiting execution | 100% |
+| Full Go test suite | Blocked on focused test results | 0% |
