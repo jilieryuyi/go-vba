@@ -73,8 +73,11 @@ func TestResolveStatementsSkipsImplicitWithMemberNames(t *testing.T) {
 		},
 	}
 	bindings := ResolveStatements(statements, scope)
-	if len(bindings) != 2 || bindings[0].Symbol != customer || bindings[1].Symbol != value {
-		t.Fatalf("With statement bindings = %#v", bindings)
+	if len(bindings) != 3 ||
+		bindings[0].Name != "customer" || bindings[0].Symbol != customer ||
+		bindings[1].Name != "customer" || bindings[1].Symbol != customer ||
+		bindings[2].Name != "value" || bindings[2].Symbol != value {
+		t.Fatalf("With statement bindings = %#v, want receiver reference, implicit member receiver, and value (member name must not bind)", bindings)
 	}
 }
 
