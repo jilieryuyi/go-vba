@@ -135,3 +135,15 @@ GitHub source inspection only. This session did not execute Go commands. No pass
 - [ ] Need fresh exact-HEAD reproduction to verify the resolver correction covers all three Property Get tests; no Go test runner is available in this GitHub editing session.
 - [ ] Need the complete non-truncated remaining build errors and panic/timeout stack before safely addressing unshown failures.
 - No Go tests or cross-builds were executed; no pass is claimed. CI was ignored.
+
+
+## 2026-12-22 — Follow-up: 26-failure report
+
+- Starting HEAD: `ce060adf8193d593bebdc7bc3cceaaf008f09639`.
+- [x] Renamed indexed Property Get fixture variable `record` to `recordValue` because VBA identifiers are case-insensitive and it shadowed class type `Record`. Commit: `0ea9c4a95aeb37c567401f7c5b30e6e660b88778`.
+- [x] Changed unresolved `ReferenceAlias.Module.Member` Get targets to remain unresolved when referenced module/member lookup fails, rather than emitting SEM030. Commit: `05ef21ea0b0777f50c9eb607507039f62e782c41`.
+- [x] Corrected visible Windows test compile errors in SAFEARRAY/VARIANT pointer null checks, negative Currency fixture conversion, and SAFEARRAY dimension comparison. Commits: `ed44fc856aa77f887b7a97dad3ce974cb64a6168`, `b8929acd67acdd5aca327348391ac2be9eb9e956`, `fd25439c6b8b5a4c0460c059c7fc07b9636096e3`.
+- [x] Current Interpreter binary codec and UDT test files already contain prior fixes; did not reapply stale edits.
+- [ ] Verify the reported implicit Customer SEM015 on exact current HEAD. The visible fixture's declaration is `customerValue As Customer`; the resolver's project-class fallback is present, but local test execution is unavailable here.
+- [ ] Need complete truncated compiler output and panic/timeout stack.
+- No Go tests/cross-builds were executed. No pass is claimed. CI was ignored.
