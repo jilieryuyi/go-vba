@@ -296,7 +296,12 @@ func resolveGetTargetExpression(expression ast.Expression, moduleName string, sc
 		// Prefer an actual in-scope receiver so a local variable can still
 		// shadow a module name and use ordinary instance-member resolution.
 		if receiver, ok := node.Receiver.(*ast.IdentifierExpression); ok && receiver != nil {
-			if _, shadowed := scope.Lookup(receiver.Name); !shadowed {
+			// Module names may also be visible as non-value symbols in the
+			// project scope. Only an actual value declaration shadows the
+			// qualified standard-module form; module/type/procedure symbols do not.
+			shadowSymbol, shadowed := scope.Lookup(receiver.Name)
+			valueShadow := shadowed && shadowSymbol != nil && (shadowSymbol.Kind == VariableSymbol || shadowSymbol.Kind == ParameterSymbol || shadowSymbol.Kind == ConstantSymbol)
+			if !valueShadow {
 				if member, found := scopes.ResolveQualifiedModuleMember(moduleName, receiver.Name, node.Name); found {
 					if member.Kind != VariableSymbol {
 						return ResolvedType{}, false, true
