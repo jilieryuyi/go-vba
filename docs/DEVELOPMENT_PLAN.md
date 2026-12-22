@@ -18907,3 +18907,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Continue ACL and directory-entry durability research. AIX traditional ACL inheritance differs from NFSv4 ACL behavior; Solaris ZFS inheritable ACEs may affect newly created directories. Do not claim mode 0700 alone proves a quarantine directory is private.
 - Validation: source/test commit `aa482cf277e6a7d02b60c61cc3a18201641bd53b`; native test execution remains pending. Inspect the push workflow for runner assignment and concrete logs.
 - Progress: two targeted fail-closed regressions committed; platform-native execution and full ACL-safe quarantine design remain open.
+
+
+## 2026-12-22 — AIX/Solaris extended-ACL API feasibility follow-up
+
+- [x] Identify the documented descriptor-based ACL retrieval interfaces before proposing a platform implementation: AIX recommends `aclx_fget` (with ACL type and size returned separately); Solaris provides `facl_get(fd, ...)` and supports POSIX-draft and NFSv4 ACL models.
+- [x] Confirm that path-only ACL inspection is not required by the documented APIs: both platforms expose descriptor-oriented retrieval, which is the correct direction for checking the already-opened WAL directory rather than reopening a mutable pathname.
+- [x] Record the limits that prevent marking ACL verification implemented: AIX ACL representation is type/filesystem-dependent and requires buffer-size/type handling; Solaris ACLs have multiple models and audit ACE visibility is privilege-dependent. Neither API has yet been bound or exercised by this Go package.
+- [ ] Inspect the repository's supported Go/cgo policy and available target headers/libraries; determine whether a small build-tagged cgo wrapper is acceptable or whether a maintained Go binding exists for AIX and Solaris.
+- [ ] Define fail-closed semantics for unsupported ACL types, retrieval errors, ACL inheritance, and Solaris audit entries; do not infer a safe ACL from mode bits or a partial ACL view.
+- [ ] Add descriptor-bound ACL fixtures/tests only after the native binding and semantics can be verified on each target; keep tests in the existing Unix WAL platform test file.
+- Progress: API discovery complete; implementation feasibility remains open. No production changes or new test files justified yet.
