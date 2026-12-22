@@ -248,6 +248,15 @@ func resolveGetTargetUDTField(receiverType ResolvedType, fieldName string, scope
 				resolved, err = ownerReferences.ResolveQualifiedTypeReference(field.Type)
 			} else {
 				resolved, err = ownerScopes.ResolveTypeReference(receiverType.ModuleName, field.Type)
+				// A referenced UDT may itself contain a field whose type is
+				// exported by one of its own project references. Prefer the
+				// owner's complete lexical scope, but retain the reference graph
+				// as a fallback for imported unqualified UDT field types.
+				if err != nil && ownerReferences != nil {
+					if imported, _, importedErr := ownerReferences.ResolveUnqualifiedType(field.Type.Name); importedErr == nil {
+						resolved, err = imported, nil
+					}
+				}
 			}
 			if err != nil {
 				return ResolvedType{}, nil, false
