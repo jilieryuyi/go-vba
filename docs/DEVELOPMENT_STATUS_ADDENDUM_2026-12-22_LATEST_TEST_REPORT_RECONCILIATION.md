@@ -34,3 +34,13 @@ GitHub source inspection only. This session did not execute Go commands. No pass
 - Existing grouped parser tests cover both reported parser cases; no new test file was created.
 - The CoClass, Windows Event Sink, and interpreter compile diagnostics were compared with current main and do not match the checked-in test/source versions.
 - Exact-head Go test execution remains outstanding. This report does not claim that the suite passes. CI was not inspected.
+
+## Follow-up: parser regression report with Width failure
+
+- Commit `ddbe75e226f46bdd4fbfa14e39296d2c025538bb` hardens three parser paths:
+  - `Width` dispatch is unconditional and missing `#` is diagnosed.
+  - `Write #` and `Input #` reject a missing value/target after a trailing comma.
+  - Out-of-range numeric line labels discard the remainder of the physical line through newline.
+- Regression tests remain in the existing parser test file.
+- The Windows, Semantic, and Interpreter compile errors shown in the report were compared against current main and are stale relative to the checked-in source.
+- Go tests were not executable in this source-editing session. Do not infer a passing test result. CI was not inspected.
