@@ -272,3 +272,11 @@ No new test file was added. Keep Recovery Lease regressions with the existing re
 - [x] Confirmed AIX/Solaris have their own descriptor-relative open and ownership/mode checks, but their stale snapshot cleanup still uses the generic pathname fallback. Extended ACL policy and an atomic per-entry quarantine primitive remain unresolved.
 - [ ] Research platform-native no-replace rename semantics and ACL behavior for OpenBSD, NetBSD, DragonFly, AIX, and Solaris; implement only with verified ABI/build coverage and grouped regression tests.
 - [ ] Obtain actual macOS, FreeBSD, Linux, and Windows CI runner execution. Run #28718 remains queued with no runner logs/steps; cross-compilation configuration is not a runtime pass.
+
+
+## 2026-12-22 continuation — FreeBSD unsupported-filesystem fail-closed regression
+
+- [x] Added an invocation-scoped rename primitive seam to FreeBSD WAL snapshot-temp quarantine so filesystem capability errors can be tested without weakening the production `renameat2(AT_RENAME_NOREPLACE)` path.
+- [x] Added a regression to the existing `host_argument_transaction_registry_wal_freebsd_test.go` that injects `EOPNOTSUPP` and asserts the original temp's inode and payload remain unchanged. The implementation returns the error rather than falling back to a racy unlink.
+- [ ] Execute this regression and the FreeBSD 15.1+ runtime suite on a real FreeBSD runner; repository CI still has no assigned runners/logs.
+- Implementation/test commits: `5b51bc00`, `a02a50f6`, `57b4b9e1`.
