@@ -1026,11 +1026,17 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 			tx.mergePendingLocked(owners)
 			tx.mu.Unlock()
 			stageErr := fmt.Errorf("stage owned Automation cell %q: %w", cell.identity, err)
-			// CloneOwnedAutomationValue has already attempted rollback. Keep
-			// its retained scope in the shared acquisition-ordered queue, then
-			// immediately drain that queue together with earlier candidates.
-			// This gives partial clones the same immediate retry semantics as
-			// Stage while preserving LIFO order across both cleanup classes.
+			// CloneOwnedAutomationValue has already attempted rollback. A
+			// nested rollback failure or panic is deliberately deferred until a
+			// later caller-driven cleanup pass: retrying it here would invoke the
+			// same failed Release twice before StageBatch returns. Preserve that
+			// boundary even when another StageBatch cleanup pass is in flight.
+			if cloneErr != nil && cloneErr.deferFirstRetry {
+				return stageErr
+			}
+			// Provider-returned partial clones retain the established immediate
+			// retry behavior when their first rollback returned an ordinary error.
+			// Drain the shared queue to preserve LIFO order across both classes.
 			_, cleanupErr := tx.RetryCleanupStatus()
 			return errors.Join(stageErr, cleanupErr)
 		}
