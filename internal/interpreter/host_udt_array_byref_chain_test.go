@@ -14,6 +14,41 @@ import (
 // nestedRecordHost exposes a UDT as a Host member. The test exercises a
 // single l-value chain across Host member -> UDT field -> array element ->
 // nested UDT fields, including duplicate ByRef aliases.
+type countingNestedMemberHost struct {
+	members map[string]runtime.Variant
+	reads   map[string]int
+}
+
+func (h *countingNestedMemberHost) ReadMember(name string) (runtime.Variant, error) {
+	key := strings.ToLower(name)
+	value, ok := h.members[key]
+	if !ok {
+		return runtime.Variant{}, ErrUnsupportedMember
+	}
+	if h.reads == nil {
+		h.reads = make(map[string]int)
+	}
+	h.reads[key]++
+	return value.Clone(), nil
+}
+
+func (h *countingNestedMemberHost) LetMember(name string, value runtime.Variant) error {
+	key := strings.ToLower(name)
+	if _, ok := h.members[key]; !ok {
+		return ErrUnsupportedMember
+	}
+	h.members[key] = value.Clone()
+	return nil
+}
+
+func (h *countingNestedMemberHost) SetMember(name string, value runtime.Variant) error {
+	return h.LetMember(name, value)
+}
+
+func (h *countingNestedMemberHost) HostObjectIdentity() string {
+	return "counting-nested-member-host"
+}
+
 type nestedRecordHost struct {
 	record runtime.Variant
 	reads  int
