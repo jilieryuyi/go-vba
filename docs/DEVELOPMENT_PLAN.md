@@ -1,3 +1,20 @@
+## 2026-12-22 — Recheck recurring rejected-stage and Commit failures
+
+- [x] Re-fetched remote `main` and inspected the exact current implementation. HEAD before this update was `4667828e5edf7559f58324b69a251af0aedc0692`.
+- [x] Confirmed that current `closeRejectedStage` merges re-entrant rejected owners into `pending`, and `closeOwners` skips an incidental drain when cleanup obligations already exist. The two repeated assertions therefore still do not match the checked-in control flow; do not stack another speculative queue patch on top.
+- [x] Found that `diagnose-owned-reference.ps1` was still targeting an older set of three regression names. Updated its pattern to run exactly `TestAutomationOwnedReferenceTransactionRejectedStageCleanupCanBeRetried`, `TestAutomationOwnedReferenceConcurrentRetryCleanupProcessesReentrantPendingWithoutLoss`, and `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases`, serially with `-p 1`, 60-second timeout, and `GOTRACEBACK=all`.
+- [ ] Run the updated script from the user's Windows checkout and compare its printed branch, HEAD, and working-tree status with remote `main`. If HEAD is current and either assertion persists, capture the full log and inspect the exact local source/test content before changing production logic.
+- [ ] The basic Commit test is a straight-line Begin/Stage/Commit/Read/Close sequence in current main. The supplied timeout stack is truncated before the blocked goroutine frames; request the complete diagnostic log rather than guessing at lock order.
+- [ ] After the three focused tests pass, run `test-with-temp.ps1` for the full suite. CI remains ignored; no Go test has been run by this GitHub editing session.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Recheck rejected Stage pending retention against current main | Source behavior confirmed; local checkout still unverified | 90% |
+| Recheck concurrent reentrant pending visibility | Source behavior confirmed; local checkout still unverified | 90% |
+| Correct focused diagnostic test selection | Script updated on main; awaiting Windows execution | 100% |
+| Diagnose basic Commit timeout | Awaiting full goroutine dump | 20% |
+| Full Go suite | Not run in this editing session | 0% |
+
 ## 2026-12-22 — Rejected-stage cleanup handoff and terminal retry boundary
 
 - [x] Reproduced the reported control-flow mismatch by inspection on remote `main`: a rejected Stage invoked from an active Release callback was stored only in `pendingImmediate`, while the regression contract requires it to remain observable in `tx.pending` until the callback returns.
