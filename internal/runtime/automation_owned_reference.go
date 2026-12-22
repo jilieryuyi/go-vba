@@ -737,12 +737,13 @@ func (tx *AutomationOwnedReferenceTransaction) Stage(cell *AutomationOwnedRefere
 		if errors.As(err, &cloneErr) && cloneErr != nil && cloneErr.Cleanup != nil {
 			tx.mu.Lock()
 			tx.enqueueCloneCleanupWithOrderLocked(cloneErr, sequence)
+			deferCloneRetry := cloneErr.deferFirstRetry
 			tx.mu.Unlock()
-			// A panic during partial-clone Release is a terminal result for this
-			// Stage attempt. Keep the obligation queued for an explicit later
-			// RetryCleanup/Rollback instead of immediately invoking the same
-			// callback a second time on the failing call path.
-			if errors.Is(err, ErrAutomationResourceCleanupPanicked) || cloneErr.cleanupPanicked() {
+			// CloneOwnedAutomationValue may already have attempted this rollback
+			// (including a nested rollback or a panicking Release). Preserve that
+			// call-local decision: an explicit later RetryCleanup owns the next
+			// attempt, even if a peer cleanup pass mutates the shared error state.
+			if deferCloneRetry {
 				return err
 			}
 			_, cleanupErr := tx.RetryCleanupStatus()
