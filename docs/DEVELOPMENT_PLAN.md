@@ -19962,3 +19962,24 @@ No source or test file changed in this follow-up. Local Go tests remain unavaila
 | Ordinary partial-clone immediate retry compatibility | Preserved; tests pending | 90% |
 | Commit transfer/release timeout | Awaiting complete blocked-goroutine stack | 20% |
 | Focused and full local Go test verification | Not run | 0% |
+
+
+## 2026-12-22 — Reentrant cleanup pass boundary and StageBatch panic retry race
+
+- [x] Fixed a StageBatch admission race by snapshotting `deferFirstRetry` into a call-local boolean before queue admission. A concurrent peer cleanup pass may consume or mutate the shared clone-error state; StageBatch must still make its own immediate-retry decision from the state produced by this Clone attempt, not a later mutable read.
+- [x] Removed transaction cleanup's generic second drain of `pending` and `pendingCloneCleanup` entries admitted from Release callbacks. Ordinary reentrant work now remains queued for the next explicit `RetryCleanupStatus` call and makes the current pass report incomplete. The separate `pendingImmediate` path remains drained in-pass for rejected Stage candidates, preserving its established same-pass teardown contract.
+- [x] Removed the cleanup pass's consumption of `deferFirstRetry` for already-queued clone errors. The clone attempt's caller controls whether its current admission call skips an immediate retry; a later explicit cleanup call must actually retry the retained obligation.
+- [x] Made `closeOwners` a no-op for an empty owner slice. A successful peer StageBatch with no replaced staged owner must not accidentally trigger an unrelated retry of a panicked partial-clone obligation merely because it reached the common close helper.
+- [x] Captured pending-order sequence values under `tx.mu` before processing immediate reentrant owners, avoiding an unsynchronized map read while other operations may reserve cleanup order.
+- [ ] Verify `TestAutomationOwnedReferenceRetryCleanupStatusReportsReentrantWork`, `TestAutomationOwnedReferenceStageBatchRetainsCleanupPanicWhilePeerBatchIsInFlight`, and the full Stage/StageBatch partial-clone retry group.
+- [ ] Continue investigating `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases` timeout. The supplied goroutine dump is truncated before the test goroutine's blocked frames; request/inspect the complete goroutine stack before changing commit/cell lock ordering. Current source-level flow has tx.mu -> global commit mutex -> identity-sorted cell locks, releases those locks before owner cleanup callbacks.
+- Implementation commits: `61e5301951c5ef16a3fefd3c9ceb5d844e0b2a5a`, `41865ac7f1193a0506c298dbe36f9dcede6f4982`, `63a0f534d083eb0971656c1ebde192c4e7157631`.
+- Validation: source review only; no local Go toolchain execution available in this environment. No test pass is claimed. CI is intentionally ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reentrant RetryCleanupStatus completion reporting | Implemented; focused test pending | 95% |
+| StageBatch partial-clone panic peer-batch retry race | Implemented; focused test pending | 98% |
+| Empty cleanup helper does not retry unrelated obligations | Implemented; regression verification pending | 95% |
+| Commit transfer/release timeout | Awaiting complete blocked-goroutine stack | 20% |
+| Focused and full local Go test verification | Not run | 0% |
