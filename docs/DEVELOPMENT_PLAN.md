@@ -333,3 +333,22 @@
 | Diagnose Commit timeout with full goroutine dump | Diagnostic runner added; awaiting execution | 30% |
 | Verify Windows temp/cache redirection for focused tests | Awaiting script output | 10% |
 | Verify full Go suite and remaining Runtime regressions | Blocked on focused tests and disk configuration | 0% |
+
+
+## 2026-12-22 — Repeated failure report does not include the latest test revision
+
+- [x] Compared the user's reported failure locations with the current `main` test source after commits `a44d6dc4` and `7c271c31`. The reported reentrant assertion is at line 5022, while current `main` has the newly added explicit ByRef declaration and the assertion is now at line 5025. The reported StageBatch Rollback assertion is at line 5198, while current `main` has the retained-cleanup count assertion at 5198 and the Rollback assertion at 5201. These line offsets show the submitted output was produced from a checkout predating the latest test edit; it does not verify the current fixes.
+- [x] Updated `diagnose-owned-reference.ps1` to resolve the Git root, require branch `main`, and print HEAD plus working-tree status before running the three focused tests. This makes stale checkout / uncommitted source differences visible in the diagnostic log.
+- [ ] Pull latest `main` before rerunning; expected latest diagnostic-runner commit is `1fde3b699d7128d74673266d4cb72ffebc947ba9` (or a later `main` HEAD). Do not cherry-pick or copy individual files; use a clean fast-forward update so source and tests stay in sync.
+- [ ] Run `powershell -NoProfile -ExecutionPolicy Bypass -File .\\diagnose-owned-reference.ps1` and provide its complete output/log. The runner enforces `main`, prints the exact HEAD, redirects Go temp/cache, enables full goroutine dumps, and runs the three target tests with a 30-second timeout.
+- [ ] The Commit timeout remains unresolved: the supplied stack is truncated before the blocked goroutine details. Do not change lock ordering until the complete diagnostic stack identifies the wait.
+- [ ] After focused tests pass, run `test-with-temp.ps1` for the full suite. The bare `go test ./... -timeout 10s` output continues to be unsuitable as post-fix verification because it both uses unverified `$WORK` and does not demonstrate that the latest main checkout was tested.
+- CI remains excluded. No test pass is claimed until local command output is received.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Compare reported assertion lines with latest main source | Complete; stale checkout indicated | 100% |
+| Make focused diagnostic runner verify main/HEAD | Complete | 100% |
+| Re-run three Runtime regressions against latest main | Awaiting verified checkout and log | 0% |
+| Identify Commit timeout from complete goroutine dump | Awaiting full stack | 20% |
+| Verify full suite with redirected temp/cache | Blocked on focused test result | 0% |
