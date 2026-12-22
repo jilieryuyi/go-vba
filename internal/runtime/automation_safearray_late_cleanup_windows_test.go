@@ -84,7 +84,7 @@ func TestBuildNativeAutomationSafeArrayClosedScopeDoesNotRetryFailedDestroyImmed
 	if err := scope.Close(); err != nil { t.Fatal(err) }
 
 	destroyCalls := 0
-	safeArrayDestroyCall = func(pointer unsafe.Pointer) uintptr {
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
 		if pointer == nil { t.Fatal("SafeArrayDestroy received NULL") }
 		destroyCalls++
 		if destroyCalls == 1 { return uintptr(uint32(0x80004005)) }
