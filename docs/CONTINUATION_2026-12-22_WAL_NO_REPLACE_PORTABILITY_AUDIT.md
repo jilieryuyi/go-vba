@@ -7,7 +7,7 @@
 - [x] Confirm the BSD shared implementation gates the atomic quarantine path by FreeBSD kernel release; older FreeBSD and OpenBSD/NetBSD/DragonFly use descriptor-relative unlink and retain an explicitly documented final-component race limitation.
 - [x] Confirm AIX/Solaris use pinned-directory `openat` and identity/single-link checks, but do not expose an atomic no-replace quarantine path; the test hook is explicitly rejected rather than silently emulated.
 - [ ] Identify and verify native no-replace rename primitives and minimum OS/kernel versions for OpenBSD, NetBSD, DragonFly, AIX, and Solaris. Do not use ordinary rename as a substitute: it may overwrite a concurrently-created destination.
-- [x] Add deterministic FreeBSD WAL snapshot-quarantine tests to the existing `host_argument_transaction_registry_wal_freebsd_test.go`: collision exhaustion (`EEXIST`, exactly eight attempts), non-collision syscall failure (`EIO`, one attempt), missing-entry handling (`ENOENT`, no-op), and successful restoration of the original inode/payload after a post-quarantine validation error. Existing coverage also verifies restoration failure does not overwrite a replacement at the original name.
+- [x] Add deterministic FreeBSD WAL snapshot-quarantine tests to the existing `host_argument_transaction_registry_wal_freebsd_test.go`: collision exhaustion (`EEXIST`, exactly eight attempts), non-collision syscall failure (`EIO`, one attempt), missing-entry handling (`ENOENT`, no-op), successful restoration of the original inode/payload after a post-quarantine validation error, and preservation of the quarantined inode/payload when restoration itself fails. Existing coverage also verifies restoration failure does not overwrite a replacement at the original name.
 - [ ] Add further deterministic collision/replacement/restore tests for any additional platform primitive once its availability is verified. Keep tests grouped; do not create per-case files.
 - [ ] Where no safe primitive is available, preserve fail-closed behavior or explicitly retain/document the residual race rather than claiming atomic removal.
 - [ ] Run focused tests, full Go tests, race, vet, Checkptr, and cross-builds on functioning native runners. Do not mark runtime validation complete from queued jobs.
@@ -37,6 +37,6 @@ AIX/Solaris likewise pin and validate the directory descriptor and open the mark
 ## Progress
 
 Audit slice: **complete (4/4 inspection checks)**.
-FreeBSD quarantine regression coverage: **implemented (4 targeted tests added in this slice; runtime validation pending)**.
+FreeBSD quarantine regression coverage: **implemented (5 targeted tests added across this audit slice; runtime validation pending)**.
 Cross-platform portability implementation: **pending (0%)**.
 Runtime validation: **pending (0%)**.
