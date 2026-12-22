@@ -339,7 +339,11 @@ func cloneOwnedAutomationValue(value AutomationValue, depth int, acquired *[]Aut
 						if _, ownErr := cleanup.Own(closer.Close); ownErr != nil {
 							contractErr = errors.Join(contractErr, fmt.Errorf("retain partial COM clone cleanup: %w", ownErr))
 						}
-						return AutomationValue{}, &AutomationCloneError{Cause: contractErr, Cleanup: &cleanup}
+						return AutomationValue{}, &AutomationCloneError{
+							Cause: contractErr,
+						Cleanup: &cleanup,
+						deferFirstRetry: errors.Is(closeErr, ErrAutomationResourceCleanupPanicked),
+					}
 					}
 				}
 				return AutomationValue{}, fmt.Errorf("clone COM object reference: %w", err)
@@ -357,7 +361,11 @@ func cloneOwnedAutomationValue(value AutomationValue, depth int, acquired *[]Aut
 						if _, ownErr := cleanup.Own(closer.Close); ownErr != nil {
 							contractErr = errors.Join(contractErr, fmt.Errorf("retain invalid cloned COM reference for retry: %w", ownErr))
 						}
-						return AutomationValue{}, &AutomationCloneError{Cause: contractErr, Cleanup: &cleanup}
+						return AutomationValue{}, &AutomationCloneError{
+							Cause: contractErr,
+							Cleanup: &cleanup,
+							deferFirstRetry: errors.Is(closeErr, ErrAutomationResourceCleanupPanicked),
+						}
 					}
 				}
 				return AutomationValue{}, contractErr
