@@ -19689,3 +19689,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] The newly supplied output still reports two attempts before retry despite the guard being present on current `main`. This means the initial error reaching the guard does not yet match the cleanup-panic sentinel (or the test was run against a different checkout). Next source fix must classify the *first* partial Release panic at the point it is caught in `CloneOwnedAutomationValue`, rather than infer it later from the wrapped error. Inspect the exact callback-panic wrapper and preserve it in `AutomationCloneError.Cause`; then add/adjust focused assertions in the existing test file.
 - [ ] `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases` remains unexplained by the truncated stack. Current test is synchronous; do not alter lock ordering without the complete goroutine dump identifying the blocked mutex/callback.
 - [ ] Require the exact test checkout HEAD and complete stack for the Commit timeout. Go tests were not run here; no pass is claimed. CI remains ignored.
+
+
+## 2026-12-22 — Recheck repeated Stage cleanup counts and Commit timeout
+
+- [x] Traced the partial-clone panic path through `CloneOwnedAutomationValue`, `AutomationResourceCleanupPanicError.Unwrap`, `AutomationCloneError.Unwrap`, and `NewAutomationOwnedValue`. On current `main`, the first partial `Close` panic is wrapped by `AutomationCloneError.Cause`; `errors.Is(err, ErrAutomationResourceCleanupPanicked)` must match.
+- [x] Rechecked both `Stage` and `StageBatch`: after enqueuing the clone cleanup obligation, both return immediately for that sentinel and do not call `RetryCleanupStatus`. This behavior is already in commit `65021939a865e8a2a39ba055833e9b38429a629d`.
+- [ ] The reported count of 2 is inconsistent with the above single-operation path when running that exact source revision. Before changing cleanup semantics again, obtain the test machine's `git rev-parse HEAD` and confirm it contains commit `65021939a865e8a2a39ba055833e9b38429a629d`; also capture the complete, untruncated output for the two Stage tests. Do not mask this discrepancy by weakening the assertions.
+- [ ] Commit timeout remains unlocalized: the supplied dump ends inside goroutine 1 and omits the blocked test goroutine's stack. Obtain the full timeout dump (all goroutines, especially the test goroutine and any goroutine holding a mutex) before changing lock ordering.
+- [ ] Go tests were not run in this environment. CI remains intentionally ignored.
