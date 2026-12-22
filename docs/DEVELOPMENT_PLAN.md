@@ -19744,8 +19744,10 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 
 ## 2026-12-22 — Repair deferred-owner compile errors and duplicate project targets
 
-- [x] Fixed the four Begin-transaction cleanup call sites in `internal/runtime/automation_owned_reference.go`: `retainPendingOwnerDeferred` is invoked as a statement rather than passed to `errors.Join`. The helper's return value is not needed for cleanup bookkeeping, and this is compatible with the helper's no-result declaration in the compiling source snapshot.
+- [x] Fixed the four Begin-transaction cleanup call sites in `internal/runtime/automation_owned_reference.go`: `retainPendingOwnerDeferred` is invoked as a statement rather than passed to `errors.Join`. The helper's return value is intentionally ignored at these sites: the retained-owner operation is best-effort bookkeeping, and these paths already return the primary snapshot/cleanup error.
 - [x] Fixed `Project.AddReference` in `internal/project/model.go`: reject a second reference to the same loaded target even when the caller supplies a different alias. Target identity uses the stable `Project.Identity()` (GUID when available, otherwise normalized project name), with pointer equality as an explicit same-instance check.
 - [x] Reused the existing regression case `TestProjectReferenceRejectsNamesConflictingWithModulesAndTargets/same_target_cannot_be_referenced_under_two_aliases` in `internal/project/model_test.go`; no new test file was created and no assertion was weakened.
 - [ ] Run the focused project test, runtime package tests, and full `go test ./... -count=1 -v -timeout 10s` against the updated main checkout. This GitHub editing session cannot execute the repository's Windows Go toolchain, so compilation/test success is not yet claimed.
 - CI results remain intentionally ignored.
+
+- Follow-up commit `731fc4214faa0449d6462d89b7cea06bf4ee3d8e` corrected all four call sites to use a standalone invocation (not an assignment); this avoids depending on whether the local checkout's helper declaration returns an error value and keeps the original cleanup error as the operation result.
