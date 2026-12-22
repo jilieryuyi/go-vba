@@ -19610,3 +19610,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] The reported composite-expression test contradicts the current binder/test source, which explicitly handles `BinaryExpression` and `IndexExpression` recursively. Confirm the checkout/line contents before changing this code again.
 - [ ] Run the three focused tests and full suite on exact HEAD, preserving complete failure output and panic/timeout stacks. This GitHub-only session cannot execute Go tests; no pass is claimed. CI remains ignored.
 - Progress: source/test reconciliation complete; unresolved runtime reproduction remains open. Avoid further speculative edits until the test execution is confirmed to use current `main`.
+
+## 2026-12-22 — Third pass on the unchanged 148-failure report
+
+- [x] Read the current `main` source through GitHub's raw-file endpoint, not only the previous partial excerpts. `bindWithRelativeGetTarget` explicitly copies a changed `CallExpression`, recursively binds its argument value, then recursively visits both `BinaryExpression` operands and `IndexExpression` indices. The supplied composite-expression failure is therefore inconsistent with the checked-in implementation and test fixture.
+- [x] Confirmed `TestResolveStatementsSkipsImplicitWithMemberNames` currently asserts three bindings and checks exact symbol pointer identity for both `customer` occurrences and `value`. The supplied failure dump shows three entries but does not include enough information to determine which identity/order comparison failed.
+- [x] Traced Get-target analysis call-site: it receives the procedure scope created as a child of the module scope. Class-member classification then uses the resolved receiver type and `ProjectScopes.ResolveClassInstanceMember`; property procedures are intentionally classified as non-variable.
+- [ ] The Get-target report still cannot be attributed to a specific branch without observing the resolved receiver type, returned class member symbol kind, and lookup result at runtime. Changing classification based only on the aggregate diagnostic list risks incorrectly treating property accessors as variable storage.
+- [ ] Local test execution was attempted by cloning the public repository, but this environment cannot resolve `github.com`; no Go test was executed and no test pass is claimed.
+- Status: no source change made in this pass. The report is unchanged from the previous two requests; prioritize collecting the exact local HEAD and full focused-test output before altering semantics. CI remains ignored.
