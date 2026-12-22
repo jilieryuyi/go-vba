@@ -1566,11 +1566,11 @@ func TestVBAUDTStreamDynamicNestedArrayAcceptsMaximumRank(t *testing.T) {
 	if len(bounds) != 60 {
 		t.Fatalf("decoded rank = %d, want 60", len(bounds))
 	}
-	childValue, err := decoded["Children"].Element(0)
+	decodedChildValue, err := decoded["Children"].Element(0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	value, err := childValue.Field("Value")
+	value, err := decodedChildValue.Field("Value")
 	if err != nil {
 		t.Fatal(err)
 	}
