@@ -19717,3 +19717,10 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Preserved eager retry behavior in unrelated late-cleanup paths; existing tests remain in the same runtime test file.
 - [ ] `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases` still needs a complete goroutine dump to identify the blocked operation. No lock-order changes were made without that evidence.
 - [ ] Go tests were not run in this environment; no pass is claimed. CI remains ignored.
+
+## 2026-12-22 — Preserve in-flight snapshot owners during cleanup retries
+
+- [x] Defer nested clone rollback-scope retention in `snapshotPinned` when the source snapshot is already failing cleanup; avoid immediately retrying the source Release on the same Read/Begin call path.
+- [x] Keep owners in the cell retry queue when `Close` returns nil solely because snapshot pins or another cleanup operation are still active. A later final Release failure must remain reachable for explicit retry.
+- [ ] Diagnose the remaining `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases` timeout from a complete goroutine dump; do not infer a lock cycle from the truncated alarm stack.
+- Validation: source paths and the reported assertions were inspected on `main`. Go tests were not executable in this editing session; CI results are intentionally excluded.
