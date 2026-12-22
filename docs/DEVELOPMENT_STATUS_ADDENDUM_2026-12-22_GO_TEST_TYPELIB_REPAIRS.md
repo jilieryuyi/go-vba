@@ -113,3 +113,25 @@ The repeated report still contains compiler diagnostics from the earlier source 
 - [ ] Confirm the test runner is using the latest `main` commit before interpreting repeated diagnostics.
 
 **Verification limitation:** the changes were committed to `main` and the updated source was fetched again. This session did not execute Go tests or CI; passing status is not claimed. The repeated runtime/WAL compiler diagnostics in the supplied report match the pre-fix code and should disappear when testing the current branch head.
+
+
+## Fifth pass — Windows native callback signatures and nested test structure
+
+The latest diagnostics still contain older errors that are already absent from current `main` (the Typelib cancellation assertion uses `errors.Is`, the WAL close reuses `closeErr`, and the Windows recovery removal calls pass the expected marker bytes). The fresh Windows runtime diagnostics did expose native callback signatures that had not all been migrated after the production callback APIs switched pointer parameters to `unsafe.Pointer`.
+
+1. `internal/runtime/automation_byref_windows_test.go`
+   - Replaced the stale undefined `cellPointer` check with the public `argument.Pointer()` check for the BSTR** storage cell.
+   - Aligned test callbacks for SAFEARRAY get/create/put and VariantClear with their current function types, including `unsafe.Pointer` for index, value, bounds, and VARIANT storage.
+   - Updated the injected VariantClear panic callback to the same pointer type.
+2. `internal/interpreter/get_put_file_test.go`
+   - Restored an explicit outer malformed-payload subtest around the Binary/Random mode subtests. The malformed test now has an unambiguous closure structure and retains both malformed payload fixtures and both file modes.
+
+## Fifth-pass plan status
+
+- [x] Align all identified ByRef SAFEARRAY and VariantClear callback overrides with production signatures.
+- [x] Replace the stale BSTR cell pointer identifier with the owned argument's pointer accessor.
+- [x] Restore the outer malformed UDT subtest closure.
+- [ ] Run `gofmt` and `go test ./... -count=1 -v -timeout 10s` from the latest branch head in a Go-enabled checkout.
+- [ ] Reconcile the repeated stale diagnostics with the exact tested commit SHA and collect the complete, untruncated output for any remaining failures.
+
+**Verification limitation:** current source files were re-fetched from `main` after the changes, and delimiter balance was checked for the edited interpreter test function. The complete Go test suite and Windows cross-compilation were not run in this session; passing status is not claimed.
