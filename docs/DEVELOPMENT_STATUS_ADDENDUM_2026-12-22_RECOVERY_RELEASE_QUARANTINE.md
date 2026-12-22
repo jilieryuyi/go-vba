@@ -239,3 +239,14 @@ No new test file was added. Keep Recovery Lease regressions with the existing re
 - [ ] Run Darwin Go tests and the full platform matrix on actual runners. Review the remaining FreeBSD/OpenBSD/NetBSD/DragonFly/AIX/Solaris pathname fallback separately; no security-equivalence claim is made for those targets yet.
 - Implementation commits: `8be58006` (narrow fallback build tags), `e17a05a6` (initial Darwin cleanup), `878a4383` (file-scope helper correction), `50560341` / `12499edb` / `243f3ef6` (Darwin race and success tests); earlier hard-link regression correction: `409735f5`.
 - CI: no workflow run returned for the latest commits at the time of the check. The previous #28699 run was queued with no runner logs; Issue #10 remains the CI allocation blocker. Do not mark validation complete without a real Darwin runner execution.
+
+
+## 2026-12-22 continuation — FreeBSD WAL snapshot-temp quarantine
+
+- [x] Added a FreeBSD-specific WAL snapshot-temp cleanup implementation. On FreeBSD 15.1+ it uses the existing version-gated `renameat2(RENAME_NOREPLACE)` wrapper to move each enumerated candidate to a random same-directory quarantine name, then opens it with `O_NOFOLLOW`, verifies the captured inode identity and single-link property, and unlinks only the quarantined entry.
+- [x] The implementation revalidates the WAL path after enumeration and after quarantine, restores a rejected quarantine with no-replace semantics, and syncs the pinned directory after cleanup mutations.
+- [x] FreeBSD releases older than 15.1 retain the explicitly documented pathname fallback; the new atomic path is not claimed on those kernels.
+- [x] Added tests to the existing `host_argument_transaction_registry_wal_freebsd_test.go` for verified orphan removal, replacement after enumeration, and replacement at the quarantine name. No new test file.
+- [ ] Execute the FreeBSD 15.1+ tests on an actual runner and continue the OpenBSD/NetBSD/DragonFly/AIX/Solaris audit.
+- Implementation commits: `3abc5ae4` (FreeBSD implementation), `6b4c3c46` (FreeBSD regression tests).
+- CI: validation remains pending until an actual FreeBSD runner executes; do not infer a pass from source commits.
