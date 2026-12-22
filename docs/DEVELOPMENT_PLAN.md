@@ -20001,3 +20001,21 @@ No source or test file changed in this follow-up. Local Go tests remain unavaila
 | Stage partial-clone cleanup panic retry deferral | Implemented; focused test pending | 98% |
 | Commit transfer/release timeout | Awaiting complete test goroutine stack | 20% |
 | Focused and full local Go test verification | Not run | 0% |
+
+
+## 2026-12-22 — Retry-pass generation tracking and malformed partial-clone panic deferral
+
+- [x] Added a transaction cleanup-generation counter. Every newly admitted ordinary owner or clone-cleanup obligation increments it under `tx.mu`; `RetryCleanupStatus` snapshots the generation when detaching a batch and may report complete only if no new ordinary work was admitted during that pass. This makes re-entrant work observable even when callback queueing overlaps detach/merge bookkeeping.
+- [x] Kept `pendingImmediate` outside the generation change: rejected Stage candidates are explicitly drained by the active pass, so successfully draining them should not force an unnecessary extra retry.
+- [x] Fixed both malformed partial-clone cleanup constructors in `CloneOwnedAutomationValue`: if the first cleanup attempt panics, set `deferFirstRetry`. Previously this special path returned an `AutomationCloneError` without the deferral bit, so `Stage` immediately retried the panicked Close and the later explicit Retry observed only one call.
+- [ ] Verify `TestAutomationOwnedReferenceRetryCleanupStatusReportsReentrantWork` and `TestAutomationOwnedReferenceStageRetainsPartialCloneCleanupPanic` locally; run them repeatedly and then the broader owned-reference test group.
+- [ ] Continue diagnosis of `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases`. The submitted timeout excerpt still contains only the alarm goroutine and a truncated goroutine 1 frame, not the blocked test goroutine. Do not change commit/cell lock ordering without the full goroutine dump.
+- Implementation commits: `11e48a559caa412c7b17f850ec89a428ad8280a1`, `cfefba5cd27a93f13d4c38e38a221fb8486af623`, `bdc258d1e06c3d463ee9ded2a705bdc4e24c463f`.
+- Validation: reviewed the committed source and verified the new generation guards and panic-deferral assignments. Go tests were not executed in this environment; no test pass is claimed. CI is intentionally ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| RetryCleanupStatus reentrant-work completion tracking | Implemented; focused test pending | 99% |
+| Stage malformed partial-clone panic deferral | Implemented; focused test pending | 99% |
+| Commit transfer/release timeout | Awaiting complete goroutine dump | 20% |
+| Focused and full local Go test verification | Not run | 0% |
