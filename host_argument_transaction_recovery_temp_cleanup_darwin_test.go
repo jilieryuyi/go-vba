@@ -79,10 +79,10 @@ func TestDarwinWALSnapshotTempCleanupRevalidatesQuarantinedIdentity(t *testing.T
 	if err == nil {
 		t.Fatal("Darwin WAL cleanup accepted a replacement at the quarantine name")
 	}
-	if got, readErr := os.ReadFile(tempPath); readErr != nil || got != replacement {
+	if got, readErr := os.ReadFile(tempPath); readErr != nil || string(got) != replacement {
 		t.Fatalf("restored quarantine replacement changed: data=%q err=%v", got, readErr)
 	}
-	if got, readErr := os.ReadFile(tempPath+".displaced"); readErr != nil || got != original {
+	if got, readErr := os.ReadFile(tempPath+".displaced"); readErr != nil || string(got) != original {
 		t.Fatalf("displaced original quarantine inode changed: data=%q err=%v", got, readErr)
 	}
 }
