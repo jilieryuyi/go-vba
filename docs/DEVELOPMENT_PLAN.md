@@ -19261,3 +19261,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Rechecked the reported Interpreter test: `IsFileNumberOpen`, invalid concrete-stream assertions, and void-helper error assignments are absent; `executeFileSourceResult` is present.
 - [ ] Full `go test ./... -count=1 -v -timeout 10s` remains unverified because Go tests cannot be executed in this environment. CI remains intentionally ignored.
 - [ ] Any remaining panic/timeout or other failures require the complete, untruncated test output from the latest main revision.
+
+## 2026-12-22 — Repeated ParamArray failures after fixture correction
+
+- [x] Rechecked `DefaultMember.AcceptsArgumentCount`: it accepts a valid trailing ParamArray when the fixed required-parameter count is satisfied, and validates ParamArray as ByVal Variant array.
+- [x] Rechecked `DefaultMember.AcceptsArguments`: positional placeholders after the fixed arguments are consumed as ParamArray slots (including omitted placeholders); the fixed required parameter must still be assigned.
+- [x] Rechecked the three reported cases in `TestDefaultMemberAcceptsArguments`: all ParamArray fixtures now explicitly set `Passing: ast.ByVal`; the test block contains no remaining ParamArray fixture with implicit ByRef.
+- [x] Rechecked current main Windows SAFEARRAY and Interpreter test sources: the three reported old compile-error patterns are absent.
+- [ ] The same semantic failures plus the old Windows/Interpreter compile errors remain inconsistent with the current main source. Do not weaken ParamArray semantic validation or repeat already-applied fixes without evidence. Require the actual test checkout's commit SHA and `git status --short`.
+- [ ] No Go test execution is available here; no pass claim. CI remains ignored.
