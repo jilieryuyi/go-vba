@@ -50,3 +50,10 @@
 - Latest full test command cannot finish building: `link.exe` fails to resize `interpreter.test.exe` and `typelib.test.exe`, while runtime compilation cannot write `_pkg_.a`. All errors explicitly report insufficient disk space.
 - Not a code regression diagnosis; test execution remains blocked. Prior temp relocation/cache-cleaning advice has not been verified as applied. Need actual PowerShell output for `$env:TEMP`, `$env:TMP`, `go env GOCACHE`, `Get-PSDrive`, and the configured Go work/temp path. Ensure the shell/process launching Go receives the updated environment and enough space exists on both the temp volume and system/toolchain volume.
 - No source edits; retry focused runtime and full tests only after storage is available. CI ignored.
+
+
+## 2026-12-22 — Full-suite link remains blocked by disk space
+
+- Latest run fails linking the root `go-vba.test.exe` and `internal/semantic.test.exe`; Runtime compilation also fails writing `_pkg_.a`. Explicit Windows disk-full errors remain the common cause.
+- No source regression can be inferred. The resolved `$WORK` path and actual volume capacity are absent, and earlier requested environment diagnostics have not been supplied. Need actual `TMP`, `TEMP`, `GOTMPDIR`, `go env GOCACHE`, and all filesystem drive free-space values from the same PowerShell session.
+- After selecting a volume with sufficient free space, point TMP/TEMP/GOTMPDIR and GOCACHE to it, stop Go processes before cache/temp cleanup, then retry. CI ignored.
