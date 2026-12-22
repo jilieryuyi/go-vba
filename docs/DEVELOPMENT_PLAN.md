@@ -19035,3 +19035,17 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Obtain fresh, complete non-CI output from the same checked-out main commit for the still-reported semantic assertions and panic/timeout stacks. Existing `ResolveStatements` already de-duplicates AST nodes at expression collection and return boundaries; do not add a third speculative de-duplication layer without a reproducible current failure.
 - [ ] Execute Windows amd64 runtime package tests on a Windows host, and focused semantic/typelib tests in a local Go environment. No CI inspection.
 - Progress: two confirmed Windows runtime compile defects fixed; remaining reported failures are not yet reproduced against current main. Runtime execution remains unverified.
+
+
+## 2026-12-22 — Current-main semantic/TypeLib regression reconciliation
+
+- [x] Refresh the working baseline from `main`: `bec23129bcf207bc69135ab3885a7ba0f002c31d`.
+- [x] Confirm the Implements scope-precedence correction is present: local project declarations remain ahead of referenced-project exports; preserve project type identity comparison.
+- [x] Confirm `ResolveStatements` deduplicates bindings by concrete AST node, covering implicit `With` receiver reuse.
+- [x] Confirm the CoClass identity-conflict fixture is structurally valid and resolves local `ILocalSecond` separately from referenced `ISecond`; provider resolution remains responsible for identity conflict detection.
+- [x] Confirm the Windows event sink compile repairs are present: `SysFreeString` declaration and fixture cleanup assertions use the existing `closed` counter.
+- [x] Keep semantic and TypeLib regressions in their existing module test files; no new test file introduced in this pass.
+- [ ] Reconcile the complete, untruncated 50-failure report against the exact source commit. The supplied excerpt names only a subset; do not infer the remaining failures.
+- [ ] Execute focused semantic/TypeLib tests and the full Go test suite when a local Go execution environment is available. Source inspection and commits are not test-pass evidence.
+- [x] Ignore CI completely for prioritization, validation, and completion decisions, per user instruction.
+- Progress: the three named semantic/CoClass issues have corresponding source/test-fixture changes committed; Windows event sink compile repairs are also committed. Runtime verification and the remaining untruncated failure audit are open.
