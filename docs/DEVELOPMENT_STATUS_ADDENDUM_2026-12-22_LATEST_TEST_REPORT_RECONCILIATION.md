@@ -210,3 +210,15 @@ GitHub source inspection only. This session did not execute Go commands. No pass
 - [ ] Run focused semantic tests and go test ./... -count=1 -v -timeout 10s on the updated exact HEAD; this GitHub editing session has no Go execution result, so behavior is not yet runtime-verified.
 - [ ] Obtain the complete non-truncated output and panic/timeout stack if any failures remain. CI is intentionally ignored.
 - Progress: source-level fix and fixture correction committed; runtime verification pending.
+
+
+## Follow-up: 100-failure report — imported UDT and qualified module Get targets
+
+- [x] Imported indexed UDT-array Get targets: the previous helper rebuilt scopes for the referenced project on demand. Those scopes did not contain the finalized reference-import layers from project analysis. The Get-target resolver now reuses the canonical `ProjectExportView.scopes` and graph-cached nested resolver by project identity. Commit: `0b4fad617539c2d760f0e3ba0bb5130793b715fd`.
+- [x] Applied the same canonical owner-context lookup to recursive SEM031 traversal so nested imported UDT fields resolve in the declaring project's complete namespace.
+- [x] Qualified-module fixture: the Storage module's variable declaration omitted an access modifier, which makes module variables Private by default. Updated this existing test fixture to Public so it validly tests cross-module `Storage.Payload`/`Storage.Count` access and the intended single SEM031. Commit: `e235a07d0557958070e2f1f83bad96a880a540f0`.
+- [x] The reported `internal/interpreter/context.go:5011` vet error is stale relative to current main: the format verb is already `%v` for `VBAFileMode` (original fix `dda7dc9b7512cd0c462557d2735baaf0c5a0ac27`). No duplicate edit made.
+- [x] Updated the incremental development plan in `docs/DEVELOPMENT_PLAN.md`. Tests remain grouped in `internal/semantic/project_test.go`; no new test files.
+- [ ] Run the three named focused Semantic tests and the full `go test ./... -count=1 -v -timeout 10s` on exact current main. This GitHub editing session cannot execute Go commands; do not infer test success from source changes.
+- [ ] If failures remain, capture the complete 100-failure output and full panic/timeout stack; the supplied excerpt lists only three failures.
+- CI intentionally ignored. Runtime verification remains pending.
