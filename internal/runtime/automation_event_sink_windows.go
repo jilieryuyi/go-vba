@@ -469,7 +469,12 @@ func nativeEventQueryInterfaceCore(this, iidPointer, resultPointer uintptr) uint
 		return nativeCOMENoInterface
 	}
 	currentRefs := state.refs.Load()
-	if currentRefs == 0 || currentRefs == ^uint32(0) {
+	// A zero-reference identity is already disconnected from COM even if
+	// its allocations remain registered for a later VirtualFree retry.
+	if currentRefs == 0 {
+		return nativeCOMENoInterface
+	}
+	if currentRefs == ^uint32(0) {
 		return nativeCOMEFail
 	}
 	state.refs.Add(1)
