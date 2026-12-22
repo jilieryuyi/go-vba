@@ -26062,3 +26062,11 @@ The supplied report omits the tested commit SHA, most of the 50 failures, and co
 - No production change was justified by inspection. Existing release-retry tests cover cleanup panic/retry, but the exact partially populated BSTR + failing HRESULT and failed descriptor acquisition + non-nil output pointer cases lack an injectable call boundary.
 - Next: add a narrow invocation-scoped seam and regression cases to the existing automation_typelib_native_windows_test.go; keep all tests grouped in that file. No new test file.
 - Validation: source review only; no Go test or Windows runtime pass is claimed. CI is intentionally ignored.
+
+
+## 2026-12-22 — Follow-up SAFEARRAY handle compile repair
+
+- Commit `b129bd1c1a2589386d2d33d7f9d27fc846102391` fixes the remaining `uintptr` versus `nil` comparison in `TestBuildNativeAutomationSafeArrayClosedScopeDoesNotRetryFailedDestroyImmediately`; the callback now compares its handle with zero.
+- Rechecked the supplied excerpt's other named failures against main: semantic ParamArray dimensions use `ast.ArrayBound`; the BSTR copy test passes `unsafe.Pointer`; SAFEARRAY callbacks match `uintptr` handle / `unsafe.Pointer` buffer signatures; the missing nested-member host fixture exists; Single constructors receive float32.
+- Validation is source-level only. A local Go toolchain/checkout is unavailable through this GitHub-only workflow; no test result is claimed. CI results are ignored as requested.
+- Remaining: rerun `go test ./... -count=1 -v -timeout 10s` locally and provide the complete untruncated output if any additional compiler diagnostics remain.
