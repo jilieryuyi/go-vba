@@ -500,6 +500,11 @@ type AutomationOwnedReferenceTransaction struct {
 	// cleanup and RetryCleanup. TryLock keeps callback re-entry non-blocking:
 	// re-entrant work is queued for the next cleanup pass.
 	cleanupMu sync.Mutex
+	// cleanupGeneration changes whenever new cleanup work is admitted. A pass
+	// compares its starting generation before reporting completion so work
+	// admitted re-entrantly by a Release callback cannot be hidden by queue
+	// detach/merge bookkeeping.
+	cleanupGeneration uint64
 	snapshots map[*AutomationOwnedReferenceCell]automationOwnedReferenceSnapshot
 	staged map[*AutomationOwnedReferenceCell]*AutomationOwnedValue
 	pending []*AutomationOwnedValue
@@ -794,6 +799,7 @@ func (tx *AutomationOwnedReferenceTransaction) closeRejectedStage(owner *Automat
 		tx.assignPendingOrderLocked(owner)
 		tx.mergePendingLocked([]*AutomationOwnedValue{owner})
 		tx.pendingImmediate = append(tx.pendingImmediate, owner)
+		tx.cleanupGeneration++
 		tx.mu.Unlock()
 		return cause
 	}
@@ -903,6 +909,7 @@ func (tx *AutomationOwnedReferenceTransaction) enqueueCloneCleanupWithOrderLocke
 		tx.assignCloneCleanupOrderLocked(cloneErr)
 	}
 	tx.pendingCloneCleanup = append(tx.pendingCloneCleanup, cloneErr)
+	tx.cleanupGeneration++
 }
 
 func (tx *AutomationOwnedReferenceTransaction) retainPending(owner *AutomationOwnedValue) {
@@ -950,6 +957,7 @@ func (tx *AutomationOwnedReferenceTransaction) mergePendingLocked(owners []*Auto
 		if _, exists := present[owner]; exists { continue }
 		tx.assignPendingOrderLocked(owner)
 		tx.pending = append(tx.pending, owner)
+		tx.cleanupGeneration++
 		present[owner] = struct{}{}
 	}
 	sort.SliceStable(tx.pending, func(i, j int) bool {
@@ -1453,6 +1461,7 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanupStatus() (complete bo
 	for _, cloneErr := range tx.pendingCloneCleanup {
 		tx.assignCloneCleanupOrderLocked(cloneErr)
 	}
+	passGeneration := tx.cleanupGeneration
 	pending := tx.pending
 	tx.pending = nil
 	cloneCleanup := tx.pendingCloneCleanup
@@ -1583,7 +1592,8 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanupStatus() (complete bo
 	for _, cloneErr := range failedCloneCleanup {
 		tx.enqueueCloneCleanupLocked(cloneErr)
 	}
-	complete = tx.activeOperations == 0 && len(tx.pending) == 0 && len(tx.pendingCloneCleanup) == 0 && len(tx.pendingImmediate) == 0
+	complete = tx.activeOperations == 0 && tx.cleanupGeneration == passGeneration &&
+		len(tx.pending) == 0 && len(tx.pendingCloneCleanup) == 0 && len(tx.pendingImmediate) == 0
 	tx.mu.Unlock()
 	return complete, result
 }
