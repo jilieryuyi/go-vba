@@ -519,7 +519,7 @@ func getTargetTypeForbidden(resolved ResolvedType, scopes *ProjectScopes, refere
 					}
 				}
 			}
-			if err == nil && getTargetTypeForbidden(fieldType, scopes, references, active) {
+			if err == nil && getTargetTypeForbidden(fieldType, fieldScopes, fieldReferences, active) {
 				return true
 			}
 		}
