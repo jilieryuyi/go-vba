@@ -186,6 +186,20 @@ func (p *ProjectScopes) ResolveTypeReference(moduleName string, reference *ast.T
 					return ResolvedType{}, fmt.Errorf("%w: %s", ErrAmbiguousType, name)
 				}
 				if len(typeSymbols) == 0 {
+					// Class modules occupy the project type namespace, independently
+					// of imported/project-member declarations with the same spelling.
+					// Check that namespace before classifying the visible member as an
+					// invalid type target; otherwise valid class declarations become
+					// unresolvable during integrated project analysis.
+					var classTypes []*Symbol
+					for _, candidate := range p.Project.LookupLocalAll(name) {
+						if candidate != nil && candidate.Kind == ClassSymbol {
+							classTypes = append(classTypes, candidate)
+						}
+					}
+					if len(classTypes) > 0 {
+						return resolvedDeclaredType(name, classTypes)
+					}
 					if intrinsicObjectType {
 						return ResolvedType{Name: name, Kind: ObjectType}, nil
 					}
