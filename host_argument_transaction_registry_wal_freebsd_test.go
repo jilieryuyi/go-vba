@@ -176,6 +176,59 @@ func TestFreeBSDWALSnapshotQuarantineRestoresOriginalAfterValidationFailure(t *t
 	}
 }
 
+func TestFreeBSDWALSnapshotQuarantinePreservesEntryWhenRestoreFails(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "snapshot.tmp")
+	const payload = "original snapshot must remain quarantined when restore fails"
+	if err := os.WriteFile(path, []byte(payload), 0600); err != nil {
+		t.Fatal(err)
+	}
+	expected, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	calls := 0
+	quarantineName := ""
+	renameEntry := func(_ int, oldName, newName string) error {
+		calls++
+		if calls == 1 {
+			quarantineName = newName
+			return os.Rename(filepath.Join(root, oldName), filepath.Join(root, newName))
+		}
+		if calls == 2 {
+			return syscall.EIO
+		}
+		return errors.New("unexpected rename call")
+	}
+	injectedErr := errors.New("injected post-quarantine validation failure")
+	removed, err := quarantineAndRemoveFreeBSDWALSnapshotTempWithRename(
+		-1, filepath.Base(path), "snapshot-", expected,
+		func(string) error { return injectedErr },
+		renameEntry,
+	)
+	if !errors.Is(err, injectedErr) || !errors.Is(err, syscall.EIO) {
+		t.Fatalf("cleanup error = %v, want validation and restore errors", err)
+	}
+	if removed || calls != 2 {
+		t.Fatalf("removed=%v rename calls=%d, want false and quarantine+failed restore", removed, calls)
+	}
+	if _, statErr := os.Lstat(path); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("original path unexpectedly exists after injected restore failure: %v", statErr)
+	}
+	if quarantineName == "" {
+		t.Fatal("quarantine name was not recorded")
+	}
+	quarantinedPath := filepath.Join(root, quarantineName)
+	current, statErr := os.Lstat(quarantinedPath)
+	if statErr != nil || !os.SameFile(expected, current) {
+		t.Fatalf("quarantined snapshot identity changed: info=%v err=%v", current, statErr)
+	}
+	if got, readErr := os.ReadFile(quarantinedPath); readErr != nil || string(got) != payload {
+		t.Fatalf("quarantined snapshot content changed: data=%q err=%v", got, readErr)
+	}
+}
+
 func TestFreeBSDWALSnapshotQuarantineCollisionExhaustionPreservesEntry(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "snapshot.tmp")
