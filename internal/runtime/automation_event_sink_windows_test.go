@@ -3771,7 +3771,12 @@ func TestNativeAutomationEventSinkConcurrentCleanupRetriesSerializeFinalFree(t *
 	entered, resume := make(chan struct{}), make(chan struct{})
 	var resumeOnce sync.Once
 	nativeEventFreeCall = func(storage unsafe.Pointer) error {
-		if attempts.Add(1) == 1 {
+		switch attempts.Add(1) {
+		case 1:
+			// The final Release must return after a failed free so the
+			// concurrent retry paths below can be started.
+			return errors.New("injected initial final-free failure")
+		case 2:
 			close(entered)
 			<-resume
 		}
@@ -3809,8 +3814,8 @@ func TestNativeAutomationEventSinkConcurrentCleanupRetriesSerializeFinalFree(t *
 			t.Fatalf("%s cleanup retry did not finish", name)
 		}
 	}
-	if got := attempts.Load(); got != 2 {
-		t.Fatalf("native free attempts=%d; want exactly two frees with no duplicate free", got)
+	if got := attempts.Load(); got != 3 {
+		t.Fatalf("native free attempts=%d; want one failed free and exactly two successful frees", got)
 	}
 	if nativeEventState(pointer) != nil {
 		t.Fatal("concurrent cleanup retries left native state registered")
