@@ -26101,3 +26101,5 @@ Current source snapshot inspected: `main`, latest visible commit `9badc952063ad2
 - Both named regression tests already reside in `internal/runtime/automation_owned_reference_test.go`; no test files were added and assertions were not weakened.
 - **Still open:** `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases` timeout. The supplied stack is truncated before its test goroutine's blocked frame. Commit lock acquisition/publication/release flow was re-read; no speculative lock-order change was made.
 - **Validation:** Go tests were not run in this GitHub editing session. Source changes are committed, but test status remains unverified. Request the complete timeout goroutine dump or a focused local reproduction at the updated main SHA. CI remains ignored.
+
+- Follow-up commit `0fbec520135d9aa17a1e0e17da2fb8f573595d88` removes a reentrantly rejected owner from the shared pending slice after its immediate cleanup succeeds. This prevents a successfully released owner from remaining as a stale retry obligation.
