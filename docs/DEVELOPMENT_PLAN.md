@@ -1,4 +1,14 @@
 
+## 2026-12-22 — 153-failure ambiguity, class UDT and qualified-module follow-up
+
+- [x] Type-name lookup now checks the inherited type namespace separately when a class/module has a same-named local value member. A local variable such as `Customer.SafePayload` no longer masks a sibling Public UDT named `SafePayload`; inherited enum/UDT/class/external type candidates retain ambiguity checks. Commit: `7edf08788e476715907b234ac2cd55b44bcc74bb`.
+- [x] Enum constant validation now receives the project-reference resolver. If a member expression contains an unqualified name ambiguous across referenced projects, it defers the secondary SEM029 and leaves the precise SEM013 ambiguity diagnostic to the binding pass. Commits: `cff85049f910008c2bffd4a17947f6362802bf40`, `a88a8fb9b25f549799065651fc035e41864bca09`.
+- [x] Qualified standard-module target detection now treats only a same-module value declaration as a receiver shadow. An unrelated value in an inherited/project-member scope no longer hides a module qualifier. Inaccessible/missing members remain unresolved rather than generating spurious SEM030. Commits: `6fa65ce578918df86bc4a31b9fc0019f55e4bc0c`, `36a30fedca7cc8865fe5653109ae72bb8edde97f`.
+- [ ] Run the three reported focused tests and full `go test ./... -count=1 -v -timeout 10s` against this main HEAD. No Go runtime test was executed in this session; passing status is not claimed.
+- [ ] Full 153-failure listing and panic/timeout stack remain outstanding; the supplied report includes only three failures.
+- Tests remain consolidated in `internal/semantic/project_test.go`; CI ignored.
+
+
 ## 2026-12-22 — 154-failure class/member and qualified-module follow-up
 
 - [x] Type lookup now separates local value declarations from type declarations, so a class member named `SafePayload` does not hide the public UDT `SafePayload` in a sibling module. A same-project Class type is checked in the project type namespace before same-spelled local values. Commits: `87aca5b0ed79cd2e7a59312914b07bd48bab9e94`, `274b5158e9aefe43280fabf1d10e421ace84f964`, `b14693e55c687b11960508c1ddf2be8bb7e25fb6`.
