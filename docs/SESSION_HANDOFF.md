@@ -8249,3 +8249,10 @@ Date: 2026-12-11
 - Test commit: `c41ad26e66e89d4a8968acdd84caa46b1e1baf96`. No production change or additional test file.
 - Native FreeBSD test execution remains pending. Check the new push workflow for actual runner steps/logs; do not count queued jobs as validation.
 - Next: review directory-sync failure and multi-entry cleanup aggregation for the FreeBSD WAL snapshot batch.
+
+
+### CI checkpoint — FreeBSD WAL primitive test
+
+- Test commit `c41ad26e66e89d4a8968acdd84caa46b1e1baf96` triggered run #28731 (ID `50932672809`).
+- Linux Go 1.23, Windows native Automation, and macOS Unix validation remain queued with no steps/logs. The workflow does not provide native FreeBSD execution.
+- Do not claim these FreeBSD build-tagged tests passed; continue source audit while waiting for actual runner allocation.
