@@ -112,3 +112,14 @@ GitHub source inspection only. This session did not execute Go commands. No pass
 - [ ] Obtain the full untruncated compiler output and panic/timeout stack from the exact current HEAD before diagnosing anything beyond these visible diagnostics.
 - [ ] Continue the already-planned invocation-scoped Windows TypeLib GetDocumentation seam and partial-BSTR-output cleanup regression in the existing TypeLib test file.
 - No Go tests were executed here; no pass is claimed. CI was ignored.
+
+
+## 2026-12-22 — Follow-up: 29-failure report repair
+
+- Checked current `main` at the start of this pass: `b6149c5a7dbb1ebf6bee6b73f6b7a8cc6837c994`.
+- [x] Repaired the actual first Semantic failure: a local variable named `customer` shadowed class module type `Customer` in the implicit default Property Get test. Renamed it to `customerValue` consistently. Commit: `6687eabd40debf35f0ba46d110406f27d4a9b117`.
+- [x] Repaired an actual current Interpreter compile error omitted in the truncated excerpt: `int64` array lower bound passed to an `int32` element index. Added explicit checked-domain conversion in the existing binary codec test. Commit: `2fd0d0fe85ab67b962049ccd94ddfa6c991a9a63`.
+- [x] Compared visible Windows SAFEARRAY callback signatures, handle null checks, and Single test values with current main; the source already has the corrected `unsafe.Pointer`/uintptr ABI and float32 arguments.
+- [ ] The other two SEM015 examples do not match an obvious same-name local variable in current fixtures (`recordValue`, `customerValue`). Need a fresh exact-HEAD reproduction before modifying resolver semantics.
+- [ ] The compiler output and panic/timeout stack are truncated; request/retrieve complete output before addressing unseen failures.
+- No Go tests or cross-builds were executed in this GitHub-only pass; no pass is claimed. CI was ignored.
