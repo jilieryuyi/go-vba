@@ -4601,7 +4601,7 @@ func TestAutomationOwnedReferenceStageBatchConcurrentRollbackRejectsLateBatch(t 
 }
 
 
-func TestAutomationOwnedReferenceStageBatchConcurrentCommitRejectsLateBatch(t *testing.T) {
+func TestAutomationOwnedReferenceStageBatchConcurrentCommitRejectsInFlightBatch(t *testing.T) {
 	cell, err := NewAutomationOwnedReferenceCell("com/batch/commit-race", AutomationValue{
 		VARTYPE: AutomationVTI4, Value: int32(11),
 	})
