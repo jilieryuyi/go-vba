@@ -352,3 +352,24 @@
 | Re-run three Runtime regressions against latest main | Awaiting verified checkout and log | 0% |
 | Identify Commit timeout from complete goroutine dump | Awaiting full stack | 20% |
 | Verify full suite with redirected temp/cache | Blocked on focused test result | 0% |
+
+
+## 2026-12-22 — Concurrent terminal Stage and panic cleanup regressions
+
+- [x] Reclassified the three latest failures independently: (1) Commit rejected solely because a provider Clone callback was still in flight; (2) a partial-clone cleanup panic remained deferred even after the peer StageBatch had completed and Rollback became the safe retry boundary; (3) the basic Commit transfer test still timed out without a complete goroutine dump.
+- [x] Removed the `activeStages` early rejection from `AutomationOwnedReferenceTransaction.Commit`. A terminal Commit now wins while a Stage/StageBatch Clone callback is running; the late staging operation observes `tx.closed`, rejects publication, and closes/retains its candidate. Applied the same rule to the coordinated ordinary+owned transaction commit path so terminal semantics are consistent.
+- [x] Adjusted the incidental terminal cleanup drain to retry deferred clone scopes when the retained failure is specifically a cleanup panic. Deferred nested rollback scopes with ordinary errors remain deferred for explicit `RetryCleanup`, preserving the existing nested-clone retry boundary.
+- [x] Updated `diagnose-owned-reference.ps1` to run the three newly reported regression tests, serially, with a 60-second timeout and full `GOTRACEBACK=all` output. It verifies `main`, prints HEAD and working-tree status, and redirects Go temp/cache.
+- [ ] Run `powershell -NoProfile -ExecutionPolicy Bypass -File .\\diagnose-owned-reference.ps1` on the latest `main`; inspect the exact HEAD and all three test results. No local Go test execution is available from this GitHub editing session, so these source changes are not claimed as passing.
+- [ ] If `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases` still times out, provide the complete log from `go-vba-build\\owned-reference-diagnostic.log`, including every goroutine. The currently supplied stack is truncated before identifying the blocked callback/lock; do not change lock ordering without that evidence.
+- [ ] After focused tests pass, run `test-with-temp.ps1` for the full suite. Bare `go test ./... -timeout 10s` continues to have unverified temporary workspace configuration and should not be used to judge the disk-space issue.
+- CI remains ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Allow Commit to win over in-flight Stage clone | Implemented; awaiting focused test | 90% |
+| Retry retained cleanup panic at terminal drain after peer quiesces | Implemented; awaiting focused test | 90% |
+| Preserve deferred ordinary nested-clone cleanup retry semantics | Preserved by panic-specific filter | 90% |
+| Update focused regression diagnostic runner | Complete | 100% |
+| Diagnose basic Commit transfer timeout | Awaiting complete goroutine dump | 20% |
+| Verify full suite and disk redirection | Blocked on focused tests | 0% |
