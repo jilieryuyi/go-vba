@@ -26091,3 +26091,13 @@ Current source snapshot inspected: `main`, latest visible commit `9badc952063ad2
 - Validation is source-level only. Go tests were not run in this editing session; no pass is claimed. CI results are ignored as requested.
 
 - Follow-up runtime commit: `731fc4214faa0449d6462d89b7cea06bf4ee3d8e`.
+
+
+## 2026-12-22 — Reentrant Stage cleanup and StageBatch nested clone retry
+
+- Updated `internal/runtime/automation_owned_reference.go` in commits `6a97e111c1809347f013838c2fbfc1cfb1d70268` and `cd3edebc8af5f03fd7e28ef1d6b863f5d5fb0e62`.
+- Reentrant rejected Stage owners are retained in a dedicated queue and processed by the active cleanup pass only after the callback returns. This avoids losing the nested cleanup and avoids immediately retrying an outer failed owner.
+- StageBatch now leaves a retained nested clone rollback scope queued after the first failed Release attempt, rather than calling RetryCleanupStatus immediately and duplicating that Release in the same call.
+- Both named regression tests already reside in `internal/runtime/automation_owned_reference_test.go`; no test files were added and assertions were not weakened.
+- **Still open:** `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases` timeout. The supplied stack is truncated before its test goroutine's blocked frame. Commit lock acquisition/publication/release flow was re-read; no speculative lock-order change was made.
+- **Validation:** Go tests were not run in this GitHub editing session. Source changes are committed, but test status remains unverified. Request the complete timeout goroutine dump or a focused local reproduction at the updated main SHA. CI remains ignored.
