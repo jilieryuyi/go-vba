@@ -255,3 +255,11 @@ No new test file was added. Keep Recovery Lease regressions with the existing re
 - [x] Added a FreeBSD hard-link-alias regression to the existing platform test file. The cleanup must reject a two-link inode and preserve both names and their payload.
 - CI configuration already cross-compiles FreeBSD amd64/arm64 test binaries in the macOS validation job; this is compile coverage only, not runtime validation of the FreeBSD 15.1+ syscall path.
 - Latest FreeBSD follow-up test commit: `d37befa5`.
+
+
+## 2026-12-22 continuation — FreeBSD cleanup build selection correction
+
+- [x] Corrected the generic WAL snapshot cleanup fallback build constraint to exclude FreeBSD. The FreeBSD-specific cleanupStaleWALSnapshotTempsAtDirectory implementation and the generic fallback previously both matched FreeBSD, which would produce a duplicate Go declaration when compiling that target.
+- [x] The fallback remains selected only for OpenBSD, NetBSD, DragonFly, AIX, and Solaris; Darwin and FreeBSD now each select their platform-specific implementation.
+- [ ] Verify the complete FreeBSD/BSD/AIX/Solaris cross-platform build matrix on CI. No local full-repository test or cross-compile is claimed.
+- Correction commit: c01ec95c.
