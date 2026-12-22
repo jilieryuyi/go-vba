@@ -38,3 +38,37 @@
 ## Verification note
 
 The modified source ranges were fetched again from `main` and inspected after the commits. This session did not execute Go commands in a local checkout, so the reported command is **not claimed to pass**. No CI result was consulted or used.
+
+
+## Second pass — expanded compiler diagnostics
+
+The follow-up report exposed additional compile-time problems outside the original three displayed Typelib assertions. The following fixes were applied directly to `main`:
+
+1. `internal/interpreter/get_put_file_test.go`
+   - Restored the missing closure for the outer malformed-element `t.Run`; the inner mode loop remains nested within that subtest.
+2. `internal/runtime/automation_typelib_native_windows_test.go`
+   - Renamed its fake native-reference helper to avoid a package-level duplicate declaration with `automation_native_reference_registration_windows_test.go`.
+3. `internal/runtime/automation_byref_windows_test.go`
+   - Removed an unused SAFEARRAY cell-pointer local.
+   - Updated SAFEARRAY lower/upper-bound test callbacks to accept the declared `unsafe.Pointer` output parameter type.
+4. `host_argument_transaction_registry_wal_writer_lease.go`
+   - Reused the existing `closeErr` variable rather than redeclaring it.
+   - Promoted the marker-size limit to package scope so tests can use the same production limit.
+5. `host_argument_platform_windows_test.go`
+   - Supplied the expected marker bytes to the guarded removal helper; the replacement-root case still fails at root-identity validation before examining the child.
+6. `host_argument_test.go`
+   - Split a malformed test struct literal containing duplicate `data` fields into two named cases.
+   - Reused the existing `current` variable when checking compacted records.
+
+## Second-pass plan status
+
+- [x] Repair the missing outer interpreter subtest closure.
+- [x] Remove the duplicate Windows test helper declaration.
+- [x] Correct SAFEARRAY test callback signatures and remove the unused local.
+- [x] Fix WAL writer-lease redeclaration and marker-size visibility.
+- [x] Update Windows recovery-marker removal test calls to the guarded API.
+- [x] Fix duplicate test struct field and reused-variable declaration.
+- [ ] Obtain the complete, untruncated compiler/test output for any remaining diagnostics.
+- [ ] Execute the full Go test command in a Go-capable checkout and address newly exposed failures.
+
+**Verification limitation:** these changes were reviewed against the current GitHub file contents. This session did not execute `go test`, `gofmt`, or CI; no passing test result is claimed.
