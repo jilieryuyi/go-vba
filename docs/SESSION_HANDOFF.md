@@ -41,3 +41,9 @@
 - Latest report is dominated by Windows Go work-directory write failures under `C:\cygwin64\tmp\go-build...` (`_testmain.go`, package temp directory, and runtime `.a` archive). This blocks compilation; it is not a source-level failure diagnosis.
 - Verified remote main HEAD `3122aae0ac24c50efdcf3d28edcdc2fa065c596a`; no source change made for this report.
 - User should stop Go processes, relocate TMP/TEMP (and optionally GOCACHE) to a drive with ample free space, clear stale Go caches/temp directories, run focused runtime tests and then full suite. Any Commit timeout must be captured separately with GOTRACEBACK=all after the package builds. CI ignored.
+
+
+## Continuation — Go linker scratch output disk full
+
+- Latest report still fails during compile/link with explicit disk-full errors: linker cannot resize interpreter/typelib test executables and runtime compiler cannot write its archive. Tests are not yet a reliable source-validation run.
+- Verify that the prior TMP/TEMP relocation was actually applied to the same PowerShell session/process launching `go test`; inspect `go env GOCACHE`, temp path, and free space on the temp and system drives. Stop Go processes before removing stale `$WORK` directories. No source changes are indicated by this failure. CI ignored.
