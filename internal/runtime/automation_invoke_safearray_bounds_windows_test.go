@@ -63,7 +63,7 @@ func TestAutomationValueFromNativeSafeArrayUsesValidatedBoundsReader(t *testing.
 			safeArrayGetLBoundCall = test.lower
 			safeArrayGetUBoundCall = test.upper
 			elementCalls := 0
-			safeArrayGetElementCall = func(_, _ uintptr, _ unsafe.Pointer) uintptr {
+			safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, _ unsafe.Pointer) uintptr {
 				elementCalls++
 				return 0
 			}
@@ -132,7 +132,7 @@ func TestAutomationValueFromNativeSafeArrayPartialDecodeFailureKeepsSourceOwnedB
 		return 0
 	}
 	getCalls, clearCalls, destroyCalls := 0, 0, 0
-	safeArrayGetElementCall = func(got, _ uintptr, output unsafe.Pointer) uintptr {
+	safeArrayGetElementCall = func(got uintptr, _ unsafe.Pointer, output unsafe.Pointer) uintptr {
 		if got != sourcePointer {
 			t.Errorf("SafeArrayGetElement pointer=%#x, want %#x", got, sourcePointer)
 		}
@@ -207,7 +207,7 @@ func TestAutomationValueFromNativeSafeArrayPartialDecodeRetriesCOMReleaseFailure
 		return 0
 	}
 	getCalls := 0
-	safeArrayGetElementCall = func(got, _ uintptr, output unsafe.Pointer) uintptr {
+	safeArrayGetElementCall = func(got uintptr, _ unsafe.Pointer, output unsafe.Pointer) uintptr {
 		if got != sourcePointer { t.Errorf("SafeArrayGetElement pointer=%#x, want %#x", got, sourcePointer) }
 		getCalls++
 		layout := (*nativeVARIANTARGLayout)(output)
@@ -294,7 +294,7 @@ func TestAutomationValueFromNativeSafeArrayNestedPartialDecodeRetriesCOMReleaseA
 	}
 
 	getCalls := map[uintptr]int{}
-	safeArrayGetElementCall = func(pointer, _ uintptr, output unsafe.Pointer) uintptr {
+	safeArrayGetElementCall = func(pointer uintptr, _ unsafe.Pointer, output unsafe.Pointer) uintptr {
 		getCalls[pointer]++
 		layout := (*nativeVARIANTARGLayout)(output)
 		switch {
@@ -392,7 +392,7 @@ func TestAutomationValueFromNativeSafeArrayRequiresScopeBeforeReadingElements(t 
 		return 0
 	}
 	getCalls := 0
-	safeArrayGetElementCall = func(_, _ uintptr, _ unsafe.Pointer) uintptr {
+	safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, _ unsafe.Pointer) uintptr {
 		getCalls++
 		return 0
 	}
@@ -422,7 +422,7 @@ func TestAutomationValueFromNativeSafeArrayRetriesTemporaryVariantClearFailure(t
 		*(*int32)(output) = 0
 		return 0
 	}
-	safeArrayGetElementCall = func(got, _, output unsafe.Pointer) uintptr {
+	safeArrayGetElementCall = func(got uintptr, _ unsafe.Pointer, output unsafe.Pointer) uintptr {
 		if got != pointer { t.Errorf("SafeArrayGetElement pointer=%#x, want %#x", got, pointer) }
 		layout := (*nativeVARIANTARGLayout)(output)
 		layout.vt = uint16(AutomationVTI4)
