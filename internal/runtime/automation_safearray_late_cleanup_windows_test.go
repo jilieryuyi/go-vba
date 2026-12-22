@@ -19,7 +19,7 @@ func TestBuildNativeAutomationSafeArrayClosedScopeRetriesLateVariantCleanupOnce(
 
 	var scope AutomationResourceScope
 	putCalls, clearCalls := 0, 0
-	safeArrayPutElementCall = func(_, _, _ uintptr) uintptr {
+	safeArrayPutElementCall = func(_ uintptr, _ unsafe.Pointer, _ unsafe.Pointer) uintptr {
 		putCalls++
 		if putCalls == 1 {
 			// Close after the first temporary VARIANT has been registered.
