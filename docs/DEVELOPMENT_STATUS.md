@@ -26070,3 +26070,14 @@ The supplied report omits the tested commit SHA, most of the 50 failures, and co
 - Rechecked the supplied excerpt's other named failures against main: semantic ParamArray dimensions use `ast.ArrayBound`; the BSTR copy test passes `unsafe.Pointer`; SAFEARRAY callbacks match `uintptr` handle / `unsafe.Pointer` buffer signatures; the missing nested-member host fixture exists; Single constructors receive float32.
 - Validation is source-level only. A local Go toolchain/checkout is unavailable through this GitHub-only workflow; no test result is claimed. CI results are ignored as requested.
 - Remaining: rerun `go test ./... -count=1 -v -timeout 10s` locally and provide the complete untruncated output if any additional compiler diagnostics remain.
+
+
+## 2026-12-22 — Automation Owned Reference 177-failure reconciliation
+
+Current source snapshot inspected: `main`, latest visible commit `9badc952063ad21bd1f6f05a7389fcc4d185af40` (documentation checkpoint; runtime fix `897b26f5f9c3a5c6475e662828b12898311fc38b`).
+
+- Re-read `internal/runtime/automation_owned_reference.go`, `internal/runtime/automation_owned_value.go`, and the three named tests in `internal/runtime/automation_owned_reference_test.go`.
+- Current source already defers nested snapshot cleanup retry, retains a source owner after a failed Begin snapshot, and requeues owners whose snapshot pins keep cleanup pending. Transaction Commit releases external owners after unlocking transaction/cell/commit locks.
+- The supplied two counter/retention failures do not match the inspected control flow on this source snapshot; the Commit test is synchronous and the supplied timeout stack omits its blocked goroutine. Exact failing checkout SHA and complete timeout dump are required before a safe code change.
+- **Open:** reproduce the two named assertions and isolate Commit timeout on the exact failing HEAD; obtain all 177 failure names. Do not weaken assertions or make speculative lock-order changes.
+- **Validation:** no Go tests were executed in this GitHub source-editing session. No test pass is claimed. CI was not inspected or used.
