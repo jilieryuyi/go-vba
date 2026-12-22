@@ -296,3 +296,20 @@
 | Restore package build capacity | Blocked on host disk/temp configuration | 10% |
 | Re-run Interpreter and Runtime compilation/tests | Blocked by archive write failure | 0% |
 | Resume Owned Reference transaction regression investigation | Blocked until build succeeds | 20% |
+
+
+## 2026-12-22 — Repeatable disk-aware test entry point
+
+- [x] Added `test-with-temp.ps1` at the repository root. It selects the filesystem volume with the most free space only when at least 8 GiB is available, creates dedicated `go-vba-build\\tmp` and `go-vba-build\\gocache` directories, redirects `TEMP`, `TMP`, `GOTMPDIR`, and `GOCACHE` in the current process, prints the effective paths and free space, runs `go test -p 1 ./... -count=1 -v -timeout 10s`, reports free space afterward, and preserves the Go test exit code.
+- [x] The script fails early and prints the filesystem table if no eligible volume exists. It does not delete existing temporary or cache files.
+- [ ] Run `powershell -NoProfile -ExecutionPolicy Bypass -File .\\test-with-temp.ps1` from the checked-out repository. This is now the preferred reproducible test command; do not rerun bare `go test ./...` until the disk/temp configuration has been verified.
+- [ ] If the script still reports archive write exhaustion, provide its complete output. Confirm the selected volume is not a quota-limited/network-backed volume and check for concurrent Go builds; do not delete active work directories.
+- [ ] Once compilation succeeds, continue focused Owned Reference regression tests and record actual outcomes. CI remains ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Add repeatable disk-aware Windows test runner | Complete | 100% |
+| Execute test runner and verify redirected workspace | Awaiting user execution output | 10% |
+| Restore Interpreter and Runtime package archive writes | Blocked on host disk availability | 10% |
+| Run full Go test suite | Blocked on successful build | 0% |
+| Resume Owned Reference transaction regression investigation | Blocked on successful build | 20% |
