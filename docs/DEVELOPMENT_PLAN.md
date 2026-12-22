@@ -19135,3 +19135,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] If the default-interface validation test still reports nil on the latest commit, capture the exact `go test` output plus the checked-out commit SHA and the current contents of `internal/typelib/model.go` around `Library.Validate`; the checked-in condition is deterministic for the supplied fixture.
 - [ ] If panic/timeout persists, provide the full, untruncated stack trace and exact commit. Ignore CI results.
 - Progress: production receiver-type fallback and two existing regression tests corrected; TypeLib validation source is consistent with its regression, but user-side checkout and actual execution remain unverified.
+
+## 2026-12-22 — chained Property Get fallback and Windows Event Sink test ABI
+
+- [x] Broaden unqualified Property Get return-type recovery: if receiver-module type resolution fails for any reason, attempt an exact project-declaration class lookup; only accept the fallback when it resolves to a valid declared project type. Qualified references remain on the reference-aware path.
+- [x] Correct Windows native Event Sink tests to match the current pointer-safe SAFEARRAY callback ABI (unsafe.Pointer) and the ByRef lease's nullable pointer representation (nil). Keep regressions in the existing Windows Event Sink test file.
+- [x] Reconcile the repeated CoClass and qualified-default-interface diagnostics: current main has the revised resolver test and library-identity validation; the supplied line 81 / line 1514 messages match an older checkout.
+- [ ] Re-run the focused semantic, TypeLib, Windows amd64 compile/test, and full Go suite on a local checkout. No execution result is available from this GitHub-only workflow; no test pass is claimed. Ignore CI.
+- [ ] Reconcile the reported testHostObject undefined diagnostics against the exact failing checkout. Current main defines the shared fixture in internal/interpreter/class_runtime_test.go without build constraints, so the supplied compile errors do not match the checked-in source.
+- Progress: semantic fallback and Windows test signature mismatches repaired in source; runtime validation remains pending.
