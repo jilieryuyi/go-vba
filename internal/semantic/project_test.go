@@ -5596,11 +5596,11 @@ func TestAnalyzeProjectSemanticsRejectsImplicitDefaultPropertyGetTargets(t *test
 	main := &ast.Module{
 		Name: "Main", Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "customer", Type: &ast.TypeReference{Name: "Customer"}}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "customerValue", Type: &ast.TypeReference{Name: "Customer"}}}},
 			&ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure, Body: []ast.Statement{
 				&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: &ast.CallExpression{
 					NodeBase: ast.NodeBase{Span: testSpan()},
-					Callee: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "customer"},
+					Callee: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "customerValue"},
 					Arguments: []*ast.Argument{{Value: &ast.LiteralExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "1", Span: testSpan()}}}},
 				}},
 			}},
