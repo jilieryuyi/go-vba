@@ -8265,3 +8265,12 @@ Date: 2026-12-11
 - No deterministic deadlock is established by source inspection. Do not alter lock ordering speculatively.
 - Next required evidence: exact failing checkout SHA plus the complete goroutine dump including the blocked test goroutine. Then reproduce the focused test and Runtime package locally; keep any regression in the existing `internal/runtime/automation_owned_reference_test.go`.
 - No Go commands were run and CI was not inspected (ignored by user request). No test pass is claimed.
+
+
+## Continuation — 2026-12-22 StageBatch sibling rollback retry fix
+
+- Code commit: `1ecfad924d675ce95b35c13a46fb51f21dbd6aea` updates `internal/runtime/automation_value.go`.
+- Recursive clone now tracks whether a provider returned an owned partial clone. Failed rollback of already-cloned array siblings is marked defer-first-retry so StageBatch does not invoke Release twice in the same admission pass. Direct provider-returned partial clones retain immediate retry semantics.
+- Focused Go tests have not been run. Verify both nested sibling rollback and direct partial-clone retry before treating the patch as complete.
+- Still unresolved: concurrent peer StageBatch panic case reports two partial Release calls before explicit retry; trace the actual active cleanup pass and queue drain. Commit timeout still needs full goroutine dump (blocked test goroutine included).
+- Keep tests grouped in `internal/runtime/automation_owned_reference_test.go`. No CI inspection; ignore CI per user request.
