@@ -67,3 +67,39 @@
 - No local Go test, build, vet, or gofmt result is claimed because this
   environment cannot obtain a local checkout from github.com.
 - No speculative synchronization change was made.
+
+
+## Follow-up failure report — 2026-12-22
+
+User supplied a new local run summary: 176 failing tests, including:
+
+- `TestAutomationOwnedReferenceFailedStageBatchDoesNotCompleteWhileAnotherBatchIsInFlight`: observed only one partial-clone Release attempt instead of the expected immediate retry.
+- `TestAutomationOwnedReferenceStageBatchCloneFailureUsesUnifiedLIFOCleanup`: observed only `PartialStageCandidate`, missing its retry and the earlier successful candidate cleanup.
+- `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases`: timed out after 10 seconds; the supplied stack is truncated in the middle of the timeout alarm goroutine and does not include the blocked test goroutine's frames.
+
+### Reassessment
+
+- Current remote `main` is `4aacfd30c0f86a78b3ed39f6ffec72f3e18bd90c`; the owned-reference implementation and test blobs are unchanged from the prior review.
+- Current `StageBatch` failure path explicitly enqueues the partial-clone scope and earlier successful owners, then calls `RetryCleanupStatus`. That method uses `cleanupMu.TryLock`; when another cleanup pass owns the mutex it deliberately returns `(false, nil)` without waiting. The new observed single-attempt result is consistent with the drain being skipped because the mutex is busy, but the test's blocked peer is in a Clone callback, not visibly in a cleanup callback. The local checkout SHA and full call/lock trace are needed to distinguish a stale/different checkout from an actual unexpected cleanup owner.
+- The mixed LIFO case should flow through one sequence-sorted queue: the partial clone's reserved batch sequence is later than the earlier successful candidate's sequence. Since the observed result omits both the retry and earlier candidate, instrument/inspect the exact local revision's queue contents and cleanup-lock ownership before changing ordering.
+- The Commit timeout test body is a straight-line Begin → Stage → Commit → Read → Close case using a fixture whose Close callback only increments a counter. The remote source review does not reveal a conclusive lock cycle. The truncated alarm goroutine is not diagnostic.
+
+### Updated plan
+
+| Item | Status | Progress |
+|---|---|---:|
+| Reconcile current remote source with new three-test report | Complete | 100% |
+| Explain StageBatch queue/drain path and isolate the TryLock branch | In progress; needs local checkout SHA and lock trace | 65% |
+| Confirm LIFO sequence values at enqueue and drain on failing checkout | Blocked on exact checkout / focused reproduction | 35% |
+| Diagnose Commit timeout from blocked goroutine frames | Blocked on complete timeout dump | 20% |
+| Apply minimal source fix and extend existing grouped tests | Not started; no speculative change | 0% |
+| Local focused/full test verification | Not run; repository cannot be cloned in this execution environment | 0% |
+
+### Required diagnostic input
+
+To make a safe code change, the next report needs:
+1. `git rev-parse HEAD` from the checkout that produced the 176 failures.
+2. The complete, untruncated `go test` timeout dump from the first `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases` timeout, including every goroutine after the alarm goroutine.
+3. If available, a focused run of the three named tests with `-count=1 -v`; CI remains excluded.
+
+No implementation change is justified until these establish whether the local checkout matches remote `main` and identify the cleanup lock owner / blocked Commit frame.
