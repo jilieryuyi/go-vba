@@ -884,7 +884,7 @@ func TestBuildNativeAutomationVariantArgBufferClearsTransferredSafeArraysInRever
 	pointers := []uintptr{0x771100, 0x772200}
 	createCalls, putCalls := 0, 0
 	safeArrayCreateCall = func(_ uintptr, dimensions uintptr, bounds unsafe.Pointer) (uintptr, error) {
-		if dimensions != 1 || bounds == 0 { t.Errorf("SafeArrayCreate dimensions=%d bounds=%#x", dimensions, bounds) }
+		if dimensions != 1 || bounds == nil { t.Errorf("SafeArrayCreate dimensions=%d bounds=%#x", dimensions, bounds) }
 		if createCalls >= len(pointers) { t.Fatalf("unexpected SafeArrayCreate call %d", createCalls+1) }
 		pointer := pointers[createCalls]
 		createCalls++
@@ -893,7 +893,7 @@ func TestBuildNativeAutomationVariantArgBufferClearsTransferredSafeArraysInRever
 	safeArrayPutElementCall = func(pointer uintptr, indices, value unsafe.Pointer) uintptr {
 		putCalls++
 		if pointer != pointers[0] && pointer != pointers[1] { t.Errorf("SafeArrayPutElement pointer=%#x is unknown", pointer) }
-		if indices == 0 || value == 0 { t.Errorf("SafeArrayPutElement indices=%#x value=%#x", indices, value) }
+		if indices == nil || value == nil { t.Errorf("SafeArrayPutElement indices=%#x value=%#x", indices, value) }
 		return 0
 	}
 	var destroyOrder []uintptr
