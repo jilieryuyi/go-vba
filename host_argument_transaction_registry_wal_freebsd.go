@@ -113,13 +113,20 @@ func cleanupFreeBSDWALSnapshotTempsAtDirectoryWithHooks(directory *os.File, walP
 }
 
 func quarantineAndRemoveFreeBSDWALSnapshotTemp(dirFD int, name, prefix string, expected os.FileInfo, afterQuarantine func(string) error) (bool, error) {
+	return quarantineAndRemoveFreeBSDWALSnapshotTempWithRename(dirFD, name, prefix, expected, afterQuarantine, renameFreeBSDWALLeaseEntryNoReplace)
+}
+
+func quarantineAndRemoveFreeBSDWALSnapshotTempWithRename(dirFD int, name, prefix string, expected os.FileInfo, afterQuarantine func(string) error, renameEntry func(int, string, string) error) (bool, error) {
+	if renameEntry == nil {
+		return false, fmt.Errorf("exclusive FreeBSD WAL snapshot quarantine primitive is unavailable")
+	}
 	for attempt := 0; attempt < 8; attempt++ {
 		token := make([]byte, 16)
 		if _, err := rand.Read(token); err != nil {
 			return false, fmt.Errorf("generate FreeBSD WAL snapshot quarantine name: %w", err)
 		}
 		quarantine := prefix + hex.EncodeToString(token) + ".tmp"
-		if err := renameFreeBSDWALLeaseEntryNoReplace(dirFD, name, quarantine); err != nil {
+		if err := renameEntry(dirFD, name, quarantine); err != nil {
 			if errors.Is(err, syscall.EEXIST) {
 				continue
 			}
@@ -129,7 +136,7 @@ func quarantineAndRemoveFreeBSDWALSnapshotTemp(dirFD int, name, prefix string, e
 			return false, fmt.Errorf("atomically quarantine FreeBSD WAL snapshot temp: %w", err)
 		}
 		restore := func(cause error) (bool, error) {
-			restoreErr := renameFreeBSDWALLeaseEntryNoReplace(dirFD, quarantine, name)
+			restoreErr := renameEntry(dirFD, quarantine, name)
 			if restoreErr != nil {
 				return false, errors.Join(cause, fmt.Errorf("restore quarantined FreeBSD WAL temp without replacement: %w", restoreErr))
 			}
