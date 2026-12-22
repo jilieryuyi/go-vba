@@ -19144,3 +19144,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Re-run the focused semantic, TypeLib, Windows amd64 compile/test, and full Go suite on a local checkout. No execution result is available from this GitHub-only workflow; no test pass is claimed. Ignore CI.
 - [ ] Reconcile the reported testHostObject undefined diagnostics against the exact failing checkout. Current main defines the shared fixture in internal/interpreter/class_runtime_test.go without build constraints, so the supplied compile errors do not match the checked-in source.
 - Progress: semantic fallback and Windows test signature mismatches repaired in source; runtime validation remains pending.
+
+## 2026-12-22 — isolate the remaining chained default-member receiver failure
+
+- [x] Add an explicit intermediate `customer.Child.Leaf` receiver assertion to the existing semantic project test, separating getter-return type resolution from the final default-member invocation classification.
+- [x] Assert the resolved `Leaf` receiver retains this project's class identity and that `Leaf`'s default `Item` member accepts the test argument.
+- [x] Reconfirm current main already contains the revised CoClass resolver test, qualified default-interface identity validation, shared `testHostObject` fixture, and pointer-safe Windows SAFEARRAY callback signatures. The repeated supplied diagnostics still match stale source/line content.
+- [ ] Execute focused semantic/TypeLib tests and Windows amd64 test compilation, then the full suite on a local checkout. GitHub source edits cannot establish runtime test results; do not claim passes. Ignore CI.
+- Progress: added a stage-specific semantic regression assertion; no new production-code change is justified until the latest-checkout failure is localized.
