@@ -149,6 +149,19 @@ func (p *ProjectScopes) ResolveTypeReference(moduleName string, reference *ast.T
 
 	moduleScope, moduleExists := p.ModuleScope(moduleName)
 	if moduleExists {
+		// Class modules are project-level type declarations. Resolve them
+		// before considering same-spelled local values in the current module.
+		if classes := p.Project.LookupLocalAll(name); len(classes) > 0 {
+			var classTypes []*Symbol
+			for _, candidate := range classes {
+				if candidate != nil && candidate.Kind == ClassSymbol {
+					classTypes = append(classTypes, candidate)
+				}
+			}
+			if len(classTypes) > 0 {
+				return resolvedDeclaredType(name, classTypes)
+			}
+		}
 		// VBA value members and type declarations occupy distinct semantic
 		// namespaces. A same-named local variable must not hide a public UDT
 		// declared in a sibling standard module (for example, a class member
