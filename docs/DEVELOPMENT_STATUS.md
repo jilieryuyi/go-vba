@@ -1,3 +1,11 @@
+## 2026-12-22 — AIX/Solaris WAL writer-lease cleanup regressions
+
+- Commit `aa482cf277e6a7d02b60c61cc3a18201641bd53b` adds two tests to the existing Unix fallback WAL test file: unsupported quarantine-hook rejection (including preservation of the original marker) and hard-link alias rejection (including successful cleanup after alias removal).
+- No production behavior changed and no additional test file was created. These tests exercise the AIX/Solaris build-tagged implementation; they are not runtime-validated yet.
+- Development-plan update: `4f91e87daa7ddb5bb8332556fc0a999aab4c887d`.
+- CI acceptance remains blocked by runner allocation (Issue #10). Existing workflows cross-compile AIX/Solaris but do not run them natively; no native test pass is claimed. Inspect the new push run and retain the distinction between queued, cross-compiled, and executed validation.
+- Next: continue ACL inheritance and directory durability analysis, then seek native AIX/Solaris execution. Do not add a quarantine implementation until ACL privacy and atomic no-replace semantics are demonstrated on the target systems.
+
 ## 2026-12-22 — BSD/AIX/Solaris no-replace syscall audit checkpoint
 
 - Reviewed the pinned `golang.org/x/sys v0.28.0` generated wrappers for OpenBSD, NetBSD, DragonFly, AIX, and Solaris. The inspected APIs expose descriptor-relative `Renameat` but no exposed no-replace variant; ordinary rename is not safe for quarantine because it can replace an existing destination.
