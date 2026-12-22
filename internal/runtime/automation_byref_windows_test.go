@@ -231,7 +231,6 @@ func TestNativeAutomationSafeArrayByRefReplacesPointerAndWritesBack(t *testing.T
 	if argument.VARTYPE() != (AutomationVTArray|AutomationVTVariant)|AutomationVTByRef {
 		t.Fatalf("VARTYPE = %#x, want VT_ARRAY|VT_VARIANT|VT_BYREF", argument.VARTYPE())
 	}
-	cellPointer := argument.Pointer()
 	storage := unsafe.Slice((*byte)(argument.storage), 8)
 	oldPointer := uintptr(binary.LittleEndian.Uint64(storage))
 	if oldPointer == 0 { t.Fatal("initial SAFEARRAY pointer is NULL") }
