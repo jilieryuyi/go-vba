@@ -297,3 +297,14 @@ GitHub source inspection only. This session did not execute Go commands. No pass
 - [x] `ResolveStatements` now preserves each statement expression occurrence instead of de-duplicating by AST node identity. This directly addresses the reported 1-versus-7 and 1-versus-3 With receiver counts. Commit: `f48122200c2caf012db1d723e3e7c5d8c1af6e72`.
 - [x] Added module-local post-binding precedence for declaration diagnostics: when SEM013 is emitted for an ambiguous identifier at a span, a secondary SEM026 at that span is discarded. Commits: `f3fae90456299eedf51cb8b3dafbac7ebe041963`, `efdd0ae328f4fa6d8fecb153327c88dde5ec933d`.
 - [ ] Verify the two With regressions and `parameter_default` focused case. No Go tests executed here; no pass claim. Full 150-failure list and panic/timeout stack not supplied. CI ignored.
+
+
+## 2026-12-22 — repeated report compared with current main
+
+The newly repeated output is byte-for-byte the same three failure signatures recorded before commits `f481222`, `f3fae90`, and `efdd0ae`. The current `main` source was re-fetched and confirms:
+
+- `internal/semantic/resolution.go`: `ResolveStatements` has no AST-node de-duplication map or final unique pass; each expression occurrence appends `ResolveExpression` results.
+- `internal/semantic/project_analysis.go`: after `DiagnoseProjectReferenceBindings`, declaration diagnostics are filtered module-locally so SEM026 at a span with SEM013 is removed.
+- Current `main` HEAD remains `816defbad0ba24200c46661c8d34da961cf7d663`.
+
+Therefore this output does not demonstrate execution of the current `main` source; it strongly indicates the test workspace is still on an older checkout (or is testing a different worktree). No additional speculative source edit was made. Required next evidence: `git rev-parse HEAD`, `git status --short`, then the focused three-test command after `git pull origin main`. Full-suite panic/timeout remains untriaged until its stack is provided from the current HEAD. Go tests were not run in this session; CI ignored.
