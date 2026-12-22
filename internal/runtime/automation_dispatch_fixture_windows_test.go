@@ -1160,7 +1160,7 @@ func TestNativeIDispatchInvokeClearsMalformedSafeArrayResultAfterElementDecodeFa
 	oldVariantClearCall := variantClearCall
 	defer func() { variantClearCall = oldVariantClearCall }()
 	clearCalls := 0
-	variantClearCall = func(pointer uintptr) uintptr {
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
 		clearCalls++
 		if clearCalls == 1 {
 			return uintptr(uint32(0x80004005))
@@ -1223,7 +1223,7 @@ func TestNativeIDispatchInvokeScalarBSTRResultVariantClearFailureCanRetry(t *tes
 		t.Fatalf("Invoke result = %q, err=%v", text, err)
 	}
 	calls := 0
-	variantClearCall = func(address uintptr) uintptr {
+	variantClearCall = func(address unsafe.Pointer) uintptr {
 		calls++
 		if calls == 1 { return uintptr(uint32(0x80004005)) }
 		return originalClear(address)
@@ -1252,15 +1252,15 @@ func TestNativeIDispatchInvokeFixtureFailedHRESULTRetriesMixedArgumentCleanup(t 
 	if !state.invoked || state.err != nil { t.Fatalf("fixture state: invoked=%v err=%v", state.invoked, state.err) }
 	originalClear := variantClearCall
 	defer func() { variantClearCall = originalClear }()
-	var cleared []uintptr
-	var failedPointer uintptr
-	variantClearCall = func(pointer uintptr) uintptr {
+	var cleared []unsafe.Pointer
+	var failedPointer unsafe.Pointer
+	variantClearCall = func(pointer unsafe.Pointer) uintptr {
 		cleared = append(cleared, pointer)
 		if len(cleared) == 3 { failedPointer = pointer; return uintptr(uint32(0x80004005)) }
 		return originalClear(pointer)
 	}
 	if err := scope.Close(); err == nil { t.Fatal("first scope Close succeeded despite injected SAFEARRAY argument clear failure") }
-	if failedPointer == 0 { t.Fatal("SAFEARRAY argument slot was not selected for injected failure") }
+	if failedPointer == nil { t.Fatal("SAFEARRAY argument slot was not selected for injected failure") }
 	if err := scope.Close(); err != nil { t.Fatalf("retry scope Close: %v", err) }
 	if len(cleared) != 5 { t.Fatalf("VariantClear calls=%d, want 5 (result, tail, failed array, head, array retry)", len(cleared)) }
 	if cleared[2] != failedPointer || cleared[4] != failedPointer { t.Fatalf("failed slot pointer=%#x retry pointer=%#x; want same address", failedPointer, cleared[4]) }
