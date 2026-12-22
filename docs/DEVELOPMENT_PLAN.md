@@ -650,3 +650,6 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Commit transfer/release timeout | Still needs complete goroutine stack | 20% |
 | Focused regression tests | Existing tests identified; awaiting Windows execution | 0% |
 | Full Go suite | Not run; awaiting focused verification | 0% |
+
+- [x] Expanded `diagnose-owned-reference.ps1` to run both newly failing regression tests as well as the two prior StageBatch tests and the Commit timeout test, serially in the same focused diagnostic invocation.
+- [ ] Execute the updated diagnostic script from a clean checkout at current `origin/main`; its full log is still required to verify the two code fixes and identify the Commit wait site.
