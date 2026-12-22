@@ -499,6 +499,24 @@ func TestLibraryValidateVariableFlagsPreserveUnknownBits(t *testing.T) {
 	}
 }
 
+func TestVariableExposesSemanticVARFLAGSWithoutLosingRaw(t *testing.T) {
+	const rawFlags = VarFlagReadOnly | VarFlagBindable | VarFlagHidden | VarFlagImmediateBind | 0x8000
+	variable := Variable{Name: "Value", Type: "Long", Kind: VariablePerInstance, Flags: rawFlags}
+
+	if !variable.IsReadOnly() || !variable.IsBindable() || !variable.IsHidden() {
+		t.Fatalf("documented VARFLAGS semantics were lost: %#v", variable)
+	}
+	if variable.IsSource() || variable.IsRestricted() || variable.IsDefaultBind() || variable.IsNonBrowsable() {
+		t.Fatalf("unrelated semantic VARFLAGS were inferred: %#v", variable)
+	}
+	if !variable.HasFlag(0x8000) {
+		t.Fatalf("unknown raw VARFLAGS bit was not queryable: %#v", variable)
+	}
+	if variable.Flags != rawFlags {
+		t.Fatalf("raw VARFLAGS changed: got %#x want %#x", variable.Flags, rawFlags)
+	}
+}
+
 func TestLibraryValidateParamFlagsPreserveUnknownBits(t *testing.T) {
 	tests := []struct {
 		name string
