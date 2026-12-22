@@ -1,5 +1,22 @@
 $ErrorActionPreference = 'Stop'
 
+# Resolve and verify the checkout before running diagnostics.
+$repoRoot = (& git rev-parse --show-toplevel 2>$null)
+if ($LASTEXITCODE -ne 0 -or -not $repoRoot) {
+    throw 'Run this script from inside the go-vba Git checkout.'
+}
+Set-Location $repoRoot
+$branch = (& git branch --show-current).Trim()
+if ($LASTEXITCODE -ne 0 -or $branch -ne 'main') {
+    throw "Expected branch 'main', found '$branch'."
+}
+$head = (& git rev-parse HEAD).Trim()
+Write-Host "Repository: $repoRoot"
+Write-Host "Branch: $branch"
+Write-Host "HEAD: $head"
+Write-Host 'Working tree status:'
+git status --short
+
 $minimumFreeBytes = 8GB
 $volume = Get-PSDrive -PSProvider FileSystem |
     Where-Object { $_.Free -ge $minimumFreeBytes } |
