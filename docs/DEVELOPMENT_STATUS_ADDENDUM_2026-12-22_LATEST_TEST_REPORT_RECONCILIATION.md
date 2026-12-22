@@ -253,3 +253,13 @@ GitHub source inspection only. This session did not execute Go commands. No pass
 - [ ] Runtime tests are not run in this session. The GitHub source editing connector does not execute Go tests, and a local checkout is unavailable. The changes require focused and full-suite verification.
 - [ ] Full 154 failure list and panic/timeout stack remain outstanding.
 - Existing test file retained; no new test files. CI ignored.
+
+
+## Follow-up: 153-failure ambiguity, class UDT and qualified-module report
+
+- [x] `ResolveTypeReference` now checks inherited type declarations separately from local value declarations, preserving the UDT type when a class member has the same name. Commit: `7edf08788e476715907b234ac2cd55b44bcc74bb`.
+- [x] Added `DiagnoseEnumValuesWithReferences`; ambiguous imported identifiers no longer generate a secondary SEM029 on top of SEM013. Commits: `cff85049f910008c2bffd4a17947f6362802bf40`, `a88a8fb9b25f5497990651fc035e41864bca09`.
+- [x] Qualified-module receiver shadowing is limited to same-module values; inaccessible or absent qualified module members are left unresolved and do not generate SEM030. Commits: `6fa65ce578918df86bc4a31b9fc0019f55e4bc0c`, `36a30fedca7cc8865fe5653109ae72bb8edde97f`.
+- [ ] Runtime verification is pending. This session has no local repository checkout; GitHub source editing does not execute Go tests.
+- [ ] Full 153 failures and panic/timeout stack remain outstanding.
+- Existing semantic test file retained; no new test files. CI intentionally ignored.
