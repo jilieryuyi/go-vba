@@ -25771,3 +25771,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Added `TestUnixFallbackWALSnapshotTempCleanupRetriesDirectorySync` to the existing grouped fallback WAL test file. It injects a sync failure after orphan removal, checks the error is preserved, then verifies an empty retry calls sync again and succeeds.
 - The regression also verifies the callback receives the pinned directory handle. It skips native AIX, where directory fsync through this read-only handle is explicitly unsupported.
 - No new test file was added. Source, test, and plan updates are committed on `main`; native test execution remains pending CI runner allocation (Issue #10).
+
+
+### 2026-12-22 — WAL public durability capability parity
+
+- Extended `TestUnixFallbackWALDirectorySyncCapability` in the existing grouped fallback WAL test file to open a real WAL and verify the public durability report: append-only journal and file-content sync are enabled, while directory-entry sync exactly matches the platform capability helper.
+- Updated `docs/ADR_HOST_ARGUMENT_TRANSACTION_WAL_WRITER_OWNERSHIP.md` to state the AIX boundary explicitly: file-content sync remains enabled, but directory-entry fsync is not supported by the current read-only directory-handle implementation. Non-Unix fallback targets likewise report no directory-entry sync capability.
+- This prevents callers from interpreting successful file sync or a nil best-effort directory-sync return as a power-loss durability guarantee. No new test file was added.
+- Source/test and documentation commits are on `main`; native execution remains pending actual runner allocation.
