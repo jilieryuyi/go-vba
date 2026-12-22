@@ -44,7 +44,7 @@ func TestLoadNativeAutomationTypeLibraryReleasesUnexpectedFailureOutput(t *testi
 		nativeCOMReleaseCall = originalRelease
 	}()
 
-	pointer, keepAlive := newFakeNativeAutomationReferencePointer()
+	pointer, keepAlive := newFakeNativeAutomationReferencePointerForTypeLibTest()
 	defer keepAlive()
 	const failureHRESULT = uintptr(0x80004005)
 	var releases int
@@ -73,7 +73,7 @@ func TestLoadNativeAutomationTypeLibraryTransfersSuccessfulReference(t *testing.
 		nativeCOMReleaseCall = originalRelease
 	}()
 
-	pointer, keepAlive := newFakeNativeAutomationReferencePointer()
+	pointer, keepAlive := newFakeNativeAutomationReferencePointerForTypeLibTest()
 	defer keepAlive()
 	var releases int
 	nativeLoadRegTypeLibCall = func(guid, major, minor, lcid, output uintptr) (uintptr, uintptr, error) {
@@ -99,7 +99,7 @@ func TestNativeAutomationTypeInfoCloseRetainsPointerAfterReleasePanic(t *testing
 	originalRelease := nativeCOMReleaseCall
 	defer func() { nativeCOMReleaseCall = originalRelease }()
 
-	pointer, keepAlive := newFakeNativeAutomationReferencePointer()
+	pointer, keepAlive := newFakeNativeAutomationReferencePointerForTypeLibTest()
 	defer keepAlive()
 	info := &NativeAutomationTypeInfo{pointer: pointer}
 	panicCause := errors.New("injected ITypeInfo Release panic")
@@ -146,7 +146,7 @@ func TestNativeAutomationTypeLibraryCloseRetainsPointerAfterReleasePanic(t *test
 	originalRelease := nativeCOMReleaseCall
 	defer func() { nativeCOMReleaseCall = originalRelease }()
 
-	pointer, keepAlive := newFakeNativeAutomationReferencePointer()
+	pointer, keepAlive := newFakeNativeAutomationReferencePointerForTypeLibTest()
 	defer keepAlive()
 	library := &NativeAutomationTypeLibrary{pointer: pointer}
 	panicCause := errors.New("injected ITypeLib Release panic")
@@ -1766,7 +1766,7 @@ func TestNativeAutomationReleaseCOMPointerRetainsFailedReleaseForRetry(t *testin
 	originalRelease := nativeCOMReleaseCall
 	defer func() { nativeCOMReleaseCall = originalRelease }()
 
-	pointer, keepAlive := newFakeNativeAutomationReferencePointer()
+	pointer, keepAlive := newFakeNativeAutomationReferencePointerForTypeLibTest()
 	defer keepAlive()
 	var attempts int
 	panicCause := errors.New("injected unexpected COM pointer Release panic")
@@ -1823,7 +1823,7 @@ func TestNativeAutomationDescriptorRetryRetainsITypeInfoAfterWrapperClose(t *tes
 		nativeCOMReleaseCall = originalRelease
 	}()
 
-	infoPointer, keepAlive := newFakeNativeAutomationReferencePointer()
+	infoPointer, keepAlive := newFakeNativeAutomationReferencePointerForTypeLibTest()
 	defer keepAlive()
 	const descriptorPointer = uintptr(0x34560)
 	const releaseFunction = uintptr(0x789A0)
@@ -1876,7 +1876,7 @@ func TestNativeAutomationDescriptorRetryDoesNotReleaseDescriptorTwice(t *testing
 		nativeCOMReleaseCall = originalRelease
 	}()
 
-	infoPointer, keepAlive := newFakeNativeAutomationReferencePointer()
+	infoPointer, keepAlive := newFakeNativeAutomationReferencePointerForTypeLibTest()
 	defer keepAlive()
 	const descriptorPointer = uintptr(0x45670)
 	const releaseFunction = uintptr(0x89AB0)
@@ -1924,7 +1924,7 @@ func TestNativeAutomationReleaseTypeInfoDescriptorRetainsFailedCleanupForRetry(t
 		nativeCOMReleaseCall = originalCOMRelease
 	}()
 
-	infoPointer, keepAlive := newFakeNativeAutomationReferencePointer()
+	infoPointer, keepAlive := newFakeNativeAutomationReferencePointerForTypeLibTest()
 	defer keepAlive()
 	const descriptorPointer = uintptr(0x12340)
 	const releaseFunction = uintptr(0x56780)
@@ -1979,7 +1979,7 @@ func TestNativeAutomationReleaseTypeLibraryAttrRetainsFailedCleanupForRetry(t *t
 		nativeCOMReleaseCall = originalCOMRelease
 	}()
 
-	libraryPointer, keepAlive := newFakeNativeAutomationReferencePointer()
+	libraryPointer, keepAlive := newFakeNativeAutomationReferencePointerForTypeLibTest()
 	defer keepAlive()
 	const descriptorPointer = uintptr(0x23450)
 	const releaseFunction = uintptr(0x67890)
@@ -2040,7 +2040,7 @@ func TestNativeAutomationTypeLibraryAttrRetryRetainsOwnerAfterWrapperClose(t *te
 		nativeCOMReleaseCall = originalRelease
 	}()
 
-	libraryPointer, keepAlive := newFakeNativeAutomationReferencePointer()
+	libraryPointer, keepAlive := newFakeNativeAutomationReferencePointerForTypeLibTest()
 	defer keepAlive()
 	const descriptorPointer = uintptr(0x56780)
 	const releaseFunction = uintptr(0x9ABCD)
@@ -2092,7 +2092,7 @@ func TestNativeAutomationTypeLibraryAttrRetryDoesNotReleaseAttrTwice(t *testing.
 		nativeCOMReleaseCall = originalRelease
 	}()
 
-	libraryPointer, keepAlive := newFakeNativeAutomationReferencePointer()
+	libraryPointer, keepAlive := newFakeNativeAutomationReferencePointerForTypeLibTest()
 	defer keepAlive()
 	const descriptorPointer = uintptr(0x67890)
 	const releaseFunction = uintptr(0xABCDE)
@@ -2229,7 +2229,7 @@ func TestNativeAutomationReleaseBSTRsRetriesEveryFailedOutputIndependently(t *te
 }
 
 
-func newFakeNativeAutomationReferencePointer() (uintptr, func()) {
+func newFakeNativeAutomationReferencePointerForTypeLibTest() (uintptr, func()) {
 	vtable := []uintptr{0, 1, 1, 1}
 	object := []uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
 	pointer := uintptr(unsafe.Pointer(&object[0]))
