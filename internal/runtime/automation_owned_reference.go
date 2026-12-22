@@ -994,10 +994,10 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 	}
 
 	tx.mu.Lock()
-	if tx.closed {
-		tx.mu.Unlock()
-		return fmt.Errorf("owned Automation transaction is closed")
-	}
+	// Match Stage's terminal behavior: a non-empty batch still clones the
+	// caller's supplied values after Commit/Rollback, then rejects and releases
+	// every late candidate. This keeps ownership transfer explicit instead of
+	// silently abandoning references supplied after the terminal transition.
 	tx.activeOperations++
 	tx.activeStages++
 	tx.activeStageBatches++
@@ -1076,9 +1076,11 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 	tx.mu.Lock()
 	if tx.closed {
 		owners := ownedValueMapValues(cells, next)
-		tx.reserveCleanupOrderLocked(owners)
 		tx.mu.Unlock()
-		cleanupErr := tx.closeOwners(owners)
+		var cleanupErr error
+		for _, owner := range owners {
+			cleanupErr = errors.Join(cleanupErr, tx.closeRejectedStage(owner, nil))
+		}
 		return errors.Join(fmt.Errorf("owned Automation transaction is closed"), cleanupErr)
 	}
 	for _, cell := range cells {
