@@ -78,3 +78,11 @@
 - Before rerunning, choose a drive with adequate free space, create dedicated temp/cache directories there, and set process-level TEMP, TMP, GOTMPDIR, and GOCACHE in the same PowerShell window that runs Go. Verify their effective values and drive free space immediately before running.
 - Stop Go processes before cleaning stale C:\cygwin64\tmp\go-build* directories; never remove active work directories. Retry serially with go test -p 1 ./... -count=1 -v -timeout 10s after verifying paths.
 - Once compilation works, resume focused Owned Reference tests and capture full goroutine output for any remaining Commit timeout. CI ignored; no test pass is claimed.
+## Continuation — 2026-12-22 repeated `$WORK` archive writes fail
+
+- Latest user report: package archive writes fail for internal/semantic, internal/interpreter, and internal/runtime with `There is not enough space on the disk`.
+- This remains a Go build workspace/storage failure, not a source compile diagnostic or test assertion. The report does not show the expanded `$WORK` path, so the active temp destination and whether relocation took effect remain unverified.
+- Updated docs/DEVELOPMENT_PLAN.md with the repeated failure, diagnostic requirements, and progress (commit 9f0c1e130b0570749976a00fa1ca29b02593d7f2).
+- Ask for the following output from the same PowerShell process immediately before running Go: `$env:TEMP`, `$env:TMP`, `$env:GOTMPDIR`, `go env GOCACHE GOTMPDIR`, and `Get-PSDrive -PSProvider FileSystem` with free space. Ensure all four Go temp/cache settings resolve to a sufficiently roomy volume.
+- `go test -p 1 ./... -count=1 -v -timeout 10s` may reduce peak temporary storage, but must only be retried after confirming destination capacity. Stop Go processes before cleaning stale build directories; never remove active `$WORK`.
+- After the environment can build, resume the Automation Owned Reference focused tests. Keep tests grouped in existing module test files; CI ignored. No tests passed or production code changed in this turn.
