@@ -188,23 +188,41 @@ func canSharePropertyName(existing []*Symbol, candidate *Symbol) bool {
 		return false
 	}
 	candidateProcedure, candidateIsProcedure := candidate.Node.(*ast.ProcedureDeclaration)
-	if candidate.Kind != ProcedureSymbol || !candidateIsProcedure ||
-		candidateProcedure == nil || !isPropertyAccessor(candidateProcedure.Kind) {
+	candidateProperty := candidate.Kind == ProcedureSymbol &&
+		candidateIsProcedure && candidateProcedure != nil &&
+		isPropertyAccessor(candidateProcedure.Kind)
+	candidateVariable := candidate.Kind == VariableSymbol
+	if !candidateProperty && !candidateVariable {
 		return false
 	}
+
+	variableCount := 0
 	propertyKinds := make(map[ast.ProcedureKind]bool)
 	for _, symbol := range existing {
-		if symbol == nil || symbol.Kind != ProcedureSymbol {
+		if symbol == nil {
 			return false
 		}
+		if symbol.Kind == VariableSymbol {
+			variableCount++
+			if variableCount > 1 {
+				return false
+			}
+			continue
+		}
 		procedure, ok := symbol.Node.(*ast.ProcedureDeclaration)
-		if !ok || procedure == nil || !isPropertyAccessor(procedure.Kind) ||
-			propertyKinds[procedure.Kind] {
+		if symbol.Kind != ProcedureSymbol || !ok || procedure == nil ||
+			!isPropertyAccessor(procedure.Kind) || propertyKinds[procedure.Kind] {
 			return false
 		}
 		propertyKinds[procedure.Kind] = true
 	}
-	return !propertyKinds[candidateProcedure.Kind]
+	if candidateVariable {
+		return variableCount == 0 && len(propertyKinds) > 0
+	}
+	if propertyKinds[candidateProcedure.Kind] {
+		return false
+	}
+	return true
 }
 
 func isPropertyAccessor(kind ast.ProcedureKind) bool {
