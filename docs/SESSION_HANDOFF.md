@@ -26,3 +26,11 @@
 - Commit: 48ff6a392eca41dd27f9632211323828ab30d62b.
 - Still open: StageBatch nested Clone exact-once assertion and Commit timeout. Need actual local checkout SHA/status and complete GOTRACEBACK=all output for Commit. Do not infer a fix for either from the ordering change.
 - Tests not run here; CI ignored. Keep tests in existing automation_owned_reference_test.go.
+
+
+## Continuation — 80-failure report
+
+- Latest user report: 80 failures; recurring first three are reentrant cleanup order `[B A N]`, nested clone rollback exact-once, and Commit timeout. Additional independent Windows linker error reports insufficient disk space while writing `interpreter.test.exe`.
+- Verified remote main HEAD: `5a1f5f21223a2a03b9ca91a8df1ecd6e0ae7d9eb`; it includes source commit `48ff6a392eca41dd27f9632211323828ab30d62b` that drains immediate reentrant rejected-Stage cleanup after each detached callback. Repeated old ordering output likely comes from a checkout that has not incorporated this commit; verify actual local SHA before another patch.
+- Nested Clone source path rolls back acquired siblings and retains failed cleanup; exact test assertion remains unverified locally. Commit timeout still needs complete `GOTRACEBACK=all` output; do not treat disk-full linker error as its cause.
+- Next evidence: `git rev-parse HEAD`, `git status --short`, `Get-PSDrive C`, `go env GOCACHE GOTMPDIR`, plus complete Commit timeout goroutine dump. Tests not run here; CI ignored.
