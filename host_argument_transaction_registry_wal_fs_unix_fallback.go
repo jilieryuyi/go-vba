@@ -129,8 +129,8 @@ func cleanupStaleWALSnapshotTempsAtDirectoryWithEnumerationHook(directory *os.Fi
 	if (mutated || cleanupErr == nil) && runtime.GOOS != "aix" {
 		// AIX fsync requires a descriptor opened for writing and is documented
 		// for regular files; this pinned directory descriptor is read-only.
-		// fsync_range does not require write access, but is likewise not a
-		// documented directory-metadata synchronization primitive. Do not turn
+		// fsync_range does not require write access, but AIX documents EINVAL
+		// when the target is not a regular file. Do not turn
 		// every successful AIX cleanup into EBADF/EINVAL; directory-entry
 		// crash durability remains a documented AIX limitation.
 		if err := directory.Sync(); err != nil {
