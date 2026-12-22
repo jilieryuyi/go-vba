@@ -1,3 +1,11 @@
+## 2026-12-22 — BSD/AIX/Solaris no-replace syscall audit checkpoint
+
+- Reviewed the pinned `golang.org/x/sys v0.28.0` generated wrappers for OpenBSD, NetBSD, DragonFly, AIX, and Solaris. The inspected APIs expose descriptor-relative `Renameat` but no exposed no-replace variant; ordinary rename is not safe for quarantine because it can replace an existing destination.
+- No speculative syscall or unsafe fallback was introduced. These targets retain the documented conservative cleanup path and its residual pathname race until a native no-replace primitive and ABI can be verified.
+- Development-plan update: `5cf83f64427bffe4bf0f32b6b401dabac54983ba`.
+- CI: push run #28786 (ID `50937506120`) for the preceding status checkpoint was queued with no runner execution at inspection time. Issue #10 remains open. No test/race/vet/native-platform pass is claimed.
+- Next: continue Solaris/AIX marker durability and platform-native rename/ACL research; keep implementation and tests grouped in the existing WAL platform files and repair any concrete runner failures when logs become available.
+
 ## 2026-12-22 — FreeBSD WAL quarantine collision exhaustion checkpoint
 
 - Recorded the existing FreeBSD regression `TestFreeBSDWALSnapshotTempCleanupFailsClosedAfterQuarantineNameCollisions`: eight injected `EEXIST` outcomes exhaust the bounded quarantine-name retry loop, while the original temp inode and payload remain intact.
