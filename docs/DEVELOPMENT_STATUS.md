@@ -26251,3 +26251,24 @@ No source or test file changed in this follow-up. Local Go tests remain unavaila
 | Preserve StageBatch unified LIFO cleanup for ordinary partial-clone failures | Implemented; regression verification pending | 85% |
 | Diagnose Commit timeout | Blocked on complete test-goroutine stack | 20% |
 | Local focused and package-level Go tests | Not run in this environment | 0% |
+
+
+
+
+## 2026-12-22 — Re-audit owned-reference Commit timeout on current main
+
+- [x] Confirm current remote branch is `main`; inspected HEAD `7cac37adc8e1750307ce2107df01b867e0e76fd8` and the latest owned-reference source/test files.
+- [x] Re-read `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases`: it is a synchronous Begin(alias cell) → Stage → Commit → Read → Close path, with no deliberately blocking callback in the test body.
+- [x] Trace Commit lock/callback boundaries: Commit acquires `tx.mu`, then the global commit mutex, then identity-ordered cell mutexes; it releases all cell/global locks before detaching transaction-private owners and before `closeOwners` invokes Release callbacks. `RetryCleanupStatus` uses `cleanupMu.TryLock`, so reentrant cleanup does not wait on the active callback.
+- [ ] Do not change lock order based on the current evidence: the observed timeout is still not localized. Obtain the complete goroutine dump including the blocked test goroutine and any goroutines holding/waiting for `tx.mu`, `automationOwnedReferenceCommitMu`, cell mutexes, and `cleanupMu`.
+- [ ] Reproduce the Commit regression alone, then the complete Runtime package, on a local checkout whose `git rev-parse HEAD` equals the failing SHA; compare that SHA with current `main` before attributing the report to current source.
+- [ ] Once the blocking frame is known, fix the concrete wait/lifecycle defect and add the regression in the existing `internal/runtime/automation_owned_reference_test.go` (no new test file).
+- Validation boundary: GitHub source inspection only. This session did not run Go commands or inspect CI. No test pass is claimed; CI results are intentionally ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reconfirm current main and test body | Complete | 100% |
+| Trace Commit lock and external callback boundary | Complete; no proven deadlock | 100% |
+| Capture failing checkout SHA and full blocked-goroutine stack | Blocked on local reproduction/report | 20% |
+| Focused Runtime regression execution | Not run | 0% |
+| Root-cause fix and grouped regression | Not started; evidence required | 0% |
