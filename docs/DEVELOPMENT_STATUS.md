@@ -57,3 +57,10 @@
 - Latest run fails linking the root `go-vba.test.exe` and `internal/semantic.test.exe`; Runtime compilation also fails writing `_pkg_.a`. Explicit Windows disk-full errors remain the common cause.
 - No source regression can be inferred. The resolved `$WORK` path and actual volume capacity are absent, and earlier requested environment diagnostics have not been supplied. Need actual `TMP`, `TEMP`, `GOTMPDIR`, `go env GOCACHE`, and all filesystem drive free-space values from the same PowerShell session.
 - After selecting a volume with sufficient free space, point TMP/TEMP/GOTMPDIR and GOCACHE to it, stop Go processes before cache/temp cleanup, then retry. CI ignored.
+
+
+## 2026-12-22 — Runtime compile output still disk-full
+
+- Latest run again cannot write `internal/runtime` package archive to `$WORK\\b138\\_pkg_.a`; Windows reports insufficient disk space.
+- No source regression is established. Actual temp directory resolution and volume free space are still unknown because the requested PowerShell diagnostics have not been provided. Need same-session TMP/TEMP/GOTMPDIR, Go GOCACHE/GOTMPDIR, and all filesystem drive free-space values.
+- Keep source work blocked on this environment prerequisite; after correcting the active workspace/cache volume, rerun focused Runtime tests and full suite. CI ignored.
