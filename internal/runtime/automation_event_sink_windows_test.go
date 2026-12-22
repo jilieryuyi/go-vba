@@ -2904,7 +2904,7 @@ func TestNativeAutomationEventByRefCleanupQueueDeduplicatesWhileRetryIsInFlight(
 	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 0 {
 		t.Fatalf("successful retry left stale queued cleanup: %d", got)
 	}
-	if reference.active || reference.pointer != 0 {
+	if reference.active || reference.pointer != nil {
 		t.Fatal("reference remained active after successful retry")
 	}
 }
