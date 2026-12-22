@@ -53,3 +53,10 @@ GitHub source inspection only. This session did not execute Go commands. No pass
 - No Go tests were executed in this session; no pass is claimed. CI was not inspected.
 
 - Follow-up commit `2ca18a009b513a0dd4207db5061fe00fe6364520` completed the callback audit across the entire Windows-only SAFEARRAY bounds test file, including all named output-buffer callbacks.
+
+## Follow-up: repeated report checked against latest main
+
+- The latest report repeats three Parser failures, the Semantic Implements helper argument error, the older SAFEARRAY callback signatures, and Interpreter helper/import/API errors.
+- Current main source checks show the Parser guards are present; Semantic passes a resolved `*project.Module`; all SAFEARRAY output callbacks use `unsafe.Pointer`; and Interpreter's `releaseRetryRecoveryReference` helper exists in the shared `class_byref_test.go`. The two helper identifiers quoted in the report are not used by current main.
+- The report therefore appears to come from a stale or different checkout. Please run the command at the exact current main HEAD before further source edits; otherwise patches would duplicate already-committed fixes.
+- The panic/timeout stack is truncated, so its cause cannot be diagnosed from the excerpt. No Go tests were run in this session; CI was not inspected.
