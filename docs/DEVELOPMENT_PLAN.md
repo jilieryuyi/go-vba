@@ -1,4 +1,13 @@
 
+## 2026-12-22 — Repeated imported UDT / qualified-module Get-target failures
+
+- [x] Harden imported UDT field type resolution: when the canonical owner project's scope cannot resolve an unqualified field type, consult that project's own `ResolveUnqualifiedType` reference graph before treating the Get target as unknown. This covers UDTs whose fields refer to types exported by the UDT owner's dependencies. Commit: `92a7d8e7de36ab561fe326facfbbdea485cc15b7`.
+- [x] Harden qualified standard-module member lookup: validate the receiver against the owning project's `ModuleSymbol` and then resolve the member from the module's local declaration scope, rather than relying on the child scope's `Kind` as the sole module discriminator. Class modules remain excluded. Commit: `fe3ed8a972c4f56e37300f4b5a77bcf0c27d23da`.
+- [ ] Re-run the three reported focused tests against this exact main HEAD; runtime execution is unavailable in this GitHub editing session, so the source-level changes are not yet verified.
+- [ ] Obtain the full 157-failure report and panic/timeout stack if failures persist. The supplied excerpt still omits the other 154 test names and stack details.
+- Keep all semantic regressions in `internal/semantic/project_test.go`; do not add more test files. CI remains intentionally ignored.
+
+
 ## 2026-12-22 — Imported UDT Get-target owner-context correction
 
 - [x] Reuse the canonical `ProjectExportView.scopes` and its graph-cached nested resolver when resolving fields of imported UDTs. Rebuilding `ProjectScopes` inside Get-target analysis discarded the reference-import layers attached during semantic analysis; nested UDT field lookup could consequently lose imported type bindings. Apply the same owner-context selection during recursive SEM031 traversal.
