@@ -67,3 +67,11 @@ GitHub source inspection only. This session did not execute Go commands. No pass
 - [x] Removed two obsolete `.(*memoryVBAStream)` assertions because `memoryFileSystem.files` is already typed as `map[string]*memoryVBAStream`.
 - [ ] Full Go test/build execution remains pending; no claim of passing tests.
 - CI remains intentionally ignored.
+
+## 2026-12-22 — Follow-up test helper correction
+
+- [x] Added `executeFileSourceResult` alongside the existing fatal-on-error helper for the single source-level Get test that must assert `io.ErrUnexpectedEOF`.
+- [x] Corrected the two call sites that incorrectly treated the void `executeFileSource` helper as returning an error.
+- [x] Rechecked current main: obsolete `IsFileNumberOpen` calls and `*memoryVBAStream` type assertions are absent.
+- [ ] Parser regressions and panic/timeout still require a fresh run at the exact latest main revision. Source guards exist, but this environment cannot execute Go tests.
+- CI remains ignored.
