@@ -9,6 +9,70 @@ import (
 	"testing"
 )
 
+var errForEachByRefWriteback = errors.New("simulated For Each ByRef writeback failure")
+
+type testForEachEnumerator struct {
+	values     []runtime.Variant
+	index      int
+	nextCalls  int
+	closeCalls int
+}
+
+func (enumerator *testForEachEnumerator) Next() (runtime.Variant, bool, error) {
+	enumerator.nextCalls++
+	if enumerator.index >= len(enumerator.values) {
+		return runtime.Empty(), false, nil
+	}
+	value := enumerator.values[enumerator.index]
+	enumerator.index++
+	return value, true, nil
+}
+
+func (enumerator *testForEachEnumerator) Close() error {
+	enumerator.closeCalls++
+	return nil
+}
+
+type testForEachCollection struct {
+	values        []runtime.Variant
+	calls         int
+	providerCalls int
+	enumerator    *testForEachEnumerator
+}
+
+func (collection *testForEachCollection) VBAForEach() (runtime.Enumerator, error) {
+	collection.calls++
+	collection.providerCalls++
+	collection.enumerator = &testForEachEnumerator{values: collection.values}
+	return collection.enumerator, nil
+}
+
+type exitForTrackingCollection struct {
+	values        []runtime.Variant
+	providerCalls int
+	enumerator    *testForEachEnumerator
+}
+
+func (collection *exitForTrackingCollection) VBAForEach() (runtime.Enumerator, error) {
+	collection.providerCalls++
+	collection.enumerator = &testForEachEnumerator{values: collection.values}
+	return collection.enumerator, nil
+}
+
+type closeTrackingForEachCollection struct {
+	values     []runtime.Variant
+	calls      int
+	enumerator *testForEachEnumerator
+	enumerators []*testForEachEnumerator
+}
+
+func (collection *closeTrackingForEachCollection) VBAForEach() (runtime.Enumerator, error) {
+	collection.calls++
+	collection.enumerator = &testForEachEnumerator{values: collection.values}
+	collection.enumerators = append(collection.enumerators, collection.enumerator)
+	return collection.enumerator, nil
+}
+
 // Source: gosub_continuation_scope_test.go
 // A suspended GoSub return stack belongs only to the continuation execution
 // that receives it explicitly. An unrelated nested Execute must not inherit it.
