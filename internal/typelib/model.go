@@ -516,9 +516,6 @@ func (l *Library) Validate() error {
 		seenMembers := make(map[string]struct{}, len(typ.Members))
 		defaultMemberName := ""
 		for _, member := range typ.Members {
-			if unknown := member.FunctionFlags &^ FuncFlagKnownMask; unknown != 0 {
-				return fmt.Errorf("type %q member %q has unsupported FUNCFLAGS bits 0x%x", name, member.Name, unknown)
-			}
 			retvalCount := 0
 			for _, parameter := range member.Parameters {
 				if !parameter.IsRetval { continue }
@@ -595,9 +592,6 @@ func (l *Library) Validate() error {
 				}
 				if parameter.HasParamFlags {
 					flags := parameter.ParamFlags
-					if unknown := flags &^ ParamFlagKnownMask; unknown != 0 {
-						return fmt.Errorf("member %q.%q parameter %q has unsupported PARAMFLAGS bits 0x%x", name, memberName, parameter.Name, unknown)
-					}
 					directionFlags := flags & (ParamFlagIn | ParamFlagOut)
 					if directionFlags != 0 {
 						expected := DirectionIn
@@ -1126,9 +1120,6 @@ func validateVariables(owner string, variables []Variable, references map[string
 		}
 		if variable.Kind == VariableConstant && !variable.HasValue {
 			return fmt.Errorf("%s constant variable %q has no value", owner, name)
-		}
-		if unknown := variable.Flags &^ VarFlagKnownMask; unknown != 0 {
-			return fmt.Errorf("%s variable %q has unsupported VARFLAGS bits 0x%x", owner, name, unknown)
 		}
 		key := strings.ToLower(name)
 		if _, exists := seen[key]; exists {
