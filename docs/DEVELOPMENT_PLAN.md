@@ -20070,3 +20070,22 @@ No source or test file changed in this follow-up. Local Go tests remain unavaila
 | Nested sibling rollback retry boundary | Implemented; focused verification pending | 90% |
 | Commit transfer/release timeout | Awaiting complete blocked-goroutine stack | 20% |
 | Focused and full Runtime test verification | Not run | 0% |
+
+
+## 2026-12-22 — Reconcile latest Automation Owned Reference failure excerpt
+
+- [x] Rechecked the current consolidated Runtime tests for `TestAutomationOwnedReferenceConcurrentRetryCleanupProcessesReentrantPendingWithoutLoss`: the cell explicitly declares its VT_I4 ByRef contract before the reentrant VT_UNKNOWN rejection; assertions cover non-blocking concurrent retry, pending-owner preservation, acquisition order, and the final retry.
+- [x] Rechecked `TestAutomationOwnedReferenceStageBatchRetainsNestedCloneRollbackCleanup` and the peer-batch cleanup-panic regression in the existing `internal/runtime/automation_owned_reference_test.go`. The current StageBatch path reads `deferFirstRetry` after enqueue normalization under `tx.mu`; no duplicate test file is needed.
+- [x] Rechecked `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases` and its sequential Begin/Stage/Commit/Read/Close path. Commit releases transaction/global/cell locks before invoking cleanup callbacks. Source inspection alone does not establish a lock-order defect.
+- [ ] Reproduce the reported failures against the exact checkout SHA and clean/dirty state; obtain the complete, untruncated `GOTRACEBACK=all` stack for the Commit timeout before changing lock ordering.
+- [ ] Run the focused owned-reference regressions, Runtime package, and full `go test ./... -count=1 -v -timeout 10s` on that exact checkout. This GitHub editing session has no local Go execution result; no pass is claimed.
+- Current remote HEAD: `9b1677eeab32682d0f72736ef5f6ba0f3e7dae67`; StageBatch source correction: `73fd1daf8b694ae7075c1ccc3679f4e9d0ce4fd4`.
+- CI is ignored and is not used as a validation gate.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reconcile the three visible Runtime regression paths with current main | Source review complete; exact-checkout reproduction pending | 100% |
+| StageBatch post-enqueue panic deferral | Implemented; focused execution pending | 98% |
+| Concurrent reentrant cleanup retention/order | Existing implementation and grouped regression present; execution pending | 95% |
+| Commit transfer/release timeout | Blocked on complete test-goroutine stack | 20% |
+| Focused and full Runtime test execution | Not run in this environment | 0% |
