@@ -1407,6 +1407,7 @@ func (tx *AutomationOwnedReferenceTransaction) LifecycleStatus() (state Automati
 	}
 	cleanupComplete = state != AutomationOwnedReferenceTransactionActive &&
 		tx.activeOperations == 0 &&
+		!tx.reentrantCleanupPending &&
 		len(tx.pending) == 0 && len(tx.pendingCloneCleanup) == 0 && len(tx.pendingImmediate) == 0
 	tx.mu.Unlock()
 	return state, cleanupComplete
