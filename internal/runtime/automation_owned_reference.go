@@ -1386,10 +1386,25 @@ func (tx *AutomationOwnedReferenceTransaction) closeOwners(owners []*AutomationO
 	// owners remain queued alongside the earlier obligation.
 	tx.mu.Lock()
 	hadPendingCleanup := len(tx.pending) != 0 || len(tx.pendingImmediate) != 0 || len(tx.pendingCloneCleanup) != 0
+	// A previously rejected owner remains an explicit-retry obligation; a
+	// terminal Rollback must not retry it merely because it is already queued.
+	// Partial-clone scopes have a separate first-retry policy, however. Once a
+	// peer cleanup pass has quiesced, eligible clone rollback work must be
+	// retried by this terminal drain (including a cleanup panic retained while
+	// another StageBatch was in flight).
+	pendingOwners := len(tx.pending) != 0
+	eligibleCloneCleanup := false
+	for _, cloneErr := range tx.pendingCloneCleanup {
+		if cloneErr == nil { continue }
+		if cloneErr.cleanupPanicked() || !cloneErr.deferFirstRetry {
+			eligibleCloneCleanup = true
+			break
+		}
+	}
 	tx.reserveCleanupOrderLocked(owners)
 	tx.mergePendingLocked(owners)
 	tx.mu.Unlock()
-	if hadPendingCleanup {
+	if hadPendingCleanup && (pendingOwners || !eligibleCloneCleanup) {
 		return nil
 	}
 	_, err := tx.retryCleanupStatus(false)
