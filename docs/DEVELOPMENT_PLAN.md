@@ -19474,3 +19474,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Kept integer-encoded pointer checks (`uintptr` / `uint64`) compared against zero; they are integer values, not Go pointers.
 - [ ] Reference-qualified Get-target SEM030 cases remain unverified against latest HEAD; current resolver path returns unknown for inaccessible/missing alias members. Reported UDT layout errors also do not match latest source, which already contains the int32 conversions and MinInt32 bit-pattern fixes.
 - No Go tests or Windows cross-compiles executed. CI ignored; no pass claimed. Full panic/timeout stack still required.
+
+
+## 2026-12-22 — Follow-up: nested and qualified Get-target resolution
+
+- [x] Qualified standard-module Get targets no longer treat a visible non-value module/type/procedure symbol as a value shadow. Only variable, parameter, or constant declarations shadow the `Module.Member` form. Commit: `f01b379cef18a50b1841ac0f4bb97265dcccf1f8`.
+- [x] Recursive forbidden-type checks now carry the selected UDT's owning `fieldScopes` and `fieldReferences` into nested field traversal, preserving imported-project context. Commit: `d39c8c1b28b454baab5c92824be59dbd8d043086`.
+- [x] Corrected two With-relative UDT-array test fixtures to use complete, valid upper bounds rather than incomplete array dimensions (which generated unrelated SEM018 diagnostics). Commit: `085ef539527b6fa1cb42398ae0e01d24c180c837`.
+- [ ] Verify the focused semantic tests and full suite on this exact HEAD. No Go tests/cross-compiles executed in this pass; CI ignored. The supplied Windows pointer and UDT layout compile errors are already corrected in current source and do not match the current checkout.
+- [ ] Obtain the full panic/timeout stack; the current report is truncated.
