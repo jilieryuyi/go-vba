@@ -438,6 +438,49 @@ func TestFreeBSDWALSnapshotTempCleanupRefusesUnsupportedFilesystem(t *testing.T)
 }
 
 
+func TestFreeBSDWALSnapshotTempCleanupFailsClosedAfterQuarantineNameCollisions(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Chmod(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "registry.wal.snapshot-collision.tmp")
+	const payload = "original WAL snapshot temp"
+	if err := os.WriteFile(path, []byte(payload), 0600); err != nil {
+		t.Fatal(err)
+	}
+	expected, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	directory, err := os.Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+
+	renameCalls := 0
+	_, err = quarantineAndRemoveFreeBSDWALSnapshotTempWithRename(
+		int(directory.Fd()), filepath.Base(path), "registry.wal.snapshot-", expected, nil,
+		func(int, string, string) error {
+			renameCalls++
+			return syscall.EEXIST
+		},
+	)
+	if err == nil {
+		t.Fatal("cleanup unexpectedly succeeded after every quarantine name collided")
+	}
+	if renameCalls != 8 {
+		t.Fatalf("quarantine rename attempts = %d, want 8", renameCalls)
+	}
+	current, statErr := os.Lstat(path)
+	if statErr != nil || !os.SameFile(expected, current) {
+		t.Fatalf("collision exhaustion changed temp identity: info=%v err=%v", current, statErr)
+	}
+	if got, readErr := os.ReadFile(path); readErr != nil || string(got) != payload {
+		t.Fatalf("collision exhaustion changed temp data: data=%q err=%v", got, readErr)
+	}
+}
+
 func TestFreeBSDWALSnapshotTempCleanupPreservesQuarantineWhenRestoreTargetExists(t *testing.T) {
 	root := t.TempDir()
 	if err := os.Chmod(root, 0700); err != nil {
