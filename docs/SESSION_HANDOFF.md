@@ -34,3 +34,10 @@
 - Verified remote main HEAD: `5a1f5f21223a2a03b9ca91a8df1ecd6e0ae7d9eb`; it includes source commit `48ff6a392eca41dd27f9632211323828ab30d62b` that drains immediate reentrant rejected-Stage cleanup after each detached callback. Repeated old ordering output likely comes from a checkout that has not incorporated this commit; verify actual local SHA before another patch.
 - Nested Clone source path rolls back acquired siblings and retains failed cleanup; exact test assertion remains unverified locally. Commit timeout still needs complete `GOTRACEBACK=all` output; do not treat disk-full linker error as its cause.
 - Next evidence: `git rev-parse HEAD`, `git status --short`, `Get-PSDrive C`, `go env GOCACHE GOTMPDIR`, plus complete Commit timeout goroutine dump. Tests not run here; CI ignored.
+
+
+## Continuation — disk-full Go build failure
+
+- Latest report is dominated by Windows Go work-directory write failures under `C:\cygwin64\tmp\go-build...` (`_testmain.go`, package temp directory, and runtime `.a` archive). This blocks compilation; it is not a source-level failure diagnosis.
+- Verified remote main HEAD `3122aae0ac24c50efdcf3d28edcdc2fa065c596a`; no source change made for this report.
+- User should stop Go processes, relocate TMP/TEMP (and optionally GOCACHE) to a drive with ample free space, clear stale Go caches/temp directories, run focused runtime tests and then full suite. Any Commit timeout must be captured separately with GOTRACEBACK=all after the package builds. CI ignored.
