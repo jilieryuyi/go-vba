@@ -2413,7 +2413,7 @@ func TestVBAUDTStreamDynamicNestedArrayDescriptorDimensionOrder(t *testing.T) {
 	}
 	for i, want := range []int64{11, 22, 33, 44, 55, 66} {
 		value := runtime.UserDefinedValue("OrderedChild", map[string]runtime.Variant{
-			"Value": runtime.Long(want),
+			"Value": runtime.Long(int32(want)),
 		})
 		if err := array.SetElement(i, value); err != nil {
 			t.Fatalf("SetElement(%d): %v", i, err)
@@ -4930,7 +4930,7 @@ func TestVBAUDTStreamDynamicScalarArrayDescriptorBoundaryMatrix(t *testing.T) {
 			data := make([]byte, 10)
 			binary.LittleEndian.PutUint16(data[:2], 1)
 			binary.LittleEndian.PutUint32(data[2:6], math.MaxUint32)
-			binary.LittleEndian.PutUint32(data[6:10], uint32(math.MinInt32))
+			binary.LittleEndian.PutUint32(data[6:10], uint32(1 << 31))
 			return data
 		}()},
 		{name: "dimension product overflows uint64", data: func() []byte {
@@ -4939,7 +4939,7 @@ func TestVBAUDTStreamDynamicScalarArrayDescriptorBoundaryMatrix(t *testing.T) {
 			for i := 0; i < 3; i++ {
 				offset := 2 + i*8
 				binary.LittleEndian.PutUint32(data[offset:offset+4], math.MaxUint32)
-				binary.LittleEndian.PutUint32(data[offset+4:offset+8], uint32(math.MinInt32))
+				binary.LittleEndian.PutUint32(data[offset+4:offset+8], uint32(1 << 31))
 			}
 			return data
 		}()},
@@ -6869,7 +6869,7 @@ func TestVBAUDTLayoutCodecPreservesMultidimensionalNestedArrayElementLayout(t *t
 	}
 	for indices, number := range want {
 		cell := runtime.UserDefinedValue("MatrixCell", map[string]runtime.Variant{
-			"Value": runtime.Long(number),
+			"Value": runtime.Long(int32(number)),
 		})
 		if err := matrix.SetArrayAt([]int64{indices[0], indices[1]}, cell); err != nil {
 			t.Fatalf("set matrix cell %v: %v", indices, err)
