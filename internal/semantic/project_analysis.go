@@ -1,6 +1,7 @@
 package semantic
 
 import (
+	"errors"
 	"fmt"
 	"strconv"
 
@@ -460,6 +461,15 @@ func (p *ProjectAnalysis) ResolveReceiverType(moduleName string, procedure *ast.
 		if getter.ReturnType != nil && len(getter.ReturnType.ProjectAliases) == 0 {
 			var err error
 			resolved, err = p.Scopes.ResolveTypeReference(receiverType.ModuleName, getter.ReturnType)
+			if errors.Is(err, ErrInvalidTypeTarget) && p.Scopes.Project != nil {
+				// A class member can share its spelling with another class
+				// module (for example Property Get Child() As Child). The
+				// member occupies the value/member namespace, not the project
+				// class-type namespace; recover the owning class identity from
+				// the project declaration table instead of treating that
+				// same-named getter as the return type.
+				resolved, err = resolvedDeclaredType(getter.ReturnType.Name, p.Scopes.Project.LookupLocalAll(getter.ReturnType.Name))
+			}
 			bound = err == nil
 		} else if getterSymbol.ReturnType != nil {
 			resolved, bound = *getterSymbol.ReturnType, true
