@@ -1793,9 +1793,10 @@ func TestDirMacIDUsesProviderCapability(t *testing.T) {
 	if _, err := ctx.Evaluate(parseExpressionForContext(`Dir("SomePath", &H54455854)`)); err == nil {
 		t.Fatal("MacID must fail when provider does not support Macintosh file-type lookup")
 	}
+	macID := int32(0x54455854)
 	provider := &macDirTestFileSystem{
 		dirAttributeTestFileSystem: &dirAttributeTestFileSystem{testFileSystem: &testFileSystem{}},
-		macID: &H54455854,
+		macID: macID,
 		entries: []VBAFileEntry{{Name: "readme.txt"}},
 	}
 	ctx.SetFileSystem(provider)
@@ -1806,7 +1807,7 @@ func TestDirMacIDUsesProviderCapability(t *testing.T) {
 	if got, _ := value.Text(); got != "readme.txt" {
 		t.Fatalf("Dir with MacID = %q, want readme.txt", got)
 	}
-	if provider.pathname != "SomePath" || provider.requested != &H54455854 {
+	if provider.pathname != "SomePath" || provider.requested != macID {
 		t.Fatalf("MacID provider received pathname=%q value=%#x", provider.pathname, provider.requested)
 	}
 }
