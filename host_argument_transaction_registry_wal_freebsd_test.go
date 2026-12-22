@@ -138,6 +138,44 @@ func TestFreeBSDWALSnapshotTempCleanupRevalidatesQuarantinedIdentity(t *testing.
 	}
 }
 
+func TestFreeBSDWALSnapshotQuarantineRestoresOriginalAfterValidationFailure(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "snapshot.tmp")
+	const payload = "original snapshot restored after validation failure"
+	if err := os.WriteFile(path, []byte(payload), 0600); err != nil {
+		t.Fatal(err)
+	}
+	expected, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	calls := 0
+	injectedErr := errors.New("injected post-quarantine validation failure")
+	renameEntry := func(_ int, oldName, newName string) error {
+		calls++
+		return os.Rename(filepath.Join(root, oldName), filepath.Join(root, newName))
+	}
+	removed, err := quarantineAndRemoveFreeBSDWALSnapshotTempWithRename(
+		-1, filepath.Base(path), "snapshot-", expected,
+		func(string) error { return injectedErr },
+		renameEntry,
+	)
+	if !errors.Is(err, injectedErr) {
+		t.Fatalf("cleanup error = %v, want injected validation error", err)
+	}
+	if removed || calls != 2 {
+		t.Fatalf("removed=%v rename calls=%d, want false and quarantine+restore", removed, calls)
+	}
+	current, statErr := os.Lstat(path)
+	if statErr != nil || !os.SameFile(expected, current) {
+		t.Fatalf("restored snapshot identity changed: info=%v err=%v", current, statErr)
+	}
+	if got, readErr := os.ReadFile(path); readErr != nil || string(got) != payload {
+		t.Fatalf("restored snapshot content changed: data=%q err=%v", got, readErr)
+	}
+}
+
 func TestFreeBSDWALSnapshotQuarantineCollisionExhaustionPreservesEntry(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "snapshot.tmp")
