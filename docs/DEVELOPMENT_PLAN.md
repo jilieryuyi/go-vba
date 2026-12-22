@@ -18918,3 +18918,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Define fail-closed semantics for unsupported ACL types, retrieval errors, ACL inheritance, and Solaris audit entries; do not infer a safe ACL from mode bits or a partial ACL view.
 - [ ] Add descriptor-bound ACL fixtures/tests only after the native binding and semantics can be verified on each target; keep tests in the existing Unix WAL platform test file.
 - Progress: API discovery complete; implementation feasibility remains open. No production changes or new test files justified yet.
+
+
+## 2026-12-22 — Consolidated Go test compilation and raw Automation flag repair
+
+- [x] Remove the extra closing brace in the WAL duplicate-snapshot JSON test table; the current `host_argument_test.go` table and loop are syntactically balanced (source fix commit `817cbccb9627583409ab975ba532f2021a2cb153`).
+- [x] Preserve unknown raw `FUNCFLAGS`, `PARAMFLAGS`, and `VARFLAGS` bits during typelib validation/import instead of rejecting representable descriptor bits such as `0x8000` (source fix commit `06be3eb09e9774c61d8b6aa770ced25c1f704c8a`).
+- [x] Repair interpreter file-I/O test fixture scope and align Random record length/LOF fixture types with their APIs; remove duplicate `fullWriteErrorVBAStream` and `invalidReadCountVBAStream` declarations (commits `7d1c0a7a2bf4a4978cce475baacb62e8f7a06ed0`, `209da9b9f5c9b9a5a9b793ca24fd670af6a9d3f5`).
+- [x] Repair Windows SAFEARRAY/ByRef test callback signatures and stale pointer references to match the current `unsafe.Pointer` callback contracts (source fix commits include `4b4b6c45710a3e325de067b126767693f501a744` and follow-up corrections).
+- [x] Keep all related tests in their existing module test files; no extra test files added for this repair batch.
+- [ ] Obtain the complete, untruncated list of all 53 failing test names/diagnostics if additional failures remain after the supplied compile errors are reconciled.
+- [ ] Run `gofmt` and `go test ./... -count=1 -v -timeout 10s` in a full local checkout when execution is available. No test pass is claimed by source inspection alone.
+- Progress: all individually supplied diagnostics above have corresponding source fixes present on current `main`; execution verification remains outstanding. Do not infer that every one of the 53 reported failures is resolved from the truncated excerpt.
