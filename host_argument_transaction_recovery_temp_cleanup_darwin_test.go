@@ -11,6 +11,82 @@ import (
 	"testing"
 )
 
+func TestDarwinWALSnapshotTempCleanupQuarantinesAndPreservesReplacement(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Chmod(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	walPath := filepath.Join(root, "registry.wal")
+	directory, wal, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer wal.Close()
+
+	prefix := walSnapshotTempPatternPrefix(walPath + ".snapshot")
+	tempPath := filepath.Join(root, prefix+"orphan.tmp")
+	displaced := tempPath + ".displaced"
+	const original = "enumerated original Darwin snapshot temp"
+	const replacement = "replacement must survive Darwin cleanup"
+	if err := os.WriteFile(tempPath, []byte(original), 0600); err != nil {
+		t.Fatal(err)
+	}
+	err = cleanupStaleWALSnapshotTempsAtDirectoryWithHooksDarwin(directory, walPath, wal, func() error {
+		if err := os.Rename(tempPath, displaced); err != nil {
+			return err
+		}
+		return os.WriteFile(tempPath, []byte(replacement), 0600)
+	}, nil)
+	if err == nil {
+		t.Fatal("Darwin WAL cleanup accepted a replacement installed after enumeration")
+	}
+	if got, readErr := os.ReadFile(tempPath); readErr != nil || got != replacement {
+		t.Fatalf("replacement WAL temp changed: data=%q err=%v", got, readErr)
+	}
+	if got, readErr := os.ReadFile(displaced); readErr != nil || got != original {
+		t.Fatalf("displaced original WAL temp changed: data=%q err=%v", got, readErr)
+	}
+}
+
+func TestDarwinWALSnapshotTempCleanupRevalidatesQuarantinedIdentity(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Chmod(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	walPath := filepath.Join(root, "registry.wal")
+	directory, wal, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer wal.Close()
+
+	prefix := walSnapshotTempPatternPrefix(walPath + ".snapshot")
+	tempPath := filepath.Join(root, prefix+"orphan.tmp")
+	const original = "original quarantined Darwin snapshot temp"
+	const replacement = "replacement at quarantine name must survive"
+	if err := os.WriteFile(tempPath, []byte(original), 0600); err != nil {
+		t.Fatal(err)
+	}
+	err = cleanupStaleWALSnapshotTempsAtDirectoryWithHooksDarwin(directory, walPath, wal, nil, func(quarantine string) error {
+		quarantinePath := filepath.Join(root, quarantine)
+		if err := os.Rename(quarantinePath, tempPath+".displaced"); err != nil {
+			return err
+		}
+		return os.WriteFile(quarantinePath, []byte(replacement), 0600)
+	})
+	if err == nil {
+		t.Fatal("Darwin WAL cleanup accepted a replacement at the quarantine name")
+	}
+	if got, readErr := os.ReadFile(tempPath); readErr != nil || got != replacement {
+		t.Fatalf("restored quarantine replacement changed: data=%q err=%v", got, readErr)
+	}
+	if got, readErr := os.ReadFile(tempPath+".displaced"); readErr != nil || got != original {
+		t.Fatalf("displaced original quarantine inode changed: data=%q err=%v", got, readErr)
+	}
+}
+
 func TestDarwinRecoveryTempCleanupPreservesReplacementAfterEnumeration(t *testing.T) {
 	root := t.TempDir()
 	if err := os.Chmod(root, 0700); err != nil {
