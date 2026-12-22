@@ -34,8 +34,9 @@ type ProjectReferenceCycle struct {
 
 // ProjectReferenceGraph is a deterministic, loaded-project view of a root
 // project's transitive reference graph. Unloaded metadata-only references are
-// intentionally omitted; duplicate aliases to the same target remain distinct
-// edges because aliases are meaningful in VBA source.
+// intentionally omitted. The graph preserves every edge present in loaded
+// metadata, including legacy duplicate-target aliases; Project.AddReference
+// rejects creating those duplicates through the public mutation API.
 type ProjectReferenceGraph struct {
 	Root     string
 	Projects []*project.Project
