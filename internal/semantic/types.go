@@ -180,24 +180,15 @@ func (p *ProjectScopes) ResolveTypeReference(moduleName string, reference *ast.T
 		if len(localTypes) > 0 {
 			return resolvedDeclaredType(name, localTypes)
 		}
-		if len(local) > 0 && moduleScope.Parent != nil {
+		if len(local) > 0 {
 			// A local value declaration shadows inherited values, not types.
-			// Search the inherited type namespace independently so a Class
-			// member can legally have the same spelling as a Public UDT.
-			var inheritedTypes []*Symbol
-			for _, candidate := range moduleScope.Parent.LookupAll(name) {
-				if candidate == nil {
-					continue
+			// Search every inherited scope layer independently: an imported
+			// value with this spelling must not hide a Public UDT in the
+			// project-member layer farther down the chain.
+			if inheritedTypes := lookupInheritedTypeSymbols(moduleScope.Parent, name); len(inheritedTypes) > 0 {
+				if len(inheritedTypes) == 1 && inheritedTypes[0].Kind == ExternalTypeSymbol {
+					return resolvedExternalType(inheritedTypes[0])
 				}
-				switch candidate.Kind {
-				case EnumSymbol, UserTypeSymbol, ClassSymbol, ExternalTypeSymbol:
-					inheritedTypes = append(inheritedTypes, candidate)
-				}
-			}
-			if len(inheritedTypes) == 1 && inheritedTypes[0].Kind == ExternalTypeSymbol {
-				return resolvedExternalType(inheritedTypes[0])
-			}
-			if len(inheritedTypes) > 0 {
 				return resolvedDeclaredType(name, inheritedTypes)
 			}
 		}
@@ -325,6 +316,28 @@ func (p *ProjectScopes) ResolveTypeReference(moduleName string, reference *ast.T
 		return ResolvedType{}, fmt.Errorf("%w: %s", ErrUnknownType, name)
 	}
 	return resolvedDeclaredType(name, candidates)
+}
+
+// lookupInheritedTypeSymbols walks each inherited scope layer and returns
+// the first layer containing type declarations. Non-type declarations in a
+// nearer layer do not shadow declarations in the separate type namespace.
+func lookupInheritedTypeSymbols(scope *Scope, name string) []*Symbol {
+	for current := scope; current != nil; current = current.Parent {
+		var matches []*Symbol
+		for _, candidate := range current.LookupLocalAll(name) {
+			if candidate == nil {
+				continue
+			}
+			switch candidate.Kind {
+			case EnumSymbol, UserTypeSymbol, ClassSymbol, ExternalTypeSymbol:
+				matches = append(matches, candidate)
+			}
+		}
+		if len(matches) > 0 {
+			return matches
+		}
+	}
+	return nil
 }
 
 func resolvedDeclaredType(name string, symbols []*Symbol) (ResolvedType, error) {
