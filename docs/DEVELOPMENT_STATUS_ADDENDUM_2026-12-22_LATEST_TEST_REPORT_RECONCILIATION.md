@@ -263,3 +263,12 @@ GitHub source inspection only. This session did not execute Go commands. No pass
 - [ ] Runtime verification is pending. This session has no local repository checkout; GitHub source editing does not execute Go tests.
 - [ ] Full 153 failures and panic/timeout stack remain outstanding.
 - Existing semantic test file retained; no new test files. CI intentionally ignored.
+
+
+## Repeated 154-failure report — root-cause verification
+
+- The same three leading failures remain after the preceding source commits. No claim of a successful fix or test pass is made.
+- Enum: SEM013 and SEM029 use the same resolver/sentinel in the current source; investigate a duplicate validation path or stale test checkout before further code changes.
+- Class/UDT: class modules are indexed as project-level `ClassSymbol` and `ClassScope`; public standard-module UDTs are copied into `ProjectMembers`. Runtime inspection of the tested scope chain is still required.
+- Qualified module: direct module-scope member lookup and access checks are present; because all fixture targets use the same span, the aggregate SEM030 does not reveal which member generated it.
+- Required next evidence: test checkout HEAD (`git rev-parse HEAD`), focused test output, and complete panic/timeout stack. Tests remain in `internal/semantic/project_test.go`; CI ignored. No Go tests were executed in this session.
