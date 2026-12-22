@@ -875,11 +875,15 @@ func TestBuildProjectReferenceGraphKeepsAcyclicDiamondAndDuplicateEdges(t *testi
 	right := graphProject(t, "Right", "{GRAPH-RIGHT}")
 	shared := graphProject(t, "Shared", "{GRAPH-SHARED}")
 	for _, edge := range []struct{ from *project.Project; alias string; to *project.Project }{
-		{root, "L", left}, {root, "R", right}, {root, "LAgain", left},
+		{root, "L", left}, {root, "R", right},
 		{left, "Shared", shared}, {right, "Shared", shared},
 	} {
 		if err := edge.from.AddProjectReference(edge.alias, edge.to); err != nil { t.Fatal(err) }
 	}
+	// Simulate a legacy/externally loaded duplicate edge. The public project
+	// API now rejects a second alias for the same loaded target, while the
+	// graph walker must still preserve every edge present in an imported model.
+	root.References = append(root.References, project.Reference{Name: "LAgain", Target: left})
 	graph, err := BuildProjectReferenceGraph(root)
 	if err != nil { t.Fatal(err) }
 	if graph.HasCycles() { t.Fatalf("unexpected cycles: %#v", graph.Cycles) }
@@ -1857,9 +1861,9 @@ func TestResolveQualifiedTypePathDetectsSameProjectThroughDifferentAliases(t *te
 	if err := consumer.AddProjectReference("Primary", library); err != nil {
 		t.Fatal(err)
 	}
-	if err := consumer.AddProjectReference("SameLibrary", library); err != nil {
-		t.Fatal(err)
-	}
+	// Preserve malformed legacy metadata to verify that path-cycle detection
+	// keys projects by identity rather than by the reference alias.
+	consumer.References = append(consumer.References, project.Reference{Name: "SameLibrary", Target: library})
 	if err := library.AddProjectReference("BackToConsumer", consumer); err != nil {
 		t.Fatal(err)
 	}
