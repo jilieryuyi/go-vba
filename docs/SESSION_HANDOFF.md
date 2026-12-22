@@ -69,3 +69,12 @@
 - On the same PowerShell session that runs Go, collect `$env:TEMP`, `$env:TMP`, `$env:GOTMPDIR`, `go env GOCACHE GOTMPDIR`, and `Get-PSDrive -PSProvider FileSystem`. Identify the actual volume used by `$WORK`.
 - Stop Go processes; move TMP/TEMP/GOTMPDIR and GOCACHE to a volume with adequate free space; then retry `go test -p 1 ./... -count=1 -v -timeout 10s` to reduce peak concurrent build workspace use. Clean stale temporary/cache data only after confirming no Go process is using it.
 - After the build succeeds, continue the existing Owned Reference focused tests. CI ignored; no test pass is claimed.
+
+## Continuation — 2026-12-22 `_testmain.go` write fails on Cygwin temp volume
+
+- Latest test output identifies the active temporary workspace explicitly: C:\cygwin64\tmp\go-build395542736\b162\_testmain.go; write fails with insufficient disk space.
+- The Go invocation is still using C:\cygwin64\tmp, so the earlier temp relocation was not effective for that invocation (or its destination remains on the same full volume). This is environmental; no source fix is indicated and no tests completed.
+- Updated docs/DEVELOPMENT_PLAN.md with this confirmed path and revised progress (commit 7869a4a05e89f4221b1437e2802bb5b0421b9289).
+- Before rerunning, choose a drive with adequate free space, create dedicated temp/cache directories there, and set process-level TEMP, TMP, GOTMPDIR, and GOCACHE in the same PowerShell window that runs Go. Verify their effective values and drive free space immediately before running.
+- Stop Go processes before cleaning stale C:\cygwin64\tmp\go-build* directories; never remove active work directories. Retry serially with go test -p 1 ./... -count=1 -v -timeout 10s after verifying paths.
+- Once compilation works, resume focused Owned Reference tests and capture full goroutine output for any remaining Commit timeout. CI ignored; no test pass is claimed.
