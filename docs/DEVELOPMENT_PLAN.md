@@ -276,3 +276,23 @@
 - [ ] If the 8 GiB guard triggers, return the drive table; do not guess a path. If tests run, return the full output, including the first failure and any timeout stack.
 - [ ] After successful full-suite execution, run focused Owned Reference cleanup/transaction tests and record exact results. If Commit alone times out, rerun that test with `GOTRACEBACK=all` and capture the complete goroutine dump.
 - CI results remain explicitly excluded from completion decisions.
+
+
+## 2026-12-22 — Latest test report: Interpreter and Runtime package archives fail on full Go work volume
+
+- [x] Classified the newly reported failures: both `internal/interpreter` and `internal/runtime` fail while writing compiler package archives under `$WORK` (`b129\\_pkg_.a` and `b161\\_pkg_.a`) with `There is not enough space on the disk`.
+- [x] Confirmed this is an environmental build-output write failure, not a Go compile diagnostic, vet finding, assertion failure, or evidence of a defect in either package. Do not modify interpreter/runtime source to address it.
+- [x] The report still does not include the effective `$WORK` path, `TEMP`/`TMP`/`GOTMPDIR`, free-space table, or confirmation that the previously documented redirection was applied to the same PowerShell process.
+- [ ] In the same PowerShell window and repository checkout, run the documented disk-selection script. Before invoking Go, verify the selected volume has at least 8 GiB free and print `TEMP`, `TMP`, `GOTMPDIR`, `GOCACHE`, and `go env GOCACHE GOTMPDIR`.
+- [ ] Run the full suite with `-p 1` to reduce simultaneous package build artifacts. If the script selects no eligible volume, stop and return the `Get-PSDrive` table; do not point Go temp at another directory on the already-full volume.
+- [ ] If the same error persists after a verified temp relocation, capture `go env`, `Get-PSDrive`, and the actual temp path from the same process. Check for concurrent Go processes before considering any cleanup. Do not delete active `go-build*` directories; `go clean -cache` is optional only after confirming no build/test processes are running and cache reclamation is needed.
+- [ ] After package compilation succeeds, resume the focused Owned Reference tests and then the full suite. Record actual test results; CI remains ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Classify Interpreter package archive write failure | Confirmed disk exhaustion | 100% |
+| Classify Runtime package archive write failure | Confirmed disk exhaustion | 100% |
+| Verify effective temp/cache location and free disk space | Awaiting same-process diagnostics | 10% |
+| Restore package build capacity | Blocked on host disk/temp configuration | 10% |
+| Re-run Interpreter and Runtime compilation/tests | Blocked by archive write failure | 0% |
+| Resume Owned Reference transaction regression investigation | Blocked until build succeeds | 20% |
