@@ -1,3 +1,11 @@
+## 2026-12-22 — FreeBSD WAL quarantine collision exhaustion checkpoint
+
+- Recorded the existing FreeBSD regression `TestFreeBSDWALSnapshotTempCleanupFailsClosedAfterQuarantineNameCollisions`: eight injected `EEXIST` outcomes exhaust the bounded quarantine-name retry loop, while the original temp inode and payload remain intact.
+- Tests remain grouped in `host_argument_transaction_registry_wal_freebsd_test.go`; no new test file or production change was needed for this checkpoint.
+- Development-plan update: commit `470d46a536ace811d0748188514aa65d7fcd2417`.
+- Next implementation/research slice: continue OpenBSD/NetBSD/DragonFly/AIX/Solaris no-replace rename and WAL marker durability audit; retain conservative fail-closed fallback where no verified atomic primitive exists.
+- CI baseline: main-head run #28784 (ID `50936894610`) had Linux Go 1.23, Windows native Automation, and macOS Unix validation jobs queued with no runner assignment, steps, or logs. Issue #10 remains open. No source-level test result or validation pass is claimed; continue development and inspect subsequent push runs for actual runner output.
+
 ## 2026-12-22 — FreeBSD WAL quarantine-name collision exhaustion
 
 - Added `TestFreeBSDWALSnapshotTempCleanupFailsClosedAfterQuarantineNameCollisions` to the existing `host_argument_transaction_registry_wal_freebsd_test.go`.
