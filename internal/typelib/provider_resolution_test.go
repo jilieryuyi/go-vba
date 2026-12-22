@@ -1,8 +1,8 @@
 package typelib
 
 import (
-	"context"
 	"errors"
+	"context"
 	"fmt"
 	"strings"
 	"testing"
