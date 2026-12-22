@@ -109,19 +109,20 @@ func (cell *AutomationOwnedReferenceCell) retainPendingOwner(owner *AutomationOw
 // retainPendingOwnerDeferred preserves an owner discovered by a failing
 // Begin/snapshot operation without retrying it before that operation returns.
 // The caller can explicitly retry the retained obligation afterward.
-func (cell *AutomationOwnedReferenceCell) retainPendingOwnerDeferred(owner *AutomationOwnedValue) {
+func (cell *AutomationOwnedReferenceCell) retainPendingOwnerDeferred(owner *AutomationOwnedValue) error {
 	if cell == nil || owner == nil {
-		return
+		return nil
 	}
 	cell.mu.Lock()
 	for _, existing := range cell.pending {
 		if existing == owner {
 			cell.mu.Unlock()
-			return
+			return nil
 		}
 	}
 	cell.pending = append(cell.pending, owner)
 	cell.mu.Unlock()
+	return nil
 }
 
 // closeAutomationReferenceSnapshot preserves failed cleanup for ownership-aware
