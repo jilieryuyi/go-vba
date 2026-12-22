@@ -147,7 +147,6 @@ func TestNativeAutomationBSTRByRefReplacesPointerAndWritesBack(t *testing.T) {
 	if argument.VARTYPE() != AutomationVTBSTR|AutomationVTByRef {
 		t.Fatalf("VARTYPE = %#x, want VT_BSTR|VT_BYREF", argument.VARTYPE())
 	}
-	cellPointer := argument.Pointer()
 	if cellPointer == 0 { t.Fatal("BSTR* cell pointer is NULL") }
 	storage := unsafe.Slice((*byte)(argument.storage), 8)
 	oldPointer := uintptr(binary.LittleEndian.Uint64(storage))
@@ -770,8 +769,8 @@ func TestNativeAutomationSafeArrayByRefSyncRetainsNestedDispatchAcrossWritebackR
 		nativeCOMAddRefCall, nativeCOMReleaseCall = originalAddRef, originalRelease
 	}()
 	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
-	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, out uintptr) uintptr { *(*int32)(unsafe.Pointer(out)) = 4; return 0 }
-	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, out uintptr) uintptr { *(*int32)(unsafe.Pointer(out)) = 4; return 0 }
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, out unsafe.Pointer) uintptr { *(*int32)(out) = 4; return 0 }
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, out unsafe.Pointer) uintptr { *(*int32)(out) = 4; return 0 }
 	safeArrayGetElementCall = func(_ uintptr, _ uintptr, out uintptr) uintptr {
 		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(out))
 		layout.vt = uint16(AutomationVTDispatch)
