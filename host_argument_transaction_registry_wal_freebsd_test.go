@@ -171,7 +171,7 @@ func TestFreeBSDWALSnapshotQuarantineCollisionExhaustionPreservesEntry(t *testin
 	if statErr != nil || !os.SameFile(info, current) {
 		t.Fatalf("collision exhaustion changed original entry identity: info=%v err=%v", current, statErr)
 	}
-	if got, readErr := os.ReadFile(path); readErr != nil || got != payload {
+	if got, readErr := os.ReadFile(path); readErr != nil || string(got) != payload {
 		t.Fatalf("collision exhaustion changed original entry data: data=%q err=%v", got, readErr)
 	}
 }
