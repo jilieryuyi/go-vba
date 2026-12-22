@@ -160,3 +160,24 @@ The other repeated diagnostics in this report still do not match the current bra
 - [ ] Request the complete, untruncated output if failures remain after confirming the tested HEAD.
 
 **Verification limitation:** source-level inspection only; no full Go test run or CI run was performed in this session.
+
+
+## Seventh pass — interpreter test compilation repairs
+
+The latest diagnostics exposed additional real compile-time issues in the interpreter test files. Fixed on `main`:
+
+- `internal/interpreter/builtin_file_io_test.go`: the Random Loc test now retains the file-system fixture returned by `newFileIOContext` instead of discarding it, so its `fs.files` reference is defined.
+- The Seek/LOF access-matrix fixture now uses `int` for Random record length (matching `SetRandomRecordLength`) and `int32` for expected LOF (matching the API return type).
+- Removed the second package-level `fullWriteErrorVBAStream` declaration and method; the shared helper declared earlier in the same test file remains available to both test groups.
+- `internal/interpreter/get_put_file_test.go`: removed the second package-level `invalidReadCountVBAStream` declaration and method. The earlier shared helper remains available to the later tests.
+
+## Seventh-pass plan status
+
+- [x] Repair the undefined file-system fixture in Random Loc tests.
+- [x] Align test fixture types with the file-I/O APIs.
+- [x] Remove duplicate package-level test helper declarations.
+- [x] Re-fetch changed files and verify each shared helper has exactly one declaration.
+- [ ] Run `gofmt` and `go test ./... -count=1 -v -timeout 10s` against this exact commit in a full checkout.
+- [ ] Review the complete, untruncated compiler output for any further errors.
+
+**Verification limitation:** GitHub source inspection only. This environment cannot clone the repository or execute the full Go test suite; no CI run was used as a development gate.
