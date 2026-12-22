@@ -26121,3 +26121,11 @@ Current source snapshot inspected: `main`, latest visible commit `9badc952063ad2
 - Added one regression to the existing consolidated internal/runtime/automation_owned_reference_test.go; no new test file.
 - Commits: 452d5e9, 483ff59.
 - Validation: source-level review only; Go tests were not run. CI ignored by request.
+
+
+## 2026-12-22 — Duplicate project-target aliases and runtime timeout
+
+- Semantic failure cause: two graph/resolver tests attempted to create multiple aliases for one target through AddProjectReference, contradicting the public duplicate-target rejection contract already covered by project model tests. Updated those fixtures to represent legacy raw metadata directly; graph/resolver still exercise duplicate-edge and identity-cycle behavior.
+- Clarified graph documentation to distinguish raw loaded metadata from public mutation API constraints.
+- Runtime timeout remains open. Sequential Commit test path reviewed; no safe source change justified from the truncated stack. Request complete goroutine dump with blocked test goroutine.
+- Validation: source review only; no Go tests executed. CI ignored.
