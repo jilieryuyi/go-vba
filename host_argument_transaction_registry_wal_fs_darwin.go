@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"golang.org/x/sys/unix"
 )
@@ -159,4 +160,139 @@ func removeHostArgumentTransactionWALLeaseMarkerAtDirectoryWithHook(
 		return restore(fmt.Errorf("govba: unlink quarantined WAL writer lease marker: %w", err))
 	}
 	return nil
+ 
+// cleanupStaleWALSnapshotTempsAtDirectory performs Darwin snapshot-temp
+// cleanup relative to the pinned directory. Entries are atomically moved to
+// an exclusive quarantine name and revalidated before unlink.
+func cleanupStaleWALSnapshotTempsAtDirectory(directory *os.File, walPath string, walFile *os.File) error {
+	return cleanupStaleWALSnapshotTempsAtDirectoryWithHooksDarwin(directory, walPath, walFile, nil, nil)
+}
+
+func cleanupStaleWALSnapshotTempsAtDirectoryWithHooksDarwin(directory *os.File, walPath string, walFile *os.File, afterEnumeration func() error, afterQuarantine func(string) error) error {
+	if err := verifyHostArgumentTransactionWALAtDirectory(directory, walPath, walFile, nil); err != nil {
+		return err
+	}
+	entries, err := directory.ReadDir(-1)
+	if err != nil {
+		return fmt.Errorf("govba: enumerate stale Darwin WAL snapshot temps: %w", err)
+	}
+	prefix := walSnapshotTempPatternPrefix(walPath + ".snapshot")
+	infos := make(map[string]os.FileInfo)
+	infoErrors := make(map[string]error)
+	for _, entry := range entries {
+		name := entry.Name()
+		if !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, ".tmp") {
+			continue
+		}
+		info, infoErr := entry.Info()
+		if infoErr != nil {
+			infoErrors[name] = infoErr
+			continue
+		}
+		infos[name] = info
+	}
+	if afterEnumeration != nil {
+		if err := afterEnumeration(); err != nil {
+			return fmt.Errorf("govba: after Darwin WAL snapshot-temp enumeration: %w", err)
+		}
+	}
+	if err := verifyHostArgumentTransactionWALAtDirectory(directory, walPath, walFile, nil); err != nil {
+		return err
+	}
+	directoryInfo, err := directory.Stat()
+	if err != nil {
+		return fmt.Errorf("govba: inspect pinned Darwin WAL directory: %w", err)
+	}
+	directoryStat, ok := directoryInfo.Sys().(*unix.Stat_t)
+	if !ok || directoryStat.Uid != uint32(os.Geteuid()) || directoryInfo.Mode().Perm()&0022 != 0 {
+		return fmt.Errorf("govba: Darwin WAL directory must be owned by the effective user and not group/world-writable")
+	}
+	var cleanupErr error
+	mutated := false
+	for _, entry := range entries {
+		name := entry.Name()
+		if !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, ".tmp") {
+			continue
+		}
+		if infoErr := infoErrors[name]; infoErr != nil {
+			if !errors.Is(infoErr, os.ErrNotExist) {
+				cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: inspect enumerated Darwin WAL temp %s: %w", name, infoErr))
+			}
+			continue
+		}
+		expected := infos[name]
+		if expected == nil {
+			continue
+		}
+		mutated = true
+		_, removeErr := quarantineAndRemoveDarwinWALSnapshotTemp(int(directory.Fd()), name, prefix, expected, func(quarantine string) error {
+			if afterQuarantine != nil {
+				if err := afterQuarantine(quarantine); err != nil {
+					return err
+				}
+			}
+			return verifyHostArgumentTransactionWALAtDirectory(directory, walPath, walFile, nil)
+		})
+		if removeErr != nil {
+			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: remove stale Darwin WAL snapshot temp %s: %w", name, removeErr))
+		}
+	}
+	if mutated || cleanupErr == nil {
+		if err := directory.Sync(); err != nil {
+			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: persist Darwin WAL snapshot-temp cleanup: %w", err))
+		}
+	}
+	if err := verifyHostArgumentTransactionWALAtDirectory(directory, walPath, walFile, nil); err != nil {
+		cleanupErr = errors.Join(cleanupErr, err)
+	}
+	return cleanupErr
+}
+
+func quarantineAndRemoveDarwinWALSnapshotTemp(dirFD int, name, prefix string, expected os.FileInfo, afterQuarantine func(string) error) (bool, error) {
+	token := make([]byte, 16)
+	if _, err := rand.Read(token); err != nil {
+		return false, fmt.Errorf("generate Darwin WAL snapshot quarantine name: %w", err)
+	}
+	quarantine := prefix + hex.EncodeToString(token) + ".tmp"
+	if err := unix.RenameatxNp(dirFD, name, dirFD, quarantine, unix.RENAME_EXCL); err != nil {
+		if errors.Is(err, unix.ENOENT) {
+			return false, nil
+		}
+		return false, fmt.Errorf("atomically quarantine Darwin WAL snapshot temp: %w", err)
+	}
+	restore := func(cause error) (bool, error) {
+		restoreErr := unix.RenameatxNp(dirFD, quarantine, dirFD, name, unix.RENAME_EXCL)
+		if restoreErr != nil {
+			return false, errors.Join(cause, fmt.Errorf("restore quarantined Darwin WAL temp without replacement: %w", restoreErr))
+		}
+		return false, cause
+	}
+	if afterQuarantine != nil {
+		if err := afterQuarantine(quarantine); err != nil {
+			return restore(fmt.Errorf("after Darwin WAL temp quarantine: %w", err))
+		}
+	}
+	fd, err := unix.Openat(dirFD, quarantine, unix.O_RDONLY|unix.O_CLOEXEC|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
+	if err != nil {
+		return restore(fmt.Errorf("open quarantined Darwin WAL temp: %w", err))
+	}
+	file := os.NewFile(uintptr(fd), quarantine)
+	info, statErr := file.Stat()
+	var linkErr error
+	if statErr == nil && info != nil && info.Mode().IsRegular() && os.SameFile(expected, info) {
+		stat, ok := info.Sys().(*unix.Stat_t)
+		if !ok || stat.Nlink != 1 {
+			linkErr = fmt.Errorf("quarantined Darwin WAL temp must have exactly one hard link")
+		}
+	}
+	closeErr := file.Close()
+	if statErr != nil || closeErr != nil || info == nil || !info.Mode().IsRegular() || !os.SameFile(expected, info) || linkErr != nil {
+		return restore(errors.Join(fmt.Errorf("refusing to remove replaced or aliased Darwin WAL temp"), statErr, linkErr, closeErr))
+	}
+	if err := unix.Unlinkat(dirFD, quarantine, 0); err != nil {
+		return restore(fmt.Errorf("unlink quarantined Darwin WAL temp: %w", err))
+	}
+	return true, nil
+}
+
 }
