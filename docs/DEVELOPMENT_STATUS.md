@@ -25911,3 +25911,21 @@ Commits on main:
 - The previously open Implements ownership diagnostic has a source-level fix committed as `3bf4d72ad3f59e6c972a087ddc5320d804187f4c`; focused execution remains unverified.
 - No additional production patch was made: the supplied report is truncated and current-main code already contains the named regressions and relevant metadata-preservation paths. A complete diagnostic set is required before attributing the other failures.
 - No Go test, formatting, race, vet, or CI result is claimed or consulted. CI was intentionally ignored as requested.
+
+
+## 2026-12-22 — Semantic binding and CoClass fixture follow-up
+
+Applied three changes directly on `main`:
+
+1. `internal/semantic/implements.go`: corrected the Implements semantic scope chain. Local project class declarations now precede imported referenced-project exports; reference aliases, external type-library declarations, and built-ins remain reachable later in the chain. This addresses the same-spelled/differently-owned class parameter regression without weakening identity equality.
+2. `internal/semantic/resolution.go`: added an API-boundary pass to emit only one binding per concrete AST node. This protects `With` receiver identifiers from duplicate collection when implicit member targets are rewritten.
+3. `internal/typelib/coclass_resolution_test.go`: changed the local default implemented-interface fixture name to `ILocalSecond`, while the explicit default reference still resolves external `ISecond`. Structural validation can now complete, allowing the test to assert the provider-resolved identity conflict.
+
+Commits on main:
+- `1086d6e4` — local class types precede imports in Implements signature resolution.
+- `69476fba` — deduplicate With receiver bindings.
+- `9fbc6f7d` — make CoClass identity-conflict fixture structurally valid.
+
+**Stale build diagnostic reconciliation:** the current fetched main already contains the earlier consolidated interpreter test fixes recorded above. In particular, the malformed UDT tests have distinct names, array tests use the existing `arrayIdentityTestObject`, the LOF helper's single-return contract is respected, and the MacID input is a quoted VBA expression with a local int32 expected value. The newly supplied compiler lines do not match the current fetched source snapshot and were not patched a second time.
+
+**Validation:** no local Go execution environment is available through the repository connector, so focused tests and full `go test ./...` remain unverified. No CI was inspected or used. No passing-test claim is made.
