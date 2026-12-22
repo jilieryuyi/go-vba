@@ -417,9 +417,10 @@ func resolveGetTargetExpression(expression ast.Expression, moduleName string, sc
 						}
 						return resolved, true, true
 					}
-					// A known module with a missing or inaccessible member is
-					// not an unknown receiver expression.
-					return ResolvedType{}, false, true
+					// A known module with a missing or inaccessible member
+					// cannot be classified as a target from this module. Leave
+					// it unresolved instead of reporting the unrelated SEM030.
+					return ResolvedType{}, false, false
 				}
 			}
 		}
