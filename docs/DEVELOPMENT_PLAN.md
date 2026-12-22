@@ -1,4 +1,12 @@
 
+## 2026-12-22 — repeated 150-failure report (With occurrences and SEM026 precedence)
+
+- [x] Removed both AST-node de-duplication passes from `ResolveStatements`. Lexical bindings are emitted per expression occurrence; sharing the original With receiver node no longer collapses separate leading-dot references. Existing copy-on-rewrite behavior preserves the input AST. Commit: `f48122200c2caf012db1d723e3e7c5d8c1af6e72`.
+- [x] Added a post-binding diagnostic precedence pass: within the current module's declaration-diagnostic batch, SEM026 is removed when a SEM013 ambiguity diagnostic has the same source span. This makes the authoritative ambiguity diagnostic win even if the earlier constant-evaluation guard misses the reference. Commits: `f3fae90456299eedf51cb8b3dafbac7ebe041963`, refined to module-local filtering in `efdd0ae328f4fa6d8fecb153327c88dde5ec933d`.
+- [ ] Re-run the two With tests (expected `customer` reference counts 7 and 3) and the parameter-default ambiguity matrix case.
+- [ ] Full suite and panic/timeout stack remain unverified; user report still contains 150 failures. Go tests were not run in this source-editing session. CI ignored; tests remain in `internal/semantic/project_test.go`.
+
+
 ## 2026-12-22 — 150-failure follow-up (With lexical references)
 
 - [x] Fixed the With-relative lexical binding de-duplication root cause: each implicit leading-dot member now receives a cloned receiver expression tree, preserving a distinct AST node identity for each syntactic reference while leaving the original AST untouched. Commit: `3105a4c982120b02ab67fb26f06d0009f40ce978`.
