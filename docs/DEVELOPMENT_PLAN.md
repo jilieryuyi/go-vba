@@ -18964,3 +18964,18 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Only after the binding decision, define fail-closed parsing for AIX ACL type/buffer-size variants and Solaris POSIX/NFSv4 ACLs, including incomplete/privilege-limited views; add regressions to the existing grouped Unix WAL test file.
 - Progress: the pinned dependency and one commonly surfaced Go ACL package are ruled out as drop-in AIX/Solaris bindings. No production code change is justified yet; the repository cgo policy and native ABI verification remain the blocking decisions.
 
+
+
+## 2026-12-22 — Consolidated Go test compile and Automation raw-flag repair
+
+- [x] Stop rejecting unknown raw `FUNCFLAGS`, `PARAMFLAGS`, and `VARFLAGS` bits in the Windows native typelib descriptor boundary; retain the full uint16 values while continuing to derive semantics only from documented bits.
+- [x] Update the grouped Windows native typelib tests so reserved/unknown bits are accepted and preserved instead of treated as malformed descriptors.
+- [x] Resolve duplicate `TestVBAUDTStreamDynamicNestedArrayRejectsMalformedDescriptors` declaration by retaining both end-to-end and field-decoder coverage under distinct test names in the existing UDT layout test file.
+- [x] Replace stale `testHostObject` references in the existing array runtime test with the package-local `arrayIdentityTestObject` fixture.
+- [x] Correct the LOF overflow test to call `EvaluationContext.Evaluate` directly when asserting an evaluation error; the convenience helper returns only a Variant and calls Fatal on evaluation errors.
+- [x] Correct the MacID filesystem fixture to use an addressable int32 variable instead of the undefined `H54455854` symbol; compare the received value against that variable.
+- [x] Avoid a compile-time overflowing int32 constant conversion in the MacID high-bit test by converting a runtime uint32 variable to int32.
+- [x] Keep all repairs in existing module test files; no new test files added.
+- [ ] Run local `go test ./... -count=1 -v -timeout 10s` and reconcile any remaining complete compiler/test diagnostics. Per current instruction, CI results are ignored and not consulted.
+- Progress: all individually reproduced source-level diagnostics named in the supplied excerpt have targeted fixes on main. The excerpt is truncated, so additional unshown failures remain unverified; no test pass is claimed.
+
