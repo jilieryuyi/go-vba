@@ -72,7 +72,7 @@ safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointe
 				return 0
 			}
 			safeArrayDestroyCall = func(pointer uintptr) uintptr {
-				if pointer != nilx7788 {
+				if pointer != uintptr(0x7788) {
 					t.Fatalf("destroy pointer=%#x, want %#x", pointer, uintptr(0x7788))
 				}
 				refCount-- // source SAFEARRAY releases its original interface ref
