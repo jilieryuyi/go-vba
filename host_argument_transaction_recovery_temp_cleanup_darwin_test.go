@@ -41,10 +41,10 @@ func TestDarwinWALSnapshotTempCleanupQuarantinesAndPreservesReplacement(t *testi
 	if err == nil {
 		t.Fatal("Darwin WAL cleanup accepted a replacement installed after enumeration")
 	}
-	if got, readErr := os.ReadFile(tempPath); readErr != nil || got != replacement {
+	if got, readErr := os.ReadFile(tempPath); readErr != nil || string(got) != replacement {
 		t.Fatalf("replacement WAL temp changed: data=%q err=%v", got, readErr)
 	}
-	if got, readErr := os.ReadFile(displaced); readErr != nil || got != original {
+	if got, readErr := os.ReadFile(displaced); readErr != nil || string(got) != original {
 		t.Fatalf("displaced original WAL temp changed: data=%q err=%v", got, readErr)
 	}
 }
