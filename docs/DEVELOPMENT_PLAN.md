@@ -19313,3 +19313,16 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 
 - [x] Follow-up review corrected the remaining negative-case Optional fixtures in the same two test functions to Variant as well. This ensures duplicate-name, positional-after-named, invalid-argument, and Optional-before-ParamArray cases reach the behavior they intend to test instead of being rejected first for an invalid `Optional Long` signature.
 - Additional fixture cleanup commit: `37c097118bb81975f0bab5e1f17d6c1938460193`.
+
+
+## 2026-12-22 — Default-member fixture normalization checkpoint
+
+- [x] Re-fetched the current `main` history; latest inspected head before this checkpoint: `5d132c7cc63737f616f4dbc6ded09d9d32749e20`.
+- [x] Re-inspected the complete `TestDefaultMemberAcceptsArgumentCount` and `TestDefaultMemberAcceptsArguments` tables in the existing `internal/semantic/project_test.go`.
+- [x] Confirmed successful Optional fixtures use Variant and every ParamArray fixture uses `Passing: ast.ByVal`, `Variant`, and array shape; required fixed parameters remain required.
+- [x] Confirmed coverage remains consolidated in the existing semantic test file; no new test file was added.
+- [ ] Obtain a fresh, complete failing output from the exact current checkout before changing production argument binding. The previous 38-failure report predates the latest fixture normalization and is not sufficient evidence that current main still fails.
+- [ ] When an exact current-head failure is available, reproduce the failing subtest and trace the semantic validator/binder contract before making a narrowly scoped implementation change.
+- [ ] Execute focused Semantic tests and the full Go suite only when a local Go environment is available. No test execution is claimed in this GitHub-only pass.
+- CI is explicitly ignored and is not part of the plan or validation gate.
+- Progress: test-fixture normalization and source-level review complete; current-head runtime verification and any remaining genuine behavior defect are pending.
