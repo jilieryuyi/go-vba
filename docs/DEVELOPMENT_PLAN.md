@@ -122,3 +122,19 @@
 | Restore full-suite build capacity | Blocked on host disk capacity/configuration | 10% |
 | Automation Owned Reference reentrant Stage / nested Clone | Awaiting executable test run on corrected environment | 85% |
 | Automation Owned Reference Commit timeout | Requires complete blocked-goroutine dump after successful package build | 20% |
+## 2026-12-22 — Full-suite package archive writes still fail with insufficient disk space
+
+- [x] Classified the latest report: internal/semantic, internal/interpreter, and internal/runtime cannot write package archives under Go's $WORK; all three failures are explicit disk-capacity errors, not source diagnostics or test assertions.
+- [x] Confirmed the environment blocker remains unresolved. This report does not expose the expanded $WORK path, so do not assume the temp relocation succeeded merely because a prior command attempted it.
+- [ ] Capture the effective temp/cache paths and free space in the exact PowerShell process that launches go test: print $env:TEMP, $env:TMP, $env:GOTMPDIR, run go env GOCACHE GOTMPDIR, inspect all filesystem drives, and inspect the active Go command's temp path if available.
+- [ ] Ensure TEMP, TMP, GOTMPDIR, and GOCACHE point to directories on a volume with sufficient free space; verify their effective values immediately before invoking Go. -p 1 can reduce peak usage but cannot fix a full destination volume.
+- [ ] Stop Go processes before removing stale build directories. Do not delete active $WORK directories or indiscriminately clear caches.
+- [ ] Once the storage issue is resolved, retry the full suite, then resume focused Automation Owned Reference tests. Keep same-module tests in existing test files; CI ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Classify latest semantic/interpreter/runtime archive write failures | Confirmed Go $WORK disk-capacity failure | 100% |
+| Verify effective Go temp/cache destinations and free space | Awaiting diagnostics from the exact test-launching process | 10% |
+| Restore full-suite build capacity | Blocked on host temp/cache volume capacity | 10% |
+| Automation Owned Reference reentrant Stage / nested Clone | Awaiting executable test run on corrected environment | 85% |
+| Automation Owned Reference Commit timeout | Requires complete blocked-goroutine dump after successful package build | 20% |
