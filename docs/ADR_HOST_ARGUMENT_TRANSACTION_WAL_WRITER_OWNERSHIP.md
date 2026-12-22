@@ -57,3 +57,15 @@ Implemented in commits `2dfa2a7`, `0b528ac`, `87cff4e` and follow-up crash-test 
 - Existing process-crash recovery tests now explicitly clear the stale marker only after observing the child process exit.
 
 Validation remains pending. In particular, independent-process behavior and marker durability must be exercised on supported Windows and Unix CI runners before this can be considered fully validated. Network filesystems and distributed multi-host writers remain unsupported.
+
+
+## Platform durability capability clarification — 2026-12-22
+
+The public `HostArgumentTransactionRegistryWAL.DurabilityCapabilities()` result is the capability boundary callers must use; do not infer directory-entry durability from successful file-content `Sync` calls.
+
+- On AIX, append-only WAL writes and WAL/lease file-content sync remain enabled, but the current read-only directory-handle `fsync` operation is unsupported. `DirectoryEntrySync` is therefore false and `DirectorySyncMode` reports the no-directory-sync mode. Checkpoint rename/unlink and writer-lease directory-entry changes do not receive a directory fsync guarantee on AIX.
+- On other Unix targets in the current implementation, the directory-sync helper performs an actual directory sync and reports the capability as supported, subject to the filesystem's own guarantees.
+- On non-Unix targets without a supported directory-sync primitive, the helper is intentionally best-effort and reports `DirectoryEntrySync=false`; a nil return is not proof of power-loss durability.
+- These flags describe implementation behavior, not a guarantee against hardware, filesystem, mount-option, or network-filesystem failures. Network filesystems and distributed multi-host writers remain outside the supported coordination model.
+
+The grouped Unix fallback capability test now checks the public WAL API as well as the lower-level helper so API reporting cannot silently drift from the implementation.
