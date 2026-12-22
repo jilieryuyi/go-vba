@@ -25809,3 +25809,16 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Updated `docs/ADR_HOST_ARGUMENT_TRANSACTION_WAL_WRITER_OWNERSHIP.md` to state the AIX boundary explicitly: file-content sync remains enabled, but directory-entry fsync is not supported by the current read-only directory-handle implementation. Non-Unix fallback targets likewise report no directory-entry sync capability.
 - This prevents callers from interpreting successful file sync or a nil best-effort directory-sync return as a power-loss durability guarantee. No new test file was added.
 - Source/test and documentation commits are on `main`; native execution remains pending actual runner allocation.
+
+
+## 2026-12-22 — Consolidated test compile-error reconciliation
+
+The user-provided excerpt was compared against the current `main` source. The concrete diagnostics shown in that excerpt already have corresponding fixes committed on the branch:
+
+- WAL syntax error at `host_argument_test.go`: extra table-entry brace removed in `817cbccb9627583409ab975ba532f2021a2cb153`.
+- Typelib unknown raw descriptor bits: `Library.Validate` no longer rejects unknown raw `FUNCFLAGS`, `PARAMFLAGS`, and `VARFLAGS` bits, preserving the raw Automation flags; see `06be3eb09e9774c61d8b6aa770ced25c1f704c8a`.
+- Interpreter test compile errors: fixture variable retained, `recordLen` and `wantSize` changed to API-compatible `int` and `int32`, duplicate `fullWriteErrorVBAStream` removed, and duplicate `invalidReadCountVBAStream` removed; see `7d1c0a7a2bf4a4978cce475baacb62e8f7a06ed0` and `209da9b9f5c9b9a5a9b793ca24fd670af6a9d3f5`.
+- Windows Automation test compile errors: ByRef pointer references and SAFEARRAY callbacks were reconciled with the current typed callback signatures; see `4b4b6c45710a3e325de067b126767693f501a744` and subsequent main-branch corrections.
+- These changes are already present in the current main tree; this checkpoint does not duplicate them or add another test file.
+
+**Scope caveat:** the supplied report is truncated and shows only recent diagnostics. This reconciliation does not establish that all 53 failures are fixed. A complete untruncated report is needed to map any remaining diagnostics. No local test execution is claimed; CI results are intentionally ignored per the current development instruction.
