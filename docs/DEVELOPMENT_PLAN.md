@@ -19290,3 +19290,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused Interpreter/Semantic tests and the full Go suite in a local Go environment when available. No tests were executed in this GitHub-only editing pass; CI is explicitly ignored.
 - Commit: `32784f3ed29ad09fde6e633509b2b6f06e43b944`.
 - Progress: stale file API width mismatches in the identified tests are corrected; SAFEARRAY and `executeFileSource` diagnostics are already corrected in current main; Semantic reproduction and remaining truncated diagnostics remain open. No test pass is claimed.
+
+## 2026-12-22 — Reconciliation of repeated stale test diagnostics against current main
+
+- [x] Verify the actual `main` branch head: `68026e265aef867824730c58dd6eb7bb5b9d8d83`.
+- [x] Verify the three Semantic ParamArray omitted-element fixtures in `internal/semantic/project_test.go` explicitly set `Passing: ast.ByVal`, matching the VBA ParamArray contract. The omitted-placeholder cases remain present in the existing semantic test file. This correction was committed as `9423dd9de0d62e03640c087787fc195a6f1cbac5`.
+- [x] Verify all six `safeArrayGetElementCall` test doubles in `internal/runtime/automation_invoke_safearray_bounds_windows_test.go` use the current `(uintptr, unsafe.Pointer, unsafe.Pointer) uintptr` signature; original correction commit: `f219cd0eb6260599e4a8e9f2ba48c0d111163330`.
+- [x] Verify the current `internal/interpreter/get_put_file_test.go` uses `int` for `GetFileBytes` byte counts, `SetRandomRecordLength` record lengths, and relevant test-table `recordLen` fields; original correction commit: `32784f3ed29ad09fde6e633509b2b6f06e43b944`.
+- [x] Compare each repeated diagnostic with current source: the reported Windows callback shape and Interpreter int64 argument/type errors are absent from current main. They refer to a pre-fix source snapshot, not a reason to add duplicate compatibility changes.
+- [ ] Obtain a fresh `go test ./... -count=1 -v -timeout 10s` result from the exact current `68026e265aef867824730c58dd6eb7bb5b9d8d83` checkout, including complete panic/timeout stacks and all compiler output. The supplied report is insufficient to establish that current main still fails.
+- [ ] Execute focused `go test ./internal/semantic ./internal/runtime ./internal/interpreter -count=1 -timeout 10s` and then the full suite in a Go-enabled local checkout. This session only inspected and edited through GitHub source APIs; no Go tests were executed. CI remains explicitly ignored.
+- Progress: the three reported source mismatch groups are already corrected on main; current-checkout runtime test status remains unverified. No new test files or duplicate source patches added in this reconciliation.
