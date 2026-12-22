@@ -103,8 +103,12 @@ func (owned *AutomationOwnedValue) snapshotPinned(value AutomationValue) (Automa
 		// this owner; Snapshot returns no value or transaction to own it.
 		var cloneFailure *AutomationCloneError
 		if errors.As(cloneErr, &cloneFailure) && cloneFailure != nil && cloneFailure.Cleanup != nil {
-			retainErr := owned.retainPendingCleanup(cloneFailure.Cleanup)
-			return AutomationValue{}, errors.Join(cloneErr, cleanupErr, retainErr)
+			// Snapshot completion may already have failed the source owner's
+			// final Release. Defer retaining this nested rollback scope until an
+			// explicit retry so this same Read/Begin path cannot invoke Release
+			// a second time.
+			owned.retainPendingCleanupDeferred(cloneFailure.Cleanup)
+			return AutomationValue{}, errors.Join(cloneErr, cleanupErr)
 		}
 		return AutomationValue{}, errors.Join(cloneErr, cleanupErr)
 	}
@@ -437,6 +441,21 @@ func (owned *AutomationOwnedValue) finishSnapshot() error {
 		result = errors.Join(result, owned.Close())
 	}
 	return result
+}
+
+// cleanupPendingStatus reports whether an owner still carries a cleanup
+// obligation that cannot be discharged by the current Close call. In
+// particular, Close returns nil when snapshots are pinned; the owner must
+// remain reachable until the final pin performs its cleanup.
+func (owned *AutomationOwnedValue) cleanupPendingStatus() bool {
+	if owned == nil {
+		return false
+	}
+	owned.mu.Lock()
+	pending := owned.closing || owned.closeRequested || owned.cleanupPending ||
+		owned.activeSnapshots != 0 || owned.cleanup != nil || len(owned.pendingCleanup) != 0
+	owned.mu.Unlock()
+	return pending
 }
 
 // retainSnapshotCleanup releases a failed conversion snapshot without
