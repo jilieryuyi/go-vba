@@ -436,3 +436,68 @@ func TestFreeBSDWALSnapshotTempCleanupRefusesUnsupportedFilesystem(t *testing.T)
 		t.Fatalf("unsupported filesystem changed temp data: data=%q err=%v", got, readErr)
 	}
 }
+
+
+func TestFreeBSDWALSnapshotTempCleanupPreservesQuarantineWhenRestoreTargetExists(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Chmod(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	directory, err := os.Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+
+	path := filepath.Join(root, "registry.wal.snapshot-restore.tmp")
+	const original = "original quarantined WAL temp"
+	const replacement = "replacement at original name"
+	if err := os.WriteFile(path, []byte(original), 0600); err != nil {
+		t.Fatal(err)
+	}
+	expected, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	renameCalls := 0
+	quarantineName := ""
+	renameEntry := func(_ int, oldName, newName string) error {
+		renameCalls++
+		if renameCalls == 1 {
+			quarantineName = newName
+			return os.Rename(filepath.Join(root, oldName), filepath.Join(root, newName))
+		}
+		if renameCalls == 2 {
+			return syscall.EEXIST
+		}
+		return fmt.Errorf("unexpected rename call %d", renameCalls)
+	}
+	injectedErr := errors.New("injected post-quarantine validation failure")
+	_, err = quarantineAndRemoveFreeBSDWALSnapshotTempWithRename(
+		int(directory.Fd()), filepath.Base(path), "registry.wal.snapshot-", expected,
+		func(string) error {
+			return os.WriteFile(path, []byte(replacement), 0600)
+		},
+		renameEntry,
+	)
+	if !errors.Is(err, injectedErr) && err == nil {
+		t.Fatal("cleanup unexpectedly succeeded after quarantine restore target was occupied")
+	}
+	if !errors.Is(err, syscall.EEXIST) {
+		t.Fatalf("cleanup error = %v, want restore EEXIST", err)
+	}
+	if renameCalls != 2 {
+		t.Fatalf("rename calls = %d, want 2", renameCalls)
+	}
+	if got, readErr := os.ReadFile(path); readErr != nil || string(got) != replacement {
+		t.Fatalf("replacement at original path changed: data=%q err=%v", got, readErr)
+	}
+	if quarantineName == "" {
+		t.Fatal("quarantine name was not recorded")
+	}
+	quarantinedPath := filepath.Join(root, quarantineName)
+	if got, readErr := os.ReadFile(quarantinedPath); readErr != nil || string(got) != original {
+		t.Fatalf("original quarantined inode was not preserved: data=%q err=%v", got, readErr)
+	}
+}
