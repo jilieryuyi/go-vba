@@ -507,6 +507,12 @@ func (l *Library) Validate() error {
 			return fmt.Errorf("type library %q contains duplicate type %q", l.Name, name)
 		}
 		seenTypes[key] = struct{}{}
+		// Validate property setter value roles before generic PARAMFLAGS
+		// normalization checks so retval/LCID metadata on the final value
+		// receives the accessor-specific diagnostic.
+		if err := validatePropertyAccessorFamilies(l, &typ); err != nil {
+			return fmt.Errorf("type %q: %w", name, err)
+		}
 		seenMembers := make(map[string]struct{}, len(typ.Members))
 		defaultMemberName := ""
 		for _, member := range typ.Members {
@@ -606,9 +612,6 @@ func (l *Library) Validate() error {
 					return fmt.Errorf("member %q.%q ParamArray parameter %q cannot be Optional", name, memberName, parameter.Name)
 				}
 			}
-		}
-		if err := validatePropertyAccessorFamilies(l, &typ); err != nil {
-			return fmt.Errorf("type %q: %w", name, err)
 		}
 	}
 	seenConstants := make(map[string]struct{}, len(l.Constants))
