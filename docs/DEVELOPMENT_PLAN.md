@@ -238,3 +238,41 @@
 | Restore Go build workspace capacity | Blocked on verified host storage configuration | 10% |
 | Verify Owned Reference reentrant cleanup and nested Clone rollback | Source/test present; execution blocked | 90% |
 | Resolve Automation Owned Reference Commit timeout | Requires successful build and complete goroutine dump | 20% |
+
+
+## 2026-12-22 — Continuation: actionable PowerShell recovery procedure
+
+- [x] Confirmed the last `main` commit is the documentation checkpoint `6a8feee8d695edcd8aa269df53febd6c7ab992cd`; no newer user-provided host diagnostics or test output are available.
+- [x] Kept source changes on hold: the recorded failures are Go work/cache write failures, and changing Runtime cleanup code without a successful build would be speculative.
+- [ ] Run this in the repository root in the same PowerShell session. It selects the filesystem volume with the most free space only if that volume has at least 8 GiB free, then redirects Go temp and cache there. It does not delete existing files:
+  ```powershell
+  $ErrorActionPreference = 'Stop'
+  $minFree = 8GB
+  $drive = Get-PSDrive -PSProvider FileSystem |
+      Where-Object { $_.Free -ge $minFree } |
+      Sort-Object Free -Descending |
+      Select-Object -First 1
+  if (-not $drive) {
+      Get-PSDrive -PSProvider FileSystem | Format-Table Name, Root, Free, Used
+      throw "No filesystem volume has at least 8 GiB free; free space before building."
+  }
+  $root = Join-Path $drive.Root 'go-vba-build'
+  $tmp = Join-Path $root 'tmp'
+  $cache = Join-Path $root 'gocache'
+  New-Item -ItemType Directory -Force -Path $tmp, $cache | Out-Null
+  $env:TEMP = $tmp
+  $env:TMP = $tmp
+  $env:GOTMPDIR = $tmp
+  $env:GOCACHE = $cache
+  "Selected volume: $($drive.Root)"
+  "Free bytes before build: $($drive.Free)"
+  "TEMP=$env:TEMP"
+  "TMP=$env:TMP"
+  "GOTMPDIR=$env:GOTMPDIR"
+  "GOCACHE=$(go env GOCACHE)"
+  "go env GOTMPDIR=$(go env GOTMPDIR)"
+  go test -p 1 ./... -count=1 -v -timeout 10s
+  ```
+- [ ] If the 8 GiB guard triggers, return the drive table; do not guess a path. If tests run, return the full output, including the first failure and any timeout stack.
+- [ ] After successful full-suite execution, run focused Owned Reference cleanup/transaction tests and record exact results. If Commit alone times out, rerun that test with `GOTRACEBACK=all` and capture the complete goroutine dump.
+- CI results remain explicitly excluded from completion decisions.
