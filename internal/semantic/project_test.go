@@ -5654,13 +5654,13 @@ func TestAnalyzeProjectSemanticsRejectsExplicitPropertyGetCallTargets(t *testing
 	main := &ast.Module{
 		Name: "Main", Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "record", Type: &ast.TypeReference{Name: "Record"}}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "recordValue", Type: &ast.TypeReference{Name: "Record"}}}},
 			&ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure, Body: []ast.Statement{
 				&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: &ast.CallExpression{
 					NodeBase: ast.NodeBase{Span: testSpan()},
 					Callee: &ast.MemberExpression{
 						NodeBase: ast.NodeBase{Span: testSpan()},
-						Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "record"},
+						Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "recordValue"},
 						Name: "Item",
 					},
 					Arguments: []*ast.Argument{{Value: &ast.LiteralExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "1", Span: testSpan()}}}},
@@ -5721,7 +5721,7 @@ func TestAnalyzeProjectSemanticsRejectsNestedImplicitDefaultPropertyGetTargets(t
 	main := &ast.Module{
 		Name: "Main", Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "customer", Type: &ast.TypeReference{Name: "Customer"}}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "customerValue", Type: &ast.TypeReference{Name: "Customer"}}}},
 			&ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure, Body: []ast.Statement{
 				&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: &ast.MemberExpression{
 					NodeBase: ast.NodeBase{Span: testSpan()},
@@ -6002,13 +6002,13 @@ func TestAnalyzeProjectSemanticsAcceptsMultiHopReferencedClassArrayGetTarget(t *
 		Name: "Main", Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
-				Name: "customer", Type: &ast.TypeReference{Name: "Customer", ProjectAliases: []string{"IntermediateAlias", "TerminalAlias"}},
+				Name: "customerValue", Type: &ast.TypeReference{Name: "Customer", ProjectAliases: []string{"IntermediateAlias", "TerminalAlias"}},
 			}}},
 			&ast.ProcedureDeclaration{Name: "Read", Kind: ast.SubProcedure, Body: []ast.Statement{
 				&ast.GetFileStatement{NodeBase: ast.NodeBase{Span: testSpan()}, Target: &ast.CallExpression{
 					NodeBase: ast.NodeBase{Span: testSpan()},
 					Callee: &ast.MemberExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Receiver:
-						&ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "customer"}, Name: "items"},
+						&ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "customerValue"}, Name: "items"},
 					Arguments: []*ast.Argument{{Value: &ast.LiteralExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "1", Span: testSpan()}}}},
 				}},
 			}},
