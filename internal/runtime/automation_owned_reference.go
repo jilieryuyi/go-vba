@@ -800,18 +800,12 @@ func (tx *AutomationOwnedReferenceTransaction) closeRejectedStage(owner *Automat
 	if !tx.cleanupMu.TryLock() {
 		// The active cleanup pass owns the serialization boundary. A rejected
 		// Stage may be called from its Release callback, so it must not wait or
-		// invoke another Release concurrently. Queue this newer obligation for
-		// the active pass to drain immediately after the current callback.
+		// invoke another Release concurrently. Keep the obligation visible in
+		// the ordinary pending queue; the active pass detaches it after the
+		// callback returns, while concurrent status/retry calls remain nonblocking.
 		tx.mu.Lock()
 		tx.assignPendingOrderLocked(owner)
-		for _, pending := range tx.pendingImmediate {
-			if pending == owner {
-				tx.mu.Unlock()
-				return cause
-			}
-		}
-		tx.pendingImmediate = append(tx.pendingImmediate, owner)
-		tx.cleanupGeneration++
+		tx.mergePendingLocked([]*AutomationOwnedValue{owner})
 		tx.mu.Unlock()
 		return cause
 	}
@@ -1386,15 +1380,18 @@ func (tx *AutomationOwnedReferenceTransaction) reserveCleanupOrderLocked(owners 
 func (tx *AutomationOwnedReferenceTransaction) closeOwners(owners []*AutomationOwnedValue) error {
 	if tx == nil || len(owners) == 0 { return nil }
 	// Owners transferred by Commit/Rollback join the shared LIFO cleanup
-	// queue. However, a nested Clone rollback that already failed during the
-	// admission operation must not be attempted a second time by this
-	// incidental drain. Its first retry belongs to an explicit RetryCleanup
-	// call. The drain still releases older owners and retains the deferred
-	// clone obligation in the same ordered queue.
+	// queue. Do not turn a terminal operation into an implicit retry of an
+	// obligation that already failed during an earlier Stage/Release callback:
+	// that retry belongs to the explicit RetryCleanup API. Newly transferred
+	// owners remain queued alongside the earlier obligation.
 	tx.mu.Lock()
+	hadPendingCleanup := len(tx.pending) != 0 || len(tx.pendingImmediate) != 0 || len(tx.pendingCloneCleanup) != 0
 	tx.reserveCleanupOrderLocked(owners)
 	tx.mergePendingLocked(owners)
 	tx.mu.Unlock()
+	if hadPendingCleanup {
+		return nil
+	}
 	_, err := tx.retryCleanupStatus(false)
 	return err
 }
@@ -1579,8 +1576,16 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 	drainImmediate := func() {
 		for {
 			tx.mu.Lock()
-			immediate := tx.pendingImmediate
-			tx.pendingImmediate = nil
+			// Re-entrant rejected Stages publish into pending so concurrent
+			// observers can see the obligation while this callback is blocked.
+			// Once the callback returns, promote that newly queued work into the
+			// active pass before older detached owners are released.
+			immediate := tx.pending
+			tx.pending = nil
+			if len(tx.pendingImmediate) != 0 {
+				immediate = append(immediate, tx.pendingImmediate...)
+				tx.pendingImmediate = nil
+			}
 			if tx.inFlightOwners == nil {
 				tx.inFlightOwners = make(map[*AutomationOwnedValue]struct{}, len(immediate))
 			}
