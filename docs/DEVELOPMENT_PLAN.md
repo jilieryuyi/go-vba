@@ -19446,3 +19446,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused semantic/runtime/interpreter tests and full suite in a Go-enabled checkout. No tests executed in this GitHub-only pass; no pass claimed.
 - CI remains explicitly ignored.
 - Progress: one semantic alias-resolution defect and one remaining Windows compile defect fixed; SEM015 reproduction and runtime panic/timeout remain open.
+
+
+## 2026-12-22 — Follow-up: 25-failure report and semantic resolver precedence
+
+- [x] Hardened explicit `ReferenceAlias.Module.Member` Get-target resolution: the resolver alias map is authoritative for identifying a loaded qualifier; local value declarations still shadow it. This avoids relying on the first lexical symbol returned by `scope.Lookup`. Commits: `d78681fc10b9091e39745f0f0ad77f2d793d6301`, `b77f6507e553196804d9b5ab86977e2ae53dfde9`.
+- [x] Resolve project Class Module type symbols directly from the project type namespace after checking module-local declarations and before imported/sibling visibility layers. This prevents unrelated same-named visible members from masking `Record`/`Customer` class types, allowing indexed and implicit-default Property Get targets to be classified. Commit: `d6acd64ef3106cd9ec421e3dde3677715bd8f9ad`.
+- [x] Reconciled reported Windows/Interpreter compile errors with current source: the listed TypeLib, VARIANT pointer, array index, dynamic-array encoder, Long conversion and UDT redeclaration sites are already corrected in current HEAD. The report's `int32(test.bound.Lower)` and three-argument `encodeVBAFileDynamicArray` diagnostics specifically describe older source than current `main`.
+- [ ] Verify the semantic fixes with focused tests and full suite in a Go-enabled checkout.
+- [ ] Obtain the full panic/timeout stack and complete compiler diagnostics if they persist on latest HEAD.
+- No Go tests or cross-compiles executed in this GitHub-only pass; no pass claimed. CI ignored.
