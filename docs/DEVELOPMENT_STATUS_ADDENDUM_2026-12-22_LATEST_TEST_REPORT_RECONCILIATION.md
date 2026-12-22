@@ -190,3 +190,11 @@ GitHub source inspection only. This session did not execute Go commands. No pass
 - Updated With-relative UDT array test fixtures to supply valid upper bounds; prior empty bounds caused SEM018 and invalidated the intended nested-member test. Commit: `085ef539527b6fa1cb42398ae0e01d24c180c837`.
 - Current main already contains the Windows unsafe.Pointer nil comparisons and UDT int32/MinInt32 conversions. The corresponding reported compiler errors therefore appear to come from a checkout older than the current main.
 - No Go tests or cross-compiles executed; no pass claimed. CI ignored. Full panic/timeout stack still needed.
+
+
+## Qualified module visibility / go vet follow-up
+
+- `ResolveQualifiedModuleMember` now accepts `DefaultAccess` standard-module members in addition to Public/Global. Explicit Private remains excluded. This addresses the qualified-module test fixture where the module-level variables omit an explicit access modifier. Commit: `880afbd2b804cc1297697861b16b758374ad5372`.
+- Corrected `fmt.Errorf` formatting for `VBAFileMode` in `internal/interpreter/context.go` from `%s` to `%v`. Commit: `dda7dc9b7512cd0c462557d2735baaf0c5a0ac27`.
+- The With-relative UDT array fixtures and recursive imported UDT scope propagation were already corrected in commits `085ef539527b6fa1cb42398ae0e01d24c180c837` and `d39c8c1b28b454baab5c92824be59dbd8d043086`. The reported SEM018 and Windows pointer errors reflect source older than the current main state; current files contain complete array bounds and nil pointer comparisons.
+- No Go tests, vet, or cross-compiles were executed in this pass. CI ignored. Full panic/timeout stack remains unavailable because the report is truncated.
