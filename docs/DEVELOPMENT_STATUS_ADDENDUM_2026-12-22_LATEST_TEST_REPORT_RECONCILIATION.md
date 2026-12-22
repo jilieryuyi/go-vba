@@ -166,3 +166,10 @@ GitHub source inspection only. This session did not execute Go commands. No pass
 - Project Class Module names are resolved directly from the project type namespace before imported/sibling layers after module-local lookup; commit `d6acd64e`. This addresses the reported `Record`/`Customer` SEM015 path and should allow Property Get target checks to classify correctly; requires Go test verification.
 - Reported Windows/Interpreter compiler errors conflict with current source: the exact TypeLib and VARIANT sites use integer zero/comparable dimensions, Interpreter uses `int(test.bound.Lower)`, the fixed-string-size encoder, `runtime.Long(int32(value))`, and the UDT variable has a distinct name. The `int32` index and old encoder signature in the report indicate an older checkout.
 - No Go tests or cross-compiles executed. Panic/timeout stack and complete remaining failures not supplied. CI ignored.
+
+
+## 2026-12-22 — Follow-up: UDT layout compile fixes
+
+- Commit `8e312ddea4b4149d943235c4c7a55c6c0c550a05` fixes UDT layout tests' int64-to-int32 conversions for VBA Long and the two negative MinInt32 uint32 bit-pattern constants.
+- Current Windows TypeLib/VARIANT source no longer contains the reported overflow, dimension mismatch, or pointer-vs-nil expressions; likely stale checkout/log relative to current main.
+- Project-reference SEM030 and class-type SEM015 still require focused reproduction on exact current HEAD; no tests executed in this GitHub-only pass. Panic/timeout stack still missing. CI ignored.
