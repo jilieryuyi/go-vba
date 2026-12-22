@@ -25763,3 +25763,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Added `TestUnixFallbackWALSnapshotTempCleanupDoesNotBlockOnFIFOReplacement` to the existing grouped Unix fallback WAL test file. Its enumeration hook displaces the observed regular temp and installs a FIFO at the same name.
 - The test requires cleanup to return an error without blocking, preserve the FIFO replacement, and leave the displaced original payload unchanged. The production fallback uses descriptor-relative `openat(O_NOFOLLOW|O_NONBLOCK)` for candidate inspection and mutation.
 - No additional test file was created. The regression is committed on `main`; native execution remains pending because Actions jobs are still awaiting runner allocation (Issue #10).
+
+
+### 2026-12-22 — Unix fallback WAL cleanup directory-sync retry coverage
+
+- Added an invocation-scoped directory-sync callback to the existing Unix fallback cleanup helper; production continues to call `directory.Sync()` on the retained descriptor.
+- Added `TestUnixFallbackWALSnapshotTempCleanupRetriesDirectorySync` to the existing grouped fallback WAL test file. It injects a sync failure after orphan removal, checks the error is preserved, then verifies an empty retry calls sync again and succeeds.
+- The regression also verifies the callback receives the pinned directory handle. It skips native AIX, where directory fsync through this read-only handle is explicitly unsupported.
+- No new test file was added. Source, test, and plan updates are committed on `main`; native test execution remains pending CI runner allocation (Issue #10).
