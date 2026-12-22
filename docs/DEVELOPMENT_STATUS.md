@@ -25974,3 +25974,11 @@ Re-fetched the named files from current `main` and compared the supplied diagnos
 **Open issue:** `TestDiagnoseImplementsDirectiveUsesReferencedProjectTypeIdentity` still exists and expects SEM048. The supplied failure says diagnostics are empty. The current scope builder places the owning project's declarations ahead of imported project exports, and type comparison uses resolved owner identity; however, this acceptance failure is not considered fixed until the qualified interface/method path is traced and verified.
 
 The supplied report omits the tested commit SHA, most of the 50 failures, and complete panic/timeout stacks. No speculative edits were made for those truncated or stale examples. No Go test pass is claimed. CI was not inspected or used, per instruction.
+
+## 2026-12-22 — Interpreter file API width reconciliation
+
+- Commit `32784f3ed29ad09fde6e633509b2b6f06e43b944` updates the existing `internal/interpreter/get_put_file_test.go`: `GetFileBytes` byte count and `SetRandomRecordLength` record lengths now use `int`, and local test-case `recordLen` fields match that API. No test file was added.
+- Current `main` already contains the `executeFileSourceResult` error-asserting helper at the cited source-level Get test and all six Windows SAFEARRAY element callback signatures match the production type. The repeated diagnostics for those lines appear stale relative to current main.
+- Semantic `AcceptsArguments` source currently accepts the ParamArray omitted-placeholder cases by treating `*ast.MissingExpression` at the ParamArray slot as a skipped element. The three repeated false results remain unresolved pending a runnable reproduction from the exact failing checkout; required fixed parameters remain mandatory.
+- No Go tests were executed in this GitHub-only editing pass. CI was not inspected or used. Panic/timeout and the remaining truncated compile diagnostics remain open; no test pass is claimed.
+- Plan update: `b238a29b86614600d46e6603e9d2c49acd3e5e45`.
