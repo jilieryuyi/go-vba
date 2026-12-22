@@ -32,3 +32,23 @@
 - Implementation: no production change justified by this audit; no speculative syscall, unsafe fallback, or ACL claim was added.
 - Tests: existing grouped AIX/Solaris regressions retained; no duplicate test or new test file added.
 - Overall slice: **3/6 plan items completed (50%)**; remaining items require platform API/semantics evidence and a demonstrable safe implementation path.
+
+
+## 2026-12-22 — Descriptor-based ACL API feasibility follow-up
+
+Official platform documentation identifies a viable *inspection direction*, but not yet a verified implementation:
+
+- **AIX:** IBM recommends `aclx_fget(fd, ...)` over the older `acl_fget`. It retrieves the ACL associated with the already-open file descriptor and reports ACL type and required buffer size separately. AIX supports multiple ACL types, and the type/format depends on the filesystem. References: [IBM AIX ACL management](https://www.ibm.com/docs/en/aix/7.2.0?topic=lists-access-control-list-management) and [IBM aclx_get/aclx_fget reference](https://www.ibm.com/docs/pl/ssw_aix_71/bostechref/bostechref_pdf.pdf?view=kc#page=64).
+- **Solaris:** Oracle documents `facl_get(fd, flag, &acl)` as descriptor-based retrieval; the interfaces support both POSIX-draft and NFSv4 ACL models. `ACL_NO_TRIVIAL` must not be used if the policy needs the complete ACL. Oracle also documents that audit ACEs may be omitted for callers lacking the required privilege, so a successful but privilege-limited read must not be mistaken for a complete security view. References: [Oracle facl_get(3SEC)](https://docs.oracle.com/cd/E19082-01/819-2248/6n4i51ri6/index.html) and [Oracle ACL overview](https://docs.oracle.com/cd/E88353_01/html/E37853/acl-7.html).
+
+### Engineering conclusion
+
+The earlier statement that ACL inspection APIs were not yet established is narrowed: both operating systems document descriptor-based APIs suitable for inspecting the pinned directory object. However, this does **not** establish that the current Go package can safely call them. The AIX API needs native ACL-type and buffer-size handling; Solaris needs model-aware parsing and an explicit policy for privilege-hidden audit entries. No Go binding/cgo policy or native test evidence has yet been established. Therefore the production owner/mode check remains unchanged and must not be described as extended-ACL verification.
+
+### Updated plan status
+
+- [x] Identify documented AIX and Solaris descriptor-based ACL retrieval APIs.
+- [x] Record model/privilege caveats that affect fail-closed interpretation.
+- [ ] Establish an acceptable Go binding strategy and confirm target headers/libraries.
+- [ ] Implement descriptor-bound ACL inspection with explicit handling of unknown/incomplete ACL views.
+- [ ] Add grouped target-specific regressions and native validation when supported.
