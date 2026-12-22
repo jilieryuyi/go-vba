@@ -19434,3 +19434,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused tests and full suite in a Go-enabled checkout. No tests executed in this GitHub-only pass; no pass is claimed.
 - CI remains explicitly ignored.
 - Progress: 5 source/test files repaired or reconciled in this pass; unresolved SEM015 reproduction and runtime panic/timeout diagnosis remain open.
+
+
+## 2026-12-22 — Follow-up: repeated 26-failure report (latest source reconciliation)
+
+- [x] Fixed a real remaining bug in the missing-module Get-target case: project-reference aliases are registered as `ProjectReferenceSymbol` in lexical scope, so the prior shadow check incorrectly bypassed `Alias.Module.Member` resolution. The resolver now permits the explicit reference path when the visible alias symbol is `ProjectReferenceSymbol`, while still respecting actual local/value shadowing. Commit: `d6ffe0141aba7a813e3c1bfeabf567fdbb03164c`.
+- [x] Fixed the remaining inline uint64 SAFEARRAY pointer comparison in the Windows VARIANT test (`pointer == 0`). Commit: `bd41277e27b674cfcff2d2c866a16bd8ff2db092`.
+- [x] Reconciled repeated compiler diagnostics against current `main`: the reported TypeLib constant/dimension errors and Interpreter array-index/fixed-string/Long/UDT redeclaration errors are already corrected in checked-in source. The first VARIANT pointer comparison is also corrected; the inline comparison was the one missed and is now fixed.
+- [ ] Reproduce remaining SEM015 for class-module types `Record` and `Customer` on exact latest HEAD. Current fixtures no longer declare colliding locals (`recordValue`, `customerValue`), and the class-type fallback is present; supplied repeated output may be from an older checkout. Do not add speculative resolver changes without a fresh reproduction.
+- [ ] Obtain complete compiler output and panic/timeout stack; supplied report is truncated and does not identify those failures.
+- [ ] Run focused semantic/runtime/interpreter tests and full suite in a Go-enabled checkout. No tests executed in this GitHub-only pass; no pass claimed.
+- CI remains explicitly ignored.
+- Progress: one semantic alias-resolution defect and one remaining Windows compile defect fixed; SEM015 reproduction and runtime panic/timeout remain open.
