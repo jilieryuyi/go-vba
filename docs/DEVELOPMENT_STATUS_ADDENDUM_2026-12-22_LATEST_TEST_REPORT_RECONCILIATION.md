@@ -173,3 +173,11 @@ GitHub source inspection only. This session did not execute Go commands. No pass
 - Commit `8e312ddea4b4149d943235c4c7a55c6c0c550a05` fixes UDT layout tests' int64-to-int32 conversions for VBA Long and the two negative MinInt32 uint32 bit-pattern constants.
 - Current Windows TypeLib/VARIANT source no longer contains the reported overflow, dimension mismatch, or pointer-vs-nil expressions; likely stale checkout/log relative to current main.
 - Project-reference SEM030 and class-type SEM015 still require focused reproduction on exact current HEAD; no tests executed in this GitHub-only pass. Panic/timeout stack still missing. CI ignored.
+
+
+## Windows pointer compile follow-up
+
+- Fixed `unsafe.Pointer == 0` to `unsafe.Pointer == nil` in `automation_safearray_late_cleanup_windows_test.go` and the relevant VARIANT callback in `automation_variant_windows_test.go`.
+- Confirmed integer pointer representations (`uintptr` and `uint64`) retain zero comparisons.
+- Commits: `51f2b503e92e293e4c5bc9548c547a48f5e8ff02`, `21d27ff415c0f8b52b50883e686d5d962b40f996`.
+- Latest reported UDT compile failures are already corrected in current main source; likely report/checkout mismatch. Reference SEM030 still needs a focused run on exact current HEAD. No Go tests/cross-builds executed; CI ignored.
