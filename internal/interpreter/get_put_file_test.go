@@ -1970,7 +1970,7 @@ func TestPutRejectsThreeLevelNestedUDTIdentityMismatchAtomically(t *testing.T) {
 			if position != 0 {
 				t.Fatalf("file position after rejected Put = %d, want 0", position)
 			}
-			if !ctx.IsFileNumberOpen(48) {
+			if !ctx.openFiles[48] != nil {
 				t.Fatal("file was closed after rejected Put")
 			}
 		})
@@ -2063,7 +2063,7 @@ func TestBinaryAndRandomGetThreeLevelNestedUDTDecodeFailurePreservesDestination(
 			if position != int64(len(data)) {
 				t.Fatalf("%s stream position after malformed deep Get = %d, want %d", tt.name, position, len(data))
 			}
-			if !ctx.IsFileNumberOpen(49) { t.Fatal("file was closed after failed Get") }
+			if !ctx.openFiles[49] != nil { t.Fatal("file was closed after failed Get") }
 			if !bytes.Equal(fs.files[path].data, data) { t.Fatal("failed Get modified source bytes") }
 		})
 	}
@@ -2141,7 +2141,7 @@ func TestPutRejectsMixedNestedAndFixedUDTArrayIdentityMismatchAtomically(t *test
 			position, err := ctx.openFiles[50].stream.Seek(0, io.SeekCurrent)
 			if err != nil { t.Fatal(err) }
 			if position != 0 { t.Fatalf("file position after rejected Put = %d, want 0", position) }
-			if !ctx.IsFileNumberOpen(50) { t.Fatal("file was closed after rejected Put") }
+			if !ctx.openFiles[50] != nil { t.Fatal("file was closed after rejected Put") }
 		})
 	}
 }
@@ -6365,7 +6365,7 @@ func TestRandomSeekExtendsWritableFileToSelectedRecord(t *testing.T) {
 			if got, err := ctx.Loc(147); err != nil || got != 3 {
 				t.Fatalf("Loc after Random Seek to record 3 = %d, %v; want 3", got, err)
 			}
-			if got, err := fs.files[path].(*memoryVBAStream).Seek(0, io.SeekCurrent); err != nil || got != 8 {
+			if got, err := fs.files[path].Seek(0, io.SeekCurrent); err != nil || got != 8 {
 				t.Fatalf("cursor after Random Seek to record 3 = %d, %v; want byte offset 8", got, err)
 			}
 			if err := ctx.CloseFileNumber(147); err != nil {
@@ -8918,7 +8918,7 @@ func TestRandomGetTruncatedRecordPreservesDestinationAtEveryPrefixLength(t *test
 			// Repair the provider contents without replacing the open stream.
 			// A repeated source-level Get for the same record must now succeed,
 			// clear the last-Get EOF state, and publish the complete value.
-			stream := fs.files[path].(*memoryVBAStream)
+			stream := fs.files[path]
 			stream.data = append([]byte(nil), payload...)
 			executeFileSource(t, ctx, "Get #133, 2, value")
 			got, err = ctx.Variables.Get("value")
