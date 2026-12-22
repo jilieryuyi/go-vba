@@ -272,3 +272,13 @@ GitHub source inspection only. This session did not execute Go commands. No pass
 - Class/UDT: class modules are indexed as project-level `ClassSymbol` and `ClassScope`; public standard-module UDTs are copied into `ProjectMembers`. Runtime inspection of the tested scope chain is still required.
 - Qualified module: direct module-scope member lookup and access checks are present; because all fixture targets use the same span, the aggregate SEM030 does not reveal which member generated it.
 - Required next evidence: test checkout HEAD (`git rev-parse HEAD`), focused test output, and complete panic/timeout stack. Tests remain in `internal/semantic/project_test.go`; CI ignored. No Go tests were executed in this session.
+
+
+## 153-failure follow-up — parameter defaults, enum ambiguity, inherited types and Get target classification
+
+- [x] Suppress secondary optional-default diagnostics for expressions whose referenced identifier is already diagnosed as ambiguous: `4021f4dd97ec4fb8e328a9be29e4928c7b928090`.
+- [x] Align ambiguity detection with `ResolveExpression`, the same walker used by project-reference binding: `13c0dc3bb59cca46130a5bd96c40231f5246cde4`.
+- [x] Search inherited type namespaces layer-by-layer, ignoring nearer value-only groups: `72dbce5d498a11c073a0f9d62e2af6dba04d8d6f`.
+- [x] Preserve variable classification for known qualified-module members when type resolution fails, avoiding a secondary SEM030: `197c3e5df1a723f0cfda344454731f1c9911197c`.
+- [ ] Focused and full Go tests remain unexecuted in this session; do not interpret source commits as a passing test result. Further Enum SEM029 / qualified-module SEM030 reproduction needs complete focused output and panic stack.
+- Existing test file retained; CI ignored.
