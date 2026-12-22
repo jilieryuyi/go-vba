@@ -28,3 +28,11 @@
 - Committed a change in internal/runtime/automation_owned_reference.go: RetryCleanupStatus now drains the immediate rejected-Stage queue after each detached callback, before processing older detached owners. Cleanup callbacks remain outside tx.mu; failures remain queued for retry.
 - Nested Clone assertion and Commit timeout remain unresolved. The visible Clone path attempts rollback of the earlier acquired sibling before returning its retained cleanup scope; the local test result still needs exact checkout verification. Commit excerpt still omits the blocked goroutine.
 - No Go tests run in this GitHub-only session. No passing result claimed. CI ignored.
+
+
+## 2026-12-22 — 80-failure report
+
+- Remote main verified at `5a1f5f21223a2a03b9ca91a8df1ecd6e0ae7d9eb`; includes LIFO reentrant cleanup change `48ff6a392eca41dd27f9632211323828ab30d62b`.
+- User still reports `[B A N]`; this does not match the current remote source's per-callback pendingImmediate drain. Require local checkout SHA and `git status --short` before changing this code again.
+- Separate infrastructure issue: Windows linker cannot resize `interpreter.test.exe` because disk is full. This explains a build failure, not by itself the runtime Commit timeout.
+- Nested Clone and Commit timeout remain open pending reproducible current-HEAD output and full goroutine dump. No local Go tests run here. CI ignored.
