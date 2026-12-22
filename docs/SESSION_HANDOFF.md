@@ -8240,3 +8240,12 @@ Date: 2026-12-11
 - Production implementation is in `host_argument_transaction_registry_wal_fs_linux.go`. The final quarantine unlink is bounded by the owner-controlled-directory trust assumption: effective-UID ownership, no group/world write bits; same-UID processes and ACL grants remain trusted.
 - Hooks are invocation-scoped; avoid introducing package-global test hooks.
 - Run focused Linux tests, full tests, race, Vet, and inspect the latest push CI jobs. Do not count queued jobs as passes; continue development independently of queue state.
+
+
+## Continuation — 2026-12-22 FreeBSD WAL quarantine primitive availability
+
+- Added `TestFreeBSDWALSnapshotTempCleanupFailsClosedWhenRenamePrimitiveUnavailable` in the existing FreeBSD WAL test file.
+- The grouped subtests inject a nil rename primitive, `EOPNOTSUPP`, and `EIO`; they verify no ordinary unlink/rename fallback, expected invocation counts, error identity where applicable, and unchanged original inode/content.
+- Test commit: `c41ad26e66e89d4a8968acdd84caa46b1e1baf96`. No production change or additional test file.
+- Native FreeBSD test execution remains pending. Check the new push workflow for actual runner steps/logs; do not count queued jobs as validation.
+- Next: review directory-sync failure and multi-entry cleanup aggregation for the FreeBSD WAL snapshot batch.
