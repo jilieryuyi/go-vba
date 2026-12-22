@@ -633,3 +633,20 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Focused diagnostic runner | Present and reviewed on main | 100% |
 | Focused tests | Awaiting diagnostic execution and complete log | 0% |
 | Full Go suite | Not run; blocked on focused diagnosis | 0% |
+
+## 2026-12-22 — Restore explicit cleanup retry boundaries
+
+- [x] Reproduced the first failure's control flow by inspection: `retainRejectedOwner` queued a failed candidate on an already-closed cell and immediately called `cell.RetryCleanup()`, causing a second Release attempt before `Write` returned. Removed that implicit retry; the first failed attempt remains queued for the caller's explicit retry.
+- [x] Traced the reentrant transaction failure: `drainImmediate` detached all of `tx.pending`, so it consumed generic work admitted by reentrant `closeOwners` calls. Restricted this drain to `pendingImmediate` only. Reentrant rejected-Stage owners are now admitted to that dedicated queue; generic nested owners remain in `pending` for the next explicit `RetryCleanupStatus` pass.
+- [x] Kept changes in the existing runtime source and existing consolidated runtime test file; no new test file added. Existing regression tests directly cover the two corrected behaviors: `TestAutomationOwnedReferenceCellWriteRejectedValueCleanupCanBeRetried` and `TestAutomationOwnedReferenceRetryCleanupStatusReportsReentrantWork`.
+- [ ] Run the two focused tests on synchronized `main` and confirm the first Release count is exactly one before explicit retry, and the nested owner remains in `pending` until the second pass.
+- [ ] The basic Commit transfer timeout remains unresolved. Its supplied stack is truncated before the blocked test goroutine's application frames; do not change global/cell lock ordering until the full `GOTRACEBACK=all` diagnostic log identifies the wait site.
+- [ ] After the focused tests pass, rerun the three-test diagnostic script and then the full local Go suite. CI remains intentionally ignored; no test pass is claimed from this GitHub editing session.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Closed-cell rejected Write cleanup | Removed implicit second retry; focused test pending | 95% |
+| Reentrant transaction cleanup queue | Separated immediate rejected-Stage queue from generic pending work; focused test pending | 95% |
+| Commit transfer/release timeout | Still needs complete goroutine stack | 20% |
+| Focused regression tests | Existing tests identified; awaiting Windows execution | 0% |
+| Full Go suite | Not run; awaiting focused verification | 0% |
