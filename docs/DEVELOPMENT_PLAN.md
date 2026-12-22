@@ -575,3 +575,22 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Focused diagnostic runner | Updated for latest three failures | 100% |
 | Full Go suite | Not run in this editing session | 0% |
 
+
+## 2026-12-22 — Repeated StageBatch failures and diagnostic runner correction
+
+- [x] Re-fetched `main`: the selective `closeOwners` retry change from the preceding iteration is present. The newly supplied test summary is identical to the previous failures and does not include the local checkout SHA or the focused diagnostic log, so it does not establish whether the updated commit was actually tested.
+- [x] Repaired `diagnose-owned-reference.ps1`: its test-filter assignment had a missing closing quote, and a duplicate test pipeline had been appended. The filter now names exactly the two StageBatch regressions and the basic Commit transfer test; the duplicate pipeline is removed.
+- [ ] Re-run the focused tests from a clean checkout synchronized with `origin/main`; capture the script's printed HEAD and the complete `owned-reference-diagnostic.log`.
+- [ ] If either StageBatch assertion still fails on the current HEAD, use the focused output and inspect the exact queue lengths / defer flags at the terminal drain before making another production change. Do not layer another speculative retry condition over the existing fix.
+- [ ] Commit transfer timeout remains unresolved. The supplied stack ends in the testing alarm and a truncated goroutine-1 frame; require the complete `GOTRACEBACK=all` dump before changing lock ordering.
+- [ ] Full suite remains unverified in this editing session; CI remains intentionally ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| StageBatch panic cleanup retry | Code change present on main; same failure reported again, local revision/log missing | 90% |
+| Clone cleanup queued during peer pass | Code change present on main; same failure reported again, local revision/log missing | 90% |
+| Diagnostic runner | Filter and duplicate-pipeline defects corrected | 100% |
+| Commit transfer timeout | Awaiting complete goroutine dump | 20% |
+| Focused Go tests | Not executable in GitHub editing session; awaiting user diagnostic | 0% |
+| Full Go suite | Not run | 0% |
+
