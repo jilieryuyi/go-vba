@@ -18886,3 +18886,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Obtain actual Linux, Windows, macOS, and supported BSD runner execution; separately validate FreeBSD 15.1+ runtime behavior. Cross-compilation alone is not runtime verification.
 - Validation: current main-head push run #28784 (ID `50936894610`) has Linux, Windows, and macOS jobs queued with `steps=null` and no logs. Issue #10 remains open. No gofmt, test, race, vet, Checkptr, or native-platform pass is claimed.
 - Progress: FreeBSD quarantine collision exhaustion regression is implemented and recorded; broader BSD/AIX/Solaris primitive audit and runner-backed validation remain open.
+
+
+## 2026-12-22 — BSD/AIX/Solaris no-replace syscall surface audit
+
+- [x] Verify the repository's pinned `golang.org/x/sys v0.28.0` generated syscall surface for OpenBSD/amd64, NetBSD/amd64, DragonFly/amd64, AIX/ppc64, and Solaris/amd64.
+- [x] Confirm the inspected target wrappers expose descriptor-relative `Renameat`, but not a corresponding no-replace rename operation in the package API. Ordinary `Renameat` is not an acceptable substitute because it may replace an existing quarantine destination.
+- [x] Preserve the conservative fallback on these targets; do not invent syscall numbers/flags or claim atomic quarantine semantics without verified target ABI and runtime tests. Keep the remaining pathname check-to-remove race explicit.
+- [ ] Continue platform-native ABI/ACL research, especially Solaris/AIX WAL marker durability and OpenBSD/NetBSD/DragonFly atomic rename options. Any implementation must be isolated by build tags and covered in the existing grouped platform test files.
+- [ ] Run the existing fallback tests and native target validation on actual runners. Latest status-document push run #28786 (ID `50937506120`) is queued; inspect jobs for runner assignment and logs.
+- Progress: pinned dependency wrapper surface checked on five target families; no safe new atomic primitive was established. Conservative behavior retained; runtime validation remains pending.
