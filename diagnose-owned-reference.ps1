@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 
-# Verify that diagnostics run against the exact current origin/main revision.
+# Run diagnostics only against the exact, clean origin/main revision.
 $repoRoot = (& git rev-parse --show-toplevel 2>$null)
 if ($LASTEXITCODE -ne 0 -or -not $repoRoot) {
     throw 'Run this script from inside the go-vba Git checkout.'
@@ -35,10 +35,8 @@ $volume = Get-PSDrive -PSProvider FileSystem |
     Where-Object { $_.Free -ge $minimumFreeBytes } |
     Sort-Object -Property Free -Descending |
     Select-Object -First 1
-
 if (-not $volume) {
-    Get-PSDrive -PSProvider FileSystem |
-        Format-Table -AutoSize Name, Root, Free, Used
+    Get-PSDrive -PSProvider FileSystem | Format-Table -AutoSize Name, Root, Free, Used
     throw 'No filesystem volume has at least 8 GiB free.'
 }
 
@@ -46,8 +44,7 @@ $buildRoot = Join-Path $volume.Root 'go-vba-build'
 $tempDir = Join-Path $buildRoot 'tmp'
 $cacheDir = Join-Path $buildRoot 'gocache'
 $logFile = Join-Path $buildRoot 'owned-reference-diagnostic.log'
-New-Item -ItemType Directory -Force -Path $tempDir, $cacheDir |
-    Out-Null
+New-Item -ItemType Directory -Force -Path $tempDir, $cacheDir | Out-Null
 
 $env:TEMP = $tempDir
 $env:TMP = $tempDir
@@ -63,23 +60,11 @@ Write-Host "GOTMPDIR=$(go env GOTMPDIR)"
 Write-Host "GOCACHE=$(go env GOCACHE)"
 Write-Host "Full diagnostic log: $logFile"
 
-$pattern = '^(TestAutomationOwnedReferenceCellWriteRejectedValueCleanupCanBeRetried|TestAutomationOwnedReferenceRetryCleanupStatusReportsReentrantWork|TestAutomationOwnedReferenceStageBatchRetainsCleanupPanicWhilePeerBatchIsInFlight|TestAutomationOwnedReferenceStageBatchQueuesCloneCleanupDuringAnotherCleanupPass|TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases)
-go test -p 1 ./internal/runtime -run $pattern -count=1 -v -timeout 60s 2>&1 |
+$pattern = '^(TestAutomationOwnedReferenceCellWriteRejectedValueCleanupCanBeRetried|TestAutomationOwnedReferenceRetryCleanupStatusReportsReentrantWork|TestAutomationOwnedReferenceStageBatchRetainsCleanupPanicWhilePeerBatchIsInFlight|TestAutomationOwnedReferenceStageBatchQueuesCloneCleanupDuringAnotherCleanupPass|TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases)$'
+& go test -p 1 ./internal/runtime -run $pattern -count=1 -v -timeout 60s 2>&1 |
     Tee-Object -FilePath $logFile
 $testExitCode = $LASTEXITCODE
 
 Write-Host 'Filesystem space after test:'
-Get-PSDrive -PSProvider FileSystem |
-    Format-Table -AutoSize Name, Root, Free, Used
-
-exit $testExitCode
-
-go test -p 1 ./internal/runtime -run $pattern -count=1 -v -timeout 60s 2>&1 |
-    Tee-Object -FilePath $logFile
-$testExitCode = $LASTEXITCODE
-
-Write-Host 'Filesystem space after test:'
-Get-PSDrive -PSProvider FileSystem |
-    Format-Table -AutoSize Name, Root, Free, Used
-
+Get-PSDrive -PSProvider FileSystem | Format-Table -AutoSize Name, Root, Free, Used
 exit $testExitCode
