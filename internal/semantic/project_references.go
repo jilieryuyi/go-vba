@@ -591,9 +591,9 @@ func projectReferenceAliasSymbol(alias string) *Symbol {
 }
 
 // ResolveQualifiedTypeReference resolves a parsed project-qualified Type
-//// reference. ProjectAliases contains the ordered reference path. When the
-//// parser has no explicit module segment, the terminal type name is also the
-//// owning module name; this applies to both direct and multi-hop class paths.
+// reference. ProjectAliases contains the ordered reference path. When the
+// parser has no explicit module segment, the terminal type name is also the
+// owning module name; this applies to both direct and multi-hop class paths.
 func (r *ProjectReferenceResolver) ResolveQualifiedTypeReference(reference *ast.TypeReference) (ResolvedType, error) {
 	if reference == nil || len(reference.ProjectAliases) == 0 {
 		return ResolvedType{}, fmt.Errorf("%w: missing qualified project type path", ErrInvalidTypeTarget)
