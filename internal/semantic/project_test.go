@@ -6291,12 +6291,12 @@ func TestDefaultMemberAcceptsArgumentCount(t *testing.T) {
 		{name: "optional parameter omitted", parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Optional: true}}, count: 0, want: true},
 		{name: "optional parameter supplied", parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Optional: true}}, count: 1, want: true},
 		{name: "optional parameters omitted", parameters: []*ast.Parameter{{Name: "first", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Optional: true}, {Name: "second", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Optional: true}}, count: 0, want: true},
-		{name: "paramarray accepts zero", parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, ParamArray: true, IsArray: true}}, count: 0, want: true},
-		{name: "paramarray accepts many", parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, ParamArray: true, IsArray: true}}, count: 3, want: true},
-		{name: "required then paramarray", parameters: []*ast.Parameter{{Name: "index", Type: long}, {Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, ParamArray: true, IsArray: true}}, count: 0},
+		{name: "paramarray accepts zero", parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true, IsArray: true}}, count: 0, want: true},
+		{name: "paramarray accepts many", parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true, IsArray: true}}, count: 3, want: true},
+		{name: "required then paramarray", parameters: []*ast.Parameter{{Name: "index", Type: long}, {Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true, IsArray: true}}, count: 0},
 		{name: "required then paramarray supplied", parameters: []*ast.Parameter{{Name: "index", Type: long}, {Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true, IsArray: true}}, count: 1, want: true},
-		{name: "paramarray must be final", parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, ParamArray: true, IsArray: true}, {Name: "later", Type: long}}, count: 1},
-		{name: "paramarray cannot follow optional", parameters: []*ast.Parameter{{Name: "value", Type: long, Optional: true}, {Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, ParamArray: true, IsArray: true}}, count: 0},
+		{name: "paramarray must be final", parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true, IsArray: true}, {Name: "later", Type: long}}, count: 1},
+		{name: "paramarray cannot follow optional", parameters: []*ast.Parameter{{Name: "value", Type: long, Optional: true}, {Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true, IsArray: true}}, count: 0},
 		{name: "negative argument count", count: -1},
 	}
 	for _, tc := range cases {
