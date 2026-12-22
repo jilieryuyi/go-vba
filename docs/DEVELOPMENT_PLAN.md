@@ -555,3 +555,23 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Focused diagnostic runner | Committed and revalidated by source inspection | 100% |
 | Full Go suite | Not run in this editing session | 0% |
 
+
+## 2026-12-22 — Retry eligible StageBatch clone cleanup at terminal drain
+
+- [x] Root-caused both newly reported StageBatch assertions to the same over-broad guard in `closeOwners`: any pre-existing cleanup obligation caused Rollback to skip every retry, including partial-clone cleanup scopes that are eligible for a terminal retry.
+- [x] Changed `closeOwners` to distinguish pending owner obligations from partial-clone cleanup obligations. Existing pending owners (including rejected Stage cleanup that is intentionally reserved for explicit `RetryCleanup`) continue to prevent an implicit owner retry. When there are no pending owners, eligible clone cleanup scopes are drained by the terminal cleanup pass; panic-classified scopes are eligible after the peer StageBatch has quiesced, while ordinary nested rollback scopes marked `deferFirstRetry` remain deferred.
+- [x] Reused the existing regression tests in `automation_owned_reference_test.go`; no new test file was created. The two reported tests assert both panic retry after peer-batch completion and ordinary partial-clone retry after a concurrent cleanup pass.
+- [x] Updated `diagnose-owned-reference.ps1` to target these two StageBatch regressions plus the basic Commit transfer timeout, with serial execution, 60-second timeout, and full goroutine traces.
+- [ ] Run the three focused tests on synchronized `main`. This GitHub editing session cannot execute the Windows Go test environment; no test pass is claimed.
+- [ ] The Commit transfer timeout remains unroot-caused: the user-provided stack is truncated before application frames. Inspect the complete diagnostic log before changing global commit/cell lock ordering.
+- [ ] After focused tests pass, run the full suite with `test-with-temp.ps1`. CI remains ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| StageBatch retained cleanup panic retried after peer batch | Fix committed; awaiting focused test | 95% |
+| Clone cleanup queued during another cleanup pass | Fix committed; awaiting focused test | 95% |
+| Rejected Stage pending owner explicit-retry boundary | Preserved in new selective condition; awaiting regression test | 95% |
+| Basic Commit transfer timeout | Root cause unknown; complete goroutine dump required | 20% |
+| Focused diagnostic runner | Updated for latest three failures | 100% |
+| Full Go suite | Not run in this editing session | 0% |
+
