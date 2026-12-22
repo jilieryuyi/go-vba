@@ -19279,3 +19279,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Continue auditing panic/timeout failures only after compiler blockers are reconciled, and distinguish source-level fixes from tests actually executed. CI remains explicitly excluded.
 - Commit: `f219cd0eb6260599e4a8e9f2ba48c0d111163330`.
 - Progress: all six SAFEARRAY element callback test doubles in the named Windows test file now match the current function type. Semantic and Interpreter diagnostics remain open pending exact current-checkout reproduction; no test pass is claimed.
+
+## 2026-12-22 — Interpreter file API width reconciliation and repeated test-report triage
+
+- [x] Align the `internal/interpreter/get_put_file_test.go` regression fixtures with the current file API's `int` byte-count/record-length contract: remove stale `int64` conversions for `GetFileBytes` and `SetRandomRecordLength`, and use `int` for the three local `recordLen` table fields. Keep all coverage in the existing file I/O test file.
+- [x] Recheck the reported `executeFileSource` compile errors against current `main`: the affected source-level Get regression now uses `executeFileSourceResult` to assert execution errors; the void helper remains only for tests that expect success.
+- [x] Recheck the six Windows SAFEARRAY element callbacks: all currently use `(uintptr, unsafe.Pointer, unsafe.Pointer) uintptr`; no repeat edit required.
+- [ ] Reconcile the three reported `DefaultMember.AcceptsArguments` failures with an executable reproduction. Current main's validator accepts the supplied required-fixed-plus-ParamArray fixture shape and routes `*ast.MissingExpression` at the ParamArray position through the skip-element path; the report's false results cannot be reproduced from source inspection alone. Preserve the required-fixed-parameter rejection and do not weaken signature validation.
+- [ ] Obtain the remaining untruncated compiler/panic/timeout diagnostics from the exact checkout that produced the report. Several cited lines/signatures differ from current main, so do not add removed compatibility APIs or change already-correct signatures to satisfy stale output.
+- [ ] Run focused Interpreter/Semantic tests and the full Go suite in a local Go environment when available. No tests were executed in this GitHub-only editing pass; CI is explicitly ignored.
+- Commit: `32784f3ed29ad09fde6e633509b2b6f06e43b944`.
+- Progress: stale file API width mismatches in the identified tests are corrected; SAFEARRAY and `executeFileSource` diagnostics are already corrected in current main; Semantic reproduction and remaining truncated diagnostics remain open. No test pass is claimed.
