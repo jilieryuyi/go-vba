@@ -477,12 +477,15 @@ func TestFreeBSDWALSnapshotTempCleanupPreservesQuarantineWhenRestoreTargetExists
 	_, err = quarantineAndRemoveFreeBSDWALSnapshotTempWithRename(
 		int(directory.Fd()), filepath.Base(path), "registry.wal.snapshot-", expected,
 		func(string) error {
-			return os.WriteFile(path, []byte(replacement), 0600)
+			if err := os.WriteFile(path, []byte(replacement), 0600); err != nil {
+				return err
+			}
+			return injectedErr
 		},
 		renameEntry,
 	)
-	if !errors.Is(err, injectedErr) && err == nil {
-		t.Fatal("cleanup unexpectedly succeeded after quarantine restore target was occupied")
+	if !errors.Is(err, injectedErr) {
+		t.Fatalf("cleanup error = %v, want injected post-quarantine error", err)
 	}
 	if !errors.Is(err, syscall.EEXIST) {
 		t.Fatalf("cleanup error = %v, want restore EEXIST", err)
