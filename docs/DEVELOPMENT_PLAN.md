@@ -19740,3 +19740,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] The Commit timeout remains unlocalized: the supplied stack is truncated before the test goroutine's blocked frame. Capture the complete timeout dump, including the test goroutine and all mutex-owning goroutines, before changing lock order.
 - [ ] The other 174 failures are not named in the supplied output. Obtain the full test log and group failures by package/root cause before making further broad changes.
 - No source/test behavior was changed in this reconciliation because the supplied symptoms do not yet identify a reproducible defect in the fetched current-main source. Tests were not executable through this GitHub editing session; no pass is claimed. CI results are intentionally ignored.
+
+
+## 2026-12-22 — Repair deferred-owner compile errors and duplicate project targets
+
+- [x] Fixed the four Begin-transaction cleanup call sites in `internal/runtime/automation_owned_reference.go`: `retainPendingOwnerDeferred` is invoked as a statement rather than passed to `errors.Join`. The helper's return value is not needed for cleanup bookkeeping, and this is compatible with the helper's no-result declaration in the compiling source snapshot.
+- [x] Fixed `Project.AddReference` in `internal/project/model.go`: reject a second reference to the same loaded target even when the caller supplies a different alias. Target identity uses the stable `Project.Identity()` (GUID when available, otherwise normalized project name), with pointer equality as an explicit same-instance check.
+- [x] Reused the existing regression case `TestProjectReferenceRejectsNamesConflictingWithModulesAndTargets/same_target_cannot_be_referenced_under_two_aliases` in `internal/project/model_test.go`; no new test file was created and no assertion was weakened.
+- [ ] Run the focused project test, runtime package tests, and full `go test ./... -count=1 -v -timeout 10s` against the updated main checkout. This GitHub editing session cannot execute the repository's Windows Go toolchain, so compilation/test success is not yet claimed.
+- CI results remain intentionally ignored.
