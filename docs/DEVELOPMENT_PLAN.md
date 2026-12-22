@@ -19775,3 +19775,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Commit timeout remains unlocalized because the supplied timeout stack ends before the blocked test goroutine's frame. No lock-order change is justified without the complete goroutine dump.
 - Validation: source review only; this GitHub editing session cannot run Go tests. CI remains ignored.
 - Implementation commit: `1f054432c61efd6b394d45567bbf3a9482310568`.
+
+
+## 2026-12-22 — Reentrant immediate-cleanup lifecycle status
+
+- [x] Include pendingImmediate reentrant Stage owners in both LifecycleStatus and the final completion calculation of RetryCleanupStatus. A terminal transaction must not report cleanup complete while a callback-reentered rejected Stage is still queued for immediate cleanup.
+- [x] Add TestAutomationOwnedReferenceLifecycleStatusIncludesImmediateReentrantCleanup to the existing internal/runtime/automation_owned_reference_test.go; verify terminal lifecycle status remains incomplete until the queued owner is discharged, then becomes complete.
+- [ ] Run the focused Automation Owned Reference tests and full Go suite on the exact updated main checkout. No Go tests were executed in this GitHub editing session; no pass is claimed.
+- Commits: 452d5e9 (runtime status), 483ff59 (regression test).
+- CI ignored by request.
