@@ -814,21 +814,21 @@ func TestBuildNativeAutomationVariantArgBufferReclaimsTransferredSafeArrayAfterL
 	}()
 	const arrayPointer = uintptr(0x771100)
 	createCalls, putCalls, destroyCalls := 0, 0, 0
-	safeArrayCreateCall = func(vt, dimensions, bounds uintptr) (uintptr, error) {
+	safeArrayCreateCall = func(vt, dimensions uintptr, bounds unsafe.Pointer) (uintptr, error) {
 		createCalls++
-		if vt != uintptr(AutomationVTVariant) || dimensions != 1 || bounds == 0 {
+		if vt != uintptr(AutomationVTVariant) || dimensions != 1 || bounds == nil {
 			t.Errorf("SafeArrayCreate args vt=%#x dimensions=%d bounds=%#x", vt, dimensions, bounds)
 		}
 		return arrayPointer, nil
 	}
-	safeArrayPutElementCall = func(pointer, indices, value uintptr) uintptr {
+	safeArrayPutElementCall = func(pointer uintptr, indices, value unsafe.Pointer) uintptr {
 		putCalls++
-		if pointer != arrayPointer || indices == 0 || value == 0 {
+		if pointer != arrayPointer || indices == nil || value == nil {
 			t.Errorf("SafeArrayPutElement args pointer=%#x indices=%#x value=%#x", pointer, indices, value)
 		}
 		return 0
 	}
-	safeArrayDestroyCall = func(pointer unsafe.Pointer) uintptr {
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
 		destroyCalls++
 		if pointer != arrayPointer {
 			t.Errorf("SafeArrayDestroy pointer=%#x, want %#x", pointer, arrayPointer)
@@ -883,7 +883,7 @@ func TestBuildNativeAutomationVariantArgBufferClearsTransferredSafeArraysInRever
 	}()
 	pointers := []uintptr{0x771100, 0x772200}
 	createCalls, putCalls := 0, 0
-	safeArrayCreateCall = func(_ uintptr, dimensions, bounds uintptr) (uintptr, error) {
+	safeArrayCreateCall = func(_ uintptr, dimensions uintptr, bounds unsafe.Pointer) (uintptr, error) {
 		if dimensions != 1 || bounds == 0 { t.Errorf("SafeArrayCreate dimensions=%d bounds=%#x", dimensions, bounds) }
 		if createCalls >= len(pointers) { t.Fatalf("unexpected SafeArrayCreate call %d", createCalls+1) }
 		pointer := pointers[createCalls]
@@ -897,7 +897,7 @@ func TestBuildNativeAutomationVariantArgBufferClearsTransferredSafeArraysInRever
 		return 0
 	}
 	var destroyOrder []uintptr
-	safeArrayDestroyCall = func(pointer unsafe.Pointer) uintptr { destroyOrder = append(destroyOrder, pointer); return 0 }
+	safeArrayDestroyCall = func(pointer uintptr) uintptr { destroyOrder = append(destroyOrder, pointer); return 0 }
 	var clearOrder []uintptr
 	failedSecondArrayClear := false
 	var bufferBase uintptr
