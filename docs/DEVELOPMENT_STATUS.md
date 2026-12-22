@@ -25822,3 +25822,12 @@ The user-provided excerpt was compared against the current `main` source. The co
 - These changes are already present in the current main tree; this checkpoint does not duplicate them or add another test file.
 
 **Scope caveat:** the supplied report is truncated and shows only recent diagnostics. This reconciliation does not establish that all 53 failures are fixed. A complete untruncated report is needed to map any remaining diagnostics. No local test execution is claimed; CI results are intentionally ignored per the current development instruction.
+
+
+## 2026-12-22 — AIX/Solaris extended-ACL feasibility checkpoint
+
+- Inspected `go.mod`: Go 1.23; the only declared external dependency is `golang.org/x/sys v0.28.0`.
+- Searched indexed repository source for cgo imports/directives and AIX/Solaris ACL bindings; no matching implementation was surfaced. This is reconnaissance, not proof that every generated or unindexed file is cgo-free.
+- Kept descriptor-based API candidates from the prior audit: AIX `aclx_fget` and Solaris `facl_get`. A real implementation still needs native ABI/type handling, ACL-model semantics, error behavior, and runner-backed tests.
+- Decision: do not introduce cgo or claim ACL enforcement without an explicit repository cgo policy and native target verification. Existing AIX/Solaris WAL owner/mode gates remain partial and do not inspect extended ACL grants.
+- Plan updated with the implementation gate and next decision points. No test files or source files added; no CI results inspected or used.
