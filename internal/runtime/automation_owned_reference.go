@@ -408,6 +408,13 @@ func closeOwnedValueList(values []*AutomationOwnedValue) ([]*AutomationOwnedValu
 		if err := owner.Close(); err != nil {
 			result = errors.Join(result, err)
 			failed = append(failed, owner)
+			continue
+		}
+		// Close can legitimately return nil while a snapshot pin or another
+		// cleanup callback is still active. Do not drop that owner from the
+		// cell's retry queue: its final Release may fail after this pass exits.
+		if owner.cleanupPendingStatus() {
+			failed = append(failed, owner)
 		}
 	}
 	// RetryCleanup prepends failed owners to work registered reentrantly
