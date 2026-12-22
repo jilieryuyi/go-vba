@@ -47,3 +47,9 @@
 
 - Latest report still fails during compile/link with explicit disk-full errors: linker cannot resize interpreter/typelib test executables and runtime compiler cannot write its archive. Tests are not yet a reliable source-validation run.
 - Verify that the prior TMP/TEMP relocation was actually applied to the same PowerShell session/process launching `go test`; inspect `go env GOCACHE`, temp path, and free space on the temp and system drives. Stop Go processes before removing stale `$WORK` directories. No source changes are indicated by this failure. CI ignored.
+
+
+## Continuation — root and semantic linker still out of space
+
+- Current report: root test binary and semantic test binary cannot be resized by `link.exe`; Runtime compiler cannot write `_pkg_.a`. This is a build-storage failure, not a verified code/test failure.
+- The previous temp/cache relocation has not been confirmed: the user has not supplied the actual active temp paths or free-space diagnostics. Obtain `$env:TEMP`, `$env:TMP`, `$env:GOTMPDIR`, `go env GOCACHE`, and `Get-PSDrive -PSProvider FileSystem` from the same PowerShell session. Set all temp variables and cache to a volume with real headroom before rerunning; stop Go processes before cleanup. CI ignored.
