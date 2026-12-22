@@ -1,4 +1,12 @@
 
+## 2026-12-22 — 150-failure follow-up (With lexical references)
+
+- [x] Fixed the With-relative lexical binding de-duplication root cause: each implicit leading-dot member now receives a cloned receiver expression tree, preserving a distinct AST node identity for each syntactic reference while leaving the original AST untouched. Commit: `3105a4c982120b02ab67fb26f06d0009f40ce978`.
+- [ ] Re-run `TestResolveStatementsKeepsWithReceiverAcrossNestedControlFlowAndRestoresScope` and `TestResolveStatementsTraversesBlocksWithinWithScope`; expected receiver binding counts are 7 and 3 respectively.
+- [ ] `parameter_default` still appears in the user's 150-failure report with SEM026 plus SEM013. Current `main` already contains a suppression guard in `DiagnoseOptionalParameterDefaults`, and the guard uses the same `ResolveUnqualified` resolver/error sentinel as the SEM013 pass. These two outcomes should be mutually exclusive for the same identifier/resolver; verify the tested checkout HEAD and inspect the focused test after syncing before adding another suppression branch.
+- [ ] Remaining failures and panic/timeout stacks are not included in the report. Full Go tests have not been run in this source-editing session. CI ignored; same-module tests remain consolidated in `internal/semantic/project_test.go`.
+
+
 ## 2026-12-22 — 153-failure follow-up (parameter defaults, enum ambiguity, type namespaces, Get classification)
 
 - [x] Optional parameter defaults now suppress secondary SEM026/SEM027 when their expression contains a project-reference identifier that the binding pass diagnoses as ambiguous SEM013. Commit: `4021f4dd97ec4fb8e328a9be29e4928c7b928090`.
