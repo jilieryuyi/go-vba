@@ -630,7 +630,7 @@ func TestErrRaiseAfterClearDoesNotReusePreviousRaisedDescription(t *testing.T) {
 			object := &errObject{state: ctx.errState}
 
 			_, firstErr := object.InvokeMember("Raise", []runtime.Variant{
-				runtime.Long(runtime.VBObjectError + 513), runtime.String("old.source"), runtime.String("stale description"),
+				runtime.LongLong(runtime.VBObjectError + 513), runtime.String("old.source"), runtime.String("stale description"),
 				runtime.String("old-help.chm"), runtime.Long(91),
 			})
 			var firstRuntimeErr *runtime.RuntimeError
