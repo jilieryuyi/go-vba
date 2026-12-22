@@ -26113,3 +26113,11 @@ Current source snapshot inspected: `main`, latest visible commit `9badc952063ad2
 - [ ] Commit timeout remains unlocalized because the supplied timeout stack ends before the blocked test goroutine's frame. No lock-order change is justified without the complete goroutine dump.
 - Validation: source review only; this GitHub editing session cannot run Go tests. CI remains ignored.
 - Implementation commit: `1f054432c61efd6b394d45567bbf3a9482310568`.
+
+
+## 2026-12-22 — Reentrant immediate-cleanup lifecycle status
+
+- Updated transaction lifecycle and cleanup completion reporting to include the pending immediate queue used by rejected Stage calls re-entered from Release callbacks.
+- Added one regression to the existing consolidated internal/runtime/automation_owned_reference_test.go; no new test file.
+- Commits: 452d5e9, 483ff59.
+- Validation: source-level review only; Go tests were not run. CI ignored by request.
