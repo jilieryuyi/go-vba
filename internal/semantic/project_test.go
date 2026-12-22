@@ -7426,7 +7426,11 @@ func TestDiagnoseImplementsDirectiveUsesReferencedProjectTypeIdentity(t *testing
 	if required == nil {
 		t.Fatalf("resolved interface %q does not expose its Run declaration: %#v", target.Name, target.Syntax.Declarations)
 	}
-	directDiagnostics := requireImplementedMethod(implementation, target, required, implementationContext, interfaceContext)
+	implementationModule, found := consumer.FindModule(implementation.Name)
+	if !found || implementationModule == nil {
+		t.Fatalf("implementation module %q is missing from consumer project", implementation.Name)
+	}
+	directDiagnostics := requireImplementedMethod(implementationModule, target, required, implementationContext, interfaceContext)
 	if !hasDiagnosticCode(directDiagnostics, "SEM048") {
 		t.Fatalf("direct interface member conformance diagnostics = %+v; implementation type=%#v interface type=%#v",
 			directDiagnostics, implementationType, interfaceType)
