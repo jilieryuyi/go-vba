@@ -191,6 +191,67 @@ func bindWithRelativeGetTarget(expression, receiver ast.Expression) ast.Expressi
 	}
 }
 
+
+// resolveGetTargetUDTField resolves a UDT field in the project that owns the
+// UDT declaration. Imported UDT symbols retain their source declaration, but
+// their fields cannot be looked up in the consumer project's scope tree.
+func resolveGetTargetUDTField(receiverType ResolvedType, fieldName string, scopes *ProjectScopes, references *ProjectReferenceResolver) (ResolvedType, *ast.VariableDeclarator, bool) {
+	if receiverType.Kind != UserDefinedType || receiverType.Symbol == nil {
+		return ResolvedType{}, nil, false
+	}
+	declaration, ok := receiverType.Symbol.Node.(*ast.UserTypeDeclaration)
+	if !ok || declaration == nil {
+		return ResolvedType{}, nil, false
+	}
+	ownerScopes := scopes
+	ownerReferences := references
+	if receiverType.ProjectIdentity != "" && scopes != nil && receiverType.ProjectIdentity != scopes.ProjectIdentity {
+		ownerScopes = nil
+		if references != nil {
+			for alias, view := range references.aliases {
+				if view == nil || view.ProjectIdentity != receiverType.ProjectIdentity || view.project == nil {
+					continue
+				}
+				var err error
+				ownerScopes, err = BuildProjectScopes(view.project)
+				if err != nil {
+					return ResolvedType{}, nil, false
+				}
+				ownerReferences, err = references.ReferencedResolver(alias)
+				if err != nil {
+					return ResolvedType{}, nil, false
+				}
+				break
+			}
+		}
+	}
+	if ownerScopes == nil {
+		return ResolvedType{}, nil, false
+	}
+	for _, field := range declaration.Fields {
+		if field == nil || !strings.EqualFold(field.Name, fieldName) {
+			continue
+		}
+		resolved := ResolvedType{Name: "Variant", Kind: VariantType}
+		if field.Type != nil {
+			var err error
+			if len(field.Type.ProjectAliases) > 0 {
+				if ownerReferences == nil {
+					return ResolvedType{}, nil, false
+				}
+				resolved, err = ownerReferences.ResolveQualifiedTypeReference(field.Type)
+			} else {
+				resolved, err = ownerScopes.ResolveTypeReference(receiverType.ModuleName, field.Type)
+			}
+			if err != nil {
+				return ResolvedType{}, nil, false
+			}
+		}
+		return resolved, field, true
+	}
+	return ResolvedType{}, nil, false
+}
+
 // resolveGetTargetExpression classifies variables, array elements, and
 // statically resolvable UDT/class data fields. It deliberately does not treat
 // property procedures as variable lvalues or guess late-bound member types.
@@ -250,8 +311,8 @@ func resolveGetTargetExpression(expression ast.Expression, moduleName string, sc
 			if receiverKnown && receiverVariable {
 				switch receiverType.Kind {
 				case UserDefinedType:
-					field, err := scopes.ResolveUDTFieldPath(receiverType.ModuleName, receiverType.Name, member.Name)
-					if err == nil && field.Array != nil {
+					_, field, found := resolveGetTargetUDTField(receiverType, member.Name, scopes, references)
+					if found && field.IsArray {
 						return calleeType, true, true
 					}
 				case ClassInstanceType:
@@ -361,11 +422,11 @@ func resolveGetTargetExpression(expression ast.Expression, moduleName string, sc
 		}
 		switch receiverType.Kind {
 		case UserDefinedType:
-			field, err := scopes.ResolveUDTFieldPath(receiverType.ModuleName, receiverType.Name, node.Name)
-			if err != nil {
+			fieldType, _, found := resolveGetTargetUDTField(receiverType, node.Name, scopes, references)
+			if !found {
 				return ResolvedType{}, false, false
 			}
-			return field.Type, true, true
+			return fieldType, true, true
 		case ClassInstanceType:
 			// A Class type imported through a project reference carries the
 			// declaring project's identity. Resolve its instance members against
