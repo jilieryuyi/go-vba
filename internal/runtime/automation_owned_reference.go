@@ -1022,10 +1022,13 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 		owner, err := NewAutomationOwnedValue(values[cell])
 		if err != nil {
 			var cloneErr *AutomationCloneError
-			deferCloneRetry := errors.As(err, &cloneErr) && cloneErr != nil && cloneErr.deferFirstRetry
-			if cloneErr != nil && cloneErr.Cleanup != nil {
+			deferCloneRetry := false
+			if errors.As(err, &cloneErr) && cloneErr != nil && cloneErr.Cleanup != nil {
 				tx.mu.Lock()
 				tx.enqueueCloneCleanupWithOrderLocked(cloneErr, sequence)
+				// Enqueue may promote a cleanup panic to deferred retry. Read
+				// the final decision only after that normalization is complete.
+				deferCloneRetry = cloneErr.deferFirstRetry
 				tx.mu.Unlock()
 			}
 			owners := ownedValueMapValues(cells, next)
