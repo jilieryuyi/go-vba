@@ -19680,3 +19680,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] **Existing regression coverage reused:** changes are confined to `internal/runtime/automation_owned_reference.go`; the panic-retention cases already live together in `automation_owned_reference_test.go`. No additional test file was created.
 - [ ] **CommitTransfersAndReleases timeout:** current main's test body is a short synchronous ownership-transfer regression, and the supplied excerpt omits the goroutine stack frames that would identify the blocked lock/callback. Inspect the complete timeout stack and the exact tested source revision before changing Commit lock ordering speculatively.
 - [ ] **Verification:** Go tests were not run in this environment. No test pass is claimed; CI remains ignored as requested.
+
+
+## 2026-12-22 — Repeated 179-failure report: verify prior partial-clone fix and isolate Commit timeout
+
+- [x] Confirmed the current `main` source contains the Stage and StageBatch panic-retention branches introduced in commit `65021939a865e8a2a39ba055833e9b38429a629d`: both enqueue the partial clone cleanup obligation and return without calling `RetryCleanupStatus` when the returned error matches `ErrAutomationResourceCleanupPanicked`.
+- [x] Confirmed the current regression tests explicitly assert one partial cleanup attempt before retry and a second attempt only after explicit `RetryCleanup`/`Rollback`; they remain consolidated in `internal/runtime/automation_owned_reference_test.go`.
+- [ ] The newly supplied output still reports two attempts before retry despite the guard being present on current `main`. This means the initial error reaching the guard does not yet match the cleanup-panic sentinel (or the test was run against a different checkout). Next source fix must classify the *first* partial Release panic at the point it is caught in `CloneOwnedAutomationValue`, rather than infer it later from the wrapped error. Inspect the exact callback-panic wrapper and preserve it in `AutomationCloneError.Cause`; then add/adjust focused assertions in the existing test file.
+- [ ] `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases` remains unexplained by the truncated stack. Current test is synchronous; do not alter lock ordering without the complete goroutine dump identifying the blocked mutex/callback.
+- [ ] Require the exact test checkout HEAD and complete stack for the Commit timeout. Go tests were not run here; no pass is claimed. CI remains ignored.
