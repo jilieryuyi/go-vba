@@ -114,7 +114,10 @@ func bindWithRelativeGetTarget(expression, receiver ast.Expression) ast.Expressi
 	switch node := expression.(type) {
 	case *ast.MemberExpression:
 		if node.Receiver == nil {
-			return &ast.MemberExpression{NodeBase: node.NodeBase, Receiver: receiver, Name: node.Name}
+			// Each implicit member access is a distinct lexical reference to
+			// the With receiver. Clone its expression nodes so ResolveStatements'
+			// per-node de-duplication does not collapse separate occurrences.
+			return &ast.MemberExpression{NodeBase: node.NodeBase, Receiver: cloneWithReceiverExpression(receiver), Name: node.Name}
 		}
 		bound := bindWithRelativeGetTarget(node.Receiver, receiver)
 		if bound == node.Receiver {
@@ -191,6 +194,63 @@ func bindWithRelativeGetTarget(expression, receiver ast.Expression) ast.Expressi
 	}
 }
 
+
+// cloneWithReceiverExpression creates fresh AST node identities for a
+// receiver inserted into an implicit With member. The expression is read-only
+// input to lexical resolution; copying nodes preserves source spans and all
+// expression metadata while allowing each implicit access to be counted.
+func cloneWithReceiverExpression(expression ast.Expression) ast.Expression {
+	switch node := expression.(type) {
+	case *ast.IdentifierExpression:
+		copy := *node
+		return &copy
+	case *ast.MemberExpression:
+		copy := *node
+		copy.Receiver = cloneWithReceiverExpression(node.Receiver)
+		return &copy
+	case *ast.IndexExpression:
+		copy := *node
+		copy.Target = cloneWithReceiverExpression(node.Target)
+		copy.Indices = make([]ast.Expression, len(node.Indices))
+		for i, index := range node.Indices {
+			copy.Indices[i] = cloneWithReceiverExpression(index)
+		}
+		return &copy
+	case *ast.ParenthesizedExpression:
+		copy := *node
+		copy.Inner = cloneWithReceiverExpression(node.Inner)
+		return &copy
+	case *ast.UnaryExpression:
+		copy := *node
+		copy.Operand = cloneWithReceiverExpression(node.Operand)
+		return &copy
+	case *ast.BinaryExpression:
+		copy := *node
+		copy.Left = cloneWithReceiverExpression(node.Left)
+		copy.Right = cloneWithReceiverExpression(node.Right)
+		return &copy
+	case *ast.CallExpression:
+		copy := *node
+		copy.Callee = cloneWithReceiverExpression(node.Callee)
+		copy.Arguments = make([]*ast.Argument, len(node.Arguments))
+		for i, argument := range node.Arguments {
+			if argument == nil {
+				continue
+			}
+			argumentCopy := *argument
+			argumentCopy.Value = cloneWithReceiverExpression(argument.Value)
+			copy.Arguments[i] = &argumentCopy
+		}
+		return &copy
+	case *ast.CaseTestExpression:
+		copy := *node
+		copy.Value = cloneWithReceiverExpression(node.Value)
+		copy.Upper = cloneWithReceiverExpression(node.Upper)
+		return &copy
+	default:
+		return expression
+	}
+}
 
 // getGetTargetProjectContext returns the canonical semantic snapshots for
 // a declaration owner. Rebuilding scopes here loses the reference-import
