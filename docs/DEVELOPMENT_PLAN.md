@@ -20052,3 +20052,21 @@ No source or test file changed in this follow-up. Local Go tests remain unavaila
 | Nested sibling rollback first-retry boundary | Implemented in current main; failing checkout reconciliation pending | 90% |
 | Commit cleanup timeout root cause | Blocked on complete goroutine dump | 20% |
 | Focused and Runtime test verification | Not run | 0% |
+
+
+## 2026-12-22 — StageBatch cleanup-panic retry deferral decision
+
+- [x] Fixed the StageBatch retry-boundary bug: the method previously copied `AutomationCloneError.deferFirstRetry` before calling `enqueueCloneCleanupWithOrderLocked`. That enqueue helper can promote a cleanup panic to deferred retry, so the stale local `false` caused StageBatch to enter `RetryCleanupStatus` and invoke the panicking Release again before returning.
+- [x] StageBatch now reads the finalized deferral decision under `tx.mu`, immediately after enqueue normalization. Existing regression `TestAutomationOwnedReferenceStageBatchRetainsCleanupPanicWhilePeerBatchIsInFlight` remains in `internal/runtime/automation_owned_reference_test.go`; no new test file was added.
+- [ ] Run the focused StageBatch panic/retry regressions and the complete Runtime package on the exact updated main HEAD.
+- [ ] Reproduce and diagnose `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases` using the complete blocked-goroutine stack; do not infer a lock-order defect from a truncated timeout report.
+- Commit: `73fd1daf8b694ae7075c1ccc3679f4e9d0ce4fd4`.
+- Validation: source-level root-cause correction only. No local Go execution is available in this GitHub editing session; passing status is not claimed. CI ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| StageBatch captures post-enqueue panic deferral | Implemented; execution pending | 95% |
+| Existing peer-batch cleanup-panic regression | Present in consolidated Runtime test file; execution pending | 90% |
+| Nested sibling rollback retry boundary | Implemented; focused verification pending | 90% |
+| Commit transfer/release timeout | Awaiting complete blocked-goroutine stack | 20% |
+| Focused and full Runtime test verification | Not run | 0% |
