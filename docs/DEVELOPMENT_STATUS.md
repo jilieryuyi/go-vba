@@ -25851,3 +25851,30 @@ The user-provided excerpt was compared against the current `main` source. The co
 - Updated `docs/DEVELOPMENT_PLAN.md` with the binding feasibility findings and explicit cgo-policy gate. No source/test file or additional test file was added.
 - Plan commit: `6323235d5253d65ca74dc5627bead6cd7ab3b189`.
 - Validation: source/API research and repository-file inspection only. Per the current instruction, CI was not inspected or used; no native AIX/Solaris behavior or Go test pass is claimed.
+
+
+## 2026-12-22 — Consolidated Go test compile and Automation raw-flag repair
+
+The supplied failing-test report exposed both an actual typelib import rejection and stale/invalid test code in the current branch. Applied the following source repairs directly on `main`:
+
+- Windows native typelib descriptor validation no longer rejects unknown raw FUNCFLAGS/PARAMFLAGS/VARFLAGS bits. These uint16 bitsets are metadata and must round-trip unchanged; semantic helpers continue to interpret only documented bits. Updated the existing Windows native typelib validation tests accordingly.
+- Renamed the second duplicate UDT malformed-dynamic-array test to distinguish its field-decoder scope from the end-to-end decoder test.
+- Replaced two undefined `testHostObject` uses in the consolidated array runtime test with the existing package-local `arrayIdentityTestObject` fixture.
+- Fixed the LOF overflow test: `evalFileIOBuiltin` returns one Variant and terminates the test on evaluation errors, so the error-path assertion now calls `ctx.Evaluate(parseFileIOBuiltinExpr(...))` directly.
+- Fixed the MacID filesystem test's undefined `H54455854` address expression by using a local int32 value and comparing the provider's captured value against it.
+- Fixed a compile-time int32 constant overflow in the high-bit MacID assertion by converting a runtime uint32 variable.
+- All related tests remain in their existing module test files; no new test files were added.
+
+Commits on main:
+- `dbc86211` preserve unknown raw Automation descriptor flags at the native boundary.
+- `5402aa14` update Windows native typelib flag-validation tests.
+- `3c7a95a7` disambiguate duplicate UDT decoder test name.
+- `50da7627` repair array runtime object fixture.
+- `b24ca77d` repair LOF error assertion.
+- `612b7796` repair MacID filesystem fixture.
+- `793db596` repair MacID high-bit constant conversion.
+- Plan update: pending commit in this status entry's history.
+
+**Stale-diagnostic reconciliation:** the current main versions of `automation_connection_point_windows_test.go` and `automation_dispatch_fixture_windows_test.go` already use the no-result Release callback and `unsafe.Pointer` VariantClear callback signatures. The supplied Windows callback diagnostics therefore do not match the current main source snapshot and were not re-applied.
+
+**Validation boundary:** source inspection only; no local Go toolchain execution was performed. The user explicitly requested ignoring CI, so no CI runs or results were inspected. The provided output is truncated; remaining unshown failures and runtime panic/timeout traces are not yet diagnosed. No test pass is claimed.
