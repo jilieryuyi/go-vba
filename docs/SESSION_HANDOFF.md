@@ -53,3 +53,9 @@
 
 - Current report: root test binary and semantic test binary cannot be resized by `link.exe`; Runtime compiler cannot write `_pkg_.a`. This is a build-storage failure, not a verified code/test failure.
 - The previous temp/cache relocation has not been confirmed: the user has not supplied the actual active temp paths or free-space diagnostics. Obtain `$env:TEMP`, `$env:TMP`, `$env:GOTMPDIR`, `go env GOCACHE`, and `Get-PSDrive -PSProvider FileSystem` from the same PowerShell session. Set all temp variables and cache to a volume with real headroom before rerunning; stop Go processes before cleanup. CI ignored.
+
+
+## Continuation — repeated Runtime archive write failure
+
+- Current report is only `compile: writing output: write $WORK\\b138\\_pkg_.a: There is not enough space on the disk` for `internal/runtime`. This is a build-storage failure, not a code-level test failure.
+- No user diagnostics yet confirm which volume `$WORK` maps to or whether TMP/TEMP/GOTMPDIR changes were applied to the actual Go process. Request exact environment and per-drive free space from the same PowerShell session; redirect all three temp variables and GOCACHE to a spacious volume before rerunning. Stop Go processes before cleaning caches/temp directories. CI ignored.
