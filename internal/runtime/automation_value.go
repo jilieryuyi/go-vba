@@ -233,8 +233,8 @@ func CloneOwnedAutomationValue(value AutomationValue) (AutomationValue, error) {
 	// The extra wrapper obscures the first explicit retry and can leave the
 	// original partial Close untouched when the outer scope has no resources
 	// of its own to discharge.
-	var directCloneErr *AutomationCloneError
-	if len(rollbackFailures) == 0 && errors.As(err, &directCloneErr) &&
+	directCloneErr, directCloneFailure := err.(*AutomationCloneError)
+	if len(rollbackFailures) == 0 && directCloneFailure &&
 		directCloneErr != nil && directCloneErr.Cleanup != nil {
 		return AutomationValue{}, directCloneErr
 	}
