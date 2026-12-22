@@ -689,3 +689,21 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Diagnostic runner | Five tests now run in separate processes with a shared full log | 100% |
 | Focused regression tests | Awaiting Windows execution | 0% |
 | Full Go suite | Awaiting focused verification | 0% |
+
+## 2026-12-22 — Add shared-process comparison to recurring regression diagnostics
+
+- [x] Rechecked current `main` and the exact three reported assertions. The checked-in `retainRejectedOwner` attempts the rejected clone once and retains a failed owner; `closeOwners` queues reentrant owners in ordinary `pending`; the retry pass leaves ordinary reentrant owners queued while only draining `pendingImmediate`. The supplied summary still does not include the tested HEAD or a fresh-process result, so it cannot distinguish stale checkout from a remaining runtime defect.
+- [x] Extended `diagnose-owned-reference.ps1`: it still runs each of the five focused tests in a fresh process, and now, if those pass, runs the same five tests together in one process with a 60-second timeout. The paired result distinguishes test-local failures from cross-test goroutine/lock contamination.
+- [x] The combined run is logged after isolated runs in `go-vba-build\\owned-reference-diagnostic.log`; the script continues to enforce exact clean `main` synchronization and full `GOTRACEBACK=all` output.
+- [ ] Run the updated script on Windows and provide the log. The unchanged three-test summary is not enough to justify another production patch: the first two failures contradict the current control flow, and the Commit stack is truncated before the blocked application goroutine.
+- [ ] Interpret outcomes: isolated first/second test failure means inspect that exact assertion and local source; isolated tests pass but combined run fails means inspect the first test-order leak; isolated Commit timeout means inspect its full goroutine dump for the blocked mutex/callback. Only then make a narrowly scoped source change.
+- [ ] Keep tests consolidated in `internal/runtime/automation_owned_reference_test.go`. After focused and combined runs pass, run the full local Go suite. CI remains ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Rejected Write cleanup retry | Current source inspected; exact local reproduction still absent | 90% |
+| Reentrant pending retention | Current queue path inspected; exact local reproduction still absent | 85% |
+| Commit transfer/release timeout | Isolated and shared-process comparison available; stack still required | 30% |
+| Diagnostic runner | Isolated plus combined test-order runs committed | 100% |
+| Focused/combined regression execution | Awaiting Windows log | 0% |
+| Full Go suite | Awaiting focused validation | 0% |
