@@ -5008,7 +5008,7 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 			} else if file.mode == VBAFileBinary {
 				data, err = streamLayout.EncodeBinaryWithCodec(fields, c.currentFileTextCodec())
 			} else {
-				return fmt.Errorf("Put: UDT values are not supported in %s mode", file.mode)
+				return fmt.Errorf("Put: UDT values are not supported in %v mode", file.mode)
 			}
 		} else {
 			layout, exists := c.registeredVBAUDTLayout(value)
