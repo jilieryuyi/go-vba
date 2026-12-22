@@ -90,25 +90,28 @@ type UDTFieldResolution struct {
 }
 
 // ResolveUDTFieldPath resolves a finite dotted field path such as
-// Order.Customer.Address.PostalCode. Each step is resolved in the module that
-// declared the containing UDT, which is essential for imported project types.
+// Order.Customer.Address.PostalCode. Each step is resolved in the declaring
+// project's lexical scope, including when an intermediate UDT is imported.
 func (p *ProjectScopes) ResolveUDTFieldPath(moduleName, typeName string, fields ...string) (UDTFieldResolution, error) {
 	if p == nil || len(fields) == 0 {
 		return UDTFieldResolution{}, ErrInvalidUDTFieldPath
 	}
-	currentModule, currentType := moduleName, typeName
+	owner, err := p.ResolveTypeReference(moduleName, &ast.TypeReference{Name: typeName})
+	if err != nil {
+		return UDTFieldResolution{}, fmt.Errorf("%w: %s: %v", ErrInvalidUDTFieldPath, typeName, err)
+	}
+	return p.resolveUDTFieldPathFromType(owner, fields...)
+}
+
+func (p *ProjectScopes) resolveUDTFieldPathFromType(owner ResolvedType, fields ...string) (UDTFieldResolution, error) {
 	var result UDTFieldResolution
 	for index, fieldName := range fields {
-		owner, err := p.ResolveTypeReference(currentModule, &ast.TypeReference{Name: currentType})
-		if err != nil {
-			return UDTFieldResolution{}, fmt.Errorf("%w: %s: %v", ErrInvalidUDTFieldPath, currentType, err)
-		}
 		if owner.Kind != UserDefinedType || owner.Symbol == nil {
-			return UDTFieldResolution{}, fmt.Errorf("%w: %s is not a user-defined Type", ErrInvalidUDTFieldPath, currentType)
+			return UDTFieldResolution{}, fmt.Errorf("%w: %s is not a user-defined Type", ErrInvalidUDTFieldPath, owner.Name)
 		}
-		field, err := p.ResolveUDTField(currentModule, currentType, fieldName)
+		field, err := resolveUDTFieldFromType(owner, fieldName)
 		if err != nil {
-			return UDTFieldResolution{}, fmt.Errorf("%w: %s.%s: %v", ErrInvalidUDTFieldPath, currentType, fieldName, err)
+			return UDTFieldResolution{}, fmt.Errorf("%w: %s.%s: %v", ErrInvalidUDTFieldPath, owner.Name, fieldName, err)
 		}
 		declaration, ok := field.Node.(*ast.VariableDeclarator)
 		if !ok || declaration == nil {
@@ -128,16 +131,13 @@ func (p *ProjectScopes) ResolveUDTFieldPath(moduleName, typeName string, fields 
 		result = UDTFieldResolution{Field: field, Type: resolved}
 		if declaration.IsArray {
 			var array ArrayTypeDescriptor
-			var arrayErr error
 			if field.DeclarationScope != nil {
-				// Imported UDT fields must resolve bounds in the scope that owns
-				// the type declaration, not in the consuming project's modules.
-				array, arrayErr = p.ResolveArrayTypeDescriptorInScope(field.DeclarationScope, field.ModuleName, declaration)
+				array, err = p.ResolveArrayTypeDescriptorInScope(field.DeclarationScope, field.ModuleName, declaration)
 			} else {
-				array, arrayErr = p.ResolveArrayTypeDescriptor(field.ModuleName, declaration)
+				array, err = p.ResolveArrayTypeDescriptor(field.ModuleName, declaration)
 			}
-			if arrayErr != nil {
-				return UDTFieldResolution{}, fmt.Errorf("%w: array field %s: %v", ErrInvalidUDTFieldPath, fieldName, arrayErr)
+			if err != nil {
+				return UDTFieldResolution{}, fmt.Errorf("%w: array field %s: %v", ErrInvalidUDTFieldPath, fieldName, err)
 			}
 			result.Array = &array
 		}
@@ -145,10 +145,7 @@ func (p *ProjectScopes) ResolveUDTFieldPath(moduleName, typeName string, fields 
 			if result.Array != nil {
 				return UDTFieldResolution{}, fmt.Errorf("%w: array field %s requires an index before traversing nested fields", ErrInvalidUDTFieldPath, fieldName)
 			}
-			if resolved.Kind != UserDefinedType {
-				return UDTFieldResolution{}, fmt.Errorf("%w: intermediate field %s is not a user-defined Type", ErrInvalidUDTFieldPath, fieldName)
-			}
-			currentModule, currentType = field.ModuleName, resolved.Name
+			owner = resolved
 		}
 	}
 	return result, nil
@@ -210,7 +207,7 @@ func (p *ProjectScopes) ResolveUDTArrayFieldPath(moduleName, typeName, arrayFiel
 	if arrayField.Type.Kind != UserDefinedType {
 		return UDTFieldResolution{}, fmt.Errorf("%w: array element type %s is not a user-defined Type", ErrInvalidUDTArrayIndex, arrayField.Type.Name)
 	}
-	return p.ResolveUDTFieldPath(arrayField.Field.ModuleName, arrayField.Type.Name, nestedFields...)
+	return p.resolveUDTFieldPathFromType(arrayField.Type, nestedFields...)
 }
 
 // ResolveUDTField resolves a field declared by a visible user-defined Type.
@@ -221,28 +218,30 @@ func (p *ProjectScopes) ResolveUDTField(moduleName, typeName, fieldName string) 
 	if err != nil {
 		return nil, err
 	}
-	if resolved.Kind != UserDefinedType {
-		return nil, fmt.Errorf("%w: %s", ErrNotUserDefinedType, typeName)
+	return resolveUDTFieldFromType(resolved, fieldName)
+}
+
+func resolveUDTFieldFromType(resolved ResolvedType, fieldName string) (*Symbol, error) {
+	if resolved.Kind != UserDefinedType || resolved.Symbol == nil {
+		return nil, fmt.Errorf("%w: %s", ErrNotUserDefinedType, resolved.Name)
 	}
 	declaration, ok := resolved.Symbol.Node.(*ast.UserTypeDeclaration)
 	if !ok || declaration == nil {
-		return nil, fmt.Errorf("%w: %s", ErrNotUserDefinedType, typeName)
+		return nil, fmt.Errorf("%w: %s", ErrNotUserDefinedType, resolved.Name)
 	}
 	for _, field := range declaration.Fields {
 		if field == nil || normalizeName(field.Name) != normalizeName(fieldName) {
 			continue
 		}
 		return &Symbol{
-			Name:             field.Name,
-			Kind:             VariableSymbol,
-			Node:             field,
-			ModuleName:       resolved.Symbol.ModuleName,
-			ContainerName:    resolved.Symbol.Name,
-			ProjectIdentity:  resolved.Symbol.ProjectIdentity,
+			Name: field.Name, Kind: VariableSymbol, Node: field,
+			ModuleName: resolved.Symbol.ModuleName,
+			ContainerName: resolved.Symbol.Name,
+			ProjectIdentity: resolved.Symbol.ProjectIdentity,
 			DeclarationScope: resolved.Symbol.DeclarationScope,
 		}, nil
 	}
-	return nil, fmt.Errorf("%w: %s.%s", ErrUnknownUDTField, typeName, fieldName)
+	return nil, fmt.Errorf("%w: %s.%s", ErrUnknownUDTField, resolved.Name, fieldName)
 }
 
 // DefaultMemberForType returns the default member only for a concrete class
