@@ -19337,3 +19337,7 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused package tests and `go test ./... -count=1 -v -timeout 10s` on the updated checkout to discover any remaining compile/test failures. Local execution is not available in this GitHub editing session, so no pass claim is made.
 - CI is explicitly ignored; no CI result is queried or used.
 - Progress: reported semantic rejection and the identified Windows/GoSub compile blockers have been addressed in source; runtime verification remains pending.
+
+
+- [x] Follow-up scan found additional Windows Automation callback assignments later in the same test file; corrected every SAFEARRAY element/lower-bound/upper-bound test seam to use the production `unsafe.Pointer` arguments and corrected the remaining BSTR-length callback to accept `uintptr`.
+- [ ] Re-run the complete Windows-targeted runtime test compile and the interpreter package compile when a local Go toolchain is available.
