@@ -1,3 +1,11 @@
+## 2026-12-22 — FreeBSD WAL quarantine-name collision exhaustion
+
+- Added `TestFreeBSDWALSnapshotTempCleanupFailsClosedAfterQuarantineNameCollisions` to the existing `host_argument_transaction_registry_wal_freebsd_test.go`.
+- The regression injects eight consecutive `EEXIST` results through the invocation-scoped rename seam, asserts the helper stops at its eight-attempt budget, and verifies the original temp inode and payload remain unchanged.
+- No production code or new test file was added. The existing unsupported-filesystem and failed-restore-collision cases remain grouped in the same FreeBSD WAL test file.
+- Validation: not executed locally. Latest main-head push run #28725 (ID `50932087223`) has Linux, Windows, and macOS jobs queued with no steps/logs; no test pass is claimed. Native FreeBSD runtime validation remains pending.
+- Next: continue the BSD/AIX/Solaris no-replace primitive audit and obtain actual native runner execution; CI queue state does not block source review or implementation.
+
 ## 2026-12-22 — pinned-directory WAL marker replacement regression
 
 - Status: **shared regression committed; runtime validation pending**.
