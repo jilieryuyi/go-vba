@@ -232,3 +232,14 @@ GitHub source inspection only. This session did not execute Go commands. No pass
 - [ ] Runtime verification of `TestAnalyzeProjectSemanticsChecksImportedIndexedUDTArrayGetTargetTypes`, `TestAnalyzeProjectSemanticsChecksWithRelativeImportedUDTArrayGetTargets`, and `TestAnalyzeProjectSemanticsChecksQualifiedModuleGetTargets` is pending. This session cannot resolve GitHub from the local shell to run Go, so no passing result is claimed.
 - [ ] Full 157-failure details and complete panic/timeout stack remain outstanding; only the last three test failures were supplied.
 - CI ignored as requested.
+
+
+## Follow-up: 158-failure report — declaration-scope and module-scope lookup
+
+- [x] `resolveGetTargetUDTField` now tries the imported UDT symbol's `DeclarationScope.LookupAll` for visible enum/UDT/class type symbols after owner `ProjectScopes.ResolveTypeReference` fails. This provides a lexical declaration-owner fallback without flattening arbitrary value symbols into types. Commit: `98fda28ff766315a0fa409fc4c75f644e523be88`.
+- [x] `ResolveQualifiedModuleMember` now uses the indexed `ProjectScopes.Modules` entry and requires `ModuleScope`; class scopes remain excluded. It no longer depends on a second `Project.LookupLocal` lookup. Commit: `3a42486116a9f422bc8bfb8b81bbf566f49bcf1f`.
+- [x] The imported indexed UDT-array fixture now has complete explicit bounds for both dimensions (`0 To 1`), matching the already-correct With-relative fixture. Commit: `f46d607602b6f310feb130f5c0aabdaa1bfba365`.
+- [x] Updated incremental development plan. Tests remain consolidated in `internal/semantic/project_test.go`; no new test files.
+- [ ] Runtime verification of the three named failures and the complete suite remains pending. This environment has Go installed but no repository checkout; the available GitHub editing path does not execute repository tests. Do not infer success from source inspection.
+- [ ] Full 158-failure listing and panic/timeout stack remain outstanding; only three failures were included in the report.
+- CI intentionally ignored.
