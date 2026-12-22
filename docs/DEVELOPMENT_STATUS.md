@@ -7,6 +7,8 @@
 - Validation: Go 1.23.2 is present, but cloning the repository failed because github.com DNS is unavailable. No Go tests or formatting commands were executed; no pass is claimed. CI was not inspected or used.
 - Next: run the focused Semantic test and full suite in a local checkout when available; continue the next planned language/runtime slice without weakening the signature constraints.
 
+- Follow-up: corrected the fixed-dimensions test fixture to use the AST's actual `[]*ast.ArrayBound` type; commit `6f9c294c9df4a94eff4fb3a31d1d94e7dc84fa4a`. This was caught by source-shape review before any test execution.
+
 ## 2026-12-22 — Implements project type shadowing
 
 - Fixed `buildImplementsProjectContext` scope chaining: own project declarations now precede referenced-project exports, preventing a same-spelled imported class from shadowing the local class type during interface signature comparison.
