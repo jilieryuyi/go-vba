@@ -19024,3 +19024,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Repair `TestResolveCoClassInterfacesWithProviderRejectsDefaultIdentityConflict` fixture: use a distinct local implemented-interface name from the externally referenced default interface. The fixture now passes structural name-based validation and can reach provider identity conflict resolution without weakening production validation.
 - [ ] Execute focused semantic and typelib tests in a local Go environment and inspect the complete remaining non-CI compiler/test output.
 - Progress: three source/test corrections committed on `main`; runtime verification remains pending. The interpreter build diagnostics in the supplied excerpt match fixes already recorded in the earlier consolidated repair section (UDT test rename, array fixture, LOF helper usage, MacID literal handling); the current fetched main source no longer contains those reported forms. Treat those particular diagnostics as stale until reproduced against the same main commit.
+
+
+## 2026-12-22 — Windows event sink compile repair and stale diagnostic reconciliation
+
+- [x] Fix Windows event sink test references to the ownership fixture's actual `closed` counter (the fixture does not expose `closeCalls`); keep assertions that clones are released exactly once.
+- [x] Declare the `oleaut32!SysFreeString` procedure used by EXCEPINFO test cleanup, alongside the existing `SysStringLen` procedure.
+- [x] Recheck interpreter diagnostics against current `main`: the UDT malformed-descriptor test names are distinct (`...RejectsMalformedDescriptors` and `...RejectsMalformedDescriptorsAtFieldDecoder`); array tests use `arrayIdentityTestObject`; LOF uses the single-return helper correctly; MacID constants occur inside VBA expression string literals and use an int32 expected value. Those compiler diagnostics do not match current source.
+- [x] Recheck CoClass fixture: current test uses local `ILocalSecond` versus external default `ISecond`, so the previous structural-validation diagnostic is stale relative to current `main`.
+- [ ] Obtain fresh, complete non-CI output from the same checked-out main commit for the still-reported semantic assertions and panic/timeout stacks. Existing `ResolveStatements` already de-duplicates AST nodes at expression collection and return boundaries; do not add a third speculative de-duplication layer without a reproducible current failure.
+- [ ] Execute Windows amd64 runtime package tests on a Windows host, and focused semantic/typelib tests in a local Go environment. No CI inspection.
+- Progress: two confirmed Windows runtime compile defects fixed; remaining reported failures are not yet reproduced against current main. Runtime execution remains unverified.
