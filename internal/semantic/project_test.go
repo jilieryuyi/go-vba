@@ -874,15 +874,16 @@ func TestBuildProjectReferenceGraphKeepsAcyclicDiamondAndDuplicateEdges(t *testi
 	left := graphProject(t, "Left", "{GRAPH-LEFT}")
 	right := graphProject(t, "Right", "{GRAPH-RIGHT}")
 	shared := graphProject(t, "Shared", "{GRAPH-SHARED}")
+	// This test exercises graph traversal over already-loaded metadata, not
+	// the public mutation API. Populate the imported edges directly so the
+	// fixture remains independent of AddProjectReference's validation rules.
 	for _, edge := range []struct{ from *project.Project; alias string; to *project.Project }{
 		{root, "L", left}, {root, "R", right},
 		{left, "Shared", shared}, {right, "Shared", shared},
 	} {
-		if err := edge.from.AddProjectReference(edge.alias, edge.to); err != nil { t.Fatal(err) }
+		edge.from.References = append(edge.from.References, project.Reference{Name: edge.alias, Target: edge.to})
 	}
-	// Simulate a legacy/externally loaded duplicate edge. The public project
-	// API now rejects a second alias for the same loaded target, while the
-	// graph walker must still preserve every edge present in an imported model.
+	// Preserve a second legacy edge to the same target under another alias.
 	root.References = append(root.References, project.Reference{Name: "LAgain", Target: left})
 	graph, err := BuildProjectReferenceGraph(root)
 	if err != nil { t.Fatal(err) }
@@ -1858,15 +1859,15 @@ func TestResolveQualifiedTypePathDetectsSameProjectThroughDifferentAliases(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := consumer.AddProjectReference("Primary", library); err != nil {
-		t.Fatal(err)
-	}
-	// Preserve malformed legacy metadata to verify that path-cycle detection
-	// keys projects by identity rather than by the reference alias.
-	consumer.References = append(consumer.References, project.Reference{Name: "SameLibrary", Target: library})
-	if err := library.AddProjectReference("BackToConsumer", consumer); err != nil {
-		t.Fatal(err)
-	}
+	// The resolver must detect identity cycles even when imported legacy
+	// metadata exposes the same target through multiple aliases. Keep this
+	// malformed graph local to the fixture; AddProjectReference correctly
+	// rejects multiple aliases for one loaded target.
+	consumer.References = append(consumer.References,
+		project.Reference{Name: "Primary", Target: library},
+		project.Reference{Name: "SameLibrary", Target: library},
+	)
+	library.References = append(library.References, project.Reference{Name: "BackToConsumer", Target: consumer})
 
 	resolver, err := BuildProjectReferenceResolver(consumer)
 	if err != nil {
