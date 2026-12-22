@@ -25831,3 +25831,12 @@ The user-provided excerpt was compared against the current `main` source. The co
 - Kept descriptor-based API candidates from the prior audit: AIX `aclx_fget` and Solaris `facl_get`. A real implementation still needs native ABI/type handling, ACL-model semantics, error behavior, and runner-backed tests.
 - Decision: do not introduce cgo or claim ACL enforcement without an explicit repository cgo policy and native target verification. Existing AIX/Solaris WAL owner/mode gates remain partial and do not inspect extended ACL grants.
 - Plan updated with the implementation gate and next decision points. No test files or source files added; no CI results inspected or used.
+
+
+## 2026-12-22 — Windows Automation test callback signature repair
+
+- Corrected the stale `nativeCOMReleaseCall` test override in `internal/runtime/automation_connection_point_windows_test.go` to match the production no-result callback type.
+- Corrected `variantClearCall` overrides in `internal/runtime/automation_dispatch_fixture_windows_test.go` to accept `unsafe.Pointer`; tracked addresses and nil-state checks now use the same type.
+- Commits: `9b81d761` and `838eb6a7`. Existing grouped Windows test files retained; no new test files.
+- Reconciled the remaining reported excerpts against current main: current `typelib/import.go` and `model.go` no longer reject unknown raw FUNCFLAGS/PARAMFLAGS/VARFLAGS bits; current WAL test source around the reported table is balanced; current interpreter files show API-compatible int/int32 values and only one declaration of each named fixture. The truncated report may refer to an older checkout; do not infer that all 53 failures are resolved.
+- No CI result was inspected or used. Compilation/test execution is not claimed.
