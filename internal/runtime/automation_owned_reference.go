@@ -1336,7 +1336,7 @@ func (tx *AutomationOwnedReferenceTransaction) reserveCleanupOrderLocked(owners 
 }
 
 func (tx *AutomationOwnedReferenceTransaction) closeOwners(owners []*AutomationOwnedValue) error {
-	if tx == nil { return nil }
+	if tx == nil || len(owners) == 0 { return nil }
 	// Owners transferred by Commit/Rollback must join any already-pending
 	// clone rollback scopes. Draining this shared queue preserves one LIFO
 	// acquisition order across both obligation classes. RetryCleanupStatus
