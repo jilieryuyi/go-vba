@@ -5049,7 +5049,7 @@ func TestAnalyzeProjectSemanticsChecksQualifiedModuleGetTargets(t *testing.T) {
 	storage := &ast.Module{
 		Name: "Storage", Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
 				{Name: "Payload", Type: &ast.TypeReference{Name: "Object"}},
 				{Name: "Count", Type: &ast.TypeReference{Name: "Long"}},
 			}},
