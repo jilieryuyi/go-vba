@@ -222,3 +222,13 @@ GitHub source inspection only. This session did not execute Go commands. No pass
 - [ ] Run the three named focused Semantic tests and the full `go test ./... -count=1 -v -timeout 10s` on exact current main. This GitHub editing session cannot execute Go commands; do not infer test success from source changes.
 - [ ] If failures remain, capture the complete 100-failure output and full panic/timeout stack; the supplied excerpt lists only three failures.
 - CI intentionally ignored. Runtime verification remains pending.
+
+
+## Repeated 157-failure report — additional source-level hardening
+
+- [x] Added an owner-reference fallback for unqualified UDT field types in `resolveGetTargetUDTField`: after the canonical owner scope lookup fails, resolve an exported UDT through the owning project's `ResolveUnqualifiedType` graph. Commit: `92a7d8e7de36ab561fe326facfbbdea485cc15b7`.
+- [x] Changed `ResolveQualifiedModuleMember` to validate the target using the owning project's `ModuleSymbol`, then inspect the module's local declarations. This avoids rejecting a standard module solely because a cached child scope has an unexpected kind; class modules are still rejected. Commit: `fe3ed8a972c4f56e37300f4b5a77bcf0c27d23da`.
+- [x] Preserved the existing `internal/semantic/project_test.go` test grouping; no additional test file created. Existing qualified-module fixture on current main explicitly marks the test variables Public.
+- [ ] Runtime verification of `TestAnalyzeProjectSemanticsChecksImportedIndexedUDTArrayGetTargetTypes`, `TestAnalyzeProjectSemanticsChecksWithRelativeImportedUDTArrayGetTargets`, and `TestAnalyzeProjectSemanticsChecksQualifiedModuleGetTargets` is pending. This session cannot resolve GitHub from the local shell to run Go, so no passing result is claimed.
+- [ ] Full 157-failure details and complete panic/timeout stack remain outstanding; only the last three test failures were supplied.
+- CI ignored as requested.
