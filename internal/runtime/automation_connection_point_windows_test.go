@@ -1304,10 +1304,9 @@ func TestNativeAutomationConnectionPointCloseWaitsForInFlightAdvise(t *testing.T
 		return 0
 	}
 	releases := 0
-	nativeCOMReleaseCall = func(function, pointer uintptr) uintptr {
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
 		if pointer != pointPointer { t.Errorf("Release pointer=%#x want %#x", pointer, pointPointer) }
 		releases++
-		return 0
 	}
 
 	point := &NativeAutomationConnectionPoint{pointer: pointPointer}
