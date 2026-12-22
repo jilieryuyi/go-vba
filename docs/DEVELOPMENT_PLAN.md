@@ -19868,3 +19868,21 @@ No source or test file changed in this follow-up. Local Go tests remain unavaila
 | Reconcile failing local checkout with latest main | Blocked on local `git rev-parse HEAD` | 50% |
 | Diagnose Commit timeout | Blocked on complete test-goroutine stack | 20% |
 | Focused and package-level Go test verification | Not run in this environment | 0% |
+
+
+## 2026-12-22 — Defer repeated nested/panicking clone rollback in the admission pass
+
+- [x] Trace nested clone rollback: an outer clone cleanup scope can contain a callback that retries an inner clone cleanup. Immediately retrying the outer scope from the same StageBatch pass invokes the inner Release twice before the caller explicitly retries.
+- [x] Trace panicking partial-clone cleanup: CloneOwnedAutomationValue already attempted rollback and classified the panic; an immediate transaction-level retry must not invoke that same panicking Release again during the same StageBatch admission pass.
+- [x] Mark clone cleanup scopes containing nested rollback or a rollback panic to defer their first transaction-queue retry. RetryCleanupStatus retains these obligations and preserves their acquisition order; a later explicit cleanup pass may retry them.
+- [ ] Run focused regressions for nested rollback, cleanup panic with peer StageBatch, partial-clone LIFO, and failed StageBatch concurrency on a local checkout of the new main SHA.
+- [ ] Diagnose Commit timeout from the complete test-goroutine stack; no synchronization change is justified from the truncated alarm-only excerpt.
+- Implementation commits: `ed2bfd1fb48b14f8394ab15dcdf7511709291619` and `3d073b432b5626778cc540fd5ecf48f30f991a8b`.
+- Validation boundary: source review only; gofmt and Go tests were not run in this environment. No test pass is claimed. CI remains ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Defer immediate retry for nested/panicking clone rollback | Implemented; focused verification pending | 85% |
+| Preserve StageBatch unified LIFO cleanup for ordinary partial-clone failures | Implemented; regression verification pending | 85% |
+| Diagnose Commit timeout | Blocked on complete test-goroutine stack | 20% |
+| Local focused and package-level Go tests | Not run in this environment | 0% |
