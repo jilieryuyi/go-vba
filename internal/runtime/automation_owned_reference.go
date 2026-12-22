@@ -1467,7 +1467,7 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanupStatus() (complete bo
 	}
 	items := make([]cleanupItem, 0, len(pending)+len(cloneCleanup))
 	for _, owner := range pending {
-		if owner != nil { items = append(items, cleanupItem{sequence: tx.pendingOrder[owner], owner: owner}) }
+		if owner != nil { items = append(items, cleanupItem{sequence: sequences[owner], owner: owner}) }
 	}
 	for _, cloneErr := range cloneCleanup {
 		if cloneErr != nil { items = append(items, cleanupItem{sequence: tx.pendingCloneOrder[cloneErr], clone: cloneErr}) }
@@ -1507,8 +1507,12 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanupStatus() (complete bo
 		tx.mu.Lock()
 		immediate := tx.pendingImmediate
 		tx.pendingImmediate = nil
+		sequences := make(map[*AutomationOwnedValue]uint64, len(immediate))
 		for _, owner := range immediate {
 			tx.assignPendingOrderLocked(owner)
+			if owner != nil {
+				sequences[owner] = tx.pendingOrder[owner]
+			}
 		}
 		tx.mu.Unlock()
 
