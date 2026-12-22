@@ -19924,3 +19924,22 @@ No source or test file changed in this follow-up. Local Go tests remain unavaila
 | Prevent premature retry of panicking partial clone during peer cleanup | Failing report still unresolved | 35% |
 | Diagnose Commit timeout | Blocked on complete goroutine dump | 20% |
 | Focused owned-reference regressions | Not run | 0% |
+
+
+## 2026-12-22 — Preserve panic deferral for queued StageBatch clone cleanup
+
+- [x] Re-audited the StageBatch partial-clone failure path against the existing peer-batch panic regression. The transaction queue admission helper is shared by Stage and StageBatch, while panic classification can be retained on the cleanup scope's last-close status rather than only on the clone error's Cause.
+- [x] Hardened `enqueueCloneCleanupWithOrderLocked`: before admitting a retained clone cleanup scope, it now consults `AutomationCloneError.cleanupPanicked()` and marks `deferFirstRetry`. This preserves the no-immediate-repeat rule even when the panic is visible only through the nested cleanup scope status, including when a peer cleanup pass drains the newly queued obligation.
+- [x] Kept the implementation in the existing `internal/runtime/automation_owned_reference.go`; existing regressions remain grouped in `internal/runtime/automation_owned_reference_test.go`. No new test/source file created.
+- [ ] Run `TestAutomationOwnedReferenceStageBatchRetainsCleanupPanicWhilePeerBatchIsInFlight`, `TestAutomationOwnedReferenceStageBatchRetainsNestedCloneRollbackCleanup`, direct partial-clone retry regressions, and the Runtime package against the exact current main SHA.
+- [ ] Continue diagnosing `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases` timeout only from a complete blocked-test goroutine stack; no lock-order change is justified by current source evidence.
+- Implementation commit: `ee26cd00e9bcdf9c75d9142b430866861fa08365`.
+- Validation boundary: GitHub source review/edit only; no local Go test or gofmt execution in this environment. No test pass is claimed. CI is ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Preserve panic deferral at clone-cleanup queue admission | Implemented; runtime verification pending | 90% |
+| StageBatch nested sibling rollback retry behavior | Existing implementation; focused verification pending | 80% |
+| Direct partial-clone immediate retry compatibility | Must be regression-verified | 85% |
+| Commit timeout root cause | Blocked on complete goroutine dump | 20% |
+| Focused and Runtime package test verification | Not run in this environment | 0% |
