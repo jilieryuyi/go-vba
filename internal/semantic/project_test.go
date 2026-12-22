@@ -4769,7 +4769,7 @@ func TestAnalyzeProjectSemanticsChecksImportedIndexedUDTArrayGetTargetTypes(t *t
 					Name: "Lines",
 					Type: &ast.TypeReference{Name: "LineRecord"},
 					IsArray: true,
-					Dimensions: []*ast.ArrayBound{{}, {}},
+					Dimensions: []*ast.ArrayBound{{Lower: fixedArrayBoundInteger("0"), Upper: fixedArrayBoundInteger("1")}, {Lower: fixedArrayBoundInteger("0"), Upper: fixedArrayBoundInteger("1")}},
 				}},
 			},
 		},
