@@ -311,7 +311,7 @@ func TestNativeInvokeScalarResultVariantClearFailureCanRetry(t *testing.T) {
 	variantClearCall = func(address unsafe.Pointer) uintptr {
 		calls++
 		if calls == 1 {
-			if address != result.Pointer() { t.Fatalf("VariantClear address=%#x, want %#x", address, result.Pointer()) }
+			if uintptr(address) != result.Pointer() { t.Fatalf("VariantClear address=%#x, want %#x", address, result.Pointer()) }
 			return uintptr(uint32(0x80004005))
 		}
 		return originalClear(address)
@@ -338,7 +338,7 @@ func TestNativeInvokeResultBSTRCopyFailureStillClearsResultVariant(t *testing.T)
 	binary.LittleEndian.PutUint64(result.layout.unionBytes(), uint64(pointer))
 	var scope AutomationResourceScope
 	if _, err := scope.Own(result.Clear); err != nil { t.Fatal(err) }
-	nativeBSTRLenCall = func(unsafe.Pointer) uintptr { return ^uintptr(0) }
+	nativeBSTRLenCall = func(uintptr) uintptr { return ^uintptr(0) }
 	if _, err := automationValueFromNativeVariantWithScope(&result.layout, &scope); err == nil {
 		t.Fatal("BSTR copy unexpectedly succeeded with overflowing length")
 	}
@@ -449,7 +449,7 @@ func TestOwnNativeInvokeResultClosedScopeDoesNotRetryFailedClearInline(t *testin
 	calls := 0
 	variantClearCall = func(address unsafe.Pointer) uintptr {
 		calls++
-		if address != result.Pointer() {
+		if uintptr(address) != result.Pointer() {
 			t.Fatalf("VariantClear address=%#x, want %#x", address, result.Pointer())
 		}
 		if calls == 1 {
@@ -747,16 +747,16 @@ func TestAutomationValueFromNativeVariantDecodesNestedSafeArrays(t *testing.T) {
 		if pointer != 0x1000 && pointer != 0x2000 { t.Fatalf("unexpected SAFEARRAY pointer %#x", pointer) }
 		return 1, 0
 	}
-	safeArrayGetLBoundCall = func(pointer, dimension, output uintptr) uintptr {
+	safeArrayGetLBoundCall = func(pointer, dimension uintptr, output unsafe.Pointer) uintptr {
 		if dimension != 1 { t.Fatalf("LBound dimension=%d", dimension) }
-		if pointer == 0x1000 { *(*int32)(unsafe.Pointer(output)) = 4
-		} else { *(*int32)(unsafe.Pointer(output)) = -3 }
+		if pointer == 0x1000 { *(*int32)(output) = 4
+		} else { *(*int32)(output) = -3 }
 		return 0
 	}
-	safeArrayGetUBoundCall = func(pointer, dimension, output uintptr) uintptr {
+	safeArrayGetUBoundCall = func(pointer, dimension uintptr, output unsafe.Pointer) uintptr {
 		if dimension != 1 { t.Fatalf("UBound dimension=%d", dimension) }
-		if pointer == 0x1000 { *(*int32)(unsafe.Pointer(output)) = 4
-		} else { *(*int32)(unsafe.Pointer(output)) = -3 }
+		if pointer == 0x1000 { *(*int32)(output) = 4
+		} else { *(*int32)(output) = -3 }
 		return 0
 	}
 	getCalls := 0
@@ -837,8 +837,8 @@ func TestAutomationValueFromNativeSafeArrayReleasesEarlierDispatchWhenLaterEleme
 		if releases == 1 { panic("injected first Release failure") }
 	}
 	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
-	safeArrayGetLBoundCall = func(_, _, output uintptr) uintptr { *(*int32)(unsafe.Pointer(output)) = 0; return 0 }
-	safeArrayGetUBoundCall = func(_, _, output uintptr) uintptr { *(*int32)(unsafe.Pointer(output)) = 1; return 0 }
+	safeArrayGetLBoundCall = func(_, _, output uintptr) uintptr { *(*int32)(output) = 0; return 0 }
+	safeArrayGetUBoundCall = func(_, _, output uintptr) uintptr { *(*int32)(output) = 1; return 0 }
 	safeArrayGetElementCall = func(pointer, indices, output uintptr) uintptr {
 		if pointer != 0x5000 { t.Fatalf("SAFEARRAY pointer=%#x", pointer) }
 		index := *(*int32)(unsafe.Pointer(indices))
@@ -922,13 +922,13 @@ func TestAutomationValueFromNativeSafeArrayRollsBackNestedMixedCOMReferences(t *
 	safeArrayGetLBoundCall = func(pointer, _, output uintptr) uintptr {
 		bound := int32(0)
 		if pointer == 0x8000 { bound = -1 }
-		*(*int32)(unsafe.Pointer(output)) = bound
+		*(*int32)(output) = bound
 		return 0
 	}
 	safeArrayGetUBoundCall = func(pointer, _, output uintptr) uintptr {
 		bound := int32(2)
 		if pointer == 0x8000 { bound = -1 }
-		*(*int32)(unsafe.Pointer(output)) = bound
+		*(*int32)(output) = bound
 		return 0
 	}
 	safeArrayGetElementCall = func(pointer, indices, output uintptr) uintptr {
