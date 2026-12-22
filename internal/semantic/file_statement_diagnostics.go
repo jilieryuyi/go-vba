@@ -393,7 +393,9 @@ func resolveGetTargetExpression(expression ast.Expression, moduleName string, sc
 			// project scope. Only an actual value declaration shadows the
 			// qualified standard-module form; module/type/procedure symbols do not.
 			shadowSymbol, shadowed := scope.Lookup(receiver.Name)
-			valueShadow := shadowed && shadowSymbol != nil && (shadowSymbol.Kind == VariableSymbol || shadowSymbol.Kind == ParameterSymbol || shadowSymbol.Kind == ConstantSymbol)
+			valueShadow := shadowed && shadowSymbol != nil &&
+				normalizeName(shadowSymbol.ModuleName) == normalizeName(moduleName) &&
+				(shadowSymbol.Kind == VariableSymbol || shadowSymbol.Kind == ParameterSymbol || shadowSymbol.Kind == ConstantSymbol)
 			if !valueShadow {
 				if target, exists := scopes.ModuleScope(receiver.Name); exists && target != nil && target.Kind == ModuleScope {
 					// Resolve directly from the standard module's local
@@ -438,7 +440,9 @@ func resolveGetTargetExpression(expression ast.Expression, moduleName string, sc
 				if references != nil {
 					_, isReferenceAlias = references.aliases[normalizeName(alias.Name)]
 				}
-				valueShadow := shadowed && aliasSymbol != nil && (aliasSymbol.Kind == VariableSymbol || aliasSymbol.Kind == ParameterSymbol || aliasSymbol.Kind == ConstantSymbol)
+				valueShadow := shadowed && aliasSymbol != nil &&
+					normalizeName(aliasSymbol.ModuleName) == normalizeName(moduleName) &&
+					(aliasSymbol.Kind == VariableSymbol || aliasSymbol.Kind == ParameterSymbol || aliasSymbol.Kind == ConstantSymbol)
 				if isReferenceAlias && !valueShadow {
 					member, err := references.ResolveQualified(alias.Name, qualifiedModule.Name, node.Name)
 					if err == nil && member != nil {
