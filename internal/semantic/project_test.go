@@ -4870,7 +4870,7 @@ func TestAnalyzeProjectSemanticsChecksWithRelativeNestedUDTGetTargets(t *testing
 			Name: "OuterRecord",
 			Fields: []*ast.VariableDeclarator{
 				{Name: "Inner", Type: &ast.TypeReference{Name: "InnerRecord"}},
-				{Name: "Lines", Type: &ast.TypeReference{Name: "InnerRecord"}, IsArray: true, Dimensions: []*ast.ArrayBound{{Upper: fixedArrayBoundInteger("1")}}},
+				{Name: "Lines", Type: &ast.TypeReference{Name: "InnerRecord"}, IsArray: true, Dimensions: []*ast.ArrayBound{{Lower: fixedArrayBoundInteger("0"), Upper: fixedArrayBoundInteger("1")}}},
 			},
 		},
 	)
@@ -4995,7 +4995,7 @@ func TestAnalyzeProjectSemanticsChecksWithRelativeImportedUDTArrayGetTargets(t *
 				{Name: "Count", Type: &ast.TypeReference{Name: "Long"}},
 			}},
 			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "OrderRecord", Fields: []*ast.VariableDeclarator{
-				{Name: "Lines", Type: &ast.TypeReference{Name: "LineRecord"}, IsArray: true, Dimensions: []*ast.ArrayBound{{Upper: fixedArrayBoundInteger("1")}, {Upper: fixedArrayBoundInteger("1")}}},
+				{Name: "Lines", Type: &ast.TypeReference{Name: "LineRecord"}, IsArray: true, Dimensions: []*ast.ArrayBound{{Lower: fixedArrayBoundInteger("0"), Upper: fixedArrayBoundInteger("1")}, {Lower: fixedArrayBoundInteger("0"), Upper: fixedArrayBoundInteger("1")}}},
 			}},
 		},
 	}, "Types.bas"); err != nil { t.Fatal(err) }
