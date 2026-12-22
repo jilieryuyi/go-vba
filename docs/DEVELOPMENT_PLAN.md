@@ -17,3 +17,21 @@
 | Reconcile nested clone duplicate rollback report | Current deferred retry path verified; execution pending | 85% |
 | Commit transfer/release timeout | Blocked on complete goroutine dump | 20% |
 | Focused and full local Go tests | Not run in this environment | 0% |
+ 
+
+## 2026-12-22 — Reconcile repeated 155-failure report
+
+- [x] Confirmed remote `main` remains at `2c10feb6d8463954f06f8548dc5128de11dff9b1`; the new report reduces the aggregate failure count from 172 to 155 but repeats the same three named failures and exact assertion locations.
+- [x] Re-read the current test bodies and source paths. The reentrant test explicitly calls `AutomationOwnedByRefValue(cell, AutomationVTI4)`; `AutomationOwnedByRefValue` sets `cell.declaredType/hasDeclaredType`, and `Stage` clones then checks that declaration before calling `closeRejectedStage`. The reported nil error remains inconsistent with this committed path.
+- [x] Re-read nested rollback: `CloneOwnedAutomationValue` closes previously acquired sibling references in reverse order; when rollback fails, its `AutomationCloneError.deferFirstRetry` is set and StageBatch queues the scope then returns without an immediate retry. The reported close count of zero/incorrect count remains inconsistent with the current committed path.
+- [x] Re-read Commit test: its body is sequential Begin/Stage/Commit/Read/Close; Commit unlocks cell/global/transaction locks before calling `closeOwners`. The supplied timeout stack still omits the test goroutine's blocked frames, so the hang cannot be localized.
+- [ ] Obtain the tested checkout's `git rev-parse HEAD` and `git status --short`. The identical source-line failures recur without that information; do not make speculative changes to type validation, rollback, or lock ordering.
+- [ ] Capture focused test output for the two assertion failures and the complete standalone Commit timeout dump with `GOTRACEBACK=all` and `-timeout 30s`.
+- The editing environment has GitHub source access but cannot resolve github.com from its shell, so local Go tests and reproduction are unavailable. No test pass is claimed. CI ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reentrant Stage mismatch/error | Committed path traced; local checkout mismatch or runtime divergence unverified | 85% |
+| Nested clone rollback first release | Committed deferred-retry path traced; local reproduction unverified | 85% |
+| Commit timeout | Blocked test goroutine stack missing | 20% |
+| Focused/full Go tests | Not run in this environment | 0% |
