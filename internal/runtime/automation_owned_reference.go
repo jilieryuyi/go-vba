@@ -505,6 +505,9 @@ type AutomationOwnedReferenceTransaction struct {
 	// admitted re-entrantly by a Release callback cannot be hidden by queue
 	// detach/merge bookkeeping.
 	cleanupGeneration uint64
+	// reentrantCleanupPending records that a callback attempted a nested
+	// retry while cleanupMu was owned and left work for a later pass.
+	reentrantCleanupPending bool
 	snapshots map[*AutomationOwnedReferenceCell]automationOwnedReferenceSnapshot
 	staged map[*AutomationOwnedReferenceCell]*AutomationOwnedValue
 	pending []*AutomationOwnedValue
@@ -1442,8 +1445,14 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanupStatus() (complete bo
 		return true, nil
 	}
 	if !tx.cleanupMu.TryLock() {
-		// A Release callback is already active. In particular, this is the
-		// expected result for a callback that re-enters cleanup on its owner.
+		// A Release callback is already active. Record queued work explicitly:
+		// the current pass must not report completion merely because its
+		// detached batch finished after a nested cleanup attempt returned.
+		tx.mu.Lock()
+		if len(tx.pending) != 0 || len(tx.pendingCloneCleanup) != 0 || len(tx.pendingImmediate) != 0 {
+			tx.reentrantCleanupPending = true
+		}
+		tx.mu.Unlock()
 		return false, nil
 	}
 	defer tx.cleanupMu.Unlock()
@@ -1461,6 +1470,9 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanupStatus() (complete bo
 		tx.assignCloneCleanupOrderLocked(cloneErr)
 	}
 	passGeneration := tx.cleanupGeneration
+	// This pass now owns the queued work that caused the previous re-entrant
+	// attempt to defer. Any further nested attempt sets the flag again.
+	tx.reentrantCleanupPending = false
 	pending := tx.pending
 	tx.pending = nil
 	cloneCleanup := tx.pendingCloneCleanup
@@ -1592,6 +1604,7 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanupStatus() (complete bo
 		tx.enqueueCloneCleanupLocked(cloneErr)
 	}
 	complete = tx.activeOperations == 0 && tx.cleanupGeneration == passGeneration &&
+		!tx.reentrantCleanupPending &&
 		len(tx.pending) == 0 && len(tx.pendingCloneCleanup) == 0 && len(tx.pendingImmediate) == 0
 	tx.mu.Unlock()
 	return complete, result
