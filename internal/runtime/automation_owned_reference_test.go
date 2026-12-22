@@ -5179,6 +5179,7 @@ func TestAutomationOwnedReferenceStageBatchRetainsNestedCloneRollbackCleanup(t *
 	second := &automationOwnedObjectFixture{failClone: true}
 	value := AutomationValue{
 		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds: []ArrayBound{{Lower: 0, Upper: 1}},
 		Value: []AutomationValue{
 			{VARTYPE: AutomationVTUnknown, Value: first},
 			{VARTYPE: AutomationVTUnknown, Value: second},
