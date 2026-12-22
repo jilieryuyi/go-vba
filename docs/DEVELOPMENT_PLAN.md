@@ -19015,3 +19015,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Obtain a complete, untruncated diagnostic set for the reported 53 failures before making further test-specific changes. The three displayed test names alone do not establish the cause of every failure.
 - [ ] Execute focused TypeLib/semantic tests and the full suite only in an authorized local execution environment. Do not use or inspect CI results; no runtime pass is claimed here.
 - Progress: current-main source/test reconciliation completed for the three named TypeLib cases; no additional production change is justified from the truncated report alone. Runtime verification and the remaining undisclosed failures are open.
+
+
+## 2026-12-22 — Semantic binding and CoClass fixture follow-up
+
+- [x] Fix `TestDiagnoseImplementsDirectiveUsesReferencedProjectTypeIdentity`: place the owning project's class declarations before imported referenced-project exports in the scope chain, while retaining reference aliases, external type-library symbols, and built-ins after the imports. This prevents a same-named referenced class from shadowing the consumer project's local class during signature comparison.
+- [x] Fix `TestResolveStatementsSkipsImplicitWithMemberNames`: apply a final AST-node identity de-duplication pass at the `ResolveStatements` API boundary so a With receiver revisited by implicit-member rewriting is emitted once.
+- [x] Repair `TestResolveCoClassInterfacesWithProviderRejectsDefaultIdentityConflict` fixture: use a distinct local implemented-interface name from the externally referenced default interface. The fixture now passes structural name-based validation and can reach provider identity conflict resolution without weakening production validation.
+- [ ] Execute focused semantic and typelib tests in a local Go environment and inspect the complete remaining non-CI compiler/test output.
+- Progress: three source/test corrections committed on `main`; runtime verification remains pending. The interpreter build diagnostics in the supplied excerpt match fixes already recorded in the earlier consolidated repair section (UDT test rename, array fixture, LOF helper usage, MacID literal handling); the current fetched main source no longer contains those reported forms. Treat those particular diagnostics as stale until reproduced against the same main commit.
