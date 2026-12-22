@@ -306,3 +306,11 @@ No new test file was added. Keep Recovery Lease regressions with the existing re
 - Added `TestUnixFallbackWALDirectorySyncCapability` to the existing `host_argument_transaction_registry_wal_unix_fallback_test.go`. It checks that AIX bypasses the writer-lease directory-sync callback and that other Unix fallback targets retain the callback path. No test file added.
 - Commits: `ea3ac1a1` (shared capability fix), `cae1aa3b` (grouped regression).
 - Validation: GitHub Actions has not yet provided a native AIX runner; no AIX runtime result is claimed. Check the latest Linux/Windows/macOS workflow and AIX/Solaris cross-compilation once jobs start.
+
+
+## 2026-12-22 continuation — Unix fallback WAL cleanup descriptor-relative inspection
+
+- Found a deterministic fallback cleanup bug during source audit: entries were obtained from a directory descriptor wrapped with synthetic name `WAL directory scan`, then `DirEntry.Info()` attempted pathname `lstat` using that synthetic name. A minimal Go reproduction returned ENOENT for a real directory entry. Reopening by the configured directory pathname would have reintroduced a path-replacement race.
+- Fixed commit `4aeb5fb4a7abc36b995ec0123a2c2e40d98efcb0`: inspect each candidate with `openat` relative to the pinned directory descriptor using `O_NOFOLLOW|O_NONBLOCK`, obtain metadata from the opened descriptor, and retain stat/close failures. This also avoids following symlinks and blocking on a raced FIFO.
+- Reused the existing grouped tests in `host_argument_transaction_registry_wal_unix_fallback_test.go`; the successful orphan-removal and repeated-scan tests exercise the corrected path. No test file added.
+- Validation: code path reproduced with a minimal local Go program; no native fallback-platform run has yet been observed. AIX/Solaris remain cross-compile-only in the current workflow.
