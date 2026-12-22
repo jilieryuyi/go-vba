@@ -1,4 +1,14 @@
 
+## 2026-12-22 — Repeated 154-failure report: root-cause verification
+
+- [ ] The newest report still reproduces the same three leading semantic failures (Enum ambiguity/SEM029 duplication, class-member nested UDT type resolution, qualified-module Get/SEM030), now with 154 total failures. The prior commits are present on `main`, but this report does not demonstrate that they fix these cases.
+- [x] Re-inspected the current call graph: `DiagnoseProjectReferenceBindings` emits SEM013 via `ProjectReferenceResolver.ResolveUnqualified`; `DiagnoseEnumValuesWithReferences` is intended to use the same resolver and sentinel to suppress SEM029. Because both diagnostics appear together, verify the exact tested commit and whether a second Enum validation call is active before changing this logic again.
+- [x] Re-inspected Class/UDT scope construction: `project.AddModule` creates `Module.Class` for non-standard modules; `BuildProjectScopes` indexes these as `ClassSymbol`/`ClassScope`; project-member exports include public standard-module declarations. The current error therefore needs runtime inspection of the actual `ProjectScopes` lookup chain, not another blind precedence change.
+- [x] Re-inspected qualified-module Get classification: the current implementation directly queries the target standard module's local member declarations and checks effective visibility. The remaining SEM030 needs the exact target expression/member path identified; all three test statements currently share the same synthetic span, so the aggregate diagnostic count alone does not identify which target generated SEM030.
+- [ ] Next verification must capture `git rev-parse HEAD` from the test checkout and run the three focused tests with per-target diagnostic labels / scope assertions in the existing `internal/semantic/project_test.go`. Do not add a separate test file.
+- [ ] Full 154-failure listing and panic/timeout stack are still unavailable. Go tests were not executed from this GitHub source-editing session. CI ignored.
+
+
 ## 2026-12-22 — 153-failure ambiguity, class UDT and qualified-module follow-up
 
 - [x] Type-name lookup now checks the inherited type namespace separately when a class/module has a same-named local value member. A local variable such as `Customer.SafePayload` no longer masks a sibling Public UDT named `SafePayload`; inherited enum/UDT/class/external type candidates retain ambiguity checks. Commit: `7edf08788e476715907b234ac2cd55b44bcc74bb`.
