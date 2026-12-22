@@ -215,15 +215,21 @@ func buildImplementsProjectContext(model *project.Project) (*implementsProjectCo
 	}
 	importScope := references.importScope(referenceScope)
 	if scopes.ProjectMembers != nil {
-		scopes.ProjectMembers.Parent = referenceScope
-		importScope.Parent = scopes.ProjectMembers
+		// Preserve the ordinary project name-precedence order: module-local
+		// declarations, project-wide declarations (including class types),
+		// referenced-project exports, then reference aliases and built-ins.
+		// Putting imported exports ahead of the owning project scope can make
+		// an identically named referenced class shadow a local class type.
+		scopes.ProjectMembers.Parent = importScope
+		importScope.Parent = referenceScope
+		referenceScope.Parent = scopes.Project
 	}
 	for _, module := range model.Modules {
 		if module == nil {
 			continue
 		}
 		if moduleScope, ok := scopes.ModuleScope(module.Name); ok {
-			moduleScope.Parent = importScope
+			moduleScope.Parent = scopes.ProjectMembers
 		}
 	}
 	scopes.bindDeclaredTypesWithReferences(references)
