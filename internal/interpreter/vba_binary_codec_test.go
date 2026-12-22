@@ -152,7 +152,7 @@ func TestVBAFileFloatingPointCodecPreservesIEEE754SpecialValues(t *testing.T) {
 		value runtime.Variant
 		check func(float64) bool
 	}{
-		{"Single positive infinity", runtime.Single(float64(math.Inf(1))), func(v float64) bool { return math.IsInf(v, 1) }},
+		{"Single positive infinity", runtime.Single(float32(math.Inf(1))), func(v float64) bool { return math.IsInf(v, 1) }},
 		{"Single negative infinity", runtime.Single(float64(math.Inf(-1))), func(v float64) bool { return math.IsInf(v, -1) }},
 		{"Single NaN", runtime.Single(math.NaN()), math.IsNaN},
 		{"Single negative zero", runtime.Single(math.Copysign(0, -1)), func(v float64) bool { return v == 0 && math.Signbit(v) }},
