@@ -198,6 +198,7 @@ func CloneOwnedAutomationValue(value AutomationValue) (AutomationValue, error) {
 	// like a failed clone so references acquired earlier in this traversal are
 	// still rolled back and any failed Release remains retryable.
 	completed := false
+	partialCloneReturned := false
 	func() {
 		defer func() {
 			if !completed {
@@ -209,7 +210,7 @@ func CloneOwnedAutomationValue(value AutomationValue) (AutomationValue, error) {
 				err = &AutomationPanicError{Value: recovered}
 			}
 		}()
-		clone, err = cloneOwnedAutomationValue(value, 0, &acquired, clonedAliases)
+		clone, err = cloneOwnedAutomationValue(value, 0, &acquired, clonedAliases, &partialCloneReturned)
 		completed = true
 	}()
 	if err == nil { return clone, nil }
@@ -249,11 +250,17 @@ func CloneOwnedAutomationValue(value AutomationValue) (AutomationValue, error) {
 	return AutomationValue{}, &AutomationCloneError{
 		Cause: errors.Join(fmt.Errorf("clone Automation value: %w", err), rollbackErr),
 		Cleanup: &cleanup,
-		deferFirstRetry: hasNestedCleanup || errors.Is(rollbackErr, ErrAutomationResourceCleanupPanicked),
+		// A provider-returned partial clone has its own immediate rollback attempt;
+		// preserve the established immediate retry for that case. By contrast,
+		// when a later nested array element fails, earlier successful siblings
+		// have already been rolled back here. Defer their retry to the caller's
+		// next cleanup pass rather than invoking Release twice in one StageBatch.
+		deferFirstRetry: hasNestedCleanup || errors.Is(rollbackErr, ErrAutomationResourceCleanupPanicked) ||
+			(len(rollbackFailures) > 0 && !partialCloneReturned),
 	}
 }
 
-func cloneOwnedAutomationValue(value AutomationValue, depth int, acquired *[]AutomationOwnedObjectReference, clonedAliases map[automationOwnedReferenceIdentity]AutomationOwnedObjectReference) (AutomationValue, error) {
+func cloneOwnedAutomationValue(value AutomationValue, depth int, acquired *[]AutomationOwnedObjectReference, clonedAliases map[automationOwnedReferenceIdentity]AutomationOwnedObjectReference, partialCloneReturned *bool) (AutomationValue, error) {
 	if depth > maxAutomationVariantDepth {
 		return AutomationValue{}, fmt.Errorf("Automation VARIANT nesting exceeds %d levels", maxAutomationVariantDepth)
 	}
@@ -270,7 +277,7 @@ func cloneOwnedAutomationValue(value AutomationValue, depth int, acquired *[]Aut
 	if items, ok := value.Value.([]AutomationValue); ok {
 		cloned := make([]AutomationValue, len(items))
 		for i := range items {
-			item, err := cloneOwnedAutomationValue(items[i], depth+1, acquired, clonedAliases)
+			item, err := cloneOwnedAutomationValue(items[i], depth+1, acquired, clonedAliases, partialCloneReturned)
 			if err != nil {
 				return AutomationValue{}, fmt.Errorf("clone Automation array element %d: %w", i, err)
 			}
@@ -317,6 +324,9 @@ func cloneOwnedAutomationValue(value AutomationValue, depth int, acquired *[]Aut
 							fmt.Errorf("clone COM object reference: %w", err),
 							)
 						}
+					}
+					if partialCloneReturned != nil {
+						*partialCloneReturned = true
 					}
 					*acquired = append(*acquired, partial)
 				} else if closer, canClose := clone.(interface{ Close() error }); canClose && !isNilAutomationReference(closer) {
