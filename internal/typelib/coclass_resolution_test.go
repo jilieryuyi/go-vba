@@ -66,12 +66,12 @@ func TestResolveCoClassInterfacesWithProviderRejectsDefaultIdentityConflict(t *t
 		Identity: Identity{GUID: "{COCLASS-CONFLICT}", Version: "1.0", LCID: "0"},
 		Name: "Conflict", References: []Identity{externalID},
 		Types: []Type{
-			{Name: "ISecond", Kind: KindInterface, GUID: "{LOCAL-SECOND-IID}"},
+			{Name: "ILocalSecond", Kind: KindInterface, GUID: "{LOCAL-SECOND-IID}"},
 			{
 				Name: "WidgetClass", Kind: KindCoClass,
 				DefaultInterfaceRef: &TypeReference{Name: "ISecond", Library: &externalID},
 				ImplementedInterfaces: []ImplementedInterface{{
-					Reference: TypeReference{Name: "ISecond"},
+					Reference: TypeReference{Name: "ILocalSecond"},
 					Default:   true,
 				}},
 			},
