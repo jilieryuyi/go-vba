@@ -243,3 +243,13 @@ GitHub source inspection only. This session did not execute Go commands. No pass
 - [ ] Runtime verification of the three named failures and the complete suite remains pending. This environment has Go installed but no repository checkout; the available GitHub editing path does not execute repository tests. Do not infer success from source inspection.
 - [ ] Full 158-failure listing and panic/timeout stack remain outstanding; only three failures were included in the report.
 - CI intentionally ignored.
+
+
+## Follow-up: 154-failure class/member and qualified-module report
+
+- [x] `ResolveTypeReference` no longer lets same-named local value members shadow sibling-module UDT types; class symbols are resolved from the project type namespace first. Commits: `87aca5b0ed79cd2e7a59312914b07bd48bab9e94`, `274b5158e9aefe43280fabf1d10e421ace84f964`, `b14693e55c687b11960508c1ddf2be8bb7e25fb6`.
+- [x] Qualified standard-module Get-target expression classification uses the target standard module's own local declaration group and checks Default/Public/Global visibility. Missing/private module members are known non-variable expressions, avoiding false SEM030. Commit: `caca3bcbc12a708cc1a1c3fd65b5a40eb4cb2cba`.
+- [x] Imported class member type fallback uses `getGetTargetProjectContext` to preserve canonical owner scopes and nested project-reference resolution. Commit: `f3bb0dee6de489b6b716207d1481f4b7e2f73e11`.
+- [ ] Runtime tests are not run in this session. The GitHub source editing connector does not execute Go tests, and a local checkout is unavailable. The changes require focused and full-suite verification.
+- [ ] Full 154 failure list and panic/timeout stack remain outstanding.
+- Existing test file retained; no new test files. CI ignored.
