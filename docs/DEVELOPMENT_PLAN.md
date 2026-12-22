@@ -19763,3 +19763,5 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - CI results remain intentionally ignored and were not inspected.
 
 - Implementation commits: `6a97e111c1809347f013838c2fbfc1cfb1d70268`, `cd3edebc8af5f03fd7e28ef1d6b863f5d5fb0e62`.
+
+- Follow-up commit `0fbec520135d9aa17a1e0e17da2fb8f573595d88` removes a reentrantly rejected owner from the shared pending slice after its immediate cleanup succeeds. This prevents a successfully released owner from remaining as a stale retry obligation.
