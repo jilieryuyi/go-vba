@@ -5,7 +5,6 @@ package govba
 import (
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"strings"
 
@@ -27,14 +26,30 @@ func cleanupStaleWALSnapshotTempsAtDirectoryWithEnumerationHook(directory *os.Fi
 	if err := verifyHostArgumentTransactionWALAtDirectory(directory, walPath, walFile, nil); err != nil {
 		return err
 	}
-	// os.File.ReadDir advances the directory stream. Rewind the pinned
-	// descriptor so repeated cleanup passes inspect newly-created entries too.
-	if _, err := directory.Seek(0, io.SeekStart); err != nil {
-		return fmt.Errorf("govba: rewind pinned WAL directory for snapshot-temp cleanup: %w", err)
-	}
-	entries, err := directory.ReadDir(-1)
+	// Open "." relative to the pinned descriptor for an independent directory
+	// stream. This avoids relying on lseek support for directory descriptors
+	// and prevents a prior ReadDir call from hiding entries on later passes.
+	scanFD, err := unix.Openat(int(directory.Fd()), ".", unix.O_RDONLY|unix.O_CLOEXEC, 0)
 	if err != nil {
-		return fmt.Errorf("govba: enumerate stale WAL snapshot temps in pinned directory: %w", err)
+		return fmt.Errorf("govba: open pinned WAL directory for snapshot-temp enumeration: %w", err)
+	}
+	scanDirectory := os.NewFile(uintptr(scanFD), "WAL directory scan")
+	pinnedInfo, statErr := directory.Stat()
+	scanInfo, scanStatErr := scanDirectory.Stat()
+	entries, readErr := scanDirectory.ReadDir(-1)
+	closeErr := scanDirectory.Close()
+	if statErr != nil || scanStatErr != nil || readErr != nil || closeErr != nil ||
+		pinnedInfo == nil || scanInfo == nil || !os.SameFile(pinnedInfo, scanInfo) {
+		return errors.Join(
+			fmt.Errorf("govba: enumerate stale WAL snapshot temps in pinned directory"),
+			statErr, scanStatErr, readErr, closeErr,
+			func() error {
+				if pinnedInfo == nil || scanInfo == nil || !os.SameFile(pinnedInfo, scanInfo) {
+					return fmt.Errorf("govba: directory scan descriptor identity changed")
+				}
+				return nil
+			}(),
+		)
 	}
 	prefix := walSnapshotTempPatternPrefix(walPath + ".snapshot")
 	infos := make(map[string]os.FileInfo)
