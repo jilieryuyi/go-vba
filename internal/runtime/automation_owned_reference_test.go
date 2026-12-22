@@ -4629,36 +4629,34 @@ func TestAutomationOwnedReferenceStageBatchConcurrentCommitRejectsLateBatch(t *t
 		t.Fatal("StageBatch did not enter the candidate Clone callback")
 	}
 
-	// Commit an empty transaction while candidate cloning is outside tx.mu.
-	// The late batch must not resurrect state after the transaction closes.
-	commitDone := make(chan error, 1)
-	go func() { commitDone <- tx.Commit() }()
-	select {
-	case err := <-commitDone:
-		if err != nil { t.Fatalf("Commit during candidate clone: %v", err) }
-	case <-time.After(2 * time.Second):
-		t.Fatal("Commit deadlocked behind StageBatch Clone callback")
+	// StageBatch is an atomic admission operation. Commit must leave the
+	// transaction active until every member of the batch has finished cloning.
+	if err := tx.Commit(); err == nil {
+		t.Fatal("Commit succeeded while StageBatch candidate Clone was in flight")
+	}
+	state, cleanupComplete := tx.LifecycleStatus()
+	if state != AutomationOwnedReferenceTransactionActive || cleanupComplete {
+		t.Fatalf("lifecycle after rejected Commit = (%s, %v), want (active, false)", state, cleanupComplete)
 	}
 
 	close(allowClone)
 	select {
 	case err := <-stageDone:
-		if err == nil { t.Fatal("StageBatch succeeded after concurrent Commit") }
+		if err != nil { t.Fatalf("StageBatch after Clone callback release: %v", err) }
 	case <-time.After(2 * time.Second):
 		t.Fatal("StageBatch did not finish after Clone callback was released")
 	}
 
-	if len(tx.staged) != 0 { t.Fatalf("staged entries after concurrent Commit = %d, want 0", len(tx.staged)) }
-	if len(tx.pending) != 0 { t.Fatalf("pending owners after successful rejected-candidate cleanup = %d, want 0", len(tx.pending)) }
+	if err := tx.Commit(); err != nil { t.Fatalf("Commit after StageBatch completion: %v", err) }
+	if len(tx.staged) != 0 { t.Fatalf("staged entries after Commit = %d, want 0", len(tx.staged)) }
 	value, version, err := cell.Read()
 	if err != nil { t.Fatal(err) }
-	if value.VARTYPE != AutomationVTI4 || value.Value != int32(11) || version != 0 {
-		t.Fatalf("cell after concurrent Commit = (%#x, %#v), version %d; want VT_I4 11, version 0", value.VARTYPE, value.Value, version)
+	if value.VARTYPE != AutomationVTUnknown || version != 1 {
+		t.Fatalf("cell after Commit = (%#x, %#v), version %d; want committed object and version 1", value.VARTYPE, value.Value, version)
 	}
 	if err := CloseOwnedAutomationValue(value); err != nil { t.Fatal(err) }
 	if err := cell.Close(); err != nil { t.Fatal(err) }
 }
-
 
 func TestAutomationOwnedReferenceStageConcurrentTerminalRejectsLateCandidate(t *testing.T) {
 	for _, terminal := range []struct {
