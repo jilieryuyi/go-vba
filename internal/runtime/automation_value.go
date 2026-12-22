@@ -149,6 +149,22 @@ func (err *AutomationCloneError) Unwrap() error {
 	return err.Cause
 }
 
+// cleanupPanicked also inspects the retained scope's last close result. The
+// panic classification normally travels through Cause, but nested clone
+// rollback scopes can defer the actual close result to their own scope state.
+func (err *AutomationCloneError) cleanupPanicked() bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err.Cause, ErrAutomationResourceCleanupPanicked) {
+		return true
+	}
+	if err.Cleanup == nil {
+		return false
+	}
+	return errors.Is(err.Cleanup.Status().LastCloseError, ErrAutomationResourceCleanupPanicked)
+}
+
 // RetryCleanup retries only native references whose rollback Release failed.
 func (err *AutomationCloneError) RetryCleanup() error {
 	if err == nil || err.Cleanup == nil { return nil }
