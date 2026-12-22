@@ -101,7 +101,7 @@ safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointe
 			if !ok {
 				t.Fatalf("decoded value type=%T, want owned COM interface wrapper", value.Value)
 			}
-			if !array.closed || array.pointer != nil || array.closing || array.activeReads != 0 {
+			if !array.closed || array.pointer != 0 || array.closing || array.activeReads != 0 {
 				t.Fatalf("source array not destroyed: pointer=%#x closed=%v closing=%v activeReads=%d", array.pointer, array.closed, array.closing, array.activeReads)
 			}
 			if got := reference.Pointer(); got != interfacePointer {
