@@ -169,3 +169,24 @@
 | Restore full-suite build capacity | Awaiting exact PowerShell diagnostics and storage remediation | 10% |
 | Automation Owned Reference nested Clone rollback | Awaiting focused executable validation | 85% |
 | Automation Owned Reference Commit timeout | Requires full goroutine dump after package builds | 20% |
+
+## 2026-12-22 — Full-suite link and compile failures confirm Go workspace volume exhaustion
+
+- [x] Reconciled the latest report against `main` at `3e46369a03ec0470b01ea8d10b258bb65bd8ee19`; the latest source commits only update the Owned Reference lifecycle fix and its colocated regression test, plus the plan/handoff.
+- [x] Classified both linker errors for `internal/token.test.exe` and `internal/typelib.test.exe`: Windows `link.exe` cannot truncate/extend test executables under Go's `$WORK` because the target filesystem has no available space.
+- [x] Classified the Runtime package archive write failure identically: `compile` cannot write `$WORK\\b138\\_pkg_.a` because the Go build workspace volume is full. These are three storage failures at distinct build stages, not Go source diagnostics, vet findings, or failing test assertions.
+- [x] No production code or tests were changed in response: changing token, typelib, or runtime implementation cannot create filesystem capacity and would be speculative.
+- [ ] Obtain the exact process environment from the same PowerShell window that launches Go: `$env:TEMP`, `$env:TMP`, `$env:GOTMPDIR`, `go env GOCACHE GOTMPDIR`, and `Get-PSDrive -PSProvider FileSystem`. Identify the actual volume backing the expanded `$WORK` path.
+- [ ] After confirming a volume with sufficient free space, create dedicated temp/cache directories there; set process-level `TEMP`, `TMP`, `GOTMPDIR`, and `GOCACHE` before starting Go, then verify their effective values in that same shell. Do not assume a prior relocation took effect.
+- [ ] Stop stale Go processes before removing stale Go build directories; never delete active `$WORK` paths or indiscriminately clear caches.
+- [ ] Once workspace capacity is verified, run `go test -p 1 ./... -count=1 -v -timeout 10s`. Serial package execution can reduce peak temporary usage but cannot fix a full destination volume.
+- [ ] After compilation/linking succeeds, resume the focused Automation Owned Reference regressions, then investigate any actual assertion failures or timeout stacks. Keep tests grouped in the existing module test files; CI ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Classify token/typelib linker resize failures | Confirmed Go workspace filesystem exhaustion | 100% |
+| Classify Runtime package archive write failure | Confirmed same Go workspace filesystem exhaustion | 100% |
+| Verify effective temp/cache paths and available volume capacity | Awaiting same-process PowerShell diagnostics | 20% |
+| Restore full-suite build capacity | Blocked on host storage/temp configuration | 10% |
+| Verify Owned Reference lifecycle/reentrant cleanup regressions | Source and colocated test present; executable validation blocked | 90% |
+| Nested Clone rollback and Commit timeout follow-up | Awaiting successful package build and focused test evidence | 20% |
