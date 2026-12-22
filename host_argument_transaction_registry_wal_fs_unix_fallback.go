@@ -4,19 +4,114 @@ package govba
 
 import (
 	"errors"
+	"fmt"
 	"os"
+	"path/filepath"
+	"strings"
+
+	"golang.org/x/sys/unix"
 )
 
-// cleanupStaleWALSnapshotTempsAtDirectory supplies the conservative portable
-// cleanup path on Unix targets that do not yet have a verified per-entry
-// identity-bound unlink implementation. The parent directory and WAL path are
-// checked before and after pathname cleanup, but the individual os.Remove
-// operations retain a same-directory replacement window.
+// cleanupStaleWALSnapshotTempsAtDirectory uses the retained directory
+// descriptor for enumeration, open, and unlink. Unlike pathname cleanup this
+// cannot be redirected by replacing the parent directory path. These targets
+// do not have a verified no-replace quarantine primitive, so a final-component
+// replacement window remains between identity verification and unlinkat.
 func cleanupStaleWALSnapshotTempsAtDirectory(directory *os.File, walPath string, walFile *os.File) error {
+	return cleanupStaleWALSnapshotTempsAtDirectoryWithEnumerationHook(directory, walPath, walFile, nil)
+}
+
+// The hook is invocation-scoped to make the enumerate/replace boundary
+// deterministic in platform regression tests.
+func cleanupStaleWALSnapshotTempsAtDirectoryWithEnumerationHook(directory *os.File, walPath string, walFile *os.File, afterEnumeration func() error) error {
 	if err := verifyHostArgumentTransactionWALAtDirectory(directory, walPath, walFile, nil); err != nil {
 		return err
 	}
-	cleanupErr := cleanupStaleWALSnapshotTemps(walPath + ".snapshot")
-	verifyErr := verifyHostArgumentTransactionWALAtDirectory(directory, walPath, walFile, nil)
-	return errors.Join(cleanupErr, verifyErr)
+	entries, err := directory.ReadDir(-1)
+	if err != nil {
+		return fmt.Errorf("govba: enumerate stale WAL snapshot temps in pinned directory: %w", err)
+	}
+	prefix := walSnapshotTempPatternPrefix(walPath + ".snapshot")
+	infos := make(map[string]os.FileInfo)
+	infoErrors := make(map[string]error)
+	for _, entry := range entries {
+		name := entry.Name()
+		if !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, ".tmp") {
+			continue
+		}
+		info, infoErr := entry.Info()
+		if infoErr != nil {
+			infoErrors[name] = infoErr
+			continue
+		}
+		infos[name] = info
+	}
+	if afterEnumeration != nil {
+		if err := afterEnumeration(); err != nil {
+			return fmt.Errorf("govba: after WAL snapshot-temp enumeration: %w", err)
+		}
+	}
+	if err := verifyHostArgumentTransactionWALAtDirectory(directory, walPath, walFile, nil); err != nil {
+		return err
+	}
+
+	mutated := false
+	var cleanupErr error
+	for _, entry := range entries {
+		name := entry.Name()
+		if !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, ".tmp") {
+			continue
+		}
+		if infoErr := infoErrors[name]; infoErr != nil {
+			if !errors.Is(infoErr, os.ErrNotExist) {
+				cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: inspect enumerated stale WAL snapshot temp %s: %w", name, infoErr))
+			}
+			continue
+		}
+		expected := infos[name]
+		if expected == nil {
+			continue
+		}
+		if !expected.Mode().IsRegular() {
+			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: stale WAL snapshot temp %s is not a regular file", name))
+			continue
+		}
+		fd, openErr := unix.Openat(int(directory.Fd()), name, unix.O_RDONLY|unix.O_CLOEXEC|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
+		if openErr != nil {
+			if errors.Is(openErr, unix.ENOENT) {
+				continue
+			}
+			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: open stale WAL snapshot temp %s relative to pinned directory: %w", name, openErr))
+			continue
+		}
+		file := os.NewFile(uintptr(fd), name)
+		current, statErr := file.Stat()
+		linkErr := error(nil)
+		if statErr == nil && current != nil && current.Mode().IsRegular() && os.SameFile(expected, current) {
+			linkErr = verifyHostArgumentTransactionWALSingleLink(file)
+		}
+		closeErr := file.Close()
+		if statErr != nil || closeErr != nil || current == nil || !current.Mode().IsRegular() || !os.SameFile(expected, current) || linkErr != nil {
+			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: stale WAL snapshot temp %s changed or is unsafe; refusing unlink", name), statErr, linkErr, closeErr)
+			continue
+		}
+		// This remains a check-to-unlink race on platforms without an atomic
+		// identity-conditional unlink or no-replace quarantine operation.
+		if unlinkErr := unix.Unlinkat(int(directory.Fd()), name, 0); unlinkErr != nil {
+			if !errors.Is(unlinkErr, unix.ENOENT) {
+				cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: unlink stale WAL snapshot temp %s relative to pinned directory: %w", name, unlinkErr))
+			}
+			continue
+		}
+		mutated = true
+	}
+	if mutated || cleanupErr == nil {
+		if err := directory.Sync(); err != nil {
+			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: persist stale WAL snapshot-temp cleanup: %w", err))
+		}
+	}
+	if err := verifyHostArgumentTransactionWALAtDirectory(directory, walPath, walFile, nil); err != nil {
+		cleanupErr = errors.Join(cleanupErr, err)
+	}
+	return cleanupErr
 }
