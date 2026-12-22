@@ -101,3 +101,14 @@ GitHub source inspection only. This session did not execute Go commands. No pass
 - [x] Rechecked current main Windows SAFEARRAY and Interpreter test sources: the three reported old compile-error patterns are absent.
 - [ ] The same semantic failures plus the old Windows/Interpreter compile errors remain inconsistent with the current main source. Do not weaken ParamArray semantic validation or repeat already-applied fixes without evidence. Require the actual test checkout's commit SHA and `git status --short`.
 - [ ] No Go test execution is available here; no pass claim. CI remains ignored.
+
+
+## 2026-12-22 — Latest main build-report reconciliation
+
+- Inspected branch: `main`, HEAD `c9ecb634afc327181c9b61f6edd2d2581a462bf4`.
+- [x] Confirmed the fixed-dimension ParamArray fixture uses `ast.ArrayBound`, not the nonexistent `ast.ArrayDimension`.
+- [x] Confirmed the prior Interpreter fixture/helper and `runtime.Single` float32 repairs are already recorded in the development plan and committed; the latest report's visible examples should not be patched again blindly.
+- [x] Confirmed the latest SAFEARRAY late-cleanup fix compares the `uintptr` handle to zero (commit `b129bd1c1a2589386d2d33d7f9d27fc846102391`).
+- [ ] Obtain the full untruncated compiler output and panic/timeout stack from the exact current HEAD before diagnosing anything beyond these visible diagnostics.
+- [ ] Continue the already-planned invocation-scoped Windows TypeLib GetDocumentation seam and partial-BSTR-output cleanup regression in the existing TypeLib test file.
+- No Go tests were executed here; no pass is claimed. CI was ignored.
