@@ -594,3 +594,21 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Focused Go tests | Not executable in GitHub editing session; awaiting user diagnostic | 0% |
 | Full Go suite | Not run | 0% |
 
+
+
+## 2026-12-22 — Reconcile latest StageBatch retry failures and Commit timeout
+
+- [x] Re-fetched current remote `main`: HEAD is `fb6e18ca369c43079a7340c0e2106aea25d04d35`. The two reported StageBatch assertions are present in the current consolidated `internal/runtime/automation_owned_reference_test.go` (the relevant tests are around lines 7246 and 7375; the basic Commit test is around line 7834). This report therefore cannot be dismissed as an obviously stale test revision based on the earlier line-offset heuristic.
+- [x] Re-read `closeOwners`, `retryCleanupStatus(false)`, clone-cleanup admission, and all three test bodies. Current logic intends to retry panic-classified scopes at the terminal Rollback boundary and provider partial-clone scopes after the peer cleanup pass quiesces. The observed one-attempt counts still contradict the intended path; the current source inspection does not establish which runtime state/branch prevents the retry.
+- [x] Confirmed the basic Commit test is a straight-line Begin/Stage/Commit/Read/Close test with a duplicate cell argument that Begin deduplicates. Commit releases the global commit lock and cell locks before provider cleanup. The supplied timeout excerpt ends before the blocked test goroutine's application frames, so the actual wait remains unknown.
+- [ ] Run `powershell -NoProfile -ExecutionPolicy Bypass -File .\\diagnose-owned-reference.ps1` from the Windows checkout. The script checks clean `main` against `origin/main`, redirects Go temp/cache, runs exactly the three failing tests serially with a 60-second timeout, and records the complete `GOTRACEBACK=all` log at `go-vba-build\\owned-reference-diagnostic.log`.
+- [ ] Provide the script's printed local HEAD and the complete log, especially the first application frames for the blocked Commit goroutine. If the synchronized focused run reproduces either cleanup count failure, instrument/inspect the actual pending/in-flight clone-scope state at Rollback rather than adding another broad retry condition.
+- [ ] Only after the three focused tests pass, run `test-with-temp.ps1` for the full suite. CI remains intentionally ignored. This GitHub editing session cannot execute the user's Windows Go test command; no test pass is claimed.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| StageBatch cleanup panic retry after peer batch quiesces | Intended source path rechecked; runtime branch divergence unresolved | 90% |
+| Partial-clone cleanup queued during another cleanup pass | Intended source path rechecked; runtime branch divergence unresolved | 85% |
+| Basic Commit transfer/release timeout | Requires complete blocked-goroutine stack | 20% |
+| Focused diagnostic runner | Present on main; awaiting Windows execution | 100% |
+| Full Go suite | Not run; blocked on focused diagnosis | 0% |
