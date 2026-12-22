@@ -19599,3 +19599,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 
 
 - [x] Follow-up review corrected the Get-target fixture's expected forbidden-target diagnostic count to 3 (local Object variable, explicit class field, and With-relative class field). Updated stale binder comments to reflect receiver identity preservation and per-occurrence traversal.
+
+
+## 2026-12-22 — Recheck: repeated 148-failure With/Get-target report
+
+- [x] Re-fetched the affected implementation and tests from current `main` (HEAD at this review: `3ad7c45113eea56fabdde47764627f5554763741`). The binder currently recurses through binary operands and index arguments, and binds leading-dot members to the active receiver without mutating the input AST.
+- [x] Rechecked the statement-resolution assertion at current lines 76–80: it expects exactly the three reported bindings (outer `customer`, implicit-member receiver `customer`, and `value`). The supplied failure text shows three bindings in that order, so the displayed values alone do not explain the assertion failure; pointer identities/order must be compared in the exact failing checkout.
+- [x] Rechecked the Get-target fixture: its explicit member, property, and With receiver all refer to the declared `customerValue`; the test expects three forbidden-type diagnostics and one non-variable Property Get diagnostic.
+- [ ] The supplied Get output still reports three SEM030 classifications where the current fixture expects class-field classification. This requires executing the focused test against the exact current `main` source to inspect the resolved symbol/type and scope chain; no safe source change can be inferred from the truncated output alone.
+- [ ] The reported composite-expression test contradicts the current binder/test source, which explicitly handles `BinaryExpression` and `IndexExpression` recursively. Confirm the checkout/line contents before changing this code again.
+- [ ] Run the three focused tests and full suite on exact HEAD, preserving complete failure output and panic/timeout stacks. This GitHub-only session cannot execute Go tests; no pass is claimed. CI remains ignored.
+- Progress: source/test reconciliation complete; unresolved runtime reproduction remains open. Avoid further speculative edits until the test execution is confirmed to use current `main`.
