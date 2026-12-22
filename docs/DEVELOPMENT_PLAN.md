@@ -74,3 +74,10 @@
 - Latest `go test ./... -count=1 -v -timeout 10s` fails before tests can complete: Windows `link.exe` cannot resize `interpreter.test.exe` and `typelib.test.exe`, and the runtime compiler cannot write `_pkg_.a`; each reports `There is not enough space on the disk`.
 - This is still a temporary/build-volume capacity failure, not a source-level test failure. No Runtime source change is justified from this output. The prior relocation advice is not yet confirmed applied: request actual `TMP`, `TEMP`, `GOTMPDIR` (if set), `go env GOCACHE`, and free space on the volume hosting the active Go work directory. Also check the system drive because linker/toolchain scratch files may land there.
 - Next: stop Go processes; ensure the active temp directory is on a volume with ample free space and the process inherits the updated `TMP`/`TEMP`; optionally move `GOCACHE`; remove stale Go temp directories only after confirming no Go process is using them; rerun a focused package test then full suite. CI ignored.
+
+
+## 2026-12-22 — Root and semantic linker outputs still disk-full
+
+- Latest run cannot complete linking `go-vba.test.exe` or `internal/semantic.test.exe`; `internal/runtime` compilation also cannot write `_pkg_.a`. All fail with Windows `There is not enough space on the disk`.
+- The reported failing work directory is `$WORK` but this run does not include its resolved path, nor the actual `TMP`/`TEMP`/`GOTMPDIR`, cache location, or volume free-space output. Previous requests for these diagnostics have not yet been answered, so the actual active temp volume remains unknown. Repeating source edits would be unjustified.
+- Next action: in the exact PowerShell session that launches Go, inspect `Get-PSDrive -PSProvider FileSystem`, `$env:TEMP`, `$env:TMP`, `$env:GOTMPDIR`, and `go env GOCACHE`; then set `TMP`, `TEMP`, and `GOTMPDIR` to a directory on a genuinely spacious volume, move `GOCACHE` there too, stop all Go processes before cleaning stale caches/work dirs, and rerun. CI ignored.
