@@ -26052,3 +26052,13 @@ The supplied report omits the tested commit SHA, most of the 50 failures, and co
 - Follow-up source audit caught additional Windows-only callback assignments beyond the initially reported lines. Updated all remaining SAFEARRAY GetElement/GetLBound/GetUBound test closures and the later BSTR-length stub to match production function types. This closes the same compile-error family throughout `automation_invoke_windows_test.go`, not just the first reported occurrence.
 - Additional commit: `12f1ea1933048fd5d98ef517d8588a0eb142707b`.
 - Local compilation remains unverified; CI remains ignored.
+
+
+## 2026-12-22 — Native Windows TypeLib descriptor and BSTR cleanup audit
+
+- Source-audited Metadata, Functions, Variables, and ImplementedTypes in internal/runtime/automation_typelib_native_windows.go.
+- Confirmed Metadata defers release of TYPEATTR; all three BSTR outputs from GetDocumentation are released even when HRESULT indicates failure or subsequent copying fails.
+- Confirmed Functions/Variables release each acquired FUNCDESC/VARDESC, release all GetNames/member-documentation BSTR outputs, and preserve cleanup failures by joining them with the primary error. Implemented child ITypeInfo references are closed through the shared owned-resource cleanup path.
+- No production change was justified by inspection. Existing release-retry tests cover cleanup panic/retry, but the exact partially populated BSTR + failing HRESULT and failed descriptor acquisition + non-nil output pointer cases lack an injectable call boundary.
+- Next: add a narrow invocation-scoped seam and regression cases to the existing automation_typelib_native_windows_test.go; keep all tests grouped in that file. No new test file.
+- Validation: source review only; no Go test or Windows runtime pass is claimed. CI is intentionally ignored.
