@@ -20089,3 +20089,21 @@ No source or test file changed in this follow-up. Local Go tests remain unavaila
 | Concurrent reentrant cleanup retention/order | Existing implementation and grouped regression present; execution pending | 95% |
 | Commit transfer/release timeout | Blocked on complete test-goroutine stack | 20% |
 | Focused and full Runtime test execution | Not run in this environment | 0% |
+
+
+## 2026-12-22 — Repair malformed nested-array rollback regression fixture
+
+- [x] Reproduced the StageBatch test setup defect by reading `AutomationValue.validateDepth`: a non-empty SAFEARRAY requires bounds whose element count matches its payload. The regression omitted `Bounds`, so cloning rejected the outer array before either nested object was cloned; consequently `first.lastClone` was nil and the test never reached the intended sibling rollback path.
+- [x] Added `Bounds: []ArrayBound{{Lower: 0, Upper: 1}}` to the existing `TestAutomationOwnedReferenceStageBatchRetainsNestedCloneRollbackCleanup` fixture. Kept the test in `internal/runtime/automation_owned_reference_test.go`; no new file.
+- [ ] Re-run the focused StageBatch regression to verify the earlier clone is closed once and retained cleanup is retried only by the later pass.
+- [ ] Investigate the concurrent reentrant Stage assertion against the exact failing checkout. Current source shows `AutomationOwnedByRefValue` persists the declared VARTYPE under `cell.mu`, and Stage checks it after cloning; obtain a focused failure with the exact tested SHA before changing this contract.
+- [ ] Diagnose Commit timeout with a standalone run and complete stack: `GOTRACEBACK=all go test ./internal/runtime -run '^TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases$' -count=1 -v -timeout 30s`. The provided excerpt truncates before the blocked test goroutine frames.
+- Implementation commit: `22ef1758d621e528960c805421c36ee8044e3a1b`.
+- Validation boundary: GitHub source inspection/edit only; Go tests and gofmt were not run here. No test pass is claimed. CI ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Correct nested-array test fixture bounds | Implemented; focused execution pending | 95% |
+| Concurrent reentrant Stage declared-type rejection | Source path reviewed; exact-checkout reproduction pending | 60% |
+| Commit transfer/release timeout | Blocked on complete focused goroutine stack | 20% |
+| Focused and full Runtime test execution | Not run in this environment | 0% |
