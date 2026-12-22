@@ -226,6 +226,18 @@ func CloneOwnedAutomationValue(value AutomationValue) (AutomationValue, error) {
 
 	var nestedCloneErr *AutomationCloneError
 	hasNestedCleanup := errors.As(err, &nestedCloneErr) && nestedCloneErr != nil && nestedCloneErr.Cleanup != nil
+	// A malformed provider-returned partial clone already carries its own
+	// retryable cleanup scope. When this traversal acquired no earlier
+	// references, preserve that exact obligation instead of wrapping it in a
+	// second scope whose callback would recursively retry the first scope.
+	// The extra wrapper obscures the first explicit retry and can leave the
+	// original partial Close untouched when the outer scope has no resources
+	// of its own to discharge.
+	var directCloneErr *AutomationCloneError
+	if len(rollbackFailures) == 0 && errors.As(err, &directCloneErr) &&
+		directCloneErr != nil && directCloneErr.Cleanup != nil {
+		return AutomationValue{}, directCloneErr
+	}
 	if len(rollbackFailures) == 0 && !hasNestedCleanup {
 		return AutomationValue{}, fmt.Errorf("clone Automation value: %w", err)
 	}
