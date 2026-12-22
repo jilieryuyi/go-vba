@@ -17,3 +17,12 @@
 - No source changes made: the local failing checkout SHA/worktree and complete Commit blocked-goroutine stack are still absent. Avoid guessing at synchronization changes.
 - Next required evidence from the tested checkout: `git rev-parse HEAD`, `git status --short`, both focused assertion test outputs, and complete `GOTRACEBACK=all go test ./internal/runtime -run '^TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases$' -count=1 -v -timeout 30s` output.
 - Tests not run in this environment; CI ignored. Keep tests in `internal/runtime/automation_owned_reference_test.go`.
+
+
+## Continuation — reentrant cleanup ordering fix
+
+- New observed ordering mismatch: actual [B A N], expected [B N A].
+- Committed source fix: RetryCleanupStatus drains pendingImmediate rejected-Stage owners after each detached callback instead of after the whole detached batch, preserving LIFO ordering across reentrant and already-pending owners.
+- Commit: 48ff6a392eca41dd27f9632211323828ab30d62b.
+- Still open: StageBatch nested Clone exact-once assertion and Commit timeout. Need actual local checkout SHA/status and complete GOTRACEBACK=all output for Commit. Do not infer a fix for either from the ordering change.
+- Tests not run here; CI ignored. Keep tests in existing automation_owned_reference_test.go.
