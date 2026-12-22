@@ -198,3 +198,15 @@ GitHub source inspection only. This session did not execute Go commands. No pass
 - Corrected `fmt.Errorf` formatting for `VBAFileMode` in `internal/interpreter/context.go` from `%s` to `%v`. Commit: `dda7dc9b7512cd0c462557d2735baaf0c5a0ac27`.
 - The With-relative UDT array fixtures and recursive imported UDT scope propagation were already corrected in commits `085ef539527b6fa1cb42398ae0e01d24c180c837` and `d39c8c1b28b454baab5c92824be59dbd8d043086`. The reported SEM018 and Windows pointer errors reflect source older than the current main state; current files contain complete array bounds and nil pointer comparisons.
 - No Go tests, vet, or cross-compiles were executed in this pass. CI ignored. Full panic/timeout stack remains unavailable because the report is truncated.
+
+
+## 2026-12-22 — With-relative imported UDT Get-target follow-up
+
+- [x] Reconciled the latest report against current main: the VBAFileMode %s vet issue was already corrected to %v in commit dda7dc9b7512cd0c462557d2735baaf0c5a0ac27.
+- [x] Identified an uncovered resolution path: Get-target UDT field lookup used the consumer project's ProjectScopes even when the receiver UDT was imported. This caused imported UDT array members and their nested Object leaves to remain unclassified.
+- [x] Added resolveGetTargetUDTField in the existing internal/semantic/file_statement_diagnostics.go; it resolves the field declaration and field type in the UDT owner's project scopes/reference resolver. Both member access and UDT-array call classification now use this owner-aware path. Commit: 82ab4de695405bd34c570c3d4cb0a5ae24194579.
+- [x] Corrected fixed-array bounds in the two existing nested/imported UDT Get fixtures by supplying explicit lower and upper bounds. This removes the unrelated SEM018 fixture error that masked the intended SEM031 assertion. Commit: 6ace7ad074e89d2b9d9f8f6c4a5d70d72996f070.
+- [x] Kept regressions in the existing internal/semantic/project_test.go; no new test file created.
+- [ ] Run focused semantic tests and go test ./... -count=1 -v -timeout 10s on the updated exact HEAD; this GitHub editing session has no Go execution result, so behavior is not yet runtime-verified.
+- [ ] Obtain the complete non-truncated output and panic/timeout stack if any failures remain. CI is intentionally ignored.
+- Progress: source-level fix and fixture correction committed; runtime verification pending.
