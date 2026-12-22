@@ -25840,3 +25840,14 @@ The user-provided excerpt was compared against the current `main` source. The co
 - Commits: `9b81d761` and `838eb6a7`. Existing grouped Windows test files retained; no new test files.
 - Reconciled the remaining reported excerpts against current main: current `typelib/import.go` and `model.go` no longer reject unknown raw FUNCFLAGS/PARAMFLAGS/VARFLAGS bits; current WAL test source around the reported table is balanced; current interpreter files show API-compatible int/int32 values and only one declaration of each named fixture. The truncated report may refer to an older checkout; do not infer that all 53 failures are resolved.
 - No CI result was inspected or used. Compilation/test execution is not claimed.
+
+
+## 2026-12-22 — AIX/Solaris ACL binding strategy evidence pass
+
+- Checked the exact dependency pinned by `go.mod`, `golang.org/x/sys v0.28.0`, rather than relying on current/latest package documentation. The AIX and Solaris syscall/wrapper files contain no `aclx_fget`, `facl_get`, or ACL-library binding symbols.
+- Evaluated the identified `github.com/joshlf/go-acl` package; its documented support is Linux only and therefore it is not a candidate for the AIX/Solaris directory-descriptor trust gate.
+- The platform APIs remain descriptor-based C library interfaces: IBM documents AIX `aclx_fget` as returning native ACL data with ACL type and buffer size; Oracle documents Solaris `facl_get` and multiple ACL models. References: https://www.ibm.com/docs/en/aix/7.2.0?topic=lists-access-control-list-management ; https://docs.oracle.com/cd/E19082-01/819-2248/acl-get-3sec/index.html ; https://pkg.go.dev/github.com/joshlf/go-acl ; https://github.com/golang/sys/tree/v0.28.0/unix
+- Engineering decision: no speculative syscall number, structure layout, cgo bridge, or pure-Go ACL parser was added. The current owner/mode gate remains partial and must not be described as extended-ACL verification.
+- Updated `docs/DEVELOPMENT_PLAN.md` with the binding feasibility findings and explicit cgo-policy gate. No source/test file or additional test file was added.
+- Plan commit: `6323235d5253d65ca74dc5627bead6cd7ab3b189`.
+- Validation: source/API research and repository-file inspection only. Per the current instruction, CI was not inspected or used; no native AIX/Solaris behavior or Go test pass is claimed.
