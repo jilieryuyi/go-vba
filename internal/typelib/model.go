@@ -566,6 +566,19 @@ func (l *Library) Validate() error {
 				}
 				seenMembers[memberKey] = struct{}{}
 			}
+			// Keep this accessor-specific guard adjacent to generic parameter
+			// validation: the setter's final value descriptor must not be
+			// reported first as a normalized PARAMFLAGS mismatch.
+			if member.InvokeKind == InvokePropertyPut || member.InvokeKind == InvokePropertyPutRef {
+				if len(member.Parameters) == 0 {
+					return fmt.Errorf("property %q accessor %s must declare a final value parameter", memberName, member.InvokeKind)
+				}
+				value := member.Parameters[len(member.Parameters)-1]
+				if effectiveParameterDirection(value) == DirectionOut || effectiveParameterDirection(value) == DirectionInOut ||
+					(value.HasParamFlags && value.ParamFlags&(ParamFlagOut|ParamFlagRetval|ParamFlagLCID) != 0) {
+					return fmt.Errorf("property %q accessor %s final value parameter must be input-only", memberName, member.InvokeKind)
+				}
+			}
 			for _, parameter := range member.Parameters {
 				if strings.TrimSpace(parameter.Name) == "" {
 					return fmt.Errorf("member %q.%q contains a parameter with an empty name", name, memberName)
