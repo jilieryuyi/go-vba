@@ -19152,3 +19152,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Reconfirm current main already contains the revised CoClass resolver test, qualified default-interface identity validation, shared `testHostObject` fixture, and pointer-safe Windows SAFEARRAY callback signatures. The repeated supplied diagnostics still match stale source/line content.
 - [ ] Execute focused semantic/TypeLib tests and Windows amd64 test compilation, then the full suite on a local checkout. GitHub source edits cannot establish runtime test results; do not claim passes. Ignore CI.
 - Progress: added a stage-specific semantic regression assertion; no new production-code change is justified until the latest-checkout failure is localized.
+
+## 2026-12-22 — repair current interpreter test compile errors
+
+- [x] Replace stale, undefined Host ByRef recovery test fixture wrappers with the existing `releaseRetryRecoveryReference` test double and preserve the intended held-lease callback state.
+- [x] Add the missing `strings` import used by execution-frame duplicate-label assertions.
+- [x] Replace the nonexistent `LocFileNumber` test helper with the existing `Loc` API and inspect the open-file registry directly for the retained file association.
+- [x] Reconfirm the previously reported Windows SAFEARRAY pointer signatures, `testHostObject`, Err.Raise LongLong argument, and TypeLib qualified default-identity validation are already corrected in current main.
+- [ ] Run interpreter, semantic, and TypeLib focused tests plus Windows amd64 test compilation and full Go suite on a local checkout. No test execution is available from source-edit operations; no pass is claimed. Ignore CI.
+- Progress: repaired three concrete current-main test-source inconsistencies; remaining panic/timeout and semantic behavior require execution against this exact HEAD.
