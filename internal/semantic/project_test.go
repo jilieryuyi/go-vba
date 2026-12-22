@@ -7395,6 +7395,25 @@ func TestDiagnoseImplementsDirectiveUsesReferencedProjectTypeIdentity(t *testing
 		},
 	}
 	if _, err := consumer.AddModule(implementation, "Worker.cls"); err != nil { t.Fatal(err) }
+
+	implementationContext, err := buildImplementsProjectContext(consumer)
+	if err != nil { t.Fatalf("build implementation semantic context: %v", err) }
+	interfaceContext, err := buildImplementsProjectContext(library)
+	if err != nil { t.Fatalf("build interface semantic context: %v", err) }
+	implementationParameter := implementation.Declarations[0].(*ast.ProcedureDeclaration).Parameters[0]
+	interfaceParameter := interfaceModule.Declarations[0].(*ast.ProcedureDeclaration).Parameters[0]
+	implementationType, err := resolveImplementsType(implementationContext, implementation.Name, implementationParameter.Type)
+	if err != nil { t.Fatalf("resolve implementation parameter type: %v", err) }
+	interfaceType, err := resolveImplementsType(interfaceContext, interfaceModule.Name, interfaceParameter.Type)
+	if err != nil { t.Fatalf("resolve interface parameter type: %v", err) }
+	if implementationType.ProjectIdentity != consumer.Identity() || interfaceType.ProjectIdentity != library.Identity() {
+		t.Fatalf("parameter type owners = implementation %q, interface %q; want %q and %q",
+			implementationType.ProjectIdentity, interfaceType.ProjectIdentity, consumer.Identity(), library.Identity())
+	}
+	if implementationType.IdentityKey() == interfaceType.IdentityKey() {
+		t.Fatalf("same-spelled parameter types unexpectedly share identity: implementation=%#v interface=%#v", implementationType, interfaceType)
+	}
+
 	got := DiagnoseImplementsDirectives(consumer)
 	if !hasDiagnosticCode(got, "SEM048") {
 		t.Fatalf("same-spelled but differently-owned class parameter types must not conform: %+v", got)
