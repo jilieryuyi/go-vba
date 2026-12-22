@@ -1,0 +1,64 @@
+//go:build openbsd || netbsd || dragonfly || aix || solaris
+
+package govba
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestUnixFallbackWALSnapshotTempCleanupRemovesVerifiedOrphan(t *testing.T) {
+	root := t.TempDir()
+	walPath := filepath.Join(root, "registry.wal")
+	directory, walFile, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer walFile.Close()
+
+	tempPath := filepath.Join(root, walSnapshotTempPatternPrefix(walPath+".snapshot")+"orphan.tmp")
+	if err := os.WriteFile(tempPath, []byte("orphan snapshot temp"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := cleanupStaleWALSnapshotTempsAtDirectory(directory, walPath, walFile); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(tempPath); !os.IsNotExist(err) {
+		t.Fatalf("verified stale temp remains: %v", err)
+	}
+}
+
+func TestUnixFallbackWALSnapshotTempCleanupPreservesReplacementAfterEnumeration(t *testing.T) {
+	root := t.TempDir()
+	walPath := filepath.Join(root, "registry.wal")
+	directory, walFile, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer walFile.Close()
+
+	tempPath := filepath.Join(root, walSnapshotTempPatternPrefix(walPath+".snapshot")+"candidate.tmp")
+	displacedPath := tempPath + ".displaced"
+	if err := os.WriteFile(tempPath, []byte("enumerated original"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	replacement := []byte("replacement must not be unlinked")
+	err = cleanupStaleWALSnapshotTempsAtDirectoryWithEnumerationHook(directory, walPath, walFile, func() error {
+		if err := os.Rename(tempPath, displacedPath); err != nil {
+			return err
+		}
+		return os.WriteFile(tempPath, replacement, 0600)
+	})
+	if err == nil {
+		t.Fatal("cleanup accepted a replacement installed after enumeration")
+	}
+	if got, readErr := os.ReadFile(tempPath); readErr != nil || string(got) != string(replacement) {
+		t.Fatalf("replacement temp changed: data=%q err=%v", got, readErr)
+	}
+	if got, readErr := os.ReadFile(displacedPath); readErr != nil || string(got) != "enumerated original" {
+		t.Fatalf("displaced original temp changed: data=%q err=%v", got, readErr)
+	}
+}
