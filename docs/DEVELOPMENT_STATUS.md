@@ -26027,3 +26027,8 @@ The supplied report omits the tested commit SHA, most of the 50 failures, and co
 - No Go tests were executed in this session; test status remains unverified. CI was intentionally ignored.
 - Commits: `be67f5d479f03e35b4ff8332fa576f82e004092b`, `2c9609806aee5cb0d6e4dbd0277d1094f89b1472`, `fa24b22a51ccb6a05fc167aa2ac2aa79f007850d`.
 - Next: run focused and full local Go tests against the resulting `main`; fix any remaining genuine compile/runtime failures before marking this workstream complete.
+
+
+- Follow-up source audit caught additional Windows-only callback assignments beyond the initially reported lines. Updated all remaining SAFEARRAY GetElement/GetLBound/GetUBound test closures and the later BSTR-length stub to match production function types. This closes the same compile-error family throughout `automation_invoke_windows_test.go`, not just the first reported occurrence.
+- Additional commit: `12f1ea1933048fd5d98ef517d8588a0eb142707b`.
+- Local compilation remains unverified; CI remains ignored.
