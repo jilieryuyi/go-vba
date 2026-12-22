@@ -19456,3 +19456,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Verify the semantic fixes with focused tests and full suite in a Go-enabled checkout.
 - [ ] Obtain the full panic/timeout stack and complete compiler diagnostics if they persist on latest HEAD.
 - No Go tests or cross-compiles executed in this GitHub-only pass; no pass claimed. CI ignored.
+
+
+## 2026-12-22 — Follow-up: UDT layout compile diagnostics and stale-source reconciliation
+
+- [x] Fixed two `runtime.Long` test arguments in UDT layout tests by explicitly converting int64 values to VBA Long's int32 representation. Commit: `8e312ddea4b4149d943235c4c7a55c6c0c550a05`.
+- [x] Fixed two negative-bound bit-pattern test constants by expressing the MinInt32 bit pattern as `uint32(1 << 31)`, avoiding an invalid direct conversion of a negative constant to uint32. Same commit.
+- [x] Rechecked current main's Windows TypeLib and VARIANT test sites: the reported negative currency value uses `^uint64(0)`, dimensions compare after conversion to int, and both pointer checks compare against zero. The supplied errors are not present in current source.
+- [ ] Verify the still-reported project-reference SEM030 cases and class-type SEM015 on exact latest HEAD. The latest code has explicit alias-map resolution and project-scope ClassSymbol lookup, but the supplied test output appears not to reflect those current source revisions. Need focused test output from latest HEAD to isolate whether the remaining failure is current.
+- [ ] Obtain full panic/timeout stack and full test/build output; supplied output remains truncated.
+- No Go tests/cross-compiles executed in this GitHub-only pass; no pass claimed. CI ignored.
