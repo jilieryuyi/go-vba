@@ -1,3 +1,20 @@
+## 2026-12-22 — Rejected-stage cleanup handoff and terminal retry boundary
+
+- [x] Reproduced the reported control-flow mismatch by inspection on remote `main`: a rejected Stage invoked from an active Release callback was stored only in `pendingImmediate`, while the regression contract requires it to remain observable in `tx.pending` until the callback returns.
+- [x] Changed rejected-stage reentrant admission to merge into the normal pending queue. The active cleanup pass now promotes newly queued pending owners after the current callback and before older detached owners, preserving LIFO order while allowing concurrent status/retry calls to observe the obligation.
+- [x] Changed terminal `closeOwners` drains so Rollback/Commit do not implicitly retry cleanup obligations that had already failed before the terminal operation. Newly detached owners are retained alongside the previous failures for explicit `RetryCleanup`.
+- [x] Kept all regression tests in the existing `internal/runtime/automation_owned_reference_test.go`; no new test file was added.
+- [ ] Verify the two targeted regression tests and the full Go suite from a synchronized checkout. This GitHub editing session cannot execute the Windows Go test command, so no test pass is claimed.
+- [ ] Continue tracing `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases` timeout. The available excerpt omits the blocked test goroutine frames; no lock-order change is justified yet.
+- CI results remain intentionally ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Rejected Stage cleanup survives Rollback for explicit retry | Source change committed; runtime verification pending | 90% |
+| Concurrent RetryCleanup observes and retains reentrant rejected owner | Source change committed; runtime verification pending | 90% |
+| Commit transfer/release timeout | Awaiting complete goroutine dump / local reproduction | 20% |
+| Full Go suite | Not run in this editing session | 0% |
+
 ## 2026-12-22 — Second failure-count update: isolate cleanup queue ownership
 
 - [x] Re-verified remote `main` is still at `7083625a41cf1f5ea9e52fa0951d2ba5a79b8551`; the reported test line numbers still match the checked-in regression tests.
