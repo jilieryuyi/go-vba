@@ -19219,3 +19219,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - Progress: Windows SAFEARRAY callback test compilation issue addressed; Parser source contains all three previously reported guards. Full runtime verification pending.
 
 - [x] Follow-up refinement: all SAFEARRAY GetLBound/GetUBound/GetElement test callbacks in the Windows-only test file now use the exact `unsafe.Pointer` callback parameter types (not just the first reported assignments).
+
+## 2026-12-22 — Reconcile repeated parser/runtime/semantic/interpreter report against current main
+
+- [x] Rechecked the three parser regression paths in `internal/parser/statements.go` and the matching tests in `internal/parser/parser_test.go`: unconditional Width dispatch and required `#`, trailing-comma rejection for Write/Input, and invalid numeric-label discard through the physical newline are present.
+- [x] Rechecked Semantic helper call: it passes the resolved `*project.Module` from `consumer.FindModule`.
+- [x] Rechecked Windows SAFEARRAY test doubles: table callback signatures and all bound/element output callbacks use `unsafe.Pointer`.
+- [x] Rechecked Interpreter diagnostics: `releaseRetryRecoveryReference` is defined in the existing `class_byref_test.go`; LongLong, strings import, and `ctx.Loc(...)` are present. The names `recoveryLeaseHostByRefReference` and `retryableHostByRefReference` from the supplied report are not present in current main.
+- [ ] Re-run the exact failing command against the latest main HEAD and provide the complete panic/timeout stack if it persists. This environment cannot execute Go commands, so source inspection is not a substitute for test execution.
+- [x] CI results remain ignored.
+- Progress: all visible compiler diagnostics are stale/mismatched against current main; parser source already contains direct guards for the three repeated failures. Runtime test execution remains unverified.
