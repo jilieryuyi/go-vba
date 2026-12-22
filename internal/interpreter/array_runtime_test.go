@@ -2163,10 +2163,10 @@ func TestObjectArrayElementByRefForwardingAndByValIsolation(t *testing.T) {
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register procedures: %v", err)
 	}
-	if err := ctx.DeclareVariable("firstObject", runtime.ObjectValue(&testHostObject{})); err != nil {
+	if err := ctx.DeclareVariable("firstObject", runtime.ObjectValue(&arrayIdentityTestObject{name: "HostObject", identity: "test.host.HostObject"})); err != nil {
 		t.Fatal(err)
 	}
-	if err := ctx.DeclareVariable("secondObject", runtime.ObjectValue(&testHostObject{})); err != nil {
+	if err := ctx.DeclareVariable("secondObject", runtime.ObjectValue(&arrayIdentityTestObject{name: "HostObject", identity: "test.host.HostObject"})); err != nil {
 		t.Fatal(err)
 	}
 	if err := ctx.Execute(parseStatementsForContext(
