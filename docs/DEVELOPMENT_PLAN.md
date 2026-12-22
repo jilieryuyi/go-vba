@@ -671,3 +671,21 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Diagnostic script | Syntax and duplicate-pipeline defects repaired | 100% |
 | Focused tests | Awaiting Windows diagnostic log | 0% |
 | Full Go suite | Awaiting focused verification | 0% |
+
+## 2026-12-22 — Isolate repeated owned-reference failures by process
+
+- [x] Re-fetched `main`; the latest user report is unchanged (the same two cleanup assertions and the same Commit timeout), and still contains neither the tested HEAD nor the full goroutine dump. Current source already contains the explicit rejected-Write retry boundary and the `pendingImmediate`/ordinary `pending` separation; the repeated summary alone does not identify a new safe source change.
+- [x] Reworked `diagnose-owned-reference.ps1` to run each of the five focused regressions in its own fresh `go test` process, rather than one shared package process. This is specifically intended to distinguish a Commit test that blocks independently from one affected by a goroutine/lock leaked by an earlier test. Each process has `-p 1`, `-count=1`, `-timeout 30s`, `GOTRACEBACK=all`, and output is appended to one complete log.
+- [x] The runner records and verifies the exact clean `main` HEAD against `origin/main`, redirects TEMP/TMP/GOTMPDIR/GOCACHE to a volume with at least 8 GiB free, continues after an individual focused-test failure, and reports all failed test names.
+- [ ] Execute the new isolated runner on Windows and provide `go-vba-build\\owned-reference-diagnostic.log` plus the printed HEAD. The first two test results will verify whether the prior source fixes are actually in the tested checkout; the isolated Commit result will distinguish a test-local issue from test-order contamination.
+- [ ] Do not change global commit/cell lock ordering or add another cleanup retry path until the isolated output supplies the application stack or confirms which focused test still fails. Keep regressions in the existing `automation_owned_reference_test.go`; no new test file is needed.
+- [ ] Once the five focused tests pass, run the full local suite with `test-with-temp.ps1`. CI remains ignored; no test result is claimed from this GitHub editing session.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Rejected Write explicit retry | Source fix present; repeated failure still needs exact-HEAD reproduction | 90% |
+| Reentrant pending visibility | Queue separation present; repeated failure still needs exact-HEAD reproduction | 85% |
+| Commit transfer timeout | Isolated-process check added; root cause awaits full stack | 25% |
+| Diagnostic runner | Five tests now run in separate processes with a shared full log | 100% |
+| Focused regression tests | Awaiting Windows execution | 0% |
+| Full Go suite | Awaiting focused verification | 0% |
