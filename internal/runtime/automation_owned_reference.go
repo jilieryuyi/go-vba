@@ -1503,6 +1503,13 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanupStatus() (complete bo
 			} else {
 				tx.mu.Lock()
 				delete(tx.pendingOrder, owner)
+				remaining := tx.pending[:0]
+				for _, pendingOwner := range tx.pending {
+					if pendingOwner != owner {
+						remaining = append(remaining, pendingOwner)
+					}
+				}
+				tx.pending = remaining
 				tx.mu.Unlock()
 			}
 		}
