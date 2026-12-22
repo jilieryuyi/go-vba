@@ -288,3 +288,12 @@ No new test file was added. Keep Recovery Lease regressions with the existing re
 - [x] Injected `EEXIST` from the no-replace restore operation and asserted both objects remain intact: the replacement remains at the original path, while the original inode and payload remain in the quarantine name. This documents the intentional fail-closed behavior: a failed restore may leave a recoverable quarantine artifact rather than overwrite a concurrent file.
 - [ ] Run the regression on FreeBSD 15.1+ and verify directory-sync behavior on a real target filesystem; no local or CI runtime pass is claimed.
 - Regression commits: `4ffc41be`, `bf419e99`, `67d1cc3b`.
+
+
+## 2026-12-22 continuation — Unix WAL cleanup stream and AIX directory-sync correction
+
+- Reconciled the recent source sequence on `main`: `490ba23c` rewinds were superseded by `378e6806`, which opens a fresh directory stream relative to the pinned descriptor for each cleanup pass; `96548072` adds the grouped repeated-scan regression.
+- AIX directory sync after stale snapshot-temp cleanup was producing unsupported EBADF/EINVAL behavior. `994d45e4` now skips that directory sync on AIX; this preserves cleanup success but explicitly does **not** claim crash-durable directory-entry removal on AIX. Documentation follow-ups `fbb69c39` and `b03b8bb8` clarify the limitation.
+- Existing tests in `host_argument_transaction_registry_wal_unix_fallback_test.go` already group success, replacement-after-enumeration, and repeated-scan coverage across the fallback build targets; no new test file was added.
+- CI: latest main run #28761 (ID `50934881423`) for HEAD `b03b8bb8e47592ad6ab120427d8322179f6f4003` is queued. Its runner-backed stages have not yet produced logs/results; do not report tests, race, vet, or cross-build as passed.
+- Next: audit AIX/Solaris WAL marker and snapshot publication durability separately from temp cleanup; obtain native AIX/Solaris execution where possible, and continue monitoring the Linux/Windows/macOS jobs for concrete failures.
