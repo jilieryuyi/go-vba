@@ -20019,3 +20019,20 @@ No source or test file changed in this follow-up. Local Go tests remain unavaila
 | Stage malformed partial-clone panic deferral | Implemented; focused test pending | 99% |
 | Commit transfer/release timeout | Awaiting complete goroutine dump | 20% |
 | Focused and full local Go test verification | Not run | 0% |
+
+
+## 2026-12-22 — Re-entrant retry flag and direct partial-clone cleanup preservation
+
+- [x] Added an explicit `reentrantCleanupPending` marker when a nested `RetryCleanupStatus` cannot acquire `cleanupMu` while ordinary owner/clone/immediate work is queued. The active pass must return incomplete; the next caller-driven pass clears the marker when it takes ownership of the queued batch. This supplements the generation snapshot and makes the re-entry contract explicit.
+- [x] Corrected malformed partial-clone error propagation. When the clone traversal itself returns a direct `AutomationCloneError` with a retained cleanup scope and no earlier acquired references need rollback, preserve that exact error/scope rather than wrapping it in a second cleanup scope. This avoids a redundant nested retry wrapper and ensures the explicit transaction retry reaches the partial object's retained `Close` callback.
+- [ ] Verify `TestAutomationOwnedReferenceRetryCleanupStatusReportsReentrantWork` and `TestAutomationOwnedReferenceStageRetainsPartialCloneCleanupPanic` locally, including repeated runs and the broader runtime package.
+- [ ] Diagnose `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases` only after receiving the complete goroutine dump. The supplied excerpt still omits the test goroutine's blocking call frames; do not guess at lock-order changes.
+- Implementation commits: `2f7ed79ec8fc10f3716c6e6ca81d5972567b69e8`, `1589b4b615b9fe005ddb3df62cba8638c466ef0e`, `5287df6e0b1ee64079c72e5365bf87ac5d70a9ca`.
+- Validation: source-level checks only. Go tests were not executed in this environment; no passing result is claimed. CI remains intentionally ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| RetryCleanupStatus reentrant completion | Explicit deferred-work marker implemented; test pending | 99% |
+| Stage malformed partial-clone panic retry | Direct cleanup scope preserved; test pending | 99% |
+| Commit transfer/release timeout | Awaiting complete goroutine dump | 20% |
+| Focused and full local Go test verification | Not run | 0% |
