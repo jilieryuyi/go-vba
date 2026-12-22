@@ -58,7 +58,7 @@ safeArrayGetElementCall = func(pointer uintptr, _ unsafe.Pointer, output unsafe.
 		}
 		return 0
 	}
-	safeArrayDestroyCall = func(pointer unsafe.Pointer) uintptr {
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
 		destroyed[pointer]++
 		return 0
 	}
