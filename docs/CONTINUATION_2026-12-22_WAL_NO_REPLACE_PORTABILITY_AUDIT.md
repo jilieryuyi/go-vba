@@ -7,7 +7,8 @@
 - [x] Confirm the BSD shared implementation gates the atomic quarantine path by FreeBSD kernel release; older FreeBSD and OpenBSD/NetBSD/DragonFly use descriptor-relative unlink and retain an explicitly documented final-component race limitation.
 - [x] Confirm AIX/Solaris use pinned-directory `openat` and identity/single-link checks, but do not expose an atomic no-replace quarantine path; the test hook is explicitly rejected rather than silently emulated.
 - [ ] Identify and verify native no-replace rename primitives and minimum OS/kernel versions for OpenBSD, NetBSD, DragonFly, AIX, and Solaris. Do not use ordinary rename as a substitute: it may overwrite a concurrently-created destination.
-- [ ] Where a supported primitive exists, add a narrowly scoped invocation-level seam and deterministic collision/replacement/restore tests to the existing platform WAL test files. Keep tests grouped; do not create per-case files.
+- [x] Add a deterministic FreeBSD WAL snapshot-quarantine collision-exhaustion regression test to the existing `host_argument_transaction_registry_wal_freebsd_test.go`; it asserts the retry budget remains eight and the original inode and payload survive all `EEXIST` collisions.
+- [ ] Add further deterministic collision/replacement/restore tests for any additional platform primitive once its availability is verified. Keep tests grouped; do not create per-case files.
 - [ ] Where no safe primitive is available, preserve fail-closed behavior or explicitly retain/document the residual race rather than claiming atomic removal.
 - [ ] Run focused tests, full Go tests, race, vet, Checkptr, and cross-builds on functioning native runners. Do not mark runtime validation complete from queued jobs.
 
@@ -27,8 +28,15 @@ AIX/Solaris likewise pin and validate the directory descriptor and open the mark
 - The preceding push run #28736 (ID `50932847038`) is also queued with no runner-backed steps.
 - Continue source review and plan work while CI is queued. When jobs execute, inspect their logs and repair actual code/build failures without treating runner-allocation failures as source regressions.
 
+## Latest implementation checkpoint
+
+- Added `TestFreeBSDWALSnapshotQuarantineCollisionExhaustionPreservesEntry` to the existing FreeBSD WAL test file. The injected rename primitive returns `EEXIST` on every call; the test checks exactly eight attempts, `removed == false`, and preservation of the original inode and bytes.
+- Commit: `a5cfbb49e3d28f9fce297b1ab76297dc44a77229`.
+- This regression is source-added but not yet runtime-validated: the GitHub Actions runners have remained queued in the observed snapshots.
+
 ## Progress
 
 Audit slice: **complete (4/4 inspection checks)**.
-Portability implementation: **pending (0%)**.
+FreeBSD collision regression coverage: **implemented (1 targeted test added; runtime validation pending)**.
+Cross-platform portability implementation: **pending (0%)**.
 Runtime validation: **pending (0%)**.
