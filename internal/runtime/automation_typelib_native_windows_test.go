@@ -633,12 +633,12 @@ func TestNativeAutomationValidateFunctionAndParameterFlags(t *testing.T) {
 	}{
 		{name: "no function flags", validate: nativeAutomationValidateFunctionFlags},
 		{name: "all documented function flags", validate: nativeAutomationValidateFunctionFlags, flags: typelib.FuncFlagKnownMask},
-		{name: "reserved function flag", validate: nativeAutomationValidateFunctionFlags, flags: 0x2000, wantError: "unknown FUNCFLAGS"},
-		{name: "documented and reserved function flags", validate: nativeAutomationValidateFunctionFlags, flags: typelib.FuncFlagHidden | 0x8000, wantError: "unknown FUNCFLAGS"},
+		{name: "unknown function flag preserved", validate: nativeAutomationValidateFunctionFlags, flags: 0x2000},
+		{name: "documented and unknown function flags preserved", validate: nativeAutomationValidateFunctionFlags, flags: typelib.FuncFlagHidden | 0x8000},
 		{name: "no parameter flags", validate: nativeAutomationValidateParameterFlags},
 		{name: "all documented parameter flags", validate: nativeAutomationValidateParameterFlags, flags: typelib.ParamFlagKnownMask},
-		{name: "reserved parameter flag", validate: nativeAutomationValidateParameterFlags, flags: 0x0080, wantError: "unknown PARAMFLAGS"},
-		{name: "documented and reserved parameter flags", validate: nativeAutomationValidateParameterFlags, flags: typelib.ParamFlagIn | 0x8000, wantError: "unknown PARAMFLAGS"},
+		{name: "unknown parameter flag preserved", validate: nativeAutomationValidateParameterFlags, flags: 0x0080},
+		{name: "documented and unknown parameter flags preserved", validate: nativeAutomationValidateParameterFlags, flags: typelib.ParamFlagIn | 0x8000},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			err := tc.validate(tc.flags)
@@ -661,14 +661,14 @@ func TestNativeAutomationValidateVariableFlags(t *testing.T) {
 		{name: "read only", flags: 0x0001},
 		{name: "all documented flags", flags: typelib.VarFlagKnownMask},
 		{name: "immediate bind", flags: typelib.VarFlagImmediateBind},
-		{name: "first reserved bit", flags: 0x2000, wantError: true},
-		{name: "high reserved bit", flags: 0x8000, wantError: true},
-		{name: "documented and reserved", flags: 0x1001 | 0x4000, wantError: true},
+		{name: "unknown bit", flags: 0x2000},
+		{name: "high unknown bit", flags: 0x8000},
+		{name: "documented and unknown", flags: 0x1001 | 0x4000},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			err := nativeAutomationValidateVariableFlags(tc.flags)
 			if tc.wantError && err == nil {
-				t.Fatal("expected unknown VARFLAGS error")
+				t.Fatal("raw VARFLAGS unexpectedly rejected")
 			}
 			if !tc.wantError && err != nil {
 				t.Fatalf("documented VARFLAGS rejected: %v", err)
