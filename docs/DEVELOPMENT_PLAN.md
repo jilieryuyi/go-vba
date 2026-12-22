@@ -153,3 +153,19 @@
 | Restore full-suite build capacity | Blocked on host storage remediation | 10% |
 | Automation Owned Reference reentrant Stage / nested Clone | Paused until tests can compile | 85% |
 | Automation Owned Reference Commit timeout | Paused until tests can compile; full goroutine dump still required | 20% |
+
+## 2026-12-22 — Lifecycle status must retain deferred reentrant cleanup state
+
+- [x] Static review found that RetryCleanupStatus can defer a nested retry while a Release callback is running, set reentrantCleanupPending, then drain all queued owners before returning. The pass correctly reports complete=false, but LifecycleStatus previously ignored that flag and could report cleanup complete immediately afterward.
+- [x] Updated LifecycleStatus so cleanup is incomplete while reentrantCleanupPending remains set. A subsequent explicit cleanup pass clears the deferred marker and can report completion.
+- [x] Added TestAutomationOwnedReferenceLifecycleStatusRetainsReentrantRetryIncompleteState to the existing internal/runtime/automation_owned_reference_test.go; no new test file was created.
+- [ ] Execute the focused regression test and runtime package tests after the Go temp/cache disk issue is resolved. No local test execution or pass is claimed in this change.
+- [ ] Continue nested Clone rollback and Commit timeout investigation only after executable validation is available. CI ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| LifecycleStatus deferred reentrant cleanup reporting | Source and regression test updated; execution pending | 90% |
+| Verify focused Runtime regression test | Blocked by unverified Go temp/cache storage | 10% |
+| Restore full-suite build capacity | Awaiting exact PowerShell diagnostics and storage remediation | 10% |
+| Automation Owned Reference nested Clone rollback | Awaiting focused executable validation | 85% |
+| Automation Owned Reference Commit timeout | Requires full goroutine dump after package builds | 20% |
