@@ -140,3 +140,23 @@ The latest diagnostics still contain older errors that are already absent from c
 ### Typelib diagnostic hardening follow-up
 
 A direct setter-value guard was also added immediately before the generic per-parameter PARAMFLAGS checks in `Library.Validate`. It explicitly rejects a final Property Let/Set value parameter marked [out], [retval], or [lcid] with the accessor-specific diagnostic. This keeps the diagnostic precedence local to the exact generic-validation boundary, in addition to the earlier accessor-family consistency validation.
+
+
+## Sixth pass — snapshot test syntax repair
+
+The next reported build error identified a real remaining syntax defect in `host_argument_test.go`: the duplicate-snapshot-JSON test's table literal had an extra `},` between its final test case and the slice terminator. Removed that extra close. The current source now has the final test case close followed by exactly one slice-literal terminator and the test loop.
+
+The other repeated diagnostics in this report still do not match the current branch contents:
+- Setter-specific PARAMFLAGS validation precedes generic parameter metadata validation.
+- Provider cancellation assertion uses `errors.Is(err, context.Canceled)`.
+- The interpreter malformed UDT test's nested subtest closures are balanced, and the next test declaration follows the function close.
+- Runtime ByRef tests contain no `cellPointer` identifier and no reported legacy SAFEARRAY/VariantClear callback signatures.
+
+## Sixth-pass plan status
+
+- [x] Remove the extra WAL snapshot test table-literal close.
+- [x] Re-fetch the Typelib, interpreter, and Runtime source files and compare them with the repeated diagnostics.
+- [ ] Run `gofmt` and the complete Go test command against this exact commit in the user's checkout.
+- [ ] Request the complete, untruncated output if failures remain after confirming the tested HEAD.
+
+**Verification limitation:** source-level inspection only; no full Go test run or CI run was performed in this session.
