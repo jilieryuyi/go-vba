@@ -25726,3 +25726,10 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - No production code or new test file was added. The prior 8-collision, unsupported-filesystem, and restore-collision regressions remain grouped in the same file.
 - Validation: no native FreeBSD execution is available through the repository workflow at this checkpoint. Do not claim the FreeBSD-only test has run.
 - Next: inspect actual Actions runner allocation for the new test commit; continue auditing directory-sync failure and multi-entry cleanup error aggregation without broadening platform claims.
+
+
+### CI checkpoint — quarantine primitive test commit
+
+- Source/test commit `c41ad26e66e89d4a8968acdd84caa46b1e1baf96` triggered Go workflow run #28731 (ID `50932672809`).
+- Linux Go 1.23, Windows native Automation, and macOS Unix validation are all queued; each job has `steps: null`, no runner assignment, and no logs. No execution result or pass is claimed.
+- The workflow matrix does not include a native FreeBSD job, so the FreeBSD build-tagged regressions still require a native FreeBSD environment.
