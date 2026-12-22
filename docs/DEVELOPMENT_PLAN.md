@@ -19063,3 +19063,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused semantic tests and full local Go tests when an execution environment matching the repository is available. No test pass is claimed by source inspection.
 - [x] Ignore CI entirely as requested; do not query or use CI status in this plan.
 - Progress: four named diagnostic groups (With, CoClass fixture, Windows event sink, interpreter compile examples) are reconciled as stale relative to current `main`; the Implements no-diagnostic regression remains open for source-level investigation. Runtime verification remains pending.
+
+
+## 2026-12-22 — Implements referenced-type identity regression: resolver trace
+
+- [x] Re-open the current `main` implementation and the complete `TestDiagnoseImplementsDirectiveUsesReferencedProjectTypeIdentity` fixture. The acceptance case deliberately declares `Payload` in both the Contracts project and the Application project, then expects SEM048 for the same-spelled but differently-owned parameter types.
+- [x] Trace the diagnostic path: `DiagnoseImplementsDirectives` resolves the qualified interface from the consumer's reference resolver, creates a separate semantic context for the declaring project, finds the prefixed implementation member, and compares parameter types through `sameImplementedTypeReference` / `ResolvedType.IdentityKey()`. Unresolved types intentionally fail conformance; do not fall back to spelling equality.
+- [x] Inspect scope wiring in `BuildProjectScopes`, `buildImplementsProjectContext`, and `attachProjectReferenceImports`: local project declarations precede imported exports; referenced project scopes are separately snapshotted and rebound after graph construction. No safe source correction is established by static inspection alone.
+- [ ] Obtain the exact local source SHA and complete assertion output for the reported no-diagnostic result, then instrument or reproduce the two resolved `IdentityKey()` values in a local Go execution environment. Specifically verify that the consumer parameter resolves to Application.Payload and the interface parameter resolves to Contracts.Payload.
+- [ ] If reproduced on this exact HEAD, fix the narrow binding/scope defect and extend the existing `internal/semantic/project_test.go` test with assertions for both resolved owners; do not add a new test file or weaken identity comparison.
+- [ ] Execute the focused semantic test locally when an execution environment is available. CI is ignored completely per instruction; no test pass is claimed.
+- Progress: source-level control-flow and scope wiring audit complete; root cause is not yet proven and production code remains unchanged. This is an explicit investigation gate, not a completed fix.
