@@ -10,7 +10,7 @@
 
 - [x] Fix duplicate lexical bindings when implicit `With` member rewriting reuses the receiver AST node; `ResolveStatements` now emits at most one expression binding per AST node. Existing `TestResolveStatementsSkipsImplicitWithMemberNames` remains the regression.
 - [x] Separate structural TypeLib validation from provider-dependent identity resolution for CoClass default interfaces. Structural validation checks the reference names; cross-library identity conflicts are deferred to `ResolveCoClassInterfacesWithProvider`. Existing `TestResolveCoClassInterfacesWithProviderRejectsDefaultIdentityConflict` now reaches the resolver path.
-- [ ] Diagnose `TestDiagnoseImplementsDirectiveUsesReferencedProjectTypeIdentity`: investigate why the loaded referenced-project class parameter identity mismatch currently produces no `SEM048`. Do not weaken the identity comparison or change the expected diagnostic without proving ownership semantics.
+- [x] Diagnose `TestDiagnoseImplementsDirectiveUsesReferencedProjectTypeIdentity`: the implementing project's own declarations must precede referenced-project exports when resolving signature type identities; fixed in `3bf4d72ad3f59e6c972a087ddc5320d804187f4c`. Do not weaken identity comparison. Runtime test execution remains pending.
 - [ ] Obtain and reconcile the complete, untruncated compiler diagnostics for the reported 50 failures. The named compile examples in the supplied excerpt were inspected against current `main`; several appear already corrected in source, but no local build is available to confirm.
 - [ ] Run focused semantic/typelib tests and the full suite when a local execution environment is available. CI is intentionally excluded from all validation and progress decisions.
 - Commits: semantic `6e0401b9c97bdb0b68e200ce243ff8e6dd49a563`; typelib `1b0ae9ca3905566907e4a6a5c2d41559b63d1cc6`.
@@ -19005,3 +19005,13 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run local `go test ./... -count=1 -v -timeout 10s` and reconcile any remaining complete compiler/test diagnostics. Per current instruction, CI results are ignored and not consulted.
 - Progress: all individually reproduced source-level diagnostics named in the supplied excerpt have targeted fixes on main. The excerpt is truncated, so additional unshown failures remain unverified; no test pass is claimed.
 
+
+
+## 2026-12-22 — TypeLib raw Automation flag failure triage
+
+- [x] Reconcile the three reported TypeLib regressions against current `main`: `TestLibrarySnapshotRoundTripPreservesRawAutomationDescriptorFlags` is present in the existing `internal/typelib/codec_test.go`; `TestImportLibraryPreservesParamDescFlags` is present in `internal/typelib/import_test.go`; `TestVariableExposesSemanticVARFLAGSWithoutLosingRaw` is present in `internal/typelib/model_test.go`. No new test files are needed.
+- [x] Inspect the corresponding current code paths: `ImportLibrary` retains raw PARAMFLAGS and the presence bit while deriving documented semantic fields; VARDESC import retains raw VARFLAGS and external type-library identity; snapshot encoding traverses module/type variables, function values, and parameter defaults, while descriptor flag fields are serialized as their original uint16 values.
+- [x] Reconcile the previously open Implements ownership item: source fix is committed in `3bf4d72ad3f59e6c972a087ddc5320d804187f4c`; the old unchecked diagnostic item above is now closed at source level.
+- [ ] Obtain a complete, untruncated diagnostic set for the reported 53 failures before making further test-specific changes. The three displayed test names alone do not establish the cause of every failure.
+- [ ] Execute focused TypeLib/semantic tests and the full suite only in an authorized local execution environment. Do not use or inspect CI results; no runtime pass is claimed here.
+- Progress: current-main source/test reconciliation completed for the three named TypeLib cases; no additional production change is justified from the truncated report alone. Runtime verification and the remaining undisclosed failures are open.
