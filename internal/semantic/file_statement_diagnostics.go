@@ -319,9 +319,12 @@ func resolveGetTargetExpression(expression ast.Expression, moduleName string, sc
 				// that this syntactic qualifier is a loaded project reference. The
 				// lexical lookup can encounter a same-named imported declaration
 				// before the alias layer; only a value declaration shadows it.
-				_, isReferenceAlias := references.aliases[normalizeName(alias.Name)]
+				isReferenceAlias := false
+				if references != nil {
+					_, isReferenceAlias = references.aliases[normalizeName(alias.Name)]
+				}
 				valueShadow := shadowed && aliasSymbol != nil && (aliasSymbol.Kind == VariableSymbol || aliasSymbol.Kind == ParameterSymbol || aliasSymbol.Kind == ConstantSymbol)
-				if isReferenceAlias && !valueShadow && references != nil {
+				if isReferenceAlias && !valueShadow {
 					member, err := references.ResolveQualified(alias.Name, qualifiedModule.Name, node.Name)
 					if err == nil && member != nil {
 						if member.Kind != VariableSymbol {
