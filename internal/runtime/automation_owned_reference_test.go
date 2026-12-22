@@ -9794,3 +9794,57 @@ func TestAutomationOwnedValueReplaceRetainsCleanupWhenOwnerClosesBeforeEnqueue(t
 	owner.mu.Unlock()
 	if !closed || pending != 0 { t.Fatalf("owner state closed=%v pendingCleanup=%d, want closed with no lost obligations", closed, pending) }
 }
+
+
+func TestAutomationOwnedReferenceLifecycleStatusIncludesImmediateReentrantCleanup(t *testing.T) {
+	cell, err := NewAutomationOwnedReferenceCell("com/transaction/immediate-cleanup-status", AutomationValue{
+		VARTYPE: AutomationVTI4, Value: int32(1),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Rollback(); err != nil {
+		t.Fatalf("Rollback: %v", err)
+	}
+
+	releases := 0
+	scope := &AutomationResourceScope{}
+	resource, err := scope.Own(func() error {
+		releases++
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := &AutomationOwnedValue{
+		value: AutomationValue{VARTYPE: AutomationVTI4, Value: int32(2)},
+		cleanup: scope,
+		resources: []*AutomationResource{resource},
+	}
+	tx.mu.Lock()
+	tx.assignPendingOrderLocked(owner)
+	tx.pendingImmediate = append(tx.pendingImmediate, owner)
+	tx.mu.Unlock()
+
+	state, complete := tx.LifecycleStatus()
+	if state != AutomationOwnedReferenceTransactionRolledBack || complete {
+		t.Fatalf("LifecycleStatus with immediate cleanup = (%v, %v), want (rolled_back, false)", state, complete)
+	}
+	if err := tx.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup: %v", err)
+	}
+	if releases != 1 {
+		t.Fatalf("immediate cleanup Release calls = %d, want 1", releases)
+	}
+	state, complete = tx.LifecycleStatus()
+	if state != AutomationOwnedReferenceTransactionRolledBack || !complete {
+		t.Fatalf("LifecycleStatus after immediate cleanup = (%v, %v), want (rolled_back, true)", state, complete)
+	}
+	if err := cell.Close(); err != nil {
+		t.Fatalf("close cell: %v", err)
+	}
+}
