@@ -25960,3 +25960,17 @@ Source-level changes confirmed in the current tree:
 - Windows event sink compile repairs: declare `SysFreeString` and assert the existing fixture `closed` counter (`c57c8be1`, `86747462`).
 
 No new test files were added; existing semantic and TypeLib module test files remain the regression locations. These changes are confirmed by source/commit inspection only. The complete 50-failure diagnostic set is still unavailable in the supplied excerpt, and no focused or full Go test pass is claimed. CI is intentionally ignored and was not consulted.
+
+
+## 2026-12-22 — Supplied 50-failure report: current-main reconciliation
+
+Re-fetched the named files from current `main` and compared the supplied diagnostics with the actual checked-in source:
+
+- `internal/semantic/resolution.go` now deduplicates expression bindings by AST node and performs a second API-boundary deduplication across all collected bindings. The reported duplicate `customer` entries are inconsistent with this source snapshot.
+- `internal/typelib/coclass_resolution_test.go` uses local `ILocalSecond` and external `ISecond`; `internal/typelib/model.go` no longer rejects equal names solely because library identities differ. The supplied validation error corresponds to an older test fixture/source revision.
+- `internal/runtime/automation_event_sink_windows.go` declares `nativeEventSysFreeString`; the current Windows test uses `closed`, not `closeCalls`.
+- Current interpreter test sources use `arrayIdentityTestObject`, a one-result `evalFileIOBuiltin`, a local int32 MacID variable, and runtime uint32 conversion for high-bit values. The supplied examples of undefined `testHostObject`, two-result helper assignment, undefined `H54455854`, and constant overflow are not present in the fetched current files.
+
+**Open issue:** `TestDiagnoseImplementsDirectiveUsesReferencedProjectTypeIdentity` still exists and expects SEM048. The supplied failure says diagnostics are empty. The current scope builder places the owning project's declarations ahead of imported project exports, and type comparison uses resolved owner identity; however, this acceptance failure is not considered fixed until the qualified interface/method path is traced and verified.
+
+The supplied report omits the tested commit SHA, most of the 50 failures, and complete panic/timeout stacks. No speculative edits were made for those truncated or stale examples. No Go test pass is claimed. CI was not inspected or used, per instruction.
