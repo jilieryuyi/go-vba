@@ -453,6 +453,18 @@ func TestLibraryValidateAllowsRetvalDirectionFromParamFlags(t *testing.T) {
 }
 
 
+func TestLibraryValidatePreservesUnknownFunctionFlagBits(t *testing.T) {
+	library := sampleLibrary()
+	member := &library.Types[0].Members[0]
+	member.FunctionFlags = 0x8000
+	if err := library.Validate(); err != nil {
+		t.Fatalf("unknown raw FUNCFLAGS rejected: %v", err)
+	}
+	if member.FunctionFlags != 0x8000 {
+		t.Fatalf("unknown raw FUNCFLAGS changed to %#x", member.FunctionFlags)
+	}
+}
+
 func TestLibraryValidateVariableFlagsPreserveUnknownBits(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -462,6 +474,8 @@ func TestLibraryValidateVariableFlagsPreserveUnknownBits(t *testing.T) {
 		{name: "no flags"},
 		{name: "all documented flags", flags: VarFlagKnownMask},
 		{name: "immediate bind", flags: VarFlagImmediateBind},
+		{name: "unknown reserved bit retained", flags: 0x2000},
+		{name: "documented and unknown bits retained", flags: VarFlagReadOnly | 0x8000},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			for _, scope := range []string{"library", "type"} {
@@ -492,6 +506,8 @@ func TestLibraryValidateParamFlagsPreserveUnknownBits(t *testing.T) {
 		wantError string
 	}{
 		{name: "custom data flag is supported", flags: ParamFlagIn | ParamFlagHasCustData},
+		{name: "unknown high bit retained", flags: ParamFlagIn | 0x0080},
+		{name: "unknown reserved bits retained", flags: ParamFlagIn | 0x8000},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
