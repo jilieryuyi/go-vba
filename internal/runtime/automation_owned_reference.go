@@ -524,7 +524,7 @@ type AutomationOwnedReferenceTransaction struct {
 	activeOperations int
 	activeStages int
 	activeStageBatches int
-	// activeCleanupPasses counts detached cleanup batches. Different batches
+	// activeCleanupOperations counts detached cleanup batches. Different batches
 	// may release independent owners concurrently; each pass restores failures
 	// under tx.mu using their original acquisition sequence.
 	activeCleanupPasses int
@@ -796,10 +796,6 @@ func (tx *AutomationOwnedReferenceTransaction) closeRejectedStage(owner *Automat
 	if tx == nil || owner == nil {
 		return cause
 	}
-	// Rejected Stage values are created after a terminal transition. If the
-	// rejection happens inside another owner's Release callback, retain this
-	// new obligation for the active cleanup pass to process after that callback
-	// returns. Do not make it wait for a separate caller-driven retry.
 	locked := tx.cleanupMu.TryLock()
 	if locked {
 		defer tx.cleanupMu.Unlock()
@@ -813,9 +809,11 @@ func (tx *AutomationOwnedReferenceTransaction) closeRejectedStage(owner *Automat
 		tx.inFlightOwners = make(map[*AutomationOwnedValue]struct{})
 	}
 	tx.inFlightOwners[owner] = struct{}{}
+	tx.activeCleanupOperations++
 	tx.mu.Unlock()
 	closeErr := owner.Close()
 	tx.mu.Lock()
+	tx.activeCleanupOperations--
 	delete(tx.inFlightOwners, owner)
 	if closeErr != nil || owner.cleanupPendingStatus() {
 		tx.mergePendingLocked([]*AutomationOwnedValue{owner})
@@ -852,8 +850,12 @@ func (tx *AutomationOwnedReferenceTransaction) closeOneOwned(owner *AutomationOw
 	tx.assignPendingOrderLocked(owner)
 	tx.mu.Unlock()
 
+	tx.mu.Lock()
+	tx.activeCleanupOperations++
+	tx.mu.Unlock()
 	err := owner.Close()
 	tx.mu.Lock()
+	tx.activeCleanupOperations--
 	if err != nil {
 		tx.mergePendingLocked([]*AutomationOwnedValue{owner})
 	} else {
