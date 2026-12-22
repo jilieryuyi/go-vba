@@ -524,10 +524,11 @@ type AutomationOwnedReferenceTransaction struct {
 	activeOperations int
 	activeStages int
 	activeStageBatches int
-	// activeCleanupOperations counts detached cleanup batches. Different batches
-	// may release independent owners concurrently; each pass restores failures
+	// activeCleanupOperations counts detached cleanup batches and direct close
+	// callbacks. Different batches may release independent owners concurrently;
+	// each pass restores failures
 	// under tx.mu using their original acquisition sequence.
-	activeCleanupPasses int
+	activeCleanupOperations int
 	inFlightOwners map[*AutomationOwnedValue]struct{}
 	state AutomationOwnedReferenceTransactionState
 }
