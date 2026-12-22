@@ -1,3 +1,12 @@
+## 2026-12-22 — Default-member Optional and ParamArray signature regression expansion
+
+- Extended the existing `TestDefaultMemberAcceptsArgumentCount` table with seven cases: typed Optional parameters with defaults (omitted and supplied), typed Optional without a default (rejected), and invalid ParamArray passing mode, element type, array marker, and dimensions.
+- Kept the cases in `internal/semantic/project_test.go`; no new test file and no production-code change.
+- Source/test commit: `83a7f0813aec2c9af283941212a60bb7fcc1a39c`.
+- Plan update: `3b56e316bb319eeae3a59eb5387fec22b5ff6f91`.
+- Validation: Go 1.23.2 is present, but cloning the repository failed because github.com DNS is unavailable. No Go tests or formatting commands were executed; no pass is claimed. CI was not inspected or used.
+- Next: run the focused Semantic test and full suite in a local checkout when available; continue the next planned language/runtime slice without weakening the signature constraints.
+
 ## 2026-12-22 — Implements project type shadowing
 
 - Fixed `buildImplementsProjectContext` scope chaining: own project declarations now precede referenced-project exports, preventing a same-spelled imported class from shadowing the local class type during interface signature comparison.
