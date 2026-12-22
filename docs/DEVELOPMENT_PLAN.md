@@ -1,4 +1,14 @@
 
+## 2026-12-22 — 154-failure class/member and qualified-module follow-up
+
+- [x] Type lookup now separates local value declarations from type declarations, so a class member named `SafePayload` does not hide the public UDT `SafePayload` in a sibling module. A same-project Class type is checked in the project type namespace before same-spelled local values. Commits: `87aca5b0ed79cd2e7a59312914b07bd48bab9e94`, `274b5158e9aefe43280fabf1d10e421ace84f964`, `b14693e55c687b11960508c1ddf2be8bb7e25fb6`.
+- [x] Qualified standard-module Get targets now resolve their member directly from the owning module's local scope and apply visibility at that declaration. A known module with a missing/private member is classified as known non-variable rather than producing a spurious SEM030. Commit: `caca3bcbc12a708cc1a1c3fd65b5a40eb4cb2cba`.
+- [x] Imported class-member Get target type resolution now reuses the canonical owner-project scope/reference snapshot instead of rebuilding a detached `BuildProjectScopes` graph. Commit: `f3bb0dee6de489b6b716207d1481f4b7e2f73e11`.
+- [ ] Run focused class-member and qualified-module tests plus full `go test ./... -count=1 -v -timeout 10s` against this main HEAD. Runtime verification is pending; no passing result is claimed.
+- [ ] If panic/timeout persists, obtain complete stack and all 154 test names; the report only lists three.
+- Tests remain in existing `internal/semantic/project_test.go`; CI ignored.
+
+
 ## 2026-12-22 — 158-failure repeated Get-target report follow-up
 
 - [x] Add a declaration-scope fallback when resolving an unqualified field type inside an imported UDT. The fallback searches the UDT symbol's own lexical declaration scope for type symbols, preserving the declaration owner's name-resolution context before consulting its nested reference resolver. Commit: `98fda28ff766315a0fa409fc4c75f644e523be88`.
