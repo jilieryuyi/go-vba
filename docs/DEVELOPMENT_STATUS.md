@@ -25873,7 +25873,7 @@ Commits on main:
 - `b24ca77d` repair LOF error assertion.
 - `612b7796` repair MacID filesystem fixture.
 - `793db596` repair MacID high-bit constant conversion.
-- Plan update: pending commit in this status entry's history.
+- Plan update commit: `4ae619456f508e54615b178acd7e19e44ee9f7c3`.
 
 **Stale-diagnostic reconciliation:** the current main versions of `automation_connection_point_windows_test.go` and `automation_dispatch_fixture_windows_test.go` already use the no-result Release callback and `unsafe.Pointer` VariantClear callback signatures. The supplied Windows callback diagnostics therefore do not match the current main source snapshot and were not re-applied.
 
