@@ -263,3 +263,12 @@ No new test file was added. Keep Recovery Lease regressions with the existing re
 - [x] The fallback remains selected only for OpenBSD, NetBSD, DragonFly, AIX, and Solaris; Darwin and FreeBSD now each select their platform-specific implementation.
 - [ ] Verify the complete FreeBSD/BSD/AIX/Solaris cross-platform build matrix on CI. No local full-repository test or cross-compile is claimed.
 - Correction commit: c01ec95c.
+
+
+## 2026-12-22 continuation — remaining BSD/AIX/Solaris primitive audit
+
+- [x] Inspected the pinned `golang.org/x/sys v0.28.0` generated syscall surface for OpenBSD, NetBSD, and DragonFly. It exposes descriptor-relative `Renameat`, but no exposed no-replace/atomic-exchange rename primitive in the inspected OpenBSD and NetBSD syscall files; ordinary `Renameat` may replace the destination and is not a safe substitute for exclusive quarantine.
+- [x] Kept OpenBSD, NetBSD, and DragonFly on the explicitly documented conservative pathname-cleanup fallback rather than introducing a guessed syscall number or unsafe ordinary rename. A future platform-specific implementation requires a supported no-replace primitive and target-runner coverage.
+- [x] Confirmed AIX/Solaris have their own descriptor-relative open and ownership/mode checks, but their stale snapshot cleanup still uses the generic pathname fallback. Extended ACL policy and an atomic per-entry quarantine primitive remain unresolved.
+- [ ] Research platform-native no-replace rename semantics and ACL behavior for OpenBSD, NetBSD, DragonFly, AIX, and Solaris; implement only with verified ABI/build coverage and grouped regression tests.
+- [ ] Obtain actual macOS, FreeBSD, Linux, and Windows CI runner execution. Run #28718 remains queued with no runner logs/steps; cross-compilation configuration is not a runtime pass.
