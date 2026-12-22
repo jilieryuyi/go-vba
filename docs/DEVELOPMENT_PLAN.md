@@ -19301,3 +19301,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Obtain a fresh `go test ./... -count=1 -v -timeout 10s` result from the exact current `68026e265aef867824730c58dd6eb7bb5b9d8d83` checkout, including complete panic/timeout stacks and all compiler output. The supplied report is insufficient to establish that current main still fails.
 - [ ] Execute focused `go test ./internal/semantic ./internal/runtime ./internal/interpreter -count=1 -timeout 10s` and then the full suite in a Go-enabled local checkout. This session only inspected and edited through GitHub source APIs; no Go tests were executed. CI remains explicitly ignored.
 - Progress: the three reported source mismatch groups are already corrected on main; current-checkout runtime test status remains unverified. No new test files or duplicate source patches added in this reconciliation.
+
+## 2026-12-22 — Semantic default-member signature fixtures
+
+- [x] Corrected `TestDefaultMemberAcceptsArgumentCount` ParamArray fixtures to declare `Passing: ast.ByVal`, matching the signature validation contract. This includes zero/multiple elements and invalid-shape cases so each test exercises its intended condition rather than failing for an unrelated default ByRef mode.
+- [x] Corrected successful Optional-without-default fixtures to use `Variant`, including count-only omission/supply cases and concrete omitted/named argument cases. Non-Variant Optional parameters require a declared default; the old synthetic `Long Optional` fixtures were invalid signatures and were correctly rejected by `AcceptsArgumentCount`.
+- [x] Kept changes in the existing `internal/semantic/project_test.go`; no new test files and no weakening of production signature validation.
+- [ ] Run focused Semantic tests and the complete Go test suite against the updated main checkout. No local Go execution is available in this session; CI remains intentionally ignored.
+- [ ] Triage the remaining 38 reported failures and panic/timeout stacks only from a fresh test run on the current main HEAD, since the supplied Windows/Interpreter compile diagnostics are already fixed in current source.
+- Commits: `cb9d239e57460e674d3f4cd1456b38d9f7ade23d` (Optional/ParamArray fixture corrections), `15a7bf3470909f82894a5460b0c3bbaaef19517c` (remaining argument-count ParamArray fixtures).
