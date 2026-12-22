@@ -19088,3 +19088,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused `internal/interpreter`, `internal/semantic`, and `internal/typelib` tests plus the full Go suite in a local Go execution environment. No runtime pass is claimed; CI is intentionally ignored.
 - [x] Keep all changes on `main` and keep same-module tests in existing files.
 - Progress: one reproducible source-level interpreter compile defect fixed and committed; the three named semantic/CoClass behaviors and Windows event-sink diagnostics reconcile to current source. Panic/timeout diagnosis and runtime verification remain open.
+
+
+## 2026-12-22 — Pin referenced Implements type-owner resolution
+
+- [x] Reconfirm the current source revision contains the prior interpreter fixture restoration, AST-node deduplication for implicit With expressions, structurally valid CoClass conflict fixture, and current Windows Event Sink fixture/function names. The repeated supplied compiler excerpts are not from the current checked source state.
+- [x] Trace the remaining Implements path from the qualified target resolver through public interface-member enumeration and `sameImplementedProcedureSignature`; the implementation deliberately rejects unresolved type identities and compares canonical `IdentityKey()` values.
+- [x] Extend the existing `TestDiagnoseImplementsDirectiveUsesReferencedProjectTypeIdentity` in `internal/semantic/project_test.go` to independently resolve both parameter types and assert their owner identities are Application and Contracts before checking for SEM048. This makes a future failure identify whether type binding is wrong or the interface member is not visited; no new test file added.
+- [ ] Run this focused test locally and capture the owner identities / exact failure stage. The current environment has GitHub source-edit access but no local Go execution tool; do not claim test success.
+- [ ] If owner assertions pass but SEM048 is still absent, instrument the exported interface-member enumeration and effective access path, then fix the narrow traversal defect. If owner assertions fail, fix project scope/reference precedence at the resolver layer.
+- [ ] Obtain exact tested HEAD and full untruncated panic/timeout stack traces before addressing the remaining reported 50 failures. Ignore CI completely.
+- Progress: regression test now pins the two critical type owners before the diagnostic assertion; production root cause remains unproven pending execution. The repeated With/CoClass/Interpreter/Windows snippets are reconciled as stale against current main.
