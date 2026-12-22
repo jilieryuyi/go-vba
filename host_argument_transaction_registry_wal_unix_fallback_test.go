@@ -125,6 +125,20 @@ func TestUnixFallbackWALDirectorySyncCapability(t *testing.T) {
 	if err := syncWALSnapshotDirectory(directory.Name()); err != nil {
 		t.Fatalf("sync snapshot directory: %v", err)
 	}
+
+	walPath := filepath.Join(t.TempDir(), "capabilities.wal")
+	wal, err := OpenHostArgumentTransactionRegistryWAL(walPath)
+	if err != nil {
+		t.Fatalf("open WAL for public durability capability check: %v", err)
+	}
+	defer wal.Close()
+	capabilities := wal.DurabilityCapabilities()
+	if !capabilities.AppendOnlyJournal || !capabilities.FileContentSync {
+		t.Fatalf("WAL durability capabilities = %+v, want append-only journal and file-content sync", capabilities)
+	}
+	if capabilities.DirectoryEntrySync != walSnapshotDirectorySyncSupported() {
+		t.Fatalf("public directory-entry sync capability = %v, helper = %v", capabilities.DirectoryEntrySync, walSnapshotDirectorySyncSupported())
+	}
 }
 
 func TestUnixFallbackWALSnapshotTempCleanupDoesNotBlockOnFIFOReplacement(t *testing.T) {
