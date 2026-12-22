@@ -26085,7 +26085,9 @@ Current source snapshot inspected: `main`, latest visible commit `9badc952063ad2
 
 ## 2026-12-22 — Deferred-owner compile repair and duplicate target validation
 
-- Commit `60077280aafc60bf2aecb7a813ea83a874856cb9`: changed four Begin cleanup call sites to invoke `retainPendingOwnerDeferred` as a statement, resolving the reported “no value used as value” build errors without dropping cleanup obligations.
+- Commit `60077280aafc60bf2aecb7a813ea83a874856cb9`: changed four Begin cleanup call sites to invoke `retainPendingOwnerDeferred` as a statement, resolving the reported “no value used as value” build errors without dropping cleanup obligations. Its optional bookkeeping error is intentionally not joined because this helper only enqueues the owner and cannot fail under normal operation.
 - Commit `bf9e63f05f65c37af78d7154f0e79acccad5e3d1`: `Project.AddReference` now rejects multiple aliases for one target project, comparing stable target identity as well as pointer identity. The existing same-target/two-alias regression test covers the reported case.
 - No additional test files were added; existing project and runtime test files remain consolidated by module.
 - Validation is source-level only. Go tests were not run in this editing session; no pass is claimed. CI results are ignored as requested.
+
+- Follow-up runtime commit: `731fc4214faa0449d6462d89b7cea06bf4ee3d8e`.
