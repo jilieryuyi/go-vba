@@ -797,13 +797,26 @@ func (tx *AutomationOwnedReferenceTransaction) closeRejectedStage(owner *Automat
 	if tx == nil || owner == nil {
 		return cause
 	}
-	locked := tx.cleanupMu.TryLock()
-	if locked {
-		defer tx.cleanupMu.Unlock()
+	if !tx.cleanupMu.TryLock() {
+		// The active cleanup pass owns the serialization boundary. A rejected
+		// Stage may be called from its Release callback, so it must not wait or
+		// invoke another Release concurrently. Queue this newer obligation for
+		// the active pass to drain immediately after the current callback.
+		tx.mu.Lock()
+		tx.assignPendingOrderLocked(owner)
+		for _, pending := range tx.pendingImmediate {
+			if pending == owner {
+				tx.mu.Unlock()
+				return cause
+			}
+		}
+		tx.pendingImmediate = append(tx.pendingImmediate, owner)
+		tx.cleanupGeneration++
+		tx.mu.Unlock()
+		return cause
 	}
-	// A rejected candidate is a fresh, independent owner. Even when another
-	// cleanup callback is active, close it synchronously: the active callback
-	// may itself be waiting for this re-entrant Stage call to return.
+	defer tx.cleanupMu.Unlock()
+
 	tx.mu.Lock()
 	tx.assignPendingOrderLocked(owner)
 	if tx.inFlightOwners == nil {
@@ -1477,6 +1490,14 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 	if tx == nil {
 		return true, nil
 	}
+	// Only one cleanup pass may invoke provider Release callbacks at a time.
+	// TryLock keeps re-entrant callers non-blocking; their newly admitted work
+	// remains queued for the active pass or the next explicit retry.
+	if !tx.cleanupMu.TryLock() {
+		return false, nil
+	}
+	defer tx.cleanupMu.Unlock()
+
 	tx.mu.Lock()
 	// Cleanup passes detach disjoint batches under tx.mu and then run external
 	// Release callbacks independently. This lets a later retry make progress
