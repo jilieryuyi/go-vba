@@ -19208,3 +19208,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Execute parser-focused tests, Windows amd64 package test compilation, and full `go test ./... -count=1 -v -timeout 10s` against the exact updated main head. This session has no Go execution capability; no test pass is claimed.
 - [x] Ignore CI results entirely.
 - Progress: all three currently reported parser cases have direct production-code guards; exact-head runtime test verification remains pending.
+
+## 2026-12-22 — Windows SAFEARRAY test callback signature alignment
+
+- [x] Updated `internal/runtime/automation_invoke_safearray_bounds_windows_test.go` test doubles to match the production callback contracts: SAFEARRAY bound outputs and element buffers are `unsafe.Pointer`, not `uintptr`.
+- [x] Kept the regression tests in the existing Windows SAFEARRAY test file.
+- [x] Rechecked the repeated Parser, Semantic, and Interpreter diagnostics against current `main`: the parser guards and the previously corrected project-module / LongLong / strings / Loc APIs are present in the checked-in source. The supplied failing output is not evidence that the current HEAD was tested.
+- [ ] Exact-head Go test execution remains pending; this environment cannot run Go commands.
+- [x] CI remains intentionally ignored.
+- Progress: Windows SAFEARRAY callback test compilation issue addressed; Parser source contains all three previously reported guards. Full runtime verification pending.
