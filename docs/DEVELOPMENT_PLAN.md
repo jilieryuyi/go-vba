@@ -18817,3 +18817,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Add grouped fail-closed regressions for a missing exclusive-rename primitive, `EOPNOTSUPP`, and unexpected `EIO`; assert no fallback, bounded invocation count, and preservation of the original temp inode and bytes.
 - [ ] Execute the grouped regressions and full FreeBSD 15.1+ WAL cleanup suite on a native runner; verify directory-sync and renameat2 behavior on supported filesystems.
 - Progress: source contract was already fail-closed; the missing-primitive and non-collision error branches now have explicit grouped regression coverage. Native execution remains pending.
+
+
+## 2026-12-22 — Unix WAL snapshot-temp cleanup stream and AIX durability boundary
+
+- [x] Reconcile the repeated-scan regression: each cleanup invocation opens a fresh `.` stream relative to the retained directory descriptor, verifies that stream's identity, enumerates once, and closes it before mutation. This avoids shared directory-offset reuse across repeated cleanup calls.
+- [x] Confirm the existing grouped `host_argument_transaction_registry_wal_unix_fallback_test.go` covers successful orphan removal, replacement after enumeration, and repeated cleanup passes; no duplicate test or new file is needed.
+- [x] Correct AIX behavior: skip unsupported directory `fsync` after stale WAL snapshot-temp cleanup rather than turning successful cleanup into EBADF/EINVAL. Keep directory-entry crash durability on AIX explicitly documented as a platform limitation; do not claim it is persisted.
+- [x] Reuse the existing build-tagged fallback cleanup tests, which include AIX/Solaris, to cover the successful orphan-removal path without introducing a separate AIX test file.
+- [ ] Obtain runner-backed AIX and Solaris execution (the current workflow only cross-compiles these targets), plus Linux/Windows/macOS workflow execution; inspect actual logs and repair concrete failures.
+- [ ] Continue the platform audit of AIX/Solaris WAL marker and snapshot publication durability, separating regular-file sync guarantees from directory-entry durability and preserving explicit failure semantics.
+- Progress: repeated-scan stream handling and AIX unsupported-directory-sync behavior are implemented and documented; AIX/Solaris native execution and broader publication-durability audit remain open.
