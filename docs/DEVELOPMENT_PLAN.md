@@ -19110,3 +19110,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] If the multi-level receiver test still fails, isolate the failure between nested `ResolveReceiverType`, return-type binding, and `DefaultMembers` lookup using assertions in the same test file; do not weaken the concrete-class identity checks.
 - [ ] Capture the complete panic/timeout stack and exact tested commit for remaining failures. The supplied Windows/interpreter compiler excerpts do not match current main: `testHostObject` exists, Windows event sink test no longer references `closeCalls`, and `nativeEventSysFreeString` is present.
 - Progress: two production paths corrected (TypeLib qualified identity validation and Property Get fallback); Implements regression now directly checks both type owners. Runtime execution and panic triage remain pending. CI remains excluded.
+
+
+## 2026-12-22 — Tighten Property Get chain binding and isolate Implements traversal
+
+- [x] Change chained Property Get receiver inference to resolve unqualified return types from the owning receiver class module at each hop, rather than trusting a cached symbol return type that may have been bound before the final project scope chain. Qualified project-reference return types continue to use reference-aware semantic binding.
+- [x] Extend the existing referenced-project Implements regression to assert that the directive survives project insertion, the qualified target resolves to the Contracts project, and its public `Run` declaration is actually visited by `requireImplementedMethod`. This separates target resolution/member traversal from signature identity comparison without adding a test file.
+- [x] Recheck TypeLib validation: the current `Library.Validate` compares both the implemented default interface's library key (current library for an unqualified ref) and the qualified `DefaultInterfaceRef` library key. The supplied nil-validation result is inconsistent with this current source and likely came from a pre-fix checkout; the existing regression is retained.
+- [x] Recheck reported Windows/interpreter compile snippets: current main has the shared `testHostObject` fixture, no `closeCalls` use in the Windows event sink test, and the `nativeEventSysFreeString` call.
+- [ ] Run the focused semantic and typelib tests against the latest main commit locally. This session has no local Go execution capability; do not report unverified tests as passing.
+- [ ] If the strengthened Implements test fails, its staged assertions will identify whether the mismatch is directive preservation, qualified target resolution, interface declaration enumeration, or signature conformance. Fix only the failing stage.
+- [ ] Request the exact checked-out commit and full panic/timeout stack if the user still sees the pre-fix failures after syncing main. Ignore CI results entirely.
+- Progress: one additional production semantic correction committed; Implements regression now has stage-specific assertions. TypeLib identity validation is already corrected in current source; execution proof and panic triage remain outstanding.
