@@ -1011,11 +1011,15 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 			tx.mergePendingLocked(owners)
 			tx.mu.Unlock()
 			stageErr := fmt.Errorf("stage owned Automation cell %q: %w", cell.identity, err)
-			// CloneOwnedAutomationValue has already attempted rollback. Any
+			// CloneOwnedAutomationValue has already attempted rollback. A
 			// retained scope represents a failed Release and must remain pending
 			// for an explicit retry; draining it here would invoke the same
 			// failing nested Release twice in one StageBatch call.
-			return stageErr
+			if cloneErr != nil && cloneErr.Cleanup != nil {
+				return stageErr
+			}
+			_, cleanupErr := tx.RetryCleanupStatus()
+			return errors.Join(stageErr, cleanupErr)
 		}
 		tx.mu.Lock()
 		tx.assignPendingOrderSequenceLocked(owner, sequence)
