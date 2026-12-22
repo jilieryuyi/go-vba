@@ -373,3 +373,22 @@
 | Update focused regression diagnostic runner | Complete | 100% |
 | Diagnose basic Commit transfer timeout | Awaiting complete goroutine dump | 20% |
 | Verify full suite and disk redirection | Blocked on focused tests | 0% |
+
+
+## 2026-12-22 — Distinguish Stage and StageBatch terminal barriers
+
+- [x] Refined the earlier concurrent-terminal change: a single Stage may finish its external Clone callback after Commit wins, and its late candidate is rejected/cleaned up; an admitted StageBatch remains an atomic multi-cell operation and blocks Commit until the batch finishes.
+- [x] Added activeStageBatches separately from the aggregate activeStages count. Commit and the ordinary+owned transaction coordinator reject while a StageBatch is in flight, without restoring the old blanket rejection for single Stage.
+- [x] Repaired diagnose-owned-reference.ps1. The previous automated edit had malformed the pattern assignment and duplicated the test invocation after exit; the script is now a single valid focused-test pipeline with a 60-second timeout.
+- [ ] Run the diagnostic script on the latest main. The repeated user report still contains no checkout HEAD or full log. Its first two failure messages correspond to pre-fix behavior; the supplied test source line numbers are not sufficient to establish the checked-out commit.
+- [ ] Inspect the complete goroutine dump for TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases if it still times out after updating. Do not infer a lock-order defect from the truncated stack.
+- [ ] Once the three focused tests pass, run test-with-temp.ps1 for the full suite. CI remains ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Single Stage may lose race to terminal Commit | Implemented; awaiting focused test | 95% |
+| StageBatch remains atomic against Commit/Rollback | Implemented with separate in-flight counter; awaiting focused test | 95% |
+| Retry retained cleanup panic at terminal drain | Implemented; awaiting focused test | 90% |
+| Focused diagnostic script correctness | Repaired; awaiting execution | 100% |
+| Basic Commit transfer timeout | Awaiting complete stack from latest main | 20% |
+| Full suite and temp/cache verification | Blocked on focused tests | 0% |
