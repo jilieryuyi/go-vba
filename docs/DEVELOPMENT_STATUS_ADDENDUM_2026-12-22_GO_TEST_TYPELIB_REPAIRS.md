@@ -72,3 +72,25 @@ The follow-up report exposed additional compile-time problems outside the origin
 - [ ] Execute the full Go test command in a Go-capable checkout and address newly exposed failures.
 
 **Verification limitation:** these changes were reviewed against the current GitHub file contents. This session did not execute `go test`, `gofmt`, or CI; no passing test result is claimed.
+
+
+## Third pass — current diagnostics and validation precedence
+
+The next report surfaced two new Typelib assertions while repeating several older compile diagnostics. The repeated compile diagnostics correspond to files already updated in the preceding pass; the latest source was rechecked, and the interpreter test had one remaining missing brace in the outer malformed-input table loop.
+
+1. `internal/interpreter/get_put_file_test.go`
+   - Added the missing loop-closing brace after the malformed-element subtest, leaving the nested Binary/Random mode subtests intact.
+2. `internal/typelib/model.go`
+   - Moved property-accessor family validation ahead of generic parameter PARAMFLAGS normalization. This ensures that a setter's final value parameter marked as RETVAL or LCID is rejected with the accessor-specific `final value parameter must be input-only` diagnostic, rather than being masked by the later normalized-metadata mismatch.
+3. `internal/typelib/provider_resolution_test.go`
+   - Changed the canceled-context assertion to `errors.Is(err, context.Canceled)`. The resolver intentionally wraps errors with interface context; callers should test the wrapped cause rather than require direct error identity.
+
+## Third-pass plan status
+
+- [x] Close the malformed-input table loop in the interpreter regression test.
+- [x] Give setter final-value PARAMFLAGS violations their specific validation diagnostic.
+- [x] Make the cancellation regression compatible with contextual error wrapping.
+- [ ] Re-run the complete test suite and address any newly exposed failures.
+- [ ] Obtain full, untruncated output for diagnostics not included in the report.
+
+**Verification limitation:** latest source ranges were fetched from `main` after the changes. No Go test, formatting command, or CI workflow was executed in this session; passing status is not claimed.
