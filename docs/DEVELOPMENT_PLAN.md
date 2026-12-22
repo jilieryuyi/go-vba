@@ -1,4 +1,14 @@
 
+## 2026-12-22 — 153-failure follow-up (parameter defaults, enum ambiguity, type namespaces, Get classification)
+
+- [x] Optional parameter defaults now suppress secondary SEM026/SEM027 when their expression contains a project-reference identifier that the binding pass diagnoses as ambiguous SEM013. Commit: `4021f4dd97ec4fb8e328a9be29e4928c7b928090`.
+- [x] The shared ambiguity check now uses `ResolveExpression` (the same expression walker used to create project-reference bindings) before its AST-specific fallback. This avoids missing identifiers represented by newer/composite expression nodes. Commit: `13c0dc3bb59cca46130a5bd96c40231f5246cde4`.
+- [x] Inherited type lookup now walks scope layers independently and skips nearer non-type declarations, so an imported value cannot hide a Public UDT farther down the type namespace. Commit: `72dbce5d498a11c073a0f9d62e2af6dba04d8d6f`.
+- [x] Qualified standard-module member classification preserves the fact that a directly found member is a variable even when its declared type cannot be resolved; this prevents an unrelated SEM030. Commit: `197c3e5df1a723f0cfda344454731f1c9911197c`.
+- [ ] Re-run focused matrix (parameter_default and enum_member_value), nested class/UDT Get, and qualified-module Get tests; then full suite. No Go test execution is available in this source-editing session, so these changes are not marked verified.
+- [ ] Investigate remaining SEM029 and SEM030 if reproduced; the report still does not include full panic/timeout stacks or the full 153-test list. CI ignored. Tests remain consolidated in `internal/semantic/project_test.go`.
+
+
 ## 2026-12-22 — Repeated 154-failure report: root-cause verification
 
 - [ ] The newest report still reproduces the same three leading semantic failures (Enum ambiguity/SEM029 duplication, class-member nested UDT type resolution, qualified-module Get/SEM030), now with 154 total failures. The prior commits are present on `main`, but this report does not demonstrate that they fix these cases.
