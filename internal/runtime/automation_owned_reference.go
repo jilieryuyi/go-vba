@@ -1508,6 +1508,56 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanupStatus() (complete bo
 	var result error
 	failed := make([]*AutomationOwnedValue, 0, len(pending))
 	failedCloneCleanup := make([]*AutomationCloneError, 0, len(cloneCleanup))
+
+	// A rejected Stage from inside a Release callback is newer than the
+	// remaining detached batch. Drain these immediate obligations after each
+	// callback, before releasing older owners, to preserve global LIFO order.
+	drainImmediate := func() {
+		for {
+			tx.mu.Lock()
+			immediate := tx.pendingImmediate
+			tx.pendingImmediate = nil
+			sequences := make(map[*AutomationOwnedValue]uint64, len(immediate))
+			for _, owner := range immediate {
+				tx.assignPendingOrderLocked(owner)
+				if owner != nil {
+					sequences[owner] = tx.pendingOrder[owner]
+				}
+			}
+			tx.mu.Unlock()
+
+			if len(immediate) == 0 {
+				return
+			}
+			seen := make(map[*AutomationOwnedValue]struct{}, len(immediate))
+			immediateItems := make([]cleanupItem, 0, len(immediate))
+			for _, owner := range immediate {
+				if owner == nil {
+					continue
+				}
+				if _, duplicate := seen[owner]; duplicate {
+					continue
+				}
+				seen[owner] = struct{}{}
+				immediateItems = append(immediateItems, cleanupItem{sequence: sequences[owner], owner: owner})
+			}
+			sort.SliceStable(immediateItems, func(i, j int) bool { return immediateItems[i].sequence > immediateItems[j].sequence })
+			for _, immediateItem := range immediateItems {
+				owner := immediateItem.owner
+				if closeErr := owner.Close(); closeErr != nil {
+					result = errors.Join(result, closeErr)
+					failed = append(failed, owner)
+				} else if owner.cleanupPendingStatus() {
+					failed = append(failed, owner)
+				} else {
+					tx.mu.Lock()
+					delete(tx.pendingOrder, owner)
+					tx.mu.Unlock()
+				}
+			}
+		}
+	}
+
 	for _, item := range items {
 		if item.owner != nil {
 			if closeErr := item.owner.Close(); closeErr != nil {
@@ -1519,60 +1569,11 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanupStatus() (complete bo
 				// Release and returns nil; retain the owner until that pin drains.
 				failed = append(failed, item.owner)
 			}
-			continue
-		}
-		if cleanupErr := item.clone.RetryCleanup(); cleanupErr != nil {
+		} else if cleanupErr := item.clone.RetryCleanup(); cleanupErr != nil {
 			result = errors.Join(result, cleanupErr)
 			failedCloneCleanup = append(failedCloneCleanup, item.clone)
 		}
-	}
-
-	// Only rejected Stage candidates are marked for same-pass cleanup.
-	// Ordinary work admitted re-entrantly by a Release callback remains queued
-	// for the next caller-driven RetryCleanupStatus pass. Reporting complete
-	// while such work is pending would lose the non-blocking re-entry contract.
-	for {
-		tx.mu.Lock()
-		immediate := tx.pendingImmediate
-		tx.pendingImmediate = nil
-		sequences := make(map[*AutomationOwnedValue]uint64, len(immediate))
-		for _, owner := range immediate {
-			tx.assignPendingOrderLocked(owner)
-			if owner != nil {
-				sequences[owner] = tx.pendingOrder[owner]
-			}
-		}
-		tx.mu.Unlock()
-
-		if len(immediate) == 0 {
-			break
-		}
-		seen := make(map[*AutomationOwnedValue]struct{}, len(immediate))
-		items := make([]cleanupItem, 0, len(immediate))
-		for _, owner := range immediate {
-			if owner == nil {
-				continue
-			}
-			if _, duplicate := seen[owner]; duplicate {
-				continue
-			}
-			seen[owner] = struct{}{}
-			items = append(items, cleanupItem{sequence: sequences[owner], owner: owner})
-		}
-		sort.SliceStable(items, func(i, j int) bool { return items[i].sequence > items[j].sequence })
-		for _, item := range items {
-			owner := item.owner
-			if closeErr := owner.Close(); closeErr != nil {
-				result = errors.Join(result, closeErr)
-				failed = append(failed, owner)
-			} else if owner.cleanupPendingStatus() {
-				failed = append(failed, owner)
-			} else {
-				tx.mu.Lock()
-				delete(tx.pendingOrder, owner)
-				tx.mu.Unlock()
-			}
-		}
+		drainImmediate()
 	}
 	tx.mu.Lock()
 	// The detached batch has finished. Clear in-flight identities before
