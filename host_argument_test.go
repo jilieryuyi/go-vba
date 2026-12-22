@@ -25412,8 +25412,13 @@ func TestHostArgumentTransactionRegistryWALRejectsDuplicateSnapshotJSONKeys(t *t
 			data: `{"payload":{"baseline":{"last_sequence":1,"Last_Sequence":2}}}`,
 		},
 		{
+			name: "escaped unicode alias in nested field",
 			data: `{"payload":{"baseline":{"last_sequence":1,"\u004cast_sequence":2}}}`,
+		},
+		{
+			name: "literal unicode escape text in nested field",
 			data: `{"payload":{"baseline":{"last_sequence":1,"\\u004cast_sequence":2}}}`,
+		},
 		},
 	}
 	for _, test := range tests {
@@ -26405,7 +26410,7 @@ func TestHostArgumentTransactionRegistryWALCompactCheckpointDirectorySyncFailure
 		t.Fatalf("reopen after compact retry: %v", err)
 	}
 	defer compacted.Close()
-	current, err := compacted.CurrentRecords()
+	current, err = compacted.CurrentRecords()
 	if err != nil || len(current) != 2 || current[0] != record || current[1] != second {
 		t.Fatalf("current records after compact retry = (%+v, %v), want both latest records", current, err)
 	}
