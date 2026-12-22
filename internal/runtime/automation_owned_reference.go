@@ -703,7 +703,7 @@ func (tx *AutomationOwnedReferenceTransaction) Stage(cell *AutomationOwnedRefere
 			// Stage attempt. Keep the obligation queued for an explicit later
 			// RetryCleanup/Rollback instead of immediately invoking the same
 			// callback a second time on the failing call path.
-			if errors.Is(err, ErrAutomationResourceCleanupPanicked) {
+			if errors.Is(err, ErrAutomationResourceCleanupPanicked) || cloneErr.cleanupPanicked() {
 				return err
 			}
 			_, cleanupErr := tx.RetryCleanupStatus()
@@ -959,7 +959,7 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 			// A cleanup panic must remain observable and retryable. Do not
 			// immediately drain the retained clone scope (or peer candidates)
 			// again before StageBatch returns.
-			if errors.Is(err, ErrAutomationResourceCleanupPanicked) {
+			if errors.Is(err, ErrAutomationResourceCleanupPanicked) || cloneErr.cleanupPanicked() {
 				return stageErr
 			}
 			_, cleanupErr := tx.RetryCleanupStatus()
