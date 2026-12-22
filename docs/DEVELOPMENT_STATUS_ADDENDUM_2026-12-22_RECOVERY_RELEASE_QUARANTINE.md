@@ -250,3 +250,8 @@ No new test file was added. Keep Recovery Lease regressions with the existing re
 - [ ] Execute the FreeBSD 15.1+ tests on an actual runner and continue the OpenBSD/NetBSD/DragonFly/AIX/Solaris audit.
 - Implementation commits: `3abc5ae4` (FreeBSD implementation), `6b4c3c46` (FreeBSD regression tests).
 - CI: validation remains pending until an actual FreeBSD runner executes; do not infer a pass from source commits.
+
+
+- [x] Added a FreeBSD hard-link-alias regression to the existing platform test file. The cleanup must reject a two-link inode and preserve both names and their payload.
+- CI configuration already cross-compiles FreeBSD amd64/arm64 test binaries in the macOS validation job; this is compile coverage only, not runtime validation of the FreeBSD 15.1+ syscall path.
+- Latest FreeBSD follow-up test commit: `d37befa5`.
