@@ -19724,3 +19724,9 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Keep owners in the cell retry queue when `Close` returns nil solely because snapshot pins or another cleanup operation are still active. A later final Release failure must remain reachable for explicit retry.
 - [ ] Diagnose the remaining `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases` timeout from a complete goroutine dump; do not infer a lock cycle from the truncated alarm stack.
 - Validation: source paths and the reported assertions were inspected on `main`. Go tests were not executable in this editing session; CI results are intentionally excluded.
+
+## 2026-12-22 — Retain transaction owners while snapshot reads are in flight
+
+- [x] Apply the same deferred-owner retention rule to transaction cleanup retries: a nil `Close` result is not proof of completed cleanup when a snapshot pin is still active.
+- [ ] The reported Commit timeout remains unclassified because the supplied panic output truncates before the blocked test goroutine. Obtain the complete goroutine dump before changing lock order or callback scheduling.
+- Validation: reviewed the current `main` implementations and updated the transaction retry path. Go tests were not run in this editing session; CI results are intentionally excluded.
