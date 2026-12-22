@@ -6296,7 +6296,7 @@ func TestDefaultMemberAcceptsArgumentCount(t *testing.T) {
 		{name: "required then paramarray", parameters: []*ast.Parameter{{Name: "index", Type: long}, {Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true, IsArray: true}}, count: 0},
 		{name: "required then paramarray supplied", parameters: []*ast.Parameter{{Name: "index", Type: long}, {Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true, IsArray: true}}, count: 1, want: true},
 		{name: "paramarray must be final", parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true, IsArray: true}, {Name: "later", Type: long}}, count: 1},
-		{name: "paramarray cannot follow optional", parameters: []*ast.Parameter{{Name: "value", Type: long, Optional: true}, {Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true, IsArray: true}}, count: 0},
+		{name: "paramarray cannot follow optional", parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Optional: true}, {Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true, IsArray: true}}, count: 0},
 		{name: "negative argument count", count: -1},
 	}
 	for _, tc := range cases {
@@ -6402,8 +6402,8 @@ func TestDefaultMemberAcceptsArguments(t *testing.T) {
 		{name: "optional named case insensitive", parameters: []*ast.Parameter{{Name: "index", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Optional: true}}, arguments: []*ast.Argument{{Name: "INDEX", Value: value("i")}}, want: true},
 		{name: "required named", parameters: []*ast.Parameter{{Name: "index", Type: long}}, arguments: []*ast.Argument{{Name: "Index", Value: value("i")}}, want: true},
 		{name: "unknown named", parameters: []*ast.Parameter{{Name: "index", Type: long}}, arguments: []*ast.Argument{{Name: "other", Value: value("i")}}},
-		{name: "duplicate named", parameters: []*ast.Parameter{{Name: "index", Type: long, Optional: true}}, arguments: []*ast.Argument{{Name: "index", Value: value("i")}, {Name: "INDEX", Value: value("j")}}},
-		{name: "positional after named", parameters: []*ast.Parameter{{Name: "first", Type: long, Optional: true}, {Name: "second", Type: long, Optional: true}}, arguments: []*ast.Argument{{Name: "second", Value: value("j")}, {Value: value("i")}}},
+		{name: "duplicate named", parameters: []*ast.Parameter{{Name: "index", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Optional: true}}, arguments: []*ast.Argument{{Name: "index", Value: value("i")}, {Name: "INDEX", Value: value("j")}}},
+		{name: "positional after named", parameters: []*ast.Parameter{{Name: "first", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Optional: true}, {Name: "second", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Optional: true}}, arguments: []*ast.Argument{{Name: "second", Value: value("j")}, {Value: value("i")}}},
 		{name: "too many positional", parameters: []*ast.Parameter{{Name: "index", Type: long}}, arguments: []*ast.Argument{{Value: value("i")}, {Value: value("j")}}},
 		{name: "paramarray zero", parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true, IsArray: true}}, want: true},
 		{name: "paramarray multiple", parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true, IsArray: true}}, arguments: []*ast.Argument{{Value: value("a")}, {Value: value("b")}}, want: true},
@@ -6416,8 +6416,8 @@ func TestDefaultMemberAcceptsArguments(t *testing.T) {
 		{name: "paramarray cannot be supplied by name", parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true, IsArray: true}}, arguments: []*ast.Argument{{Name: "values", Value: value("a")}}},
 		{name: "fixed parameter cannot be named when signature has paramarray", parameters: []*ast.Parameter{{Name: "index", Type: long}, {Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true, IsArray: true}}, arguments: []*ast.Argument{{Name: "index", Value: value("i")}}},
 		{name: "paramarray omitted placeholder skips element", parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true, IsArray: true}}, arguments: []*ast.Argument{{Value: &ast.MissingExpression{}}}, want: true},
-		{name: "nil argument", parameters: []*ast.Parameter{{Name: "index", Type: long, Optional: true}}, arguments: []*ast.Argument{nil}},
-		{name: "nil argument value", parameters: []*ast.Parameter{{Name: "index", Type: long, Optional: true}}, arguments: []*ast.Argument{{Name: "index"}}},
+		{name: "nil argument", parameters: []*ast.Parameter{{Name: "index", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Optional: true}}, arguments: []*ast.Argument{nil}},
+		{name: "nil argument value", parameters: []*ast.Parameter{{Name: "index", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Optional: true}}, arguments: []*ast.Argument{{Name: "index"}}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
