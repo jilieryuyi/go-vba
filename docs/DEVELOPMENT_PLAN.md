@@ -67,3 +67,10 @@
 - Latest user run fails during compilation/vet setup because Go cannot write `_testmain.go`, create package work directories, or write `internal/runtime` archives under `C:\cygwin64\tmp\go-build...`: all report `There is not enough space on the disk`.
 - Verified remote `main` remains at `3122aae0ac24c50efdcf3d28edcdc2fa065c596a`; no new source defect can be established from this run because affected packages did not finish building. Do not alter runtime cleanup logic based on a disk-capacity failure.
 - Next: move Windows `TMP`/`TEMP` (and optionally `GOCACHE`) to a volume with sufficient free space, clear Go build/test caches after stopping Go processes, run focused runtime tests, then retry `go test ./... -count=1 -v -timeout 10s`. Preserve and separately capture any runtime timeout stack after build succeeds. CI ignored.
+
+
+## 2026-12-22 — Linker output still blocked by disk capacity
+
+- Latest `go test ./... -count=1 -v -timeout 10s` fails before tests can complete: Windows `link.exe` cannot resize `interpreter.test.exe` and `typelib.test.exe`, and the runtime compiler cannot write `_pkg_.a`; each reports `There is not enough space on the disk`.
+- This is still a temporary/build-volume capacity failure, not a source-level test failure. No Runtime source change is justified from this output. The prior relocation advice is not yet confirmed applied: request actual `TMP`, `TEMP`, `GOTMPDIR` (if set), `go env GOCACHE`, and free space on the volume hosting the active Go work directory. Also check the system drive because linker/toolchain scratch files may land there.
+- Next: stop Go processes; ensure the active temp directory is on a volume with ample free space and the process inherits the updated `TMP`/`TEMP`; optionally move `GOCACHE`; remove stale Go temp directories only after confirming no Go process is using them; rerun a focused package test then full suite. CI ignored.
