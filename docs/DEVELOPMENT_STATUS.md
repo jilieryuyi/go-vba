@@ -25756,3 +25756,10 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - Fixed a deterministic enumeration issue: `DirEntry.Info()` used the synthetic `os.NewFile` name and attempted an invalid pathname lookup. Candidate metadata is now collected through descriptor-relative `openat(O_NOFOLLOW|O_NONBLOCK)` and descriptor `Stat`.
 - Commit: `4aeb5fb4`. Existing grouped orphan-removal, replacement, and repeated-pass tests cover the corrected flow; no test file added.
 - Native OpenBSD/NetBSD/DragonFly/AIX/Solaris execution remains pending. The CI workflow currently cross-compiles AIX/Solaris but does not run native jobs.
+
+
+### 2026-12-22 — Unix fallback WAL cleanup FIFO replacement regression
+
+- Added `TestUnixFallbackWALSnapshotTempCleanupDoesNotBlockOnFIFOReplacement` to the existing grouped Unix fallback WAL test file. Its enumeration hook displaces the observed regular temp and installs a FIFO at the same name.
+- The test requires cleanup to return an error without blocking, preserve the FIFO replacement, and leave the displaced original payload unchanged. The production fallback uses descriptor-relative `openat(O_NOFOLLOW|O_NONBLOCK)` for candidate inspection and mutation.
+- No additional test file was created. The regression is committed on `main`; native execution remains pending because Actions jobs are still awaiting runner allocation (Issue #10).
