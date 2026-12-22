@@ -56,6 +56,30 @@ func TestFreeBSDWALSnapshotTempCleanupRemovesVerifiedOrphan(t *testing.T) {
 	}
 }
 
+func TestFreeBSDWALSnapshotTempCleanupRejectsHardLinkAlias(t *testing.T) {
+	requireFreeBSDWALSnapshotQuarantine(t)
+	root := t.TempDir()
+	walPath, directory, wal := openFreeBSDWALForCleanupTest(t, root)
+	tempPath := filepath.Join(root, walSnapshotTempPatternPrefix(walPath+".snapshot")+"aliased.tmp")
+	aliasPath := tempPath + ".alias"
+	const payload = "hard-linked FreeBSD snapshot temp"
+	if err := os.WriteFile(tempPath, []byte(payload), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Link(tempPath, aliasPath); err != nil {
+		t.Skipf("filesystem does not support hard links: %v", err)
+	}
+	err := cleanupStaleWALSnapshotTempsAtDirectory(directory, walPath, wal)
+	if err == nil {
+		t.Fatal("FreeBSD WAL cleanup removed a hard-linked snapshot temp")
+	}
+	for _, path := range []string{tempPath, aliasPath} {
+		if got, readErr := os.ReadFile(path); readErr != nil || string(got) != payload {
+			t.Fatalf("hard-link entry %s changed: data=%q err=%v", path, got, readErr)
+		}
+	}
+}
+
 func TestFreeBSDWALSnapshotTempCleanupPreservesReplacementAfterEnumeration(t *testing.T) {
 	requireFreeBSDWALSnapshotQuarantine(t)
 	root := t.TempDir()
