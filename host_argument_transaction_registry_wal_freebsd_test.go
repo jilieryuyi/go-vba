@@ -399,3 +399,40 @@ func TestFreeBSDRecoveryTempCleanupSyncFailureCanBeRetried(t *testing.T) {
 		t.Fatalf("empty retry directory sync calls = %d, want 1", syncCalls)
 	}
 }
+
+
+func TestFreeBSDWALSnapshotTempCleanupRefusesUnsupportedFilesystem(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Chmod(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "registry.wal.snapshot-unsupported.tmp")
+	const payload = "original WAL snapshot temp"
+	if err := os.WriteFile(path, []byte(payload), 0600); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	directory, err := os.Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+
+	err = quarantineAndRemoveFreeBSDWALSnapshotTempWithRename(
+		int(directory.Fd()), filepath.Base(path), "registry.wal.snapshot-", info, nil,
+		func(int, string, string) error { return syscall.EOPNOTSUPP },
+	)
+	if !errors.Is(err, syscall.EOPNOTSUPP) {
+		t.Fatalf("cleanup error = %v, want EOPNOTSUPP", err)
+	}
+	current, statErr := os.Lstat(path)
+	if statErr != nil || !os.SameFile(info, current) {
+		t.Fatalf("unsupported filesystem changed temp identity: info=%v err=%v", current, statErr)
+	}
+	if got, readErr := os.ReadFile(path); readErr != nil || got != payload {
+		t.Fatalf("unsupported filesystem changed temp data: data=%q err=%v", got, readErr)
+	}
+}
