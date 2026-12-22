@@ -98,7 +98,7 @@ func TestRandomRecordAPIRejectsBinaryMode(t *testing.T) {
 }
 
 func TestRandomLocTracksLastRecordReadOrWrittenNotSeekPosition(t *testing.T) {
-	ctx, _ := newFileIOContext()
+	ctx, fs := newFileIOContext()
 	fs.files["records.dat"] = &memoryVBAStream{data: []byte{1, 2, 3, 4, 5, 6, 7, 8}}
 	if err := ctx.OpenFileNumber(5, "records.dat", VBAFileRandom, VBAFileReadWrite); err != nil {
 		t.Fatal(err)
@@ -6319,8 +6319,8 @@ func TestSeekPastEOFRespectsModeAccessMatrix(t *testing.T) {
 		name       string
 		mode       VBAFileMode
 		access     VBAFileAccess
-		recordLen  int64
-		wantSize   int64
+		recordLen  int
+		wantSize   int32
 	}{
 		{name: "Append ReadWrite", mode: VBAFileAppend, access: VBAFileReadWrite, wantSize: 5},
 		{name: "Append Write", mode: VBAFileAppend, access: VBAFileWrite, wantSize: 5},
@@ -9275,19 +9275,6 @@ Lock #58, 6`); err != nil {
 	if err := ctx.CloseFileNumber(58); err != nil {
 		t.Fatal(err)
 	}
-}
-
-type fullWriteErrorVBAStream struct {
-	VBAFileStream
-	writeErr error
-}
-
-func (s fullWriteErrorVBAStream) Write(data []byte) (int, error) {
-	n, err := s.VBAFileStream.Write(data)
-	if err != nil {
-		return n, err
-	}
-	return n, s.writeErr
 }
 
 func TestRandomPutFullWriteWithProviderErrorPublishesRecordLoc(t *testing.T) {
