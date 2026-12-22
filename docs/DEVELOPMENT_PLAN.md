@@ -19407,3 +19407,17 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Run focused Semantic/Interpreter/Windows-targeted builds and full Go tests only when a local Go-enabled checkout is available. No execution result is claimed here.
 - CI is explicitly ignored.
 - Progress: two confirmed current-source defects fixed and committed; remaining report reconciliation and executable validation remain open.
+
+
+## 2026-12-22 — Follow-up repair for repeated 28-failure report
+
+- [x] Updated type resolution so a class-module type registered in the project type namespace is considered before returning `SEM015` for a same-spelled non-type found in the imported/project-member layer. The normal type ambiguity check remains in force for multiple class declarations. Commit: `85400b4f48fd3ed5d3f25ea2147c24ce59dce5e5`.
+- [x] Corrected the fixed-string dynamic-array test to call `encodeVBAFileDynamicArrayWithFixedStringSize`; the public two-argument wrapper remains unchanged.
+- [x] Corrected the dynamic-array boundary fixture to pass an `int` index to `Array.SetElement` (the previous int32 conversion still did not match the API).
+- [x] Converted the test's int64 fixture payload to int32 before constructing a VBA Long Variant.
+- [x] Renamed the second `childValue` local in the maximum-rank UDT test to `decodedChildValue` to eliminate same-scope redeclaration.
+- [x] Kept all regression coverage in the existing Semantic, binary codec, and UDT test files; no new test files created.
+- [ ] Obtain complete current-HEAD compiler diagnostics and panic/timeout stack. The provided Windows callback errors and earlier SAFEARRAY ABI examples are already corrected in current source; verify fresh local output before changing them again.
+- [ ] Execute targeted package tests and the full suite in a Go-enabled checkout. No tests were executed in this GitHub-only pass.
+- CI remains explicitly ignored.
+- Progress: one resolver correction and three Interpreter test compile fixes committed; runtime report reconciliation, panic diagnosis, and executable validation remain open.
