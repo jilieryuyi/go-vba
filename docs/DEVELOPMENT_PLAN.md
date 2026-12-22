@@ -19751,3 +19751,15 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - CI results remain intentionally ignored.
 
 - Follow-up commit `731fc4214faa0449d6462d89b7cea06bf4ee3d8e` corrected all four call sites to use a standalone invocation (not an assignment); this avoids depending on whether the local checkout's helper declaration returns an error value and keeps the original cleanup error as the operation result.
+
+
+## 2026-12-22 — Fix reentrant rejected Stage cleanup and nested StageBatch rollback retry
+
+- [x] In `internal/runtime/automation_owned_reference.go`, route rejected Stage owners created reentrantly during an active cleanup callback into a dedicated immediate queue. The active cleanup pass drains only these newly rejected owners after the current callback returns; failed owners from the original batch are not retried in the same pass. This preserves observable LIFO callback order and makes both outer and nested failed owners retryable.
+- [x] In `StageBatch`, when `CloneOwnedAutomationValue` returns an `AutomationCloneError` with a retained cleanup scope, return the clone failure without immediately calling `RetryCleanupStatus`. The clone routine has already attempted rollback; an immediate second call duplicated the nested Release attempt before the caller could explicitly retry. Other failures without a retained clone scope keep the existing cleanup path.
+- [x] Reused the existing cases `TestAutomationOwnedReferenceRollbackRetainsReentrantRejectedStageCleanup` and `TestAutomationOwnedReferenceStageBatchRetainsNestedCloneRollbackCleanup` in `internal/runtime/automation_owned_reference_test.go`; no new test file and no weakened assertions.
+- [ ] `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases` timeout remains unlocalized: the supplied stack is truncated before the test goroutine's blocked frame. The Commit lock path was re-inspected; no lock-order change is justified without the complete goroutine dump or a reproducible focused run.
+- [ ] Run the two focused regression tests, the Commit test, then `go test ./... -count=1 -v -timeout 10s` on the user's Windows checkout at the updated main SHA. This GitHub editing session cannot execute the repository's Go test command; no pass is claimed.
+- CI results remain intentionally ignored and were not inspected.
+
+- Implementation commits: `6a97e111c1809347f013838c2fbfc1cfb1d70268`, `cd3edebc8af5f03fd7e28ef1d6b863f5d5fb0e62`.
