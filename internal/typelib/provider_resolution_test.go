@@ -643,7 +643,7 @@ func TestResolveCoClassInterfacesWithProviderReusesReferencedSnapshots(t *testin
 	if loads != 1 {
 		t.Fatalf("external snapshot loads = %d, want 1 across implemented/default/source references", loads)
 	}
-	if resolved.Default == nil || resolved.Default.Key() != (TypeIdentity{Library: externalIdentity, Name: "IShared"}).Key() {
+	if resolved.Default == nil || resolved.Default.Key() != (TypeIdentity{Library: externalIdentity, Name: "IShared", Kind: KindInterface}).Key() {
 		t.Fatalf("default interface = %#v, want external IShared", resolved.Default)
 	}
 	if len(resolved.Implemented) != 1 || len(resolved.Sources) != 1 {
@@ -660,7 +660,10 @@ func TestResolveCoClassInterfacesWithProviderChecksTransitiveDeclarationsBeforeC
 		libB := &Library{
 			Identity: identityB,
 			Name: "TransitiveB",
-			Types: []Type{{Name: "IShared", Kind: KindInterface}},
+			Types: []Type{
+				{Name: "IShared", Kind: KindInterface},
+				{Name: "ISharedC", Kind: KindInterface},
+			},
 		}
 		libA := &Library{
 			Identity: identityA,
@@ -671,7 +674,7 @@ func TestResolveCoClassInterfacesWithProviderChecksTransitiveDeclarationsBeforeC
 		libC := &Library{
 			Identity: identityC,
 			Name: "TransitiveC",
-			Types: []Type{{Name: "AliasC", Kind: KindAlias, BaseType: "IShared", BaseTypeLibrary: &identityB}},
+			Types: []Type{{Name: "AliasC", Kind: KindAlias, BaseType: "ISharedC", BaseTypeLibrary: &identityB}},
 		}
 		if cDeclaresB {
 			libC.References = []Identity{identityB}
@@ -817,7 +820,7 @@ func TestResolveCoClassInterfacesWithProviderDeduplicatesRepeatedDefaultIdentity
 	if err != nil {
 		t.Fatalf("resolve repeated default interface: %v", err)
 	}
-	want := (TypeIdentity{Library: root.Identity, Name: "IDefault"}).Key()
+	want := (TypeIdentity{Library: root.Identity, Name: "IDefault", Kind: KindInterface}).Key()
 	if resolved.Default == nil || resolved.Default.Key() != want {
 		t.Fatalf("default interface = %#v, want %q", resolved.Default, want)
 	}
