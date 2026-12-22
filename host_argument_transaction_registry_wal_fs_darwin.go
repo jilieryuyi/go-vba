@@ -160,7 +160,8 @@ func removeHostArgumentTransactionWALLeaseMarkerAtDirectoryWithHook(
 		return restore(fmt.Errorf("govba: unlink quarantined WAL writer lease marker: %w", err))
 	}
 	return nil
- 
+}
+
 // cleanupStaleWALSnapshotTempsAtDirectory performs Darwin snapshot-temp
 // cleanup relative to the pinned directory. Entries are atomically moved to
 // an exclusive quarantine name and revalidated before unlink.
@@ -295,4 +296,3 @@ func quarantineAndRemoveDarwinWALSnapshotTemp(dirFD int, name, prefix string, ex
 	return true, nil
 }
 
-}
