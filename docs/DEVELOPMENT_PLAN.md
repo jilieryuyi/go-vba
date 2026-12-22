@@ -88,3 +88,20 @@
 - Latest `go test ./... -count=1 -v -timeout 10s` again fails while compiling `internal/runtime`: `write $WORK\\b138\\_pkg_.a: There is not enough space on the disk`.
 - This is the same build-workspace storage failure as prior reports. The user has not supplied the requested PowerShell environment/free-space diagnostics, so the actual `$WORK` volume and whether TMP/TEMP/GOTMPDIR relocation took effect remain unknown. No source-level failure is demonstrated; do not modify runtime code or count this as a failing test case.
 - Next: from the exact PowerShell process launching Go, print `$env:TMP`, `$env:TEMP`, `$env:GOTMPDIR`, `go env GOCACHE`, `go env GOTMPDIR`, and `Get-PSDrive -PSProvider FileSystem`; then set TMP/TEMP/GOTMPDIR to a spacious volume, move GOCACHE there, stop Go processes before cleanup, and retry. CI ignored.
+
+
+## 2026-12-22 — Repeated package archive writes fail because build volume is full
+
+- [x] Classified the latest `go test ./... -count=1 -v -timeout 10s` report: `internal/semantic`, `internal/interpreter`, and `internal/runtime` all fail while writing Go package archives under `$WORK`, each with `There is not enough space on the disk`. No package-level compile diagnostic or test assertion is present in this report.
+- [x] Reconfirmed remote `main` HEAD before this entry: `5defb3879f13b2c66230d54e88775ecf24ef91bf`. This is an environment/build-storage blocker, not evidence for changing source code. Do not count it as a semantic/runtime/interpreter regression or alter production code to mask disk exhaustion.
+- [ ] From the exact PowerShell session that launches Go, capture `$env:TEMP`, `$env:TMP`, `$env:GOTMPDIR`, `go env GOCACHE GOTMPDIR`, and `Get-PSDrive -PSProvider FileSystem`; determine the volume backing the active `$WORK`.
+- [ ] Stop Go processes, redirect `TMP`, `TEMP`, `GOTMPDIR`, and `GOCACHE` to a volume with sufficient free space, then retry with reduced build parallelism (`go test -p 1 ./... -count=1 -v -timeout 10s`). Remove stale temporary/cache contents only after confirming no process is using them.
+- [ ] Once compilation completes, resume the existing focused Owned Reference tests and separately investigate any genuine test failures/timeouts. Keep same-module tests in existing test files. CI ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Classify current three-package archive write failure | Confirmed build-volume exhaustion; no source defect demonstrated | 100% |
+| Identify active Go temp/cache volume and available space | Awaiting PowerShell diagnostics from test process | 20% |
+| Restore full-suite build capacity | Pending temp/cache relocation and serial retry | 10% |
+| Automation Owned Reference reentrant Stage / nested Clone | Existing source-path reconciliation still pending exact-checkout execution | 85% |
+| Automation Owned Reference Commit timeout | Still requires complete blocked-goroutine dump | 20% |
