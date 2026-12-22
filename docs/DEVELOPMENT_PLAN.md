@@ -19629,3 +19629,11 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] The three supplied failures remain unreproducible from the source state visible on `main`: two assertions are logically satisfied by the checked-in implementation, while the Get diagnostics imply a runtime lookup result not exposed by the supplied output.
 - [ ] No semantic source change made: changing code without a reproducer would risk corrupting correct With binding and property-vs-field classification. This environment has no checked-out repository and no Go execution tool; CI is intentionally ignored.
 - Status: blocked on identifying the exact source revision used by the failing `go test` invocation or receiving the complete focused-test output including local HEAD and relevant scope/type lookup values. No test pass is claimed.
+
+## 2026-12-22 — Repair three newly reported semantic failures
+
+- [x] **Project aliases to the same target:** removed the incorrect target-name duplicate rejection from `Project.AddReference`. Alias uniqueness remains case-insensitive, while two distinct aliases may point to the same loaded project. Updated the project model test to assert duplicate-alias rejection; the existing semantic regression test now exercises the two-alias cycle case.
+- [x] **Nested fields on imported UDT array elements:** refactored UDT field-path traversal to carry the already-resolved `ResolvedType` between path segments. Each nested field type is resolved in the declaring field's `DeclarationScope`; indexed array traversal now continues from the imported element's resolved type instead of trying to look up its short name in the consumer's module map.
+- [x] **Variable/property name conflicts:** expanded the scope's permitted shared-name group to retain one variable alongside distinct Property Get/Let/Set accessors. Ordinary duplicate variables and duplicate accessor kinds remain rejected, allowing semantic diagnostics to report the conflict rather than aborting scope construction.
+- [ ] Go tests were not executable in this environment; no pass is claimed. The three reported focused cases are covered by the existing regression tests, but must be run locally. CI remains intentionally ignored.
+- Status: implementation changes committed to `main`; verification pending.
