@@ -290,3 +290,10 @@ GitHub source inspection only. This session did not execute Go commands. No pass
 - [ ] Verify the two reported With tests (expected counts 7 and 3) with focused Go tests.
 - [ ] Parameter-default SEM026 remains reported alongside SEM013 even though current `main` has a guard calling the same resolver and ambiguity sentinel used by SEM013 generation. This is inconsistent for the same AST identifier and resolver; check test checkout HEAD and focused output before making another code change.
 - No Go tests executed in this session; no passing status claimed. CI ignored; tests remain in `internal/semantic/project_test.go`.
+
+
+## Repeated 150-failure report — follow-up code changes
+
+- [x] `ResolveStatements` now preserves each statement expression occurrence instead of de-duplicating by AST node identity. This directly addresses the reported 1-versus-7 and 1-versus-3 With receiver counts. Commit: `f48122200c2caf012db1d723e3e7c5d8c1af6e72`.
+- [x] Added module-local post-binding precedence for declaration diagnostics: when SEM013 is emitted for an ambiguous identifier at a span, a secondary SEM026 at that span is discarded. Commits: `f3fae90456299eedf51cb8b3dafbac7ebe041963`, `efdd0ae328f4fa6d8fecb153327c88dde5ec933d`.
+- [ ] Verify the two With regressions and `parameter_default` focused case. No Go tests executed here; no pass claim. Full 150-failure list and panic/timeout stack not supplied. CI ignored.
