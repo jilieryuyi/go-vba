@@ -25741,3 +25741,11 @@ This is a deliberately narrow clause checkpoint, not a percentage estimate and n
 - AIX does not support the current read-only directory-handle sync path for this cleanup; the implementation skips that sync on AIX and records directory-entry crash durability as an explicit limitation. It does not silently claim durability.
 - Latest main HEAD at this checkpoint: `b03b8bb8e47592ad6ab120427d8322179f6f4003`. Actions run #28761 (ID `50934881423`) is queued; no runner steps/logs are available, so no validation pass is claimed.
 - Next: audit AIX/Solaris WAL marker and snapshot publication durability, and follow actual CI execution while continuing source work.
+
+
+### 2026-12-22 — AIX WAL directory-sync capability correction
+
+- A call-graph audit found that AIX's unsupported directory-sync behavior also affected checkpoint publication and WAL writer-lease acquire/release, not only stale-temp cleanup.
+- Shared Unix sync now treats AIX as unsupported: `syncWALSnapshotDirectory` avoids the invalid directory sync and `walSnapshotDirectorySyncSupported` returns false. The grouped Unix fallback test verifies that AIX bypasses the writer-lease sync callback; other targets retain it.
+- Commits: `ea3ac1a1`, `cae1aa3b`. No native AIX execution has been observed; cross-compilation is not a runtime pass.
+- Next: validate native AIX behavior, verify Solaris remains unchanged, and audit the public durability report against the platform capability boundary.
