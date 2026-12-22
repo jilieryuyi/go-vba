@@ -1970,7 +1970,7 @@ func TestPutRejectsThreeLevelNestedUDTIdentityMismatchAtomically(t *testing.T) {
 			if position != 0 {
 				t.Fatalf("file position after rejected Put = %d, want 0", position)
 			}
-			if !ctx.openFiles[48] != nil {
+			if ctx.openFiles[48] == nil {
 				t.Fatal("file was closed after rejected Put")
 			}
 		})
@@ -2063,7 +2063,7 @@ func TestBinaryAndRandomGetThreeLevelNestedUDTDecodeFailurePreservesDestination(
 			if position != int64(len(data)) {
 				t.Fatalf("%s stream position after malformed deep Get = %d, want %d", tt.name, position, len(data))
 			}
-			if !ctx.openFiles[49] != nil { t.Fatal("file was closed after failed Get") }
+			if ctx.openFiles[49] == nil { t.Fatal("file was closed after failed Get") }
 			if !bytes.Equal(fs.files[path].data, data) { t.Fatal("failed Get modified source bytes") }
 		})
 	}
@@ -2141,7 +2141,7 @@ func TestPutRejectsMixedNestedAndFixedUDTArrayIdentityMismatchAtomically(t *test
 			position, err := ctx.openFiles[50].stream.Seek(0, io.SeekCurrent)
 			if err != nil { t.Fatal(err) }
 			if position != 0 { t.Fatalf("file position after rejected Put = %d, want 0", position) }
-			if !ctx.openFiles[50] != nil { t.Fatal("file was closed after rejected Put") }
+			if ctx.openFiles[50] == nil { t.Fatal("file was closed after rejected Put") }
 		})
 	}
 }
