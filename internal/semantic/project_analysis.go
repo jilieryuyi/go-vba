@@ -102,6 +102,7 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 		if err := BindQualifiedTypeReferences(module.Syntax.Declarations, references, result.Bindings); err != nil {
 			return nil, fmt.Errorf("bind qualified declaration types in module %s: %w", module.Name, err)
 		}
+		declarationDiagnosticsStart := len(result.Diagnostics)
 		for _, declaration := range module.Syntax.Declarations {
 			result.Diagnostics = append(result.Diagnostics, DiagnoseOptionalParameterDefaults(declaration, moduleScope, references)...)
 			if enumDeclaration, ok := declaration.(*ast.EnumDeclaration); ok {
@@ -137,7 +138,10 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 			}
 		}
 		result.Diagnostics = append(result.Diagnostics, DiagnoseProjectReferenceBindings(declarationBindings, references)...)
-		result.Diagnostics = suppressAmbiguousParameterDefaultDiagnostics(result.Diagnostics)
+		result.Diagnostics = append(
+			result.Diagnostics[:declarationDiagnosticsStart],
+			suppressAmbiguousParameterDefaultDiagnostics(result.Diagnostics[declarationDiagnosticsStart:])...,
+		)
 		moduleBodyBindings := ResolveStatements(module.Syntax.Body, moduleScope)
 		if err := result.Bindings.bindIdentifiers(moduleBodyBindings); err != nil {
 			return nil, err
