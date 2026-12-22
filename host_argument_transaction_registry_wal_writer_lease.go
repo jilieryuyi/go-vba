@@ -20,6 +20,8 @@ import (
 // reclaimed automatically after a crash.
 var ErrHostArgumentTransactionWALWriterOwned = errors.New("govba: transaction WAL writer lease already exists")
 
+const maxWALWriterLeaseMarkerSize = 64 << 10
+
 type hostArgumentTransactionWALWriterLeaseRecord struct {
 	Version   int    `json:"version"`
 	PID       int    `json:"pid"`
@@ -500,7 +502,6 @@ func removeVerifiedStaleHostArgumentTransactionWALWriterLeaseWithSync(
 		}
 		return errors.Join(fmt.Errorf("govba: stale WAL writer lease marker is not a regular file"), closeMarkerErr)
 	}
-	const maxWALWriterLeaseMarkerSize = 64 << 10
 	data, readErr := io.ReadAll(io.LimitReader(marker, maxWALWriterLeaseMarkerSize+1))
 	closeErr := marker.Close()
 	if readErr != nil {
@@ -573,7 +574,7 @@ func removeVerifiedStaleHostArgumentTransactionWALWriterLeaseWithSync(
 	if err := syncPinnedDirectory(); err != nil {
 		return fmt.Errorf("govba: persist verified stale WAL writer lease removal: %w", err)
 	}
-	closeErr := directory.Close()
+	closeErr = directory.Close()
 	directoryClosed = true
 	if closeErr != nil {
 		return fmt.Errorf("govba: close pinned stale WAL writer lease directory: %w", closeErr)
