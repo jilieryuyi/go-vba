@@ -209,3 +209,32 @@
 | Redirect Go temp/cache away from full volume | Not yet evidenced; current process still uses C:\\cygwin64\\tmp | 10% |
 | Restore full-suite build capacity | Blocked on host storage/temp configuration | 10% |
 | Verify Owned Reference regressions | Awaiting successful package compilation | 90% |
+
+
+## 2026-12-22 — Continuation checkpoint: unblock the exact Windows Go test process
+
+- [x] Re-read the current plan and confirm the storage blocker remains the immediate prerequisite; the latest recorded Go work path is `C:\\cygwin64\\tmp`.
+- [x] Reconcile the latest repository history: the newest recorded commit is `ea0cf6c00ce1bdb83be7cd9d099d77b72f45068f` (`docs: record repeated Cygwin Go temp exhaustion`). No new user test output was supplied in this continuation, so no additional source failure is inferred.
+- [x] Reconfirm that the Owned Reference lifecycle/reentrant cleanup regression test remains colocated in `internal/runtime/automation_owned_reference_test.go`; do not split same-module tests into more files.
+- [ ] Obtain the following diagnostics from the same PowerShell process that will run Go; do not assume an alternate drive or temp relocation:
+  ```powershell
+  "TEMP=$env:TEMP"
+  "TMP=$env:TMP"
+  "GOTMPDIR=$env:GOTMPDIR"
+  "GOCACHE=$(go env GOCACHE)"
+  "go env GOTMPDIR=$(go env GOTMPDIR)"
+  Get-PSDrive -PSProvider FileSystem | Select-Object Name, Root, Free, Used
+  ```
+- [ ] Select a volume only after its available space is verified. Create dedicated temp/cache directories on that volume, set process-level `TEMP`, `TMP`, `GOTMPDIR`, and `GOCACHE` in the same PowerShell session, then print the values again immediately before testing.
+- [ ] Once the effective Go work/cache locations and free space are verified, run `go test -p 1 ./... -count=1 -v -timeout 10s`. Do not remove active Go work directories; clean stale work only after confirming all Go processes have stopped.
+- [ ] After compilation succeeds, run the existing focused Owned Reference regressions, then capture the complete standalone Commit timeout stack with `GOTRACEBACK=all` if it still hangs. Only make further source changes when a failure reproduces against the exact tested `main` checkout.
+- Go tests were not run in this GitHub editing session. No passing result is claimed. CI remains ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reconcile current plan and latest recorded repository history | Complete | 100% |
+| Preserve colocated Runtime regression tests | Complete | 100% |
+| Obtain exact-process PowerShell temp/cache/free-space diagnostics | Awaiting user environment output | 10% |
+| Restore Go build workspace capacity | Blocked on verified host storage configuration | 10% |
+| Verify Owned Reference reentrant cleanup and nested Clone rollback | Source/test present; execution blocked | 90% |
+| Resolve Automation Owned Reference Commit timeout | Requires successful build and complete goroutine dump | 20% |
