@@ -19698,3 +19698,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] The reported count of 2 is inconsistent with the above single-operation path when running that exact source revision. Before changing cleanup semantics again, obtain the test machine's `git rev-parse HEAD` and confirm it contains commit `65021939a865e8a2a39ba055833e9b38429a629d`; also capture the complete, untruncated output for the two Stage tests. Do not mask this discrepancy by weakening the assertions.
 - [ ] Commit timeout remains unlocalized: the supplied dump ends inside goroutine 1 and omits the blocked test goroutine's stack. Obtain the full timeout dump (all goroutines, especially the test goroutine and any goroutine holding a mutex) before changing lock ordering.
 - [ ] Go tests were not run in this environment. CI remains intentionally ignored.
+
+
+## 2026-12-22 — Make partial-clone panic detection independent of wrapper depth
+
+- [x] Added `AutomationCloneError.cleanupPanicked()` to inspect both the wrapped cause and the retained cleanup scope's last close result. This makes Stage panic classification resilient when nested clone rollback scopes defer their close result instead of exposing it only through an outer error chain.
+- [x] Updated single-cell `Stage` and `StageBatch` to retain the cleanup obligation and skip immediate retry when either the error chain or the retained scope reports a cleanup panic.
+- [x] Kept normal non-panic cleanup failures on the existing automatic retry path; no test assertions were weakened and no new test file was added.
+- [ ] `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases` still requires a complete timeout stack to identify the blocked goroutine/lock. The test body itself is a simple synchronous begin/stage/commit/read/close flow; no speculative lock-order change is safe without the stack.
+- [ ] Go tests were not run in this environment; no pass is claimed. CI remains ignored.
