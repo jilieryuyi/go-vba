@@ -1,3 +1,14 @@
+## 2026-12-22 — Automation Owned Reference failure-report reconciliation
+
+- Branch: `main`; inspected remote HEAD before this status update: `9b1677eeab32682d0f72736ef5f6ba0f3e7dae67`.
+- Rechecked the three visible Runtime test paths from the recent failure excerpt. The reentrant cleanup test has an explicit VT_I4 cell contract; StageBatch has the post-enqueue panic-deferral fix; the Commit transfer test is sequential and releases locks before cleanup callbacks.
+- Tests remain grouped in `internal/runtime/automation_owned_reference_test.go`; no new test file was created.
+- No source change was justified by the incomplete excerpt. The exact tested checkout SHA and complete `GOTRACEBACK=all` blocked-test stack are still required before changing Commit lock ordering.
+- Validation: GitHub source inspection only; no Go tests/gofmt were executed in this session and no pass is claimed. CI ignored.
+- Progress: visible failure-path source reconciliation 100%; exact-checkout reproduction 0%; Commit timeout diagnosis 20% pending the complete stack.
+
+---
+
 ## 2026-12-22 — Semantic Get-target and test build repairs
 
 - Semantic: `ResolveQualifiedTypeReference` now supports a multi-hop project alias path ending in a class shorthand when `ModuleName` is absent; explicit module segments remain authoritative. Commit: `bf38fa1` (comment cleanup: `02e2fb9`).
