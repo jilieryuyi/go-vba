@@ -19252,3 +19252,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Rechecked the current semantic test and Windows SAFEARRAY callback test files against the previously reported incompatible signatures; the earlier fixes remain present.
 - [ ] The same failures in the report do not match the current `main` source snapshot. Do not layer duplicate fixes onto already-correct code. Obtain the test checkout's `git rev-parse HEAD`, `git status --short`, and complete untruncated output (including panic/timeout stack) before diagnosing remaining failures.
 - [ ] Full Go test execution remains unverified in this environment. CI remains intentionally ignored.
+
+## 2026-12-22 — Default-member ParamArray fixture correction
+
+- [x] Fixed the synthetic `TestDefaultMemberAcceptsArguments` signatures to model VBA ParamArray parameters with `Passing: ast.ByVal`. The parser explicitly assigns ByVal for ParamArray, while the semantic validator correctly rejects a malformed AST that leaves the default ByRef mode.
+- [x] Updated all 11 ParamArray fixtures in that existing semantic test; no new test file was added.
+- [x] Rechecked the reported Windows SAFEARRAY test: lower/upper-bound callbacks and element callbacks use `unsafe.Pointer` in the current main source.
+- [x] Rechecked the reported Interpreter test: `IsFileNumberOpen`, invalid concrete-stream assertions, and void-helper error assignments are absent; `executeFileSourceResult` is present.
+- [ ] Full `go test ./... -count=1 -v -timeout 10s` remains unverified because Go tests cannot be executed in this environment. CI remains intentionally ignored.
+- [ ] Any remaining panic/timeout or other failures require the complete, untruncated test output from the latest main revision.
