@@ -19,33 +19,33 @@ func TestAutomationValueFromNativeSafeArrayUsesValidatedBoundsReader(t *testing.
 
 	tests := []struct {
 		name string
-		lower func(uintptr, uintptr, uintptr) uintptr
-		upper func(uintptr, uintptr, uintptr) uintptr
+		lower func(uintptr, uintptr, unsafe.Pointer) uintptr
+		upper func(uintptr, uintptr, unsafe.Pointer) uintptr
 		want  string
 	}{
 		{
 			name: "lower bound HRESULT",
-			lower: func(_, _, _ uintptr) uintptr { return uintptr(uint32(0x80004005)) },
-			upper: func(_, _, _ uintptr) uintptr { return 0 },
+			lower: func(_, _ uintptr, _ unsafe.Pointer) uintptr { return uintptr(uint32(0x80004005)) },
+			upper: func(_, _ uintptr, _ unsafe.Pointer) uintptr { return 0 },
 			want: "SafeArrayGetLBound",
 		},
 		{
 			name: "upper bound HRESULT",
-			lower: func(_, _, output uintptr) uintptr {
-				*(*int32)(unsafe.Pointer(output)) = 0
+			lower: func(_, _ uintptr, output unsafe.Pointer) uintptr {
+				*(*int32)(output) = 0
 				return 0
 			},
-			upper: func(_, _, _ uintptr) uintptr { return uintptr(uint32(0x80004005)) },
+			upper: func(_, _ uintptr, _ unsafe.Pointer) uintptr { return uintptr(uint32(0x80004005)) },
 			want: "SafeArrayGetUBound",
 		},
 		{
 			name: "inverted bounds",
-			lower: func(_, _, output uintptr) uintptr {
-				*(*int32)(unsafe.Pointer(output)) = 5
+			lower: func(_, _ uintptr, output unsafe.Pointer) uintptr {
+				*(*int32)(output) = 5
 				return 0
 			},
-			upper: func(_, _, output uintptr) uintptr {
-				*(*int32)(unsafe.Pointer(output)) = 4
+			upper: func(_, _ uintptr, output unsafe.Pointer) uintptr {
+				*(*int32)(output) = 4
 				return 0
 			},
 			want: "invalid bounds",
@@ -63,7 +63,7 @@ func TestAutomationValueFromNativeSafeArrayUsesValidatedBoundsReader(t *testing.
 			safeArrayGetLBoundCall = test.lower
 			safeArrayGetUBoundCall = test.upper
 			elementCalls := 0
-			safeArrayGetElementCall = func(_, _, _ uintptr) uintptr {
+			safeArrayGetElementCall = func(_, _ uintptr, _ unsafe.Pointer) uintptr {
 				elementCalls++
 				return 0
 			}
@@ -124,11 +124,11 @@ func TestAutomationValueFromNativeSafeArrayPartialDecodeFailureKeepsSourceOwnedB
 		return 1, 0
 	}
 	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+		*(*int32)(output) = 0
 		return 0
 	}
 	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 1
+		*(*int32)(output) = 1
 		return 0
 	}
 	getCalls, clearCalls, destroyCalls := 0, 0, 0
@@ -199,11 +199,11 @@ func TestAutomationValueFromNativeSafeArrayPartialDecodeRetriesCOMReleaseFailure
 		return 1, 0
 	}
 	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+		*(*int32)(output) = 0
 		return 0
 	}
 	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 1
+		*(*int32)(output) = 1
 		return 0
 	}
 	getCalls := 0
@@ -282,14 +282,14 @@ func TestAutomationValueFromNativeSafeArrayNestedPartialDecodeRetriesCOMReleaseA
 	}
 	safeArrayGetLBoundCall = func(pointer, _ uintptr, output uintptr) uintptr {
 		if pointer != outerArray && pointer != innerArray { t.Errorf("LBound pointer=%#x", pointer) }
-		*(*int32)(unsafe.Pointer(output)) = 0
+		*(*int32)(output) = 0
 		return 0
 	}
 	safeArrayGetUBoundCall = func(pointer, _ uintptr, output uintptr) uintptr {
 		upper := int32(0)
 		if pointer == outerArray { upper = 1 }
 		if pointer != outerArray && pointer != innerArray { t.Errorf("UBound pointer=%#x", pointer) }
-		*(*int32)(unsafe.Pointer(output)) = upper
+		*(*int32)(output) = upper
 		return 0
 	}
 
@@ -383,16 +383,16 @@ func TestAutomationValueFromNativeSafeArrayRequiresScopeBeforeReadingElements(t 
 		if got != pointer { t.Errorf("SafeArrayGetDim pointer=%#x, want %#x", got, pointer) }
 		return 1, 0
 	}
-	safeArrayGetLBoundCall = func(_, _, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+	safeArrayGetLBoundCall = func(_, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
 		return 0
 	}
-	safeArrayGetUBoundCall = func(_, _, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+	safeArrayGetUBoundCall = func(_, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
 		return 0
 	}
 	getCalls := 0
-	safeArrayGetElementCall = func(_, _, _ uintptr) uintptr {
+	safeArrayGetElementCall = func(_, _ uintptr, _ unsafe.Pointer) uintptr {
 		getCalls++
 		return 0
 	}
@@ -414,12 +414,12 @@ func TestAutomationValueFromNativeSafeArrayRetriesTemporaryVariantClearFailure(t
 	}()
 	const pointer = uintptr(0x998800)
 	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
-	safeArrayGetLBoundCall = func(_, _, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+	safeArrayGetLBoundCall = func(_, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
 		return 0
 	}
-	safeArrayGetUBoundCall = func(_, _, output uintptr) uintptr {
-		*(*int32)(unsafe.Pointer(output)) = 0
+	safeArrayGetUBoundCall = func(_, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
 		return 0
 	}
 	safeArrayGetElementCall = func(got, _, output uintptr) uintptr {
