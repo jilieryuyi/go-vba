@@ -190,3 +190,22 @@
 | Restore full-suite build capacity | Blocked on host storage/temp configuration | 10% |
 | Verify Owned Reference lifecycle/reentrant cleanup regressions | Source and colocated test present; executable validation blocked | 90% |
 | Nested Clone rollback and Commit timeout follow-up | Awaiting successful package build and focused test evidence | 20% |
+
+## 2026-12-22 — Parser, AST linker, and Runtime archive failures still target the full Cygwin temp volume
+
+- [x] Classified the parser failure writing `C:\\cygwin64\\tmp\\go-build...\\_testmain.go`: Go cannot create the generated test main because the temp filesystem is out of space.
+- [x] Classified the AST linker failure resizing `$WORK\\b147\\ast.test.exe` and the Runtime compiler failure writing `$WORK\\b138\\_pkg_.a`: both are the same storage exhaustion at later build stages, not parser/AST/runtime source errors or test assertion failures.
+- [x] The expanded path explicitly identifies `C:\\cygwin64\\tmp` as the active Go work location. The attempted temp relocation has not taken effect for this Go process.
+- [ ] In the exact PowerShell process used to launch tests, choose a verified volume with free space, create dedicated temp/cache directories, and set `TEMP`, `TMP`, `GOTMPDIR`, and `GOCACHE` before invoking Go. Verify `go env GOCACHE GOTMPDIR` and the three process environment variables in that same process.
+- [ ] If C: is the only usable volume, free space there first; redirecting Go temp to another directory on the same full C: volume does not solve capacity exhaustion.
+- [ ] Once the actual Go work path is no longer under the full volume, run `go test -p 1 ./... -count=1 -v -timeout 10s`. Do not delete active `go-build*` directories or indiscriminately clear caches.
+- [ ] After build capacity is restored, resume focused Automation Owned Reference tests and record only observed results. Keep module tests colocated; CI ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Classify parser generated test-main write failure | Confirmed full Go temp volume | 100% |
+| Classify AST linker output resize failure | Confirmed same full Go temp volume | 100% |
+| Classify Runtime package archive write failure | Confirmed same full Go temp volume | 100% |
+| Redirect Go temp/cache away from full volume | Not yet evidenced; current process still uses C:\\cygwin64\\tmp | 10% |
+| Restore full-suite build capacity | Blocked on host storage/temp configuration | 10% |
+| Verify Owned Reference regressions | Awaiting successful package compilation | 90% |
