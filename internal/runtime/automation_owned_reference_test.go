@@ -9852,3 +9852,96 @@ func TestAutomationOwnedReferenceLifecycleStatusIncludesImmediateReentrantCleanu
 		t.Fatalf("close cell: %v", err)
 	}
 }
+
+
+func TestAutomationOwnedReferenceLifecycleStatusRetainsReentrantRetryIncompleteState(t *testing.T) {
+	cell, err := NewAutomationOwnedReferenceCell("com/transaction/reentrant-retry-status", AutomationValue{
+		VARTYPE: AutomationVTI4, Value: int32(1),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Rollback(); err != nil {
+		t.Fatalf("Rollback: %v", err)
+	}
+
+	immediateScope := &AutomationResourceScope{}
+	immediateCalls := 0
+	immediateResource, err := immediateScope.Own(func() error {
+		immediateCalls++
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	immediateOwner := &AutomationOwnedValue{
+		value: AutomationValue{VARTYPE: AutomationVTI4, Value: int32(2)},
+		cleanup: immediateScope,
+		resources: []*AutomationResource{immediateResource},
+	}
+
+	outerScope := &AutomationResourceScope{}
+	nestedComplete := true
+	outerResource, err := outerScope.Own(func() error {
+		tx.mu.Lock()
+		tx.assignPendingOrderLocked(immediateOwner)
+		tx.pendingImmediate = append(tx.pendingImmediate, immediateOwner)
+		tx.mu.Unlock()
+
+		nestedComplete, err = tx.RetryCleanupStatus()
+		if err != nil {
+			return err
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	outerOwner := &AutomationOwnedValue{
+		value: AutomationValue{VARTYPE: AutomationVTI4, Value: int32(3)},
+		cleanup: outerScope,
+		resources: []*AutomationResource{outerResource},
+	}
+	tx.mu.Lock()
+	tx.assignPendingOrderLocked(outerOwner)
+	tx.pending = append(tx.pending, outerOwner)
+	tx.mu.Unlock()
+
+	complete, err := tx.RetryCleanupStatus()
+	if err != nil {
+		t.Fatalf("RetryCleanupStatus: %v", err)
+	}
+	if complete {
+		t.Fatal("first cleanup pass reported complete after a reentrant retry was deferred")
+	}
+	if nestedComplete {
+		t.Fatal("nested RetryCleanupStatus reported complete while outer pass was active")
+	}
+	if immediateCalls != 1 {
+		t.Fatalf("immediate cleanup calls = %d, want 1", immediateCalls)
+	}
+
+	state, lifecycleComplete := tx.LifecycleStatus()
+	if state != AutomationOwnedReferenceTransactionRolledBack || lifecycleComplete {
+		t.Fatalf("LifecycleStatus after deferred reentrant retry = (%v, %v), want (rolled_back, false)", state, lifecycleComplete)
+	}
+
+	complete, err = tx.RetryCleanupStatus()
+	if err != nil {
+		t.Fatalf("second RetryCleanupStatus: %v", err)
+	}
+	if !complete {
+		t.Fatal("second cleanup pass did not clear deferred reentrant retry state")
+	}
+	state, lifecycleComplete = tx.LifecycleStatus()
+	if state != AutomationOwnedReferenceTransactionRolledBack || !lifecycleComplete {
+		t.Fatalf("final LifecycleStatus = (%v, %v), want (rolled_back, true)", state, lifecycleComplete)
+	}
+	if err := cell.Close(); err != nil {
+		t.Fatalf("Close cell: %v", err)
+	}
+}
