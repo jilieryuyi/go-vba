@@ -1378,7 +1378,6 @@ func nativeAutomationCallingConvention(code int32) typelib.CallingConvention {
 	case 7: return typelib.CallConventionMPWCDecl
 	case 8: return typelib.CallConventionMPWPascal
 	default: return ""
-	default: return ""
 	}
 }
 
