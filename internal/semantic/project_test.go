@@ -3553,7 +3553,7 @@ func TestAnalyzeProjectSemanticsDiagnosesGetClassMembersAndLocalTypes(t *testing
 		NodeBase: ast.NodeBase{Span: testSpan()},
 		Target: &ast.MemberExpression{
 			NodeBase: ast.NodeBase{Span: testSpan()},
-			Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "customer"},
+			Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "customerValue"},
 			Name: "Payload",
 		},
 	}
@@ -3561,13 +3561,13 @@ func TestAnalyzeProjectSemanticsDiagnosesGetClassMembersAndLocalTypes(t *testing
 		NodeBase: ast.NodeBase{Span: testSpan()},
 		Target: &ast.MemberExpression{
 			NodeBase: ast.NodeBase{Span: testSpan()},
-			Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "customer"},
+			Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "customerValue"},
 			Name: "PayloadProperty",
 		},
 	}
 	getWithRelative := &ast.WithStatement{
 		NodeBase: ast.NodeBase{Span: testSpan()},
-		Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "customer"},
+		Receiver: &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "customerValue"},
 		Body: []ast.Statement{&ast.GetFileStatement{
 			NodeBase: ast.NodeBase{Span: testSpan()},
 			Target: &ast.MemberExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "Payload"},
