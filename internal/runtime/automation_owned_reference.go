@@ -526,6 +526,7 @@ type AutomationOwnedReferenceTransaction struct {
 	closed bool
 	activeOperations int
 	activeStages int
+	activeStageBatches int
 	state AutomationOwnedReferenceTransactionState
 }
 
@@ -990,11 +991,13 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 	}
 	tx.activeOperations++
 	tx.activeStages++
+	tx.activeStageBatches++
 	tx.mu.Unlock()
 	defer func() {
 		tx.mu.Lock()
 		tx.activeOperations--
 		tx.activeStages--
+		tx.activeStageBatches--
 		tx.mu.Unlock()
 	}()
 
@@ -1127,7 +1130,12 @@ func ownedValueMapValues(cells []*AutomationOwnedReferenceCell, owners map[*Auto
 		ordinary.mu.Unlock()
 		return fmt.Errorf("ByRef transaction coordinator: transaction is closed")
 	}
-	// An admitted owned Stage may still be running provider Clone code.
+	if owned.activeStageBatches != 0 {
+		owned.mu.Unlock()
+		ordinary.mu.Unlock()
+		return fmt.Errorf("ByRef transaction coordinator: owned StageBatch operations are in progress")
+	}
+	// An admitted single owned Stage may still be running provider Clone code.
 	// The coordinated terminal publication wins; the late Stage observes the
 	// closed transaction and discharges its candidate without publishing it.
 
@@ -1248,7 +1256,11 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 		tx.mu.Unlock()
 		return fmt.Errorf("owned Automation transaction is closed")
 	}
-	// A terminal operation may win while a Stage/StageBatch provider Clone
+	if tx.activeStageBatches != 0 {
+		tx.mu.Unlock()
+		return fmt.Errorf("owned Automation transaction has StageBatch operations in progress")
+	}
+	// A terminal operation may win while a single Stage provider Clone
 	// callback is in flight. Publish the terminal state now; the admitted
 	// staging operation will observe tx.closed when it returns and release its
 	// late candidate instead of publishing it.
