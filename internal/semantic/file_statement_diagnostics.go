@@ -395,21 +395,30 @@ func resolveGetTargetExpression(expression ast.Expression, moduleName string, sc
 			shadowSymbol, shadowed := scope.Lookup(receiver.Name)
 			valueShadow := shadowed && shadowSymbol != nil && (shadowSymbol.Kind == VariableSymbol || shadowSymbol.Kind == ParameterSymbol || shadowSymbol.Kind == ConstantSymbol)
 			if !valueShadow {
-				if member, found := scopes.ResolveQualifiedModuleMember(moduleName, receiver.Name, node.Name); found {
-					if member.Kind != VariableSymbol {
-						return ResolvedType{}, false, true
-					}
-					resolved, ok := resolveGetTargetSymbolType(member, member.ModuleName, scopes, references)
-					if !ok {
-						return ResolvedType{}, false, false
-					}
-					return resolved, true, true
-				}
-				// The qualifier may still be a known standard module when the
-				// requested member is Private or absent. Preserve that as a
-				// known non-variable expression instead of falling through to
-				// ordinary instance lookup and emitting a spurious SEM030.
 				if target, exists := scopes.ModuleScope(receiver.Name); exists && target != nil && target.Kind == ModuleScope {
+					// Resolve directly from the standard module's local
+					// declarations. A merged project-member entry must not
+					// affect qualified member selection.
+					for _, member := range target.LookupLocalAll(node.Name) {
+						if member == nil {
+							continue
+						}
+						visible := normalizeName(moduleName) == normalizeName(receiver.Name) ||
+							member.Access == ast.DefaultAccess || member.Access == ast.PublicAccess || member.Access == ast.GlobalAccess
+						if !visible {
+							continue
+						}
+						if member.Kind != VariableSymbol {
+							return ResolvedType{}, false, true
+						}
+						resolved, ok := resolveGetTargetSymbolType(member, member.ModuleName, scopes, references)
+						if !ok {
+							return ResolvedType{}, false, false
+						}
+						return resolved, true, true
+					}
+					// A known module with a missing or inaccessible member is
+					// not an unknown receiver expression.
 					return ResolvedType{}, false, true
 				}
 			}
