@@ -799,7 +799,6 @@ func (tx *AutomationOwnedReferenceTransaction) closeRejectedStage(owner *Automat
 		tx.assignPendingOrderLocked(owner)
 		tx.mergePendingLocked([]*AutomationOwnedValue{owner})
 		tx.pendingImmediate = append(tx.pendingImmediate, owner)
-		tx.cleanupGeneration++
 		tx.mu.Unlock()
 		return cause
 	}
