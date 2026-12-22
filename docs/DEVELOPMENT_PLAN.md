@@ -410,3 +410,20 @@
 | Concurrent RetryCleanup batches and acquisition-order restoration | Implemented; awaiting focused test | 85% |
 | Focused diagnostic runner | Updated; awaiting execution | 100% |
 | Full Go test suite | Blocked on focused test results | 0% |
+
+
+## 2026-12-22 — StageBatch terminal cleanup and Commit admission
+
+- [x] Aligned non-empty StageBatch with single Stage after a terminal transition: it still clones supplied values, then rejects and releases every late candidate. Failed Release calls are retained once in the transaction queue instead of being immediately retried by the generic closeOwners drain.
+- [x] Preserved the established StageBatch atomicity contract. Commit remains rejected while any StageBatch Clone callback is in flight; corrected the contradictory late-batch test to assert that barrier, then verify Commit succeeds after StageBatch completes. Other regression tests already require this behavior for one and multiple concurrent batches.
+- [x] Updated the focused diagnostic script to run the two StageBatch regressions and the basic Commit transfer test with a 60-second timeout and full goroutine dump.
+- [ ] Run the focused diagnostic script on the synchronized latest `main` checkout. No Windows Go execution is available from the GitHub editing session, so no test pass is claimed.
+- [ ] If the basic Commit transfer test still times out, inspect the complete 60-second goroutine dump before changing lock or cleanup behavior. Then run the full suite with `test-with-temp.ps1`. CI remains ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| StageBatch after terminal state retains rejected cleanup | Implemented; awaiting focused test | 90% |
+| StageBatch / Commit atomic admission contract | Test aligned with existing barrier; awaiting focused test | 95% |
+| Basic Commit transfer timeout | Awaiting complete goroutine dump | 20% |
+| Focused diagnostic runner | Updated; awaiting execution | 100% |
+| Full Go test suite | Blocked on focused tests | 0% |
