@@ -19576,3 +19576,12 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Standard-module qualified member lookup now treats `DefaultAccess` members as visible alongside Public/Global members, matching the existing qualified-module Get-target expectations. Explicit Private remains hidden. Commit: `880afbd2b804cc1297697861b16b758374ad5372`.
 - [x] Fixed the vet format mismatch for `VBAFileMode` in the Put UDT error path (`%s` → `%v`). Commit: `dda7dc9b7512cd0c462557d2735baaf0c5a0ac27`.
 - [ ] Re-run focused semantic tests and full Go suite on the exact current main HEAD; tests were not executable from this GitHub-only workflow. CI ignored.
+
+
+## 2026-12-22 — 149-failure report (nested With receiver references)
+
+- [x] Re-inspected current `main`: `ResolveStatements` contains no AST-node de-duplication pass; `addExpression` applies `bindWithRelativeGetTarget` and appends `ResolveExpression` results per statement occurrence. The `WithStatement` branch binds a nested receiver against the enclosing receiver before pushing it.
+- [x] Re-inspected `bindWithRelativeGetTarget`: implicit member expressions clone the active receiver expression; clone covers identifier, member, index, parenthesized, unary, binary, call, and case-test expressions.
+- [ ] User still reports 1 instead of 4/7/3 for the three With tests. This is inconsistent with the fetched `main` implementation; do not add another speculative patch until the test worktree is identified.
+- [ ] Request exact `git rev-parse HEAD`, `git status --short`, and `git log -1 --oneline` from the directory where `go test` ran. Then rerun the three focused tests on the verified HEAD. The 149-case report does not include panic/timeout stacks, so those remain untriaged. Go tests not run here; CI ignored.
+
