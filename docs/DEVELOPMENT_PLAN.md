@@ -1,3 +1,14 @@
+
+## 2026-12-22 — Imported UDT Get-target owner-context correction
+
+- [x] Reuse the canonical `ProjectExportView.scopes` and its graph-cached nested resolver when resolving fields of imported UDTs. Rebuilding `ProjectScopes` inside Get-target analysis discarded the reference-import layers attached during semantic analysis; nested UDT field lookup could consequently lose imported type bindings. Apply the same owner-context selection during recursive SEM031 traversal.
+- [x] Keep the imported indexed-array and With-relative imported-array regressions in the existing `internal/semantic/project_test.go`; no new test file.
+- [x] Correct the qualified standard-module fixture to declare its module variables `Public`. Module-level variables default to `Private`, so the old fixture was not a valid cross-module qualified access case; the intended assertion is one SEM031 for the public Object variable and no SEM030.
+- [x] Reconcile the reported `context.go:5011` vet mismatch: current main uses `%v` for `VBAFileMode`; no duplicate change required.
+- [ ] Execute the three focused Get-target tests, then `go test ./... -count=1 -v -timeout 10s` against the exact updated main commit. This editing session has not executed Go; no runtime pass is claimed. Ignore CI.
+- Commits: `0b4fad617539c2d760f0e3ba0bb5130793b715fd` (canonical owner contexts), `e235a07d0557958070e2f1f83bad96a880a540f0` (qualified-module fixture visibility).
+- Progress: implementation and regression-fixture corrections committed; runtime verification pending.
+
 ## 2026-12-22 — Repair semantic Get-target regressions and test build breakages
 
 - [x] Fix the multi-hop qualified class shorthand resolver: when the AST has an alias path but no explicit module segment, use the terminal class name as the owning module. Preserve explicit `ModuleName` when supplied. Regression coverage remains in the existing multi-hop Get-target test.
