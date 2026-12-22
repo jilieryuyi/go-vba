@@ -3,6 +3,7 @@
 package govba
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -156,5 +157,52 @@ func TestUnixFallbackWALSnapshotTempCleanupDoesNotBlockOnFIFOReplacement(t *test
 	}
 	if got, readErr := os.ReadFile(displacedPath); readErr != nil || string(got) != "original regular temp" {
 		t.Fatalf("displaced original temp changed: data=%q err=%v", got, readErr)
+	}
+}
+
+func TestUnixFallbackWALSnapshotTempCleanupRetriesDirectorySync(t *testing.T) {
+	if runtime.GOOS == "aix" {
+		t.Skip("AIX does not support directory fsync through the retained read-only handle")
+	}
+	root := t.TempDir()
+	walPath := filepath.Join(root, "registry.wal")
+	directory, walFile, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	defer walFile.Close()
+
+	tempPath := filepath.Join(root, walSnapshotTempPatternPrefix(walPath+".snapshot")+"sync-retry.tmp")
+	if err := os.WriteFile(tempPath, []byte("orphan snapshot temp"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	syncErr := errors.New("injected WAL directory sync failure")
+	calls := 0
+	err = cleanupStaleWALSnapshotTempsAtDirectoryWithHooks(directory, walPath, walFile, func(got *os.File) error {
+		calls++
+		if got != directory {
+			t.Fatal("sync callback did not receive the pinned directory handle")
+		}
+		return syncErr
+	}, nil)
+	if !errors.Is(err, syncErr) {
+		t.Fatalf("cleanup error = %v, want injected sync error", err)
+	}
+	if _, statErr := os.Lstat(tempPath); !os.IsNotExist(statErr) {
+		t.Fatalf("stale temp remains after successful unlink: %v", statErr)
+	}
+	err = cleanupStaleWALSnapshotTempsAtDirectoryWithHooks(directory, walPath, walFile, func(got *os.File) error {
+		calls++
+		if got != directory {
+			t.Fatal("retry sync callback did not receive the pinned directory handle")
+		}
+		return nil
+	}, nil)
+	if err != nil {
+		t.Fatalf("empty cleanup retry: %v", err)
+	}
+	if calls != 2 {
+		t.Fatalf("directory sync callback calls = %d, want 2", calls)
 	}
 }
