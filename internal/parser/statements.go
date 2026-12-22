@@ -106,7 +106,12 @@ func (p *Parser) parseStatement() ast.Statement {
 					if p.peek().Kind == token.Colon {
 						p.advance()
 					}
-					p.synchronizeStatement()
+					// Unlike ordinary syntax recovery, an invalid numeric
+					// line label invalidates everything through the physical
+					// newline, including any colon-separated statements.
+					for p.peek().Kind != token.Newline && p.peek().Kind != token.EOF {
+						p.advance()
+					}
 					return nil
 				}
 			}
@@ -133,7 +138,7 @@ func (p *Parser) parseStatement() ast.Statement {
 	if strings.EqualFold(t.Lexeme, "reset") {
 		return p.parseResetFileStatement()
 	}
-	if strings.EqualFold(t.Lexeme, "width") && p.peekN(1).Kind == token.Hash {
+	if strings.EqualFold(t.Lexeme, "width") {
 		return p.parseWidthFileStatement()
 	}
 	if strings.EqualFold(t.Lexeme, "print") && p.peekN(1).Kind == token.Hash {
@@ -336,6 +341,10 @@ func (p *Parser) parseOpenFileStatement() ast.Statement {
 
 func (p *Parser) parseWidthFileStatement() ast.Statement {
 	start := p.advance()
+	if p.peek().Kind != token.Hash {
+		p.errorAt(p.peek(), diagPAR102, "expected #file-number after Width")
+		return nil
+	}
 	p.advance() // #
 	number := p.parse(0)
 	if number == nil || p.peek().Kind != token.Comma {
@@ -469,6 +478,11 @@ func (p *Parser) parseWriteFileStatement() ast.Statement {
 			break
 		}
 		p.advance()
+		if p.peek().Kind == token.Newline || p.peek().Kind == token.EOF ||
+			p.peek().Kind == token.Colon || p.peek().Kind == token.Comment {
+			p.errorAt(p.peek(), diagPAR102, "expected value after comma in Write # field list")
+			return nil
+		}
 	}
 	end := stmt.Values[len(stmt.Values)-1].GetSpan().End
 	stmt.NodeBase = ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}}
@@ -496,6 +510,11 @@ func (p *Parser) parseInputFileStatement() ast.Statement {
 			break
 		}
 		p.advance()
+		if p.peek().Kind == token.Newline || p.peek().Kind == token.EOF ||
+			p.peek().Kind == token.Colon || p.peek().Kind == token.Comment {
+			p.errorAt(p.peek(), diagPAR102, "expected target after comma in Input # field list")
+			return nil
+		}
 	}
 	end := stmt.Targets[len(stmt.Targets)-1].GetSpan().End
 	stmt.NodeBase = ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}}
