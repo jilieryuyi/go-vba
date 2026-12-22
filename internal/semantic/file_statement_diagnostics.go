@@ -114,9 +114,9 @@ func bindWithRelativeGetTarget(expression, receiver ast.Expression) ast.Expressi
 	switch node := expression.(type) {
 	case *ast.MemberExpression:
 		if node.Receiver == nil {
-			// Each implicit member access is a distinct lexical reference to
-			// the With receiver. Clone its expression nodes so ResolveStatements'
-			// per-node de-duplication does not collapse separate occurrences.
+			// Preserve receiver identity. ResolveStatements visits each syntactic
+			// expression occurrence independently, so sharing this node does not
+			// collapse distinct implicit member references.
 			return &ast.MemberExpression{NodeBase: node.NodeBase, Receiver: receiver, Name: node.Name}
 		}
 		bound := bindWithRelativeGetTarget(node.Receiver, receiver)
