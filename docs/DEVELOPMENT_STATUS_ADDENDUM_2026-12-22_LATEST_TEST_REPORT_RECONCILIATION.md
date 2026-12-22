@@ -24,3 +24,13 @@
 
 ## Verification boundary
 GitHub source inspection only. This session did not execute Go commands. No passing test result is claimed. The supplied report does not identify its tested commit SHA, so source-level differences must not be represented as a verified user-side pass.
+
+## Follow-up: 4-failure report
+
+- Branch changes committed:
+  - `48ded3485b67e0e75a5c09b7ce398c9f65ce2924` — discard the complete physical statement after an out-of-range numeric line label.
+  - `964c62590f9e0d1558759d7085dbc8b890c59e8a` — reject an empty `Write #` field list.
+  - `69a99d4c270b8df04a5e87a70677699f7231458c` — pass the owning `*project.Module` into the Implements conformance test helper.
+- Existing grouped parser tests cover both reported parser cases; no new test file was created.
+- The CoClass, Windows Event Sink, and interpreter compile diagnostics were compared with current main and do not match the checked-in test/source versions.
+- Exact-head Go test execution remains outstanding. This report does not claim that the suite passes. CI was not inspected.
