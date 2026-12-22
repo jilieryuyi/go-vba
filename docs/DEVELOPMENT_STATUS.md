@@ -26003,3 +26003,6 @@ The supplied report omits the tested commit SHA, most of the 50 failures, and co
 - Commits: `cb9d239e57460e674d3f4cd1456b38d9f7ade23d`, `15a7bf3470909f82894a5460b3c3baaef19517c`.
 - Plan update: `3ab713f571c0b237ca483511be5bbc736aa29760`.
 - Tests were not executed in this session; no pass claim is made. CI remains intentionally ignored. The reported panic/timeout stacks are still unavailable in full.
+
+- Follow-up review normalized the remaining Optional fixtures in the two default-member test functions to Variant, including negative cases. This prevents unrelated invalid `Optional Long` signatures from short-circuiting tests for duplicate names, positional-after-named, nil arguments, and Optional-before-ParamArray.
+- Additional commit: `37c097118bb81975f0bab5e1f17d6c1938460193`.
