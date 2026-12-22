@@ -35,3 +35,19 @@
 | Nested clone rollback first release | Committed deferred-retry path traced; local reproduction unverified | 85% |
 | Commit timeout | Blocked test goroutine stack missing | 20% |
 | Focused/full Go tests | Not run in this environment | 0% |
+
+
+## 2026-12-22 — Reentrant cleanup order regression
+
+- [x] Traced the reported [B A N] versus [B N A]: the detached batch was fully processed before pendingImmediate, allowing older owner A to release before newer reentrant rejected-Stage owner N.
+- [x] Updated RetryCleanupStatus to drain rejected-Stage immediate work after each detached cleanup callback. This preserves acquisition/LIFO order while callbacks remain outside transaction locks and failed obligations remain retryable.
+- [ ] Run the focused reentrant ordering test and full Go suite in the user's Windows checkout.
+- [ ] Continue root-causing nested Clone rollback assertion and Commit timeout; neither is claimed fixed by this change. Commit timeout still requires the complete blocked-goroutine stack.
+- Go tests unavailable in this GitHub editing session; no pass claimed. CI ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reentrant rejected-Stage LIFO ordering | Source fix committed; local focused test pending | 95% |
+| Nested Clone rollback exact-once | Still inconsistent with current clone rollback path; reproduction pending | 85% |
+| Commit transfer/release timeout | Blocked goroutine stack unavailable | 20% |
+| Focused/full Go tests | Not run in this environment | 0% |
