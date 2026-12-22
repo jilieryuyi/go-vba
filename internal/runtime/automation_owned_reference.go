@@ -1351,16 +1351,17 @@ func (tx *AutomationOwnedReferenceTransaction) reserveCleanupOrderLocked(owners 
 
 func (tx *AutomationOwnedReferenceTransaction) closeOwners(owners []*AutomationOwnedValue) error {
 	if tx == nil || len(owners) == 0 { return nil }
-	// Owners transferred by Commit/Rollback must join any already-pending
-	// clone rollback scopes. Draining this shared queue preserves one LIFO
-	// acquisition order across both obligation classes. RetryCleanupStatus
-	// also provides the non-blocking re-entry behavior when another Release
-	// callback is already executing.
+	// Owners transferred by Commit/Rollback join the shared LIFO cleanup
+	// queue. However, a nested Clone rollback that already failed during the
+	// admission operation must not be attempted a second time by this
+	// incidental drain. Its first retry belongs to an explicit RetryCleanup
+	// call. The drain still releases older owners and retains the deferred
+	// clone obligation in the same ordered queue.
 	tx.mu.Lock()
 	tx.reserveCleanupOrderLocked(owners)
 	tx.mergePendingLocked(owners)
 	tx.mu.Unlock()
-	_, err := tx.RetryCleanupStatus()
+	_, err := tx.retryCleanupStatus(false)
 	return err
 }
 
@@ -1445,6 +1446,14 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanup() error {
 // this pass leaves failed/re-entrantly queued work for a later retry. The
 // method never waits for an external Release callback.
 func (tx *AutomationOwnedReferenceTransaction) RetryCleanupStatus() (complete bool, err error) {
+	return tx.retryCleanupStatus(true)
+}
+
+// retryCleanupStatus optionally defers clone rollback scopes whose first
+// rollback attempt already failed inside the Clone operation. Public retries
+// are explicit and may attempt them; Commit/Rollback's incidental owner drain
+// leaves them queued for the caller's next explicit retry.
+func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredCloneRetry bool) (complete bool, err error) {
 	if tx == nil {
 		return true, nil
 	}
@@ -1481,6 +1490,20 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanupStatus() (complete bo
 	tx.pending = nil
 	cloneCleanup := tx.pendingCloneCleanup
 	tx.pendingCloneCleanup = nil
+	if !allowDeferredCloneRetry && len(cloneCleanup) != 0 {
+		ready := make([]*AutomationCloneError, 0, len(cloneCleanup))
+		deferred := make([]*AutomationCloneError, 0, len(cloneCleanup))
+		for _, cloneErr := range cloneCleanup {
+			if cloneErr != nil && cloneErr.deferFirstRetry {
+				cloneErr.deferFirstRetry = false
+				deferred = append(deferred, cloneErr)
+				continue
+			}
+			ready = append(ready, cloneErr)
+		}
+		cloneCleanup = ready
+		tx.pendingCloneCleanup = deferred
+	}
 	if tx.inFlightCloneCleanup == nil {
 		tx.inFlightCloneCleanup = make(map[*AutomationCloneError]struct{}, len(cloneCleanup))
 	}
