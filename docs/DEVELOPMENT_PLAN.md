@@ -18875,3 +18875,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [x] Extend the existing grouped Unix fallback capability test to open a WAL and assert public `AppendOnlyJournal`, `FileContentSync`, and `DirectoryEntrySync` fields match the implementation helper.
 - [ ] Run the public API regression on OpenBSD/NetBSD/DragonFly/AIX/Solaris native runners and inspect CI logs; runner allocation remains outstanding.
 - Progress: API-level assertion and ADR clarification committed; runtime validation pending.
+
+
+## 2026-12-22 — FreeBSD WAL quarantine collision exhaustion
+
+- [x] Add `TestFreeBSDWALSnapshotTempCleanupFailsClosedAfterQuarantineNameCollisions` to the existing `host_argument_transaction_registry_wal_freebsd_test.go`. Inject eight consecutive `EEXIST` outcomes through the invocation-scoped rename seam and assert the quarantine helper stops at its bounded retry budget.
+- [x] Verify the original temp inode and payload remain unchanged after all quarantine-name attempts collide; retain the existing unsupported-filesystem and failed-restore-collision cases in the same platform test file.
+- [x] Keep the change test-only: no production behavior change and no new test file.
+- [ ] Continue the OpenBSD/NetBSD/DragonFly/AIX/Solaris no-replace primitive and WAL marker durability audit. Implement a platform-specific quarantine path only when the syscall/ABI and failure semantics are verified; do not substitute an overwrite-capable rename or a racy check-then-remove sequence.
+- [ ] Obtain actual Linux, Windows, macOS, and supported BSD runner execution; separately validate FreeBSD 15.1+ runtime behavior. Cross-compilation alone is not runtime verification.
+- Validation: current main-head push run #28784 (ID `50936894610`) has Linux, Windows, and macOS jobs queued with `steps=null` and no logs. Issue #10 remains open. No gofmt, test, race, vet, Checkptr, or native-platform pass is claimed.
+- Progress: FreeBSD quarantine collision exhaustion regression is implemented and recorded; broader BSD/AIX/Solaris primitive audit and runner-backed validation remain open.
