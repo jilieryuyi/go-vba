@@ -105,7 +105,7 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 		for _, declaration := range module.Syntax.Declarations {
 			result.Diagnostics = append(result.Diagnostics, DiagnoseOptionalParameterDefaults(declaration, moduleScope, references)...)
 			if enumDeclaration, ok := declaration.(*ast.EnumDeclaration); ok {
-				result.Diagnostics = append(result.Diagnostics, DiagnoseEnumValues(enumDeclaration, moduleScope)...)
+				result.Diagnostics = append(result.Diagnostics, DiagnoseEnumValuesWithReferences(enumDeclaration, moduleScope, references)...)
 			}
 		}
 		var declarationBindings []IdentifierBinding
