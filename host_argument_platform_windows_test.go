@@ -173,7 +173,7 @@ func TestWindowsRecoveryLeaseMarkerRootPublishReadRemove(t *testing.T) {
 	if _, err := os.Lstat(filepath.Join(root, tempName)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("temporary marker name remains: %v", err)
 	}
-	if err := removeRecoveryEntryAtRoot(root, identity, finalName); err != nil {
+	if err := removeRecoveryEntryAtRoot(root, identity, finalName, want); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Lstat(filepath.Join(root, finalName)); !errors.Is(err, os.ErrNotExist) {
@@ -228,7 +228,7 @@ func TestWindowsRecoveryLeaseMarkerRootRejectsReplacement(t *testing.T) {
 	if _, err := readRecoveryLeaseMarkerAtRoot(root, identity, "marker.json"); err == nil {
 		t.Fatal("marker reader accepted a replacement root")
 	}
-	if err := removeRecoveryEntryAtRoot(root, identity, "marker.json"); err == nil {
+	if err := removeRecoveryEntryAtRoot(root, identity, "marker.json", nil); err == nil {
 		t.Fatal("marker remover accepted a replacement root")
 	}
 	if err := publishRecoveryLeaseMarkerAtRoot(root, identity, ".temp.tmp", "marker.json", []byte("x")); err == nil {
