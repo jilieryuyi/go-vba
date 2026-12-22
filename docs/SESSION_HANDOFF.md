@@ -1,3 +1,10 @@
+## Continuation — 2026-12-22 FreeBSD WAL quarantine collision budget
+
+- Added `TestFreeBSDWALSnapshotTempCleanupFailsClosedAfterQuarantineNameCollisions` to the existing `host_argument_transaction_registry_wal_freebsd_test.go`.
+- The test injects eight `EEXIST` results into the invocation-scoped exclusive-rename seam and asserts bounded retries plus preservation of the original inode and bytes. No new test file or production change.
+- The test is committed with the accompanying plan/status update, but has not been executed. Latest push run #28725 (ID `50932087223`) remains queued for Linux, Windows, and macOS with no runner steps/logs; native FreeBSD execution is still required.
+- Next: continue the platform no-replace/ACL audit for OpenBSD, NetBSD, DragonFly, AIX, and Solaris; do not substitute ordinary rename/unlink for exclusive quarantine.
+
 ## Continuation — 2026-12-22 WAL lease-marker restore collision
 
 - New Linux regression commit: `ef264f57ba0d0e31afacdd237cdb8e67324451ed`.
