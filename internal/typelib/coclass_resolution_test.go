@@ -60,8 +60,10 @@ func TestResolveCoClassInterfacesWithProviderRejectsDefaultIdentityConflict(t *t
 		Identity: externalID, Name: "ExternalConflict",
 		Types: []Type{{Name: "ISecond", Kind: KindInterface, GUID: "{EXTERNAL-SECOND-IID}"}},
 	}
-	// Validate compares accessor metadata by name only, so the conflict is
-	// only observable once both references are resolved to identities.
+	// The structural validator can reject this raw identity mismatch
+	// before provider resolution. Keep the root deliberately unregistered
+	// below so this test also exercises the resolver's independent identity
+	// check against the two resolved interface identities.
 	library := &Library{
 		Identity: Identity{GUID: "{COCLASS-CONFLICT}", Version: "1.0", LCID: "0"},
 		Name: "Conflict", References: []Identity{externalID},
@@ -77,16 +79,17 @@ func TestResolveCoClassInterfacesWithProviderRejectsDefaultIdentityConflict(t *t
 			},
 		},
 	}
-	if err := library.Validate(); err != nil {
-		t.Fatalf("fixture must be structurally valid so resolution is reached: %v", err)
+	if err := library.Validate(); err == nil || !strings.Contains(err.Error(), "conflicts with default interface reference") {
+		t.Fatalf("structural validation error = %v, want early default identity conflict", err)
 	}
 	registry := NewRegistry()
 	if err := registry.Register(external); err != nil {
 		t.Fatal(err)
 	}
-	if err := registry.Register(library); err != nil {
-		t.Fatal(err)
-	}
+	// Do not register the intentionally invalid root snapshot: Registry
+	// correctly validates every registered library. The resolver itself does
+	// not require the root to come from Provider and must still reject the
+	// conflicting canonical identities.
 	_, err := library.ResolveCoClassInterfacesWithProvider(context.Background(), registry, "WidgetClass")
 	if err == nil || !strings.Contains(err.Error(), "conflicts with default implemented interface") {
 		t.Fatalf("resolution error = %v, want default interface identity conflict", err)
