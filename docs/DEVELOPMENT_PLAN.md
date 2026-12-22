@@ -60,3 +60,10 @@
 - The nested clone path in current main rolls back acquired siblings in reverse order and retains failed cleanup in an AutomationCloneError scope; StageBatch defers same-pass retry when that first rollback already failed. The reported assertion still needs exact checkout confirmation.
 - Commit timeout remains unlocalized because the stack is truncated before the blocked test goroutines. Do not conflate it with the separate disk-space linker error.
 - [ ] Obtain local HEAD, dirty status, complete Commit goroutine stack, and free disk details; then reproduce against the exact checkout. Go tests not run in this session; CI ignored.
+
+
+## 2026-12-22 — Windows Go build temp volume exhausted
+
+- Latest user run fails during compilation/vet setup because Go cannot write `_testmain.go`, create package work directories, or write `internal/runtime` archives under `C:\cygwin64\tmp\go-build...`: all report `There is not enough space on the disk`.
+- Verified remote `main` remains at `3122aae0ac24c50efdcf3d28edcdc2fa065c596a`; no new source defect can be established from this run because affected packages did not finish building. Do not alter runtime cleanup logic based on a disk-capacity failure.
+- Next: move Windows `TMP`/`TEMP` (and optionally `GOCACHE`) to a volume with sufficient free space, clear Go build/test caches after stopping Go processes, run focused runtime tests, then retry `go test ./... -count=1 -v -timeout 10s`. Preserve and separately capture any runtime timeout stack after build succeeds. CI ignored.
