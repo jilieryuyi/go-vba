@@ -280,3 +280,11 @@ No new test file was added. Keep Recovery Lease regressions with the existing re
 - [x] Added a regression to the existing `host_argument_transaction_registry_wal_freebsd_test.go` that injects `EOPNOTSUPP` and asserts the original temp's inode and payload remain unchanged. The implementation returns the error rather than falling back to a racy unlink.
 - [ ] Execute this regression and the FreeBSD 15.1+ runtime suite on a real FreeBSD runner; repository CI still has no assigned runners/logs.
 - Implementation/test commits: `5b51bc00`, `a02a50f6`, `57b4b9e1`.
+
+
+## 2026-12-22 continuation — FreeBSD quarantine restore-collision preservation
+
+- [x] Added a grouped regression in `host_argument_transaction_registry_wal_freebsd_test.go` for the failure path where validation aborts after quarantine and a replacement appears at the original filename before restoration.
+- [x] Injected `EEXIST` from the no-replace restore operation and asserted both objects remain intact: the replacement remains at the original path, while the original inode and payload remain in the quarantine name. This documents the intentional fail-closed behavior: a failed restore may leave a recoverable quarantine artifact rather than overwrite a concurrent file.
+- [ ] Run the regression on FreeBSD 15.1+ and verify directory-sync behavior on a real target filesystem; no local or CI runtime pass is claimed.
+- Regression commits: `4ffc41be`, `bf419e99`, `67d1cc3b`.
