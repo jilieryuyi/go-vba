@@ -2610,6 +2610,7 @@ func TestAutomationOwnedReferenceConcurrentCommitHasSinglePublisher(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
+	old.failFirst = true
 	old.onClose = func() error {
 		if releaseCalls.Add(1) == 1 {
 			close(started)
