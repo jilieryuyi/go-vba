@@ -12,6 +12,108 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+func requireFreeBSDWALSnapshotQuarantine(t *testing.T) {
+	t.Helper()
+	osrel, err := unix.SysctlUint32("kern.osreldate")
+	if err != nil {
+		t.Fatalf("read FreeBSD kernel release: %v", err)
+	}
+	if !freeBSDSupportsWALLeaseRenameat2(osrel) {
+		t.Skipf("WAL snapshot quarantine requires FreeBSD 15.1+ (kern.osreldate=%d)", osrel)
+	}
+}
+
+func openFreeBSDWALForCleanupTest(t *testing.T, root string) (string, *os.File, *os.File) {
+	t.Helper()
+	if err := os.Chmod(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	walPath := filepath.Join(root, "registry.wal")
+	directory, wal, err := openHostArgumentTransactionWALFiles(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = wal.Close()
+		_ = directory.Close()
+	})
+	return walPath, directory, wal
+}
+
+func TestFreeBSDWALSnapshotTempCleanupRemovesVerifiedOrphan(t *testing.T) {
+	requireFreeBSDWALSnapshotQuarantine(t)
+	root := t.TempDir()
+	walPath, directory, wal := openFreeBSDWALForCleanupTest(t, root)
+	tempPath := filepath.Join(root, walSnapshotTempPatternPrefix(walPath+".snapshot")+"orphan.tmp")
+	if err := os.WriteFile(tempPath, []byte("verified orphan"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := cleanupStaleWALSnapshotTempsAtDirectory(directory, walPath, wal); err != nil {
+		t.Fatalf("cleanup verified FreeBSD WAL snapshot orphan: %v", err)
+	}
+	if _, err := os.Lstat(tempPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("verified FreeBSD WAL snapshot orphan remains: %v", err)
+	}
+}
+
+func TestFreeBSDWALSnapshotTempCleanupPreservesReplacementAfterEnumeration(t *testing.T) {
+	requireFreeBSDWALSnapshotQuarantine(t)
+	root := t.TempDir()
+	walPath, directory, wal := openFreeBSDWALForCleanupTest(t, root)
+	prefix := walSnapshotTempPatternPrefix(walPath + ".snapshot")
+	tempPath := filepath.Join(root, prefix+"orphan.tmp")
+	displaced := tempPath + ".displaced"
+	const original = "enumerated original FreeBSD snapshot temp"
+	const replacement = "replacement must survive FreeBSD cleanup"
+	if err := os.WriteFile(tempPath, []byte(original), 0600); err != nil {
+		t.Fatal(err)
+	}
+	err := cleanupFreeBSDWALSnapshotTempsAtDirectoryWithHooks(directory, walPath, wal, func() error {
+		if err := os.Rename(tempPath, displaced); err != nil {
+			return err
+		}
+		return os.WriteFile(tempPath, []byte(replacement), 0600)
+	}, nil)
+	if err == nil {
+		t.Fatal("FreeBSD WAL cleanup accepted a replacement installed after enumeration")
+	}
+	if got, readErr := os.ReadFile(tempPath); readErr != nil || string(got) != replacement {
+		t.Fatalf("replacement WAL temp changed: data=%q err=%v", got, readErr)
+	}
+	if got, readErr := os.ReadFile(displaced); readErr != nil || string(got) != original {
+		t.Fatalf("displaced original WAL temp changed: data=%q err=%v", got, readErr)
+	}
+}
+
+func TestFreeBSDWALSnapshotTempCleanupRevalidatesQuarantinedIdentity(t *testing.T) {
+	requireFreeBSDWALSnapshotQuarantine(t)
+	root := t.TempDir()
+	walPath, directory, wal := openFreeBSDWALForCleanupTest(t, root)
+	prefix := walSnapshotTempPatternPrefix(walPath + ".snapshot")
+	tempPath := filepath.Join(root, prefix+"orphan.tmp")
+	const original = "original quarantined FreeBSD snapshot temp"
+	const replacement = "replacement at quarantine name must survive"
+	if err := os.WriteFile(tempPath, []byte(original), 0600); err != nil {
+		t.Fatal(err)
+	}
+	err := cleanupFreeBSDWALSnapshotTempsAtDirectoryWithHooks(directory, walPath, wal, nil, func(quarantine string) error {
+		quarantinePath := filepath.Join(root, quarantine)
+		if err := os.Rename(quarantinePath, tempPath+".displaced"); err != nil {
+			return err
+		}
+		return os.WriteFile(quarantinePath, []byte(replacement), 0600)
+	})
+	if err == nil {
+		t.Fatal("FreeBSD WAL cleanup accepted a replacement at the quarantine name")
+	}
+	if got, readErr := os.ReadFile(tempPath); readErr != nil || string(got) != replacement {
+		t.Fatalf("restored quarantine replacement changed: data=%q err=%v", got, readErr)
+	}
+	if got, readErr := os.ReadFile(tempPath+".displaced"); readErr != nil || string(got) != original {
+		t.Fatalf("displaced original quarantine inode changed: data=%q err=%v", got, readErr)
+	}
+}
+
 func TestFreeBSDWALLeaseRenameat2VersionGate(t *testing.T) {
 	tests := []struct {
 		osrel uint32
