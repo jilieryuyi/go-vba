@@ -138,3 +138,18 @@
 | Restore full-suite build capacity | Blocked on host temp/cache volume capacity | 10% |
 | Automation Owned Reference reentrant Stage / nested Clone | Awaiting executable test run on corrected environment | 85% |
 | Automation Owned Reference Commit timeout | Requires complete blocked-goroutine dump after successful package build | 20% |
+## 2026-12-22 — Repeated full-suite failure; storage remediation still unverified
+
+- [x] Latest rerun reproduces the same failure in internal/semantic, internal/interpreter, and internal/runtime while writing Go $WORK package archives. No compiler diagnostic, vet finding, or test assertion is reported.
+- [x] The failure is unchanged from the prior report; there is no new evidence that any source change would address it. Do not modify production packages or add tests in response to this storage error.
+- [ ] Blocking prerequisite remains the diagnostic output from the exact PowerShell process launching Go: TEMP, TMP, GOTMPDIR, go env GOCACHE GOTMPDIR, and free bytes for every filesystem drive. Also capture the expanded Go work directory from verbose build output/process inspection if possible.
+- [ ] Verify that the selected temp and cache directories are actually on a volume with enough free space; verify again in the same shell immediately before test execution. A prior directory-creation command alone is not proof that the Go process used that location.
+- [ ] After verified relocation or freeing capacity, run go test -p 1 ./... -count=1 -v -timeout 10s; only then continue code-level test repair. CI remains ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Classify repeated package archive failures | Confirmed environmental $WORK disk exhaustion; no source defect shown | 100% |
+| Obtain effective temp/cache path and free-space diagnostics | Still not supplied; relocation cannot be verified | 10% |
+| Restore full-suite build capacity | Blocked on host storage remediation | 10% |
+| Automation Owned Reference reentrant Stage / nested Clone | Paused until tests can compile | 85% |
+| Automation Owned Reference Commit timeout | Paused until tests can compile; full goroutine dump still required | 20% |
