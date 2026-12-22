@@ -19794,3 +19794,14 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 - [ ] Re-run the two focused semantic tests and semantic package suite on the updated main checkout. Tests were not executed in this editing session.
 - [ ] Runtime CommitTransfersAndReleases timeout remains unlocalized. Current source review found no evident self-deadlock in the sequential Begin → Stage → Commit → Read → Close path; the supplied stack omits the blocked test goroutine frame. Obtain the complete goroutine dump before changing lock ordering.
 - CI ignored by request.
+
+
+## 2026-12-22 — Continue current-main owned-reference and semantic regression triage
+
+- [x] Reconfirm the active branch snapshot from the latest repository history: `main` at `26a1661bda65b45101d4c2229c095e6b8f95eaf8`. The recent semantic duplicate-target fixtures are already corrected on this branch; do not reapply the old production/API change or weaken duplicate-target validation.
+- [x] Re-inspect the current owned-reference transaction path in `internal/runtime/automation_owned_reference.go`: Commit validates and publishes under the ordered commit/cell locks, releases those locks before cleanup callbacks, and delegates retry to the non-blocking cleanup pass. The synchronous Commit regression itself contains no explicit blocking callback.
+- [x] Confirm the related transaction and reentrant Stage regressions remain grouped in `internal/runtime/automation_owned_reference_test.go`; keep future cases in that file.
+- [ ] Obtain the exact failing checkout SHA and complete timeout goroutine dump for `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases`, including the test goroutine and all goroutines holding transaction, cell, commit, or cleanup locks. The abbreviated alarm-only stack is insufficient to justify a synchronization change.
+- [ ] Re-run the reported focused runtime and semantic tests against the exact current `main` SHA, then the affected package tests. Group the remaining failures by root cause before making further changes; retain all assertions and avoid speculative fixes.
+- [ ] Run the full local Go suite only after the focused failures are understood. CI results are ignored by user request and are not a progress or acceptance gate.
+- Validation boundary: GitHub source inspection only in this session; the local checkout could not be cloned because github.com DNS resolution failed. No Go tests or formatting commands were executed, and no passing result is claimed.
