@@ -19849,3 +19849,22 @@ Progress rule: implementation + same-module regression + normative mapping + ava
 | Further source patch and focused test verification | Not started; avoid speculative synchronization changes | 0% |
 
 No source or test file changed in this follow-up. Local Go tests remain unavailable in this execution environment; no test pass is claimed. CI remains ignored.
+
+
+## 2026-12-22 — Drain cleanup work admitted during an active retry pass
+
+- [x] Trace the StageBatch concurrency path: a second StageBatch can enqueue a partial-clone scope and successfully cloned candidates while another cleanup pass owns `cleanupMu`; its own `RetryCleanupStatus` correctly returns incomplete rather than blocking in a potentially re-entrant callback.
+- [x] Fix the active pass to detach and drain newly queued owners, clone-cleanup scopes, and rejected-Stage immediate owners after the current callback returns. New work is merged by the existing acquisition sequence and processed newest-first.
+- [x] Keep newly admitted work separate from the initial detached batch so an item that failed in the initial batch is not retried a second time in the same pass.
+- [ ] Run the two focused StageBatch regressions and the full Runtime package on the updated main checkout; verify LIFO order and no stranded pending queues.
+- [ ] Diagnose `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases` from its complete test-goroutine stack. The current alarm-only excerpt is insufficient to identify the wait site.
+- Implementation commit: `0a3c9b94971ce63de70e7d20c953fc0a8e47fef0`.
+- Validation boundary: remote source review only. No local Go tests or gofmt run is available in this session; no passing result is claimed. CI remains ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| StageBatch partial-clone immediate retry path | Implemented; runtime verification pending | 85% |
+| Drain clone/owner work admitted while cleanup pass is active | Implemented; runtime verification pending | 85% |
+| Reconcile failing local checkout with latest main | Blocked on local `git rev-parse HEAD` | 50% |
+| Diagnose Commit timeout | Blocked on complete test-goroutine stack | 20% |
+| Focused and package-level Go test verification | Not run in this environment | 0% |
