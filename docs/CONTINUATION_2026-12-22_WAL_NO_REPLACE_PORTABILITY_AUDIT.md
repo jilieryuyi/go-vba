@@ -45,10 +45,10 @@ FreeBSD syscall provenance was also rechecked: [the FreeBSD source change adding
 
 ## CI checkpoint
 
-- Current `main` HEAD at inspection: `ca29983a9cfc5e59bf2308d158369a41d25025aa`.
-- Latest push workflow run #28748 (ID `50933769168`) is queued. Test (Go 1.23), Windows native Automation (Go 1.23), and macOS Unix validation (Go 1.23) all have no assigned runner and no executed steps.
-- Earlier runs #28747 and #28746 are also queued. No CI test, race, vet, Checkptr, or cross-build result is available; no pass is claimed.
-- Continue source review while queued. Inspect logs and fix actual source/build failures when runners start; do not classify queue delay as a code failure.
+- Latest inspected main HEAD before the fresh-stream fix: `967206306613f84708d146afcf872004d2b4bab5`.
+- Push workflows #28755 and #28754 (including the repeated-scan regression) were queued; Ubuntu Test, Windows native Automation, and macOS Unix validation had no assigned runners and no executed steps.
+- The Linux workflow includes AIX ppc64 and Solaris amd64 cross-compilation; the macOS workflow includes FreeBSD, OpenBSD, NetBSD, and DragonFly cross-compilation. These jobs are relevant to this implementation, but their results remain unavailable while queued.
+- No CI test, race, vet, Checkptr, or cross-build result is available; no pass is claimed. Refresh Actions after each subsequent push and inspect logs when runners start.
 
 ## Latest implementation checkpoint
 
@@ -60,7 +60,10 @@ FreeBSD syscall provenance was also rechecked: [the FreeBSD source change adding
 
 Audit slice: **complete (4/4 inspection checks)**.
 FreeBSD quarantine regression coverage: **implemented (5 targeted tests added across this audit slice; runtime validation pending)**.
-Cross-platform portability implementation: **pending (0%); documented-interface audit completed for five targets, with no safe no-replace primitive identified**.
+Cross-platform portability implementation: **partially implemented; pinned-directory cleanup landed for five targets, final-component race remains**.
 Runtime validation: **pending (0%)**.
 
-- Follow-up correctness fix: rewind the retained directory descriptor to offset zero before each `ReadDir(-1)` pass. Go documents that subsequent `File.ReadDir` calls return later entries, so without rewinding a reused descriptor a second cleanup pass could miss newly-created stale temps. Added a regression that performs two cleanup passes through the same descriptor.
+- Follow-up correctness fix: each cleanup pass now opens a fresh directory stream using `openat(pinnedFD, ".", O_RDONLY|O_CLOEXEC)` and verifies that stream's inode matches the pinned directory before enumeration. This avoids depending on directory Seek/lseek support and prevents a previous ReadDir offset from hiding entries on a later pass. The grouped repeated-cleanup regression covers two passes through the same retained directory handle.
+
+- Fresh-stream follow-up: replaced the earlier directory Seek approach with a separate openat(pinnedFD, ".") descriptor per cleanup pass. This is more portable than assuming directory descriptors support lseek and isolates enumeration offsets. The scan descriptor is identity-checked against the pinned directory before acting on entries.
+- CI configuration review: confirmed the Linux job cross-compiles AIX ppc64 and Solaris amd64 test binaries, while the macOS job cross-compiles FreeBSD, OpenBSD, NetBSD, and DragonFly test binaries. Native runtime tests for those OSes remain unavailable in the current queued workflows.
