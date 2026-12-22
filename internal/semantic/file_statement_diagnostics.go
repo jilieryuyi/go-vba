@@ -405,6 +405,13 @@ func resolveGetTargetExpression(expression ast.Expression, moduleName string, sc
 					}
 					return resolved, true, true
 				}
+				// The qualifier may still be a known standard module when the
+				// requested member is Private or absent. Preserve that as a
+				// known non-variable expression instead of falling through to
+				// ordinary instance lookup and emitting a spurious SEM030.
+				if target, exists := scopes.ModuleScope(receiver.Name); exists && target != nil && target.Kind == ModuleScope {
+					return ResolvedType{}, false, true
+				}
 			}
 		}
 		// A project-reference-qualified module lvalue has the shape
@@ -531,26 +538,17 @@ func resolveGetTargetSymbolType(symbol *Symbol, moduleName string, scopes *Proje
 	}
 	if err != nil && references != nil && symbol.ProjectIdentity != "" {
 		// A member declared by an imported Class is typed in that Class
-		// project's own module/type namespace, not in the importing project's
-		// scopes. Resolve it against the matching reference snapshot.
-		for alias, view := range references.aliases {
-			if view == nil || view.ProjectIdentity != symbol.ProjectIdentity || view.project == nil {
-				continue
-			}
-			referencedScopes, scopeErr := BuildProjectScopes(view.project)
-			if scopeErr != nil {
-				return ResolvedType{}, false
-			}
-			referencedResolver, resolverErr := references.ReferencedResolver(alias)
-			if resolverErr != nil {
-				return ResolvedType{}, false
-			}
+		// project's own analysis snapshot. Reuse the canonical snapshot so
+		// its imported-reference and project-member scope layers are intact.
+		ownerScopes, ownerReferences := getGetTargetProjectContext(symbol.ProjectIdentity, scopes, references)
+		if ownerScopes != nil {
 			if len(reference.ProjectAliases) > 0 {
-				resolved, err = referencedResolver.ResolveQualifiedTypeReference(reference)
+				if ownerReferences != nil {
+					resolved, err = ownerReferences.ResolveQualifiedTypeReference(reference)
+				}
 			} else {
-				resolved, err = referencedScopes.ResolveTypeReference(moduleName, reference)
+				resolved, err = ownerScopes.ResolveTypeReference(moduleName, reference)
 			}
-			break
 		}
 	}
 	if err != nil {
