@@ -3600,7 +3600,7 @@ func TestAnalyzeProjectSemanticsDiagnosesGetClassMembersAndLocalTypes(t *testing
 			count++
 		}
 	}
-	if count != 2 {
+	if count != 3 {
 		t.Fatalf("forbidden Get target diagnostics = %d, want 3 (including With-relative member); diagnostics=%+v", count, analysis.Diagnostics)
 	}
 	nonVariable := 0
