@@ -2345,3 +2345,17 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Confirm VT_DECIMAL is supported and the test expectation is stale | Complete | 100% |
 | Replace stale test input with valid unsupported VT_UI4 | Committed on main (5671a688) | 100% |
 | Focused and adjacent Windows regression execution | Awaiting Windows execution | 0% |
+
+
+## 2026-12-24 — Resolve module-local Enum references while validating UDT declarations
+
+- [x] Traced registration failure to `validateUDTDeclarations`: its type graph contained only UDT declarations, so a valid field type naming a module-local `EnumDeclaration` was rejected as an unknown UDT before the layout resolver could apply VBA's Long storage rule.
+- [x] Extended declaration validation with an optional owning-scope Enum-name set. Module registration supplies Enum names from that module's declarations; enum references are treated as scalar value types and are not traversed as nested UDTs. Referenced-UDT import validation retains its stricter dependency behavior.
+- [x] Reused `context.go` and the existing `vba_udt_layout_resolver_test.go`; no new files. Production registration now admits the scalar and array Enum fields exercised by the regression.
+- [ ] Run `TestBuildVBAUDTLayoutUsesLongStorageForEnumFieldsAndArrays` and adjacent Enum identity/stream-layout/UDT validation tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify module-local Enum incorrectly treated as unknown UDT | Complete | 100% |
+| Pass owning module Enum scope into UDT graph validation | Committed on main (3233f85f) | 100% |
+| Focused and adjacent interpreter regression execution | Awaiting test execution | 0% |
