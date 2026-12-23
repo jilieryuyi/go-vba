@@ -2730,3 +2730,19 @@ Current expected remote `main` HEAD: `d4a3681ea74535bb787351cb83bd75c53f73e9fe`.
 | Align typed object-array fixture and metadata with canonical `project.crm::customer` identity | Committed on main (`2ac1d3e3`) | 100% |
 | Focused typed object-array alias replacement regression | Pending local execution | 0% |
 | Adjacent typed object-array identity and alias regressions | Pending local execution | 0% |
+
+
+## 2026-12-24 — Normalize remaining Class Host Customer object-array test identities
+
+- [x] Diagnosed `TestClassHostTypedObjectArrayConflictPreservesConcurrentHostReplacement`: its registered class identity is `project.crm::customer`, but the fixture supplied `project.crm.customer`, causing ByVal replacement validation to fail before the intended Host array CAS conflict.
+- [x] Updated all remaining `project.crm.customer` literals in the existing `internal/interpreter/class_host_test.go` Customer fixtures and owned-object identity provider to the canonical `project.crm::customer` spelling. This also prevents neighboring typed-array alias, wrong-class rejection, forwarding, and staged-reference cleanup tests from carrying the same stale fixture identity.
+- [x] Kept production identity validation, Host array transaction/CAS behavior, and object ownership semantics unchanged. No new test files.
+- [ ] Run `go test ./internal/interpreter -run '^TestClassHostTypedObjectArrayConflictPreservesConcurrentHostReplacement$' -count=1 -v -timeout 10s`.
+- [ ] Run all `TestClassHostTypedObjectArray` tests, adjacent ownership/conflict tests, and the full interpreter package. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose concurrent-replacement test identity mismatch | Complete | 100% |
+| Normalize remaining Customer identity fixtures in the existing Class Host test file | Committed on main (pending commit result) | 100% |
+| Focused concurrent Host replacement conflict regression | Pending local execution | 0% |
+| Adjacent typed-object-array and ownership regressions | Pending local execution | 0% |
