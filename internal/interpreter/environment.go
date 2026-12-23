@@ -558,6 +558,15 @@ func (v *variable) prepareAssignment(value runtime.Variant, kind ast.AssignmentK
 			}
 		}
 	}
+	// A typed UDT array stores its element declaration in
+	// arrayElementDefault, not declaredUDTType (which describes scalar UDT
+	// variables). Variant-returned arrays therefore need an element-wise
+	// identity check before the replacement can be committed.
+	if v.arrayDeclared && v.arrayElementDefault.Kind() == runtime.UserDefinedKind && value.Kind() == runtime.ArrayKind {
+		if err := validateUDTArrayElementDeclaration(value, v.arrayElementDefault); err != nil {
+			return runtime.Variant{}, fmt.Errorf("variable %s: %w", v.name, err)
+		}
+	}
 	if kind == ast.SetAssignment {
 		if err := validateObjectType(value, v.declaredObjectType); err != nil {
 			return runtime.Variant{}, fmt.Errorf("%w: variable %s: %v", err, v.name, err)
@@ -606,6 +615,59 @@ func (v *variable) prepareAssignment(value runtime.Variant, kind ast.AssignmentK
 		value = annotated
 	}
 	return value, nil
+}
+
+
+// validateUDTArrayElementDeclaration enforces the declared UDT identity of
+// every element in a typed array. The outer Variant/Array value carries no
+// declaration identity of its own, so checking only its Kind would allow a
+// same-named Private UDT from another module to cross the assignment boundary.
+func validateUDTArrayElementDeclaration(value, expectedDefault runtime.Variant) error {
+	expectedName, err := expectedDefault.UserDefinedTypeName()
+	if err != nil {
+		return fmt.Errorf("%w: read declared UDT array element type: %v", ErrUDTTypeMismatch, err)
+	}
+	expectedIdentity, err := expectedDefault.UserDefinedTypeIdentity()
+	if err != nil {
+		return fmt.Errorf("%w: read declared UDT array element identity: %v", ErrUDTTypeMismatch, err)
+	}
+	bounds, err := value.ArrayBounds()
+	if err != nil {
+		return fmt.Errorf("%w: inspect UDT array bounds: %v", ErrUDTTypeMismatch, err)
+	}
+	if len(bounds) == 0 {
+		return nil
+	}
+	indices := make([]int64, len(bounds))
+	var visit func(int) error
+	visit = func(dimension int) error {
+		if dimension < len(bounds) {
+			for index := bounds[dimension].Lower; ; index++ {
+				indices[dimension] = index
+				if err := visit(dimension + 1); err != nil {
+					return err
+				}
+				if index == bounds[dimension].Upper {
+					break
+				}
+			}
+			return nil
+		}
+		element, elementErr := value.ArrayAt(indices)
+		if elementErr != nil {
+			return fmt.Errorf("%w: read UDT array element %v: %v", ErrUDTTypeMismatch, indices, elementErr)
+		}
+		if element.Kind() != runtime.UserDefinedKind {
+			return fmt.Errorf("%w: UDT array element %v has kind %s, want %s", ErrUDTTypeMismatch, indices, element.Kind(), expectedName)
+		}
+		actualName, nameErr := element.UserDefinedTypeName()
+		actualIdentity, identityErr := element.UserDefinedTypeIdentity()
+		if nameErr != nil || identityErr != nil || !strings.EqualFold(actualName, expectedName) || actualIdentity != expectedIdentity {
+			return fmt.Errorf("%w: UDT array element %v requires %s (%s), got %s (%s)", ErrUDTTypeMismatch, indices, expectedName, expectedIdentity, actualName, actualIdentity)
+		}
+		return nil
+	}
+	return visit(0)
 }
 
 func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) error {
