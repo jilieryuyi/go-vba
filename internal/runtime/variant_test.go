@@ -1954,14 +1954,15 @@ func TestCloneOwnedObjectReferencesRollsBackInReverseAcquisitionOrder(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Populate the source directly: SetElement performs its own owned-reference
+	// clone, which would trigger the injected third-object failure during fixture
+	// setup instead of during the rollback operation under test.
 	for index, value := range []Variant{
 		ObjectValue(&orderedOwnedVariantObject{order: order, id: 1}),
 		ObjectValue(&orderedOwnedVariantObject{order: order, id: 2}),
 		ObjectValue(&failingCloneOwnedObject{state: &ownedVariantObjectState{}, err: retainErr}),
 	} {
-		if err := array.SetElement(index, value); err != nil {
-			t.Fatal(err)
-		}
+		array.array[index] = value
 	}
 
 	_, err = CloneOwnedObjectReferences(array)
