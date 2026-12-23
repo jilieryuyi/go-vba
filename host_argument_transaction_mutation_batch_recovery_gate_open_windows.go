@@ -3,6 +3,7 @@
 package govba
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"runtime"
@@ -92,29 +93,48 @@ func openWindowsRecoveryGateAtRoot(root string, expected os.FileInfo, name strin
 	var handle syscall.Handle
 	var iosb transactionStoreIOStatusBlock
 	const fileAttributeNormal = 0x80
-	const genericRead = 0x80000000
-	const genericWrite = 0x40000000
-	status, _, _ := transactionStoreNtCreateFile.Call(
-		uintptr(unsafe.Pointer(&handle)),
-		uintptr(genericRead|genericWrite),
-		uintptr(unsafe.Pointer(&oa)),
-		uintptr(unsafe.Pointer(&iosb)),
-		0,
-		fileAttributeNormal,
-		transactionStoreShareRead|transactionStoreShareWrite,
-		uintptr(disposition),
-		transactionStoreFileNonDirectory|transactionStoreFileSynchronous|transactionStoreOpenReparsePoint,
-		0,
-		0,
-	)
-	runtime.KeepAlive(wide)
-	runtime.KeepAlive(u)
-	runtime.KeepAlive(oa)
-	runtime.KeepAlive(&iosb)
-	runtime.KeepAlive(&handle)
-	if err := windowsTransactionStoreNativeCallError("NtCreateFile relative recovery gate open-if", name, status, &iosb); err != nil {
-		return nil, err
+	// Use explicit file rights rather than GENERIC_* masks at the native
+	// boundary. FILE_OPEN_IF is not accepted consistently by all supported
+	// Windows filesystems for this relative synchronous open; an exclusive
+	// FILE_CREATE followed by FILE_OPEN on name collision provides the same
+	// race-safe create-or-open behavior.
+	const gateAccess = transactionStoreFileReadData |
+		transactionStoreFileWriteData |
+		transactionStoreFileReadAttributes |
+		transactionStoreFileWriteAttributes |
+		transactionStoreSynchronize
+	const gateOptions = transactionStoreFileNonDirectory |
+		transactionStoreFileSynchronous |
+		transactionStoreOpenReparsePoint
+	open := func(createDisposition uint32) (uintptr, error) {
+		status, _, _ := transactionStoreNtCreateFile.Call(
+			uintptr(unsafe.Pointer(&handle)),
+			gateAccess,
+			uintptr(unsafe.Pointer(&oa)),
+			uintptr(unsafe.Pointer(&iosb)),
+			0,
+			fileAttributeNormal,
+			transactionStoreShareRead|transactionStoreShareWrite,
+			uintptr(createDisposition),
+			gateOptions,
+			0,
+			0,
+		)
+		runtime.KeepAlive(wide)
+		runtime.KeepAlive(u)
+		runtime.KeepAlive(oa)
+		runtime.KeepAlive(&iosb)
+		runtime.KeepAlive(&handle)
+		return status, windowsTransactionStoreNativeCallError("NtCreateFile relative recovery gate", name, status, &iosb)
 	}
+	status, openErr := open(transactionStoreFileCreate)
+	if errors.Is(openErr, os.ErrExist) {
+		status, openErr = open(transactionStoreFileOpen)
+	}
+	if openErr != nil {
+		return nil, openErr
+	}
+	_ = status
 	file := os.NewFile(uintptr(handle), name)
 	var native syscall.ByHandleFileInformation
 	if err := syscall.GetFileInformationByHandle(handle, &native); err != nil {
