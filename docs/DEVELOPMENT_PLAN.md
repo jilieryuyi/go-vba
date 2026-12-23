@@ -1,3 +1,18 @@
+## 2026-12-24 — Add missing Byte Variant file descriptor
+
+- [x] Diagnosed the Binary Variant array failure: scalar Byte values already have a one-byte payload codec, but `vbaVariantTypeDescriptors` omitted `runtime.ByteKind`, so the enclosing Variant descriptor encoder rejected them.
+- [x] Added the Byte subtype descriptor `0x0012` and the reverse mapping is generated from the same descriptor table, enabling decode as well as encode.
+- [x] Added a focused wire-format round-trip test asserting descriptor bytes `12 00` and payload `fe`; kept it in the existing Variant codec test file.
+- [ ] Run `go test ./internal/interpreter -run '^(TestVBAFileVariantByteDescriptorRoundTrip|TestBinaryVariantArrayAllScalarSubtypesRoundTrip)$' -count=1 -v -timeout 10s`.
+- [ ] Run the Random Variant array subtype round-trip and Variant descriptor rejection/round-trip tests, then the interpreter suite. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify missing Byte descriptor | Complete | 100% |
+| Add Byte descriptor and regression test | Committed on `main`; awaiting focused test | 100% |
+| Binary all-scalar Variant array regression | Pending local execution | 0% |
+| Related Random Variant and descriptor tests | Pending | 0% |
+
 ## 2026-12-24 — Preserve resize capability in Seek size-verification fault wrapper
 
 - [x] Diagnosed the premature error: `failVerificationSizeVBAFileStream` overrode `Size` but hid the backing stream's optional `VBAFileStreamResizer`, so Binary Seek could not extend the file and never reached the injected second Size call.
