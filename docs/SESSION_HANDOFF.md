@@ -292,3 +292,21 @@ Next actions:
 - Rebuild (avoid reusing cached test binaries) and run `go test . -run '^TestAtomicHostCommitBeforeReceiptPublicationRecoversAcrossLeaseHandoff$' -count=1 -v`.
 - If the current source fails, capture both `FILE_CREATE` and fallback `FILE_OPEN` return/IO_STATUS_BLOCK statuses and the exact SHA. Preserve root-relative directory identity, no-reparse-point behavior, and exclusive create semantics.
 - CI remains ignored; only local Go test evidence updates verification status.
+
+
+## 2026-12-24 — Atomic mutation adapter recovery gate report cross-check
+
+- [x] Reproduced the source-level trace audit for the new `TestAtomicMutationAdapterIntegratesWithLeaseBackedBatchCoordinator` report at current `main` HEAD `4dfeaced535ff920cb03dbf88e8d7a81af0cb9e2`.
+- [x] Confirmed this test reaches the same shared recovery-lease gate opener as the earlier lease-handoff regression; there is no test-specific native open path.
+- [x] Inspected `host_argument_transaction_mutation_batch_recovery_gate_open_windows.go`: its policy argument `3` selects the create-or-open branch, but the value passed to `NtCreateFile` is `FILE_CREATE` (2), followed only on `STATUS_OBJECT_NAME_COLLISION` by `FILE_OPEN` (1). The native error label is `NtCreateFile relative recovery gate`, not `open-if`.
+- [x] Confirmed the newly supplied error still says `NtCreateFile relative recovery gate open-if` for both return and completion errors. This is the same stale-source/binary signature, now reproduced by a second test exercising the shared opener; it does not justify changing the current native implementation.
+- [ ] On the failing Windows checkout, verify `git rev-parse HEAD` equals the latest `main` SHA and inspect `git show HEAD:host_argument_transaction_mutation_batch_recovery_gate_open_windows.go`; rebuild the test executable after syncing.
+- [ ] Run both `TestAtomicMutationAdapterIntegratesWithLeaseBackedBatchCoordinator` and `TestAtomicHostCommitBeforeReceiptPublicationRecoversAcrossLeaseHandoff` against that exact checkout. If either still emits `open-if`, capture the executable invocation/build cache context and verify the test is not running against another worktree or stale test binary.
+- [ ] If current source emits the updated `relative recovery gate` label and still fails, diagnose the `FILE_CREATE` and collision fallback `FILE_OPEN` statuses separately before modifying the syscall arguments.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Trace new adapter failure to shared recovery-gate opener | Complete | 100% |
+| Reconcile `open-if` diagnostic against native syscall callsites | Complete | 100% |
+| Exact-HEAD Windows rebuild and both focused tests | Awaiting target-host execution | 0% |
+| Full Windows Go suite | Pending focused verification | 0% |
