@@ -1,3 +1,20 @@
+## 2026-12-24 — Supply required scope in SAFEARRAY bounds validation regression
+
+- [x] Traced all three subtest failures to the fixture calling `automationValueFromNativeSafeArray(0x44, nil)`, which correctly rejects non-NULL SAFEARRAY decoding without a durable `AutomationResourceScope`.
+- [x] Updated the existing bounds-reader regression to pass a fresh scope per subtest and close the empty scope, preserving the intended assertions for lower-bound HRESULT, upper-bound HRESULT, and inverted bounds.
+- [x] Confirmed the decoder validates the scope before invoking `readNativeSafeArrayBounds`; production behavior is consistent with the durable rollback ownership contract, so no production change is warranted.
+- [x] Reused `automation_invoke_safearray_bounds_windows_test.go`; no new test file.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationValueFromNativeSafeArrayUsesValidatedBoundsReader$' -count=1 -v -timeout 10s` on Windows amd64.
+- [ ] Re-run adjacent SAFEARRAY bounds/decode/rollback tests and `go test ./... -count=1 -v -timeout 10s`. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify scope-contract mismatch in regression fixture | Complete | 100% |
+| Update test to use and close durable scope | Committed on `main` | 100% |
+| Production SAFEARRAY scope enforcement | Unchanged; contract retained | 100% |
+| Focused and adjacent Windows tests | Awaiting local execution | 0% |
+| Full Go test suite | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Correct nested mixed-COM SAFEARRAY temporary VARIANT cleanup expectation
 
 - [x] Traced `TestAutomationValueFromNativeSafeArrayRollsBackNestedMixedCOMReferences`: the outer SAFEARRAY has three successfully copied elements, and its nested SAFEARRAY contributes one additional copied element.
