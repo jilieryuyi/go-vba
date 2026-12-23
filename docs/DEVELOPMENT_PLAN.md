@@ -1,3 +1,19 @@
+## 2026-12-24 — Identify transferred SAFEARRAY VARIANTs by payload, not address
+
+- [x] Traced unexpected VariantClear callbacks to scalar temporaries cleared during recursive SAFEARRAY construction, before argument-buffer cleanup begins.
+- [x] Updated the test stub to ignore non-array VARIANT temporaries and identify transferred arrays by VARTYPE plus SAFEARRAY pointer.
+- [x] Preserved reverse-order cleanup, one failed array clear, retry-only-failed-resource, and idempotency assertions.
+- [x] Reused automation_variant_windows_test.go; no production change and no new test file.
+- [ ] Run focused Windows/amd64 test: go test ./internal/runtime -run '^TestBuildNativeAutomationVariantArgBufferClearsTransferredSafeArraysInReverseOrderAndRetriesOnlyFailure$' -count=1 -v -timeout 10s.
+- [ ] Run adjacent VARIANTARG buffer and nested SAFEARRAY cleanup tests on Windows/amd64. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose unrelated recursive scalar VariantClear callbacks | Complete | 100% |
+| Correct test stub to classify array payloads | Committed on main; awaiting Windows test | 100% |
+| Focused Windows regression | Pending Windows execution | 0% |
+| Adjacent VARIANTARG and SAFEARRAY cleanup tests | Pending Windows execution | 0% |
+
 ## 2026-12-24 — Inject nested-array VariantClear failure at the correct cleanup
 
 - [x] Traced callback order: the nested scalar VT_I4 temporary is cleared first; the outer temporary containing VT_ARRAY|VT_VARIANT is cleared second.
