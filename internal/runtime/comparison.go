@@ -37,8 +37,14 @@ func CompareValues(left, right Variant, op ComparisonOperator, mode CompareMode)
 	// their numeric error codes. A single Error operand (or an
 	// implementation-defined error code) is not a comparable scalar.
 	if left.kind == ErrorKind || right.kind == ErrorKind {
+		// A single Error operand propagates through the comparison, matching
+		// the runtime's other binary operators. Only an Error/Error pair is
+		// compared by its standard VBA error code.
 		if left.kind != ErrorKind || right.kind != ErrorKind {
-			return Variant{}, conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
+			if left.kind == ErrorKind {
+				return left.Clone(), nil
+			}
+			return right.Clone(), nil
 		}
 		leftCode, leftErr := left.ErrorCode()
 		rightCode, rightErr := right.ErrorCode()
