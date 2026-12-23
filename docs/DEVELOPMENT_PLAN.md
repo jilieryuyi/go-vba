@@ -1,3 +1,19 @@
+## 2026-12-24 — Preserve EOF state after a truncated staged Binary UDT Get
+
+- [x] Traced the failure to the staged UDT path: `PeekFileBytes` intentionally restores the original cursor, and a short-field decoder error returned before the staged read updated `lastGetIncomplete` or moved the cursor to physical EOF.
+- [x] Added `CommitIncompletePeekedFileBytes`, which validates that the staged range ends at the current physical EOF, advances the stream cursor there, records the last location, and marks the most recent Get incomplete.
+- [x] On a Binary UDT decoder error classified as a short/truncated field, commit only the failed-read state; do not construct or assign a partial UDT value. The destination's existing fixed-array bounds and nested UDT fields remain unchanged.
+- [x] Reused `binary_file_io.go` and `context.go`; no new source or test files.
+- [ ] Run `go test ./internal/interpreter -run '^TestBinaryGetUDTFixedArrayAndNestedUDTTruncationPreservesDestinationAtNonzeroOffset$' -count=1 -v -timeout 10s`.
+- [ ] Re-run related Binary UDT truncation, staged-read rollback, EOF-state, nonzero-offset, and Random UDT tests, then the interpreter package suite. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify staged-read EOF/cursor state gap | Complete | 100% |
+| Implement incomplete staged Binary UDT commit | Committed on `main`; awaiting focused test | 100% |
+| Focused truncation and adjacent UDT regressions | Pending local execution | 0% |
+| Full interpreter package verification | Pending | 0% |
+
 ## 2026-12-24 — Declare the Binary variable-length String array in VBA source
 
 - [x] Traced the failing fixture to a host-injected runtime array: runtime element values alone do not establish the VBA declaration's homogeneous array element type for Binary Get/Put dispatch.
