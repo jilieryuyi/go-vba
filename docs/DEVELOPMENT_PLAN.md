@@ -2461,3 +2461,19 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Restrict scalar coercion metadata to intrinsic/Enum declarations | Committed on main; awaiting local execution | 100% |
 | Focused nested UDT array ByRef regression | Pending local execution | 0% |
 | Adjacent UDT/Enum regression suite | Pending | 0% |
+
+
+## 2026-12-24 — Preserve module-private nested UDT lookup during array element writeback
+
+- [x] Traced `TestByRefUDTArrayParameterRejectsForeignNestedDeclaration` to nested field conversion/identity-graph validation falling through to intrinsic type parsing when the module's lookup view did not return the private nested declaration during array-element writeback.
+- [x] Hardened `lookupUserType`'s existing same-context fallback: when a registered module's indexed `userTypes` view has no entry, recover the declaration from that module's own AST declarations. The existing ambiguity check remains in force across registered modules, and referenced-project contexts are not traversed; this does not accept foreign same-named declarations.
+- [x] Reused `context.go` and the existing regression in `udt_test.go`; no new test file.
+- [ ] Run `go test ./internal/interpreter -run '^TestByRefUDTArrayParameterRejectsForeignNestedDeclaration$' -count=1 -v -timeout 10s`.
+- [ ] Run nested UDT identity graph, ByRef array argument, module-private same-name ambiguity, and interpreter package tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose nested declaration lookup fallthrough | Complete | 100% |
+| Add AST-backed fallback within registered module scope | Committed on main; awaiting local execution | 100% |
+| Focused foreign nested declaration regression | Pending local execution | 0% |
+| Adjacent UDT identity/ByRef regressions | Pending | 0% |
