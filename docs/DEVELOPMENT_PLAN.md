@@ -2761,3 +2761,18 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Resolve named object declarations while preserving generic Object semantics | Committed on main (6ac5c77d) | 100% |
 | Focused wrong-class ByRef forwarding regression | Pending local execution | 0% |
 | Adjacent typed object-array, object declaration, and full interpreter regressions | Pending local execution | 0% |
+
+## 2026-12-24 — Register manually constructed Class Host instance for Context.Close retry
+
+- [x] Traced `TestClassHostVersionedArrayCommitRetainsFailedLeaseReleaseForContextClose`: the test manually constructs a `classInstance` associated with `ctx` but never adds it to the Context's class-instance registry. `EvaluationContext.Close` correctly disposes registered instances only, so the lease retry succeeded while the unregistered test instance remained undisposed.
+- [x] Registered the fixture with `ctx.registerClassInstance(instance)` before invoking the procedure. Context teardown now exercises both retained Host Lease release and the intended Class instance disposal lifecycle.
+- [x] Kept production cleanup behavior unchanged and reused `internal/interpreter/class_host_test.go`; no new test file.
+- [ ] Run `go test ./internal/interpreter -run '^TestClassHostVersionedArrayCommitRetainsFailedLeaseReleaseForContextClose$' -count=1 -v -timeout 10s`.
+- [ ] Run adjacent Host array lease-release retry, context-close class disposal, and full interpreter regressions. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify missing Context class-instance registry ownership in the test fixture | Complete | 100% |
+| Register the manually constructed instance before the Host invocation | Committed on main (e332d2cc) | 100% |
+| Focused lease-release retry and final disposal regression | Pending local execution | 0% |
+| Adjacent Host lease and Context lifecycle regressions | Pending local execution | 0% |
