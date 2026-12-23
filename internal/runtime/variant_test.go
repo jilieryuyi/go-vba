@@ -1827,10 +1827,10 @@ func TestCloneOwnedObjectReferencesRollsBackEarlierArrayElementsOnFailure(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := array.SetElement(1, ObjectValue(&ownedVariantObject{state: state})); err != nil {
+	if err := array.SetArrayAt([]int64{1}, ObjectValue(&ownedVariantObject{state: state})); err != nil {
 		t.Fatal(err)
 	}
-	if err := array.SetElement(2, ObjectValue(&failingCloneOwnedObject{state: state, err: retainErr})); err != nil {
+	if err := array.SetArrayAt([]int64{2}, ObjectValue(&failingCloneOwnedObject{state: state, err: retainErr})); err != nil {
 		t.Fatal(err)
 	}
 

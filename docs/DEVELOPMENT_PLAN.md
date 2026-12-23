@@ -3167,3 +3167,17 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Correct bounded-array fixture indexing | Committed on main | 100% |
 | Preserve nested UDT rollback assertions | Complete | 100% |
 | Focused and runtime package verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Fix bounded indices in earlier-array-elements rollback fixture
+
+- [x] Diagnosed the out-of-range failure: the test creates a VBA array with declared bounds 1..2 but writes with `SetElement(1/2)`, whose indices are zero-based backing-storage positions.
+- [x] Replaced those writes with `SetArrayAt([]int64{1/2}, ...)` so the fixture uses the declared VBA indices, consistent with the adjacent nested-UDT-array rollback test.
+- [x] Preserved the successful-first/failing-second Retain sequence and rollback count assertions; no production change or new test file.
+- [ ] Run `TestCloneOwnedObjectReferencesRollsBackEarlierArrayElementsOnFailure`, adjacent array rollback tests, and `go test ./internal/runtime -count=1`. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Correct earlier-array-elements fixture indexing | Committed on main | 100% |
+| Preserve partial-clone rollback assertions | Complete | 100% |
+| Focused and runtime package verification | Pending local execution | 0% |
