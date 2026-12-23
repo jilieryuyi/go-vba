@@ -4296,7 +4296,7 @@ func TestBinaryGetInvalidVariantPayloadPreservesAllDestinationElements(t *testin
 	// semantic validation from a short read.
 	fs.files["invalid-binary-variant-payload.dat"] = &memoryVBAStream{data: []byte{
 		3, 0, 0x40, 0xe2, 0x01, 0x00,
-		11, 0, 0x01, 0x00,
+		0x11, 0x00, 0x01, 0x00,
 	}}
 	executeFileSource(t, ctx, `Dim values() As Variant
 ReDim values(0 To 1)
