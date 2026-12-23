@@ -1,3 +1,18 @@
+## 2026-12-24 — Align SAFEARRAY COM-order assertion with established traversal
+
+- [x] Compared the failing first/last coordinate assertion with TestNativeAutomationSafeArrayThreeDimensionalPutGetRoundTrip, which independently checks every coordinate and confirms the right-most portable dimension varies fastest from its lower bound.
+- [x] Confirmed safeArrayIndices and nativeSafeArrayBounds already implement that mapping; the failing assertion had its first and last COM coordinates reversed.
+- [x] Corrected only the contradictory expected coordinates in the existing automation_safearray_windows_test.go; no production change and no new test file.
+- [ ] Run focused Windows/amd64 tests: go test ./internal/runtime -run '^(TestBuildNativeAutomationSafeArrayPutElementUsesCOMDimensionOrder|TestNativeAutomationSafeArrayThreeDimensionalPutGetRoundTrip)$' -count=1 -v.
+- [ ] Run adjacent SAFEARRAY bounds, multidimensional indexing and native build/get/put tests on Windows/amd64. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Compare COM coordinate expectations | Complete | 100% |
+| Correct contradictory test assertion | Committed on main; awaiting Windows test | 100% |
+| Focused multidimensional SAFEARRAY tests | Pending Windows execution | 0% |
+| Adjacent SAFEARRAY tests | Pending Windows execution | 0% |
+
 ## 2026-12-24 — Avoid reentrant scope-close deadlock during SAFEARRAY callbacks
 
 - [x] Traced the timeout to Close waiting for an active construction lease while invoked synchronously from SafeArrayPutElement inside that same lease.
