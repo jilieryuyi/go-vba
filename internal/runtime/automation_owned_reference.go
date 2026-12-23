@@ -104,8 +104,15 @@ func (cell *AutomationOwnedReferenceCell) retainPendingOwner(owner *AutomationOw
 	if closed {
 		// The cell's Close may have drained its queue before this late
 		// snapshot obligation was registered. Retry immediately rather than
-		// stranding cleanup on an already-closed cell.
-		return cell.RetryCleanup()
+		// stranding cleanup on an already-closed cell. A transient failure
+		// from this late owner's first Close must not strand it: make one
+		// immediate follow-up attempt while preserving the first error for
+		// the caller that observed the failed transfer.
+		firstErr := cell.RetryCleanup()
+		if firstErr != nil {
+			return errors.Join(firstErr, cell.RetryCleanup())
+		}
+		return nil
 	}
 	return nil
 }
