@@ -1,3 +1,18 @@
+## 2026-12-24 — Investigate reentrant Stage Release failure during Commit
+
+- [x] Confirmed the failing regression is already grouped in `internal/runtime/automation_owned_reference_test.go`; no test-file split is needed.
+- [x] Reviewed the current `main` implementation of `Commit`, `closeOwners`, `retryCleanupStatus`, and `closeRejectedStage`. The intended invariant is that a rejected Stage admitted from an active Release callback is retained in `pending` without entering `pendingImmediate`, so the terminal pass does not consume/retry it.
+- [ ] Isolate why the reported test still times out after the callback's release signal: distinguish whether the reentrant `Stage` call itself returns, whether its Release callback is invoked prematurely, or whether the outer Commit cleanup pass fails to quiesce. Add only targeted assertions to the existing regression if needed.
+- [ ] Correct the underlying synchronization/state transition without weakening the one-attempt-per-explicit-retry contract; preserve the first Release error and ensure the next explicit `RetryCleanup` retries it exactly once.
+- [ ] Run the focused regression and adjacent reentrant Commit/RetryCleanup/lifecycle tests on a synchronized local checkout. Then run the focused Owned Reference Runtime group and `go test ./... -count=1 -v -timeout 10s`. CI results remain excluded as requested; this GitHub editing session cannot execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Confirm current branch and inspect regression/source paths | Complete | 100% |
+| Isolate Commit callback / reentrant Stage timeout | In progress; source-level review done, runtime reproduction pending | 45% |
+| Implement minimal synchronization correction | Not started; avoid speculative production edits | 0% |
+| Verify failed-first-Release retry and neighboring regressions | Awaiting fix and local test execution | 0% |
+
 ## 2026-12-24 — Preserve reentrant Stage cleanup after Commit callback
 
 - [x] Diagnosed `TestAutomationOwnedReferenceTransactionReentrantStageDuringCommitQueuesCleanup`: Commit's cleanup pass executes provider Release callbacks without holding `cleanupMu`. A Stage re-entered from that callback published its rejected owner to `pending`/ `pendingImmediate`, but then acquired `cleanupMu` and closed the owner synchronously. Once Commit's original pass returned, no retryable obligation remained, so LifecycleStatus incorrectly reported complete.
