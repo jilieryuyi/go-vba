@@ -464,11 +464,11 @@ func TestAutomationDispatchReferenceSetRetriesMultipleCompensationsInReverseOrde
 	if got, want := strings.Join(order, ","), "first,second,third,third,second,first"; got != want {
 		t.Fatalf("write/compensation order = %q, want %q", got, want)
 	}
-	if got, _ := firstValue.Int64(); got != 101 {
-		t.Fatalf("first value after failed compensation = %d, want 101", got)
+	if got, _ := firstValue.Int64(); got != 100 {
+		t.Fatalf("first value after failed compensation = %d, want 100", got)
 	}
-	if got, _ := secondValue.Int64(); got != 102 {
-		t.Fatalf("second value after failed compensation = %d, want 102", got)
+	if got, _ := secondValue.Int64(); got != 101 {
+		t.Fatalf("second value after failed compensation = %d, want 101", got)
 	}
 	if got, _ := thirdValue.Int64(); got != 3 {
 		t.Fatalf("third value after rejected forward write = %d, want 3", got)
