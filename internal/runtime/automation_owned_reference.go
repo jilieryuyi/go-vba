@@ -1391,14 +1391,15 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 		tx.mu.Unlock()
 		return fmt.Errorf("owned Automation transaction is closed")
 	}
-	if tx.activeStageBatches != 0 {
+	if tx.activeStages != 0 {
 		tx.mu.Unlock()
-		return fmt.Errorf("owned Automation transaction has StageBatch operations in progress")
+		return fmt.Errorf("owned Automation transaction has Stage operations in progress")
 	}
-	// A terminal operation may win while a single Stage provider Clone
-	// callback is in flight. Publish the terminal state now; the admitted
-	// staging operation will observe tx.closed when it returns and release its
-	// late candidate instead of publishing it.
+	// Commit is rejected while any admitted Stage/StageBatch is still cloning.
+	// This keeps the transaction active and lets the caller retry Commit after
+	// the staging operation has either published its candidate or returned an
+	// error. Read operations are independent and retain their existing pinning
+	// behavior across terminal publication.
 	automationOwnedReferenceCommitMu.Lock()
 	cells := make([]*AutomationOwnedReferenceCell, 0, len(tx.snapshots))
 	for cell := range tx.snapshots { cells = append(cells, cell) }
