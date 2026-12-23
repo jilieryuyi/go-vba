@@ -460,3 +460,11 @@ Next actions:
 - `TestByRefUDTArrayFieldPreservesNestedIdentityAndWritesBack` failed while resolving `items(0).Leaf.Value`. `udtFieldCell` eagerly invoked the context-aware UDT default-value resolver merely to discover scalar numeric coercion metadata. In the forwarded array-element frame that lookup failed to materialize `LeafRecord`, preventing creation of the ByRef field proxy.
 - Changed `internal/interpreter/lvalue.go`: use the intrinsic-only scalar resolver for numeric kinds, preserve Enum-as-Long metadata explicitly, and leave nested UDT identity/type validation to the existing declared-UDT path. Existing test remains in `udt_test.go`; no new file.
 - Commit: see source commit in current `main` history. Focused and adjacent local Go tests remain pending; no test pass claimed. CI ignored.
+
+
+## Continuation — foreign nested declaration in ByRef UDT array parameter
+
+- Starting `main` HEAD: `99878f6bd508e50726732b46a627fe59473842bf`.
+- `TestByRefUDTArrayParameterRejectsForeignNestedDeclaration` failed while initializing `records(0).Inner.Value`: nested field conversion fell through to intrinsic declaration parsing because the module-private `InnerRecord` lookup returned nil during the nested array-element writeback path.
+- Hardened `lookupUserType` in `internal/interpreter/context.go`: after checking the registered module's indexed type map, fall back to that same module AST's `UserTypeDeclaration` entries. Existing uniqueness/ambiguity protection remains; only modules owned by this EvaluationContext are searched, never referenced-project contexts.
+- Existing regression remains in `udt_test.go`; no new test file. Focused and adjacent local Go tests are pending; no pass claimed. CI ignored.
