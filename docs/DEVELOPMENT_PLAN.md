@@ -3322,3 +3322,19 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Restore single Error Variant propagation without changing Error/Error ordering | Committed on main (6a36ff84) | 100% |
 | Verify Error propagation and standard Error/Error comparisons | Pending local execution | 0% |
 | Adjacent special-value comparison and runtime package verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Narrow Windows relative recovery-gate open access
+
+- [x] Located the failure before mutation execution: the file recovery-lease store fails while opening its per-operation gate relative to the verified Windows directory handle; the reported NTSTATUS is `STATUS_INVALID_PARAMETER`.
+- [x] Confirmed the current Windows implementation already avoids the native `FILE_OPEN_IF` disposition (it attempts exclusive `FILE_CREATE`, then `FILE_OPEN` on name collision), so the reported open-if diagnostic does not match the current `main` source text and may come from a stale local build.
+- [x] Narrowed the relative gate handle's desired access by removing `FILE_WRITE_ATTRIBUTES`, which the lock path never uses. Retained read/write data, read attributes, and synchronize rights needed for create/open and `LockFileEx`.
+- [ ] Re-run `TestConcurrentCrossProcessDuplicateMutationAppliesExactlyOnce` on Windows from the latest `main` checkout and capture the exact current error if native open still fails. Also run the recovery-lease cross-process and root-relative gate identity tests.
+- [ ] Confirm the two child processes still share one durable idempotency key and produce exactly one host side effect. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Isolate failure to Windows relative recovery-gate open, before mutation execution | Complete | 100% |
+| Remove unused WRITE_ATTRIBUTES from Windows gate desired access | Committed on main (516d01d8) | 100% |
+| Verify NTSTATUS resolution on latest Windows build | Pending local execution | 0% |
+| Verify cross-process exactly-once mutation and recovery-gate identity behavior | Pending local execution | 0% |
