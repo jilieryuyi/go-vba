@@ -1744,6 +1744,18 @@ func (c *EvaluationContext) lookupUserType(name string) *ast.UserTypeDeclaration
 		if declaration := c.currentModule.userTypes[key]; declaration != nil {
 			return declaration
 		}
+		// The active module's AST is authoritative for its own Private UDTs.
+		// Some execution paths temporarily carry an incomplete lookup view
+		// while constructing a nested UDT value (for example a Function return
+		// slot); do not lose declarations that are still present in the module.
+		if c.currentModule.module != nil {
+			for _, item := range c.currentModule.module.Declarations {
+				candidate, ok := item.(*ast.UserTypeDeclaration)
+				if ok && candidate != nil && normalizeIdentifier(candidate.Name) == key {
+					return candidate
+				}
+			}
+		}
 	}
 	if c.declarationScope != nil {
 		if declaration := c.declarationScope.userTypes[key]; declaration != nil {
