@@ -315,6 +315,19 @@ func (s *AutomationResourceScope) Close() error {
 		late = append(late, s.resources[len(resources):]...)
 	}
 	s.resources = append(pending, late...)
+	// Completed prerequisite nodes may have been retained while dependents
+	// were live. Once this scope pass has processed the whole snapshot, clear
+	// their owner links along with removing them from the registry.
+	for _, resource := range resources {
+		if pendingSet[resource] {
+			continue
+		}
+		resource.mu.Lock()
+		if resource.done && resource.owner == s {
+			resource.owner = nil
+		}
+		resource.mu.Unlock()
+	}
 	s.mu.Unlock()
 
 	// A resource may finish an independent Close after the scope snapshot
@@ -532,13 +545,22 @@ func (r *AutomationResource) Close() error {
 		r.cleanup = nil
 	}
 	owner := r.owner
-	if err == nil {
-		r.owner = nil
+	keepDependencyNode := false
+	if err == nil && owner != nil {
+		// A completed prerequisite remains registered while another owned
+		// resource still refers to it. This keeps dependency-group transfer
+		// atomic when a direct prerequisite Close races that transfer.
+		owner.mu.Lock()
+		keepDependencyNode = automationResourceHasDependentsLocked(owner, r)
+		if !keepDependencyNode {
+			r.owner = nil
+		}
+		owner.mu.Unlock()
 	}
 	r.closing = false
 	close(attempt.done)
 	r.mu.Unlock()
-	if err == nil {
+	if err == nil && !keepDependencyNode {
 		detachAutomationResource(owner, r)
 	}
 	return err
@@ -706,8 +728,11 @@ func (s *AutomationResourceScope) TransferResourcesTo(target *AutomationResource
 		if resource.owner != s {
 			return fmt.Errorf("%w: resource is not owned by source scope", ErrAutomationResourceInvalidTransferGroup)
 		}
-		if resource.done || resource.closing || resource.cleanup == nil {
-			return fmt.Errorf("%w: resource is closed, closing, or disowned", ErrAutomationResourceInvalidTransferGroup)
+		// A completed prerequisite may remain registered as a dependency
+		// node until its dependents are released. It can move only as part
+		// of the complete group, preserving the graph for the new owner.
+		if resource.closing || (!resource.done && resource.cleanup == nil) || (resource.done && resource.cleanup != nil) {
+			return fmt.Errorf("%w: resource is closing or disowned", ErrAutomationResourceInvalidTransferGroup)
 		}
 		if _, ok := registered[resource]; !ok {
 			return fmt.Errorf("%w: resource is missing from source registry", ErrAutomationResourceInvalidTransferGroup)
@@ -808,12 +833,9 @@ func (r *AutomationResource) Disown() error {
 	return nil
 }
 
-// automationResourceHasDependencyLinksLocked reports whether resource has
-// prerequisites or is a prerequisite of another resource in the scope.
-func automationResourceHasDependencyLinksLocked(scope *AutomationResourceScope, resource *AutomationResource) bool {
-	if len(resource.after) > 0 {
-		return true
-	}
+// automationResourceHasDependentsLocked reports whether another registered
+// resource still refers to resource as a prerequisite. The scope lock must be held.
+func automationResourceHasDependentsLocked(scope *AutomationResourceScope, resource *AutomationResource) bool {
 	for _, candidate := range scope.resources {
 		if candidate == resource {
 			continue
@@ -825,6 +847,12 @@ func automationResourceHasDependencyLinksLocked(scope *AutomationResourceScope, 
 		}
 	}
 	return false
+}
+
+// automationResourceHasDependencyLinksLocked reports whether resource has
+// prerequisites or is a prerequisite of another resource in the scope.
+func automationResourceHasDependencyLinksLocked(scope *AutomationResourceScope, resource *AutomationResource) bool {
+	return len(resource.after) > 0 || automationResourceHasDependentsLocked(scope, resource)
 }
 
 // detachAutomationResource removes a completed or disowned resource from an
