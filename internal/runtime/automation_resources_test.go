@@ -706,7 +706,7 @@ func (o *closeDuringSnapshotCloneObject) Close() error {
 	if o.closeCalls == nil {
 		return nil
 	}
-	*o.closeCalls++
+	(*o.closeCalls)++
 	if o.failFirst && *o.closeCalls == 1 {
 		return errors.New("injected rollback release failure")
 	}
