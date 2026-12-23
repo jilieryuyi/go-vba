@@ -3016,3 +3016,17 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Identify clone-wrapper counter isolation in test fixture | Complete | 100% |
 | Share cleanup counters across source and cloned wrappers | Committed on main (c52be820; follow-up assertion and syntax corrections) | 100% |
 | Focused and runtime package verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Correct retained Automation rollback retry attempt expectations
+
+- [x] Diagnosed the assertion as an off-by-one expectation in the existing test: initial rollback fails once, the first explicit `RetryCleanup` retries and fails again, and the second explicit retry succeeds. These are three actual `Close` attempts; a later idempotent retry must not add a fourth.
+- [x] Assert the count after the unsuccessful retry (2), then after successful retry (3), and retain the idempotence assertion at 3.
+- [x] Reused `internal/runtime/automation_value_test.go`; production cleanup semantics unchanged and no new test file.
+- [ ] Run the focused test and `go test ./internal/runtime -count=1` locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Verify cleanup callback attempt sequence | Complete | 100% |
+| Correct retry-count assertions | Committed on main (f588e0bf) | 100% |
+| Focused and runtime package verification | Pending local execution | 0% |
