@@ -2590,3 +2590,20 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Preserve Resume cursor only across in-handler On Error GoTo 0; clear it for other mode changes | Committed on main (dc2dfc29, c8e55af7) | 100% |
 | Focused GoSub/callee handler regression execution | Pending local execution | 0% |
 | Adjacent procedure error propagation and GoSub recovery regressions | Pending | 0% |
+
+
+## 2026-12-24 — Avoid orphan parent cleanup token after child Environment retry
+
+- [x] Traced `TestChildEnvironmentCloneRollbackKeepsContextTokenAcrossRetry`: the child retry successfully completed and detached its own stable context token, but `closeTrackedEnvironmentAs` had lazily registered a second token for the managed lexical parent solely to mirror the Environment child-before-parent relationship.
+- [x] The parent token was not owned by the child close operation and remained pending after the child retry, even though the Environment's own parent/children registry already prevents parent Close while a child is pending. This left one orphan context dependency (`Release attempts=3, Pending=1`).
+- [x] Removed the redundant context-registry parent-token edge. Parent lifetime ordering remains enforced by Environment's native child tracking; the context registers the parent's own token when that parent is actually closed through the context.
+- [x] Reused `internal/interpreter/context_lifecycle.go`; no new source or test files.
+- [ ] Run `go test ./internal/interpreter -run '^TestChildEnvironmentCloneRollbackKeepsContextTokenAcrossRetry$' -count=1 -v -timeout 10s`.
+- [ ] Run adjacent Environment child/parent Close ordering, clone rollback retry, context cleanup dependency validation, and full interpreter tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify redundant parent token created during child close | Complete | 100% |
+| Remove duplicate parent dependency registration while retaining Environment hierarchy guard | Committed on main (c9eb1ee3) | 100% |
+| Focused child clone rollback/context token regression | Pending local execution | 0% |
+| Adjacent parent-child cleanup and clone rollback regressions | Pending | 0% |
