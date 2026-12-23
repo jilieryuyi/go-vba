@@ -9496,13 +9496,13 @@ func TestAutomationOwnedReferenceTransactionStageBatchCleanupPanicReentryQueuesD
 	candidateAttempts := 0
 
 	cell, err := NewAutomationOwnedReferenceCell("com/transaction/reentrant-panic/cell", AutomationValue{
-		VARTYPE: AutomationVTVariant, Value: int32(1),
+		VARTYPE: AutomationVTI4, Value: int32(1),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	outsideCell, err := NewAutomationOwnedReferenceCell("com/transaction/reentrant-panic/outside", AutomationValue{
-		VARTYPE: AutomationVTVariant, Value: int32(2),
+		VARTYPE: AutomationVTI4, Value: int32(2),
 	})
 	if err != nil {
 		t.Fatal(err)
