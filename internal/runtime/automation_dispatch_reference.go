@@ -372,7 +372,15 @@ func (s *AutomationDispatchReferenceSet) WriteBack() error {
 			written = append(written, binding)
 		}
 		if err != nil {
-			return s.compensate(written, fmt.Errorf("write back Automation ByRef argument %d: %w", binding.ArgumentIndex, err))
+			cause := fmt.Errorf("write back Automation ByRef argument %d: %w", binding.ArgumentIndex, err)
+			if !attempted && len(written) == 0 {
+				// Lease acquisition or its locked-revision check failed before
+				// any caller Write callback was entered. No publication or
+				// compensation occurred, so keep the set bound and retryable.
+				s.closed = false
+				return cause
+			}
+			return s.compensate(written, cause)
 		}
 	}
 	s.outcome = AutomationDispatchReferenceSetWrittenBack
