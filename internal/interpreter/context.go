@@ -1759,9 +1759,13 @@ func (c *EvaluationContext) lookupUserType(name string) *ast.UserTypeDeclaration
 	// within this project; never guess between same-named private declarations.
 	var found *ast.UserTypeDeclaration
 	for _, module := range c.modules {
-		if module == nil || module.projectIdentity != c.projectIdentity {
+		if module == nil {
 			continue
 		}
+		// c.modules contains only modules registered in this EvaluationContext;
+		// referenced projects have their own contexts and are never traversed
+		// here. Do not compare projectIdentity: lightweight/host contexts may
+		// leave it unset even though their registered modules share this scope.
 		declaration := module.userTypes[key]
 		if declaration == nil {
 			continue
