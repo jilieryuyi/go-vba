@@ -301,9 +301,31 @@ func (s *AutomationResourceScope) Close() error {
 			}
 		}
 	}
+	// Retain completed prerequisites of pending resources as dependency
+	// nodes. A dependent may fail after its prerequisite has been released;
+	// the complete graph must remain registered so it can move atomically
+	// to another scope for retry.
+	retainedSet := make(map[*AutomationResource]bool, len(pendingSet))
+	for resource := range pendingSet {
+		retainedSet[resource] = true
+	}
+	for changed := true; changed; {
+		changed = false
+		for _, resource := range resources {
+			if !retainedSet[resource] {
+				continue
+			}
+			for _, dependency := range resource.after {
+				if _, registered := resourceSet[dependency]; registered && !retainedSet[dependency] {
+					retainedSet[dependency] = true
+					changed = true
+				}
+			}
+		}
+	}
 	var pending []*AutomationResource
 	for _, resource := range resources {
-		if pendingSet[resource] {
+		if retainedSet[resource] {
 			pending = append(pending, resource)
 		}
 	}
@@ -317,12 +339,14 @@ func (s *AutomationResourceScope) Close() error {
 	s.resources = append(pending, late...)
 	s.mu.Unlock()
 
+	// Completed resources outside the retained dependency closure can now
+	// release their owner links. Retained prerequisites remain attached.
 	// Completed prerequisite nodes may have been retained while dependents
 	// were live. Once this scope pass has processed the whole snapshot, clear
 	// their owner links along with removing them from the registry. Do this
 	// after releasing the scope lock to preserve resource -> scope lock order.
 	for _, resource := range resources {
-		if pendingSet[resource] {
+		if retainedSet[resource] {
 			continue
 		}
 		resource.mu.Lock()
@@ -338,7 +362,7 @@ func (s *AutomationResourceScope) Close() error {
 	// close pass from overtaking the current one and makes WaitForClose's
 	// completion signal include the final ownership snapshot.
 	for _, resource := range pending {
-		if !resource.isDone() {
+		if !pendingSet[resource] || !resource.isDone() {
 			continue
 		}
 		s.mu.Lock()
