@@ -55,11 +55,7 @@ foreach ($testName in $tests) {
 # Re-run the same focused set in one process after isolated runs. This exposes
 # cross-test goroutine/lock contamination that isolated processes cannot reproduce.
 if ($failed.Count -eq 0) {
-    $combinedPattern = '^(' + ($tests -join '|') + ')
-if ($failed.Count -ne 0) { Write-Host "Failed tests: $($failed -join ', ')"; exit 1 }
-Write-Host 'All focused tests passed in isolated processes.'
-exit 0
-
+    $combinedPattern = '^(' + ($tests -join '|') + ')$'
     '===== focused regressions (shared process / test-order check) =====' | Tee-Object -FilePath $logFile -Append
     & go test -p 1 ./internal/runtime -run $combinedPattern -count=1 -v -timeout 60s 2>&1 | Tee-Object -FilePath $logFile -Append
     $combinedExitCode = $LASTEXITCODE
@@ -73,5 +69,5 @@ exit 0
 
 Get-PSDrive -PSProvider FileSystem | Format-Table -AutoSize Name, Root, Free, Used
 if ($failed.Count -ne 0) { Write-Host "Failed tests: $($failed -join ', ')"; exit 1 }
-Write-Host 'All focused tests passed in isolated processes.'
+Write-Host 'All focused tests passed in isolated and shared processes.'
 exit 0
