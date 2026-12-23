@@ -4353,7 +4353,9 @@ func TestAutomationResourceTransferResourcesToMovesDependencyGroupAtomically(t *
 	if err := target.Close(); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"leaf", "middle", "root"}
+	// OwnAfter cleanup follows prerequisite-first ordering, independent
+	// of the reverse/mixed order supplied to the transfer call.
+	want := []string{"root", "middle", "leaf"}
 	if len(order) != len(want) {
 		t.Fatalf("cleanup order = %v, want %v", order, want)
 	}
