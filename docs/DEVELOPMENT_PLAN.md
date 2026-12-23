@@ -1,3 +1,19 @@
+## 2026-12-24 — Reject Commit while a single Stage is cloning
+
+- [x] Inspected `TestAutomationOwnedReferenceCommitRejectsInFlightStage` and confirmed the failure: direct `Commit` guarded only `activeStageBatches`, while `Stage` increments `activeStages` and performs provider Clone outside `tx.mu`. A single in-flight Stage was therefore invisible to the terminal-operation guard.
+- [x] Changed direct `Commit` to reject whenever `activeStages != 0`. This covers both individual Stage and StageBatch (the latter also increments activeStages), preserves the active transaction on rejection, and allows the caller to retry Commit after staging completes.
+- [x] Kept the change scoped to the direct owned-reference Commit guard; no new test file. The existing regression already asserts rejected Commit leaves lifecycle Active, then Stage completes and a subsequent Commit succeeds.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationOwnedReferenceCommitRejectsInFlightStage$' -count=1 -v -timeout 10s` on a local checkout synchronized to this `main` commit.
+- [ ] Run the neighboring `CommitRejectsInFlightStageBatch` test and the reentrant Commit cleanup test fixed in the preceding entry; check coordinator-specific tests separately because coordinated publication has its own admission contract.
+- [ ] After focused tests pass, run the Owned Reference Runtime test group and then `go test ./... -count=1 -v -timeout 10s`. Ignore CI results as requested; this GitHub editing session cannot execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose direct Commit / in-flight Stage race | Root cause confirmed | 100% |
+| Add active Stage admission guard to Commit | Committed on `main`; local execution pending | 90% |
+| Existing regression coverage | Already present in grouped Runtime test file | 100% source review |
+| Focused and full Go verification | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Correct reentrant Commit cleanup concurrency test ordering
 
 - [x] Reproduced the timeout from the checked-in control flow: `closeRejectedStage` uses `cleanupMu.TryLock` and, when Commit already owns the cleanup pass, publishes the rejected Stage owner into `pending` / `pendingImmediate` without invoking its Release recursively.
