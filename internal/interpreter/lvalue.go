@@ -1597,6 +1597,40 @@ func (c *EvaluationContext) convertUDTFieldValueWithDeclaration(reference *ast.T
 		return value.Clone(), nil
 	}
 	initial, kind, typed, err := c.variableDefault(reference)
+	if err != nil && value.Kind() == runtime.UserDefinedKind {
+		// A nested field proxy can be finalized after the declaring module
+		// frame has been suspended. If name lookup is ambiguous in that
+		// frame, the value's declaration identity can still be matched to
+		// the exact UDT declaration registered by this project context.
+		actualName, nameErr := value.UserDefinedTypeName()
+		actualIdentity, identityErr := value.UserDefinedTypeIdentity()
+		if nameErr == nil && identityErr == nil && actualIdentity != "" &&
+			strings.EqualFold(actualName, reference.Name) {
+			key := normalizeIdentifier(reference.Name)
+			for _, module := range c.modules {
+				if module == nil || module.udtIdentities[key] != actualIdentity {
+					continue
+				}
+				declaration := module.userTypes[key]
+				if declaration == nil && module.module != nil {
+					for _, item := range module.module.Declarations {
+						candidate, ok := item.(*ast.UserTypeDeclaration)
+						if ok && candidate != nil && normalizeIdentifier(candidate.Name) == key {
+							declaration = candidate
+							break
+						}
+					}
+				}
+				if declaration == nil {
+					continue
+				}
+				if graphErr := validateUDTValueIdentityGraph(c, value, declaration.Name, actualIdentity); graphErr != nil {
+					return runtime.Variant{}, graphErr
+				}
+				return value.Clone(), nil
+			}
+		}
+	}
 	if err != nil {
 		return runtime.Variant{}, err
 	}
