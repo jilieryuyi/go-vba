@@ -806,9 +806,11 @@ func (tx *AutomationOwnedReferenceTransaction) closeRejectedStage(owner *Automat
 		tx.mu.Lock()
 		tx.assignPendingOrderLocked(owner)
 		// Rejected Stage cleanup is the one class that the active pass
-		// drains immediately after its current Release callback. Generic
-		// reentrant closeOwners work stays in pending for the next explicit
-		// retry, so it cannot be consumed or hidden by this callback's drain.
+		// drains immediately after its current Release callback. Keep it in
+		// the public pending queue as well as the priority queue: observers
+		// and lifecycle diagnostics must see every retained owner while the
+		// callback is blocked. The active pass removes this mirrored entry
+		// when it promotes pendingImmediate, preventing duplicate retries.
 		for _, existing := range tx.pendingImmediate {
 			if existing == owner {
 				tx.mu.Unlock()
@@ -816,6 +818,7 @@ func (tx *AutomationOwnedReferenceTransaction) closeRejectedStage(owner *Automat
 			}
 		}
 		tx.pendingImmediate = append(tx.pendingImmediate, owner)
+		tx.pending = append(tx.pending, owner)
 		tx.cleanupGeneration++
 		tx.mu.Unlock()
 		return cause
@@ -1608,6 +1611,21 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 			// active pass before older detached owners are released.
 			immediate := tx.pendingImmediate
 			tx.pendingImmediate = nil
+			if len(immediate) != 0 {
+				immediateSet := make(map[*AutomationOwnedValue]struct{}, len(immediate))
+				for _, owner := range immediate {
+					if owner != nil {
+						immediateSet[owner] = struct{}{}
+					}
+				}
+				remaining := tx.pending[:0]
+				for _, owner := range tx.pending {
+					if _, promoted := immediateSet[owner]; !promoted {
+						remaining = append(remaining, owner)
+					}
+				}
+				tx.pending = remaining
+			}
 			if tx.inFlightOwners == nil {
 				tx.inFlightOwners = make(map[*AutomationOwnedValue]struct{}, len(immediate))
 			}
