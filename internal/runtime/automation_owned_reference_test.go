@@ -8463,6 +8463,13 @@ func TestAutomationOwnedReferenceCommitCleanupErrorReportsCommittedState(t *test
 	if err := CloseOwnedAutomationValue(value); err != nil { t.Fatal(err) }
 
 	oldWrapper.failClose = false
+	// Begin owns an independent snapshot clone of the old cell value. The
+	// fixture propagates failClose to clones, so clear the injected failure on
+	// that snapshot too; this retry is intended to verify recovery of the
+	// committed transaction's failed old-owner cleanup, not a second failure.
+	if oldWrapper.lastClone != nil {
+		oldWrapper.lastClone.failClose = false
+	}
 	if err := tx.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup: %v", err) }
 	if oldWrapper.closed != 2 { t.Fatalf("old value Release attempts = %d, want 2", oldWrapper.closed) }
 	if err := cell.Close(); err != nil { t.Fatal(err) }
