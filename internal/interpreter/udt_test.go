@@ -3608,7 +3608,19 @@ func TestByRefNestedUDTTypedObjectArrayElementReplacementWritesBack(t *testing.T
 		t.Fatalf("initialize nested typed object array: %v", err)
 	}
 
-	before, err := ctx.Evaluate(parseExpressionForContext("source.Items(0)"))
+	state := ctx.modules[normalizeIdentifier(module.Name)]
+	readSourceElement := func() (runtime.Variant, error) {
+		record, err := state.variables.Get("source")
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		items, err := record.Field("Items")
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		return items.ArrayAt([]int64{0})
+	}
+	before, err := readSourceElement()
 	if err != nil {
 		t.Fatalf("read caller element before call: %v", err)
 	}
@@ -3630,7 +3642,7 @@ func TestByRefNestedUDTTypedObjectArrayElementReplacementWritesBack(t *testing.T
 	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("ForwardClearNestedObjectArrayByRef source")); err != nil {
 		t.Fatalf("forward ByRef nested object-array replacement: %v", err)
 	}
-	after, err := ctx.Evaluate(parseExpressionForContext("source.Items(0)"))
+	after, err := readSourceElement()
 	if err != nil {
 		t.Fatalf("read caller element after call: %v", err)
 	}
