@@ -3139,3 +3139,17 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Correct partial-lease/later-panic fixture sequencing | Committed on main | 100% |
 | Preserve rollback ordering and retry assertions | Complete | 100% |
 | Focused and runtime package verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Make nested-array rollback panic fixture reachable
+
+- [x] Diagnosed the same sequencing contradiction in the nested-array test: Beta returned a non-nil lease plus an error, which correctly terminates cloning before Gamma can panic.
+- [x] Changed Beta to a successful lease acquisition and renamed the test to describe the behavior it now verifies: rollback across nested arrays after a later Retain panic. The nested-array traversal, reverse rollback order, untouched later branch, pending cleanup, and retry assertions remain intact.
+- [x] Partial-lease-plus-error behavior remains covered by the dedicated partial-lease tests; no production change or new test file.
+- [ ] Run the renamed nested-array panic test, adjacent nested-array/partial-retain rollback tests, and `go test ./internal/runtime -count=1`. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Correct nested-array fixture sequencing and test name | Committed on main | 100% |
+| Preserve nested rollback and retry coverage | Complete | 100% |
+| Focused and runtime package verification | Pending local execution | 0% |

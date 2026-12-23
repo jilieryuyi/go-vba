@@ -491,7 +491,7 @@ func (owner *nestedArraysRollbackOwner) RetainObjectReference() (ObjectReference
 	return owner.lease, owner.retainErr
 }
 
-func TestCloneOwnedObjectReferencesRollsBackAcrossNestedArraysWithPartialLeaseErrorAndPanic(t *testing.T) {
+func TestCloneOwnedObjectReferencesRollsBackAcrossNestedArraysWithRetainPanic(t *testing.T) {
 	state := &nestedArraysRollbackState{calls: make(map[string]int)}
 	lease := func(name string) ObjectReferenceLease {
 		return &nestedArraysRollbackLease{state: state, name: name}
@@ -500,13 +500,9 @@ func TestCloneOwnedObjectReferencesRollsBackAcrossNestedArraysWithPartialLeaseEr
 		return ObjectValue(&nestedArraysRollbackOwner{lease: lease(name)})
 	}
 
-	partialLeaseErr := errors.New("Beta returned a lease and an error")
 	retainPanic := errors.New("Gamma retain panic inside nested array")
 	innerRecord := UserDefinedValueWithIdentity("InnerRecord", "nested-arrays:Inner", map[string]Variant{
-		"Beta": ObjectValue(&nestedArraysRollbackOwner{
-			lease:     lease("Beta"),
-			retainErr: partialLeaseErr,
-		}),
+		"Beta":  object("Beta"),
 		"Gamma": ObjectValue(&nestedArraysRollbackOwner{panicValue: retainPanic}),
 	})
 	innerArray := Array([]Variant{innerRecord})
