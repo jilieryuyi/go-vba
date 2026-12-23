@@ -1147,3 +1147,18 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Preserve direct status-triggered cleanup behavior and explicit retries | Committed on main | 100% |
 | Focused reentrant retry verification | Awaiting local execution | 0% |
 | Runtime package verification | Awaiting local execution | 0% |
+
+
+## 2026-12-24 — Preserve reentrant owner ordering after failed retry
+
+- [x] Diagnosed `TestAutomationOwnedReferenceCellRetryCleanupKeepsReentrantOwnerNewest`: the cleanup loop immediately consumed an owner registered from inside B's Release callback even though the same pass had failed to release older A/B owners. That violated the retry boundary and prevented the newly registered owner from remaining newest pending work.
+- [x] Changed the reconciliation point: when reentrant work arrives and the current batch has failed owners or cleanup scopes, restore the failed obligations ahead of the new work and return an incomplete result. A later explicit retry then processes the reentrant owner first, followed by the older failed owners. If no cleanup failed, the existing same-pass draining behavior for reentrant work remains.
+- [x] Updated the existing `internal/runtime/automation_owned_reference.go`; no new files.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationOwnedReferenceCellRetryCleanupKeepsReentrantOwnerNewest$' -count=1 -v`, related reentrant cleanup/LIFO tests, and `go test ./internal/runtime -count=1`. Go tests were not run in this GitHub editing session; no passing result is claimed. CI results are intentionally ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify same-pass draining of reentrant owners after failures | Complete | 100% |
+| Defer new owners while preserving failed-owner acquisition order | Committed on main | 100% |
+| Focused reentrant LIFO retry verification | Awaiting local execution | 0% |
+| Runtime package verification | Awaiting local execution | 0% |
