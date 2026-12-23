@@ -1679,19 +1679,35 @@ MutateDrawing drawing
 `)); err != nil {
 		t.Fatalf("invoke ByVal nested UDT array procedure: %v", err)
 	}
+	moduleState := ctx.modules[normalizeIdentifier(module.Name)]
+	if moduleState == nil || moduleState.variables == nil {
+		t.Fatal("registered module variable environment is unavailable")
+	}
+	drawing, err := moduleState.variables.Get("drawing")
+	if err != nil {
+		t.Fatalf("read caller drawing: %v", err)
+	}
+	points, err := drawing.Field("Points")
+	if err != nil {
+		t.Fatalf("read caller drawing.Points: %v", err)
+	}
 	for _, tc := range []struct {
-		expression string
+		index int64
 		want int64
 	}{
-		{"drawing.Points(0).Count", 5},
-		{"drawing.Points(1).Count", 6},
+		{0, 5},
+		{1, 6},
 	} {
-		got, err := ctx.Evaluate(parseExpressionForContext(tc.expression))
-		if err != nil {
-			t.Fatalf("%s: %v", tc.expression, err)
+		point, readErr := points.ArrayAt([]int64{tc.index})
+		if readErr != nil {
+			t.Fatalf("drawing.Points(%d): %v", tc.index, readErr)
 		}
-		if n, _ := got.Int64(); n != tc.want {
-			t.Fatalf("%s = %v, want %d; nested UDT array elements must be isolated by ByVal", tc.expression, got, tc.want)
+		got, readErr := point.Field("Count")
+		if readErr != nil {
+			t.Fatalf("drawing.Points(%d).Count: %v", tc.index, readErr)
+		}
+		if n, valueErr := got.Int64(); valueErr != nil || n != tc.want {
+			t.Fatalf("drawing.Points(%d).Count = %v, %v; want %d; nested UDT array elements must be isolated by ByVal", tc.index, got, valueErr, tc.want)
 		}
 	}
 }
