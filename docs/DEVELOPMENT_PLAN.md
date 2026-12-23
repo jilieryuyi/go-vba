@@ -2373,3 +2373,17 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Preserve structural UDT validation while deferring profile-specific cycle checks | Complete | 100% |
 | Allow module-local Enum types and recursive declarations to reach layout validation | Committed on main (669fbc0b) | 100% |
 | Focused and adjacent interpreter regression execution | Awaiting test execution | 0% |
+
+
+## 2026-12-24 — Correct module visibility in fixed-length String ByRef array fixture
+
+- [x] Traced the binding failure to the fixture's module-level `codes3`/`codes2` declarations omitting an access modifier. VBA module variables default to Private, while the test invokes the public procedure from the project scope; `findVisibleVariable` correctly does not expose private module members to that caller.
+- [x] Marked only the fixture's array declaration Public so the project-scope call is legal. Kept the production visibility rules unchanged; the test continues to cover matching and mismatched fixed-width ByRef element widths.
+- [x] Reused `procedure_test.go`; no new test file and no production-code change.
+- [ ] Run `TestByRefFixedLengthStringArrayRequiresMatchingElementWidth` and adjacent ByRef array/visibility tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify private-by-default module variables as the cause | Complete | 100% |
+| Make fixture visibility explicit without weakening production access checks | Committed on main (4956e990) | 100% |
+| Focused and adjacent interpreter regression execution | Awaiting test execution | 0% |
