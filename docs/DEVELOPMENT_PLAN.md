@@ -1,3 +1,18 @@
+## 2026-12-24 — Correct the ParamArray AST fixture in planned argument binding
+
+- [x] Traced the failure to validateProcedureParameters rejecting the manually constructed ParamArray declaration before argument binding executes.
+- [x] Confirmed the VBA declaration contract requires ParamArray to be a final ByVal Variant array; the test fixture already specified ByVal, Variant, and final position but omitted IsArray=true.
+- [x] Corrected only the target fixture in internal/interpreter/argument_binding_test.go; retained the production validation and existing test-file organization.
+- [ ] Run go test ./internal/interpreter -run '^TestBindPlannedProcedureArgumentsPreservesByRefAndPacksParamArray$' -count=1 -v -timeout 10s.
+- [ ] Run related ParamArray declaration/planning/binding tests, then go test ./internal/interpreter. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose declaration validation failure | Complete | 100% |
+| Correct ParamArray fixture metadata | Committed on main; awaiting focused test | 100% |
+| Focused regression and adjacent tests | Pending local execution | 0% |
+| Interpreter suite verification | Pending | 0% |
+
 ## 2026-12-24 — Exercise the guarded DispatchReference.Read panic path in Bind
 
 - [x] Confirmed production readDispatchReference already recovers host callback panics and returns DispatchReferenceCallbackPanicError with operation DispatchReference.Read.
