@@ -1,3 +1,19 @@
+## 2026-12-24 — Release Commit owners independently of older queued cleanup
+
+- [x] Diagnosed `TestAutomationOwnedReferenceTransactionRetryDoesNotOverlapCommitRelease`: `closeOwners` returned early whenever an older owner was pending, so Commit skipped releasing its newly transferred owners. The test's old-owner Release callback was consequently never entered.
+- [x] Changed terminal cleanup to isolate and release only the owners newly transferred by the current Commit/Rollback, preserving older pending owners for explicit `RetryCleanup`.
+- [x] Added `activeTerminalCleanupOperations` so reentrant/concurrent retry calls do not consume the older queue while this isolated terminal batch is running. Cleanup callbacks still execute without `tx.mu`; failed newly transferred owners are re-queued with their original acquisition order.
+- [x] Kept all regression coverage in the existing `automation_owned_reference_test.go`; no new test file.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationOwnedReferenceTransactionRetryDoesNotOverlapCommitRelease$' -count=1 -v -timeout 10s` on a local checkout synchronized to `main`.
+- [ ] Re-run the reentrant Stage during Commit tests, Commit/Rollback cleanup retry tests, concurrent RetryCleanup and lifecycle tests; then the focused Owned Reference Runtime group and `go test ./... -count=1 -v -timeout 10s`. Ignore CI results as requested; this GitHub editing session cannot execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose Commit callback not entered when older cleanup is pending | Root cause confirmed | 100% |
+| Release only newly transferred terminal owners | Committed on `main` (`ca0fafd2`, ordering follow-up `a47b04c9`) | 90% |
+| Prevent reentrant retry from consuming older queued obligations | Guard added; regression execution pending | 85% |
+| Focused and full Go verification | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Investigate reentrant Stage Release failure during Commit
 
 - [x] Confirmed the failing regression is already grouped in `internal/runtime/automation_owned_reference_test.go`; no test-file split is needed.
