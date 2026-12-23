@@ -941,15 +941,16 @@ func (tx *AutomationOwnedReferenceTransaction) closeRejectedStage(owner *Automat
 			break
 		}
 	}
-	if !immediate {
-		tx.pendingImmediate = append(tx.pendingImmediate, owner)
-	}
 	// A terminal cleanup pass may be executing a provider Release callback
 	// without holding cleanupMu. Reentrant Stage must leave its rejected owner
-	// queued for the next explicit retry instead of opportunistically closing
-	// it after the callback returns; otherwise LifecycleStatus can incorrectly
-	// report complete as soon as Commit's original pass finishes.
+	// in pending, but not pendingImmediate: the active pass drains that mirror
+	// after callbacks and would otherwise consume the new obligation itself.
+	// pendingImmediate remains reserved for reentrancy under cleanupMu, where
+	// a later pass must promote it after the serialized callback returns.
 	cleanupPassActive := tx.activeCleanupOperations != 0
+	if !immediate && !cleanupPassActive {
+		tx.pendingImmediate = append(tx.pendingImmediate, owner)
+	}
 	tx.mu.Unlock()
 
 	if cleanupPassActive {
