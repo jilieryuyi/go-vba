@@ -281,3 +281,14 @@
 | Retain object references in successful Array results | Committed on main | 100% |
 | Focused Array builtin regression verification | Awaiting user run | 0% |
 | Interpreter package regression verification | Pending | 0% |
+
+
+## 2026-12-24 — Windows recovery gate trace does not match current main
+
+The latest supplied `TestAtomicHostCommitBeforeReceiptPublicationRecoversAcrossLeaseHandoff` failure reports `NtCreateFile relative recovery gate open-if` and NTSTATUS `0xc000000d`. Current `main` is `c24ffe92da493a1a4a2e03e23e26852747512640`; `host_argument_transaction_mutation_batch_recovery_gate_open_windows.go` no longer performs `FILE_OPEN_IF`. It performs `FILE_CREATE`, then `FILE_OPEN` only on `STATUS_OBJECT_NAME_COLLISION`, and preserves open-only behavior for identity validation. The operation label in the supplied trace is therefore incompatible with the checked-in source. Do not make another native API change based on this stale trace.
+
+Next actions:
+- On the failing Windows machine, run `git rev-parse HEAD`; require exact SHA `c24ffe92da493a1a4a2e03e23e26852747512640`.
+- Rebuild (avoid reusing cached test binaries) and run `go test . -run '^TestAtomicHostCommitBeforeReceiptPublicationRecoversAcrossLeaseHandoff$' -count=1 -v`.
+- If the current source fails, capture both `FILE_CREATE` and fallback `FILE_OPEN` return/IO_STATUS_BLOCK statuses and the exact SHA. Preserve root-relative directory identity, no-reparse-point behavior, and exclusive create semantics.
+- CI remains ignored; only local Go test evidence updates verification status.
