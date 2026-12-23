@@ -301,8 +301,8 @@ func TestBuildNativeAutomationSafeArrayPutElementUsesCOMDimensionOrder(t *testin
 	if err != nil { t.Fatalf("BuildNativeAutomationSafeArray: %v", err) }
 	if err := scope.Close(); err != nil { t.Fatalf("scope.Close: %v", err) }
 	if len(received) != 12 { t.Fatalf("SafeArrayPutElement calls=%d, want 12", len(received)) }
-	wantFirst := []int32{8, -2, 4}
-	wantLast := []int32{7, 0, 5}
+	wantFirst := []int32{7, -2, 4}
+	wantLast := []int32{8, 0, 5}
 	if !reflect.DeepEqual(received[0], wantFirst) || !reflect.DeepEqual(received[11], wantLast) {
 		t.Fatalf("first/last COM indices=%v/%v, want %v/%v", received[0], received[11], wantFirst, wantLast)
 	}
