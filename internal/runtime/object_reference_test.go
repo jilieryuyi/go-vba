@@ -1340,8 +1340,11 @@ func TestCloneOwnedObjectReferencesForTracksOwnerLeases(t *testing.T) {
 	if closed, active := token.Status(); !closed || active != 0 {
 		t.Fatalf("final token status = (closed %v, active %d), want (true, 0)", closed, active)
 	}
+	if _, err := CloneOwnedObjectReferencesFor(ObjectValue(owner), token); !errors.Is(err, ErrObjectReferenceOwnerClosed) {
+		t.Fatalf("clone after owner fully drained error = %v, want ErrObjectReferenceOwnerClosed", err)
+	}
 	if state.retains != 2 || state.closes != 2 {
-		t.Fatalf("retain/close calls = %d/%d, want 2/2 (the rejected acquisition must roll back)", state.retains, state.closes)
+		t.Fatalf("retain/close calls = %d/%d, want 2/2 (the rejected acquisition must roll back, and a drained owner must not call Host)", state.retains, state.closes)
 	}
 }
 

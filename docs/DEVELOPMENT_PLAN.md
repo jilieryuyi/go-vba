@@ -3055,6 +3055,7 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 - [x] Preserved teardown synchronization: `CloseAdmission` counts in-flight acquisitions, `AcquisitionsDone` waits for both clone transactions and Retain reservations, and `Done` remains gated by active leases and pending rollback cleanup.
 - [x] Kept the terminal boundary intact: once `Done` has closed, `beginClone` rejects without invoking Host code; callbacks are permitted after admission closes only while the owner still has outstanding teardown work.
 - [x] Reused `internal/runtime/object_reference_test.go`; no new test file.
+- [x] Extended the same owner-lease test to verify that a fully drained token still rejects future clones without invoking Host Retain.
 - [ ] Run `go test ./internal/runtime -run '^TestCloneOwnedObjectReferencesForTracksOwnerLeases$' -count=1 -v -timeout 10s` locally.
 - [ ] Run adjacent owner-token admission, clone rollback, panic rollback, and `go test ./internal/runtime -count=1`. Ignore CI results.
 
