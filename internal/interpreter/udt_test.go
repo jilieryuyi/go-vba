@@ -2019,7 +2019,9 @@ func TestCrossModulePrivateUDTVariantPropertyGetArrayRejectsSameNamedForeignElem
 	if err := ctx.DeclareVariable("holder", holder); err != nil {
 		t.Fatalf("declare property provider: %v", err)
 	}
-	if err := ctx.Execute(parseStatementsForContext("holder.Items = records")); err != nil {
+	// The source array belongs to the source module's scope. Execute the
+	// Property Let there so the unqualified module variable resolves correctly.
+	if err := ctx.ExecuteModule(source.Name, parseStatementsForContext("holder.Items = records")); err != nil {
 		t.Fatalf("store source array in Variant property: %v", err)
 	}
 
