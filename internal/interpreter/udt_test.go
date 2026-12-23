@@ -3310,7 +3310,7 @@ func TestByValNestedUDTArrayParameterDoesNotShareNestedArrayStorage(t *testing.T
 	if got, err := value.Int64(); err != nil || got != 7 {
 		t.Fatalf("caller Children(0).Value = %v, %v; want 7 after ByVal nested mutation", value, err)
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }
 
 // Source: internal/interpreter/udt_nested_dynamic_array_mixed_byref_byval_test.go
