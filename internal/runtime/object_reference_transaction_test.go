@@ -883,10 +883,11 @@ func TestCloneOwnedObjectReferencesRetainsPartialLeaseBeforeLaterRetainPanic(t *
 
 // Source: object_reference_transaction_partial_retain_test.go
 type partialRetainRollbackState struct {
-	retainCalls int
-	failAt      int
-	closeCalls  map[int]int
-	closeOrder  []int
+	retainCalls   int
+	retainErrorAt int
+	failAt        int
+	closeCalls    map[int]int
+	closeOrder    []int
 }
 
 type partialRetainRollbackLease struct {
@@ -915,7 +916,7 @@ func (owner *partialRetainRollbackOwner) RetainObjectReference() (ObjectReferenc
 	owner.state.retainCalls++
 	id := owner.state.retainCalls
 	lease := &partialRetainRollbackLease{state: owner.state, id: id}
-	if id == 2 {
+	if id == owner.state.retainErrorAt {
 		// A lease returned together with an error is still an acquired
 		// resource and must participate in transaction rollback.
 		return lease, errors.New("injected retain failure after partial acquisition")
@@ -924,7 +925,7 @@ func (owner *partialRetainRollbackOwner) RetainObjectReference() (ObjectReferenc
 }
 
 func TestCloneOwnedObjectReferencesRollsBackPartialRetainAndPreservesFailedRelease(t *testing.T) {
-	state := &partialRetainRollbackState{failAt: 2, closeCalls: make(map[int]int)}
+	state := &partialRetainRollbackState{retainErrorAt: 2, failAt: 2, closeCalls: make(map[int]int)}
 	owner := &partialRetainRollbackOwner{state: state}
 	source := Array([]Variant{ObjectValue(owner), ObjectValue(owner)})
 
@@ -966,7 +967,7 @@ func TestCloneOwnedObjectReferencesRollsBackPartialRetainAndPreservesFailedRelea
 }
 
 func TestCloneOwnedObjectReferencesForTracksPartialRetainUntilRollbackRetry(t *testing.T) {
-	state := &partialRetainRollbackState{failAt: 1, closeCalls: make(map[int]int)}
+	state := &partialRetainRollbackState{retainErrorAt: 1, failAt: 1, closeCalls: make(map[int]int)}
 	owner := &partialRetainRollbackOwner{state: state}
 	token := NewObjectReferenceOwnerToken()
 

@@ -3065,3 +3065,19 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Allow rejected acquisition to reach finishRetain and transaction rollback | Committed on main | 100% |
 | Focused owner-lease rollback regression | Pending local execution | 0% |
 | Adjacent owner-token and runtime package regressions | Pending local execution | 0% |
+
+
+## 2026-12-24 — Configure partial-retain failure point in shared runtime fixture
+
+- [x] Diagnosed `TestCloneOwnedObjectReferencesForTracksPartialRetainUntilRollbackRetry`: its one-element clone expected a partial acquisition error on the first Retain, while the shared fixture hard-coded failure on call two.
+- [x] Added an explicit `retainErrorAt` fixture setting; the existing two-element rollback test keeps failure on call two, and the owner-token retry test injects it on call one.
+- [x] Kept `failAt` independent for the Close failure/retry path, preserving reverse rollback order and retry assertions.
+- [x] Reused `internal/runtime/object_reference_transaction_test.go`; no new test file and no production behavior change.
+- [ ] Run both partial-retain rollback tests locally, then adjacent runtime transaction tests and `go test ./internal/runtime -count=1`. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify mismatch between one-element test and hard-coded second-call failure | Complete | 100% |
+| Make partial-retain injection point explicit | Committed on main | 100% |
+| Focused rollback/retry tests | Pending local execution | 0% |
+| Runtime package regression tests | Pending local execution | 0% |
