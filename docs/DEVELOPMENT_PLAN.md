@@ -2429,3 +2429,19 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Identify over-restrictive project identity filter in local module fallback | Complete | 100% |
 | Resolve unique UDTs from the context-local module registry | Committed on main (8fc3a28b) | 100% |
 | Focused and adjacent interpreter regression execution | Awaiting test execution | 0% |
+
+
+## 2026-12-24 — Read nested UDT object-array slots through their owning module
+
+- [x] Traced `TestByRefNestedUDTTypedObjectArrayElementReplacementWritesBack` failure to test setup: `ctx.Evaluate` ran in the root evaluation context, where the StandardModule-local identifier `source` is not visible.
+- [x] Reused the registered module's variable store to read the UDT value, then its `Items` field and element. Both pre-call and post-call observations now use the same module-scoped storage path, preserving the test's ownership/disposal assertions.
+- [x] Test-only correction in `internal/interpreter/udt_test.go`; no new test file and no production behavior change.
+- [ ] Run `go test ./internal/interpreter -run '^TestByRefNestedUDTTypedObjectArrayElementReplacementWritesBack$' -count=1 -v -timeout 10s`.
+- [ ] Run adjacent nested typed-object-array ByRef forwarding/replacement and UDT field write-back tests, then the interpreter package suite. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose module-scope lookup mismatch | Complete | 100% |
+| Correct test observations to use module-owned storage | Committed on main; awaiting local execution | 100% |
+| Focused nested typed-object-array regression | Pending local execution | 0% |
+| Adjacent UDT/ByRef regression suite | Pending | 0% |
