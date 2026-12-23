@@ -1,3 +1,19 @@
+## 2026-12-24 — Correct reentrant Commit cleanup concurrency test ordering
+
+- [x] Reproduced the timeout from the checked-in control flow: `closeRejectedStage` uses `cleanupMu.TryLock` and, when Commit already owns the cleanup pass, publishes the rejected Stage owner into `pending` / `pendingImmediate` without invoking its Release recursively.
+- [x] Confirmed the active Commit cleanup pass drains `pendingImmediate` only after the current outer Release callback returns. The test previously waited for the nested Release callback to start before closing `outerRelease`, while that callback itself waited for `outerRelease`; this is a deterministic test-side circular wait, not a missing production cleanup transition.
+- [x] Reordered `TestAutomationOwnedReferenceCommitMergesReentrantCleanupAcrossConcurrentRetries` so reentrant Stage return and pending admission are asserted first, the outer callback is released, and then the nested Release is observed while two concurrent RetryCleanup calls verify non-blocking serialization and no duplicate callback.
+- [x] Kept the regression in the existing `internal/runtime/automation_owned_reference_test.go`; no additional test file or production-code change.
+- [ ] Run the focused test and related Commit/reentrant cleanup tests on a local checkout synchronized to this `main` commit. This GitHub editing session cannot execute Go tests; no pass is claimed.
+- [ ] After focused tests pass, continue the existing Owned Reference focused suite and full Go suite. Ignore CI results as requested.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose Commit/reentrant rejected-Stage timeout | Root cause confirmed: test waits for deferred callback before releasing outer callback | 100% |
+| Correct concurrent retry test synchronization | Updated on `main`; local execution pending | 90% |
+| Production cleanup serialization / pending queue | No production change; existing deferred-drain semantics preserved | 100% source review |
+| Focused and full Go verification | Awaiting local execution | 0% |
+
 ## 2026-12-22 — Enforce synchronized checkout for recurring Runtime failures
 
 - [x] Re-fetched current remote `main` and compared the checked-in Runtime source with the reported assertions. The current source has the intended pending-queue merge in `closeRejectedStage` and avoids an implicit cleanup retry in `closeOwners`; the reported behavior is consistent with running a checkout that does not contain those changes, but the user's local HEAD has not been provided, so this remains a diagnosis rather than a confirmed cause.
