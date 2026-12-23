@@ -1417,7 +1417,7 @@ func TestClassHostPartialLeaseAcquisitionRollbackTransfersToContextClose(t *test
 func TestClassHostTypedObjectArrayAliasesCommitReplacementAndPreserveIdentity(t *testing.T) {
 	const (
 		customerTypeName = "Customer"
-		customerIdentity = "project.crm.customer"
+		customerIdentity = "project.crm::customer"
 	)
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.RegisterClassModuleWithIdentity("project.crm", &ast.Module{
