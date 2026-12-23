@@ -545,3 +545,19 @@
 | Root cause diagnosis | Complete | 100% |
 | Conservative nested UDT declaration recovery | Committed on main (`be2166ab`) | 100% |
 | Focused and package regression verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Variant-returned cross-module Private UDT array assignment
+
+- Starting source fix committed directly to `main`: `9aedf38018aee611ae43041a1cc03e8f20214d5e`.
+- Root cause: scalar UDT assignment validation used `declaredUDTType`, but typed UDT arrays store their element contract in `arrayElementDefault`. Assigning an array returned through Variant skipped per-element UDT identity validation, allowing a same-named Private UDT from another module to be accepted.
+- Added pre-commit validation of each allocated array element's UDT name and declaration identity, traversing all dimensions and respecting actual array bounds.
+- Reused `internal/interpreter/environment.go` and the existing consolidated `internal/interpreter/udt_test.go` regression; no test file was added.
+- No local Go test execution is available in this GitHub editing session. The focused function-return and adjacent Property Get tests remain pending; no pass is claimed. CI results are ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose typed UDT array assignment identity gap | Complete | 100% |
+| Implement pre-commit array element identity validation | Committed on `main` | 100% |
+| Focused function-return and Property Get regressions | Pending local execution | 0% |
+| Adjacent UDT-array and interpreter suite verification | Pending local execution | 0% |
