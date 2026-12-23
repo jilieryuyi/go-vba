@@ -758,23 +758,42 @@ func automationValueToVariant(value AutomationValue, cleanup *AutomationResource
 		}
 		return automationValueToVariant(current, cleanup, resources, depth + 1)
 	}
-	if err := value.Validate(); err != nil {
-		return Variant{}, err
-	}
 	if value.VARTYPE&AutomationVTArray != 0 {
-		items := value.Value.([]AutomationValue)
+		// Validate the array descriptor without recursively reading VT_BYREF
+		// elements. Each reference is read exactly once by the conversion path
+		// below; a validation-only snapshot could fail cleanup before the
+		// conversion transaction has registered its rollback obligation.
+		if value.VARTYPE != AutomationVTArray|AutomationVTVariant {
+			return Variant{}, fmt.Errorf("unsupported Automation SAFEARRAY VARTYPE %#x", value.VARTYPE)
+		}
+		items, ok := value.Value.([]AutomationValue)
+		if !ok {
+			return Variant{}, fmt.Errorf("Automation SAFEARRAY payload has type %T", value.Value)
+		}
+		if len(value.Bounds) == 0 {
+			if len(items) != 0 {
+				return Variant{}, fmt.Errorf("Automation array has elements but no bounds")
+			}
+			return UnallocatedArray(), nil
+		}
+		count, err := arrayElementCount(value.Bounds)
+		if err != nil {
+			return Variant{}, fmt.Errorf("invalid Automation SAFEARRAY bounds: %w", err)
+		}
+		if count != len(items) {
+			return Variant{}, fmt.Errorf("Automation array bounds describe %d elements, payload has %d", count, len(items))
+		}
 		converted := make([]Variant, len(items))
 		for i := range items {
-			var err error
-			converted[i], err = automationValueToVariant(items[i], cleanup, resources, depth + 1)
+			converted[i], err = automationValueToVariant(items[i], cleanup, resources, depth+1)
 			if err != nil {
 				return Variant{}, fmt.Errorf("Automation array element %d: %w", i, err)
 			}
 		}
-		if len(value.Bounds) == 0 {
-			return UnallocatedArray(), nil
-		}
 		return Variant{kind: ArrayKind, array: converted, arrayBounds: append([]ArrayBound(nil), value.Bounds...), arrayDefault: variantPointer(Empty())}, nil
+	}
+	if err := value.Validate(); err != nil {
+		return Variant{}, err
 	}
 	switch value.VARTYPE {
 	case AutomationVTEmpty:
