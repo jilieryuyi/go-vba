@@ -2700,3 +2700,18 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Add unique module-private Enum fallback while retaining ambiguity and identity checks | Committed on main (9eb50d01) | 100% |
 | Focused same-private-Enum alias regression | Pending local execution | 0% |
 | Adjacent Enum visibility, identity and alias regressions | Pending | 0% |
+
+## 2026-12-24 — Resolve class-private UDT from declaration scope during Host ByRef preflight
+
+- [x] Traced `TestClassHostByRefAliasAcceptsSamePrivateUDTDeclaration`: `lookupUserType` checked the class `declarationScope.userTypes` index but, unlike `currentModule`, did not fall back to the owning module AST. The class module's Private `Payload` declaration therefore remained invisible when the index was incomplete during Host ByRef cell construction, producing `unsupported declaration type`.
+- [x] Added a declaration-scope AST fallback immediately after the indexed lookup. It resolves only a matching UDT declared by that exact class module, before project-wide unique-name fallback, and leaves existing ambiguity and referenced-project isolation behavior unchanged.
+- [x] Reused `internal/interpreter/context.go` and the existing regression in `internal/interpreter/class_runtime_test.go`; no new test files.
+- [ ] Run `go test ./internal/interpreter -run '^TestClassHostByRefAliasAcceptsSamePrivateUDTDeclaration$' -count=1 -v -timeout 10s`.
+- [ ] Run adjacent class-private UDT default-value/identity, duplicate private UDT ambiguity, foreign nested UDT rejection, same-private Enum alias, and full interpreter tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify missing class declaration-scope AST fallback in Private UDT lookup | Complete | 100% |
+| Resolve matching Private UDT from owning class module AST | Committed on main (73926569) | 100% |
+| Focused same-private-UDT alias regression | Pending local execution | 0% |
+| Adjacent UDT identity, ambiguity, isolation and Enum regressions | Pending | 0% |
