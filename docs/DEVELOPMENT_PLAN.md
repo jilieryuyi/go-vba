@@ -1030,7 +1030,7 @@
 | Commit transfer/release timeout | Requires complete goroutine dump | 20% |
 | Full test suite | Not run in this GitHub editing session | 0% |
 
-Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
+Current expected remote `main` HEAD: `d4a3681ea74535bb787351cb83bd75c53f73e9fe`.
 
 ## 2026-12-22 — Serialize transaction cleanup passes and preserve reentrant work
 
