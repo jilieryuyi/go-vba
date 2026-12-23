@@ -2106,9 +2106,12 @@ func (c *EvaluationContext) declaredObjectIdentity(reference *ast.TypeReference)
 }
 
 func (c *EvaluationContext) declaredObjectType(reference *ast.TypeReference) string {
-	if reference == nil || reference.IsVariant || reference.IsObject {
+	if reference == nil || reference.IsVariant {
 		return ""
 	}
+	// IsObject marks an object-reference declaration, not necessarily the
+	// untyped VBA Object type. Resolve named Class and external object types
+	// even when that flag is set; the "Object" case below remains untyped.
 	switch strings.ToLower(reference.Name) {
 	case "variant", "object", "boolean", "byte", "integer", "long", "longlong", "longptr", "single", "double", "currency", "date", "string", "decimal":
 		return ""
