@@ -1,3 +1,19 @@
+## 2026-12-24 — Keep lifecycle incomplete when RetryCleanup passes overlap
+
+- [x] Diagnosed `TestAutomationOwnedReferenceLifecycleStatusRetainsReentrantRetryIncompleteState`: the outer pass's Release callback re-enters `RetryCleanupStatus`. The nested pass is correctly non-blocking and may consume reentrant pending work, but the outer pass previously returned complete after the nested pass finished because its final check only inspected the now-zero active-pass count and empty queues.
+- [x] Capture whether another cleanup pass was active at this pass's admission boundary. Any overlapping pass now reports `complete=false`, even if it drains the last queued obligation; a subsequent standalone pass can report completion once all callbacks and queues are quiescent.
+- [x] Kept concurrent disjoint-batch execution and `inFlightOwners` de-duplication unchanged; no new test file.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationOwnedReferenceLifecycleStatusRetainsReentrantRetryIncompleteState$' -count=1 -v -timeout 10s` on a local checkout synchronized to this `main` commit.
+- [ ] Re-run `TestAutomationOwnedReferenceConcurrentRetryRestoresAcquisitionOrder`, `TestAutomationOwnedReferenceConcurrentRetryCleanupProcessesReentrantPendingWithoutLoss`, and related lifecycle/status/reentrant retry tests.
+- [ ] Then run the focused Owned Reference Runtime group and `go test ./... -count=1 -v -timeout 10s`. Ignore CI results as requested; this GitHub editing session cannot execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose completion report during nested retry | Root cause confirmed | 100% |
+| Mark overlapping cleanup-pass results incomplete | Committed on `main`; local execution pending | 90% |
+| Preserve later quiescent completion reporting | Logic retained; regression execution pending | 90% |
+| Focused and full Go verification | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Allow independent RetryCleanup passes to progress concurrently
 
 - [x] Diagnosed `TestAutomationOwnedReferenceConcurrentRetryRestoresAcquisitionOrder`: `retryCleanupStatus` still acquired the transaction-wide `cleanupMu` for the full duration of a pass. The first pass blocked in owner A's external Release, so the second pass could not detach and process newly queued owner B, contradicting the disjoint-batch concurrency contract already documented beside `cleanupMu`.
