@@ -9966,6 +9966,16 @@ func (s *moveThenFailOnceAtSeekVBAStream) Seek(offset int64, whence int) (int64,
 	return s.VBAFileStream.Seek(offset, whence)
 }
 
+// Truncate forwards the optional writable-stream capability so Seek can reach
+// the injected provider failure after applying the normal file-extension rule.
+func (s *moveThenFailOnceAtSeekVBAStream) Truncate(size int64) error {
+	resizer, ok := s.VBAFileStream.(VBAFileStreamResizer)
+	if !ok {
+		return fmt.Errorf("underlying stream does not support truncation")
+	}
+	return resizer.Truncate(size)
+}
+
 // TestBinaryAndRandomSeekRestoreCursorWhenProviderMovesThenErrors verifies
 // that failed positioning is failure-atomic even when the provider moves the
 // underlying cursor before returning its error.
