@@ -8970,6 +8970,12 @@ func TestAutomationOwnedReferenceTransactionStageBatchValidationFailureIsAtomic(
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Declared-type validation is enforced for cells exposed through a
+	// typed ByRef descriptor; merely constructing a cell does not declare
+	// its VARTYPE.
+	if _, err := AutomationOwnedByRefValue(cellB, AutomationVTUnknown); err != nil {
+		t.Fatalf("declare cell B VARTYPE: %v", err)
+	}
 	tx, err := BeginAutomationOwnedReferenceTransaction(cellA, cellB)
 	if err != nil {
 		t.Fatal(err)
