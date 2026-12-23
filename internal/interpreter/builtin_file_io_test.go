@@ -6838,18 +6838,28 @@ func TestCloseAllFilesRetriesFailedCloseWithoutLosingLocks(t *testing.T) {
 
 
 func TestCloseAllFilesJoinsEveryProviderCloseFailure(t *testing.T) {
-	ctx, base := newFileIOContext()
+	ctx, _ := newFileIOContext()
 	var order []int
-	ctx.SetFileSystem(&closeTrackingFileSystem{
-		memoryIOFileSystem: base,
-		order: &order,
-		fail: map[string]bool{"first": true, "second": true},
-	})
 	if err := ctx.OpenFileNumber(10, "second", VBAFileOutput, VBAFileWrite); err != nil {
 		t.Fatal(err)
 	}
 	if err := ctx.OpenFileNumber(2, "first", VBAFileOutput, VBAFileWrite); err != nil {
 		t.Fatal(err)
+	}
+	// Inject close behavior on the registered streams directly. This keeps
+	// the test independent of optional filesystem interface dispatch and
+	// ensures both failures are observed by CloseAllFiles.
+	for _, item := range []struct {
+		number int
+		path   string
+	}{{number: 2, path: "first"}, {number: 10, path: "second"}} {
+		file := ctx.openFiles[item.number]
+		file.stream = &closeTrackingStream{
+			VBAFileStream: file.stream,
+			number:        item.number,
+			order:         &order,
+			fail:          true,
+		}
 	}
 
 	err := ctx.CloseAllFiles()
