@@ -770,31 +770,7 @@ func TestRandomGetPutHomogeneousArrayAndRejectOversizedRecord(t *testing.T) {
 func TestBinaryGetPutHomogeneousMultidimensionalArrayFromSource(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["matrix.bin"] = &memoryVBAStream{}
-	matrix, err := runtime.ArrayWithBounds([]runtime.ArrayBound{
-		{Lower: 1, Upper: 2},
-		{Lower: -1, Upper: 0},
-	}, runtime.Integer(0))
-	if err != nil {
-		t.Fatal(err)
-	}
-	values := []struct {
-		indices []int64
-		value   int16
-	}{
-		{[]int64{1, -1}, 11},
-		{[]int64{1, 0}, -12},
-		{[]int64{2, -1}, 23},
-		{[]int64{2, 0}, 34},
-	}
-	for _, item := range values {
-		if err := matrix.SetArrayAt(item.indices, runtime.Integer(item.value)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := ctx.Variables.Declare("matrix", matrix, false); err != nil {
-		t.Fatal(err)
-	}
-	executeFileSource(t, ctx, "Open \"matrix.bin\" For Binary Access Read Write As #6\nPut #6,, matrix\nmatrix(1, -1) = 0\nmatrix(1, 0) = 0\nmatrix(2, -1) = 0\nmatrix(2, 0) = 0\nSeek #6, 1\nGet #6,, matrix\nClose #6")
+	executeFileSource(t, ctx, "Dim matrix(1 To 2, -1 To 0) As Integer\nmatrix(1, -1) = 11\nmatrix(1, 0) = -12\nmatrix(2, -1) = 23\nmatrix(2, 0) = 34\nOpen \"matrix.bin\" For Binary Access Read Write As #6\nPut #6,, matrix\nmatrix(1, -1) = 0\nmatrix(1, 0) = 0\nmatrix(2, -1) = 0\nmatrix(2, 0) = 0\nSeek #6, 1\nGet #6,, matrix\nClose #6")
 	got, err := ctx.Variables.Get("matrix")
 	if err != nil {
 		t.Fatal(err)
@@ -805,6 +781,15 @@ func TestBinaryGetPutHomogeneousMultidimensionalArrayFromSource(t *testing.T) {
 	}
 	if len(gotBounds) != 2 || gotBounds[0] != (runtime.ArrayBound{Lower: 1, Upper: 2}) || gotBounds[1] != (runtime.ArrayBound{Lower: -1, Upper: 0}) {
 		t.Fatalf("array bounds = %#v, want [[1,2],[-1,0]]", gotBounds)
+	}
+	values := []struct {
+		indices []int64
+		value   int16
+	}{
+		{[]int64{1, -1}, 11},
+		{[]int64{1, 0}, -12},
+		{[]int64{2, -1}, 23},
+		{[]int64{2, 0}, 34},
 	}
 	for _, item := range values {
 		value, err := got.ArrayAt(item.indices)
