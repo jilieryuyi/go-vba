@@ -1798,6 +1798,9 @@ func TestCloneOwnedObjectReferencesPreservesNestedCompositeOwnership(t *testing.
 		"Primary": ObjectValue(&ownedVariantObject{state: state}),
 		"Items": array,
 	})
+	// SetElement retains the assigned COM object while constructing the source
+	// array. Measure only the subsequent recursive clone operation.
+	state.clones = 0
 	cloned, err := CloneOwnedObjectReferences(value)
 	if err != nil { t.Fatal(err) }
 	if state.clones != 2 { t.Fatalf("COM clones = %d, want 2", state.clones) }

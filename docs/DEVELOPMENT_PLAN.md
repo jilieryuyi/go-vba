@@ -3097,3 +3097,17 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Make shared panic-cleanup owner success/failure configurable | Committed on main | 100% |
 | Direct and nested Retain-panic regression tests | Pending local execution | 0% |
 | Runtime package regression tests | Pending local execution | 0% |
+
+
+## 2026-12-24 — Measure nested composite COM clones independently of fixture setup
+
+- [x] Diagnosed the count mismatch in `TestCloneOwnedObjectReferencesPreservesNestedCompositeOwnership`: `SetElement` already performs an owned-reference clone while building the source array, before the operation under test begins.
+- [x] Reset the fixture's clone counter after source construction so the assertion measures only the subsequent recursive UDT/array clone; the expected two COM clones now correspond to the two object leaves visited by that operation.
+- [x] Kept the existing ownership/release assertions and reused `internal/runtime/variant_test.go`; no new test file and no production behavior change.
+- [ ] Run the focused nested-composite ownership test, adjacent Variant clone/rollback tests, and `go test ./internal/runtime -count=1`. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Separate source-fixture retain from clone operation accounting | Complete | 100% |
+| Correct nested composite clone-count assertion setup | Committed on main | 100% |
+| Focused and runtime package verification | Pending local execution | 0% |
