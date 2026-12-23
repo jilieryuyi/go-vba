@@ -1,3 +1,18 @@
+## 2026-12-24 — Isolate StageBatch peers before deferred clone rollback retry
+
+- [x] Confirmed the failing regression is present on current main: a successful candidate clone precedes a later nested clone rollback failure; the test requires one initial cleanup attempt for each independent obligation, followed by one explicit retry for each.
+- [x] Changed StageBatch admission so candidates are assigned their acquisition-order sequence immediately, but are not first merged into the shared pending queue when the clone rollback is deferred.
+- [x] Let `closeOwners` perform the single admission/detach/release operation for those candidates. This keeps the failed clone scope deferred and avoids treating the just-created peer owners as pre-existing pending work.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationOwnedReferenceTransactionStageBatchRetainsMixedCloneRollbackAndOwnerCleanup$' -count=1 -v -timeout 10s`.
+- [ ] Run related StageBatch clone rollback/retry and panic/re-entry tests, then `go test ./... -count=1 -v -timeout 10s`. Ignore CI results; GitHub editing tools cannot execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose mixed clone rollback and candidate-owner cleanup path | Complete | 100% |
+| Isolate deferred-retry peer owners from shared pending admission | Committed | 100% |
+| Focused and adjacent regression verification | Awaiting local execution | 0% |
+| Full Go test suite | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Diagnose StageBatchCommitsAllCells Begin timeout
 
 - [x] Compared the reported stack with current `main`: the timeout is in `BeginAutomationOwnedReferenceTransaction`, before StageBatch/Commit.
