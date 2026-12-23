@@ -46,6 +46,8 @@ Write-Host "Full diagnostic log: $logFile"
 Get-PSDrive -PSProvider FileSystem | Format-Table -AutoSize Name, Root, Free, Used | Out-String | Tee-Object -FilePath $logFile -Append
 
 $tests = @(
+    'TestAutomationOwnedReferenceConcurrentRetryCleanupProcessesReentrantPendingWithoutLoss',
+    'TestAutomationOwnedReferenceWriteRejectedAfterCloseRetriesCandidateCleanup',
     'TestAutomationOwnedReferenceCellWriteRejectedValueCleanupCanBeRetried',
     'TestAutomationOwnedReferenceRetryCleanupStatusReportsReentrantWork',
     'TestAutomationOwnedReferenceStageBatchRetainsCleanupPanicWhilePeerBatchIsInFlight',
