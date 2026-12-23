@@ -2404,52 +2404,43 @@ func TestAutomationOwnedReferenceCommitMergesReentrantCleanupAcrossConcurrentRet
 
 	commitDone := make(chan error, 1)
 	go func() { commitDone <- tx.Commit() }()
-	select {
-	case <-nestedStarted:
-	case <-time.After(2 * time.Second):
-		t.Fatal("Commit did not reach the reentrant rejected Stage cleanup")
-	}
-
-	// First concurrent retry runs while the rejected candidate's first Close
-	// is still executing. It must not see or duplicate that in-flight owner.
-	firstRetryDone := make(chan error, 1)
-	go func() { firstRetryDone <- tx.RetryCleanup() }()
-	select {
-	case err := <-firstRetryDone:
-		if err != nil { t.Fatalf("RetryCleanup during nested Release: %v", err) }
-	case <-time.After(2 * time.Second):
-		t.Fatal("RetryCleanup blocked behind the nested Release callback")
-	}
-	if got := nestedCallbacks.Load(); got != 1 {
-		t.Fatalf("nested Release callbacks while first attempt is blocked = %d, want 1", got)
-	}
-
-	close(nestedRelease)
+	// Reentrant Stage must return after queueing the rejected candidate.
+	// Its Release is deliberately deferred until the active outer callback
+	// returns; waiting for nestedStarted before releasing outerRelease would
+	// deadlock the test against the transaction's cleanup serialization.
 	select {
 	case <-stageReturned:
 	case <-time.After(2 * time.Second):
-		t.Fatal("reentrant Stage did not return after nested Release completed")
+		t.Fatal("reentrant Stage did not return after queuing rejected cleanup")
 	}
 	if len(tx.pending) != 1 {
 		t.Fatalf("pending after rejected Stage cleanup = %d, want 1", len(tx.pending))
 	}
 
-	// The transaction cleanup mutex remains owned by Commit until the
-	// outer Release callback returns. A concurrent retry must therefore report
-	// an incomplete pass rather than execute a second Release concurrently.
-	secondRetryDone := make(chan error, 1)
-	go func() { secondRetryDone <- tx.RetryCleanup() }()
+	close(outerRelease)
 	select {
-	case err := <-secondRetryDone:
-		if err != nil { t.Fatalf("RetryCleanup while Commit Release is active: %v", err) }
+	case <-nestedStarted:
 	case <-time.After(2 * time.Second):
-		t.Fatal("RetryCleanup waited for the active Commit Release callback")
-	}
-	if got := nestedCallbacks.Load(); got != 1 {
-		t.Fatalf("nested Release callbacks while Commit is active = %d, want 1", got)
+		t.Fatal("Commit did not drain the reentrant rejected Stage cleanup")
 	}
 
-	close(outerRelease)
+	// Concurrent retries while the nested Release is blocked must return
+	// without waiting and must not duplicate the in-flight owner.
+	for attempt := 1; attempt <= 2; attempt++ {
+		retryDone := make(chan error, 1)
+		go func() { retryDone <- tx.RetryCleanup() }()
+		select {
+		case err := <-retryDone:
+			if err != nil { t.Fatalf("RetryCleanup during nested Release (attempt %d): %v", attempt, err) }
+		case <-time.After(2 * time.Second):
+			t.Fatalf("RetryCleanup attempt %d waited for the nested Release callback", attempt)
+		}
+		if got := nestedCallbacks.Load(); got != 1 {
+			t.Fatalf("nested Release callbacks while retry %d is active = %d, want 1", attempt, got)
+		}
+	}
+
+	close(nestedRelease)
 	select {
 	case err := <-commitDone:
 		if err == nil { t.Fatal("Commit should retain the outer owner's injected Release failure") }
