@@ -5845,14 +5845,27 @@ func TestAutomationOwnedReferenceWriteRejectedAfterCloseRetriesCandidateCleanup(
 	if candidate.lastClone == nil {
 		t.Fatal("candidate was not cloned")
 	}
-	if candidate.lastClone.closeCalls != 2 {
-		t.Fatalf("candidate Release attempts = %d, want failed attempt plus immediate retry", candidate.lastClone.closeCalls)
+	if candidate.lastClone.closeCalls != 1 {
+		t.Fatalf("candidate Release attempts = %d, want one failed attempt before explicit retry", candidate.lastClone.closeCalls)
 	}
 	cell.mu.Lock()
 	pendingOwners, pendingScopes := len(cell.pending), len(cell.pendingCleanup)
 	cell.mu.Unlock()
+	if pendingOwners != 1 || pendingScopes != 0 {
+		t.Fatalf("pending cleanup after rejected Write = (%d owners, %d scopes), want (1, 0)", pendingOwners, pendingScopes)
+	}
+	candidate.lastClone.failFirst = false
+	if err := cell.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup after rejected Write: %v", err)
+	}
+	if candidate.lastClone.closeCalls != 2 {
+		t.Fatalf("candidate Release attempts after explicit retry = %d, want 2", candidate.lastClone.closeCalls)
+	}
+	cell.mu.Lock()
+	pendingOwners, pendingScopes = len(cell.pending), len(cell.pendingCleanup)
+	cell.mu.Unlock()
 	if pendingOwners != 0 || pendingScopes != 0 {
-		t.Fatalf("pending cleanup after rejected Write = (%d owners, %d scopes), want (0, 0)", pendingOwners, pendingScopes)
+		t.Fatalf("pending cleanup after explicit retry = (%d owners, %d scopes), want (0, 0)", pendingOwners, pendingScopes)
 	}
 }
 
