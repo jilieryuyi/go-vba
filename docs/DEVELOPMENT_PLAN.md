@@ -3153,3 +3153,17 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Correct nested-array fixture sequencing and test name | Committed on main | 100% |
 | Preserve nested rollback and retry coverage | Complete | 100% |
 | Focused and runtime package verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Use declared array bounds when populating nested UDT rollback fixture
+
+- [x] Diagnosed the type-mismatch failure: the fixture used `SetElement(index+1, ...)`, but `SetElement` addresses zero-based backing storage rather than the array's declared VBA bounds. The test's array is bounded 1..3.
+- [x] Switched the three writes to `SetArrayAt([]int64{index+1}, ...)`, which addresses the declared one-based indices and matches the API used by adjacent bounded-array ownership tests.
+- [x] Kept the nested UDT values, failing third Retain, and rollback-count assertions unchanged; no production change or new test file.
+- [ ] Run `TestCloneOwnedObjectReferencesRollsBackAcrossNestedUDTArray`, adjacent array ownership rollback tests, and `go test ./internal/runtime -count=1`. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Correct bounded-array fixture indexing | Committed on main | 100% |
+| Preserve nested UDT rollback assertions | Complete | 100% |
+| Focused and runtime package verification | Pending local execution | 0% |
