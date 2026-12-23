@@ -237,7 +237,7 @@ func BuildNativeAutomationVariantArgBuffer(values []AutomationValue, scope *Auto
 		// same ownership-transfer and VariantClear semantics as other late
 		// registrations. A scope that is actively closing must not be used.
 		status := scope.Status()
-		if !status.CloseRequested || status.Closing || status.ActiveUses != 0 {
+		if !status.CloseRequested || status.Closing {
 			return nil, fmt.Errorf("begin VARIANTARG buffer construction scope use: %w", err)
 		}
 		releaseUse = func() {}
