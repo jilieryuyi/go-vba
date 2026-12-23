@@ -837,6 +837,13 @@ func TestBuildNativeAutomationVariantArgBufferReclaimsTransferredSafeArrayAfterL
 	}
 	arrayClearCalls := 0
 	variantClearCall = func(address unsafe.Pointer) uintptr {
+		layout := (*nativeVARIANTARGLayout)(address)
+		if AutomationVARTYPE(layout.vt) != AutomationVTArray|AutomationVTVariant {
+			// Building the SAFEARRAY also clears its temporary scalar element.
+			// That cleanup is unrelated to the transferred array slot and must
+			// not consume the injected one-shot array-clear failure.
+			return 0
+		}
 		arrayClearCalls++
 		if arrayClearCalls == 1 {
 			return uintptr(uint32(0x80004005))
