@@ -4129,6 +4129,12 @@ func (fs *closeTrackingFileSystem) OpenFile(path string, mode VBAFileMode, acces
 	return &closeTrackingStream{VBAFileStream: stream, number: number, order: fs.order, fail: fs.fail[path]}, nil
 }
 
+// Explicitly implement the optional locking interface so its promoted method
+// cannot bypass this test provider's OpenFile instrumentation.
+func (fs *closeTrackingFileSystem) OpenFileWithLock(path string, mode VBAFileMode, access VBAFileAccess, lock VBAFileLock) (VBAFileStream, error) {
+	return fs.OpenFile(path, mode, access)
+}
+
 func TestCloseAllFilesAttemptsEveryHandleInNumericOrderAndRetainsFailures(t *testing.T) {
 	ctx, base := newFileIOContext()
 	var order []int
