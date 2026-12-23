@@ -2326,6 +2326,16 @@ func (s *failVerificationSizeVBAFileStream) Size() (int64, error) {
 	return s.VBAFileStream.Size()
 }
 
+// Preserve writable-provider capabilities while injecting the post-extension
+// Size failure; otherwise Seek fails before reaching the verification call.
+func (s *failVerificationSizeVBAFileStream) Truncate(size int64) error {
+	resizer, ok := s.VBAFileStream.(VBAFileStreamResizer)
+	if !ok {
+		return fmt.Errorf("backing stream does not support truncate")
+	}
+	return resizer.Truncate(size)
+}
+
 // TestBinarySeekReportsSizeVerificationFailureAfterExtension covers the
 // provider failure after Truncate has succeeded but the extension size cannot
 // be verified. The failure must remain observable without publishing a new
