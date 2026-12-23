@@ -1086,3 +1086,19 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Correct transient write-failure injection | Committed on main | 100% |
 | Focused Runtime verification | Awaiting local execution | 0% |
 | Full Runtime package verification | Awaiting local execution | 0% |
+
+
+## 2026-12-24 — Mixed ByRef commit cleanup fixture ownership
+
+- [x] Traced `TestAutomationMixedByRefCommitCleanupFailureDoesNotRepublish` to its setup assertion: `NewAutomationOwnedReferenceCell` adopts the supplied initial `AutomationValue`; it does not clone the initial object during construction. Therefore `initial.lastClone` is nil, and the test failed before reaching mixed transaction commit.
+- [x] Confirmed `BeginAutomationOwnedReferenceTransaction` creates the independent transaction snapshot. The cleanup failure must be injected on the adopted current cell owner, which becomes superseded during commit.
+- [x] Changed the test to retain `initial` as `oldOwner`, then set its `failClose` flag after both transactions begin and stage. This preserves the intended cleanup-failure timing and verifies that retrying cleanup does not republish committed data.
+- [x] Kept the regression in the existing `internal/runtime/automation_owned_reference_test.go`; no new test file and no production-code change.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationMixedByRefCommitCleanupFailureDoesNotRepublish$' -count=1 -v`, then the relevant mixed-transaction tests and `go test ./internal/runtime -count=1`. This GitHub editing session cannot execute Go tests; no passing result is claimed. CI results are intentionally ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose adopted-owner vs cloned-owner mismatch | Complete | 100% |
+| Correct mixed-commit cleanup fixture | Committed on main | 100% |
+| Focused regression verification | Awaiting local execution | 0% |
+| Runtime package verification | Awaiting local execution | 0% |
