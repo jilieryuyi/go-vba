@@ -451,20 +451,22 @@ func cleanupStaleWALSnapshotTempsWithEnumerationHook(snapshotPath string, afterE
 			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: validate stale WAL snapshot temp %s: %w", candidate, errors.Join(identityErr, statErr, closeErr)))
 			continue
 		}
-		removeErr := os.Remove(candidate)
-		closeErr := file.Close()
-		if removeErr != nil {
-			if !errors.Is(removeErr, os.ErrNotExist) {
-				cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: remove stale WAL snapshot temp %s: %w", candidate, removeErr), closeErr)
-				continue
-			}
-			if closeErr != nil {
-				cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: close stale WAL snapshot temp %s: %w", candidate, closeErr))
-			}
+		// Windows does not permit pathname removal while this ordinary read
+		// handle is open (it was not opened with delete sharing). Finish the
+		// identity/link-count check, close the handle, then remove the name.
+		// The portable fallback already documents the final check-to-unlink
+		// pathname race; platform-specific pinned-directory cleanup uses the
+		// handle-relative deletion path instead.
+		if closeErr := file.Close(); closeErr != nil {
+			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: close validated stale WAL snapshot temp %s before removal: %w", candidate, closeErr))
 			continue
 		}
-		if closeErr != nil {
-			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: close removed stale WAL snapshot temp %s: %w", candidate, closeErr))
+		removeErr := os.Remove(candidate)
+		if removeErr != nil {
+			if !errors.Is(removeErr, os.ErrNotExist) {
+				cleanupErr = errors.Join(cleanupErr, fmt.Errorf("govba: remove stale WAL snapshot temp %s: %w", candidate, removeErr))
+			}
+			continue
 		}
 		removed = true
 	}
