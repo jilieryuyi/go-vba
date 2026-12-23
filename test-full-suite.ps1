@@ -94,7 +94,8 @@ $quotedScript = '"' + $PSCommandPath.Replace('"', '`"') + '"'
 $quotedRoot = '"' + $RepoRoot.Replace('"', '`"') + '"'
 $quotedBuild = '"' + $BuildRoot.Replace('"', '`"') + '"'
 $arguments = "-NoProfile -ExecutionPolicy Bypass -File $quotedScript -Worker -RepoRoot $quotedRoot -BuildRoot $quotedBuild"
-$child = Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList $arguments -WorkingDirectory $RepoRoot -WindowStyle Hidden -PassThru
+$hostExecutable = (Get-Process -Id $PID).Path
+$child = Start-Process -FilePath $hostExecutable -ArgumentList $arguments -WorkingDirectory $RepoRoot -WindowStyle Hidden -PassThru
 [System.IO.File]::WriteAllText($pidFile, [string]$child.Id)
 Write-Host "Started full Go test suite in background. PID: $($child.Id)"
 Write-Host "Log: $logFile"
