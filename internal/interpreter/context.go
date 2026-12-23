@@ -1761,6 +1761,17 @@ func (c *EvaluationContext) lookupUserType(name string) *ast.UserTypeDeclaration
 		if declaration := c.declarationScope.userTypes[key]; declaration != nil {
 			return declaration
 		}
+		// A class module's declaration scope is authoritative for its own
+		// Private UDTs even when its indexed lookup view is incomplete during
+		// Host ByRef preflight. Mirror the active-module AST fallback above.
+		if c.declarationScope.module != nil {
+			for _, item := range c.declarationScope.module.Declarations {
+				candidate, ok := item.(*ast.UserTypeDeclaration)
+				if ok && candidate != nil && normalizeIdentifier(candidate.Name) == key {
+					return candidate
+				}
+			}
+		}
 	}
 	if declaration := c.userTypes[key]; declaration != nil {
 		return declaration
