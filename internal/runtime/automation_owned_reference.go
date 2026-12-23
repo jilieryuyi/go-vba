@@ -596,9 +596,9 @@ type AutomationOwnedReferenceTransaction struct {
 	pending []*AutomationOwnedValue
 	pendingCloneCleanup []*AutomationCloneError
 	// pendingImmediate contains rejected Stage owners whose cleanup callback
-	// re-entered while another cleanup pass held cleanupMu. They are drained
-	// by that pass after its current callback returns, without retrying failed
-	// owners from the original batch.
+	// re-entered while a serialized single-owner cleanup path held cleanupMu.
+	// They are drained by a cleanup pass after its current callback returns,
+	// without retrying failed owners from the original batch.
 	pendingImmediate []*AutomationOwnedValue
 	// inFlightCloneCleanup prevents callbacks from re-enqueuing the same
 	// clone obligation while it is detached and being processed.
@@ -1634,8 +1634,8 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanup() error {
 
 // RetryCleanupStatus performs a non-blocking cleanup retry and reports whether
 // the transaction has no retryable cleanup obligations when the pass finishes.
-// complete is false when another cleanup pass is already executing, or when
-// this pass leaves failed/re-entrantly queued work for a later retry. The
+// complete is false while any cleanup pass or ordinary operation remains active,
+// or when this pass leaves failed/re-entrantly queued work for a later retry. The
 // method never waits for an external Release callback.
 func (tx *AutomationOwnedReferenceTransaction) RetryCleanupStatus() (complete bool, err error) {
 	return tx.retryCleanupStatus(true)
@@ -1649,14 +1649,10 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 	if tx == nil {
 		return true, nil
 	}
-	// Only one cleanup pass may invoke provider Release callbacks at a time.
-	// TryLock keeps re-entrant callers non-blocking; their newly admitted work
-	// remains queued for the active pass or the next explicit retry.
-	if !tx.cleanupMu.TryLock() {
-		return false, nil
-	}
-	defer tx.cleanupMu.Unlock()
-
+	// Retry passes deliberately do not hold cleanupMu: each pass detaches
+	// its own batch under tx.mu, and inFlightOwners prevents the same owner
+	// from being processed twice. Independent retries can therefore make
+	// progress while an earlier provider Release callback is blocked.
 	tx.mu.Lock()
 	// Cleanup passes detach disjoint batches under tx.mu and then run external
 	// Release callbacks independently. This lets a later retry make progress
