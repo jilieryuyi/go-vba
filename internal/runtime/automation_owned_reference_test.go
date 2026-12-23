@@ -8002,12 +8002,20 @@ func TestAutomationOwnedReferenceTransactionCommitCleanupFailureCanBeRetried(t *
 	if err != nil { t.Fatal(err) }
 	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
 	if err != nil { t.Fatal(err) }
+	// Begin owns an independent snapshot clone as well as the cell's original
+	// owner. The fixture copies failClose into every clone, so make both
+	// cleanup obligations retryable before exercising the explicit retry.
+	snapshot := initial.lastClone
+	if snapshot == nil { t.Fatal("Begin did not clone the original owner") }
 	if err := tx.Stage(cell, AutomationValue{VARTYPE: AutomationVTUnknown, Value: &automationOwnedObjectFixture{}}); err != nil { t.Fatal(err) }
 	if err := tx.Commit(); err == nil { t.Fatal("expected old-value cleanup failure") }
 	if initial.closed != 1 { t.Fatalf("first old-value close attempts = %d, want 1", initial.closed) }
+	if snapshot.closed != 1 { t.Fatalf("first snapshot close attempts = %d, want 1", snapshot.closed) }
 	initial.failClose = false
+	snapshot.failClose = false
 	if err := tx.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup: %v", err) }
 	if initial.closed != 2 { t.Fatalf("total old-value close attempts = %d, want 2", initial.closed) }
+	if snapshot.closed != 2 { t.Fatalf("total snapshot close attempts = %d, want 2", snapshot.closed) }
 	if err := cell.Close(); err != nil { t.Fatal(err) }
 }
 
