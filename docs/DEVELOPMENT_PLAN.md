@@ -1,3 +1,18 @@
+## 2026-12-24 — Avoid duplicate Release in snapshot cleanup retention
+
+- [x] Traced the double Release to `retainSnapshotCleanup`: it closed the newly-created scope once, then called `retainPendingCleanup`; for an already-closed owner that helper immediately called `owner.Close()` and retried the same failed scope.
+- [x] Changed the helper to use `retainPendingCleanupDeferred` after its initial failed `scope.Close()`. The failed obligation remains reachable and the caller can retry it explicitly through `RetryPendingCleanup`, without a second Release during the original operation.
+- [x] Reused the existing regression in `automation_resources_test.go`; no new test file added.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationOwnedValueRetainsSnapshotCleanupAfterOwnerClose$' -count=1 -v -timeout 10s`.
+- [ ] Re-run related snapshot cleanup, Replace cleanup, and RetryPendingCleanup tests, then `go test ./... -count=1 -v -timeout 10s`. Ignore CI results; GitHub editing tools cannot execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Locate duplicate Release during snapshot cleanup retention | Complete | 100% |
+| Defer retry while retaining failed cleanup scope | Committed on `main` (`b99c3c29`) | 100% |
+| Focused and adjacent runtime verification | Awaiting local execution | 0% |
+| Full Go test suite | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Preserve rejected replacement cleanup across concurrent owner Close
 
 - [x] Traced the pending-cleanup leak: a rejected Replace could begin while the owner was active, then its cleanup callback could close the owner before the failed scope was enqueued. Always-deferred retention left that late obligation queued after Close had already drained its work.
