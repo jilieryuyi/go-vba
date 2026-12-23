@@ -1,3 +1,18 @@
+## 2026-12-24 — Isolate Binary UDT Byte-member serialization from decoding
+
+- [x] Confirmed the declaration-derived stream layout represents the fields as consecutive Long and Byte members; the stream codec encodes/decodes fields in declaration order without ABI padding.
+- [x] Corrected the Binary UDT fixture's trailing sentinel placement: the five-byte UDT begins at byte offset 2, so an eight-byte backing stream must place the sentinel after the five-byte payload, not inside it.
+- [x] Split the existing source regression into Put and Get phases and assert the exact bytes immediately after Put. Added a field-kind assertion so the test distinguishes layout resolution, encoding/write, and decoding failures.
+- [ ] Run `go test ./internal/interpreter -run '^TestBinaryGetPutUDTStreamLayoutFromSource$' -count=1 -v -timeout 10s`.
+- [ ] If the new pre-Get byte assertion fails, fix the stream encoder/write path; if bytes pass but Get fails, fix decoder/value assignment. Then run adjacent Binary/Random UDT stream, nested UDT, and full interpreter tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Inspect declaration-derived field kinds and sequential codec | Complete | 100% |
+| Correct sentinel fixture and isolate Put/Get phases | Committed on `main`; awaiting focused test | 100% |
+| Focused Binary UDT regression | Pending local execution | 0% |
+| Adjacent UDT stream and interpreter suite | Pending | 0% |
+
 ## 2026-12-24 — Declare the Binary multidimensional homogeneous-array fixture with its VBA element type
 
 - [x] Traced `TestBinaryGetPutHomogeneousMultidimensionalArrayFromSource` returning `2` instead of `11` to the same fixture mismatch as the preceding one-dimensional regression: a host-injected runtime array has no VBA `Integer()` declaration, so Binary Put follows the Variant-array descriptor path.
