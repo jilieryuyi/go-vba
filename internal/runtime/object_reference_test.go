@@ -2526,7 +2526,7 @@ func (o *panicRetryCleanupOwner) RetainObjectReference() (ObjectReferenceLease, 
 
 func TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanic(t *testing.T) {
 	lease := &panicRetryCleanupLease{}
-	_, cloneErr := CloneOwnedObjectReferences(ObjectValue(&panicRetryCleanupOwner{lease: lease}))
+	_, cloneErr := CloneOwnedObjectReferences(ObjectValue(&panicRetryCleanupOwner{lease: lease, failRetain: true}))
 	if cloneErr == nil {
 		t.Fatal("CloneOwnedObjectReferences error = nil, want failed rollback")
 	}
