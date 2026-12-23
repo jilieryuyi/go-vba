@@ -248,6 +248,9 @@ func (c *EvaluationContext) PutFileBytes(number int, position *int64, data []byt
 		return fmt.Errorf("Put: invalid byte count %d for %d-byte buffer", n, len(data))
 	}
 	if err != nil {
+		if n > 0 && n < len(data) {
+			return fmt.Errorf("Put: write %d of %d bytes: %w", n, len(data), errors.Join(ErrDiskFull, err))
+		}
 		return fmt.Errorf("Put: write %d of %d bytes: %w", n, len(data), err)
 	}
 	if n != len(data) {
@@ -348,6 +351,9 @@ func (c *EvaluationContext) PutFileRecord(number int, record int64, data []byte)
 		file.lastLoc = record
 	}
 	if err != nil {
+		if n > 0 && n < len(data) {
+			return fmt.Errorf("Put: write record %d: wrote %d of %d bytes: %w", record, n, len(data), errors.Join(ErrDiskFull, err))
+		}
 		return fmt.Errorf("Put: write record %d: wrote %d of %d bytes: %w", record, n, len(data), err)
 	}
 	if n != len(data) {
