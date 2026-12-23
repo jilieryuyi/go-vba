@@ -218,7 +218,7 @@ func TestClassTypedArrayLifecycleThroughVBAStatements(t *testing.T) {
 		Name: "TypedArrayLifecycleHolder",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
 				{Name: "colors", Type: enumType, IsArray: true},
 				{Name: "points", Type: udtType, IsArray: true},
 				{Name: "fixedColors", Type: enumType, IsArray: true, Dimensions: []*ast.ArrayBound{{Lower: parseExpressionForContext("0"), Upper: parseExpressionForContext("1")}}},
