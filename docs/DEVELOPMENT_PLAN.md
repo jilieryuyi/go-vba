@@ -1,3 +1,20 @@
+## 2026-12-24 — Allow independent RetryCleanup passes to progress concurrently
+
+- [x] Diagnosed `TestAutomationOwnedReferenceConcurrentRetryRestoresAcquisitionOrder`: `retryCleanupStatus` still acquired the transaction-wide `cleanupMu` for the full duration of a pass. The first pass blocked in owner A's external Release, so the second pass could not detach and process newly queued owner B, contradicting the disjoint-batch concurrency contract already documented beside `cleanupMu`.
+- [x] Removed the transaction-wide cleanup lock from `retryCleanupStatus`. Each pass now detaches a disjoint pending batch under `tx.mu`, marks its owners in `inFlightOwners`, and invokes callbacks independently. Re-enqueue paths continue to exclude in-flight identities; completion remains false while any cleanup operation is active.
+- [x] Kept `cleanupMu` for serialized single-owner close paths and the non-blocking status observation behavior; clarified comments that distinguish those paths from concurrent retry passes.
+- [x] Kept the change in the existing `internal/runtime/automation_owned_reference.go`; no new test file.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationOwnedReferenceConcurrentRetryRestoresAcquisitionOrder$' -count=1 -v -timeout 10s` on a local checkout synchronized to this `main` commit.
+- [ ] Re-run `TestAutomationOwnedReferenceConcurrentRetryCleanupProcessesReentrantPendingWithoutLoss`, `TestAutomationOwnedReferenceCommitMergesReentrantCleanupAcrossConcurrentRetries`, the reentrant rejected-Stage cleanup tests, and concurrent RetryCleanup tests to check disjoint detachment, queue restoration, and no duplicate Release.
+- [ ] Then run the focused Owned Reference Runtime group and `go test ./... -count=1 -v -timeout 10s`. Ignore CI results as requested; this GitHub editing session cannot execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose serialized retry-pass bottleneck | Root cause confirmed against the concurrent-pass test and source comments | 100% |
+| Permit disjoint concurrent retry passes | Committed on `main`; local execution pending | 90% |
+| Preserve in-flight identity and acquisition-order restoration | Existing tracking retained; concurrent regression execution pending | 90% |
+| Focused and full Go verification | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Publish rejected Stage cleanup before cleanup-lock acquisition
 
 - [x] Investigated `TestAutomationOwnedReferenceConcurrentRetryCleanupProcessesReentrantPendingWithoutLoss`. The test requires a rejected Stage owner to become observable in `tx.pending` while the first RetryCleanup pass is still blocked inside an external Release callback; a second RetryCleanup must remain non-blocking and must not consume that owner.
