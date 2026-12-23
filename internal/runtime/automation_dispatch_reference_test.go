@@ -747,6 +747,9 @@ func (r *panickingWriteDispatchReference) Write(value Variant) error {
 	if r.mutateBeforeFailure {
 		*r.value = value.Clone()
 	}
+	if r.failWrite || r.failWriteAt == r.writes {
+		return errors.New("write rejected")
+	}
 	if r.writes == r.panicAt {
 		panic(errors.New("write callback exploded"))
 	}
@@ -813,9 +816,9 @@ func TestAutomationDispatchReferenceSetRetryCompensationContainsWritePanic(t *te
 	firstValue, secondValue, thirdValue := Long(1), Long(2), Long(3)
 	first := &automationDispatchReferenceStub{identity: "retry-panic-first", value: &firstValue}
 	secondBase := &automationDispatchReferenceStub{
-		identity: "retry-panic-second", value: &secondValue, mutateBeforeFailure: true,
+		identity: "retry-panic-second", value: &secondValue, mutateBeforeFailure: true, failWriteAt: 2,
 	}
-	second := &panickingWriteDispatchReference{automationDispatchReferenceStub: secondBase, panicAt: 2}
+	second := &panickingWriteDispatchReference{automationDispatchReferenceStub: secondBase, panicAt: 3}
 	third := &automationDispatchReferenceStub{
 		identity: "retry-panic-third", value: &thirdValue, failWriteAt: 1,
 	}
