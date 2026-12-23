@@ -297,7 +297,9 @@ func (cell *AutomationOwnedReferenceCell) retainRejectedOwner(owner *AutomationO
 
 // Close releases the cell's currently owned value.
 func (cell *AutomationOwnedReferenceCell) Close() error {
-	if cell == nil { return nil }
+	if cell == nil {
+		return nil
+	}
 	cell.mu.Lock()
 	if cell.closed {
 		cell.mu.Unlock()
@@ -307,9 +309,31 @@ func (cell *AutomationOwnedReferenceCell) Close() error {
 	cell.owner = nil
 	cell.closed = true
 	cell.version++
-	if owner != nil { cell.pending = append(cell.pending, owner) }
 	cell.mu.Unlock()
-	return cell.RetryCleanup()
+
+	// Close only the value that was published when the cell was closed.
+	// Owners retained by earlier failed Write calls belong to the explicit
+	// RetryCleanup boundary; draining them here would retry A/B while closing
+	// C and violate the one-attempt-per-operation contract.
+	if owner == nil {
+		return nil
+	}
+	closeErr := owner.Close()
+	if closeErr != nil || owner.cleanupPendingStatus() {
+		cell.mu.Lock()
+		found := false
+		for _, pending := range cell.pending {
+			if pending == owner {
+				found = true
+				break
+			}
+		}
+		if !found {
+			cell.pending = append(cell.pending, owner)
+		}
+		cell.mu.Unlock()
+	}
+	return closeErr
 }
 
 // RetryCleanup retries releases that previously failed during Write or Close.
