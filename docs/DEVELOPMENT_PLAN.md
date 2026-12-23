@@ -1004,3 +1004,20 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Correct batch lease test fixture revision reporting | Committed on main | 100% |
 | Focused regression verification | Awaiting local test run | 0% |
 | Runtime package regression suite | Pending | 0% |
+
+
+## 2026-12-24 — Compensation retry after lifecycle scope restoration
+
+- [x] Traced `TestAutomationDispatchReferenceSetRetainsCompensationWhenScopeExpiresDuringRollback` through `compensate`, `RetryCompensation`, and the lifecycle test fixture.
+- [x] Root cause was a contradictory test fixture: the first reference had `failWriteAt: 2`, but the rollback attempt is correctly rejected by lifecycle validation before its `Write` callback. Therefore only the forward write increments `writes`; after the scope is restored, the retry is the second actual `Write` callback and the fixture rejected it with `write rejected`, contrary to the test's intended successful retry.
+- [x] Removed the unnecessary `failWriteAt: 2` from the first reference. The second reference remains the deliberate forward-write failure trigger; the first reference's rollback remains blocked by expired scope and retained as pending, then can succeed once scope is restored.
+- [x] Reused the existing lifecycle regression test; no production change and no new test file.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationDispatchReferenceSetRetainsCompensationWhenScopeExpiresDuringRollback$' -count=1 -v`.
+- [ ] Run lifecycle/compensation regression tests and `go test ./internal/runtime -count=1`.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose compensation retry rejection | Complete | 100% |
+| Correct lifecycle test fixture | Committed on main | 100% |
+| Focused regression verification | Awaiting local test run | 0% |
+| Runtime package regression suite | Pending | 0% |
