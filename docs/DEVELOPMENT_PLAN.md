@@ -2477,3 +2477,19 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Add AST-backed fallback within registered module scope | Committed on main; awaiting local execution | 100% |
 | Focused foreign nested declaration regression | Pending local execution | 0% |
 | Adjacent UDT identity/ByRef regressions | Pending | 0% |
+
+
+## 2026-12-24 — Correct ByVal nested UDT array frame-restoration expectation
+
+- [x] Diagnosed `TestByValNestedUDTArrayParameterDoesNotShareNestedArrayStorage`: the scenario never enables `On Error Resume Next`, but its final assertion used the helper that requires the caller's Resume Next mode to be enabled.
+- [x] Switched the existing assertion to `assertProcedureFrameRestoredWithoutHandler`, which verifies the default disabled error mode and still checks call depth, execution depth, call stack, and caller variable environment restoration.
+- [x] Kept the deep-copy/value-isolation behavior and production runtime code unchanged; reused `udt_test.go` without adding a test file.
+- [ ] Run `go test ./internal/interpreter -run '^TestByValNestedUDTArrayParameterDoesNotShareNestedArrayStorage$' -count=1 -v -timeout 10s`.
+- [ ] Run adjacent ByVal/ByRef nested UDT array isolation and procedure-frame restoration tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose mismatch between test setup and frame assertion | Complete | 100% |
+| Align assertion with default caller error mode | Committed on main; awaiting local execution | 100% |
+| Focused ByVal nested-array regression | Pending local execution | 0% |
+| Adjacent nested UDT passing/frame tests | Pending | 0% |
