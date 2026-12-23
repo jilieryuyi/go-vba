@@ -1,3 +1,20 @@
+## 2026-12-24 — Publish rejected Stage cleanup before cleanup-lock acquisition
+
+- [x] Investigated `TestAutomationOwnedReferenceConcurrentRetryCleanupProcessesReentrantPendingWithoutLoss`. The test requires a rejected Stage owner to become observable in `tx.pending` while the first RetryCleanup pass is still blocked inside an external Release callback; a second RetryCleanup must remain non-blocking and must not consume that owner.
+- [x] Changed `closeRejectedStage` to publish the owner to the ordered `pending` queue and `pendingImmediate` mirror under `tx.mu` before attempting `cleanupMu.TryLock`. If another cleanup pass owns the serialization lock, the callback returns with the obligation already visible for that pass or the next explicit retry.
+- [x] If this call wins `cleanupMu`, it removes only its optimistic queue entries, marks the owner in-flight, and performs Release under the normal serialized cleanup boundary. Failed or deferred cleanup is merged back into the ordered queue.
+- [x] Kept the change in the existing `internal/runtime/automation_owned_reference.go`; no new test file.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationOwnedReferenceConcurrentRetryCleanupProcessesReentrantPendingWithoutLoss$' -count=1 -v -timeout 10s` on a local checkout synchronized to this `main` commit.
+- [ ] Re-run the related single-pass reentrant pending test, `CommitRetainsReentrantRejectedStageCleanup`, concurrent RetryCleanup serialization tests, and the prior in-flight Stage Commit tests.
+- [ ] Then run the focused Owned Reference Runtime group and `go test ./... -count=1 -v -timeout 10s`. Ignore CI results as requested; this GitHub editing session cannot execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose pending visibility during blocked Release | Root cause isolated to queue publication / cleanup-lock admission boundary | 100% |
+| Publish rejected Stage owner before TryLock | Committed on `main`; local execution pending | 90% |
+| Preserve serialized Release and ordered retry behavior | Source paths updated; regression execution pending | 90% |
+| Focused and full Go verification | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Preserve reentrant rejected Stage work after terminal Release failure
 
 - [x] Diagnosed `TestAutomationOwnedReferenceCommitRetainsReentrantRejectedStageCleanup`: the superseded owner Release fails after re-entering Stage; the active terminal cleanup pass then unconditionally drains `pendingImmediate`, causing the newly rejected candidate's Release (event `N`) to run during Commit instead of remaining queued for explicit retry.
