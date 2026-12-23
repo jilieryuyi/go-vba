@@ -1236,7 +1236,13 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 			// than closing owners separately and postponing the clone rollback.
 			tx.mu.Lock()
 			tx.reserveCleanupOrderLocked(owners)
-			tx.mergePendingLocked(owners)
+			// A deferred clone rollback must not cause the newly cloned peers
+			// to be admitted to the shared retry queue before their isolated
+			// release pass. closeOwners owns that admission and can then detach
+			// exactly this batch while leaving the clone scope deferred.
+			if !deferCloneRetry {
+				tx.mergePendingLocked(owners)
+			}
 			tx.mu.Unlock()
 			stageErr := fmt.Errorf("stage owned Automation cell %q: %w", cell.identity, err)
 			// CloneOwnedAutomationValue has already attempted rollback. A
