@@ -2541,3 +2541,19 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Assert caller nested UDT array via owning module Environment | Committed on main; awaiting local execution | 100% |
 | Focused nested UDT ByVal deep-copy regression | Pending local execution | 0% |
 | Adjacent ByVal deep-copy regressions | Pending | 0% |
+
+
+## 2026-12-24 — Preserve nested UDT declaration across field-proxy writeback
+
+- [x] Traced `TestByValUDTParameterNestedArrayFieldMutationDoesNotWriteBack`: writing a nested array element rebuilds the enclosing UDT field proxy; the proxy's writeback re-resolved the nested UDT name after its lexical module frame could be suspended, causing a Private nested UDT to be treated as an unsupported intrinsic declaration.
+- [x] Resolve and retain the nested UDT declaration when constructing the field proxy, then use that declaration during UDT field conversion/writeback.
+- [x] Keep the existing generic conversion path for cells without a resolved UDT declaration; no new test file.
+- [ ] Run `go test ./internal/interpreter -run '^TestByValUDTParameterNestedArrayFieldMutationDoesNotWriteBack$' -count=1 -v -timeout 10s`.
+- [ ] Run adjacent ByVal nested-field, nested-array, and foreign nested-UDT identity tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose lexical UDT lookup loss during nested array writeback | Complete | 100% |
+| Retain field's nested UDT declaration in proxy closure | Committed on main; awaiting local execution | 100% |
+| Focused ByVal nested-array isolation regression | Pending local execution | 0% |
+| Adjacent nested UDT identity/isolation regressions | Pending | 0% |
