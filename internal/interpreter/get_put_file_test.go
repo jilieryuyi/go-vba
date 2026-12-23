@@ -8271,8 +8271,14 @@ func TestBinaryAndRandomGetPreservePartialReadStateOnZeroProgress(t *testing.T) 
 				position := int64(3)
 				got, err = ctx.GetFileBytes(143, &position, 4)
 			}
-			if !errors.Is(err, io.ErrNoProgress) || !bytes.Equal(got, []byte("CD")) {
-				t.Fatalf("Get after partial progress = %q, %v; want CD and io.ErrNoProgress", got, err)
+			wantData := []byte("CD")
+			if mode == VBAFileRandom {
+				// Random record 2 starts at byte offset 4, so its partial
+				// read begins with EF rather than Binary position 3's CD.
+				wantData = []byte("EF")
+			}
+			if !errors.Is(err, io.ErrNoProgress) || !bytes.Equal(got, wantData) {
+				t.Fatalf("Get after partial progress = %q, %v; want %s and io.ErrNoProgress", got, err, wantData)
 			}
 			if provider.calls != 101 {
 				t.Fatalf("provider Read calls = %d, want 101 (one partial plus 100 empty)", provider.calls)
@@ -8287,8 +8293,12 @@ func TestBinaryAndRandomGetPreservePartialReadStateOnZeroProgress(t *testing.T) 
 			if eof, err := ctx.EOF(143); err != nil || eof {
 				t.Fatalf("EOF after partial zero-progress Get = %v, %v; want false", eof, err)
 			}
-			if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 4 {
-				t.Fatalf("stream cursor after partial zero-progress Get = %d, %v; want 4", cursor, err)
+			wantCursor := int64(4)
+			if mode == VBAFileRandom {
+				wantCursor = 6
+			}
+			if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != wantCursor {
+				t.Fatalf("stream cursor after partial zero-progress Get = %d, %v; want %d", cursor, err, wantCursor)
 			}
 			if err := ctx.CloseFileNumber(143); err != nil {
 				t.Fatal(err)
