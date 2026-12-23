@@ -753,9 +753,11 @@ func automationValueToVariant(value AutomationValue, cleanup *AutomationResource
 		if baseType != AutomationVTVariant && current.VARTYPE != baseType {
 			return Variant{}, fmt.Errorf("VT_BYREF reference contains VARTYPE %#x, descriptor requires %#x", current.VARTYPE, baseType)
 		}
-		if err := current.validateDepth(depth + 1); err != nil {
-			return Variant{}, err
-		}
+		// Do not recursively Validate the snapshot here: nested arrays may
+		// contain further ByRef descriptors, and validation would read those
+		// references once before the conversion recursively reads them again.
+		// The recursive conversion validates each value while acquiring each
+		// independently-owned snapshot exactly once.
 		return automationValueToVariant(current, cleanup, resources, depth + 1)
 	}
 	if value.VARTYPE&AutomationVTArray != 0 {
