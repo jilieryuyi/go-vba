@@ -2299,3 +2299,19 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Preserve lease protection while allowing fully-closed late registration cleanup | Committed on main (9fcfd628) | 100% |
 | Focused Windows regression verification | Awaiting Windows execution | 0% |
 | Adjacent VARIANTARG/SAFEARRAY cleanup verification | Pending | 0% |
+
+
+## 2026-12-24 — Preserve late COM-reference cleanup when a closed scope still has active leases
+
+- [x] Continued the closed-scope COM-reference regression from `TestBuildNativeAutomationVariantArgBufferClosedScopeReleasesMarshalledCOMReference`.
+- [x] Relaxed the fallback guard to distinguish an actively executing close pass from a close-requested scope whose outstanding leases defer cleanup. `BeginUse` remains unavailable after close is requested; the buffer is still registered through `Own`, which immediately clears late resources when no close pass is active.
+- [x] Kept the existing COM AddRef/VariantClear/Release assertions in `automation_variant_windows_test.go`; no additional test file.
+- [ ] Run the focused Windows/amd64 closed-scope BSTR and COM-reference tests; confirm AddRef=1, VariantClear=1, Release=1 for the marshalled reference and no duplicate cleanup.
+- [ ] Run adjacent scope lease/Close race and VARIANTARG buffer partial-build/retry tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify the closed-scope fallback rejecting deferred-close state | Complete | 100% |
+| Permit late buffer cleanup registration while no Close pass is executing | Committed on main (b9346cf4) | 100% |
+| Focused Windows COM-reference regression | Awaiting Windows execution | 0% |
+| Adjacent lease/cleanup regressions | Pending | 0% |
