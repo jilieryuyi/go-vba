@@ -3044,3 +3044,5 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Verify test reaches the Automation clone panic | Complete | 100% |
 | Correct first-element lease fixture | Committed on main (7eb3f07e) | 100% |
 | Focused and runtime package verification | Pending local execution | 0% |
+
+- [x] Follow-up fixture isolation: use a dedicated rollback lease that fails once and succeeds on retry. The neighboring `panicRetryCleanupLease` intentionally panics on its second Close, which would have made this test's expected successful retry invalid. Final fixture refinement committed as `6aa564b3`.
