@@ -5771,7 +5771,7 @@ func TestBinaryEOFTracksIncompleteGetRatherThanSeekPosition(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	path := "binary-eof-get-state.dat"
 	fs.files[path] = &memoryVBAStream{data: []byte("ABC")}
-	if err := ctx.OpenFileNumber(88, path, VBAFileBinary, VBAFileReadWrite); err != nil {
+	if err := ctx.OpenFileNumber(88, path, VBAFileBinary, VBAFileRead); err != nil {
 		t.Fatal(err)
 	}
 	position := int64(5)
