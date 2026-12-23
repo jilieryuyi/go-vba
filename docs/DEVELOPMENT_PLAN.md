@@ -1889,3 +1889,17 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Forward optional Truncate capability in test adapter | Committed on main (73cf00f7) | 100% |
 | Focused and adjacent regression tests | Awaiting local execution | 0% |
 | Full interpreter package verification | Pending | 0% |
+## 2026-12-24 — Keep Binary EOF-after-Seek fixture from extending the file
+
+- [x] Traced the unexpected nil Get error to the test opening the Binary stream with ReadWrite access. SeekFileNumber correctly applies the writable-file extension rule, extending the 3-byte fixture to byte 5; the subsequent Get therefore read the zero-filled extension instead of reaching EOF.
+- [x] Changed only TestBinaryEOFTracksIncompleteGetRatherThanSeekPosition in builtin_file_io_test.go to open the file read-only. Read-only Seek can position beyond EOF without extending the stream, so the test now isolates its intended behavior: Seek alone does not set EOF, but a subsequent incomplete Get does.
+- [x] Kept production Seek/Get/EOF semantics unchanged; reused the existing test file.
+- [ ] Run go test ./internal/interpreter -run '^TestBinaryEOFTracksIncompleteGetRatherThanSeekPosition$' -count=1 -v.
+- [ ] Re-run adjacent Binary Seek extension, read-only Seek beyond EOF, incomplete/complete Get EOF-state, and interpreter package tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify writable Seek extension as fixture precondition mismatch | Complete | 100% |
+| Correct Binary EOF test access mode | Committed on main (4aec7bfc) | 100% |
+| Focused and adjacent regression tests | Awaiting local execution | 0% |
+| Full interpreter package verification | Pending | 0% |
