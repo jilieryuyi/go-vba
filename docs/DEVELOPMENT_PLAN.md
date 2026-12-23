@@ -3338,3 +3338,19 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Remove unused WRITE_ATTRIBUTES from Windows gate desired access | Committed on main (516d01d8) | 100% |
 | Verify NTSTATUS resolution on latest Windows build | Pending local execution | 0% |
 | Verify cross-process exactly-once mutation and recovery-gate identity behavior | Pending local execution | 0% |
+
+
+## 2026-12-24 — Validate UDT element declaration identity on Variant-array assignment
+
+- [x] Traced the missing check to `variable.prepareAssignment`: scalar UDT declarations are validated through `declaredUDTType`, while typed UDT arrays carry their element declaration in `arrayElementDefault`; the array assignment path checked neither element identity nor same-named Private UDT collisions.
+- [x] Added element-wise UDT name and declaration-identity validation for allocated arrays before assignment commit. Multidimensional bounds are traversed using the array's actual lower and upper bounds.
+- [x] Reused `internal/interpreter/environment.go` and the existing cross-module regression in `internal/interpreter/udt_test.go`; no new test file.
+- [ ] Run `go test ./internal/interpreter -run '^(TestCrossModulePrivateUDTVariantArrayFunctionReturnRejectsSameNamedForeignElements|TestCrossModulePrivateUDTVariantPropertyGetArrayRejectsSameNamedForeignElements)$' -count=1 -v -timeout 10s`.
+- [ ] Run adjacent typed UDT array assignment, Variant function/property return, multidimensional UDT array, and destination-preservation tests, then `go test ./internal/interpreter -count=1`. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify missing array-element identity validation | Complete | 100% |
+| Add pre-commit UDT array element identity validation | Committed on `main` (9aedf380) | 100% |
+| Focused function-return and Property Get regressions | Pending local execution | 0% |
+| Adjacent UDT-array and interpreter verification | Pending local execution | 0% |
