@@ -1,3 +1,21 @@
+## 2026-12-24 — Keep prerequisite ownership coherent during concurrent group transfer
+
+- [x] Traced the race: direct prerequisite `Close` could complete and detach the prerequisite while `TransferResourcesTo` was waiting to lock the selected group, causing the later group transfer to reject after the source graph had already changed.
+- [x] Keep a successfully released prerequisite registered as a completed dependency node while any resource in the same owner still refers to it.
+- [x] Permit a completed, cleanup-free dependency node to move only through a complete dependency-group transfer; independently transferred resources remain subject to the existing eligibility checks.
+- [x] Clear retained completed-node owner links after the owning scope finishes processing its resource snapshot, without reversing the resource-to-scope lock order.
+- [x] Reused `TestAutomationResourceDirectCloseRacingGroupTransferHasSingleOwner` in `automation_resources_test.go`; no new test file added.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationResourceDirectCloseRacingGroupTransferHasSingleOwner$' -count=1 -v -timeout 10s`.
+- [ ] Re-run direct prerequisite Close, dependency-group transfer, scope Close, and concurrent ownership regressions, then `go test ./... -count=1 -v -timeout 10s`. Ignore CI results; GitHub editing tools cannot execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify prerequisite detach during group-transfer race | Complete | 100% |
+| Retain completed dependency nodes while referenced | Committed on `main` (`23969b22`) | 100% |
+| Preserve resource-to-scope lock ordering during reconciliation | Committed on `main` (`d0c6cf6b`) | 100% |
+| Focused and adjacent runtime verification | Awaiting local execution | 0% |
+| Full Go test suite | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Transfer retryable resources out of failed scopes
 
 - [x] Traced the failure to `AutomationResource.TransferTo`: it rejected every closed source scope, even when a completed Close pass had retained this resource because its cleanup panicked or failed.
