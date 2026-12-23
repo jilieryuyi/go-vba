@@ -3354,3 +3354,17 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Add pre-commit UDT array element identity validation | Committed on `main` (9aedf380) | 100% |
 | Focused function-return and Property Get regressions | Pending local execution | 0% |
 | Adjacent UDT-array and interpreter verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Fix Property Let UDT-array regression fixture scope
+
+- [x] Diagnosed the reported `unknown VBA identifier: records`: the fixture declared `records` in the source module but attempted `holder.Items = records` through the root EvaluationContext, where that module-local name is not visible.
+- [x] Changed the fixture to execute the Property Let assignment with `ExecuteModule(source.Name, ...)`, preserving module-local name resolution while still exercising the Variant Property Get path.
+- [ ] Re-run the focused Property Get regression and the adjacent Variant function-return regression locally.
+- [ ] Continue with the interpreter test suite after focused regressions pass.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Correct Property Let fixture execution scope | Committed on `main` (0dbd1d70) | 100% |
+| Focused Property Get regression | Pending local execution | 0% |
+| Adjacent function-return and interpreter verification | Pending local execution | 0% |
