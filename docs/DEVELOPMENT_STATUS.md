@@ -444,3 +444,17 @@
 | Class array field ByRef proxy path | Committed on main (`1d19b11d`) | 100% |
 | Focused regression verification | Pending local execution | 0% |
 | Adjacent and package regression verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Class object-array ByRef declaration identity fixture
+
+- [x] Confirmed the failing declaration omitted `Access: ast.PublicAccess`. Class variable declarations default to non-public; the direct `arrayFieldCell("customers")` test access therefore correctly returned `ErrMemberNotAccessible`.
+- [x] Updated only the existing `class_runtime_test.go` fixture to declare `customers` Public. No production code change and no new test file.
+- [ ] Focused regression and adjacent class array visibility/identity tests: pending local execution.
+- [ ] Full `internal/interpreter` package test: pending local execution.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Root-cause diagnosis | Complete | 100% |
+| Public access fixture correction | Committed on main (`dda27fea`) | 100% |
+| Focused and package regression verification | Pending local execution | 0% |
