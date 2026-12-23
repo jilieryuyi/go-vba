@@ -2836,3 +2836,17 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Add class array field element proxy resolution | Committed on main (`1d19b11d`) | 100% |
 | Focused class array field regression | Pending local execution | 0% |
 | Adjacent and interpreter package regressions | Pending local execution | 0% |
+
+
+## 2026-12-24 — Correct Class object-array visibility fixture
+
+- [x] Traced `TestClassObjectArrayFieldsPreserveByRefDeclarationIdentity` to its manually constructed `CustomerArrayHolder.customers` declaration: it omitted `Access: ast.PublicAccess`, so the class field correctly defaulted to non-public and `arrayFieldCell` rejected external access.
+- [x] Marked the fixture field Public, matching the test's intended public class-array contract. Production visibility enforcement and object-array declaration identity logic remain unchanged.
+- [ ] Run `go test ./internal/interpreter -run '^TestClassObjectArrayFieldsPreserveByRefDeclarationIdentity$' -count=1 -v -timeout 10s` locally.
+- [ ] Run adjacent class array identity/accessibility tests and `go test ./internal/interpreter -count=1`. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose class field access failure | Complete | 100% |
+| Correct public-field AST fixture | Committed on main (`dda27fea`) | 100% |
+| Focused and adjacent regression verification | Pending local execution | 0% |
