@@ -2303,7 +2303,10 @@ func TestDirectContainerCopySharesCleanupStateCreatedAtConstruction(t *testing.T
 
 func TestArrayAssignmentProgressesWhilePendingCleanupKeepsFailing(t *testing.T) {
 	state := &retryCloseState{failuresRemaining:2}
-	array, err := ArrayWithBounds([]ArrayBound{{Lower:0, Upper:0}}, Nothing())
+	// This is a Variant array, not an object-typed array: the test replaces
+	// the pending object with Long(42), so its declared element default must
+	// accept both object references and scalar values.
+	array, err := ArrayWithBounds([]ArrayBound{{Lower:0, Upper:0}}, Empty())
 	if err != nil { t.Fatal(err) }
 	if err := array.SetElement(0, ObjectValue(&retryCloseOwnedObject{state:state})); err != nil { t.Fatal(err) }
 	if err := array.SetElement(0, Nothing()); err == nil {
