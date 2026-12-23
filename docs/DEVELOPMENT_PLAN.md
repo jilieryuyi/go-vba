@@ -1,3 +1,18 @@
+## 2026-12-24 — Preserve resizer capability in the Binary Seek fault-injection stream
+
+- [x] Traced the unexpected extension error to the test wrapper: embedding only `VBAFileStream` hid the backing stream's optional `VBAFileStreamResizer` capability, so Binary Seek failed before reaching the injected positioning failure.
+- [x] Added a forwarding `Truncate` method to the existing `failOnceAtSeekVBAStream` test wrapper. The test now exercises the intended sequence: extend the backing file, inject one absolute seek failure, preserve cursor/Loc/EOF, then retry.
+- [x] Kept the change in the existing file-I/O test file; no production behavior or additional test file changed.
+- [ ] Run `go test ./internal/interpreter -run '^TestBinarySeekPositionFailureRetainsExtendedFileAndCanRetry$' -count=1 -v -timeout 10s`.
+- [ ] Re-run `TestBinarySeekExtentFailurePreservesStateAndCanRetry`, related Binary Seek / Random Seek retry tests, then the interpreter suite. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify hidden optional resizer capability | Complete | 100% |
+| Forward Truncate through seek-failure wrapper | Committed on `main`; awaiting focused test | 100% |
+| Binary Seek failure and retry regressions | Pending local execution | 0% |
+| Related Seek and interpreter verification | Pending | 0% |
+
 ## 2026-12-24 — Compare the truncated Binary UDT Byte field without lossy integer conversion
 
 - [x] Traced the reported `(77, 0)` to the test assertion: it called `Int64()` on a `runtime.Byte` field and discarded the conversion error, so the local variable remained zero even when the destination still held Byte(88).
