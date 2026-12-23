@@ -2668,3 +2668,20 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Correct fixture to preserve lower bound while extending upper bound | Committed on main (e8a458ac) | 100% |
 | Focused split-capability Host array regression | Pending local execution | 0% |
 | Adjacent Host array and ReDim Preserve regressions | Pending | 0% |
+
+## 2026-12-24 — Reject mismatched Host array storage identity before acquiring leases
+
+- [x] Traced `TestClassHostArraySplitCapabilitiesRejectMismatchedArrayStorageIdentityBeforeAccess`: the ByRef identity was snapshotted before lease acquisition, but the optional `ArrayStorageIdentity` capability was sampled later by `snapshotHostArrayArgumentMetadata`, after the Lease had already been acquired and released.
+- [x] Extended the invocation identity preflight to sample array-storage identities for ByRef array parameters, require each non-empty array identity to match its ByRef storage identity, and return the snapshot alongside the existing location registry.
+- [x] Passed the immutable array-identity snapshot into `snapshotHostArrayArgumentMetadata`, avoiding a second adapter callback and ensuring mismatches fail before any Lease, metadata, read, or write access.
+- [x] Reused `internal/interpreter/host_procedure.go`, `internal/interpreter/host_array_argument.go`, and the existing regression in `internal/interpreter/class_host_test.go`; no new files.
+- [ ] Run `go test ./internal/interpreter -run '^TestClassHostArraySplitCapabilitiesRejectMismatchedArrayStorageIdentityBeforeAccess$' -count=1 -v -timeout 10s`.
+- [ ] Run adjacent Host array split-capability alias negotiation, mismatched ByRef/array identity, transaction identity, metadata snapshot, Lease ordering, and full interpreter tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify array storage identity validation occurring after Lease acquisition | Complete | 100% |
+| Move array identity sampling and mismatch rejection into invocation preflight | Committed on main (d1568246, e629b830) | 100% |
+| Reuse preflight identity snapshot during metadata validation | Committed on main (e629b830) | 100% |
+| Focused mismatched storage identity regression | Pending local execution | 0% |
+| Adjacent Host array capability and lease-ordering regressions | Pending | 0% |
