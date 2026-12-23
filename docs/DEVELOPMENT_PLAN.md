@@ -2746,3 +2746,18 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Normalize remaining Customer identity fixtures in the existing Class Host test file | Committed on main (`b623a984`) | 100% |
 | Focused concurrent Host replacement conflict regression | Pending local execution | 0% |
 | Adjacent typed-object-array and ownership regressions | Pending local execution | 0% |
+
+## 2026-12-24 — Preserve named Class types on IsObject TypeReferences
+
+- [x] Traced `TestClassHostTypedObjectArrayElementByRefRejectsWrongClassWithoutCommit`: its typed `Customer` parameter uses `TypeReference.IsObject = true`, but `declaredObjectType` treated every IsObject reference as untyped and returned an empty declaration. The array-element ByRef proxy consequently lost its `Customer` type contract, allowing `New WrongCustomer` to be assigned without `ErrObjectTypeMismatch`.
+- [x] Aligned `declaredObjectType` with `declaredObjectIdentity`: resolve named Class/external object declarations regardless of IsObject, while the explicit `Object` name and other intrinsic types remain untyped. This restores the type metadata inherited by Host array element proxies and assignment validation.
+- [x] Kept the existing regression in `internal/interpreter/class_host_test.go`; no new test file and no changes to Host lease/CAS/ownership behavior.
+- [ ] Run `go test ./internal/interpreter -run '^TestClassHostTypedObjectArrayElementByRefRejectsWrongClassWithoutCommit$' -count=1 -v -timeout 10s`.
+- [ ] Run all `TestClassHostTypedObjectArray` tests, named Class/Object declaration and ByRef assignment regressions, and the full interpreter package. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify IsObject short-circuit dropping named Class declaration type | Complete | 100% |
+| Resolve named object declarations while preserving generic Object semantics | Committed on main (6ac5c77d) | 100% |
+| Focused wrong-class ByRef forwarding regression | Pending local execution | 0% |
+| Adjacent typed object-array, object declaration, and full interpreter regressions | Pending local execution | 0% |
