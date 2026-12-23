@@ -1479,6 +1479,9 @@ safeArrayPutElementCall = func(array uintptr, _ unsafe.Pointer, _ unsafe.Pointer
 		layout := (*nativeVARIANTARGLayout)(pointer)
 		nested := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
 		if clearCalls == 1 {
+			return 0
+		}
+		if clearCalls == 2 {
 			events = append(events, "nested-variant-clear-failed")
 			return uintptr(uint32(0x80004005))
 		}
@@ -1511,11 +1514,11 @@ safeArrayPutElementCall = func(array uintptr, _ unsafe.Pointer, _ unsafe.Pointer
 		t.Fatalf("before retry: puts=%d clears=%d, want 2 and 1", putCalls, clearCalls)
 	}
 	if err := scope.Close(); err != nil { t.Fatalf("scope.Close retry: %v", err) }
-	if clearCalls != 2 { t.Fatalf("VariantClear calls=%d, want 2", clearCalls) }
+	if clearCalls != 3 { t.Fatalf("VariantClear calls=%d, want 3", clearCalls) }
 	want := []string{"nested-variant-clear-failed", "nested-variant-clear-retried", "nested-destroyed", "outer-destroyed"}
 	if !reflect.DeepEqual(events, want) { t.Fatalf("cleanup order=%v, want %v", events, want) }
 	if err := scope.Close(); err != nil { t.Fatalf("scope.Close after retry: %v", err) }
-	if clearCalls != 2 { t.Fatalf("VariantClear repeated after success: %d", clearCalls) }
+	if clearCalls != 3 { t.Fatalf("VariantClear repeated after success: %d", clearCalls) }
 }
 
 func TestNativeAutomationSafeArrayDoesNotDestroyBeforeTemporaryCleanupRetry(t *testing.T) {
