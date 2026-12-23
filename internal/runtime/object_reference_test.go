@@ -126,11 +126,11 @@ func TestCloseOwnedObjectReferencesRejectsActiveAssignmentAcrossContainerKinds(t
 		{
 			name: "UDT field",
 			prepare: func(t *testing.T, state *blockingCloseLeaseState) (func() error, func() error) {
-				record := UserDefinedValue("Record", map[string]Variant{"Value": Empty()})
+				record := UserDefinedValue("Record", map[string]Variant{"Value": Nothing()})
 				if err := record.SetField("Value", ObjectValue(&blockingCloseOwner{state: state})); err != nil {
 					t.Fatalf("initialize UDT field: %v", err)
 				}
-				return func() error { return record.SetField("Value", Integer(10)) },
+				return func() error { return record.SetField("Value", Nothing()) },
 					func() error { return CloseOwnedObjectReferences(record) }
 			},
 		},
