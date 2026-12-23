@@ -18,6 +18,10 @@ type AutomationOwnedReferenceCell struct {
 	owner *AutomationOwnedValue
 	version uint64
 	closed bool
+	// statusObservationPending makes the first status query after RetryCleanup
+	// report retained work without retrying it a second time; the failure was
+	// already returned to the caller of RetryCleanup.
+	statusObservationPending bool
 	pending []*AutomationOwnedValue
 	pendingCleanup []*AutomationResourceScope
 	declaredType AutomationVARTYPE
@@ -316,7 +320,12 @@ func (cell *AutomationOwnedReferenceCell) Close() error {
 // need to distinguish an in-flight pass from a fully drained cell should use
 // RetryCleanupStatus.
 func (cell *AutomationOwnedReferenceCell) RetryCleanup() error {
-	_, err := cell.RetryCleanupStatus()
+	_, err := cell.retryCleanupStatus(true)
+	if err != nil && cell != nil {
+		cell.mu.Lock()
+		cell.statusObservationPending = true
+		cell.mu.Unlock()
+	}
 	return err
 }
 
@@ -324,8 +333,30 @@ func (cell *AutomationOwnedReferenceCell) RetryCleanup() error {
 // if another pass is active or any owner/scope remains pending when this pass
 // finishes. Release callbacks run without cell.mu held and may re-enter Close.
 func (cell *AutomationOwnedReferenceCell) RetryCleanupStatus() (complete bool, err error) {
+	return cell.retryCleanupStatus(false)
+}
+
+// retryCleanupStatus separates an explicit retry from a status observation
+// immediately following RetryCleanup's already-reported failure.
+func (cell *AutomationOwnedReferenceCell) retryCleanupStatus(forceRetry bool) (complete bool, err error) {
 	if cell == nil {
 		return true, nil
+	}
+	if !forceRetry {
+		cell.mu.Lock()
+		if cell.statusObservationPending {
+			cell.statusObservationPending = false
+			complete = len(cell.pending) == 0 && len(cell.pendingCleanup) == 0
+			if owner := cell.owner; owner != nil {
+				owner.mu.Lock()
+				ownerPending := len(owner.pendingCleanup) != 0 || owner.closing || owner.closeRequested || owner.cleanupPending || owner.activeSnapshots != 0
+				owner.mu.Unlock()
+				complete = complete && !ownerPending
+			}
+			cell.mu.Unlock()
+			return complete, nil
+		}
+		cell.mu.Unlock()
 	}
 	// Do not wait for an active callback. A re-entrant caller must not wait on
 	// the callback that invoked it, and an external caller gets an explicit
