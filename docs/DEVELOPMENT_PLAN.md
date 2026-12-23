@@ -2791,3 +2791,17 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Route parameter declaration defaults through context-aware UDT resolver | Committed on main (0ab64a00) | 100% |
 | Focused versioned UDT-array alias nested mutation regression | Pending local execution | 0% |
 | Adjacent UDT ByRef/array and interpreter regressions | Pending local execution | 0% |
+
+## 2026-12-24 — Resolve UDT declarations in Host reference-cell setup
+
+- [x] Follow-up failure in `TestClassHostVersionedUDTArrayConflictPreservesConcurrentHostReplacement` exposed a second, distinct primitive-only lookup: `newHostProcedureReferenceCell` still called `variableDefault` while constructing a Host ByRef reference cell. This happens before the procedure's argument-binding path fixed in the preceding item, so UDT array calls still failed before reaching version-conflict handling.
+- [x] Changed Host reference-cell setup to use `variableDefaultForType`, aligning it with the context-aware UDT declaration resolver used by ordinary parameter binding. No changes to Host snapshot/CAS conflict semantics.
+- [ ] Run `go test ./internal/interpreter -run '^TestClassHostVersionedUDTArrayConflictPreservesConcurrentHostReplacement$' -count=1 -v -timeout 10s`.
+- [ ] Run both versioned Host UDT-array alias tests and adjacent Host array conflict/lease regressions, then the full interpreter package. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify remaining primitive-only lookup in Host reference-cell construction | Complete | 100% |
+| Use context-aware UDT default resolution for Host reference cells | Committed on main (f91e95de) | 100% |
+| Focused Host UDT-array concurrent replacement conflict regression | Pending local execution | 0% |
+| Adjacent Host array and interpreter regressions | Pending local execution | 0% |
