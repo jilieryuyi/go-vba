@@ -1959,3 +1959,17 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Correct stale Binary fixture expectation | Committed on main (f2730767) | 100% |
 | Focused and adjacent regression tests | Awaiting local execution | 0% |
 | Full interpreter package verification | Pending | 0% |
+## 2026-12-24 — Declare the Binary homogeneous-array fixture with its VBA element type
+
+- [x] Traced the failing first element (`2`) to the test setup: `Environment.Declare` injected a runtime array without a VBA typed-array declaration, so the Binary Put path treated its empty declared element default as a Variant array and emitted per-element descriptors. The homogeneous-array expectation (raw Integer payloads) did not match that declaration.
+- [x] Reworked `TestBinaryGetPutHomogeneousArrayFromSource` to declare `Dim values(0 To 2) As Integer` in VBA source and initialize the same values before Put. This exercises the intended typed homogeneous-array path and keeps the existing six-byte payload assertion.
+- [x] Reused `internal/interpreter/get_put_file_test.go`; no production-code change and no new test file.
+- [ ] Run `go test ./internal/interpreter -run '^TestBinaryGetPutHomogeneousArrayFromSource$' -count=1 -v`.
+- [ ] Run adjacent Binary homogeneous-array tests (including multidimensional arrays), typed Variant-array descriptor tests, then the interpreter package suite. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify mismatch between host-injected array and VBA typed-array declaration | Complete | 100% |
+| Correct homogeneous-array test declaration | Committed on main (5a4be076) | 100% |
+| Focused and adjacent regression tests | Awaiting local execution | 0% |
+| Full interpreter package verification | Pending | 0% |
