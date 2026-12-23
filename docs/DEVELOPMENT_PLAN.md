@@ -1875,3 +1875,17 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Keep zero-byte and full-write error semantics unchanged | Implemented; awaiting focused verification | 100% |
 | Focused and adjacent interpreter tests | Awaiting local execution | 0% |
 | Full interpreter package verification | Pending | 0% |
+## 2026-12-24 — Preserve optional resize capability in move-then-fail Seek fixture
+
+- [x] Diagnosed the Binary and Random failures as a test-adapter capability leak: the wrapper embedded the base VBAFileStream interface, which intentionally does not expose the optional VBAFileStreamResizer.Truncate method. Writable Seek therefore failed during file extension before reaching the injected Seek error.
+- [x] Added Truncate forwarding to moveThenFailOnceAtSeekVBAStream in the existing get_put_file_test.go. This keeps the wrapper's optional resize capability consistent with its underlying stream and lets the test exercise cursor restoration after a provider moves and then errors.
+- [x] Kept production Seek and file-extension behavior unchanged; no new test file.
+- [ ] Run go test ./internal/interpreter -run '^TestBinaryAndRandomSeekRestoreCursorWhenProviderMovesThenErrors$' -count=1 -v.
+- [ ] Re-run adjacent Binary/Random Seek extension, failed-seek cursor restoration, Loc/EOF preservation, and interpreter package tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify precondition failure in writable Seek extension | Complete | 100% |
+| Forward optional Truncate capability in test adapter | Committed on main (73cf00f7) | 100% |
+| Focused and adjacent regression tests | Awaiting local execution | 0% |
+| Full interpreter package verification | Pending | 0% |
