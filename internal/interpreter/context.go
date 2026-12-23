@@ -1950,6 +1950,33 @@ func (c *EvaluationContext) lookupEnumType(name string) (*ast.EnumDeclaration, *
 	if found != nil {
 		return found, owner
 	}
+	// Host ByRef binding can resolve a class procedure's parameter while no
+	// class module is installed as currentModule. Recover a Private Enum only
+	// when its declaration is unique in this EvaluationContext, mirroring the
+	// private-UDT fallback above; never select between same-named declarations.
+	var privateEnum *ast.EnumDeclaration
+	var privateOwner *moduleRuntime
+	for _, candidate := range c.modules {
+		if candidate == nil || candidate.module == nil {
+			continue
+		}
+		for _, item := range candidate.module.Declarations {
+			enum, ok := item.(*ast.EnumDeclaration)
+			if !ok || enum == nil || normalizeIdentifier(enum.Name) != key {
+				continue
+			}
+			if semantic.EffectiveAccess(candidate.module.Kind, enum) != ast.PrivateAccess {
+				continue
+			}
+			if privateEnum != nil && privateEnum != enum {
+				return nil, nil
+			}
+			privateEnum, privateOwner = enum, candidate
+		}
+	}
+	if privateEnum != nil {
+		return privateEnum, privateOwner
+	}
 	for _, candidate := range c.referencedEnums {
 		if candidate == nil || candidate.module == nil {
 			continue
