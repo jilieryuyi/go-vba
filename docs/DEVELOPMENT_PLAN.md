@@ -2925,3 +2925,18 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Diagnose suspended-frame nested UDT lookup | Complete | 100% |
 | Resolve and validate UDT writeback by registered identity | Committed on main (`42595780`) | 100% |
 | Focused and package regression verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Recover nested UDT defaults from registered module declarations
+
+- [x] The foreign-identity regression failed before reaching its rejection assertion: default construction of the source array could not resolve the nested `InnerRecord` declaration in a temporarily switched module-frame path.
+- [x] Added a conservative fallback in `variableDefaultForType`: if normal lookup fails, inspect the active/declaration-scope module ASTs and registered module declarations, accepting only one unambiguous declaration. Same-named Private UDTs are never selected arbitrarily.
+- [x] Reused the existing `TestClassPropertyLetByRefUDTArrayRejectsForeignNestedIdentityBeforeMutation` test in `property_test.go`; no new test file.
+- [ ] Run the focused test and adjacent nested UDT/ByRef array tests locally.
+- [ ] Run `go test ./internal/interpreter -count=1` locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose nested UDT default lookup failure before foreign-identity validation | Complete | 100% |
+| Add unambiguous module-AST recovery for nested UDT defaults | Committed on main (`be2166ab`) | 100% |
+| Focused and package regression verification | Pending local execution | 0% |
