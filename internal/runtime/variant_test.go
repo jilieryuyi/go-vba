@@ -1874,10 +1874,10 @@ func TestCloneOwnedObjectReferencesReportsRollbackReleaseFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := array.SetElement(1, ObjectValue(&closeFailOwnedObject{state: state, closeErr: releaseErr})); err != nil {
+	if err := array.SetArrayAt([]int64{1}, ObjectValue(&closeFailOwnedObject{state: state, closeErr: releaseErr})); err != nil {
 		t.Fatal(err)
 	}
-	if err := array.SetElement(2, ObjectValue(&failingCloneOwnedObject{state: state, err: retainErr})); err != nil {
+	if err := array.SetArrayAt([]int64{2}, ObjectValue(&failingCloneOwnedObject{state: state, err: retainErr})); err != nil {
 		t.Fatal(err)
 	}
 

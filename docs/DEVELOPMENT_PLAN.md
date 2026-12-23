@@ -3111,3 +3111,17 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Separate source-fixture retain from clone operation accounting | Complete | 100% |
 | Correct nested composite clone-count assertion setup | Committed on main | 100% |
 | Focused and runtime package verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Use VBA subscripts when populating rollback-release test array
+
+- [x] Diagnosed the out-of-range setup failure: the test declared bounds 1..2 but passed 1 and 2 to `SetElement`, whose argument is a zero-based storage index.
+- [x] Switched the two fixture assignments to `SetArrayAt([]int64{1})` and `SetArrayAt([]int64{2})`, matching the declared VBA subscripts and preserving the intended successful-first/failing-second clone sequence.
+- [x] Reused the existing rollback test in `internal/runtime/variant_test.go`; no new test file and no production behavior change.
+- [ ] Run `TestCloneOwnedObjectReferencesReportsRollbackReleaseFailure`, adjacent array rollback tests, and `go test ./internal/runtime -count=1`. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify zero-based storage index vs. declared VBA subscript mismatch | Complete | 100% |
+| Correct rollback fixture array assignments | Committed on main | 100% |
+| Focused and runtime package verification | Pending local execution | 0% |
