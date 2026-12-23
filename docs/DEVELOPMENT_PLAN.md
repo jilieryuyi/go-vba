@@ -2971,3 +2971,18 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Diagnose teardown-time Static reset error precedence | Complete | 100% |
 | Reorder Static reset admission guards | Committed on main (c91a730a) | 100% |
 | Focused and package regression verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Correct typed-array lifecycle test visibility
+
+- [x] Located the failure at the test's direct `instance.arrayFieldCell("colors")` inspection, not in the ReDim / Erase statements: the fixture declared `colors`, `points`, and `fixedColors` Private, while the accessor enforces VBA member accessibility.
+- [x] Changed only the `TypedArrayLifecycleHolder` fixture's array declaration to Public so the test's external inspection is legal; the test continues to exercise Enum/UDT array ReDim, Preserve, Erase, and reallocation through VBA statements.
+- [x] Reused `internal/interpreter/class_array_field_test.go`; no production change and no new test file.
+- [ ] Run `TestClassTypedArrayLifecycleThroughVBAStatements` and adjacent class-array lifecycle tests locally.
+- [ ] Run `go test ./internal/interpreter -count=1` locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify inaccessible private-field inspection in lifecycle fixture | Complete | 100% |
+| Align fixture visibility with external test inspection | Committed on main (30ed3e16) | 100% |
+| Focused and package regression verification | Pending local execution | 0% |
