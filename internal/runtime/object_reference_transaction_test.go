@@ -600,10 +600,9 @@ func TestCloneOwnedObjectReferencesRollsBackNestedArrayUDTInReverseAcquisitionOr
 	retainPanic := errors.New("nested Gamma retain panic")
 
 	inner := UserDefinedValueWithIdentity("InnerRollback", "nested-rollback:Inner", map[string]Variant{
-		"Beta": ObjectValue(&nestedTransactionRollbackOwner{
-			lease: beta,
-			retainErr: errors.New("Beta returned a lease and an error"),
-		}),
+		// Beta must retain successfully so traversal reaches Gamma's panic.
+		// Partial-lease-plus-error behavior is covered by dedicated tests.
+		"Beta":  ObjectValue(&nestedTransactionRollbackOwner{lease: beta}),
 		"Gamma": ObjectValue(&nestedTransactionRollbackOwner{panicValue: retainPanic}),
 	})
 	nestedArray := Array([]Variant{inner})
