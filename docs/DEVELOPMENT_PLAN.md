@@ -2557,3 +2557,19 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Retain field's nested UDT declaration in proxy closure | Committed on main; awaiting local execution | 100% |
 | Focused ByVal nested-array isolation regression | Pending local execution | 0% |
 | Adjacent nested UDT identity/isolation regressions | Pending | 0% |
+
+
+## 2026-12-24 — Retry nested UDT lookup during scalar field writeback
+
+- [x] Diagnosed the scalar sibling regression `TestByValUDTParameterNestedFieldMutationDoesNotWriteBack`: the cached-declaration path still fell through to intrinsic conversion if a field proxy had been created while its module-private nested UDT was temporarily not resolvable.
+- [x] In `convertUDTFieldValueWithDeclaration`, retry resolving the declared UDT in the writeback frame when no declaration was captured; retain the captured declaration as the preferred path.
+- [x] Keep the change in existing `lvalue.go`; no additional test file or broad visibility change.
+- [ ] Run `go test ./internal/interpreter -run '^TestByValUDTParameterNestedFieldMutationDoesNotWriteBack$' -count=1 -v -timeout 10s`.
+- [ ] Re-run nested-array field mutation and nested UDT identity regressions. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose scalar nested UDT field writeback fallback | Complete | 100% |
+| Retry declaration lookup at writeback when capture was unavailable | Committed on main; awaiting local execution | 100% |
+| Focused scalar ByVal nested-field regression | Pending local execution | 0% |
+| Adjacent nested-array and identity regressions | Pending | 0% |
