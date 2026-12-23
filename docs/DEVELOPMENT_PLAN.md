@@ -1,3 +1,18 @@
+## 2026-12-24 — Align Binary partial-Get expectation with the cursor after positioned Put
+
+- [x] Traced the failure to the test's cursor expectation, not 1-based positioning: Get at position 2 reads bytes at offsets 1–2 and leaves the cursor at offset 3; Put at position 2 writes two bytes at offsets 1–2 and likewise leaves the cursor at offset 3.
+- [x] The subsequent implicit Get therefore has only byte `0x40` remaining before EOF. Updated the partial payload expectation from `[0x30, 0x40]` to `[0x40]`; retained the EOF mapping and final cursor-at-EOF assertion.
+- [x] Reused `internal/interpreter/builtin_file_io_test.go`; no production change and no new test file.
+- [ ] Run `go test ./internal/interpreter -run '^TestBinaryGetPutUsesOneBasedBytePositions$' -count=1 -v -timeout 10s`.
+- [ ] Re-run adjacent Binary explicit/implicit positioning, partial-read, Seek, and Put/Get tests, then the interpreter package suite. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reconstruct byte offsets and cursor transitions | Complete | 100% |
+| Correct partial-read fixture expectation | Committed on `main`; awaiting focused test | 100% |
+| Focused and adjacent Binary file I/O tests | Pending local execution | 0% |
+| Full interpreter package verification | Pending | 0% |
+
 ## 2026-12-24 — Isolate Binary UDT Byte-member serialization from decoding
 
 - [x] Confirmed the declaration-derived stream layout represents the fields as consecutive Long and Byte members; the stream codec encodes/decodes fields in declaration order without ABI padding.
