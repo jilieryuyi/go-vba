@@ -1903,3 +1903,17 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Correct Binary EOF test access mode | Committed on main (4aec7bfc) | 100% |
 | Focused and adjacent regression tests | Awaiting local execution | 0% |
 | Full interpreter package verification | Pending | 0% |
+## 2026-12-24 — Supply a complete Long payload to nested UDT Binary Get test
+
+- [x] Traced the `read 2 of 4 bytes: unexpected EOF` failure to the test fixture: `record.Payload.Value` is initialized as `runtime.Long(7)`, whose Binary representation is four bytes, but the fixture contained only `0x34, 0x12`.
+- [x] Updated only `TestBinaryGetIntoNestedUDTFieldVariableExpression` in the existing `get_put_file_test.go` to provide the complete little-endian Long payload `34 12 00 00`. The expected decoded value remains `0x1234`; the sibling `Other` field assertion remains unchanged.
+- [x] Kept production Binary Get and UDT serialization unchanged; no new test file.
+- [ ] Run `go test ./internal/interpreter -run '^TestBinaryGetIntoNestedUDTFieldVariableExpression$' -count=1 -v`.
+- [ ] Re-run adjacent nested UDT Get/Put, field-expression assignment, Binary short-read rollback, and interpreter package tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Confirm UDT Long field width and fixture mismatch | Complete | 100% |
+| Correct nested UDT Binary Get fixture | Committed on main (935e4077) | 100% |
+| Focused and adjacent regression tests | Awaiting local execution | 0% |
+| Full interpreter package verification | Pending | 0% |
