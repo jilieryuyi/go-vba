@@ -670,23 +670,7 @@ func TestBinaryGetPutHomogeneousArrayFromSource(t *testing.T) {
 func TestBinaryGetPutVariableLengthStringArrayFromSource(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["strings.bin"] = &memoryVBAStream{}
-	values, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: 0}}, runtime.String(""))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := values.SetArrayAt([]int64{-1}, runtime.String("abc")); err != nil {
-		t.Fatal(err)
-	}
-	if err := values.SetArrayAt([]int64{0}, runtime.String("xy")); err != nil {
-		t.Fatal(err)
-	}
-	if err := ctx.Variables.Declare("values", values, false); err != nil {
-		t.Fatal(err)
-	}
-	if err := ctx.Variables.Declare("tail", runtime.Long(123456), false); err != nil {
-		t.Fatal(err)
-	}
-	executeFileSource(t, ctx, "Open \"strings.bin\" For Binary Access Read Write As #3\nPut #3,, values\nPut #3,, tail\nvalues(-1) = \"   \"\nvalues(0) = \"  \"\ntail = 0\nSeek #3, 1\nGet #3,, values\nGet #3,, tail\nClose #3")
+	executeFileSource(t, ctx, "Dim values(-1 To 0) As String\nDim tail As Long\nvalues(-1) = \"abc\"\nvalues(0) = \"xy\"\ntail = 123456\nOpen \"strings.bin\" For Binary Access Read Write As #3\nPut #3,, values\nPut #3,, tail\nvalues(-1) = \"   \"\nvalues(0) = \"  \"\ntail = 0\nSeek #3, 1\nGet #3,, values\nGet #3,, tail\nClose #3")
 	gotTail, err := ctx.Variables.Get("tail")
 	if err != nil {
 		t.Fatal(err)
