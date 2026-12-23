@@ -47,6 +47,25 @@ func mustFindVariable(t *testing.T, env *Environment, name string) *variable {
 	return cell
 }
 
+func TestVBAFileVariantByteDescriptorRoundTrip(t *testing.T) {
+	encoded, err := encodeVBAFileVariant(runtime.Byte(0xfe), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []byte{0x12, 0x00, 0xfe}
+	if !bytes.Equal(encoded, want) {
+		t.Fatalf("Binary Variant Byte = %x, want %x", encoded, want)
+	}
+	decoded, consumed, err := decodeVBAFileVariant(runtime.Empty(), encoded, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := decoded.Uint64()
+	if err != nil || got != 0xfe || consumed != len(encoded) {
+		t.Fatalf("decoded Byte = %d, consumed %d, err %v; want 254 and %d bytes", got, consumed, err, len(encoded))
+	}
+}
+
 func TestVBAFileVariantNumericDescriptorRoundTrip(t *testing.T) {
 	value := runtime.Long(123456)
 	encoded, err := encodeVBAFileVariant(value, false)
