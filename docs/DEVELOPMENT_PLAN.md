@@ -2820,3 +2820,19 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Align fixture with the required Variant-array declaration shape | Committed on main (`5aa7dd95`) | 100% |
 | Focused Class Method ParamArray regression | Pending local execution | 0% |
 | Adjacent ParamArray and Class Method argument regressions | Pending local execution | 0% |
+
+
+## 2026-12-24 — Resolve indexed Class Module array fields as ByRef storage
+
+- [x] Traced `TestClassModuleArrayFieldsHaveIndependentInstanceStorage` to `resolveLValue`: indexed class receivers were routed only through the indexed Property Get/Let/Set path, so a public array field such as `first.PublicItems(1)` was incorrectly rejected as a non-indexed Property Get.
+- [x] Added a class-array-field l-value path that resolves the instance member storage and delegates element proxy creation to the existing `arrayElementCellFromBase`. Applied to both implicit-With and explicit receiver branches; indexed Property accessor validation remains the fallback and is unchanged.
+- [x] Kept regression coverage in the existing `class_array_field_test.go`; no new test file.
+- [ ] Run `go test ./internal/interpreter -run '^TestClassModuleArrayFieldsHaveIndependentInstanceStorage$' -count=1 -v -timeout 10s` locally.
+- [ ] Run adjacent class array/ByRef/property regressions and `go test ./internal/interpreter -count=1`. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose class array field ByRef resolution gap | Complete | 100% |
+| Add class array field element proxy resolution | Committed on main (`1d19b11d`) | 100% |
+| Focused class array field regression | Pending local execution | 0% |
+| Adjacent and interpreter package regressions | Pending local execution | 0% |
