@@ -3001,3 +3001,18 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Diagnose Windows open-handle deletion failure | Complete | 100% |
 | Close validated handle before portable pathname removal | Committed on main (46500e0c) | 100% |
 | Cross-platform focused and repository regression verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Correct nested Automation rollback test ownership counters
+
+- [x] Diagnosed the failure as a test-fixture observation bug, not a production rollback failure: `CloneAutomationObjectReference` creates independent wrappers, but the fixture copied its integer `closeCalls` counter by value. The shared release-order slice recorded the actual callbacks while assertions inspected unchanged source-wrapper counters.
+- [x] Changed the fixture counter to shared state and propagated it to each cloned wrapper, so assertions observe the clone wrappers' Release attempts and retries.
+- [x] Reused `internal/runtime/automation_resources_test.go`; no additional test file and no production-code change.
+- [ ] Run `go test ./internal/runtime -run '^TestCloneOwnedAutomationValueNestedRollbackPreservesReverseOrderAcrossRetries$' -count=1` locally.
+- [ ] Run `go test ./internal/runtime -count=1` locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify clone-wrapper counter isolation in test fixture | Complete | 100% |
+| Share cleanup counters across source and cloned wrappers | Committed on main (efb82a59) | 100% |
+| Focused and runtime package verification | Pending local execution | 0% |
