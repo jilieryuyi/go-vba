@@ -1096,6 +1096,11 @@ func (v *Variant) SetObjectReferenceAs(source Variant, expectedType string) erro
 	}
 	next.cleanup = state
 	previous := *v
+	// The cleanup state belongs to the mutable object-variable slot. Do not
+	// carry it into the detached previous value: draining that value while
+	// this slot is mutating would otherwise try to close the same state again
+	// and reject the actual object lease release as reentrant.
+	previous.cleanup = nil
 	*v = next
 	if variantHasOwnedObjectReferences(previous) {
 		state.retain(previous)
