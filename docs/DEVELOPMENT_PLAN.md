@@ -1,3 +1,20 @@
+## 2026-12-24 — Correct nested mixed-COM SAFEARRAY temporary VARIANT cleanup expectation
+
+- [x] Traced `TestAutomationValueFromNativeSafeArrayRollsBackNestedMixedCOMReferences`: the outer SAFEARRAY has three successfully copied elements, and its nested SAFEARRAY contributes one additional copied element.
+- [x] Confirmed `automationValueFromNativeSafeArrayElement` registers one cleanup obligation for every successful `SafeArrayGetElement`, including an unsupported VARTYPE that is rejected only after the copy succeeds.
+- [x] Corrected the existing regression in `internal/runtime/automation_invoke_windows_test.go` to require four `VariantClear` calls (three outer + one nested), and to verify the subsequent idempotent close does not increase that count.
+- [x] Kept the test in the existing Windows Invoke test file; no new test file and no production behavior change.
+- [ ] Run the focused Windows amd64 regression and adjacent SAFEARRAY decode/rollback tests locally; GitHub editing tools cannot execute Go tests.
+- [ ] Run `go test ./... -count=1 -v -timeout 10s` after focused verification. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Trace temporary VARIANT ownership through nested SAFEARRAY decode | Complete | 100% |
+| Align clear-count assertion with successful element copies | Committed on `main` | 100% |
+| Production cleanup behavior | Unchanged; existing one-clear-per-copy contract retained | 100% |
+| Focused Windows regression and adjacent tests | Awaiting local execution | 0% |
+| Full Go test suite | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Align transferred dependency-group test with OwnAfter ordering
 
 - [x] Compared the failing expectation with existing dependency-order regressions: `OwnAfter` requires prerequisites to be cleaned before dependents (`TestAutomationResourceScopeOwnAfterControlsCleanupOrder`, `TestAutomationResourceScopeDependencyFailureBlocksTransitiveDependents`).
