@@ -80,7 +80,7 @@ func TestBuildNativeAutomationVariantArgTransfersBSTRToVariantClear(t *testing.T
 func TestBuildNativeAutomationVariantArgRejectsUnsupportedPayloadKinds(t *testing.T) {
 	cases := []AutomationValue{
 		{VARTYPE: AutomationVTArray | AutomationVTVariant, Value: []AutomationValue{}},
-		{VARTYPE: AutomationVTDecimal, Value: "1/2"},
+		{VARTYPE: AutomationVTUI4, Value: uint32(42)}, // valid Automation value, not yet supported by native VARIANTARG marshalling
 	}
 	for _, value := range cases {
 		var scope AutomationResourceScope
