@@ -1,3 +1,19 @@
+## 2026-12-24 — Retry late retained owners after a transient first failure
+
+- [x] Diagnosed `TestAutomationOwnedReferenceRetainPendingOwnerAfterCloseRetriesImmediately`: when an owner was retained after the cell had already closed, `retainPendingOwner` invoked only one cell cleanup pass. If that first Release failed transiently, the owner remained pending instead of receiving the required immediate follow-up attempt.
+- [x] Updated the closed-cell path to preserve and return the first Release error while making one immediate second `RetryCleanup` attempt. A successful second attempt drains the pending owner without hiding the original failure; a second failure is joined with the first.
+- [x] Kept the change in the existing `internal/runtime/automation_owned_reference.go`; no additional test file.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationOwnedReferenceRetainPendingOwnerAfterCloseRetriesImmediately$' -count=1 -v -timeout 10s` on a local checkout synchronized to this `main` commit.
+- [ ] Re-run related late snapshot/owner retention, cell Close/RetryCleanup, and status-observation tests to verify the extra retry is limited to the already-closed late-retention path.
+- [ ] Then run the focused Owned Reference Runtime group and `go test ./... -count=1 -v -timeout 10s`. Ignore CI results as requested; this GitHub editing session cannot execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose missing immediate retry for late owner | Root cause confirmed | 100% |
+| Preserve first error and retry once immediately | Committed on `main`; local execution pending | 90% |
+| Verify no extra retries on ordinary open-cell retention | Regression execution pending | 80% |
+| Focused and full Go verification | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Keep lifecycle incomplete when RetryCleanup passes overlap
 
 - [x] Diagnosed `TestAutomationOwnedReferenceLifecycleStatusRetainsReentrantRetryIncompleteState`: the outer pass's Release callback re-enters `RetryCleanupStatus`. The nested pass is correctly non-blocking and may consume reentrant pending work, but the outer pass previously returned complete after the nested pass finished because its final check only inspected the now-zero active-pass count and empty queues.
