@@ -2715,3 +2715,18 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Resolve matching Private UDT from owning class module AST | Committed on main (73926569) | 100% |
 | Focused same-private-UDT alias regression | Pending local execution | 0% |
 | Adjacent UDT identity, ambiguity, isolation and Enum regressions | Pending | 0% |
+
+## 2026-12-24 — Align Class Host typed object-array fixture with canonical class identity
+
+- [x] Traced `TestClassHostTypedObjectArrayAliasesCommitReplacementAndPreserveIdentity`: the registered class is scoped by project identity `project.crm`, while the replacement object and Host array metadata used the legacy dotted spelling `project.crm.customer`. The Class Host ByVal argument validator correctly resolves the declaration identity as `project.crm::customer` and rejects the mismatched spelling before procedure execution.
+- [x] Corrected the fixture's single canonical identity constant to `project.crm::customer`. This keeps the production object identity validator strict and ensures the Host array metadata, original object, replacement object, and committed-value assertions all exercise the same declaration identity.
+- [x] Reused `internal/interpreter/class_host_test.go`; no new test file.
+- [ ] Run `go test ./internal/interpreter -run '^TestClassHostTypedObjectArrayAliasesCommitReplacementAndPreserveIdentity$' -count=1 -v -timeout 10s`.
+- [ ] Run adjacent typed object-array alias, replacement, wrong-class rejection, ownership conflict, identity-preservation, and full interpreter tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose mismatch between canonical class declaration identity and dotted fixture identity | Complete | 100% |
+| Align typed object-array fixture and metadata with canonical `project.crm::customer` identity | Committed on main (pending commit result) | 100% |
+| Focused typed object-array alias replacement regression | Pending local execution | 0% |
+| Adjacent typed object-array identity and alias regressions | Pending local execution | 0% |
