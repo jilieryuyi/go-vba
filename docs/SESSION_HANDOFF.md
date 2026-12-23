@@ -168,3 +168,19 @@
 | Commit transfer/release timeout | Awaiting complete isolated goroutine dump | 30% |
 | Focused diagnostics | Existing script verifies synchronized checkout and captures full stacks | 100% |
 | Local focused/full suite | Not run in this environment | 0% |
+
+
+## 2026-12-24 — Full-suite command-window timeout
+
+- [x] Classified the latest report correctly: the command runner stopped the command after about 150 seconds even though Go was configured with `-timeout 300s`. This is an outer orchestration limit, not evidence that Go's test timeout fired or that a particular test deadlocked.
+- [x] Inspected repository test footprint: the root package includes a 1.4 MB `host_argument_test.go`, so a cold compile plus full verbose run can exceed a short command window; this observation alone does not identify a slow test.
+- [x] Added `test-full-suite.ps1` on `main` (`e00d7d93177dc26d6697d6f56d687b5c28b655ff`). It starts the exact full-suite command in a detached PowerShell worker, directs all output to `go-vba-build/full-suite.log`, persists the worker PID and final Go exit code, and supports `-Status` to inspect the last 40 log lines without waiting for the test process. It uses a dedicated temporary directory and Go build cache on a volume with at least 4 GiB free. The script requires a clean `main` checkout before starting.
+- [ ] Run the detached full suite and inspect its final exit code/log. If it exits nonzero or stalls, use the last `=== RUN` / `--- PASS` entries and package boundary to isolate the slow test or package; do not infer a deadlock from the outer timeout alone.
+- [ ] Only after the full run completes successfully, mark full-suite verification complete. CI results remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Distinguish outer runner timeout from Go test timeout | Complete | 100% |
+| Detached full-suite runner and persistent log | Implemented on main; local execution pending | 100% / 0% |
+| Identify any genuinely slow/hung test | Awaiting full-suite log | 0% |
+| Full local Go suite verification | Not run in this environment | 0% |
