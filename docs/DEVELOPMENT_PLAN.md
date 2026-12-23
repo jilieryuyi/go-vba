@@ -2986,3 +2986,18 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Identify inaccessible private-field inspection in lifecycle fixture | Complete | 100% |
 | Align fixture visibility with external test inspection | Committed on main (30ed3e16) | 100% |
 | Focused and package regression verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Make portable stale WAL snapshot-temp cleanup Windows-compatible
+
+- [x] Diagnosed the Windows failure: the portable cleanup fallback opened each candidate with `os.Open`, validated its identity and hard-link count, then called `os.Remove` before closing the read handle. Windows rejects pathname deletion while that handle is open without delete sharing.
+- [x] Close the validated handle before pathname removal and report close failures without deleting the candidate. The fallback's documented final check-to-unlink race remains unchanged; platform-specific pinned-directory cleanup continues to use handle-relative deletion.
+- [x] Reused the existing `TestCleanupStaleWALSnapshotTempsIsScopedToSnapshotPath` in `host_argument_test.go`; no new test file.
+- [ ] Run the focused WAL snapshot-temp cleanup tests on Windows and a Unix platform locally.
+- [ ] Run `go test ./... -count=1` locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose Windows open-handle deletion failure | Complete | 100% |
+| Close validated handle before portable pathname removal | Committed on main (46500e0c) | 100% |
+| Cross-platform focused and repository regression verification | Pending local execution | 0% |
