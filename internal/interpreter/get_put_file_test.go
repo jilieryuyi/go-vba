@@ -9203,6 +9203,17 @@ func (s *failOnceAtSeekVBAStream) Seek(offset int64, whence int) (int64, error) 
 	return s.VBAFileStream.Seek(offset, whence)
 }
 
+// Preserve optional stream capabilities when this fault-injection wrapper is
+// installed around a writable provider. Seek tests still need Binary Seek to
+// extend the backing file before the selected positioning failure is injected.
+func (s *failOnceAtSeekVBAStream) Truncate(size int64) error {
+	resizer, ok := s.VBAFileStream.(VBAFileStreamResizer)
+	if !ok {
+		return fmt.Errorf("backing stream does not support truncate")
+	}
+	return resizer.Truncate(size)
+}
+
 // TestRandomPutAdvanceSeekFailureRetainsWrittenRecordAndCanRetry verifies
 // that a failed post-write positioning operation reports an error without
 // pretending the accepted record bytes were rolled back.
