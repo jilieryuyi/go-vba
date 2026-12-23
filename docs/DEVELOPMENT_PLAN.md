@@ -1102,3 +1102,18 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Correct mixed-commit cleanup fixture | Committed on main | 100% |
 | Focused regression verification | Awaiting local execution | 0% |
 | Runtime package verification | Awaiting local execution | 0% |
+
+
+## 2026-12-24 — Begin clone-panic snapshot cleanup fixture
+
+- [x] Traced `TestAutomationOwnedReferenceBeginClonePanicRetainsEarlierSnapshotReleasePanicForRetry`: the later cell's source fixture set `snapshot: true` to make Clone panic, but the same flag also made its source Close increment the snapshot counter instead of its source counter. The production Begin cleanup path was not responsible for the reported A/B source Release mismatch.
+- [x] Added an independent `panicClone` fixture flag. Cell B now panics from Clone while retaining normal source Close behavior; snapshots continue to use `snapshot: true` so the earlier snapshot's first Release still panics and is retained for retry.
+- [x] Kept the regression in the existing `internal/runtime/automation_owned_reference_test.go`; no production change and no new test file.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationOwnedReferenceBeginClonePanicRetainsEarlierSnapshotReleasePanicForRetry$' -count=1 -v`, then Begin/snapshot cleanup focused tests and `go test ./internal/runtime -count=1`. This GitHub editing session cannot execute Go tests; no passing result is claimed. CI results are intentionally ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose source/snapshot fixture flag conflation | Complete | 100% |
+| Separate Clone panic injection from snapshot identity | Committed on main | 100% |
+| Focused regression verification | Awaiting local execution | 0% |
+| Runtime package verification | Awaiting local execution | 0% |
