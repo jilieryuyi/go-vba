@@ -231,7 +231,16 @@ func BuildNativeAutomationVariantArgBuffer(values []AutomationValue, scope *Auto
 	// while this parent lease prevents concurrent scope cleanup.
 	releaseUse, err := scope.BeginUse()
 	if err != nil {
-		return nil, fmt.Errorf("begin VARIANTARG buffer construction scope use: %w", err)
+		// A fully closed scope cannot grant a lease, but Own deliberately
+		// supports late registrations by immediately running their cleanup.
+		// Still marshal the complete buffer so that this path follows the
+		// same ownership-transfer and VariantClear semantics as other late
+		// registrations. A scope that is actively closing must not be used.
+		status := scope.Status()
+		if !status.CloseRequested || status.Closing || status.ActiveUses != 0 {
+			return nil, fmt.Errorf("begin VARIANTARG buffer construction scope use: %w", err)
+		}
+		releaseUse = func() {}
 	}
 	defer releaseUse()
 
