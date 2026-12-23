@@ -1286,6 +1286,10 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 	var fieldDeclaredKind runtime.Kind
 	hasFieldDeclaredKind := false
 	declaredUDTType := c.declaredUDTType(declaredType)
+	var declaredUDTDeclaration *ast.UserTypeDeclaration
+	if declaredUDTType != "" {
+		declaredUDTDeclaration = c.lookupUserType(declaredUDTType)
+	}
 	if declaredType != nil && !declaredArray {
 		// This metadata is only used for scalar numeric coercion. Resolve
 		// intrinsic declarations directly instead of constructing a default
@@ -1378,7 +1382,7 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 					converted = value.Clone()
 				}
 			} else {
-				converted, err = c.convertUDTFieldValue(declaredType, value)
+				converted, err = c.convertUDTFieldValueWithDeclaration(declaredType, value, declaredUDTDeclaration)
 				if err != nil {
 					return fmt.Errorf("assign UDT field %s: %w", name, err)
 				}
@@ -1497,10 +1501,22 @@ func validateUDTArrayElementIdentities(c *EvaluationContext, array runtime.Varia
 // a registered Type declaration. Host-constructed UDT values without schema
 // metadata retain their permissive field behavior.
 func (c *EvaluationContext) convertUDTFieldValue(reference *ast.TypeReference, value runtime.Variant) (runtime.Variant, error) {
+	var nested *ast.UserTypeDeclaration
+	if reference != nil {
+		nested = c.lookupUserType(reference.Name)
+	}
+	return c.convertUDTFieldValueWithDeclaration(reference, value, nested)
+}
+
+// convertUDTFieldValueWithDeclaration accepts a declaration resolved while the
+// field proxy was created. A nested writeback can outlive the lexical module
+// frame that originally exposed a Private UDT, so re-resolving its type name
+// during the write would incorrectly fall through to intrinsic-type handling.
+func (c *EvaluationContext) convertUDTFieldValueWithDeclaration(reference *ast.TypeReference, value runtime.Variant, nested *ast.UserTypeDeclaration) (runtime.Variant, error) {
 	if reference == nil || reference.IsVariant || strings.EqualFold(reference.Name, "Variant") {
 		return value.Clone(), nil
 	}
-	if nested := c.lookupUserType(reference.Name); nested != nil {
+	if nested != nil {
 		if value.Kind() != runtime.UserDefinedKind {
 			return runtime.Variant{}, fmt.Errorf("got %s, want UDT %s", value.Kind(), nested.Name)
 		}
