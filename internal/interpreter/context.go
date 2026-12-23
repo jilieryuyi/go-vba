@@ -1750,7 +1750,28 @@ func (c *EvaluationContext) lookupUserType(name string) *ast.UserTypeDeclaration
 			return declaration
 		}
 	}
-	return c.userTypes[key]
+	if declaration := c.userTypes[key]; declaration != nil {
+		return declaration
+	}
+	// A ByRef l-value may be resolved after evaluating a nested argument
+	// procedure, when the caller's currentModule has temporarily been
+	// suspended. Recover a module-private UDT only when its name is unique
+	// within this project; never guess between same-named private declarations.
+	var found *ast.UserTypeDeclaration
+	for _, module := range c.modules {
+		if module == nil || module.projectIdentity != c.projectIdentity {
+			continue
+		}
+		declaration := module.userTypes[key]
+		if declaration == nil {
+			continue
+		}
+		if found != nil && found != declaration {
+			return nil
+		}
+		found = declaration
+	}
+	return found
 }
 
 func (c *EvaluationContext) userTypeIdentity(typeName string) string {
