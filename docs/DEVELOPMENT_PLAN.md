@@ -1,3 +1,19 @@
+## 2026-12-24 — Diagnose missing candidate-owner panic in mixed StageBatch cleanup
+
+- [x] Confirmed current `main` contains the isolated StageBatch peer-release branch: when the clone error has deferred cleanup, `StageBatch` calls `closeOwnersIsolated(owners)` and joins its returned cleanup error with the clone error.
+- [x] Confirmed `closeOwnersIsolated` calls `owner.Close()` for each successful peer and joins every returned cleanup error. `AutomationResourceCleanupPanicError.Unwrap` preserves an error-valued panic payload, so a candidate owner's panic should be discoverable with `errors.Is`.
+- [x] Confirmed the failing test is present on current main at line 9381; its candidate is the earlier identity-sorted cell and its expected panic is an error-valued cleanup panic.
+- [ ] The reported error contains only the nested clone rollback panic and no candidate-owner panic. That is inconsistent with the current-main isolated peer-release path; first verify the failing local checkout includes commit `365c85656055a0ed8d6bfcd0d95122683d499e3c` (and current main head `4da6ed5cb7e695e96913a2524b380083af2f281a`) before changing production logic.
+- [ ] On the synchronized checkout run the focused test. If it still fails, capture `git rev-parse HEAD`, the StageBatch deferred-cleanup branch, and the actual cleanup-attempt/order values; then trace why the candidate owner is not reaching `closeOwnersIsolated`.
+- [ ] After focused confirmation, run adjacent StageBatch panic/retry/re-entry tests and the full Go suite. Ignore CI results; GitHub editing tools cannot execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Verify current-main candidate-owner cleanup and panic error propagation | Complete | 100% |
+| Reconcile reported failure with local source revision | Blocked pending local revision check | 0% |
+| Focused and adjacent regression verification | Awaiting local execution | 0% |
+| Full Go test suite | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Make deferred StageBatch peer release independent of retry-queue state
 
 - [x] Refined the prior isolation change after tracing the failure more narrowly: even when candidate owners are assigned sequence numbers, routing their initial release through the generic `closeOwners` path still lets shared pending/in-flight queue state decide whether the initial callback runs.
