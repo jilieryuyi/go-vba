@@ -622,6 +622,9 @@ type AutomationOwnedReferenceTransaction struct {
 	// each pass restores failures
 	// under tx.mu using their original acquisition sequence.
 	activeCleanupOperations int
+	// activeTerminalCleanupOperations protects newly transferred Commit/Rollback
+	// owners while they are released separately from older queued obligations.
+	activeTerminalCleanupOperations int
 	inFlightOwners map[*AutomationOwnedValue]struct{}
 	state AutomationOwnedReferenceTransactionState
 }
@@ -1556,19 +1559,8 @@ func (tx *AutomationOwnedReferenceTransaction) reserveCleanupOrderLocked(owners 
 
 func (tx *AutomationOwnedReferenceTransaction) closeOwners(owners []*AutomationOwnedValue) error {
 	if tx == nil || len(owners) == 0 { return nil }
-	// Owners transferred by Commit/Rollback join the shared LIFO cleanup
-	// queue. Do not turn a terminal operation into an implicit retry of an
-	// obligation that already failed during an earlier Stage/Release callback:
-	// that retry belongs to the explicit RetryCleanup API. Newly transferred
-	// owners remain queued alongside the earlier obligation.
 	tx.mu.Lock()
 	hadPendingCleanup := len(tx.pending) != 0 || len(tx.pendingImmediate) != 0 || len(tx.pendingCloneCleanup) != 0
-	// A previously rejected owner remains an explicit-retry obligation; a
-	// terminal Rollback must not retry it merely because it is already queued.
-	// Partial-clone scopes have a separate first-retry policy, however. Once a
-	// peer cleanup pass has quiesced, eligible clone rollback work must be
-	// retried by this terminal drain (including a cleanup panic retained while
-	// another StageBatch was in flight).
 	pendingOwners := len(tx.pending) != 0
 	eligibleCloneCleanup := false
 	for _, cloneErr := range tx.pendingCloneCleanup {
@@ -1580,10 +1572,51 @@ func (tx *AutomationOwnedReferenceTransaction) closeOwners(owners []*AutomationO
 	}
 	tx.reserveCleanupOrderLocked(owners)
 	tx.mergePendingLocked(owners)
-	tx.mu.Unlock()
 	if hadPendingCleanup && (pendingOwners || !eligibleCloneCleanup) {
-		return nil
+		// Do not retry older obligations as a side effect of Commit/Rollback.
+		// Still release this terminal operation's newly transferred owners now;
+		// leaving them behind the older queue would also suppress their callbacks.
+		ownerSet := make(map[*AutomationOwnedValue]struct{}, len(owners))
+		for _, owner := range owners { if owner != nil { ownerSet[owner] = struct{}{} } }
+		batch := make([]*AutomationOwnedValue, 0, len(owners))
+		remaining := tx.pending[:0]
+		for _, owner := range tx.pending {
+			if _, selected := ownerSet[owner]; selected {
+				batch = append(batch, owner)
+			} else {
+				remaining = append(remaining, owner)
+			}
+		}
+		tx.pending = remaining
+		if len(batch) == 0 {
+			tx.mu.Unlock()
+			return nil
+		}
+		tx.activeCleanupOperations++
+		tx.activeTerminalCleanupOperations++
+		tx.mu.Unlock()
+
+		sort.SliceStable(batch, func(i, j int) bool {
+			return tx.pendingOrder[batch[i]] > tx.pendingOrder[batch[j]]
+		})
+		var cleanupErr error
+		failed := make([]*AutomationOwnedValue, 0, len(batch))
+		for _, owner := range batch {
+			if err := owner.Close(); err != nil {
+				cleanupErr = errors.Join(cleanupErr, err)
+				failed = append(failed, owner)
+			} else if owner.cleanupPendingStatus() {
+				failed = append(failed, owner)
+			}
+		}
+		tx.mu.Lock()
+		tx.mergePendingLocked(failed)
+		tx.activeTerminalCleanupOperations--
+		tx.activeCleanupOperations--
+		tx.mu.Unlock()
+		return cleanupErr
 	}
+	tx.mu.Unlock()
 	_, err := tx.retryCleanupStatus(false)
 	return err
 }
@@ -1684,6 +1717,13 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 	// from being processed twice. Independent retries can therefore make
 	// progress while an earlier provider Release callback is blocked.
 	tx.mu.Lock()
+	// A terminal Commit/Rollback release batch is deliberately isolated from
+	// previously queued obligations. Reentrant or concurrent retries wait for
+	// that batch to finish rather than consuming the older queue out of order.
+	if tx.activeTerminalCleanupOperations != 0 {
+		tx.mu.Unlock()
+		return false, nil
+	}
 	// Cleanup passes detach disjoint batches under tx.mu and then run external
 	// Release callbacks independently. This lets a later retry make progress
 	// while an earlier pass is blocked in a provider callback. A pass that
