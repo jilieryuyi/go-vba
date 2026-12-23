@@ -1469,7 +1469,7 @@ func TestBindPlannedProcedureArgumentsPreservesByRefAndPacksParamArray(t *testin
 	}
 	parameters := []*ast.Parameter{
 		{Name: "target", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"}},
-		{Name: "values", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		{Name: "values", Passing: ast.ByVal, ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 	}
 	// VBA requires every positional argument before the first named one, so the
 	// ByRef target is supplied positionally and the ParamArray tail follows it.
