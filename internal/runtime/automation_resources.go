@@ -712,7 +712,10 @@ func (s *AutomationResourceScope) TransferResourcesTo(target *AutomationResource
 	target.mu.Lock()
 	defer target.mu.Unlock()
 
-	if s.closed || s.closing {
+	// A completed failed Close pass may leave retryable obligations in
+	// the source registry. Permit an atomic handoff of those obligations,
+	// but reject an active pass and a successfully closed source.
+	if s.closing || (s.closed && s.closeErr == nil) {
 		return errors.New("source Automation resource scope is closing or already closed")
 	}
 	if target.closed || target.closing {
