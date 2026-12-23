@@ -4546,17 +4546,27 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) (resultErr
 	case *ast.OnErrorStatement:
 		// VBA clears the public Err properties whenever an On Error
 		// statement is executed, independently of the new handler mode.
+		wasHandlingError := c.resumeState.handlerActive
 		if c.errState != nil {
 			c.errState.clear()
 		}
-		c.resumeState.continuation = nil
-		c.resumeState.retryContinuation = nil
+		// Disabling a handler while its handler body is running must not
+		// discard the active fault's Resume cursor. VBA still permits Resume
+		// Next to finish that recovery; only subsequent errors become
+		// unhandled. Other On Error modes replace the pending recovery state.
+		if !wasHandlingError {
+			c.resumeState.continuation = nil
+			c.resumeState.retryContinuation = nil
+		}
 		switch node.Mode {
 		case ast.OnErrorResumeNext:
 			c.resumeState.resumeNext, c.resumeState.errorLabel, c.resumeState.handlerActive = true, "", false
 			return nil
 		case ast.OnErrorDisable:
-			c.resumeState.resumeNext, c.resumeState.errorLabel, c.resumeState.handlerActive = false, "", false
+			c.resumeState.resumeNext, c.resumeState.errorLabel = false, ""
+			if !wasHandlingError {
+				c.resumeState.handlerActive = false
+			}
 			return nil
 		case ast.OnErrorReset:
 			// Clear the active error condition without changing the policy
@@ -7904,6 +7914,10 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 			frame.pc = target
 			continue
 		}
+		// The active handler has now failed without a replacement handler.
+		// Clear its in-handler marker before returning the unhandled error to
+		// the caller (which may have its own enabled handler).
+		c.resumeState.handlerActive = false
 		return err
 	}
 	if frame.swappedScope {
