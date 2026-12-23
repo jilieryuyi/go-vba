@@ -2401,3 +2401,17 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Identify intrinsic-only type lookup in UDT field proxy construction | Complete | 100% |
 | Resolve field declaration types using active interpreter scope | Committed on main (977d58ec) | 100% |
 | Focused and adjacent interpreter regression execution | Awaiting test execution | 0% |
+
+
+## 2026-12-24 — Resolve unique module-private UDTs during nested ByRef argument binding
+
+- [x] Traced the follow-up failure beyond intrinsic default parsing: a nested argument procedure temporarily suspends the caller module context, then the caller's ByRef l-value is resolved while `currentModule` is unavailable. The module-private `LeafRecord` therefore was not found by the ordinary active-scope lookup.
+- [x] Extended `lookupUserType` with a conservative same-project fallback: a module-private UDT is returned only when its name identifies one declaration across the current project's registered modules. Ambiguous same-named declarations remain unresolved; referenced projects are not searched by this fallback.
+- [x] Reused `context.go`; no new files. Retains the previous scoped default-value resolution in `lvalue.go`.
+- [ ] Run `TestByRefNestedUDTFieldTracksIntermediateParentReplacement`, `TestByRefNestedUDTArrayFieldMutationWritesBackAcrossFrames`, and same-name/private UDT scope regressions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify caller module scope loss during nested argument evaluation | Complete | 100% |
+| Add ambiguity-safe same-project UDT lookup fallback | Committed on main (04fc20bb) | 100% |
+| Focused and adjacent interpreter regression execution | Awaiting test execution | 0% |
