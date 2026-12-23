@@ -131,10 +131,14 @@ func (c *EvaluationContext) snapshotHostArrayArgumentMetadata(requests []hostArr
 			identityByInput[request.inputIndex] = byRefIdentity
 		}
 		if identified, ok := request.reference.(runtime.ArrayArgumentReferenceIdentity); ok {
-			var identityErr error
-			identity, identityErr = sampleHostArrayStorageIdentity(identified)
-			if identityErr != nil {
-				return nil, nil, fmt.Errorf("sample Host array storage identity for %s: %w", request.parameter.Name, identityErr)
+			if len(sampledIdentities) > 1 && sampledIdentities[1] != nil {
+				identity = sampledIdentities[1][request.inputIndex]
+			} else {
+				var identityErr error
+				identity, identityErr = sampleHostArrayStorageIdentity(identified)
+				if identityErr != nil {
+					return nil, nil, fmt.Errorf("sample Host array storage identity for %s: %w", request.parameter.Name, identityErr)
+				}
 			}
 			byRefIdentity := identityByInput[request.inputIndex]
 			// Implementing ArrayArgumentReferenceIdentity is an explicit
