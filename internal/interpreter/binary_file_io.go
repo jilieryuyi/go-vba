@@ -160,6 +160,26 @@ func (c *EvaluationContext) CommitPeekedFileBytes(number int, start int64, count
 	return nil
 }
 
+// CommitIncompletePeekedFileBytes records a staged Binary UDT read that reached
+// the physical end of the stream before the value could be decoded. The
+// destination remains untouched; the cursor and EOF state reflect the
+// incomplete Get, just as they do for a short raw GetFileBytes read.
+func (c *EvaluationContext) CommitIncompletePeekedFileBytes(number int, start int64, available int) error {
+	file := c.openFile(number, "Get")
+	if file == nil { return fmt.Errorf("%w: Get file number %d is not open", ErrBadFileNumber, number) }
+	if file.mode != VBAFileBinary || start < 0 || available < 0 || int64(available) > math.MaxInt64-start {
+		return fmt.Errorf("Get: invalid incomplete staged Binary read")
+	}
+	end := start + int64(available)
+	size, err := vbaStreamSize(file.stream)
+	if err != nil { return fmt.Errorf("Get: get stream size: %w", err) }
+	if end != size { return fmt.Errorf("Get: incomplete staged Binary read ends at %d, physical EOF is %d", end, size) }
+	if err := seekVBAStreamStart(file.stream, end); err != nil { return fmt.Errorf("Get: commit incomplete Binary cursor: %w", err) }
+	file.lastLoc = end
+	file.lastGetIncomplete = true
+	return nil
+}
+
 func (c *EvaluationContext) GetFileBytes(number int, position *int64, count int) ([]byte, error) {
 	file := c.openFile(number, "Get")
 	if file == nil {
