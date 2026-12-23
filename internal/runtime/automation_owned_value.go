@@ -177,10 +177,18 @@ func (owned *AutomationOwnedValue) Replace(replacement AutomationValue) (Automat
 	}
 	previous := owned.value
 	if err := disownAutomationResources(owned.resources); err != nil {
+		// Remember whether the owner was already closed before this rejected
+		// replacement began cleanup. If Close wins during the cleanup callback,
+		// hand the failed scope to that close operation (or drain it afterward).
+		closedBeforeCleanup := owned.closed
 		owned.mu.Unlock()
 		cleanupErr := scope.Close()
 		if cleanupErr != nil {
-			owned.retainPendingCleanupDeferred(scope)
+			if closedBeforeCleanup {
+				owned.retainPendingCleanupDeferred(scope)
+			} else {
+				cleanupErr = errors.Join(cleanupErr, owned.retainPendingCleanup(scope))
+			}
 		}
 		return AutomationValue{}, errors.Join(fmt.Errorf("transfer previous Automation value ownership: %w", err), cleanupErr)
 	}
