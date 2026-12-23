@@ -2493,3 +2493,19 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Align assertion with default caller error mode | Committed on main; awaiting local execution | 100% |
 | Focused ByVal nested-array regression | Pending local execution | 0% |
 | Adjacent nested UDT passing/frame tests | Pending | 0% |
+
+
+## 2026-12-24 — Resolve nested Private UDTs during Function return initialization
+
+- [x] Reproduced the failure path from `TestByValNestedUDTFunctionReturnIsIndependent`: recursive UDT default construction can consult the active module while its lookup view is incomplete.
+- [x] Updated `lookupUserType` to fall back to the active module AST after its `userTypes` lookup misses. This preserves lexical visibility of the active module's own Private UDTs and does not search referenced projects or other modules.
+- [x] Reused the existing `udt_test.go` regression; no additional test file created.
+- [ ] Run `go test ./internal/interpreter -run '^TestByValNestedUDTFunctionReturnIsIndependent$' -count=1 -v -timeout 10s`.
+- [ ] Run adjacent nested UDT return, identity-validation, and ByVal copy/isolation tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose nested UDT lookup during return-slot construction | Complete | 100% |
+| Restore active-module AST fallback | Committed on main; awaiting local execution | 100% |
+| Focused nested UDT Function return regression | Pending local execution | 0% |
+| Adjacent UDT return/copy regressions | Pending | 0% |
