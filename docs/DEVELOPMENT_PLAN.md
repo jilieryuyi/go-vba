@@ -870,3 +870,19 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Preserve open-only identity validation and explicit native rights | Committed on main | 100% |
 | Windows focused verification | Awaiting user run | 0% |
 | Windows full-suite verification | Pending | 0% |
+
+
+## 2026-12-24 — Variant array pending-cleanup assignment test fixture
+
+- [x] Traced `TestArrayAssignmentProgressesWhilePendingCleanupKeepsFailing` to its declared array element default: the fixture constructed the array with `Nothing()`, which declares an object-typed element contract.
+- [x] Confirmed `coerceDeclaredValue` correctly rejects `Long(42)` for `Nothing`/Object declarations; this failure occurred before the assignment/cleanup behavior under test could be observed.
+- [x] Changed only this test's array default to `Empty()`, making it a Variant-element array that accepts both the owned object and the replacement `Long(42)`. Added an explanatory fixture comment; no production runtime behavior changed.
+- [ ] Run `go test ./internal/runtime -run '^TestArrayAssignmentProgressesWhilePendingCleanupKeepsFailing$' -count=1 -v`.
+- [ ] Run the broader runtime package tests after the focused test passes.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose declared element subtype mismatch | Complete | 100% |
+| Correct the test fixture without weakening assignment validation | Committed on main | 100% |
+| Focused runtime test verification | Awaiting user run | 0% |
+| Runtime package regression verification | Pending | 0% |
