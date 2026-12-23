@@ -1,3 +1,19 @@
+## 2026-12-24 — Avoid reentrant scope-close deadlock during SAFEARRAY callbacks
+
+- [x] Traced the timeout to Close waiting for an active construction lease while invoked synchronously from SafeArrayPutElement inside that same lease.
+- [x] Changed Close to mark the scope closed and return when active leases remain, avoiding a callback waiting on its own lease.
+- [x] Preserve late Own behavior: registrations after the close request are cleaned immediately, and failed late cleanup remains retained for an explicit subsequent Close retry.
+- [x] Reuse TestBuildNativeAutomationSafeArrayClosedScopeRetriesLateVariantCleanupOnce in the existing Windows late-cleanup test file; no new test file.
+- [ ] Run focused Windows/amd64 regression: go test ./internal/runtime -run '^TestBuildNativeAutomationSafeArrayClosedScopeRetriesLateVariantCleanupOnce$' -count=1 -v -timeout 10s (on Windows).
+- [ ] Run adjacent BeginUse/Close concurrency, late registration retry, and SAFEARRAY cleanup tests on Windows/amd64. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose reentrant Close/active lease deadlock | Complete | 100% |
+| Defer close pass while leases remain | Committed on main; awaiting Windows test | 100% |
+| Focused late VARIANT cleanup regression | Pending Windows execution | 0% |
+| Adjacent resource-scope/SAFEARRAY tests | Pending Windows execution | 0% |
+
 ## 2026-12-24 — Preserve late SAFEARRAY cleanup registration on closed scopes
 
 - [x] Traced the regression to BuildNativeAutomationSafeArray returning immediately when BeginUse rejects an already-closed scope, before SAFEARRAY creation and Own can exercise late-registration cleanup.
