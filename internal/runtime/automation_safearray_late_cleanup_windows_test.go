@@ -183,11 +183,16 @@ func TestBuildNativeAutomationSafeArrayRetainsNestedVariantClearFailureAfterPut(
 		return 0, fmt.Errorf("unexpected SafeArrayCreate call %d", createCalls)
 	}
 	safeArrayPutElementCall = func(pointer uintptr, _ unsafe.Pointer, value unsafe.Pointer) uintptr {
-		if pointer != outerPointer {
-			t.Fatalf("SafeArrayPutElement descriptor=%#x, want outer descriptor", pointer)
-		}
 		if value == nil {
 			t.Fatal("SafeArrayPutElement received nil VARIANT")
+		}
+		if pointer == nestedPointer {
+			// Recursive construction first inserts the nested scalar. It is
+			// not the outer VARIANT insertion this regression is counting.
+			return 0
+		}
+		if pointer != outerPointer {
+			t.Fatalf("SafeArrayPutElement descriptor=%#x, want nested or outer descriptor", pointer)
 		}
 		putCalls++
 		return 0
