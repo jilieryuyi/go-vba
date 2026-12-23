@@ -2160,6 +2160,10 @@ func (c *EvaluationContext) variableDefaultForType(reference *ast.TypeReference,
 }
 
 func validateUDTDeclarations(types map[string]*ast.UserTypeDeclaration, classes map[string]*classDefinition, enumScopes ...map[string]struct{}) error {
+	allowRecursive := false
+	if len(enumScopes) > 1 {
+		allowRecursive = true
+	}
 	// Enum members occupy Long storage in UDTs, but are not UDT declarations.
 	// Accept only names declared in the same owning module; imported UDT graphs
 	// continue to require their dependencies to be imported explicitly.
@@ -2174,6 +2178,11 @@ func validateUDTDeclarations(types map[string]*ast.UserTypeDeclaration, classes 
 	visit = func(key string) error {
 		switch state[key] {
 		case 1:
+			if allowRecursive {
+				// Keep the declaration available so profile-specific layout
+				// builders can report the appropriate recursive-by-value error.
+				return nil
+			}
 			return fmt.Errorf("recursive VBA UDT value type %q", types[key].Name)
 		case 2:
 			return nil
@@ -2361,7 +2370,7 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) (resultErr error)
 			enumNames[normalizeIdentifier(enum.Name)] = struct{}{}
 		}
 	}
-	if err := validateUDTDeclarations(moduleTypes, c.classes, enumNames); err != nil {
+	if err := validateUDTDeclarations(moduleTypes, c.classes, enumNames, true); err != nil {
 		return fmt.Errorf("module %s UDT declarations: %w", module.Name, err)
 	}
 
