@@ -305,6 +305,10 @@ func (s *AutomationResourceScope) Close() error {
 	// nodes. A dependent may fail after its prerequisite has been released;
 	// the complete graph must remain registered so it can move atomically
 	// to another scope for retry.
+	resourceSet := make(map[*AutomationResource]struct{}, len(resources))
+	for _, resource := range resources {
+		resourceSet[resource] = struct{}{}
+	}
 	retainedSet := make(map[*AutomationResource]bool, len(pendingSet))
 	for resource := range pendingSet {
 		retainedSet[resource] = true
