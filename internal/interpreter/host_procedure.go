@@ -622,7 +622,7 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 
 	// Snapshot Host storage identities as a distinct preflight phase. All
 	// later phases consume this immutable result and never re-sample callbacks.
-	argumentIdentity, locationRegistry, identityErr := snapshotHostArgumentLocations(parameters, supplied, positions)
+	argumentIdentity, arrayStorageIdentity, locationRegistry, identityErr := snapshotHostArgumentLocations(parameters, supplied, positions)
 	if identityErr != nil {
 		return runtime.Variant{}, updated, identityErr
 	}
@@ -733,7 +733,7 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 			reference: arrayReference,
 		})
 	}
-	arrayMetadata, _, metadataErr := c.snapshotHostArrayArgumentMetadata(arrayRequests, argumentIdentity)
+	arrayMetadata, _, metadataErr := c.snapshotHostArrayArgumentMetadata(arrayRequests, argumentIdentity, arrayStorageIdentity)
 	if metadataErr != nil {
 		return runtime.Variant{}, updated, metadataErr
 	}
@@ -1334,8 +1334,9 @@ func equalHostArrayMetadata(left, right runtime.ArrayArgumentMetadata) bool {
 // snapshotHostArgumentLocations resolves each participating ByRef location
 // exactly once. The returned identity map and registry are invocation-local;
 // callers must not invoke adapter identity callbacks again during this call.
-func snapshotHostArgumentLocations(parameters []*ast.Parameter, supplied []HostCallArgument, positions []int) (map[int]string, *hostArgumentLocationRegistry, error) {
+func snapshotHostArgumentLocations(parameters []*ast.Parameter, supplied []HostCallArgument, positions []int) (map[int]string, map[int]string, *hostArgumentLocationRegistry, error) {
 	identities := make(map[int]string, len(supplied))
+	arrayStorageIdentities := make(map[int]string, len(supplied))
 	registry := newHostArgumentLocationRegistry(len(supplied))
 	for inputIndex, parameterIndex := range positions {
 		if parameterIndex < 0 || parameterIndex >= len(parameters) ||
@@ -1345,14 +1346,29 @@ func snapshotHostArgumentLocations(parameters []*ast.Parameter, supplied []HostC
 			continue
 		}
 		if isNilHostArgumentReference(supplied[inputIndex].Reference) {
-			return nil, nil, fmt.Errorf("%w: ByRef parameter %s has a nil Host reference", ErrUnsupportedArgument, parameters[parameterIndex].Name)
+			return nil, nil, nil, fmt.Errorf("%w: ByRef parameter %s has a nil Host reference", ErrUnsupportedArgument, parameters[parameterIndex].Name)
 		}
-		identity, err := sampleHostArgumentIdentity(supplied[inputIndex].Reference)
+		reference := supplied[inputIndex].Reference
+		identity, err := sampleHostArgumentIdentity(reference)
 		if err != nil {
-			return nil, nil, fmt.Errorf("sample Host ByRef identity for argument %d: %w", inputIndex+1, err)
+			return nil, nil, nil, fmt.Errorf("sample Host ByRef identity for argument %d: %w", inputIndex+1, err)
 		}
 		identities[inputIndex] = identity
-		registry.register(inputIndex, identity, supplied[inputIndex].Reference)
+		registry.register(inputIndex, identity, reference)
+
+		parameter := parameters[parameterIndex]
+		if parameter.IsArray || len(parameter.Dimensions) > 0 {
+			if arrayReference, ok := reference.(runtime.ArrayArgumentReferenceIdentity); ok && arrayReference != nil {
+				arrayIdentity, identityErr := sampleHostArrayStorageIdentity(arrayReference)
+				if identityErr != nil {
+					return nil, nil, nil, fmt.Errorf("sample Host array storage identity for %s: %w", parameter.Name, identityErr)
+				}
+				if arrayIdentity == "" || identity == "" || arrayIdentity != identity {
+					return nil, nil, nil, fmt.Errorf("%w: Host array storage identity for %s must be non-empty and match its ByRef storage identity", ErrUnsupportedArgument, parameter.Name)
+				}
+				arrayStorageIdentities[inputIndex] = arrayIdentity
+			}
+		}
 	}
-	return identities, registry, nil
+	return identities, arrayStorageIdentities, registry, nil
 }
