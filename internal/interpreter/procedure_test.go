@@ -1135,7 +1135,10 @@ func TestByRefFixedLengthStringArrayRequiresMatchingElementWidth(t *testing.T) {
 		}
 	}
 	module := &ast.Module{Declarations: []ast.Declaration{
-		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+		// The call is issued from the context's project scope, outside the
+		// owning module. Expose these fixture arrays explicitly; omitted module
+		// variable access is Private by VBA semantics.
+		&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
 			arrayDecl("codes3", "3"), arrayDecl("codes2", "2"),
 		}},
 		procedure("WriteFixedArray", ast.SubProcedure, []*ast.Parameter{
