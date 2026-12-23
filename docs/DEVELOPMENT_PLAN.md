@@ -2359,3 +2359,17 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Identify module-local Enum incorrectly treated as unknown UDT | Complete | 100% |
 | Pass owning module Enum scope into UDT graph validation | Committed on main (3233f85f) | 100% |
 | Focused and adjacent interpreter regression execution | Awaiting test execution | 0% |
+
+
+## 2026-12-24 — Defer recursive UDT rejection to the requested layout profile
+
+- [x] Traced the regression to module registration's generic UDT graph validator rejecting recursive-by-value declarations before `BuildVBAUDTStreamLayout` could return its profile-specific `recursive by-value` diagnostic.
+- [x] Kept structural validation (incomplete fields, duplicate field names, unknown types, and module-local Enum recognition) at registration, but made recursive-cycle rejection configurable. Module registration permits the declaration graph to be staged; layout builders retain their own recursion detection and report the appropriate layout error. Referenced-UDT import remains strict and rejects recursive graphs.
+- [x] Made the validator inputs explicit (Enum scope and recursive policy) rather than relying on implicit variadic argument count. Updated the existing `context.go`; no new files.
+- [ ] Run `TestBuildVBAUDTStreamLayoutRejectsVariableStringAndRecursiveUDT`, `TestBuildVBAUDTLayoutRejectsRecursiveUDT`, and adjacent unknown-type/import validation tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Preserve structural UDT validation while deferring profile-specific cycle checks | Complete | 100% |
+| Allow module-local Enum types and recursive declarations to reach layout validation | Committed on main (669fbc0b) | 100% |
+| Focused and adjacent interpreter regression execution | Awaiting test execution | 0% |
