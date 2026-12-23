@@ -515,6 +515,10 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 		cleanupDependencies: NewCleanupDependencyRegistry(),
 		Options:             options,
 		Variables:           variables,
+		// Outside a Class instance procedure, Me/currentObject has the VBA
+		// object sentinel Nothing. Empty is a Variant value, not an object
+		// receiver sentinel, and can leak through nested invocation restores.
+		currentObject:       runtime.Nothing(),
 		rootVariables:       variables,
 		procedures:          make(map[string]*ast.ProcedureDeclaration),
 		procedureModules:    make(map[string]*moduleRuntime),
