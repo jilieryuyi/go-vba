@@ -1917,3 +1917,17 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Correct nested UDT Binary Get fixture | Committed on main (935e4077) | 100% |
 | Focused and adjacent regression tests | Awaiting local execution | 0% |
 | Full interpreter package verification | Pending | 0% |
+## 2026-12-24 — Correct the Boolean descriptor in invalid Variant payload fixture
+
+- [x] Traced the observed 8-byte cursor position to a malformed test descriptor, not a Get cursor bug. The fixture encoded the second descriptor as decimal `11` (`0x000B`), which is unknown; the supported Boolean Variant descriptor is `0x0011`.
+- [x] Changed the second descriptor in `TestBinaryGetInvalidVariantPayloadPreservesAllDestinationElements` to `0x11, 0x00`, leaving its invalid Boolean payload `0x01, 0x00` intact. The decoder can now identify Boolean, consume its complete two-byte payload, and reject the invalid encoding; the expected 10-byte cursor position is consistent.
+- [x] Kept production codec and Get cursor behavior unchanged; reused `get_put_file_test.go`.
+- [ ] Run `go test ./internal/interpreter -run '^TestBinaryGetInvalidVariantPayloadPreservesAllDestinationElements$' -count=1 -v`.
+- [ ] Re-run neighboring Variant descriptor/payload atomicity tests, including unknown-descriptor and truncated-payload cases, plus the interpreter package tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify incorrect Variant descriptor (0x000B vs 0x0011) | Complete | 100% |
+| Correct Boolean descriptor in regression fixture | Committed on main (2c5eaf0d) | 100% |
+| Focused and adjacent regression tests | Awaiting local execution | 0% |
+| Full interpreter package verification | Pending | 0% |
