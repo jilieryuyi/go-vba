@@ -2532,6 +2532,18 @@ func TestClassPropertyLetByRefValueParameterDoesNotWriteBack(t *testing.T) {
 				Body: parseStatementsForContext("Value = stored"),
 			},
 			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure,
+				Name: "Calls",
+				ReturnType: longType,
+				Body: parseStatementsForContext("Calls = calls"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure,
+				Name: "Stored",
+				ReturnType: longType,
+				Body: parseStatementsForContext("Stored = stored"),
+			},
+			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyLetProcedure,
 				Name: "Value",
 				Parameters: []*ast.Parameter{{Name: "newValue", Type: longType, Passing: ast.ByRef}},
@@ -6474,7 +6486,7 @@ func TestClassPropertyLetByRefValueParameterChecksNumericRangeBeforeRounding(t *
 	if !errors.As(err, &runtimeErr) || runtimeErr.Number != runtime.ErrNumberOverflow {
 		t.Fatalf("Property Let assignment error = %v, want VBA Overflow (error 6)", err)
 	}
-	for expression, want := range map[string]int64{"item.calls": 0, "item.stored": 0} {
+	for expression, want := range map[string]int64{"item.Calls": 0, "item.Stored": 0} {
 		value, evalErr := ctx.Evaluate(parseExpressionForContext(expression))
 		if evalErr != nil {
 			t.Fatalf("read %s after rejected assignment: %v", expression, evalErr)
