@@ -1663,7 +1663,11 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 	tx.mu.Lock()
 	// Cleanup passes detach disjoint batches under tx.mu and then run external
 	// Release callbacks independently. This lets a later retry make progress
-	// while an earlier pass is blocked in a provider callback.
+	// while an earlier pass is blocked in a provider callback. A pass that
+	// overlaps another pass must report incomplete even if it happens to
+	// consume the last queued obligation: its observation was made while
+	// cleanup work from another pass was still in flight.
+	overlappedCleanupPass := tx.activeCleanupOperations != 0
 	tx.activeCleanupOperations++
 	// Assign order to any legacy/directly seeded pending entries before
 	// detaching the batch. Normal enqueue paths assign it at acquisition time.
@@ -1880,7 +1884,8 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 		tx.enqueueCloneCleanupLocked(cloneErr)
 	}
 	tx.activeCleanupOperations--
-	complete = tx.activeOperations == 0 && tx.activeCleanupOperations == 0 &&
+	complete = !overlappedCleanupPass &&
+		tx.activeOperations == 0 && tx.activeCleanupOperations == 0 &&
 		tx.cleanupGeneration == passGeneration &&
 		len(tx.pending) == 0 && len(tx.pendingCloneCleanup) == 0 && len(tx.pendingImmediate) == 0
 	tx.mu.Unlock()
