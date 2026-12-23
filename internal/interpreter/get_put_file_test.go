@@ -643,17 +643,7 @@ func TestRandomGetPutScalarRoundTripFromSource(t *testing.T) {
 func TestBinaryGetPutHomogeneousArrayFromSource(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["array.bin"] = &memoryVBAStream{}
-	values, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 2}}, runtime.Integer(0))
-	if err != nil {
-		t.Fatal(err)
-	}
-	_ = values.SetArrayAt([]int64{0}, runtime.Integer(10))
-	_ = values.SetArrayAt([]int64{1}, runtime.Integer(-20))
-	_ = values.SetArrayAt([]int64{2}, runtime.Integer(300))
-	if err := ctx.Variables.Declare("values", values, false); err != nil {
-		t.Fatal(err)
-	}
-	executeFileSource(t, ctx, "Open \"array.bin\" For Binary Access Read Write As #3\nPut #3,, values\nvalues(0) = 0\nvalues(1) = 0\nvalues(2) = 0\nSeek #3, 1\nGet #3,, values\nClose #3")
+	executeFileSource(t, ctx, "Dim values(0 To 2) As Integer\nvalues(0) = 10\nvalues(1) = -20\nvalues(2) = 300\nOpen \"array.bin\" For Binary Access Read Write As #3\nPut #3,, values\nvalues(0) = 0\nvalues(1) = 0\nvalues(2) = 0\nSeek #3, 1\nGet #3,, values\nClose #3")
 	got, err := ctx.Variables.Get("values")
 	if err != nil {
 		t.Fatal(err)
