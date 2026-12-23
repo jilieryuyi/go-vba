@@ -1,3 +1,18 @@
+## 2026-12-24 — Repair StageBatch declared-type atomicity fixture
+
+- [x] Traced the reported success to a test-fixture omission, not a StageBatch validation regression: `NewAutomationOwnedReferenceCell` adopts an initial value but deliberately does not declare a VARTYPE.
+- [x] Confirmed typed validation is activated by `AutomationOwnedByRefValue(cell, baseType)`, which records `declaredType/hasDeclaredType` after validating the cell's current value.
+- [x] Updated `TestAutomationOwnedReferenceTransactionStageBatchValidationFailureIsAtomic` to declare cell B as `AutomationVTUnknown` before beginning the transaction. The later `AutomationVTI4` candidate is now genuinely incompatible, and the existing atomicity/cleanup assertions remain unchanged.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationOwnedReferenceTransactionStageBatchValidationFailureIsAtomic$' -count=1 -v -timeout 10s`.
+- [ ] Run adjacent StageBatch validation/atomicity tests and then `go test ./... -count=1 -v -timeout 10s`. Ignore CI results; GitHub editing tools cannot execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose missing declared VARTYPE in the regression fixture | Complete | 100% |
+| Make the test exercise a genuinely typed cell | Committed | 100% |
+| Focused and adjacent regression verification | Awaiting local execution | 0% |
+| Full Go test suite | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Diagnose missing candidate-owner panic in mixed StageBatch cleanup
 
 - [x] Confirmed current `main` contains the isolated StageBatch peer-release branch: when the clone error has deferred cleanup, `StageBatch` calls `closeOwnersIsolated(owners)` and joins its returned cleanup error with the clone error.
