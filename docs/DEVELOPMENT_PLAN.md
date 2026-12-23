@@ -1030,7 +1030,7 @@
 | Commit transfer/release timeout | Requires complete goroutine dump | 20% |
 | Full test suite | Not run in this GitHub editing session | 0% |
 
-Current expected remote `main` HEAD: `d4a3681ea74535bb787351cb83bd75c53f73e9fe`.
+Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 
 ## 2026-12-22 — Serialize transaction cleanup passes and preserve reentrant work
 
@@ -2743,6 +2743,6 @@ Current expected remote `main` HEAD: `d4a3681ea74535bb787351cb83bd75c53f73e9fe`.
 | Work item | Status | Progress |
 |---|---|---:|
 | Diagnose concurrent-replacement test identity mismatch | Complete | 100% |
-| Normalize remaining Customer identity fixtures in the existing Class Host test file | Committed on main (pending commit result) | 100% |
+| Normalize remaining Customer identity fixtures in the existing Class Host test file | Committed on main (`b623a984`) | 100% |
 | Focused concurrent Host replacement conflict regression | Pending local execution | 0% |
 | Adjacent typed-object-array and ownership regressions | Pending local execution | 0% |
