@@ -8198,6 +8198,10 @@ func TestAutomationOwnedReferenceTransactionRollbackReleaseCanReenter(t *testing
 	})
 	if err != nil { t.Fatal(err) }
 	if _, err := AutomationOwnedByRefValue(cell, AutomationVTUnknown); err != nil { t.Fatal(err) }
+	// ByRef validation closes a temporary snapshot. Inject the transient
+	// failure only after that validation so it exercises Rollback's retained
+	// snapshot cleanup rather than failing transaction setup.
+	initial.failFirst = true
 	tx, err = BeginAutomationOwnedReferenceTransaction(cell)
 	if err != nil { t.Fatal(err) }
 	if err := tx.Stage(cell, AutomationValue{VARTYPE: AutomationVTUnknown, Value: &automationOwnedObjectFixture{}}); err != nil { t.Fatal(err) }
