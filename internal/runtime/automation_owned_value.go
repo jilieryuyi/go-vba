@@ -103,11 +103,16 @@ func (owned *AutomationOwnedValue) snapshotPinned(value AutomationValue) (Automa
 		// this owner; Snapshot returns no value or transaction to own it.
 		var cloneFailure *AutomationCloneError
 		if errors.As(cloneErr, &cloneFailure) && cloneFailure != nil && cloneFailure.Cleanup != nil {
-			// Snapshot completion may already have failed the source owner's
-			// final Release. Defer retaining this nested rollback scope until an
-			// explicit retry so this same Read/Begin path cannot invoke Release
-			// a second time.
-			owned.retainPendingCleanupDeferred(cloneFailure.Cleanup)
+			// If a concurrent Close requested teardown while this snapshot
+			// was pinned, finishSnapshot has now completed the source owner's
+			// final cleanup. Let that completed Close drain the independent
+			// nested-clone rollback obligation once. If source cleanup itself
+			// failed, defer instead so this call does not immediately repeat it.
+			if cleanupErr == nil {
+				cleanupErr = owned.retainPendingCleanup(cloneFailure.Cleanup)
+			} else {
+				owned.retainPendingCleanupDeferred(cloneFailure.Cleanup)
+			}
 			return AutomationValue{}, errors.Join(cloneErr, cleanupErr)
 		}
 		return AutomationValue{}, errors.Join(cloneErr, cleanupErr)
