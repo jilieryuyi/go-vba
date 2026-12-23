@@ -214,7 +214,15 @@ func BuildNativeAutomationSafeArray(value AutomationValue, scope *AutomationReso
 	// Close must not begin cleanup between their allocation and registration.
 	releaseUse, err := scope.BeginUse()
 	if err != nil {
-		return nil, fmt.Errorf("begin SAFEARRAY construction scope use: %w", err)
+		// A fully closed scope still accepts late ownership registration:
+		// Own immediately runs the cleanup callback and retains it for a
+		// later Close retry if that cleanup fails. Do not take this path
+		// while a close pass is active, because that pass owns its snapshot.
+		status := scope.Status()
+		if !status.CloseRequested || status.Closing {
+			return nil, fmt.Errorf("begin SAFEARRAY construction scope use: %w", err)
+		}
+		releaseUse = func() {}
 	}
 	defer releaseUse()
 	if err := procSafeArrayCreate.Find(); err != nil {
