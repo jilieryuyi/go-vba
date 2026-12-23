@@ -3817,10 +3817,10 @@ func TestAutomationMixedByRefCommitCleanupFailureDoesNotRepublish(t *testing.T) 
 		AutomationValue{VARTYPE: AutomationVTUnknown, Value: initial},
 	)
 	if err != nil { t.Fatal(err) }
-	// The cell owns a clone; keep the concrete superseded owner so the failure
-	// can be injected after Begin has made its independent transaction snapshot.
-	oldOwner := initial.lastClone
-	if oldOwner == nil { t.Fatal("owned cell did not retain its cloned owner") }
+	// The cell adopts the initial owner directly; Begin creates an independent
+	// transaction snapshot. Keep the adopted owner so its superseded-value
+	// cleanup can fail only after both transaction snapshots have been made.
+	oldOwner := initial
 
 	ordinaryCell, err := NewAutomationReferenceCell(
 		"mixed/cleanup/ordinary",
