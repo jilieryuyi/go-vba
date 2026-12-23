@@ -279,3 +279,20 @@
 | Reconcile `open-if` diagnostic against native syscall callsites | Complete | 100% |
 | Exact-HEAD Windows rebuild and both focused tests | Awaiting target-host execution | 0% |
 | Full Windows Go suite | Pending focused verification | 0% |
+
+
+## 2026-12-24 — Atomic fenced mutation adapter invalid-request error contract
+
+- [x] Traced `TestAtomicMutationAdapterObserveRejectsInvalidInputsBeforeStore` to `validateAtomicFencedMutationBridgeCall` in `host_argument_transaction_atomic_fenced_mutation_adapter.go`.
+- [x] Confirmed `request.Validate()` correctly identifies an empty OperationID with `ErrInvalidHostArgumentOperationID`, but the bridge leaked that lower-level validation sentinel instead of also classifying the malformed adapter invocation as `ErrInvalidHostArgumentTransaction`, contrary to the adapter boundary contract asserted by the test.
+- [x] Updated the shared preflight helper to wrap both `ErrInvalidHostArgumentTransaction` and the underlying request validation error using multiple `%w` operands. Callers can now use `errors.Is` for either the adapter-level category or the precise field-level cause. No Host callback is invoked before validation.
+- [x] Kept the fix in the existing adapter source and reused the existing colocated test; no new test file was created.
+- [ ] Run `go test . -run '^TestAtomicMutationAdapterObserveRejectsInvalidInputsBeforeStore$' -count=1 -v`.
+- [ ] Run the related atomic fenced mutation adapter tests and then the package suite.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose invalid OperationID error classification leak | Complete | 100% |
+| Normalize adapter-level error while preserving field-level cause | Committed on main | 100% |
+| Focused invalid-input regression verification | Awaiting local test run | 0% |
+| Related adapter and package regression tests | Pending | 0% |
