@@ -3014,5 +3014,5 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Work item | Status | Progress |
 |---|---|---:|
 | Identify clone-wrapper counter isolation in test fixture | Complete | 100% |
-| Share cleanup counters across source and cloned wrappers | Committed on main (efb82a59) | 100% |
+| Share cleanup counters across source and cloned wrappers | Committed on main (7ea2e139; follow-up fixture assertion correction) | 100% |
 | Focused and runtime package verification | Pending local execution | 0% |
