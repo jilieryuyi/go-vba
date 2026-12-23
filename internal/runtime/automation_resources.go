@@ -240,7 +240,7 @@ func (s *AutomationResourceScope) BeginUse() (func(), error) {
 	}, nil
 }
 
-// Close releases resources in reverse registration order. Failed cleanups
+// Close releases resources in reverse registration order. If active leases remain, it records the close request and returns; a later Close after leases end performs cleanup. Failed cleanups
 // remain owned by the scope and are retried by a later Close call. Cleanup
 // errors are combined and do not prevent later resources from being released.
 // A recursive/concurrent call made while a close pass is active returns nil;
@@ -262,14 +262,20 @@ func (s *AutomationResourceScope) Close() error {
 		return err
 	}
 	s.closed = true
+	if s.activeUses > 0 {
+		// A scope may be closed reentrantly from a native callback while
+		// the caller still holds a construction/read lease. Waiting here
+		// would deadlock that callback against the lease it cannot release
+		// until the callback returns. Defer cleanup to a later explicit
+		// Close after the active lease has ended.
+		s.mu.Unlock()
+		return nil
+	}
 	s.closing = true
 	attempt := &automationResourceScopeCloseAttempt{done: make(chan struct{})}
 	s.closeAttempt = attempt
 	if s.useCond == nil {
 		s.useCond = sync.NewCond(&s.mu)
-	}
-	for s.activeUses > 0 {
-		s.useCond.Wait()
 	}
 	resources := append([]*AutomationResource(nil), s.resources...)
 	s.mu.Unlock()
