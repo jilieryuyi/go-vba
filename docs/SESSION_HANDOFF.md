@@ -134,3 +134,20 @@
 | Focused diagnostic coverage | Seven isolated cases plus shared-process comparison configured | 100% |
 | Focused runtime verification | Not run in this environment | 0% |
 | Full Go suite | Blocked on focused verification | 0% |
+
+
+## 2026-12-24 — Reconcile repeated failures and rejected-Write retry semantics
+
+- [x] Rechecked current remote `main`: source commit `61b0b8770b71801cd3675e9e3fc80509553fbdec` is present. It mirrors reentrant rejected Stage owners into `tx.pending` while the first callback is blocked, then removes that mirrored entry when the active pass promotes the priority item. The user's repeated `pending=0` report is consistent with testing a checkout that predates this commit; the diagnostic runner deliberately rejects any HEAD other than `origin/main`.
+- [x] Resolved the contradictory rejected-Write test contract in the consolidated Runtime test file. Existing `TestAutomationOwnedReferenceCellWriteRejectedValueCleanupCanBeRetried` requires one failed Release attempt and explicit caller retry; production `retainRejectedOwner` documents and implements that safer contract. Updated `TestAutomationOwnedReferenceWriteRejectedAfterCloseRetriesCandidateCleanup` to assert one retained failed attempt, then explicitly call `cell.RetryCleanup()` and assert the second attempt clears the queue. No production retry semantics were weakened or made timing-dependent. Commit: `2cecca96bb806885dc69f943ee56233101f5309c`.
+- [ ] Verify the latest combined state from a clean Windows checkout at current `origin/main`; run the diagnostic script so the pending-visibility regression is executed against the committed fix and both rejected-Write tests agree on explicit retry.
+- [ ] The `TransactionCommitTransfersAndReleases` timeout remains unlocalized. Its supplied stack is truncated before the blocked application goroutine; code review of Begin/Commit does not provide enough evidence to identify the wait site. Run the script's isolated 30-second case with `GOTRACEBACK=all` and preserve the full log before modifying synchronization.
+- [ ] After all focused cases pass in isolated and shared-process modes, run `go test ./... -count=1 -v -timeout 10s` locally. CI remains ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reentrant Pending visibility | Fix already on main; repeated report requires current-HEAD verification | 95% |
+| Rejected Write retry contract | Conflicting assertions reconciled; explicit retry contract retained | 100% |
+| Commit transfer/release timeout | Awaiting complete isolated goroutine dump | 30% |
+| Focused local verification | Not run in this environment | 0% |
+| Full local Go suite | Blocked on focused verification | 0% |
