@@ -30,6 +30,20 @@ $env:GOTMPDIR = $tempDir
 $env:GOCACHE = $cacheDir
 $env:GOTRACEBACK = 'all'
 Write-Host "Full diagnostic log: $logFile"
+@(
+    "Diagnostic HEAD: $head",
+    "Selected build volume: $($volume.Name) ($($volume.Root))",
+    "Free space before tests: $([math]::Round($volume.Free / 1GB, 2)) GiB",
+    "TEMP: $env:TEMP",
+    "TMP: $env:TMP",
+    "GOTMPDIR: $env:GOTMPDIR",
+    "GOCACHE: $env:GOCACHE",
+    "GOTRACEBACK: $env:GOTRACEBACK"
+) | Tee-Object -FilePath $logFile
+'===== Go toolchain =====' | Tee-Object -FilePath $logFile -Append
+& go version 2>&1 | Tee-Object -FilePath $logFile -Append
+& go env GOCACHE GOTMPDIR GOTOOLCHAIN 2>&1 | Tee-Object -FilePath $logFile -Append
+Get-PSDrive -PSProvider FileSystem | Format-Table -AutoSize Name, Root, Free, Used | Out-String | Tee-Object -FilePath $logFile -Append
 
 $tests = @(
     'TestAutomationOwnedReferenceCellWriteRejectedValueCleanupCanBeRetried',
@@ -39,7 +53,6 @@ $tests = @(
     'TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases'
 )
 $failed = @()
-"Diagnostic HEAD: $head" | Set-Content -Path $logFile
 foreach ($testName in $tests) {
     "===== $testName (fresh process) =====" | Tee-Object -FilePath $logFile -Append
     & go test -p 1 ./internal/runtime -run "^$testName$" -count=1 -v -timeout 30s 2>&1 | Tee-Object -FilePath $logFile -Append
@@ -67,7 +80,8 @@ if ($failed.Count -eq 0) {
     }
 }
 
-Get-PSDrive -PSProvider FileSystem | Format-Table -AutoSize Name, Root, Free, Used
+'===== filesystem capacity after focused tests =====' | Tee-Object -FilePath $logFile -Append
+Get-PSDrive -PSProvider FileSystem | Format-Table -AutoSize Name, Root, Free, Used | Out-String | Tee-Object -FilePath $logFile -Append
 if ($failed.Count -ne 0) { Write-Host "Failed tests: $($failed -join ', ')"; exit 1 }
 Write-Host 'All focused tests passed in isolated and shared processes.'
 exit 0
