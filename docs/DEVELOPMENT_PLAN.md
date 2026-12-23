@@ -1037,3 +1037,19 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Correct zero-based argument expectations | Committed on main | 100% |
 | Focused regression verification | Awaiting local test run | 0% |
 | Runtime package regression suite | Pending | 0% |
+
+
+## 2026-12-24 — Write panic during compensation retry
+
+- [x] Traced `TestAutomationDispatchReferenceSetRetryCompensationContainsWritePanic` and the `panickingWriteDispatchReference` fixture. Its `panicAt: 2` caused the panic during the initial rollback inside `WriteBack`, not during the subsequent `RetryCompensation`; retry therefore correctly succeeded and returned nil.
+- [x] Made the fixture honor the embedded stub's `failWrite`/`failWriteAt` controls. Configured the second reference to reject its second write (initial compensation), then panic on its third write (the retry). This leaves a pending compensation for the retry panic to exercise, after which the next retry can succeed.
+- [x] Existing test only; no production change and no additional test file.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationDispatchReferenceSetRetryCompensationContainsWritePanic$' -count=1 -v`.
+- [ ] Run write-panic/compensation tests and `go test ./internal/runtime -count=1`.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose panic occurring in wrong phase | Complete | 100% |
+| Correct panic fixture and retry sequence | Committed on main | 100% |
+| Focused regression verification | Awaiting local test run | 0% |
+| Runtime package regression suite | Pending | 0% |
