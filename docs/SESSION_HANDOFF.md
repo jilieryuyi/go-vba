@@ -452,3 +452,11 @@ Next actions:
 - Failure `TestByRefNestedUDTTypedObjectArrayElementReplacementWritesBack` occurred before the ByRef call: the test evaluated module-local `source.Items(0)` using root `ctx.Evaluate`, which cannot resolve identifiers declared only in the StandardModule.
 - Corrected the existing `internal/interpreter/udt_test.go` test to read `source` from the registered module's variable store and then access `Items(0)`; both before/after observations share that path. Production code unchanged; no new test file.
 - Focused and adjacent local Go tests remain pending in the user's environment. CI ignored; no test pass is claimed.
+
+
+## Continuation — nested UDT array field ByRef proxy default-resolution failure
+
+- Starting `main` HEAD: `445b741c0773a40e29b8fd5671fd990bbb0bfde6`.
+- `TestByRefUDTArrayFieldPreservesNestedIdentityAndWritesBack` failed while resolving `items(0).Leaf.Value`. `udtFieldCell` eagerly invoked the context-aware UDT default-value resolver merely to discover scalar numeric coercion metadata. In the forwarded array-element frame that lookup failed to materialize `LeafRecord`, preventing creation of the ByRef field proxy.
+- Changed `internal/interpreter/lvalue.go`: use the intrinsic-only scalar resolver for numeric kinds, preserve Enum-as-Long metadata explicitly, and leave nested UDT identity/type validation to the existing declared-UDT path. Existing test remains in `udt_test.go`; no new file.
+- Commit: see source commit in current `main` history. Focused and adjacent local Go tests remain pending; no test pass claimed. CI ignored.
