@@ -952,3 +952,21 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Normalize adapter-level error while preserving field-level cause | Committed on main | 100% |
 | Focused invalid-input regression verification | Awaiting local test run | 0% |
 | Related adapter and package regression tests | Pending | 0% |
+
+
+## 2026-12-24 — Repeated Windows recovery-gate diagnostic signature
+
+- [x] Inspected `TestAtomicMutationAdapterRejectsLeaseRevokedAfterObserveBeforeApply`; it exercises the same file-backed recovery lease gate, not a distinct lease-revocation syscall path.
+- [x] Re-read the exact `main` source `host_argument_transaction_mutation_batch_recovery_gate_open_windows.go` at HEAD `8b8d9e52754d5a3b961fce137f70d924ef3ab4b6`. The create-or-open path passes `FILE_CREATE` to `NtCreateFile`, and only on name collision retries with `FILE_OPEN`; the native error operation label is `NtCreateFile relative recovery gate`.
+- [x] Re-read `windowsTransactionStoreNativeCallError` in `host_argument_transaction_store_directory_windows.go`: it appends only `return` and `completion` and contains no `open-if` label. Therefore the supplied `NtCreateFile relative recovery gate open-if` text cannot be emitted by these current `main` callsites.
+- [ ] Do not change the native syscall based on this log alone. On the failing Windows checkout, run `git fetch origin && git checkout main && git pull --ff-only origin main`, then verify `git rev-parse HEAD` equals `8b8d9e52754d5a3b961fce137f70d924ef3ab4b6` (or the newer current `origin/main` SHA).
+- [ ] Verify the checked-out source with `git show HEAD:host_argument_transaction_mutation_batch_recovery_gate_open_windows.go` and `git show HEAD:host_argument_transaction_store_directory_windows.go`; search both working tree and generated test binaries/build scripts for the literal `relative recovery gate open-if`.
+- [ ] Run `go clean -testcache` and rebuild/run the exact focused test from that same checkout. If the error still contains `open-if`, capture `git status --short`, `git rev-parse HEAD`, `go env GOMOD GOOS GOARCH`, and the exact command/executable path; this indicates a different checkout or stale test executable is being run.
+- [ ] Once the error text matches the current source, if the failure persists, separately diagnose the actual `FILE_CREATE` and collision-fallback `FILE_OPEN` NTSTATUS values and the expected stale-lease error path.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Trace lease-revocation test to shared recovery gate | Complete | 100% |
+| Compare reported `open-if` label with current native callsites | Complete; source/log mismatch confirmed | 100% |
+| Verify exact Windows checkout and fresh test binary | Awaiting target-host execution | 0% |
+| Diagnose current-source NTSTATUS if reproduced | Blocked on matching diagnostic | 0% |
