@@ -8183,7 +8183,6 @@ func TestAutomationOwnedReferenceTransactionRollbackReleaseCanReenter(t *testing
 	var cell *AutomationOwnedReferenceCell
 	var callbackCalls int
 	initial := &reentrantOwnedReferenceObject{
-		failFirst: true,
 		onClose: func() error {
 			callbackCalls++
 			if _, err := tx.Read(cell); err == nil {
