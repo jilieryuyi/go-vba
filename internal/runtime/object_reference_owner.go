@@ -365,8 +365,8 @@ func (owner *ObjectReferenceOwnerToken) beginRetain() error {
 }
 
 // finishRetain atomically converts an in-flight reservation into an active
-// lease. A reservation begun before CloseAdmission remains valid when the Host
-// callback completes after admission closes.
+// lease. If admission has closed by the time the Host callback completes, the
+// returned tracked lease is rejected so the clone transaction can roll it back.
 func (owner *ObjectReferenceOwnerToken) finishRetain(lease ObjectReferenceLease) (ObjectReferenceLease, error) {
 	if owner == nil || lease == nil {
 		return lease, nil
