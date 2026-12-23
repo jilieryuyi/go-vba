@@ -800,14 +800,22 @@ func TestAutomationOwnedValueConcurrentCloseIsNotLostDuringPendingRetry(t *testi
 			return nil
 		},
 	}
+	// Replace transfers ownership rather than cloning. Pinning a snapshot
+	// makes the replacement invalid and exercises the rejected-value cleanup
+	// path while leaving the current value active for the concurrent Close.
+	if _, err := owner.beginSnapshot(); err != nil {
+		t.Fatalf("begin snapshot: %v", err)
+	}
 	if _, err := owner.Replace(AutomationValue{VARTYPE: AutomationVTUnknown, Value: rejected}); err == nil {
-		t.Fatal("Replace should fail while rejected value's first cleanup fails")
+		t.Fatal("Replace should fail while an active snapshot prevents ownership transfer")
 	}
-	pending := rejected.lastClone
-	if pending == nil || pending.closeCalls != 1 {
-		t.Fatalf("rejected clone close calls = %v, want one failed attempt", pending)
+	if rejected.closeCalls != 1 {
+		t.Fatalf("rejected value Release attempts = %d, want one failed attempt", rejected.closeCalls)
 	}
-	pending.failFirst = false
+	rejected.failFirst = false
+	if err := owner.finishSnapshot(); err != nil {
+		t.Fatalf("finish snapshot: %v", err)
+	}
 	block.Store(true)
 
 	retryDone := make(chan error, 1)
