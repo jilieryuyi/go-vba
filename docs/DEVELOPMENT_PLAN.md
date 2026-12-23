@@ -1,3 +1,18 @@
+## 2026-12-24 — Drain snapshot rollback after concurrent owner Close
+
+- [x] Traced the missing retry: a snapshot clone could fail after a concurrent Close had pinned teardown. `finishSnapshot` completed the source owner's cleanup, but `snapshotPinned` always deferred the independent nested-clone rollback scope, leaving it queued despite Close having finished.
+- [x] After successful source-owner cleanup, hand the failed nested rollback scope to `retainPendingCleanup`, which lets the completed Close drain it once. If source-owner cleanup itself failed, keep the deferred path to avoid immediately repeating that Release in the same Snapshot call.
+- [x] Reused the existing regression in `automation_resources_test.go`; no new test file added.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationOwnedValueSnapshotRetainsRollbackAfterConcurrentClose$' -count=1 -v -timeout 10s`.
+- [ ] Re-run snapshot/Close/retry cleanup regressions and `go test ./... -count=1 -v -timeout 10s`. Ignore CI results; GitHub editing tools cannot execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify rollback scope left queued after concurrent Close | Complete | 100% |
+| Drain rollback scope only after successful source cleanup | Committed on `main` (`242df104`) | 100% |
+| Focused and adjacent runtime verification | Awaiting local execution | 0% |
+| Full Go test suite | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Avoid duplicate Release in snapshot cleanup retention
 
 - [x] Traced the double Release to `retainSnapshotCleanup`: it closed the newly-created scope once, then called `retainPendingCleanup`; for an already-closed owner that helper immediately called `owner.Close()` and retried the same failed scope.
