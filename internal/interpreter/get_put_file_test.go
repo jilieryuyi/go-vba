@@ -10060,6 +10060,16 @@ func (s *failOnceAtCurrentPositionVBAStream) Seek(offset int64, whence int) (int
 	return s.VBAFileStream.Seek(offset, whence)
 }
 
+// Keep optional writable-stream capabilities visible through the injected
+// query-failure wrapper so Seek can complete its extension phase first.
+func (s *failOnceAtCurrentPositionVBAStream) Truncate(size int64) error {
+	resizer, ok := s.VBAFileStream.(VBAFileStreamResizer)
+	if !ok {
+		return fmt.Errorf("backing stream does not support truncate")
+	}
+	return resizer.Truncate(size)
+}
+
 // moveThenFailAndFailRestoreVBAStream moves to the target, reports an error,
 // then fails the helper's one attempt to restore the original position.
 type moveThenFailAndFailRestoreVBAStream struct {
@@ -10084,6 +10094,14 @@ func (s *moveThenFailAndFailRestoreVBAStream) Seek(offset int64, whence int) (in
 		return 0, s.restoreErr
 	}
 	return s.VBAFileStream.Seek(offset, whence)
+}
+
+func (s *moveThenFailAndFailRestoreVBAStream) Truncate(size int64) error {
+	resizer, ok := s.VBAFileStream.(VBAFileStreamResizer)
+	if !ok {
+		return fmt.Errorf("backing stream does not support truncate")
+	}
+	return resizer.Truncate(size)
 }
 
 // TestBinarySeekPositionQueryAndRestoreFailuresPreserveErrorContext covers
