@@ -1571,7 +1571,7 @@ func (r *classHostObjectArrayConflictWrapper) CompareAndWriteArray(expected stri
 func TestClassHostTypedObjectArrayConflictPreservesConcurrentHostReplacement(t *testing.T) {
 	const (
 		typeName = "Customer"
-		identity = "project.crm.customer"
+		identity = "project.crm::customer"
 	)
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.RegisterClassModuleWithIdentity("project.crm", &ast.Module{
@@ -1703,7 +1703,7 @@ func TestClassHostTypedObjectArrayConflictPreservesConcurrentHostReplacement(t *
 func TestClassHostTypedObjectArrayElementByRefRejectsWrongClassWithoutCommit(t *testing.T) {
 	const (
 		customerName = "Customer"
-		customerID = "project.crm.customer"
+		customerID = "project.crm::customer"
 	)
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	for _, module := range []*ast.Module{
@@ -1812,7 +1812,7 @@ func TestClassHostTypedObjectArrayElementByRefRejectsWrongClassWithoutCommit(t *
 func TestClassHostTypedObjectArrayElementByRefForwardingCommitsOnce(t *testing.T) {
 	const (
 		customerName = "Customer"
-		customerID   = "project.crm.customer"
+		customerID   = "project.crm::customer"
 	)
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.RegisterClassModuleWithIdentity("project.crm", &ast.Module{
@@ -1952,7 +1952,7 @@ type classHostOwnedCustomer struct {
 }
 
 func (o *classHostOwnedCustomer) VBATypeName() string     { return "Customer" }
-func (o *classHostOwnedCustomer) VBATypeIdentity() string { return "project.crm.customer" }
+func (o *classHostOwnedCustomer) VBATypeIdentity() string { return "project.crm::customer" }
 func (o *classHostOwnedCustomer) CloneAutomationObjectReference() (runtime.Object, error) {
 	o.state.clones++
 	return &classHostOwnedCustomer{state: o.state, id: o.id}, nil
@@ -1987,7 +1987,7 @@ func (r *classHostOwnedObjectArrayConflictWrapper) CompareAndWriteArray(expected
 func TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences(t *testing.T) {
 	const (
 		typeName = "Customer"
-		identity = "project.crm.customer"
+		identity = "project.crm::customer"
 	)
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.RegisterClassModuleWithIdentity("project.crm", &ast.Module{
