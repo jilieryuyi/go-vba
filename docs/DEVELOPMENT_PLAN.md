@@ -1,3 +1,20 @@
+## 2026-12-24 — Allow retry handoff from completed failed resource scopes
+
+- [x] Reproduced the guard mismatch in `TestAutomationResourceFailedCleanupCanTransferToRetryOwner`: the transfer path inferred eligibility from the scope's aggregate `closeErr`, even though the resource itself remained a registered, retryable cleanup obligation.
+- [x] Permit transfer after a completed source Close pass whenever that pass is no longer active; continue rejecting an actively closing source.
+- [x] Keep the resource-level checks (not done, not closing, cleanup callback retained), source registry membership, active-use guard, and dependency-link guard as the authoritative eligibility checks. Successfully cleaned resources remain non-transferable.
+- [x] Reused the existing regression in `automation_resources_test.go`; no new test file added.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationResourceFailedCleanupCanTransferToRetryOwner$' -count=1 -v -timeout 10s`.
+- [ ] Re-run failed-cleanup transfer chains, direct/group transfer races, and `go test ./... -count=1 -v -timeout 10s`. Ignore CI results; GitHub editing tools cannot execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify over-reliance on aggregate source Close error | Complete | 100% |
+| Allow only registered, live retry obligations to leave a completed failed source | Committed on `main` (`c6e02cc3`) | 100% |
+| Preserve in-flight Close, active-use, and dependency guards | Complete | 100% |
+| Focused and adjacent runtime verification | Awaiting local execution | 0% |
+| Full Go test suite | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Keep prerequisite ownership coherent during concurrent group transfer
 
 - [x] Traced the race: direct prerequisite `Close` could complete and detach the prerequisite while `TransferResourcesTo` was waiting to lock the selected group, causing the later group transfer to reject after the source graph had already changed.
