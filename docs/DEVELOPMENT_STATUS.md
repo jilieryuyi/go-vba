@@ -473,3 +473,18 @@
 | Root sentinel diagnosis | Complete | 100% |
 | Context sentinel initialization | Committed on main (`d8004e6f`) | 100% |
 | Focused and package regression verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Project object identity mismatch retains its error category
+
+- [x] `validateObjectTypeIdentity` already detected foreign project identities, but emitted plain errors. The missing `ErrObjectTypeMismatch` wrapper caused `errors.Is` checks to fail and produced generic VBA error 5.
+- [x] All identity mismatch branches now wrap `ErrObjectTypeMismatch`; object-access errors remain unchanged.
+- [x] Existing `TestClassProcedureArgumentsEnforceProjectIdentity` covers both ByVal and ByRef project identity enforcement. No new test file.
+- [ ] Focused and adjacent project/object identity tests: pending local execution.
+- [ ] Full `internal/interpreter` package test: pending local execution.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Root cause diagnosis | Complete | 100% |
+| Error classification fix | Committed on main (`f4d22a19`) | 100% |
+| Focused and package regression verification | Pending local execution | 0% |
