@@ -1513,6 +1513,12 @@ func (c *EvaluationContext) convertUDTFieldValue(reference *ast.TypeReference, v
 // frame that originally exposed a Private UDT, so re-resolving its type name
 // during the write would incorrectly fall through to intrinsic-type handling.
 func (c *EvaluationContext) convertUDTFieldValueWithDeclaration(reference *ast.TypeReference, value runtime.Variant, nested *ast.UserTypeDeclaration) (runtime.Variant, error) {
+	// A field proxy can be created while its owning module's lexical frame is
+	// temporarily suspended. If declaration capture was unavailable then,
+	// retry in the writeback frame before treating the name as an intrinsic.
+	if nested == nil && reference != nil {
+		nested = c.lookupUserType(reference.Name)
+	}
 	if reference == nil || reference.IsVariant || strings.EqualFold(reference.Name, "Variant") {
 		return value.Clone(), nil
 	}
