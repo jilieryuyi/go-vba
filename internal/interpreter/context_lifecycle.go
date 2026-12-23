@@ -172,22 +172,6 @@ func (c *EvaluationContext) contextManagesEnvironment(target *Environment) bool 
 	return false
 }
 
-// linkEnvironmentCleanupToManagedParent mirrors the Environment's existing
-// child-before-parent lifetime rule in the context dependency registry.
-func (c *EvaluationContext) linkEnvironmentCleanupToManagedParent(environment *Environment, token *CleanupDependencyToken) error {
-	if c == nil || environment == nil || token == nil || environment.parent == nil {
-		return nil
-	}
-	parent := environment.parent
-	if !c.contextManagesEnvironment(parent) { return nil }
-	parentToken, err := c.ensureEnvironmentCleanupToken(parent, cleanupOwnerEnvironment)
-	if err != nil { return fmt.Errorf("register parent Environment cleanup dependency: %w", err) }
-	if err := c.cleanupDependencies.AddCleanupDependency(token, parentToken); err != nil {
-		return fmt.Errorf("link child Environment to parent cleanup: %w", err)
-	}
-	return nil
-}
-
 func (c *EvaluationContext) closeTrackedEnvironment(environment *Environment) error {
 	return c.closeTrackedEnvironmentAs(environment, cleanupOwnerEnvironment)
 }
@@ -305,10 +289,6 @@ func (c *EvaluationContext) closeTrackedEnvironmentAs(environment *Environment, 
 		if errors.Is(err, ErrCleanupDependencyIDExhausted) {
 			return environment.Close()
 		}
-		return err
-	}
-	if err := c.linkEnvironmentCleanupToManagedParent(environment, token); err != nil {
-		c.recordCleanupRegistrationError(err)
 		return err
 	}
 	if err := requireCleanupTokenReady(token, "Environment"); err != nil {
