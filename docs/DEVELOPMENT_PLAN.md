@@ -1,3 +1,20 @@
+## 2026-12-24 — Preserve reentrant rejected Stage work after terminal Release failure
+
+- [x] Diagnosed `TestAutomationOwnedReferenceCommitRetainsReentrantRejectedStageCleanup`: the superseded owner Release fails after re-entering Stage; the active terminal cleanup pass then unconditionally drains `pendingImmediate`, causing the newly rejected candidate's Release (event `N`) to run during Commit instead of remaining queued for explicit retry.
+- [x] Updated `retryCleanupStatus` so reentrant immediate obligations are drained after successful callbacks as before, but once any owner Release fails in the pass, immediate reentrant obligations remain mirrored in `pending` / `pendingImmediate` for a later explicit `RetryCleanup`.
+- [x] Applied the same deferral if an immediate reentrant owner's own Release fails, preventing recursive implicit retry chains. The failed original owner and newer reentrant owner retain their shared acquisition order; the later explicit retry can release them in LIFO order.
+- [x] Kept the fix in the existing `internal/runtime/automation_owned_reference.go`; no extra test file.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationOwnedReferenceCommitRetainsReentrantRejectedStageCleanup$' -count=1 -v -timeout 10s` on a local checkout synchronized to this `main` commit.
+- [ ] Re-run `TestAutomationOwnedReferenceCommitMergesReentrantCleanupAcrossConcurrentRetries`, `TestAutomationOwnedReferenceCommitRejectsInFlightStage`, and related RetryCleanup/reentrant Stage tests to ensure successful-callback draining and failure deferral both hold.
+- [ ] Then run the focused Owned Reference Runtime group and `go test ./... -count=1 -v -timeout 10s`. Ignore CI results as requested; this GitHub editing session cannot execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose terminal cleanup retry boundary | Root cause confirmed | 100% |
+| Defer reentrant immediate cleanup after Release failure | Committed on `main`; local execution pending | 90% |
+| Preserve successful callback immediate-drain behavior | Source path retained; regression execution pending | 90% |
+| Focused and full Go verification | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Reject Commit while a single Stage is cloning
 
 - [x] Inspected `TestAutomationOwnedReferenceCommitRejectsInFlightStage` and confirmed the failure: direct `Commit` guarded only `activeStageBatches`, while `Stage` increments `activeStages` and performs provider Clone outside `tx.mu`. A single in-flight Stage was therefore invisible to the terminal-operation guard.
