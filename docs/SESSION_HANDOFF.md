@@ -345,3 +345,20 @@ Next actions:
 | Compare reported `open-if` label with current native callsites | Complete; source/log mismatch confirmed | 100% |
 | Verify exact Windows checkout and fresh test binary | Awaiting target-host execution | 0% |
 | Diagnose current-source NTSTATUS if reproduced | Blocked on matching diagnostic | 0% |
+
+
+## 2026-12-24 — Dispatch reference lease revision conflict outcome
+
+- [x] Traced `TestAutomationDispatchReferenceSetChecksRevisionAfterLeaseAcquisition` in `internal/runtime/automation_dispatch_reference_test.go` to `AutomationDispatchReferenceSet.WriteBack` and `writeDispatchReferenceScopedAtVersion`.
+- [x] Root cause: the locked revision check correctly rejects a stale snapshot before `WriteDispatchReference` is entered (`attempted == false`), but `WriteBack` unconditionally marked the set closed and routed the error through `compensate`, setting outcome to `write_back_failed` even though no write and no compensation occurred. The regression test requires the set to remain `bound` and retryable.
+- [x] Updated the single-domain write-back path: when the current write was not attempted and no earlier binding was written, return the lease/revision error directly and reopen the set (`closed = false`). If an earlier write was attempted, retain the existing compensation path; if the current callback was entered, retain compensation semantics because the callback may have partially mutated storage.
+- [x] Reused the existing test in `internal/runtime/automation_dispatch_reference_test.go`; no new test file added.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationDispatchReferenceSetChecksRevisionAfterLeaseAcquisition$' -count=1 -v`.
+- [ ] Run related `AutomationDispatchReferenceSet` tests, then `go test ./internal/runtime -count=1`.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose false write-back failure after pre-write lease revision conflict | Complete | 100% |
+| Preserve Bound/retryable state when no write callback was entered | Committed on main | 100% |
+| Focused regression verification | Awaiting local test run | 0% |
+| Runtime package regression suite | Pending | 0% |
