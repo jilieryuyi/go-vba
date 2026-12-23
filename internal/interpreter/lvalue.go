@@ -1286,7 +1286,10 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 	var fieldDeclaredKind runtime.Kind
 	hasFieldDeclaredKind := false
 	if declaredType != nil && !declaredArray {
-		_, kind, typed, defaultErr := variableDefault(declaredType)
+		// Resolve UDT declarations in the active module/project scope as well
+		// as intrinsic scalar types. Nested UDT fields are valid ByRef storage
+		// locations even though variableDefault only recognizes intrinsic types.
+		_, kind, typed, defaultErr := c.variableDefault(declaredType)
 		if defaultErr != nil {
 			return nil, fmt.Errorf("UDT field %s type: %w", name, defaultErr)
 		}
