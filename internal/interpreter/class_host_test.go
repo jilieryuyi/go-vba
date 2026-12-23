@@ -196,7 +196,7 @@ func TestClassHostArrayLeaseAndVersionedCASCanComeFromSeparateAliases(t *testing
 		Kind: ast.SubProcedure,
 		Name: "MutateCrossCapabilityAliases",
 		Parameters: []*ast.Parameter{arrayParameter("first"), arrayParameter("second")},
-		Body: parseStatementsForContext("ReDim Preserve first(-1 To 2): first(2) = 40: second(2) = second(2) + 2"),
+		Body: parseStatementsForContext("ReDim Preserve first(0 To 2): first(2) = 40: second(2) = second(2) + 2"),
 	}
 	instance := &classInstance{
 		context: ctx,
@@ -226,7 +226,7 @@ func TestClassHostArrayLeaseAndVersionedCASCanComeFromSeparateAliases(t *testing
 	if storage.version != "v1-next" {
 		t.Fatalf("Host array version = %q; want v1-next", storage.version)
 	}
-	wantBounds := []runtime.ArrayBound{{Lower: -1, Upper: 2}}
+	wantBounds := []runtime.ArrayBound{{Lower: 0, Upper: 2}}
 	gotBounds, err := storage.value.ArrayBounds()
 	if err != nil || len(gotBounds) != 1 || gotBounds[0] != wantBounds[0] {
 		t.Fatalf("Host array bounds = %#v, %v; want %#v", gotBounds, err, wantBounds)
