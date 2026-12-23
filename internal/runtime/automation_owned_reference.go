@@ -282,19 +282,37 @@ func (cell *AutomationOwnedReferenceCell) Write(value AutomationValue) error {
 // has already closed, a failed release must not be stranded after Close's
 // final drain; immediately run the serialized retry path in that case.
 func (cell *AutomationOwnedReferenceCell) retainRejectedOwner(owner *AutomationOwnedValue, cause error) error {
-	if closeErr := owner.Close(); closeErr != nil {
-		cell.mu.Lock()
-		cell.pending = append(cell.pending, owner)
-		cell.mu.Unlock()
-		// A rejected Write transfers the failed candidate to the cell's
-		// retry queue. Even when the cell is already closed, do not perform a
-		// second Release before Write returns: callers must observe the first
-		// failure and choose the explicit RetryCleanup boundary.
-		return errors.Join(cause, closeErr)
+	if cell == nil || owner == nil {
+		return cause
 	}
-	return cause
-}
+	// Publish the rejected owner before invoking its external Release callback.
+	// Reentrant cleanup must see the obligation throughout the callback.
+	cell.mu.Lock()
+	found := false
+	for _, pending := range cell.pending {
+		if pending == owner {
+			found = true
+			break
+		}
+	}
+	if !found {
+		cell.pending = append(cell.pending, owner)
+	}
+	cell.mu.Unlock()
 
+	closeErr := owner.Close()
+	if closeErr == nil && !owner.cleanupPendingStatus() {
+		cell.mu.Lock()
+		for i, pending := range cell.pending {
+			if pending == owner {
+				cell.pending = append(cell.pending[:i], cell.pending[i+1:]...)
+				break
+			}
+		}
+		cell.mu.Unlock()
+	}
+	return errors.Join(cause, closeErr)
+}
 // Close releases the cell's currently owned value.
 func (cell *AutomationOwnedReferenceCell) Close() error {
 	if cell == nil {
