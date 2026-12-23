@@ -114,3 +114,23 @@
 | Commit transfer/release timeout | Awaiting complete isolated goroutine dump | 30% |
 | Focused isolated/shared-process runtime verification | Not run in this environment | 0% |
 | Full Go suite | Blocked on focused verification | 0% |
+
+
+## 2026-12-24 — Reconcile latest owned-reference queue and retry regressions
+
+- [x] Re-fetched current `main` and inspected the exact failing assertions in the consolidated `internal/runtime/automation_owned_reference_test.go`.
+- [x] Fixed the concrete reentrant-pending visibility defect in `internal/runtime/automation_owned_reference.go`: rejected Stage owners admitted while another cleanup callback is active are now mirrored into `tx.pending` as well as the priority queue. The active pass removes the mirrored entry when promoting it for immediate LIFO cleanup, preventing duplicate retries. This directly addresses the reported `pending while first callback is blocked = 0` assertion while preserving the dedicated immediate-drain ordering.
+- [x] Committed source fix as `61b0b8770b71801cd3675e9e3fc80509553fbdec`.
+- [x] Extended `diagnose-owned-reference.ps1` to include both newly reported regressions (`ConcurrentRetryCleanupProcessesReentrantPendingWithoutLoss` and `WriteRejectedAfterCloseRetriesCandidateCleanup`) in addition to the existing StageBatch and Commit focused checks. Commit: `e0c81c5b3613ae448305bd6ca558c0113d8cff1c`.
+- [ ] Resolve the rejected-Write retry contract before changing production behavior: the newly reported `WriteRejectedAfterCloseRetriesCandidateCleanup` expects an immediate second Release attempt, while the existing `CellWriteRejectedValueCleanupCanBeRetried` explicitly expects exactly one initial attempt and a caller-driven retry for a closed cell. These expectations conflict for the same closed-cell path. Preserve both regression cases in the existing test file and settle the intended contract with a narrowly defined distinction; do not branch on error strings or silently weaken either assertion.
+- [ ] Diagnose `TransactionCommitTransfersAndReleases` timeout from the complete standalone goroutine dump. The supplied report is truncated before the blocked application goroutine, so it does not identify a mutex or callback wait site. Do not alter global/cell lock ordering speculatively.
+- [ ] Run all seven isolated diagnostics and their shared-process comparison from a clean synchronized Windows `main` checkout; inspect the exact HEAD and full log. Then run the full local Go suite. CI remains ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reentrant rejected-Stage pending visibility | Source fix committed; runtime verification pending | 95% |
+| Rejected Write after Close retry contract | Conflicting regression expectations identified; contract/root cause unresolved | 60% |
+| Commit transfer/release timeout | Full blocked-goroutine stack still required | 30% |
+| Focused diagnostic coverage | Seven isolated cases plus shared-process comparison configured | 100% |
+| Focused runtime verification | Not run in this environment | 0% |
+| Full Go suite | Blocked on focused verification | 0% |
