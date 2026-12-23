@@ -401,6 +401,19 @@ func (cell *AutomationOwnedReferenceCell) retryCleanupStatus(forceRetry bool) (c
 
 		cell.mu.Lock()
 		hasNewWork := len(cell.pending) != 0 || len(cell.pendingCleanup) != 0
+		// Do not consume work registered re-entrantly by a Release callback
+		// in the same pass when that pass also failed to release older owners.
+		// Restore failed owners ahead of the newly registered work so the next
+		// explicit retry preserves acquisition order (newest owner first).
+		if hasNewWork && (len(failed) != 0 || len(failedScopes) != 0) {
+			for left, right := 0, len(failedScopes)-1; left < right; left, right = left+1, right-1 {
+				failedScopes[left], failedScopes[right] = failedScopes[right], failedScopes[left]
+			}
+			cell.pending = append(failed, cell.pending...)
+			cell.pendingCleanup = append(failedScopes, cell.pendingCleanup...)
+			cell.mu.Unlock()
+			return false, result
+		}
 		if !hasNewWork {
 			for left, right := 0, len(failedScopes)-1; left < right; left, right = left+1, right-1 {
 				failedScopes[left], failedScopes[right] = failedScopes[right], failedScopes[left]
