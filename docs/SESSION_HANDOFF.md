@@ -93,3 +93,24 @@
 - Updated docs/DEVELOPMENT_PLAN.md with the repeated failure and paused code-level work until compilation is possible (commit e0aef040d95120e2e7cb95c44c93a5d1c7f6a48b).
 - Next required input: from the exact PowerShell shell that launches Go, provide TEMP, TMP, GOTMPDIR, `go env GOCACHE GOTMPDIR`, and `Get-PSDrive -PSProvider FileSystem` with free space. Confirm temp and cache destinations resolve to a roomy volume immediately before testing.
 - After remediation, retry serially with `go test -p 1 ./... -count=1 -v -timeout 10s`; then resume Owned Reference code-level work. CI ignored; no tests passed in this turn.
+
+## 2026-12-24 — Make owned-reference diagnostics self-describing
+
+- [x] Re-fetched remote `main` and reviewed the authoritative plan/status, session handoff, diagnostic runner, and consolidated Runtime test file. Starting HEAD for this continuation was `81db5c831d01e3a46bcf0cd5454da5249a77353f`; the latest five focused regressions remain in `internal/runtime/automation_owned_reference_test.go`.
+- [x] Confirmed the current runner already enforces clean, synchronized `main`, redirects TEMP/TMP/GOTMPDIR/GOCACHE, and compares isolated runs with a shared-process run. It did not record the selected volume, effective Go temp/cache settings, Go toolchain version, or pre/post free-space values in the diagnostic log.
+- [x] Extended `diagnose-owned-reference.ps1` to write those environment details and filesystem capacity into the same `owned-reference-diagnostic.log` before and after the focused tests. This makes disk-full/build failures distinguishable from test assertions and preserves the complete `GOTRACEBACK=all` evidence. Commit: `d71521f17049d8fba82b0e6fdfdd166ed205af63`.
+- [x] Kept all regression tests in the existing `internal/runtime/automation_owned_reference_test.go`; no new test file was introduced.
+- [ ] Execute the updated script from the user's Windows checkout after fast-forwarding `main`; provide its printed HEAD and complete `go-vba-build/owned-reference-diagnostic.log`. This GitHub editing environment cannot execute Windows Go tests, so no runtime pass is claimed.
+- [ ] If an isolated assertion fails, inspect that test's exact current-HEAD branch/state before changing production synchronization. If only the shared-process run fails, identify the first cross-test leak. If Commit times out, use the complete blocked-goroutine stack before changing lock ordering.
+- [ ] After all five isolated and shared-process regressions pass, run the repository's full local test script. CI results remain intentionally ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reconcile current `main` and existing plan | Complete | 100% |
+| Repair isolated/shared-process diagnostic control flow | Already committed in prior continuation | 100% |
+| Record Go temp/cache/toolchain and disk diagnostics | Implemented and committed on `main` | 100% |
+| Rejected Write and reentrant cleanup regressions | Awaiting synchronized Windows execution | 90% / 85% |
+| StageBatch peer-cleanup regressions | Awaiting synchronized Windows execution | 80% |
+| Commit transfer/release timeout | Awaiting complete isolated goroutine dump | 30% |
+| Focused isolated/shared-process runtime verification | Not run in this environment | 0% |
+| Full Go suite | Blocked on focused verification | 0% |
