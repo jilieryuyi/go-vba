@@ -2940,3 +2940,19 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Diagnose nested UDT default lookup failure before foreign-identity validation | Complete | 100% |
 | Add unambiguous module-AST recovery for nested UDT defaults | Committed on main (`be2166ab`) | 100% |
 | Focused and package regression verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Observe private Property Let state through public getters
+
+- [x] Diagnosed the reported failure as a test-observation issue: `stored` and `calls` are private class fields, so evaluating `item.calls` / `item.stored` from the caller correctly fails member accessibility checks.
+- [x] Added public read-only Property Get members `Calls` and `Stored` to the test class and asserted through `item.Calls` / `item.Stored`; the test still verifies overflow is rejected before the Property Let body mutates either field.
+- [x] Reused `internal/interpreter/property_test.go`; no production change and no new test file.
+- [ ] Run `go test ./internal/interpreter -run '^TestClassPropertyLetByRefValueParameterChecksNumericRangeBeforeRounding$' -count=1 -v -timeout 10s`.
+- [ ] Run adjacent Property Let/Set numeric coercion, ByRef value-parameter, and class member accessibility tests, then the interpreter package tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify private-member access in regression assertions | Complete | 100% |
+| Add public getter-based observation | Committed on `main` | 100% |
+| Focused regression verification | Pending local execution | 0% |
+| Adjacent property/member-access regressions | Pending local execution | 0% |
