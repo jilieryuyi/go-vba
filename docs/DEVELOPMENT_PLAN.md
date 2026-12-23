@@ -2865,3 +2865,18 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Diagnose root currentObject sentinel mismatch | Complete | 100% |
 | Initialize context receiver sentinel to Nothing | Committed on main (`d8004e6f`) | 100% |
 | Focused and adjacent regression verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Preserve project object identity mismatch classification
+
+- [x] Diagnosed `TestClassProcedureArgumentsEnforceProjectIdentity`: `validateObjectTypeIdentity` detected the foreign project identity but returned plain formatted errors. Unlike `validateObjectType`, those errors did not wrap `ErrObjectTypeMismatch`, so callers could not classify the failure with `errors.Is` and it fell through to generic VBA error 5.
+- [x] Updated all identity-mismatch branches in `validateObjectTypeIdentity` (non-object value, object without VBA identity, and unequal identity) to wrap `ErrObjectTypeMismatch`. Errors from reading the underlying object are still propagated unchanged.
+- [x] Reused the existing project-identity regression in `class_runtime_test.go`; no new test file.
+- [ ] Run `go test ./internal/interpreter -run '^TestClassProcedureArgumentsEnforceProjectIdentity$' -count=1 -v -timeout 10s` locally.
+- [ ] Run adjacent project/object identity tests and `go test ./internal/interpreter -count=1`. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose missing identity error classification | Complete | 100% |
+| Wrap identity mismatches with ErrObjectTypeMismatch | Committed on main (`f4d22a19`) | 100% |
+| Focused and package regression verification | Pending local execution | 0% |
