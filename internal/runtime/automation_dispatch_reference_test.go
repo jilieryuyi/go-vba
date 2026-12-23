@@ -1938,7 +1938,7 @@ func TestAutomationDispatchReferenceSetSerializesRetryAgainstWriteBackCompensati
 		blockAt: 2, entered: make(chan struct{}), release: make(chan struct{}),
 	}
 	secondValue := Long(6)
-	second := &automationDispatchReferenceStub{identity: "writeback-retry-trigger", value: &secondValue, failWrite: true}
+	second := &automationDispatchReferenceStub{identity: "writeback-retry-trigger", value: &secondValue, failWriteAt: 1}
 	set, err := BindAutomationDispatchReferences(
 		[]DispatchArgument{
 			{Name: "first", ByReference: true, Reference: first},
