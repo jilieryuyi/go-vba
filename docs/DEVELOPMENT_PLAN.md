@@ -1,3 +1,18 @@
+## 2026-12-24 — Correct Commit cleanup retry fixture for every owned clone
+
+- [x] Diagnosed `TestAutomationOwnedReferenceTransactionCommitCleanupFailureCanBeRetried`: `BeginAutomationOwnedReferenceTransaction` creates an independently owned snapshot clone. The fixture's Clone method copies `failClose` into that clone, but the test previously cleared the failure flag only on the original cell owner. Consequently the explicit retry correctly continued to report the still-failing snapshot clone's Release.
+- [x] Updated the existing test in `automation_owned_reference_test.go` to capture the Begin snapshot clone, verify both the original and snapshot each fail once during Commit cleanup, clear both failure flags, and verify RetryCleanup retries and releases both exactly once.
+- [x] No production behavior change and no new test file; transaction cleanup must retain and retry both the superseded cell owner and the private Begin snapshot.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationOwnedReferenceTransactionCommitCleanupFailureCanBeRetried$' -count=1 -v -timeout 10s` on a local checkout synchronized to this `main` commit.
+- [ ] Re-run Commit/Rollback cleanup retry, lifecycle status, and snapshot ownership tests, then the focused Owned Reference Runtime group and `go test ./... -count=1 -v -timeout 10s`. Ignore CI results as requested; this GitHub editing session cannot execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose remaining failure after retry | Root cause confirmed: test left snapshot clone configured to fail | 100% |
+| Make fixture cover all Commit-owned cleanup obligations | Updated test committed on `main`; local execution pending | 90% |
+| Verify original and snapshot retry exactly once | Assertions added; regression execution pending | 90% |
+| Focused and full Go verification | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Retry late retained owners after a transient first failure
 
 - [x] Diagnosed `TestAutomationOwnedReferenceRetainPendingOwnerAfterCloseRetriesImmediately`: when an owner was retained after the cell had already closed, `retainPendingOwner` invoked only one cell cleanup pass. If that first Release failed transiently, the owner remained pending instead of receiving the required immediate follow-up attempt.
