@@ -1510,8 +1510,8 @@ safeArrayPutElementCall = func(array uintptr, _ unsafe.Pointer, _ unsafe.Pointer
 	if _, err := BuildNativeAutomationSafeArray(value, &scope); err == nil {
 		t.Fatal("BuildNativeAutomationSafeArray succeeded despite outer SafeArrayPutElement failure")
 	}
-	if putCalls != 2 || clearCalls != 1 {
-		t.Fatalf("before retry: puts=%d clears=%d, want 2 and 1", putCalls, clearCalls)
+	if putCalls != 2 || clearCalls != 2 {
+		t.Fatalf("before retry: puts=%d clears=%d, want 2 and 2", putCalls, clearCalls)
 	}
 	if err := scope.Close(); err != nil { t.Fatalf("scope.Close retry: %v", err) }
 	if clearCalls != 3 { t.Fatalf("VariantClear calls=%d, want 3", clearCalls) }
