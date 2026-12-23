@@ -1256,7 +1256,7 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 				// Release those candidates now without draining the deferred clone
 				// scope; otherwise one panic strands unrelated batch ownership
 				// until the caller happens to retry cleanup.
-				cleanupErr := tx.closeOwners(owners)
+				cleanupErr := tx.closeOwnersIsolated(owners)
 				return errors.Join(stageErr, cleanupErr)
 			}
 			// Provider-returned partial clones retain the established immediate
@@ -1567,6 +1567,61 @@ func (tx *AutomationOwnedReferenceTransaction) reserveCleanupOrder(owners []*Aut
 // gap in which another goroutine could otherwise enqueue a newer owner first.
 func (tx *AutomationOwnedReferenceTransaction) reserveCleanupOrderLocked(owners []*AutomationOwnedValue) {
 	for _, owner := range owners { tx.assignPendingOrderLocked(owner) }
+}
+
+// closeOwnersIsolated releases a StageBatch's successful peers without
+// relying on the shared pending queue. The failed clone scope may already be
+// in flight in another cleanup pass, so queue state must not decide whether
+// these newly acquired owners get their initial release attempt.
+func (tx *AutomationOwnedReferenceTransaction) closeOwnersIsolated(owners []*AutomationOwnedValue) error {
+	if tx == nil || len(owners) == 0 {
+		return nil
+	}
+	tx.mu.Lock()
+	tx.reserveCleanupOrderLocked(owners)
+	ownerSet := make(map[*AutomationOwnedValue]struct{}, len(owners))
+	sequences := make(map[*AutomationOwnedValue]uint64, len(owners))
+	for _, owner := range owners {
+		if owner == nil {
+			continue
+		}
+		ownerSet[owner] = struct{}{}
+		sequences[owner] = tx.pendingOrder[owner]
+	}
+	remaining := tx.pending[:0]
+	for _, owner := range tx.pending {
+		if _, selected := ownerSet[owner]; !selected {
+			remaining = append(remaining, owner)
+		}
+	}
+	tx.pending = remaining
+	tx.activeCleanupOperations++
+	tx.activeTerminalCleanupOperations++
+	tx.mu.Unlock()
+
+	ordered := append([]*AutomationOwnedValue(nil), owners...)
+	sort.SliceStable(ordered, func(i, j int) bool {
+		return sequences[ordered[i]] > sequences[ordered[j]]
+	})
+	var cleanupErr error
+	failed := make([]*AutomationOwnedValue, 0, len(ordered))
+	for _, owner := range ordered {
+		if owner == nil {
+			continue
+		}
+		if err := owner.Close(); err != nil {
+			cleanupErr = errors.Join(cleanupErr, err)
+			failed = append(failed, owner)
+		} else if owner.cleanupPendingStatus() {
+			failed = append(failed, owner)
+		}
+	}
+	tx.mu.Lock()
+	tx.mergePendingLocked(failed)
+	tx.activeTerminalCleanupOperations--
+	tx.activeCleanupOperations--
+	tx.mu.Unlock()
+	return cleanupErr
 }
 
 func (tx *AutomationOwnedReferenceTransaction) closeOwners(owners []*AutomationOwnedValue) error {
