@@ -397,3 +397,19 @@
 | Correct panic fixture and retry sequence | Committed on main | 100% |
 | Focused regression verification | Awaiting local test run | 0% |
 | Runtime package regression suite | Pending | 0% |
+
+
+## 2026-12-24 — Concurrent compensation retry fixture isolation
+
+- [x] Traced `TestAutomationDispatchReferenceSetSerializesConcurrentCompensationRetries`: the first reference correctly retains one failed rollback, but the second trigger used `failWrite: true`, which rejected both its forward write and its own compensation write. This produced two pending compensations, contradicting the test's intended single-pending-item setup.
+- [x] Changed the trigger to `failWriteAt: 1`, so only its forward write fails and its compensation succeeds. The first reference remains the sole pending compensation; concurrent retry serialization assertions remain unchanged.
+- [x] Test-only fixture correction; no production changes and no new test files.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationDispatchReferenceSetSerializesConcurrentCompensationRetries$' -count=1 -v`.
+- [ ] Run concurrency/compensation focused tests and `go test ./internal/runtime -count=1`.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose unexpected second pending compensation | Complete | 100% |
+| Isolate trigger to one failed forward write | Committed on main | 100% |
+| Focused regression verification | Awaiting local test run | 0% |
+| Runtime package regression suite | Pending | 0% |
