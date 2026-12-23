@@ -2159,7 +2159,16 @@ func (c *EvaluationContext) variableDefaultForType(reference *ast.TypeReference,
 	return runtime.UserDefinedValueWithIdentity(declaration.Name, identity, fields), runtime.UserDefinedKind, false, nil
 }
 
-func validateUDTDeclarations(types map[string]*ast.UserTypeDeclaration, classes map[string]*classDefinition) error {
+func validateUDTDeclarations(types map[string]*ast.UserTypeDeclaration, classes map[string]*classDefinition, enumScopes ...map[string]struct{}) error {
+	// Enum members occupy Long storage in UDTs, but are not UDT declarations.
+	// Accept only names declared in the same owning module; imported UDT graphs
+	// continue to require their dependencies to be imported explicitly.
+	enums := map[string]struct{}{}
+	if len(enumScopes) != 0 {
+		for name := range enumScopes[0] {
+			enums[normalizeIdentifier(name)] = struct{}{}
+		}
+	}
 	state := make(map[string]uint8, len(types))
 	var visit func(string) error
 	visit = func(key string) error {
@@ -2197,6 +2206,9 @@ func validateUDTDeclarations(types map[string]*ast.UserTypeDeclaration, classes 
 				continue
 			}
 			if types[typeKey] == nil {
+				if _, isEnum := enums[typeKey]; isEnum {
+					continue
+				}
 				return fmt.Errorf("VBA UDT %s.%s references unknown type %q", declaration.Name, field.Name, reference.Name)
 			}
 			if err := visit(typeKey); err != nil {
@@ -2343,7 +2355,13 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) (resultErr error)
 		}
 		moduleTypes[key] = userType
 	}
-	if err := validateUDTDeclarations(moduleTypes, c.classes); err != nil {
+	enumNames := make(map[string]struct{})
+	for _, declaration := range module.Declarations {
+		if enum, ok := declaration.(*ast.EnumDeclaration); ok && enum != nil {
+			enumNames[normalizeIdentifier(enum.Name)] = struct{}{}
+		}
+	}
+	if err := validateUDTDeclarations(moduleTypes, c.classes, enumNames); err != nil {
 		return fmt.Errorf("module %s UDT declarations: %w", module.Name, err)
 	}
 
