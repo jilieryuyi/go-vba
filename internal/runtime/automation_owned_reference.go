@@ -1245,7 +1245,13 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 			// same failed Release twice before StageBatch returns. Preserve that
 			// boundary even when another StageBatch cleanup pass is in flight.
 			if deferCloneRetry {
-				return stageErr
+				// The failed Clone rollback must wait for an explicit retry, but
+				// candidates cloned earlier in this batch are independent owners.
+				// Release those candidates now without draining the deferred clone
+				// scope; otherwise one panic strands unrelated batch ownership
+				// until the caller happens to retry cleanup.
+				cleanupErr := tx.closeOwners(owners)
+				return errors.Join(stageErr, cleanupErr)
 			}
 			// Provider-returned partial clones retain the established immediate
 			// retry behavior when their first rollback returned an ordinary error.
