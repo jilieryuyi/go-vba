@@ -94,10 +94,9 @@ func openWindowsRecoveryGateAtRoot(root string, expected os.FileInfo, name strin
 	var iosb transactionStoreIOStatusBlock
 	const fileAttributeNormal = 0x80
 	// Use explicit file rights rather than GENERIC_* masks at the native
-	// boundary. FILE_OPEN_IF is not accepted consistently by all supported
-	// Windows filesystems for this relative synchronous open; an exclusive
-	// FILE_CREATE followed by FILE_OPEN on name collision provides the same
-	// race-safe create-or-open behavior.
+	// boundary. The observed relative FILE_OPEN_IF call returned
+	// STATUS_INVALID_PARAMETER; an exclusive FILE_CREATE followed by
+	// FILE_OPEN on name collision preserves race-safe create-or-open behavior.
 	const gateAccess = transactionStoreFileReadData |
 		transactionStoreFileWriteData |
 		transactionStoreFileReadAttributes |
