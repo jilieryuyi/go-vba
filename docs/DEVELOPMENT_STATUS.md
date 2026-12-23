@@ -428,3 +428,19 @@
 | Test fixture correction | Committed on main (`5aa7dd95`) | 100% |
 | Focused regression verification | Pending local execution | 0% |
 | Adjacent and package regression verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Class Module array field ByRef element resolution
+
+- [x] Identified the missing l-value case: `first.PublicItems(1)` is a class member array element, but the class receiver branch treated every indexed member as an indexed Property Get.
+- [x] Added `classArrayFieldElementCell` in the existing `lvalue.go` and invoke it before indexed-property fallback in both class receiver branches. The helper obtains the instance member cell, verifies its current value is an array, and reuses the established array-element proxy path. Existing property accessor validation remains intact.
+- [x] No new test files; the existing `TestClassModuleArrayFieldsHaveIndependentInstanceStorage` already exercises mutation through a ByRef parameter.
+- [ ] Focused regression and adjacent Class array/ByRef tests: pending local execution.
+- [ ] Full `internal/interpreter` package test: pending local execution.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Root-cause diagnosis | Complete | 100% |
+| Class array field ByRef proxy path | Committed on main (`1d19b11d`) | 100% |
+| Focused regression verification | Pending local execution | 0% |
+| Adjacent and package regression verification | Pending local execution | 0% |
