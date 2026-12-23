@@ -2532,18 +2532,6 @@ func TestClassPropertyLetByRefValueParameterDoesNotWriteBack(t *testing.T) {
 				Body: parseStatementsForContext("Value = stored"),
 			},
 			&ast.ProcedureDeclaration{
-				Kind: ast.PropertyGetProcedure,
-				Name: "Calls",
-				ReturnType: longType,
-				Body: parseStatementsForContext("Calls = calls"),
-			},
-			&ast.ProcedureDeclaration{
-				Kind: ast.PropertyGetProcedure,
-				Name: "Stored",
-				ReturnType: longType,
-				Body: parseStatementsForContext("Stored = stored"),
-			},
-			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyLetProcedure,
 				Name: "Value",
 				Parameters: []*ast.Parameter{{Name: "newValue", Type: longType, Passing: ast.ByRef}},
@@ -6459,6 +6447,18 @@ func TestClassPropertyLetByRefValueParameterChecksNumericRangeBeforeRounding(t *
 				{Name: "stored", Type: longType},
 				{Name: "calls", Type: longType},
 			}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure,
+				Name: "Calls",
+				ReturnType: longType,
+				Body: parseStatementsForContext("Calls = calls"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure,
+				Name: "Stored",
+				ReturnType: longType,
+				Body: parseStatementsForContext("Stored = stored"),
+			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyLetProcedure,
 				Name: "Value",
