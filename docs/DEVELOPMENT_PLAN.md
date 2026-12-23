@@ -2525,3 +2525,19 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Read test subject through owning module Environment | Committed on main; awaiting local execution | 100% |
 | Focused typed-object-array ByVal regression | Pending local execution | 0% |
 | Adjacent nested UDT array/object regressions | Pending | 0% |
+
+
+## 2026-12-24 — Fix module-local lookup in nested UDT ByVal array test
+
+- [x] Diagnosed `TestByValTypedUDTDeepCopiesNestedUDTArrayElements`: `drawing` is declared in a registered module, while post-call assertions used root-context `Evaluate`, which cannot resolve that module-local identifier.
+- [x] Read `drawing` from the owning module Environment and inspect `Points(0/1).Count` through the returned UDT/array Variants.
+- [x] Kept the regression in the existing `internal/interpreter/procedure_test.go`; no new test file and no production runtime change.
+- [ ] Run `go test ./internal/interpreter -run '^TestByValTypedUDTDeepCopiesNestedUDTArrayElements$' -count=1 -v -timeout 10s`.
+- [ ] Run adjacent typed UDT ByVal deep-copy and nested-array isolation tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose module-local identifier read from root context | Complete | 100% |
+| Assert caller nested UDT array via owning module Environment | Committed on main; awaiting local execution | 100% |
+| Focused nested UDT ByVal deep-copy regression | Pending local execution | 0% |
+| Adjacent ByVal deep-copy regressions | Pending | 0% |
