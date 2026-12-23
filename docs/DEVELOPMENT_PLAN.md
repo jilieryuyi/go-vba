@@ -1,3 +1,19 @@
+## 2026-12-24 — Correct concurrent owned-value cleanup regression setup
+
+- [x] Traced the reported unexpected Replace success to a test that called `Replace` on an active owner with no active snapshots. The API explicitly transfers replacement ownership and should succeed in that state; it does not clone/reject the replacement.
+- [x] Confirmed the regression is intended to exercise a rejected replacement whose first cleanup fails while a pending-cleanup retry races with `Close`.
+- [x] Updated `TestAutomationOwnedValueConcurrentCloseIsNotLostDuringPendingRetry` to pin an owner snapshot before `Replace`. The active snapshot now legitimately rejects the transfer, and the transferred candidate's own Release fails once and is retained as pending cleanup.
+- [x] Updated the assertion to inspect the rejected value directly, consistent with `Replace`'s transfer (not clone) contract; release the snapshot pin before starting the concurrent retry.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationOwnedValueConcurrentCloseIsNotLostDuringPendingRetry$' -count=1 -v -timeout 10s`.
+- [ ] Run adjacent `AutomationOwnedValue` Replace/Close/RetryPendingCleanup tests and then `go test ./... -count=1 -v -timeout 10s`. Ignore CI results; GitHub editing tools cannot execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose invalid Replace rejection expectation | Complete | 100% |
+| Make test trigger the active-snapshot rejection path | Committed | 100% |
+| Verify concurrent Close request survives pending retry | Awaiting local execution | 0% |
+| Adjacent and full Go test suites | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Reconcile rejected-Write cleanup retry expectation
 
 - [x] Compared the reported failure with the current `main` test body. The reported local assertion says it wants a failed Release attempt plus an immediate retry; current `main` explicitly expects exactly one failed attempt before an explicit `cell.RetryCleanup()`.
