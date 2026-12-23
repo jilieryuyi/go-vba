@@ -2895,3 +2895,18 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Diagnose nested UDT writeback fallback | Complete | 100% |
 | Use declaration-aware UDT default and identity validation | Committed on main (`db427c2d`) | 100% |
 | Focused and package regression verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Preserve nested UDT identity when a field proxy loses its lexical declaration frame
+
+- [x] Followed the multidimensional UDT-array regression through the nested field writeback path. A proxy may be finalized after the lexical module declaration lookup is no longer available; falling back to intrinsic-only declaration conversion then misclassifies the nested UDT field.
+- [x] Before intrinsic conversion, inspect the captured receiver's field default. When it is a UDT with the declared field name, use its captured declaration identity to validate the incoming UDT and recursively validate its identity graph, then clone it for writeback.
+- [x] Reused the existing regression `TestClassPropertyLetByRefMultidimensionalUDTArrayAfterPreserve` in `property_test.go`; no new test file.
+- [ ] Run the focused test and adjacent multidimensional/nested UDT array tests locally.
+- [ ] Run `go test ./internal/interpreter -count=1` locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose nested UDT field writeback after Preserve | Complete | 100% |
+| Validate nested UDT writes using captured field identity | Committed on main (`0f78e334`) | 100% |
+| Focused and package regression verification | Pending local execution | 0% |
