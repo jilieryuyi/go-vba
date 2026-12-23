@@ -1,3 +1,18 @@
+## 2026-12-24 — Preserve rejected replacement cleanup across concurrent owner Close
+
+- [x] Traced the pending-cleanup leak: a rejected Replace could begin while the owner was active, then its cleanup callback could close the owner before the failed scope was enqueued. Always-deferred retention left that late obligation queued after Close had already drained its work.
+- [x] Captured whether the owner was already closed before the ownership-transfer rejection began cleanup. If it was already closed, retain deferred to avoid an immediate duplicate attempt; if Close wins during cleanup, use the handoff path so the failed scope is drained or merged into the in-flight Close.
+- [x] Kept the regression in the existing `automation_owned_reference_test.go`; no new test file was added.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationOwnedValueReplaceRetainsCleanupWhenOwnerClosesBeforeEnqueue$' -count=1 -v -timeout 10s`.
+- [ ] Re-run `TestAutomationOwnedValueRejectedReplaceRetainsFailedCleanup` and adjacent Replace/Close/RetryPendingCleanup tests, then `go test ./... -count=1 -v -timeout 10s`. Ignore CI results; GitHub editing tools cannot execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify close-before-enqueue race | Complete | 100% |
+| Distinguish pre-closed owner from concurrent Close handoff | Committed on `main` (`82bc6599`) | 100% |
+| Focused and adjacent runtime verification | Awaiting local execution | 0% |
+| Full Go test suite | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Prevent duplicate cleanup of rejected AutomationOwnedValue replacements
 
 - [x] Traced the double Release in `TestAutomationOwnedValueRejectedReplaceRetainsFailedCleanup`: `Replace` first called `scope.Close()`, then `retainPendingCleanup` immediately called `owned.Close()` again when the owner was already closed and not closing.
