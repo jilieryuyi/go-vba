@@ -1567,9 +1567,29 @@ func (c *EvaluationContext) convertUDTFieldValueWithDeclaration(reference *ast.T
 		}
 		return value.Clone(), nil
 	}
-	_, kind, typed, err := variableDefault(reference)
+	initial, kind, typed, err := c.variableDefault(reference)
 	if err != nil {
 		return runtime.Variant{}, err
+	}
+	if initial.Kind() == runtime.UserDefinedKind {
+		expectedName, nameErr := initial.UserDefinedTypeName()
+		if nameErr != nil {
+			return runtime.Variant{}, nameErr
+		}
+		expectedIdentity, identityErr := initial.UserDefinedTypeIdentity()
+		if identityErr != nil {
+			return runtime.Variant{}, identityErr
+		}
+		if value.Kind() != runtime.UserDefinedKind || !c.matchesUDTValueIdentity(value, expectedName, expectedIdentity) {
+			actualName, _ := value.UserDefinedTypeName()
+			actualIdentity, _ := value.UserDefinedTypeIdentity()
+			return runtime.Variant{}, fmt.Errorf("%w: requires UDT %s declaration %s, got %s declaration %s",
+				ErrUDTTypeMismatch, expectedName, expectedIdentity, actualName, actualIdentity)
+		}
+		if err := validateUDTValueIdentityGraph(c, value, expectedName, expectedIdentity); err != nil {
+			return runtime.Variant{}, err
+		}
+		return value.Clone(), nil
 	}
 	if !typed {
 		return runtime.Variant{}, fmt.Errorf("unsupported UDT field type %q", reference.Name)
