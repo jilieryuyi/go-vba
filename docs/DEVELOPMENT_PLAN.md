@@ -1,3 +1,17 @@
+## 2026-12-24 — Correct partial-read expectations for Random Get
+
+- [x] Traced the Random subtest's partial data to record addressing: with a four-byte record length, record 2 starts at byte offset 4 and therefore returns the prefix `EF`; Binary position 3 correctly returns `CD`.
+- [x] Made the existing shared regression assert mode-specific partial bytes and stream cursor positions (Binary: offset 2 + 2 bytes = 4; Random: offset 4 + 2 bytes = 6).
+- [x] Kept the `io.ErrNoProgress` assertion, bounded provider-call count, unchanged Random `Loc`, and non-EOF state. No production behavior or new test file changed.
+- [ ] Run `go test ./internal/interpreter -run '^TestBinaryAndRandomGetPreservePartialReadStateOnZeroProgress$' -count=1 -v -timeout 10s`.
+- [ ] Re-run adjacent Binary/Random partial-read and zero-progress tests, then the interpreter suite. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Verify Random record offset and partial stream position | Complete | 100% |
+| Correct mode-specific regression expectations | Committed on `main` | 100% |
+| Focused and adjacent interpreter tests | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Avoid validation-only reads of nested ByRef snapshots
 
 - [x] Followed the remaining six-clone regression to the ByRef conversion branch: after acquiring and registering the outer snapshot, `current.validateDepth()` recursively read nested ByRef values; recursive conversion then read those same nested references again. This duplicated snapshot acquisition at each nested level.
