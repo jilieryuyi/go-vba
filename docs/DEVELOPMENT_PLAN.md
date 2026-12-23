@@ -1,3 +1,19 @@
+## 2026-12-24 — Validate native ByRef descriptors before construction snapshots
+
+- [x] Diagnosed why the Windows regression consumed the first successful Read instead of observing the second Read error: validateNativeAutomationByRefDescriptor performed only structural checks and skipped AutomationValue.Validate.
+- [x] Confirmed AutomationValue.Validate validates the referenced value and closes independently-owned snapshots on both success and partial-value-plus-error paths.
+- [x] Added full AutomationValue validation at the native ByRef descriptor boundary before BuildNativeAutomationByRefArgument takes its separate initialization snapshot.
+- [x] Kept the fix in the existing Windows implementation file and reused the existing regression test; no new test file.
+- [ ] Run the focused Windows/amd64 test: GOOS=windows GOARCH=amd64 go test ./internal/runtime -run '^TestBuildNativeAutomationByRefArgumentReleasesSnapshotReturnedWithReadError$' -count=1 -v -timeout 10s (execute on Windows; cross-compiled test binaries cannot run on non-Windows hosts).
+- [ ] Run adjacent native ByRef descriptor validation, snapshot ownership, partial-read cleanup, and ByRef lifecycle tests on Windows/amd64. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Trace descriptor validation and snapshot reads | Complete | 100% |
+| Restore full descriptor validation | Committed on main; awaiting Windows test | 100% |
+| Focused partial-read snapshot cleanup regression | Pending Windows execution | 0% |
+| Adjacent native ByRef regression suite | Pending Windows execution | 0% |
+
 ## 2026-12-24 — Correct the ParamArray AST fixture in planned argument binding
 
 - [x] Traced the failure to validateProcedureParameters rejecting the manually constructed ParamArray declaration before argument binding executes.
