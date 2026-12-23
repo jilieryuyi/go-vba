@@ -1191,3 +1191,17 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Preserve rejected-owner obligations during Release callbacks | Committed on main | 100% |
 | Focused reentrant callback regression verification | Awaiting local execution | 0% |
 | Related and runtime-wide verification | Awaiting local execution | 0% |
+
+
+## 2026-12-24 — Correct committed-cleanup retry fixture
+
+- [x] Investigated `TestAutomationOwnedReferenceCommitCleanupErrorReportsCommittedState`: the transaction's Begin snapshot is an independent clone of the old cell value. The fixture propagates `failClose` to clones, so clearing only `oldWrapper.failClose` left the snapshot clone configured to fail during the explicit retry.
+- [x] Updated the existing test to clear the injected failure on the snapshot clone as well before calling `tx.RetryCleanup()`. This preserves the intended assertion: the committed old-owner cleanup is retryable, and a second unrelated fixture failure is not injected.
+- [x] No production behavior changed; no new test file added.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationOwnedReferenceCommitCleanupErrorReportsCommittedState$' -count=1 -v` and related transaction cleanup tests. Tests were not run in this GitHub editing session; CI results are ignored as requested.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify residual failure in independent Begin snapshot fixture | Complete | 100% |
+| Align retry fixture state across old owner and snapshot clone | Committed on main | 100% |
+| Focused and transaction-wide verification | Awaiting local execution | 0% |
