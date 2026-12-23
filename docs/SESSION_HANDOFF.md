@@ -468,3 +468,11 @@ Next actions:
 - `TestByRefUDTArrayParameterRejectsForeignNestedDeclaration` failed while initializing `records(0).Inner.Value`: nested field conversion fell through to intrinsic declaration parsing because the module-private `InnerRecord` lookup returned nil during the nested array-element writeback path.
 - Hardened `lookupUserType` in `internal/interpreter/context.go`: after checking the registered module's indexed type map, fall back to that same module AST's `UserTypeDeclaration` entries. Existing uniqueness/ambiguity protection remains; only modules owned by this EvaluationContext are searched, never referenced-project contexts.
 - Existing regression remains in `udt_test.go`; no new test file. Focused and adjacent local Go tests are pending; no pass claimed. CI ignored.
+
+
+## Continuation — ByVal nested UDT array frame restoration
+
+- Starting `main` HEAD: `39d495679e03dbb5b066f86c1d0e6b3772e2b392`.
+- `TestByValNestedUDTArrayParameterDoesNotShareNestedArrayStorage` does not execute `On Error Resume Next`; its caller's expected mode is therefore the default disabled state. The test incorrectly called `assertProcedureFrameRestored`, which expects Resume Next=true.
+- Changed the assertion to `assertProcedureFrameRestoredWithoutHandler`. No runtime behavior changed; the test still verifies deep ByVal copy isolation and now checks the correct caller mode along with frame/scope restoration.
+- Focused and adjacent local Go tests remain pending; no pass claimed. CI ignored.
