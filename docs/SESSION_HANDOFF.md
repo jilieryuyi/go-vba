@@ -151,3 +151,20 @@
 | Commit transfer/release timeout | Awaiting complete isolated goroutine dump | 30% |
 | Focused local verification | Not run in this environment | 0% |
 | Full local Go suite | Blocked on focused verification | 0% |
+
+
+## 2026-12-24 — Verify repeated report against current main
+
+- [x] Re-fetched the live `main` source and confirmed the two reported assertions do not match the committed test file: current line 5849 expects exactly one failed Release attempt before explicit retry, whereas the report says that line expects an immediate second attempt. Current `TestAutomationOwnedReferenceWriteRejectedAfterCloseRetriesCandidateCleanup` then calls `cell.RetryCleanup()` and verifies attempt two. This is direct evidence the failing run used an older checkout or stale test binary/source snapshot, not the current committed test.
+- [x] Confirmed current `closeRejectedStage` at lines 796–845 mirrors reentrant owners into both `pendingImmediate` and `pending` while another cleanup pass owns `cleanupMu`. Current `TestAutomationOwnedReferenceConcurrentRetryCleanupProcessesReentrantPendingWithoutLoss` checks the newly queued owner after the callback signals that Stage has returned. The repeated `pending=0` report also needs rerunning against exact current `origin/main` before another production change is justified.
+- [x] Confirmed diagnostic script already enforces clean `main` == `origin/main`, runs each focused test in a fresh process with `GOTRACEBACK=all` and 30-second timeout, and then runs the focused group together with a 60-second timeout. No extra diagnostic files or production changes are warranted from the truncated report alone.
+- [ ] Run `git pull --ff-only origin main`, verify `git rev-parse HEAD` equals `git rev-parse origin/main`, then run `diagnose-owned-reference.ps1`. Attach the complete `go-vba-build/owned-reference-diagnostic.log`.
+- [ ] The Commit test's 10-second timeout still has no actionable application stack in the supplied excerpt. The standalone diagnostic is specifically configured to allow 30 seconds and print all goroutine stacks; use that result to locate the blocked lock/callback. No lock-order change made without evidence.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reentrant Pending visibility | Fix present on main; latest report demonstrably from mismatched test source | 95% |
+| Rejected Write retry contract | Current test and production explicit-retry contract agree; latest report is stale | 100% |
+| Commit transfer/release timeout | Awaiting complete isolated goroutine dump | 30% |
+| Focused diagnostics | Existing script verifies synchronized checkout and captures full stacks | 100% |
+| Local focused/full suite | Not run in this environment | 0% |
