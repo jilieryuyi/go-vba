@@ -148,30 +148,6 @@ const (
 // trackCleanupObligation binds a retry callback to one stable dependency token.
 // The token is completed only after the callback succeeds; failures retain both
 // the callback and its original obligation for the next Close pass.
-// contextManagesEnvironment reports whether Close owns teardown of the
-// supplied scope. Parent edges are only registered for scopes that this
-// context will actually close; external lexical parents remain untouched.
-func (c *EvaluationContext) contextManagesEnvironment(target *Environment) bool {
-	if c == nil || target == nil { return false }
-	if target == c.rootVariables || target == c.Variables || target == c.currentStaticLocals {
-		return true
-	}
-	for _, frame := range c.pendingFrameCleanup {
-		if frame == target { return true }
-	}
-	for _, staticEnvironment := range c.staticLocals {
-		if staticEnvironment == target { return true }
-	}
-	for _, module := range c.modules {
-		if module == nil { continue }
-		if module.variables == target { return true }
-		for _, staticEnvironment := range module.staticLocals {
-			if staticEnvironment == target { return true }
-		}
-	}
-	return false
-}
-
 func (c *EvaluationContext) closeTrackedEnvironment(environment *Environment) error {
 	return c.closeTrackedEnvironmentAs(environment, cleanupOwnerEnvironment)
 }
