@@ -1,3 +1,20 @@
+## 2026-12-24 — Align transferred dependency-group test with OwnAfter ordering
+
+- [x] Compared the failing expectation with existing dependency-order regressions: `OwnAfter` requires prerequisites to be cleaned before dependents (`TestAutomationResourceScopeOwnAfterControlsCleanupOrder`, `TestAutomationResourceScopeDependencyFailureBlocksTransitiveDependents`).
+- [x] Confirmed group transfer preserves the source dependency graph and registration order; the caller's reverse/mixed argument order does not redefine cleanup semantics.
+- [x] Corrected `TestAutomationResourceTransferResourcesToMovesDependencyGroupAtomically` to expect `root, middle, leaf`, consistent with the established prerequisite-first contract.
+- [x] Reused the existing test in `automation_resources_test.go`; no new test file or production behavior change.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationResourceTransferResourcesToMovesDependencyGroupAtomically$' -count=1 -v -timeout 10s`.
+- [ ] Re-run OwnAfter ordering/retry tests, group-transfer tests, and `go test ./... -count=1 -v -timeout 10s`. Ignore CI results; GitHub editing tools cannot execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Verify cleanup-order contract against existing tests | Complete | 100% |
+| Align transferred-group regression expectation | Committed on `main` (`a2d67165`) | 100% |
+| Production dependency graph and transfer logic | Unchanged; existing contract retained | 100% |
+| Focused and adjacent runtime verification | Awaiting local execution | 0% |
+| Full Go test suite | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Preserve completed prerequisites when dependent cleanup remains pending
 
 - [x] Corrected the regression assertion to match the established `OwnAfter` contract: prerequisites are successfully released before dependent cleanup runs, so a dependent failure must not roll back the prerequisite's completed state.
