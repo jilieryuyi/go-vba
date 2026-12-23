@@ -635,7 +635,24 @@ func BeginAutomationOwnedReferenceTransaction(cells ...*AutomationOwnedReference
 		if err != nil {
 			var cleanupErr error
 			cleanupErr = errors.Join(cleanupErr, tx.cleanupBeginSnapshots())
-			item.cell.retainPendingOwnerDeferred(item.owner)
+			// The source owner remains owned by the cell when Begin fails
+			// without a concurrent detach. Retain it only if Write/Close
+			// detached it while the snapshot callback was running; otherwise
+			// adding it to pending would duplicate the cell's live ownership.
+			item.cell.mu.Lock()
+			if item.cell.owner != item.owner || item.cell.closed {
+				found := false
+				for _, pending := range item.cell.pending {
+					if pending == item.owner {
+						found = true
+						break
+					}
+				}
+				if !found {
+					item.cell.pending = append(item.cell.pending, item.owner)
+				}
+			}
+			item.cell.mu.Unlock()
 			for j := len(pinned)-1; j > i; j-- {
 				if finishErr := pinned[j].owner.finishSnapshot(); finishErr != nil {
 					cleanupErr = errors.Join(cleanupErr, finishErr)
