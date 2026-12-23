@@ -2850,3 +2850,18 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Diagnose class field access failure | Complete | 100% |
 | Correct public-field AST fixture | Committed on main (`dda27fea`) | 100% |
 | Focused and adjacent regression verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Restore the Nothing sentinel outside Class procedures
+
+- [x] Traced `TestClassOptionalDefaultRestoresInstanceAfterNestedMethodCall`: the execution-frame checks already passed (`Variables` returned to root and `currentModule` was nil); the remaining mismatch was the root `currentObject` value. A newly-created EvaluationContext left this Variant at its Go zero value (`Empty`), although the outside-Class receiver sentinel is `Nothing`.
+- [x] Initialize `currentObject` to `runtime.Nothing()` in `NewEvaluationContext`. Nested class method invocation restoration now returns to the correct no-instance sentinel even when Optional default evaluation fails.
+- [x] Reused the existing regression in `class_arguments_test.go`; no new test file.
+- [ ] Run `go test ./internal/interpreter -run '^TestClassOptionalDefaultRestoresInstanceAfterNestedMethodCall$' -count=1 -v -timeout 10s` locally.
+- [ ] Run adjacent Class Optional/default/nested invocation tests and `go test ./internal/interpreter -count=1`. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose root currentObject sentinel mismatch | Complete | 100% |
+| Initialize context receiver sentinel to Nothing | Committed on main (`d8004e6f`) | 100% |
+| Focused and adjacent regression verification | Pending local execution | 0% |
