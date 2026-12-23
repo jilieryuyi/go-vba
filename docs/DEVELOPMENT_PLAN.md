@@ -1931,3 +1931,17 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Correct Boolean descriptor in regression fixture | Committed on main (2c5eaf0d) | 100% |
 | Focused and adjacent regression tests | Awaiting local execution | 0% |
 | Full interpreter package verification | Pending | 0% |
+## 2026-12-24 — Correct the Boolean descriptor in partial Variant-array Get fixture
+
+- [x] Traced the unexpected error 5 to the test fixture's second descriptor: decimal `11` encoded `0x000B`, an unknown descriptor, rather than Boolean `0x0011`.
+- [x] Changed the descriptor to `0x11, 0x00` while retaining the single payload byte `0xff` and the eight-byte read cap. The decoder now recognizes Boolean and reaches the intentionally truncated two-byte payload, so the expected `io.ErrUnexpectedEOF` exercises the intended path.
+- [x] Kept production code unchanged and reused `internal/interpreter/get_put_file_test.go`.
+- [ ] Run `go test ./internal/interpreter -run '^TestBinaryGetPartialDynamicVariantArrayPreservesAllDestinationElements$' -count=1 -v`.
+- [ ] Re-run adjacent dynamic Variant-array atomicity, unknown-descriptor, invalid-Boolean-payload, and truncated-payload tests; then run the interpreter package tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify malformed Boolean descriptor in partial-array fixture | Complete | 100% |
+| Correct descriptor while preserving the truncated payload boundary | Committed on main (b938fd6c) | 100% |
+| Focused and adjacent regression tests | Awaiting local execution | 0% |
+| Full interpreter package verification | Pending | 0% |
