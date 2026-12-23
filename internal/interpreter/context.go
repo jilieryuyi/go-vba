@@ -4360,6 +4360,19 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) (resultErr
 					if receiver.class.defaultMember == "" {
 						return fmt.Errorf("%w: %s has no default indexed member", ErrUnsupportedMember, identifier.Name)
 					}
+					// Named default-member assignment must preserve references for
+					// ByRef index parameters. Route readable accessor families
+					// through the same reference-aware l-value used by other
+					// default-member locations; keep the direct setter path for
+					// write-only default members.
+					if hasNamedIndexedArgument(target.Arguments) &&
+						receiver.findProcedure(receiver.class.defaultMember, ast.PropertyGetProcedure) != nil {
+						cell, cellErr := defaultMemberCell(c, receiver, target.Arguments)
+						if cellErr != nil {
+							return cellErr
+						}
+						return cell.assignValue(value, node.Kind)
+					}
 					return receiver.assignPropertyWithArguments(receiver.class.defaultMember, target.Arguments, value, node.Value, node.Kind, c)
 				default:
 					arguments, argsErr := c.evaluateIndexedArguments(target.Arguments)
