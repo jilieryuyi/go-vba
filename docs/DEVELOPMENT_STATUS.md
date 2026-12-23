@@ -64,3 +64,14 @@
 - Latest run again cannot write `internal/runtime` package archive to `$WORK\\b138\\_pkg_.a`; Windows reports insufficient disk space.
 - No source regression is established. Actual temp directory resolution and volume free space are still unknown because the requested PowerShell diagnostics have not been provided. Need same-session TMP/TEMP/GOTMPDIR, Go GOCACHE/GOTMPDIR, and all filesystem drive free-space values.
 - Keep source work blocked on this environment prerequisite; after correcting the active workspace/cache volume, rerun focused Runtime tests and full suite. CI ignored.
+
+
+## 2026-12-24 — Owned-reference diagnostic runner repair
+
+- Starting remote `main` HEAD: `eb774859168dedf45aa7634adf2bdb21835d9a1a`.
+- Found the latest diagnostic script's shared-process section was syntactically broken and unreachable because an early exit preceded it.
+- Fixed `diagnose-owned-reference.ps1` and committed as `f822bc8b51cef6b32b80c020a4b8a9714307e766`.
+- The runner now performs five isolated focused tests, followed by the same five in one shared process if isolated runs pass. It retains clean/synchronized `main` checks, temp/cache redirection, and complete `GOTRACEBACK=all` logging.
+- Updated `docs/DEVELOPMENT_PLAN.md` in commit `01baf61c94fdd088bccc856e2abc5d2709d9dd13`.
+- Tests remain consolidated in `internal/runtime/automation_owned_reference_test.go`; no new test file was added.
+- No Go test was executed from this GitHub editing environment. Focused and full-suite runtime status remains pending; CI is ignored.
