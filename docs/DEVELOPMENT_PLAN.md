@@ -3291,3 +3291,19 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Detach slot cleanup state from replaced object before release | Committed on main (fca0a54d) | 100% |
 | Verify UDT and object-variable Release entry and concurrent-close rejection | Pending local execution | 0% |
 | Adjacent object assignment lifecycle and runtime package verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Serialize concurrent Close calls for the same owned leaf
+
+- [x] Traced `TestCloseOwnedObjectReferencesSerializesConcurrentLeafRelease` to `objectReferenceCloseState.close`: the first caller correctly marked the leaf as closing, but a concurrent caller returned `ErrObjectReferenceReleaseInProgress` instead of waiting for the in-flight release.
+- [x] Added a per-leaf completion channel. Concurrent Close callers wait for the active attempt to finish, then re-check the closed state; successful release remains idempotent, while a failed or panicking attempt leaves the leaf retryable by a waiter.
+- [x] Kept mutation/cleanup admission behavior unchanged; this serializes duplicate Close operations on one owned leaf rather than allowing concurrent assignment or unrelated cleanup.
+- [x] Reused `internal/runtime/variant.go`; no new test file.
+- [ ] Run `TestCloseOwnedObjectReferencesSerializesConcurrentLeafRelease`, leaf Release failure/panic retry tests, concurrent container cleanup tests, and `go test ./internal/runtime -count=1` locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify concurrent leaf Close returning an in-progress error instead of serializing | Complete | 100% |
+| Wait and re-check per-leaf close completion | Committed on main (03e5dd4e) | 100% |
+| Verify exactly-once Release under concurrent Close and retry after failure/panic | Pending local execution | 0% |
+| Adjacent owned-reference cleanup and runtime package verification | Pending local execution | 0% |
