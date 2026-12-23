@@ -1,3 +1,19 @@
+## 2026-12-24 — Exercise the guarded DispatchReference.Read panic path in Bind
+
+- [x] Confirmed production readDispatchReference already recovers host callback panics and returns DispatchReferenceCallbackPanicError with operation DispatchReference.Read.
+- [x] Diagnosed the false-negative regression fixture: embedding the concrete test stub promoted its optional ReadDispatchReferenceSnapshot method, so Bind selected the snapshot fast path and never invoked the overridden Read method.
+- [x] Changed the fixture to embed only the base DispatchReference interface, keeping the optional snapshot capability out of its method set and ensuring the test reaches the intended guarded Read boundary.
+- [x] Kept the regression in internal/runtime/automation_dispatch_reference_test.go; no new test file and no unnecessary production-code change.
+- [ ] Run go test ./internal/runtime -run '^TestBindAutomationDispatchReferencesContainsReadCallbackPanic$' -count=1 -v -timeout 10s.
+- [ ] Run the adjacent Bind/read snapshot, version callback, identity callback, and dispatch-reference writeback panic tests, then go test ./internal/runtime. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Trace Bind read callback selection | Complete | 100% |
+| Correct fixture method set to exercise Read | Committed on main; awaiting focused test | 100% |
+| Focused Read panic regression | Pending local execution | 0% |
+| Adjacent dispatch-reference panic and runtime verification | Pending | 0% |
+
 ## 2026-12-24 — Add missing Byte Variant file descriptor
 
 - [x] Diagnosed the Binary Variant array failure: scalar Byte values already have a one-byte payload codec, but `vbaVariantTypeDescriptors` omitted `runtime.ByteKind`, so the enclosing Variant descriptor encoder rejected them.
