@@ -3164,6 +3164,24 @@ func (lease *panicOnceObjectReferenceLease) Close() error {
 	return nil
 }
 
+type panicOnSecondObjectReferenceLease struct {
+	closes int
+}
+
+func (lease *panicOnSecondObjectReferenceLease) Close() error {
+	lease.closes++
+	switch lease.closes {
+	case 1:
+		// Clone rollback must retain this lease so the adapter's first Close
+		// owns the retry that exercises the panic boundary.
+		return errors.New("injected initial Release failure")
+	case 2:
+		panic("injected retry Release panic")
+	default:
+		return nil
+	}
+}
+
 type panicOnceObjectReferenceOwner struct {
 	lease runtimebridge.ObjectReferenceLease
 }
@@ -3182,7 +3200,7 @@ func (*failingObjectReferenceOwner) RetainObjectReference() (runtimebridge.Objec
 // converted to a retryable cleanup error. The adapter must retain the handle
 // and keep Host Close behind the cleanup barrier.
 func TestAdapterCloseRetainsPendingCloneCleanupAfterReleasePanic(t *testing.T) {
-	lease := &panicOnceObjectReferenceLease{}
+	lease := &panicOnSecondObjectReferenceLease{}
 	value := runtimebridge.Array([]runtimebridge.Variant{
 		runtimebridge.ObjectValue(&panicOnceObjectReferenceOwner{lease: lease}),
 		runtimebridge.ObjectValue(&failingObjectReferenceOwner{}),
@@ -3220,8 +3238,8 @@ func TestAdapterCloseRetainsPendingCloneCleanupAfterReleasePanic(t *testing.T) {
 	if err := adapter.Close(); err != nil {
 		t.Fatalf("second Close after one-shot Release panic: %v", err)
 	}
-	if lease.closes != 2 {
-		t.Fatalf("lease Close calls = %d, want 2 (panic then successful retry)", lease.closes)
+	if lease.closes != 3 {
+		t.Fatalf("lease Close calls = %d, want 3 (initial failure, retry panic, successful retry)", lease.closes)
 	}
 	if tx.closeCalls != 1 {
 		t.Fatalf("Host Close calls after successful retry = %d, want 1", tx.closeCalls)
