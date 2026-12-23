@@ -2880,3 +2880,18 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Diagnose missing identity error classification | Complete | 100% |
 | Wrap identity mismatches with ErrObjectTypeMismatch | Committed on main (`f4d22a19`) | 100% |
 | Focused and package regression verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Preserve nested UDT identity during field writeback
+
+- [x] Traced the failing nested UDT-array initialization to the UDT field writeback fallback in `convertUDTFieldValueWithDeclaration`. When a nested declaration was not captured by the field proxy, the fallback used package-level `variableDefault`, which only understands intrinsic declaration types; a nested `InnerRecord` was consequently rejected as an unsupported declaration type.
+- [x] Switched the fallback to `EvaluationContext.variableDefault`, allowing declaration-aware UDT resolution. When that produces a UDT default, validate the incoming value against the resolved UDT name and declaration identity, recursively validate nested identity constraints, and preserve the value by cloning rather than attempting intrinsic scalar conversion.
+- [x] Reused `TestClassPropertyGetReturnsVariantUDTArrayAndPreservesNestedIdentity` in `class_runtime_test.go`; no new test file.
+- [ ] Run `go test ./internal/interpreter -run '^TestClassPropertyGetReturnsVariantUDTArrayAndPreservesNestedIdentity$' -count=1 -v -timeout 10s` locally.
+- [ ] Run adjacent nested UDT field/array identity tests and `go test ./internal/interpreter -count=1`. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose nested UDT writeback fallback | Complete | 100% |
+| Use declaration-aware UDT default and identity validation | Committed on main (`db427c2d`) | 100% |
+| Focused and package regression verification | Pending local execution | 0% |
