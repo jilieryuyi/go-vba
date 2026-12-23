@@ -2110,7 +2110,7 @@ func TestClassObjectArrayFieldsPreserveByRefDeclarationIdentity(t *testing.T) {
 	holderModule := &ast.Module{
 		Name: "CustomerArrayHolder", Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{
 				Name: "customers", Type: customerType, IsArray: true,
 			}}},
 		},
