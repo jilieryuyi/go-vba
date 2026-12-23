@@ -1592,13 +1592,12 @@ func (tx *AutomationOwnedReferenceTransaction) closeOwners(owners []*AutomationO
 			tx.mu.Unlock()
 			return nil
 		}
-		tx.activeCleanupOperations++
-		tx.activeTerminalCleanupOperations++
-		tx.mu.Unlock()
-
 		sort.SliceStable(batch, func(i, j int) bool {
 			return tx.pendingOrder[batch[i]] > tx.pendingOrder[batch[j]]
 		})
+		tx.activeCleanupOperations++
+		tx.activeTerminalCleanupOperations++
+		tx.mu.Unlock()
 		var cleanupErr error
 		failed := make([]*AutomationOwnedValue, 0, len(batch))
 		for _, owner := range batch {
