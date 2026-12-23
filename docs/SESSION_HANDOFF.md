@@ -476,3 +476,11 @@ Next actions:
 - `TestByValNestedUDTArrayParameterDoesNotShareNestedArrayStorage` does not execute `On Error Resume Next`; its caller's expected mode is therefore the default disabled state. The test incorrectly called `assertProcedureFrameRestored`, which expects Resume Next=true.
 - Changed the assertion to `assertProcedureFrameRestoredWithoutHandler`. No runtime behavior changed; the test still verifies deep ByVal copy isolation and now checks the correct caller mode along with frame/scope restoration.
 - Focused and adjacent local Go tests remain pending; no pass claimed. CI ignored.
+
+
+## Continuation — Nested UDT Function return initialization
+
+- Starting `main` HEAD: `35b6875b2c7610ead38ef6b56588598ee5755457`.
+- Failure: `TestByValNestedUDTFunctionReturnIsIndependent` reports that nested field `InnerRecord` cannot be resolved while constructing the Function return UDT default.
+- Changed `lookupUserType`: after the active module's `userTypes` map misses, inspect that same active module's AST declarations for the UDT. This is a narrowly scoped lexical fallback; it does not broaden visibility into other modules or referenced projects.
+- The existing regression in `udt_test.go` is retained. Local Go test execution remains pending; no pass claimed. CI ignored.
