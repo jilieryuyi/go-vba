@@ -6768,9 +6768,16 @@ func TestBinaryGetUDTStreamTruncationPreservesDestinationAndCursor(t *testing.T)
 	if err := ctx.Execute(statements); err == nil { t.Fatal("truncated Binary UDT Get unexpectedly succeeded") }
 	got, err := ctx.Variables.Get("record")
 	if err != nil { t.Fatal(err) }
-	first, _ := got.Field("First"); firstValue, _ := first.Int64()
-	second, _ := got.Field("Second"); secondValue, _ := second.Int64()
-	if firstValue != 77 || secondValue != 88 { t.Fatalf("truncated Binary Get changed destination: (%d, %d)", firstValue, secondValue) }
+	first, err := got.Field("First")
+	if err != nil { t.Fatal(err) }
+	firstValue, err := first.Int64()
+	if err != nil { t.Fatal(err) }
+	second, err := got.Field("Second")
+	if err != nil { t.Fatal(err) }
+	if equal, compareErr := second.Equal(runtime.Byte(88)); compareErr != nil || !equal {
+		t.Fatalf("truncated Binary Get changed destination Second: %v, want Byte(88) (equal=%v err=%v)", second, equal, compareErr)
+	}
+	if firstValue != 77 { t.Fatalf("truncated Binary Get changed destination First: %d, want 77", firstValue) }
 	position, err := ctx.SeekFileNumber(205, nil)
 	if err != nil { t.Fatal(err) }
 	if position != 1 { t.Fatalf("failed Binary Get moved cursor to %d, want 1", position) }
