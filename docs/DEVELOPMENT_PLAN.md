@@ -1945,3 +1945,17 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Correct descriptor while preserving the truncated payload boundary | Committed on main (b938fd6c) | 100% |
 | Focused and adjacent regression tests | Awaiting local execution | 0% |
 | Full interpreter package verification | Pending | 0% |
+## 2026-12-24 — Align pre-sized Binary Variant String test with Binary wire format
+
+- [x] Confirmed the codec contract: a declared-Variant String uses a 16-bit length prefix in Random mode, but Binary mode omits the prefix. Binary Get uses the pre-sized String destination to determine the payload width.
+- [x] Corrected `TestBinaryGetPutDeclaredVariantStringWithPreSizedDestinationFromSource` to expect descriptor `0x0008` followed directly by the five string bytes, matching the adjacent Binary Variant String round-trip test and the production encoder.
+- [x] Kept production encoding/decoding unchanged; reused `internal/interpreter/get_put_file_test.go`.
+- [ ] Run `go test ./internal/interpreter -run '^TestBinaryGetPutDeclaredVariantStringWithPreSizedDestinationFromSource$' -count=1 -v`.
+- [ ] Re-run declared-Variant String Binary and Random round-trip tests, including pre-sized destination and width mismatch cases; then run interpreter package tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Verify mode-specific Variant String encoding contract | Complete | 100% |
+| Correct stale Binary fixture expectation | Committed on main (f2730767) | 100% |
+| Focused and adjacent regression tests | Awaiting local execution | 0% |
+| Full interpreter package verification | Pending | 0% |
