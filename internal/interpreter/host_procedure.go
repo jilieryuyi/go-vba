@@ -1210,7 +1210,7 @@ func (c *EvaluationContext) newHostProcedureReferenceCell(parameter *ast.Paramet
 		cell.declaredVariant = true
 		return cell, nil
 	}
-	_, kind, typed, err := c.variableDefault(parameter.Type)
+	_, kind, typed, err := c.variableDefaultForType(parameter.Type, make(map[string]bool))
 	if err != nil {
 		return nil, err
 	}
