@@ -2331,3 +2331,17 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Scope injected failure to transferred SAFEARRAY VARIANTARG | Committed on main (c7735e6f) | 100% |
 | Focused Windows regression execution | Awaiting Windows execution | 0% |
 | Adjacent SAFEARRAY cleanup regressions | Pending | 0% |
+
+
+## 2026-12-24 — Align unsupported VARIANTARG payload test with implemented VT_DECIMAL support
+
+- [x] Traced the failure to a stale test case: VARTYPE 0x000e is VT_DECIMAL, and native VARIANTARG marshalling explicitly supports it through the DECIMAL overlay layout. Existing decimal overlay and SAFEARRAY round-trip tests confirm this is intentional supported behavior.
+- [x] Replaced the incorrectly classified VT_DECIMAL case with VT_UI4 carrying a valid uint32 payload. AutomationValue validation accepts this value, while native VARIANTARG marshalling currently rejects this unsupported subtype as intended.
+- [x] Reused `TestBuildNativeAutomationVariantArgRejectsUnsupportedPayloadKinds` in the existing `automation_variant_windows_test.go`; no production-code change or new test file.
+- [ ] Run the focused Windows/amd64 unsupported-payload test and the adjacent DECIMAL overlay/SAFEARRAY round-trip tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Confirm VT_DECIMAL is supported and the test expectation is stale | Complete | 100% |
+| Replace stale test input with valid unsupported VT_UI4 | Committed on main (5671a688) | 100% |
+| Focused and adjacent Windows regression execution | Awaiting Windows execution | 0% |
