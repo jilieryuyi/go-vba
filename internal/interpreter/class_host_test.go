@@ -396,6 +396,9 @@ func TestClassHostVersionedArrayCommitRetainsFailedLeaseReleaseForContextClose(t
 		},
 		fields: NewEnvironment(),
 	}
+	// This manually constructed instance is owned by ctx; register it so
+	// Context.Close performs the deferred disposal after retrying the lease.
+	ctx.registerClassInstance(instance)
 
 	_, _, invokeErr := instance.invokeNamedProcedure(procedure, []HostCallArgument{
 		{Name: "first", Value: runtime.Empty(), Reference: lease},
