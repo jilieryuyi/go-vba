@@ -1,3 +1,18 @@
+## 2026-12-24 — Make deferred StageBatch peer release independent of retry-queue state
+
+- [x] Refined the prior isolation change after tracing the failure more narrowly: even when candidate owners are assigned sequence numbers, routing their initial release through the generic `closeOwners` path still lets shared pending/in-flight queue state decide whether the initial callback runs.
+- [x] Added `closeOwnersIsolated` for successful peers from a StageBatch whose clone rollback is deferred. It detaches any matching queued entries, releases the candidate owners directly in reverse acquisition order, and re-queues only owners whose cleanup remains pending or failed.
+- [x] Kept clone rollback obligations in their own deferred queue; the isolated peer pass does not retry the failed clone scope.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationOwnedReferenceTransactionStageBatchRetainsMixedCloneRollbackAndOwnerCleanup$' -count=1 -v -timeout 10s`.
+- [ ] Run `TestAutomationOwnedReferenceTransactionStageBatchCloneRollbackPanicIsRetryable`, other StageBatch clone rollback/re-entry cases, then `go test ./... -count=1 -v -timeout 10s`. Ignore CI results; GitHub editing tools cannot execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose queue-state dependency in deferred StageBatch peer release | Complete | 100% |
+| Add isolated peer release and retry only unresolved owners | Committed | 100% |
+| Focused and adjacent regression verification | Awaiting local execution | 0% |
+| Full Go test suite | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Isolate StageBatch peers before deferred clone rollback retry
 
 - [x] Confirmed the failing regression is present on current main: a successful candidate clone precedes a later nested clone rollback failure; the test requires one initial cleanup attempt for each independent obligation, followed by one explicit retry for each.
