@@ -1,3 +1,18 @@
+## 2026-12-24 — Preserve resize capability in Seek size-verification fault wrapper
+
+- [x] Diagnosed the premature error: `failVerificationSizeVBAFileStream` overrode `Size` but hid the backing stream's optional `VBAFileStreamResizer`, so Binary Seek could not extend the file and never reached the injected second Size call.
+- [x] Added `Truncate` forwarding to the existing wrapper, preserving the intended failure point after extension.
+- [x] Kept the regression test alongside the existing file-I/O tests; no production code or new test file.
+- [ ] Run `go test ./internal/interpreter -run '^TestBinarySeekReportsSizeVerificationFailureAfterExtension$' -count=1 -v -timeout 10s`.
+- [ ] Run the matching Random size-verification regression and related Binary/Random Seek extension failure tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify hidden resizer capability | Complete | 100% |
+| Forward Truncate through size-failure wrapper | Committed on `main`; awaiting focused test | 100% |
+| Binary size-verification regression | Pending local execution | 0% |
+| Matching Random and related Seek regressions | Pending | 0% |
+
 ## 2026-12-24 — Preserve resizer capability in Binary Seek query/restore fault wrappers
 
 - [x] Diagnosed both failures as the same test-double capability leak: the current-position-query and move/restore fault wrappers embedded only `VBAFileStream`, hiding the backing stream's optional `VBAFileStreamResizer`.
