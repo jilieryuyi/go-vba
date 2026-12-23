@@ -1648,6 +1648,11 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 	passGeneration := tx.cleanupGeneration
 	pending := tx.pending
 	tx.pending = nil
+	// pendingImmediate mirrors owners already present in pending. Once this
+	// pass detaches that batch, those owners are ordinary in-flight items;
+	// clear the priority mirror so drainImmediate cannot close them twice.
+	// New reentrant admissions during callbacks will populate it again.
+	tx.pendingImmediate = nil
 	if tx.inFlightOwners == nil {
 		tx.inFlightOwners = make(map[*AutomationOwnedValue]struct{}, len(pending))
 	}
