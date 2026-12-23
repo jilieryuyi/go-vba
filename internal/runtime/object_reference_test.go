@@ -2881,11 +2881,19 @@ func (o *panicAutomationCloneObject) CloneAutomationObjectReference() (Object, e
 	panic("injected CloneAutomationObjectReference panic")
 }
 
+type panicAutomationCloneLeaseOwner struct {
+	lease *panicRetryCleanupLease
+}
+
+func (o *panicAutomationCloneLeaseOwner) RetainObjectReference() (ObjectReferenceLease, error) {
+	return o.lease, nil
+}
+
 func TestCloneOwnedObjectReferencesAutomationClonePanicRollsBackEarlierLeases(t *testing.T) {
 	lease := &panicRetryCleanupLease{}
 	automation := &panicAutomationCloneObject{}
 	value := Array([]Variant{
-		ObjectValue(&panicRetryCleanupOwner{lease: lease}),
+		ObjectValue(&panicAutomationCloneLeaseOwner{lease: lease}),
 		ObjectValue(automation),
 	})
 
