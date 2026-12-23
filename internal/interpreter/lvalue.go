@@ -1409,30 +1409,35 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 				} else {
 					converted = value.Clone()
 				}
-			} else if declaredUDTType != "" && declaredUDTDeclaration == nil {
+			} else if declaredType != nil && !declaredType.IsObject {
 				// A field proxy can outlive the lexical module frame that
 				// exposed its declaration. In that case the captured receiver
 				// still carries the exact nested UDT default and its declaration
 				// identity; use that identity rather than trying to resolve the
 				// type name as an intrinsic declaration during writeback.
 				expected, expectedErr := current.Field(name)
-				if expectedErr != nil {
-					return fmt.Errorf("assign UDT field %s: %w", name, expectedErr)
+				expectedName, nameErr := expected.UserDefinedTypeName()
+				if expectedErr == nil && nameErr == nil && strings.EqualFold(expectedName, declaredType.Name) {
+					expectedIdentity, identityErr := expected.UserDefinedTypeIdentity()
+					if identityErr != nil {
+						return fmt.Errorf("assign UDT field %s declaration: %w", name, identityErr)
+					}
+					if value.Kind() != runtime.UserDefinedKind || !c.matchesUDTValueIdentity(value, expectedName, expectedIdentity) {
+						actualName, _ := value.UserDefinedTypeName()
+						actualIdentity, _ := value.UserDefinedTypeIdentity()
+						return fmt.Errorf("assign UDT field %s: %w: expected %s (%s), got %s (%s)",
+							name, ErrUDTTypeMismatch, expectedName, expectedIdentity, actualName, actualIdentity)
+					}
+					if err := validateUDTValueIdentityGraph(c, value, expectedName, expectedIdentity); err != nil {
+						return fmt.Errorf("assign UDT field %s: %w", name, err)
+					}
+					converted = value.Clone()
+				} else {
+					converted, err = c.convertUDTFieldValueWithDeclaration(declaredType, value, declaredUDTDeclaration)
+					if err != nil {
+						return fmt.Errorf("assign UDT field %s: %w", name, err)
+					}
 				}
-				expectedIdentity, identityErr := expected.UserDefinedTypeIdentity()
-				if identityErr != nil {
-					return fmt.Errorf("assign UDT field %s declaration: %w", name, identityErr)
-				}
-				if value.Kind() != runtime.UserDefinedKind || !c.matchesUDTValueIdentity(value, declaredUDTType, expectedIdentity) {
-					actualName, _ := value.UserDefinedTypeName()
-					actualIdentity, _ := value.UserDefinedTypeIdentity()
-					return fmt.Errorf("assign UDT field %s: %w: expected %s (%s), got %s (%s)",
-						name, ErrUDTTypeMismatch, declaredUDTType, expectedIdentity, actualName, actualIdentity)
-				}
-				if err := validateUDTValueIdentityGraph(c, value, declaredUDTType, expectedIdentity); err != nil {
-					return fmt.Errorf("assign UDT field %s: %w", name, err)
-				}
-				converted = value.Clone()
 			} else {
 				converted, err = c.convertUDTFieldValueWithDeclaration(declaredType, value, declaredUDTDeclaration)
 				if err != nil {
