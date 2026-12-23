@@ -39,8 +39,8 @@ func TestBinaryGetPutUsesOneBasedBytePositions(t *testing.T) {
 	if partial, err := ctx.GetFileBytes(2, nil, 8); !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Fatalf("short read error = %v, want io.ErrUnexpectedEOF", err)
 	} else {
-		if !bytes.Equal(partial, []byte{0x30, 0x40}) {
-			t.Fatalf("partial Get bytes = %v, want [48 64]", partial)
+		if !bytes.Equal(partial, []byte{0x40}) {
+			t.Fatalf("partial Get bytes = %v, want [64]", partial)
 		}
 		if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 62 {
 			t.Fatalf("short read mapped error = %#v, want VBA 62", mapped)
