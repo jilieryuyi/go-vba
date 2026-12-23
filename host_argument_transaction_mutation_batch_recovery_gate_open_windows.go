@@ -97,10 +97,14 @@ func openWindowsRecoveryGateAtRoot(root string, expected os.FileInfo, name strin
 	// boundary. The observed relative FILE_OPEN_IF call returned
 	// STATUS_INVALID_PARAMETER; an exclusive FILE_CREATE followed by
 	// FILE_OPEN on name collision preserves race-safe create-or-open behavior.
+	// Keep the requested rights to the minimum needed for the lock file:
+	// LockFileEx requires read or write access, and creation needs write data.
+	// In particular, do not request WRITE_ATTRIBUTES here; this handle never
+	// changes metadata, and the sibling transaction-store relative-open path
+	// uses the narrower read-data/read-attributes/synchronize access set.
 	const gateAccess = transactionStoreFileReadData |
 		transactionStoreFileWriteData |
 		transactionStoreFileReadAttributes |
-		transactionStoreFileWriteAttributes |
 		transactionStoreSynchronize
 	const gateOptions = transactionStoreFileNonDirectory |
 		transactionStoreFileSynchronous |
