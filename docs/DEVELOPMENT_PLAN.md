@@ -3230,3 +3230,18 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Restore wrapper interception for lock-aware opens | Committed on main (4f370e34) | 100% |
 | Focused close ordering and retry regression | Pending local execution | 0% |
 | Adjacent file-close and interpreter package verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Make joined CloseAllFiles failure injection deterministic
+
+- [x] Isolated the regression to the test fixture's reliance on optional filesystem interface dispatch for both opens; the assertion needs to prove error aggregation from the exact registered streams, not repeat coverage of provider method promotion.
+- [x] Changed `TestCloseAllFilesJoinsEveryProviderCloseFailure` to open both handles normally, then wrap each registered stream with a failing close tracker directly. This deterministically injects two distinct close attempts while preserving numeric-order and retained-handle assertions.
+- [x] Reused `internal/interpreter/builtin_file_io_test.go`; no production change and no new test file.
+- [ ] Run `TestCloseAllFilesJoinsEveryProviderCloseFailure`, `TestCloseAllFilesAttemptsEveryHandleInNumericOrderAndRetainsFailures`, related close retry tests, and `go test ./internal/interpreter -count=1` locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Isolate joined-error test from optional filesystem dispatch | Complete | 100% |
+| Inject two deterministic failures at registered stream boundary | Committed on main (2e1c4e36) | 100% |
+| Verify joined errors, numeric order, and retained handles | Pending local execution | 0% |
+| Adjacent close lifecycle and interpreter package verification | Pending local execution | 0% |
