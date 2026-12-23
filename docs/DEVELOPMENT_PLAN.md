@@ -805,3 +805,18 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Detached full-suite runner and persistent log | Implemented on main; local execution pending | 100% / 0% |
 | Identify any genuinely slow/hung test | Awaiting full-suite log | 0% |
 | Full local Go suite verification | Not run in this environment | 0% |
+
+
+## 2026-12-24 — Replaced staging root rollback regression
+
+- [x] Located the reported failure in `TestAbortStagingWriterMarkerRefusesReplacedRoot` (`host_argument_test.go`). The production rollback helper currently returns `errors.Join(cause, rootIdentityError)` when `verifyHostArgumentTransactionStagingRootIdentity` detects replacement. Therefore the observed error text containing only `injected acquisition failure` is inconsistent with the expected identity-check branch.
+- [x] Added a precondition assertion immediately after the test replaces the directory. It verifies that `os.SameFile(originalRootInfo, replacementRootInfo)` is false and reports GOOS/GOARCH plus both FileInfo values if the platform does not distinguish them. This isolates a filesystem/platform identity failure from an unexpected rollback-path behavior without weakening the safety assertion.
+- [ ] Run `go test . -run '^TestAbortStagingWriterMarkerRefusesReplacedRoot$' -count=1 -v` on the failing host. If the new precondition fails, implement a platform-native directory identity comparison for that OS; if it passes but rollback still omits the joined identity error, capture the exact checked-out commit and investigate a source/binary mismatch or intervening filesystem mutation.
+- [ ] Run the related staging-writer identity and lease-generation tests, then the full suite using `test-full-suite.ps1`.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Isolate root identity detection from rollback error aggregation | Diagnostic assertion committed | 100% |
+| Platform-specific identity fix, if required | Awaiting failing-host result | 0% |
+| Related staging-writer regressions | Pending | 0% |
+| Full-suite verification | Pending | 0% |
