@@ -1767,6 +1767,20 @@ func (c *EvaluationContext) lookupUserType(name string) *ast.UserTypeDeclaration
 		// here. Do not compare projectIdentity: lightweight/host contexts may
 		// leave it unset even though their registered modules share this scope.
 		declaration := module.userTypes[key]
+		// Keep the source declaration as a fallback for module frames whose
+		// lookup view is temporarily incomplete while a nested ByRef writeback
+		// is being finalized. The module AST is authoritative and remains
+		// scoped to this EvaluationContext; it does not expose declarations
+		// from referenced projects.
+		if declaration == nil && module.module != nil {
+			for _, item := range module.module.Declarations {
+				candidate, ok := item.(*ast.UserTypeDeclaration)
+				if ok && candidate != nil && normalizeIdentifier(candidate.Name) == key {
+					declaration = candidate
+					break
+				}
+			}
+		}
 		if declaration == nil {
 			continue
 		}
