@@ -2653,3 +2653,18 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Route readable named default-member Let/Set through reference-aware l-value | Committed on main (efe5cbe7) | 100% |
 | Focused named ByRef Let/Set regression | Pending local execution | 0% |
 | Setter-only and adjacent default-member ByRef regressions | Pending | 0% |
+
+## 2026-12-24 — Correct invalid ReDim Preserve bounds in split-capability Host array regression
+
+- [x] Traced `TestClassHostArrayLeaseAndVersionedCASCanComeFromSeparateAliases`: its fixture initialized the Host array with bounds `0 To 1` but executed `ReDim Preserve first(-1 To 2)`. VBA `ReDim Preserve` cannot change an existing dimension's lower bound, so the interpreter correctly rejected the test before exercising the split lease/versioned-CAS capabilities.
+- [x] Corrected the regression to extend only the upper bound (`0 To 2`) and updated the expected committed bounds. This matches the adjacent Host-array lease-release retry regression and retains the intended cross-alias shared-storage/transaction assertions.
+- [x] Kept production ReDim validation unchanged and reused `internal/interpreter/class_host_test.go`; no new test files.
+- [ ] Run `go test ./internal/interpreter -run '^TestClassHostArrayLeaseAndVersionedCASCanComeFromSeparateAliases$' -count=1 -v -timeout 10s`.
+- [ ] Run adjacent Host array split-capability identity, versioned CAS, lease-release retry, ReDim Preserve bounds, and full interpreter tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose failure as invalid ReDim Preserve lower-bound change in regression fixture | Complete | 100% |
+| Correct fixture to preserve lower bound while extending upper bound | Committed on main (e8a458ac) | 100% |
+| Focused split-capability Host array regression | Pending local execution | 0% |
+| Adjacent Host array and ReDim Preserve regressions | Pending | 0% |
