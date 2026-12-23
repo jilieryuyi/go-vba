@@ -1,3 +1,19 @@
+## 2026-12-24 — Reconcile rejected-Write cleanup retry expectation
+
+- [x] Compared the reported failure with the current `main` test body. The reported local assertion says it wants a failed Release attempt plus an immediate retry; current `main` explicitly expects exactly one failed attempt before an explicit `cell.RetryCleanup()`.
+- [x] Confirmed current `Write` routes a post-Close rejected candidate through `retainRejectedOwner`, which records the candidate and performs one `owner.Close()` attempt. It does not silently run a second attempt; the pending owner is retried at the explicit cleanup boundary.
+- [x] Confirmed current `Close` and `RetryCleanup` comments preserve the one-attempt-per-operation boundary, avoiding duplicate Release callbacks during the rejected Write operation.
+- [ ] Synchronize the local checkout with `origin/main` and verify `git rev-parse HEAD`; the reported assertion text is not the assertion currently committed on main.
+- [ ] Re-run `go test ./internal/runtime -run '^TestAutomationOwnedReferenceWriteRejectedAfterCloseRetriesCandidateCleanup$' -count=1 -v -timeout 10s`. If it still fails on the synchronized revision, provide the exact assertion and source lines before changing cleanup semantics.
+- [ ] After the focused test, run adjacent rejected-Write/Close/RetryCleanup tests and the full Go suite. Ignore CI results; GitHub editing tools cannot execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Compare reported retry expectation with current-main test and implementation | Complete | 100% |
+| Reconcile local checkout revision | Blocked pending local revision check | 0% |
+| Focused and adjacent regression verification | Awaiting local execution | 0% |
+| Full Go test suite | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Repair StageBatch declared-type atomicity fixture
 
 - [x] Traced the reported success to a test-fixture omission, not a StageBatch validation regression: `NewAutomationOwnedReferenceCell` adopts an initial value but deliberately does not declare a VARTYPE.
