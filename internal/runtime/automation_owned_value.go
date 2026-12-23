@@ -485,9 +485,10 @@ func (owned *AutomationOwnedValue) retainSnapshotCleanup(snapshot AutomationValu
 	if closeErr == nil {
 		return nil
 	}
-	if retainErr := owned.retainPendingCleanup(scope); retainErr != nil {
-		return errors.Join(closeErr, retainErr)
-	}
+	// This call already made the initial Release attempt. Retain the
+	// failed obligation for an explicit retry instead of letting a closed
+	// owner immediately drain it a second time on the same call path.
+	owned.retainPendingCleanupDeferred(scope)
 	return closeErr
 }
 
