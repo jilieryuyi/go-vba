@@ -2573,3 +2573,20 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Retry declaration lookup at writeback when capture was unavailable | Committed on main; awaiting local execution | 100% |
 | Focused scalar ByVal nested-field regression | Pending local execution | 0% |
 | Adjacent nested-array and identity regressions | Pending | 0% |
+
+
+## 2026-12-24 — Preserve active Resume cursor when a callee disables its handler
+
+- [x] Traced `TestCalleeDisablesHandlerAfterGoSubRecoveryAndPropagatesNextError`: `On Error GoTo 0` executed inside the callee's active handler cleared both `handlerActive` and the saved continuation/retry cursor. The following `Resume Next` therefore became error 20, preventing the GoSub tail and post-GoSub statement from running; the caller never received error 753.
+- [x] Keep the active fault's Resume cursor when `On Error GoTo 0` is issued from inside an active handler. Disable the future handler policy while retaining the in-handler marker until Resume consumes the saved cursor.
+- [x] Clear the in-handler marker when an error raised by the handler itself escapes unhandled, so callers can handle it and the failed activation does not leak active-handler state.
+- [x] Reused `internal/interpreter/context.go` and the existing regression in `internal/interpreter/gosub_test.go`; no new test file.
+- [ ] Run `go test ./internal/interpreter -run '^(TestCalleeDisablesHandlerAfterGoSubRecoveryAndPropagatesNextError|TestOnErrorGoToZeroInsideHandlerDisablesFurtherHandling|TestErrStateClearsOnOnErrorStatement)$' -count=1 -v -timeout 10s`.
+- [ ] Run adjacent procedure error-state, nested callee/caller handler, GoSub Resume Next, and full interpreter package tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose active handler state being conflated with enabled handler policy | Complete | 100% |
+| Preserve Resume cursor across in-handler On Error GoTo 0 | Committed on main (dc2dfc29) | 100% |
+| Focused GoSub/callee handler regression execution | Pending local execution | 0% |
+| Adjacent procedure error propagation and GoSub recovery regressions | Pending | 0% |
