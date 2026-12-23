@@ -1,3 +1,19 @@
+## 2026-12-24 — Inject nested-array VariantClear failure at the correct cleanup
+
+- [x] Traced callback order: the nested scalar VT_I4 temporary is cleared first; the outer temporary containing VT_ARRAY|VT_VARIANT is cleared second.
+- [x] Changed the regression to let the scalar clear succeed, fail the nested-array temporary clear, and validate the subsequent retry's VARTYPE and descriptor.
+- [x] Updated expected VariantClear count from two to three while retaining nested-before-outer destruction ordering and idempotent retry assertions.
+- [x] Reused automation_safearray_windows_test.go; no production change and no new test file.
+- [ ] Run focused Windows/amd64 test: go test ./internal/runtime -run '^TestBuildNativeAutomationSafeArrayRetriesNestedArrayVariantClearBeforeOuterDestroy$' -count=1 -v -timeout 10s.
+- [ ] Run adjacent nested SAFEARRAY VariantClear and cleanup-order tests on Windows/amd64. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify scalar-versus-nested VariantClear ordering | Complete | 100% |
+| Correct failure injection and retry expectations | Committed on main; awaiting Windows test | 100% |
+| Focused Windows regression | Pending Windows execution | 0% |
+| Adjacent nested cleanup tests | Pending Windows execution | 0% |
+
 ## 2026-12-24 — Distinguish nested and outer SAFEARRAY insertion in cleanup regression
 
 - [x] Traced the failure to the test callback rejecting the first recursive SafeArrayPutElement call, which correctly targets the nested descriptor (0xb700), not the outer descriptor (0xa600).
