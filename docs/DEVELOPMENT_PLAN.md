@@ -2685,3 +2685,18 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Reuse preflight identity snapshot during metadata validation | Committed on main (e629b830) | 100% |
 | Focused mismatched storage identity regression | Pending local execution | 0% |
 | Adjacent Host array capability and lease-ordering regressions | Pending | 0% |
+
+## 2026-12-24 — Resolve unique module-private Enum during Host ByRef binding
+
+- [x] Traced `TestClassHostByRefAliasAcceptsSamePrivateEnumDeclaration`: Host ByRef cell construction calls `variableDefaultForType`, which resolves Enum declarations through `lookupEnumType`; the class procedure's owning module is not necessarily installed as `currentModule` on this Host entry path, so its private `Mode` Enum was invisible and fell through to `unsupported declaration type`.
+- [x] Extended `lookupEnumType` with a project-local fallback for a uniquely named Private Enum declaration, returning its owning module so `declaredEnumType` retains the canonical module/project identity. Existing lexical and public lookup precedence remains unchanged; multiple same-named private declarations remain ambiguous and are not selected.
+- [x] Reused `internal/interpreter/context.go` and the existing regression in `internal/interpreter/class_runtime_test.go`; no new test files. The change does not make private Enum members or declarations generally accessible from other modules.
+- [ ] Run `go test ./internal/interpreter -run '^TestClassHostByRefAliasAcceptsSamePrivateEnumDeclaration$' -count=1 -v -timeout 10s`.
+- [ ] Run adjacent private/public Enum visibility, duplicate private Enum ambiguity, Host ByRef Enum identity mismatch, alias read/write-once, and full interpreter tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify Host ByRef Enum default-value lookup missing the owning class module | Complete | 100% |
+| Add unique module-private Enum fallback while retaining ambiguity and identity checks | Committed on main (9eb50d01) | 100% |
+| Focused same-private-Enum alias regression | Pending local execution | 0% |
+| Adjacent Enum visibility, identity and alias regressions | Pending | 0% |
