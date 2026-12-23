@@ -1132,3 +1132,18 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Retain source owner only after concurrent detach | Committed on main | 100% |
 | Focused Begin cleanup verification | Awaiting local execution | 0% |
 | Runtime package verification | Awaiting local execution | 0% |
+
+
+## 2026-12-24 — Reentrant owner retry status after reported failure
+
+- [x] Traced `TestAutomationOwnedReferenceCellReentrantOwnerReleaseFailureIsRetryable`: `RetryCleanup` surfaced the active and reentrant Release failures, but the immediately following `RetryCleanupStatus` launched another cleanup pass. That consumed another retry attempt and returned the already-reported cleanup error instead of reporting the retained, incomplete state.
+- [x] Split the internal cleanup pass from its public entry points. Explicit `RetryCleanup` always retries; when it returns an error, the next `RetryCleanupStatus` performs a non-blocking state observation (including active-owner snapshot/cleanup state) without invoking Release again. Later explicit retries remain unchanged. Direct `RetryCleanupStatus` calls without a preceding reported `RetryCleanup` failure retain their existing retry behavior.
+- [x] Updated the existing `internal/runtime/automation_owned_reference.go`; no new test files or source files.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationOwnedReferenceCellReentrantOwnerReleaseFailureIsRetryable$' -count=1 -v`, related RetryCleanupStatus/reentrant tests, and `go test ./internal/runtime -count=1`. Go tests were not executable in this GitHub editing session; no passing result is claimed. CI results are intentionally ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Separate reported retry failure from subsequent status observation | Complete | 100% |
+| Preserve direct status-triggered cleanup behavior and explicit retries | Committed on main | 100% |
+| Focused reentrant retry verification | Awaiting local execution | 0% |
+| Runtime package verification | Awaiting local execution | 0% |
