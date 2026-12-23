@@ -1,3 +1,18 @@
+## 2026-12-24 — Drain successful StageBatch peers after clone rollback panic
+
+- [x] Traced the reported order mismatch: the failing member's nested clone rollback had already panicked and was correctly marked for explicit retry, but `StageBatch` returned immediately after queueing the previously cloned candidate owners.
+- [x] Kept the failed clone scope deferred, while explicitly draining only the successful candidate owners through `closeOwners`. This preserves the required sequence: first clone-scope attempt, candidate-owner release, then clone-scope retry on caller-driven `RetryCleanup`.
+- [x] Changed production logic in `internal/runtime/automation_owned_reference.go`; retained regression coverage in the existing `automation_owned_reference_test.go`.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationOwnedReferenceTransactionStageBatchCloneRollbackPanicIsRetryable$' -count=1 -v -timeout 10s`.
+- [ ] Run related StageBatch clone rollback panic, cleanup panic/re-entry, and retry-order tests; then run `go test ./... -count=1 -v -timeout 10s`. Ignore CI results. GitHub editing tools cannot execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose deferred clone retry suppressing peer cleanup | Complete | 100% |
+| Release successful batch peers without retrying failed clone scope | Committed | 100% |
+| Focused and adjacent regression verification | Awaiting local execution | 0% |
+| Full Go test suite | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Correct StageBatch cleanup-panic regression fixture VARTYPE
 
 - [x] Traced the failure to test setup: both initial cells were created with `AutomationVTVariant` (`0x0c`), which `AdoptAutomationOwnedValue` does not accept as an owned standalone value.
