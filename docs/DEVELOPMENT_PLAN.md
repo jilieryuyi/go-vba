@@ -1,3 +1,18 @@
+## 2026-12-24 — Diagnose StageBatchCommitsAllCells Begin timeout
+
+- [x] Compared the reported stack with current `main`: the timeout is in `BeginAutomationOwnedReferenceTransaction`, before StageBatch/Commit.
+- [x] Confirmed the regression fixture intentionally passes the same cell twice (`left, right, left`). Current `main` already deduplicates input pointers with `seenCells` before acquiring any cell mutex, then locks/unlocks only the unique, sorted `ordered` slice. The source comment explicitly documents that locking the same cell twice deadlocks Begin.
+- [x] Compared reported source line numbers with current `main`: the test function is at line 8481 on current main (reported local line 8463), and current Begin's implementation is no longer at the reported local line 604. This is evidence that the failing run used a stale/different local source snapshot, not the current main implementation.
+- [ ] Sync local checkout to latest `main` and rerun the focused test. If the timeout persists on the synced tree, capture the new stack and inspect the exact current lock acquisition path.
+- [ ] Run adjacent transaction Begin/duplicate-cell tests and the full Go suite. Ignore CI results; GitHub editing tools cannot execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Trace timeout location and duplicate-cell trigger | Complete | 100% |
+| Verify duplicate-pointer lock deduplication exists on main | Complete | 100% |
+| Reproduce against synchronized main checkout | Blocked pending local sync | 0% |
+| Adjacent and full-suite verification | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Drain successful StageBatch peers after clone rollback panic
 
 - [x] Traced the reported order mismatch: the failing member's nested clone rollback had already panicked and was correctly marked for explicit retry, but `StageBatch` returned immediately after queueing the previously cloned candidate owners.
