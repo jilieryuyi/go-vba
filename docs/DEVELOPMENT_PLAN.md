@@ -902,3 +902,18 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Retain object references in successful Array results | Committed on main | 100% |
 | Focused Array builtin regression verification | Awaiting user run | 0% |
 | Interpreter package regression verification | Pending | 0% |
+
+
+## 2026-12-24 — Windows recovery gate stale-binary report reconciliation
+
+- [x] Rechecked `main` at `c24ffe92da493a1a4a2e03e23e26852747512640` and inspected `host_argument_transaction_mutation_batch_recovery_gate_open_windows.go`.
+- [x] Confirmed the committed implementation no longer calls `FILE_OPEN_IF` (disposition 3): create-or-open uses `FILE_CREATE` (2), then `FILE_OPEN` (1) only after `STATUS_OBJECT_NAME_COLLISION`; identity validation remains open-only.
+- [x] Compared the supplied error operation label (`relative recovery gate open-if`) with the current source label (`relative recovery gate`). The supplied trace therefore does not match the current `main` implementation and cannot establish that the committed fallback still fails.
+- [ ] On the failing Windows checkout, verify `git rev-parse HEAD` is `c24ffe92da493a1a4a2e03e23e26852747512640` and rebuild the test binary before rerunning `TestAtomicHostCommitBeforeReceiptPublicationRecoversAcrossLeaseHandoff`.
+- [ ] If the rebuilt current source still fails, capture both `NtCreateFile` dispositions, return status, IO_STATUS_BLOCK status, and the exact checkout SHA; then fix the native argument mismatch without weakening root-relative identity or reparse-point protections.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reconcile failure trace against current Windows gate implementation | Complete; trace label proves source mismatch | 100% |
+| Rebuild exact current `main` on Windows and rerun focused regression | Awaiting target-host execution | 0% |
+| Full Windows package/suite verification | Pending focused result | 0% |
