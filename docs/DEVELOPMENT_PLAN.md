@@ -3245,3 +3245,18 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Inject two deterministic failures at registered stream boundary | Committed on main (2e1c4e36) | 100% |
 | Verify joined errors, numeric order, and retained handles | Pending local execution | 0% |
 | Adjacent close lifecycle and interpreter package verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Clear logical lock references after successful file close
+
+- [x] Traced the regression to `CloseFileNumber`: after the provider successfully closed the stream (and released provider locks), the interpreter removed the file number but left `vbaOpenFile.locked` and `lockedProviderRefs` populated.
+- [x] Updated `CloseFileNumber` to clear both bookkeeping maps only after `stream.Close()` succeeds. A failed close still returns immediately with the handle and all lock references intact for retry.
+- [x] Covered Binary ranges and sequential-mode coalesced whole-file provider references through the existing `TestCloseFailureAndRetryPreserveMultipleVBAAndProviderLocks`; no new test file.
+- [ ] Run `TestCloseFailureAndRetryPreserveMultipleVBAAndProviderLocks`, related Close failure/retry and UnlockAll tests, and `go test ./internal/interpreter -count=1` locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose stale logical/provider lock references after successful Close | Complete | 100% |
+| Clear both lock bookkeeping maps after provider Close success | Committed on main (f94f36c2) | 100% |
+| Verify failed Close preserves state and successful retry clears all state | Pending local execution | 0% |
+| Adjacent file-lock lifecycle and interpreter package verification | Pending local execution | 0% |
