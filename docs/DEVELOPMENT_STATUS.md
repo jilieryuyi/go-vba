@@ -197,3 +197,21 @@
 | Correct non-moving SeekEnd regression fixture | Committed on main | 100% |
 | Focused interpreter file I/O verification | Awaiting local run | 0% |
 | Full-suite verification | Pending | 0% |
+
+
+## 2026-12-24 — Windows relative recovery gate NtCreateFile failure
+
+- [x] Traced the failure to the Windows-only `openWindowsRecoveryGateAtRoot` native open path. The failing operation is the relative `NtCreateFile` using `FILE_OPEN_IF` (disposition 3), which returned `STATUS_INVALID_PARAMETER` both as return status and IO_STATUS_BLOCK completion.
+- [x] Reworked create-or-open to use an exclusive `FILE_CREATE` first and fall back to `FILE_OPEN` only on `STATUS_OBJECT_NAME_COLLISION` (mapped to `os.ErrExist`). This retains atomic race-safe creation and does not follow reparse points.
+- [x] Replaced raw `GENERIC_READ|GENERIC_WRITE` with explicit file data/attribute/synchronize rights at the native boundary.
+- [x] Preserved the validation path's open-only behavior: when called with `FILE_OPEN`, it never creates a missing gate. This matters for gate identity checks.
+- [ ] Run Windows-focused recovery tests, especially `go test . -run '^(TestApplyingReceiptRecoversAfterReopenWhenHostEffectNeverStarted|TestRecoveryGateRootOpenerCreatesRegularGate|TestRecoveryGateIdentityRejectsRootRelativeEntryReplacement)$' -count=1 -v`.
+- [ ] Run the complete Go suite on Windows after focused tests pass.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose native recovery-gate open failure | Complete | 100% |
+| Replace FILE_OPEN_IF with atomic FILE_CREATE/FILE_OPEN sequence | Committed on main | 100% |
+| Preserve open-only identity validation and explicit native rights | Committed on main | 100% |
+| Windows focused verification | Awaiting user run | 0% |
+| Windows full-suite verification | Pending | 0% |
