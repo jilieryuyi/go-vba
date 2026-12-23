@@ -6849,14 +6849,11 @@ func TestCloseAllFilesJoinsEveryProviderCloseFailure(t *testing.T) {
 	// Inject close behavior on the registered streams directly. This keeps
 	// the test independent of optional filesystem interface dispatch and
 	// ensures both failures are observed by CloseAllFiles.
-	for _, item := range []struct {
-		number int
-		path   string
-	}{{number: 2, path: "first"}, {number: 10, path: "second"}} {
-		file := ctx.openFiles[item.number]
+	for _, number := range []int{2, 10} {
+		file := ctx.openFiles[number]
 		file.stream = &closeTrackingStream{
 			VBAFileStream: file.stream,
-			number:        item.number,
+			number:        number,
 			order:         &order,
 			fail:          true,
 		}
