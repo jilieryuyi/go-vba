@@ -488,3 +488,18 @@
 | Root cause diagnosis | Complete | 100% |
 | Error classification fix | Committed on main (`f4d22a19`) | 100% |
 | Focused and package regression verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Nested UDT field writeback preserves declaration identity
+
+- [x] The nested field writeback fallback used package-level `variableDefault`, which cannot resolve declared UDTs and treated `InnerRecord` as an unsupported intrinsic type when the field proxy had no captured nested declaration.
+- [x] Replaced it with `c.variableDefault`. For UDT defaults, writeback now checks the UDT name and declaration identity, recursively validates nested UDT identities, and clones the value without scalar conversion.
+- [x] Existing `TestClassPropertyGetReturnsVariantUDTArrayAndPreservesNestedIdentity` remains the regression; no new test file.
+- [ ] Focused and adjacent nested UDT field/array tests: pending local execution.
+- [ ] Full `internal/interpreter` package test: pending local execution.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Root cause diagnosis | Complete | 100% |
+| Declaration-aware nested UDT writeback | Committed on main (`db427c2d`) | 100% |
+| Focused and package regression verification | Pending local execution | 0% |
