@@ -389,6 +389,11 @@ func (c *EvaluationContext) CloseFileNumber(number int) error {
 	if err := file.stream.Close(); err != nil {
 		return fmt.Errorf("Close %d: %w", number, err)
 	}
+	// A successful provider Close releases every lock associated with this
+	// file number. Keep the logical and coalesced-provider bookkeeping intact
+	// on failure so the caller can retry, but discard it after Close succeeds.
+	clear(file.locked)
+	clear(file.lockedProviderRefs)
 	delete(c.openFiles, number)
 	return nil
 }
