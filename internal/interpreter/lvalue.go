@@ -102,6 +102,9 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 					return nil, objectErr
 				}
 				if instance, ok := object.(*classInstance); ok {
+					if cell, handled, cellErr := classArrayFieldElementCell(c, instance, member.Name, node.Arguments); handled {
+						return cell, cellErr
+					}
 					if handled, validationErr := validateClassIndexedPropertyTarget(instance, member.Name, len(node.Arguments)); handled && validationErr != nil {
 						return nil, validationErr
 					}
@@ -161,6 +164,9 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 				return nil, fmt.Errorf("%w: %s receiver is not an object", ErrUnsupportedMember, member.Name)
 			}
 			if instance, ok := object.(*classInstance); ok {
+				if cell, handled, cellErr := classArrayFieldElementCell(c, instance, member.Name, node.Arguments); handled {
+					return cell, cellErr
+				}
 				if handled, validationErr := validateClassIndexedPropertyTarget(instance, member.Name, len(node.Arguments)); handled && validationErr != nil {
 					return nil, validationErr
 				}
@@ -967,6 +973,28 @@ func validateClassIndexedPropertyTarget(instance *classInstance, name string, ar
 		return true, fmt.Errorf("%w: too many indexes for Property Set %s", ErrUnsupportedArgument, name)
 	}
 	return true, nil
+}
+
+// classArrayFieldElementCell resolves an indexed class member as an array
+// field before treating it as an indexed Property Get. Class fields have
+// instance-owned storage and can therefore expose stable ByRef element cells.
+func classArrayFieldElementCell(context *EvaluationContext, instance *classInstance, name string, arguments []*ast.Argument) (*variable, bool, error) {
+	if context == nil || instance == nil || instance.class == nil {
+		return nil, false, ErrInvalidAssignment
+	}
+	base := instance.memberCell(name)
+	if base == nil {
+		return nil, false, nil
+	}
+	value, err := base.currentValue()
+	if err != nil {
+		return nil, true, err
+	}
+	if value.Kind() != runtime.ArrayKind {
+		return nil, false, nil
+	}
+	cell, err := context.arrayElementCellFromBase(name, base, arguments)
+	return cell, true, err
 }
 
 func classIndexedPropertyCell(context *EvaluationContext, instance *classInstance, name string, arguments []runtime.NamedArgument) (*variable, bool, error) {
