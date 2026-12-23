@@ -2267,8 +2267,10 @@ func TestAutomationResourceFailedDependencyGroupTransfersFromClosedScope(t *test
 	if err := source.Close(); !errors.Is(err, firstFailure) {
 		t.Fatalf("first source Close = %v", err)
 	}
-	if prerequisite.isDone() || dependent.isDone() {
-		t.Fatal("dependency group state unexpected after dependent failure")
+	// The prerequisite is released before its dependent by OwnAfter.
+	// A later dependent failure must not undo that successful release.
+	if !prerequisite.isDone() || dependent.isDone() {
+		t.Fatalf("dependency group state after dependent failure: prerequisite done=%v dependent done=%v, want true and false", prerequisite.isDone(), dependent.isDone())
 	}
 	if err := source.TransferResourcesTo(&target, dependent, prerequisite); err != nil {
 		t.Fatalf("transfer complete dependency group from closed source: %v", err)
