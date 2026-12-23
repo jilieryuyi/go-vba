@@ -1705,8 +1705,15 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 
 	// A rejected Stage from inside a Release callback is newer than the
 	// remaining detached batch. Drain these immediate obligations after each
-	// callback, before releasing older owners, to preserve global LIFO order.
+	// successful callback, before releasing older owners, to preserve global
+	// LIFO order. If a callback failed, however, terminal Commit/Rollback must
+	// not turn that failure into an implicit retry of newly reentrant work:
+	// retain the whole newer obligation for the caller's explicit RetryCleanup.
+	deferImmediateCleanup := false
 	drainImmediate := func() {
+		if deferImmediateCleanup {
+			return
+		}
 		for {
 			tx.mu.Lock()
 			// Re-entrant rejected Stages publish into pending so concurrent
@@ -1772,6 +1779,7 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 				if closeErr != nil {
 					result = errors.Join(result, closeErr)
 					failed = append(failed, owner)
+					deferImmediateCleanup = true
 				} else if stillPending {
 					failed = append(failed, owner)
 				}
@@ -1784,6 +1792,7 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 			if closeErr := item.owner.Close(); closeErr != nil {
 				result = errors.Join(result, closeErr)
 				failed = append(failed, item.owner)
+				deferImmediateCleanup = true
 			} else if item.owner.cleanupPendingStatus() {
 				// A transaction may be rolled back while a transaction Read is
 				// still cloning a pinned snapshot. Close then defers the final
