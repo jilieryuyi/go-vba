@@ -1177,3 +1177,17 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Restrict Close to the currently published owner | Committed on main | 100% |
 | Focused reverse-acquisition retry verification | Awaiting local execution | 0% |
 | Runtime package verification | Awaiting local execution | 0% |
+
+
+## 2026-12-24 — Preserve rejected-owner cleanup across reentrant Release callbacks
+
+- [x] Investigated `TestAutomationOwnedReferenceCellRetryPreservesCleanupQueuedByReentrantCallback`. A Write rejected because the cell is closed can invoke an external Release callback; its cleanup obligation must remain visible to the cell throughout that callback and its hand-off.
+- [x] Updated `retainRejectedOwner` to register the candidate before calling `owner.Close()`, deduplicate it in the pending queue, and remove it only after cleanup is confirmed complete. Failed or deferred cleanup remains queued for the next explicit retry.
+- [x] Kept the change in the existing runtime source file; no new files.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationOwnedReferenceCellRetryPreservesCleanupQueuedByReentrantCallback$' -count=1 -v`, related rejected-write/reentrant cleanup tests, and the full runtime package. Tests were not executed in this GitHub editing session; CI results remain intentionally ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Preserve rejected-owner obligations during Release callbacks | Committed on main | 100% |
+| Focused reentrant callback regression verification | Awaiting local execution | 0% |
+| Related and runtime-wide verification | Awaiting local execution | 0% |
