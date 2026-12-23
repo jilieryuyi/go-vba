@@ -275,7 +275,7 @@ func TestClassMethodParamArrayBindsToVariantArray(t *testing.T) {
 		Declarations: []ast.Declaration{
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.FunctionProcedure, Name: "SumThree",
-				Parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true}},
+				Parameters: []*ast.Parameter{{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true, IsArray: true}},
 				ReturnType: longType,
 				Body:       parseStatementsForContext("SumThree = values(0) + values(1) + values(2)"),
 			},
