@@ -3307,3 +3307,18 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Wait and re-check per-leaf close completion | Committed on main (03e5dd4e) | 100% |
 | Verify exactly-once Release under concurrent Close and retry after failure/panic | Pending local execution | 0% |
 | Adjacent owned-reference cleanup and runtime package verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Preserve single Error operand propagation in comparisons
+
+- [x] Traced `TestCompareValuesSpecialValuesAndErrors` to the special Error handling in `CompareValues`: it rejected an Error/number pair before the shared binary propagation rule could return the Error Variant.
+- [x] Restored VBA-style propagation for a single Error operand; retained numeric error-code comparison and validation when both operands are Error values.
+- [x] Reused `internal/runtime/comparison.go` and the existing `internal/runtime/comparison_test.go`; no new test file.
+- [ ] Run `TestCompareValuesSpecialValuesAndErrors`, Error/Error comparison coverage, Null/Nothing comparison coverage, and `go test ./internal/runtime -count=1` locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify single Error/number comparison incorrectly rejected | Complete | 100% |
+| Restore single Error Variant propagation without changing Error/Error ordering | Committed on main (6a36ff84) | 100% |
+| Verify Error propagation and standard Error/Error comparisons | Pending local execution | 0% |
+| Adjacent special-value comparison and runtime package verification | Pending local execution | 0% |
