@@ -2207,7 +2207,7 @@ func TestClassArrayFieldsPreserveEnumAndUDTElementIdentity(t *testing.T) {
 	holderModule := &ast.Module{
 		Name: "TypedArrayHolder", Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
 				{Name: "colors", Type: enumType, IsArray: true},
 				{Name: "points", Type: udtType, IsArray: true},
 				{Name: "codes", Type: fixedStringType, IsArray: true},
