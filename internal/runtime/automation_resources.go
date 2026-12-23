@@ -605,7 +605,11 @@ func (r *AutomationResource) TransferTo(target *AutomationResourceScope) error {
 		return errors.New("target Automation resource scope is closing or already closed")
 	}
 	if source != nil {
-		if source.closed || source.closing {
+		// A completed Close pass may leave failed cleanup obligations in
+		// the source registry. Permit moving one such pending resource to a
+		// live target so another owner can retry it. Do not permit transfer
+		// while the close pass is still running, or after a successful pass.
+		if source.closing || (source.closed && source.closeErr == nil) {
 			return errors.New("source Automation resource scope is closing or already closed")
 		}
 		// A source-scope lease protects resources from teardown while callers
