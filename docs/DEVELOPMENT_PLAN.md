@@ -3275,3 +3275,19 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Explicitly forward OpenFileWithLock through host-failure wrapper | Committed on main (1174ef85) | 100% |
 | Verify Close preserves HostError number, description, source, help file/context and cause | Pending local execution | 0% |
 | Adjacent host I/O metadata and interpreter package verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Preserve object-slot cleanup isolation during replacement
+
+- [x] Split the failing concurrency test diagnosis: the UDT fixture declared its field as `Empty`, then replaced an object with an integer, so the second assignment was correctly rejected by the field's now-object declaration before Release could begin.
+- [x] Corrected the UDT case to declare an object field with `Nothing` and replace its object value with `Nothing`, keeping the test focused on active-release admission rather than type coercion.
+- [x] Fixed `SetObjectReferenceAs`: the mutable slot's cleanup state remains attached to the replacement slot, but is detached from the copied previous object before it enters the pending-release queue. This prevents the queued old value from re-entering the same state while that state is marked mutating.
+- [x] Reused `internal/runtime/object_reference_test.go` and `internal/runtime/variant.go`; no new test file and no relaxation of type or concurrency checks.
+- [ ] Run `TestCloseOwnedObjectReferencesRejectsActiveAssignmentAcrossContainerKinds`, `TestSetObjectReferenceRejectsMutationWhileOwnedSlotIsClosing`, related SetField/SetObjectReference replacement and retry tests, and `go test ./internal/runtime -count=1` locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Correct UDT test fixture to preserve object declaration semantics | Committed on main (b52942d6) | 100% |
+| Detach slot cleanup state from replaced object before release | Committed on main (fca0a54d) | 100% |
+| Verify UDT and object-variable Release entry and concurrent-close rejection | Pending local execution | 0% |
+| Adjacent object assignment lifecycle and runtime package verification | Pending local execution | 0% |
