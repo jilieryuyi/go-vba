@@ -671,7 +671,7 @@ func (t *referencedUserTypeImportTarget) importReferencedUserType(resolved seman
 		staged[name] = item
 	}
 	staged[key] = declaration
-	if err := validateUDTDeclarations(staged, t.classes); err != nil {
+	if err := validateUDTDeclarations(staged, t.classes, nil, false); err != nil {
 		return fmt.Errorf("referenced VBA UDT %s.%s: %w", moduleName, declaration.Name, err)
 	}
 	t.userTypes[key] = declaration
@@ -2159,19 +2159,13 @@ func (c *EvaluationContext) variableDefaultForType(reference *ast.TypeReference,
 	return runtime.UserDefinedValueWithIdentity(declaration.Name, identity, fields), runtime.UserDefinedKind, false, nil
 }
 
-func validateUDTDeclarations(types map[string]*ast.UserTypeDeclaration, classes map[string]*classDefinition, enumScopes ...map[string]struct{}) error {
-	allowRecursive := false
-	if len(enumScopes) > 1 {
-		allowRecursive = true
-	}
+func validateUDTDeclarations(types map[string]*ast.UserTypeDeclaration, classes map[string]*classDefinition, enums map[string]struct{}, allowRecursive bool) error {
 	// Enum members occupy Long storage in UDTs, but are not UDT declarations.
 	// Accept only names declared in the same owning module; imported UDT graphs
 	// continue to require their dependencies to be imported explicitly.
-	enums := map[string]struct{}{}
-	if len(enumScopes) != 0 {
-		for name := range enumScopes[0] {
-			enums[normalizeIdentifier(name)] = struct{}{}
-		}
+	normalizedEnums := make(map[string]struct{}, len(enums))
+	for name := range enums {
+		normalizedEnums[normalizeIdentifier(name)] = struct{}{}
 	}
 	state := make(map[string]uint8, len(types))
 	var visit func(string) error
@@ -2215,7 +2209,7 @@ func validateUDTDeclarations(types map[string]*ast.UserTypeDeclaration, classes 
 				continue
 			}
 			if types[typeKey] == nil {
-				if _, isEnum := enums[typeKey]; isEnum {
+				if _, isEnum := normalizedEnums[typeKey]; isEnum {
 					continue
 				}
 				return fmt.Errorf("VBA UDT %s.%s references unknown type %q", declaration.Name, field.Name, reference.Name)
