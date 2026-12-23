@@ -1951,9 +1951,9 @@ func TestAutomationValueToVariantConvertsPanicNilAndRollsBackSnapshots(t *testin
 			},
 		}
 		_, err = AutomationValueToVariant(value)
-		var panicErr *AutomationValueConversionPanicError
+		var panicErr *AutomationReferenceCallbackPanicError
 		if !errors.As(err, &panicErr) {
-			t.Fatalf("conversion error = %v, want AutomationValueConversionPanicError for panic(nil)", err)
+			t.Fatalf("conversion error = %v, want AutomationReferenceCallbackPanicError for panic(nil)", err)
 		}
 		if panicErr.Value != nil {
 			t.Fatalf("GODEBUG=panicnil=1 should preserve nil panic payload, got %#v", panicErr.Value)
@@ -2014,9 +2014,9 @@ func TestAutomationValueToVariantRecoversProviderPanicAndRollsBackSnapshots(t *t
 	}
 
 	_, err = AutomationValueToVariant(value)
-	var panicErr *AutomationValueConversionPanicError
+	var panicErr *AutomationReferenceCallbackPanicError
 	if !errors.As(err, &panicErr) {
-		t.Fatalf("conversion error = %v, want AutomationValueConversionPanicError", err)
+		t.Fatalf("conversion error = %v, want AutomationReferenceCallbackPanicError", err)
 	}
 	if object.lastClone == nil || object.lastClone.closed != 1 {
 		t.Fatalf("last acquired snapshot = %v, want one Release during panic rollback", object.lastClone)
