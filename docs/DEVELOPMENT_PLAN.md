@@ -2415,3 +2415,17 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Identify caller module scope loss during nested argument evaluation | Complete | 100% |
 | Add ambiguity-safe same-project UDT lookup fallback | Committed on main (04fc20bb) | 100% |
 | Focused and adjacent interpreter regression execution | Awaiting test execution | 0% |
+
+
+## 2026-12-24 — Make module-private UDT fallback independent of optional project identity
+
+- [x] Follow-up regression showed the same nested `LeafRecord` lookup still failed in a host-created evaluation context. The previous fallback incorrectly filtered `c.modules` by equality with `c.projectIdentity`, although lightweight contexts can have an unset project identity while their registered modules remain valid members of that context.
+- [x] Removed that unnecessary identity comparison. `c.modules` is the local module registry owned by this `EvaluationContext`; referenced projects are represented by separate contexts and are not traversed by this lookup. Ambiguous same-named declarations still return nil.
+- [x] Reused `context.go`; no new files.
+- [ ] Run `TestByRefNestedUDTScalarFieldRefreshesAfterLaterArgumentMutation`, both nested-parent replacement and nested-array writeback regressions, and same-name UDT scope tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify over-restrictive project identity filter in local module fallback | Complete | 100% |
+| Resolve unique UDTs from the context-local module registry | Committed on main (8fc3a28b) | 100% |
+| Focused and adjacent interpreter regression execution | Awaiting test execution | 0% |
