@@ -106,7 +106,7 @@ func openWindowsRecoveryGateAtRoot(root string, expected os.FileInfo, name strin
 	const gateOptions = transactionStoreFileNonDirectory |
 		transactionStoreFileSynchronous |
 		transactionStoreOpenReparsePoint
-	open := func(createDisposition uint32) (uintptr, error) {
+	open := func(createDisposition uint32) error {
 		status, _, _ := transactionStoreNtCreateFile.Call(
 			uintptr(unsafe.Pointer(&handle)),
 			gateAccess,
@@ -125,16 +125,20 @@ func openWindowsRecoveryGateAtRoot(root string, expected os.FileInfo, name strin
 		runtime.KeepAlive(oa)
 		runtime.KeepAlive(&iosb)
 		runtime.KeepAlive(&handle)
-		return status, windowsTransactionStoreNativeCallError("NtCreateFile relative recovery gate", name, status, &iosb)
+		return windowsTransactionStoreNativeCallError("NtCreateFile relative recovery gate", name, status, &iosb)
 	}
-	status, openErr := open(transactionStoreFileCreate)
-	if errors.Is(openErr, os.ErrExist) {
-		status, openErr = open(transactionStoreFileOpen)
+	var openErr error
+	if disposition == transactionStoreFileOpen {
+		openErr = open(transactionStoreFileOpen)
+	} else {
+		openErr = open(transactionStoreFileCreate)
+		if errors.Is(openErr, os.ErrExist) {
+			openErr = open(transactionStoreFileOpen)
+		}
 	}
 	if openErr != nil {
 		return nil, openErr
 	}
-	_ = status
 	file := os.NewFile(uintptr(handle), name)
 	var native syscall.ByHandleFileInformation
 	if err := syscall.GetFileInformationByHandle(handle, &native); err != nil {
