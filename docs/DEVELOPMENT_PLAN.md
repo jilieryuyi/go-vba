@@ -1,3 +1,18 @@
+## 2026-12-24 — Preserve resizer capability in Binary Seek query/restore fault wrappers
+
+- [x] Diagnosed both failures as the same test-double capability leak: the current-position-query and move/restore fault wrappers embedded only `VBAFileStream`, hiding the backing stream's optional `VBAFileStreamResizer`.
+- [x] Added `Truncate` forwarding to both existing wrappers so writable Binary Seek can extend the file before the intended query or positioning/restore failure is injected.
+- [x] Kept all changes in `get_put_file_test.go`; no production code or additional test files changed.
+- [ ] Run `go test ./internal/interpreter -run '^TestBinarySeekPositionQueryAndRestoreFailuresPreserveErrorContext$' -count=1 -v -timeout 10s`.
+- [ ] Re-run Binary Seek extension, positioning, query and restore failure/retry tests, plus the corresponding Random Seek error-context tests; then the interpreter suite. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify optional resizer hidden by both wrappers | Complete | 100% |
+| Forward Truncate through query and restore wrappers | Committed on `main`; awaiting focused test | 100% |
+| Binary Seek query/restore regression | Pending local execution | 0% |
+| Related Binary/Random Seek and interpreter verification | Pending | 0% |
+
 ## 2026-12-24 — Preserve resizer capability in the Binary Seek fault-injection stream
 
 - [x] Traced the unexpected extension error to the test wrapper: embedding only `VBAFileStream` hid the backing stream's optional `VBAFileStreamResizer` capability, so Binary Seek failed before reaching the injected positioning failure.
