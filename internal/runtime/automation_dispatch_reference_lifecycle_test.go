@@ -355,7 +355,7 @@ func TestAutomationDispatchReferenceSetRejectsExpiryAfterPreflightBeforeIndividu
 func TestAutomationDispatchReferenceSetRetainsCompensationWhenScopeExpiresDuringRollback(t *testing.T) {
 	firstValue, secondValue := Long(1), Long(2)
 	first := &expiringAtValidationDispatchReference{
-		automationDispatchReferenceStub:&automationDispatchReferenceStub{identity:"rollback-expires",value:&firstValue,failWriteAt:2},
+		automationDispatchReferenceStub:&automationDispatchReferenceStub{identity:"rollback-expires",value:&firstValue},
 		expireAt:4, // Bind, preflight, forward write, then rollback validation.
 	}
 	second := &automationDispatchReferenceStub{
