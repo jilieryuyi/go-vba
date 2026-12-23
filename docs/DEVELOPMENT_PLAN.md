@@ -707,3 +707,26 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Diagnostic runner | Isolated plus combined test-order runs committed | 100% |
 | Focused/combined regression execution | Awaiting Windows log | 0% |
 | Full Go suite | Awaiting focused validation | 0% |
+
+
+## 2026-12-24 — Repair owned-reference diagnostic runner and resume focused verification
+
+- [x] Re-fetched remote `main`; starting HEAD was `eb774859168dedf45aa7634adf2bdb21835d9a1a`. Repository default branch is `main` and the connected account has push permission.
+- [x] Reviewed the latest continuation notes, development plan/status, owned-reference implementation, consolidated test location, and the diagnostic script.
+- [x] Found a concrete defect in `diagnose-owned-reference.ps1`: the shared-process test pattern had an unterminated string, and an early failure/exit block had been inserted before the shared-process invocation, making that intended comparison unreachable.
+- [x] Repaired the script on `main` in commit `f822bc8b51cef6b32b80c020a4b8a9714307e766`. It now runs five focused regressions in separate processes, then runs the same five together in one process when all isolated runs pass; the combined regular expression is closed correctly and final failure reporting occurs after the comparison.
+- [x] Kept all test cases in `internal/runtime/automation_owned_reference_test.go`; no test file was added.
+- [ ] Execute `diagnose-owned-reference.ps1` on the synchronized Windows checkout and provide its complete log. The GitHub editing environment cannot run the repository's Windows Go test command, so no runtime result is claimed here.
+- [ ] If focused tests reproduce, use the full `GOTRACEBACK=all` log and exact HEAD to inspect cleanup queue state and the blocked Commit goroutine before changing production synchronization.
+- [ ] After focused isolated and shared-process runs pass, run `test-with-temp.ps1` for the full local suite. CI remains intentionally ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reconcile latest remote main and plan | Complete | 100% |
+| Repair isolated/shared-process diagnostic runner | Committed on main | 100% |
+| Rejected Write retry regression | Awaiting synchronized local execution | 90% |
+| Reentrant cleanup pending regression | Awaiting synchronized local execution | 85% |
+| StageBatch peer-cleanup regressions | Awaiting synchronized local execution | 80% |
+| Commit transfer/release timeout | Awaiting complete isolated goroutine dump | 30% |
+| Focused runtime verification | Not run in this environment | 0% |
+| Full Go suite | Blocked on focused verification and local Windows execution | 0% |
