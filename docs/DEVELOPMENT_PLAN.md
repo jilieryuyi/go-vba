@@ -1,3 +1,20 @@
+## 2026-12-24 — Defer failed nested SAFEARRAY cleanup to the parent scope
+
+- [x] Traced the early descriptor destruction to the recursive-build error path calling nestedScope.Close immediately.
+- [x] Confirmed the parent SAFEARRAY construction already holds a scope lease, allowing the child scope cleanup callback to be registered safely with the parent.
+- [x] Changed the recursive failure path to retain nestedScope.Close in the parent scope; the child descriptor is now destroyed during caller cleanup, before the outer descriptor by reverse registration order.
+- [x] Preserved immediate cleanup of the failed element's temporary VARIANT and retained a fallback child-scope close if parent registration fails.
+- [x] Kept the change and regression in internal/runtime/automation_safearray_windows.go and internal/runtime/automation_safearray_windows_test.go; no new test file.
+- [ ] Run the focused Windows/amd64 test: go test ./internal/runtime -run '^TestBuildNativeAutomationSafeArrayCleansUpWhenNestedPutFails$' -count=1 -v -timeout 10s (on Windows).
+- [ ] Run adjacent nested SAFEARRAY build/transfer/cleanup retry tests and the Windows runtime suite. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose premature nested descriptor destruction | Complete | 100% |
+| Defer failed child-scope cleanup to parent | Committed on main; awaiting Windows test | 100% |
+| Focused nested Put failure regression | Pending Windows execution | 0% |
+| Adjacent SAFEARRAY lifecycle tests | Pending Windows execution | 0% |
+
 ## 2026-12-24 — Validate native ByRef descriptors before construction snapshots
 
 - [x] Diagnosed why the Windows regression consumed the first successful Read instead of observing the second Read error: validateNativeAutomationByRefDescriptor performed only structural checks and skipped AutomationValue.Validate.
