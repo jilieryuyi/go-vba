@@ -1,3 +1,19 @@
+## 2026-12-24 — Preserve late SAFEARRAY cleanup registration on closed scopes
+
+- [x] Traced the regression to BuildNativeAutomationSafeArray returning immediately when BeginUse rejects an already-closed scope, before SAFEARRAY creation and Own can exercise late-registration cleanup.
+- [x] Confirmed AutomationResourceScope.Own immediately invokes cleanup for a fully closed scope and retains failed cleanup for a later Close retry.
+- [x] Allowed construction to continue without a lease only when the scope is close-requested and no close pass is active; active/in-progress close states still fail before allocation.
+- [x] Reused the existing late-cleanup Windows regression in automation_safearray_late_cleanup_windows_test.go; no new test file.
+- [ ] Run focused Windows/amd64 regression: go test ./internal/runtime -run '^TestBuildNativeAutomationSafeArrayClosedScopeDoesNotRetryFailedDestroyImmediately$' -count=1 -v -timeout 10s (on Windows).
+- [ ] Run adjacent late registration, failed destroy retry, nested SAFEARRAY and resource-scope lifecycle tests on Windows/amd64. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose closed-scope BeginUse rejection | Complete | 100% |
+| Restore closed-scope late cleanup path | Committed on main; awaiting Windows test | 100% |
+| Focused failed-destroy retry regression | Pending Windows execution | 0% |
+| Adjacent SAFEARRAY/resource-scope lifecycle tests | Pending Windows execution | 0% |
+
 ## 2026-12-24 — Defer failed nested SAFEARRAY cleanup to the parent scope
 
 - [x] Traced the early descriptor destruction to the recursive-build error path calling nestedScope.Close immediately.
