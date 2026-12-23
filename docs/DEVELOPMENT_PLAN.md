@@ -1,3 +1,19 @@
+## 2026-12-24 — Make conversion panic rollback regressions trigger at the intended callback
+
+- [x] Traced the panic(nil) subprocess failure to its provider fixture: the second array element's reference was configured to panic on read 3, although conversion reads that reference once. The panic was never raised, so conversion correctly returned nil error.
+- [x] Changed the panic trigger to the first read of the second element in both panic(nil) compatibility and ordinary provider-panic rollback regressions. This preserves the intended ordering: the first element's independently owned snapshot is acquired before the second element panics.
+- [x] Kept both cases in the existing `automation_value_test.go`; no production code change and no new test file.
+- [ ] Run `go test ./internal/runtime -run '^(TestAutomationValueToVariantConvertsPanicNilAndRollsBackSnapshots|TestAutomationValueToVariantRecoversProviderPanicAndRollsBackSnapshots)$' -count=1 -v -timeout 10s`.
+- [ ] Re-run adjacent AutomationValue conversion, snapshot rollback, and panic-boundary tests, then `go test ./... -count=1 -v -timeout 10s`. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Trace panic(nil) compatibility failure | Complete | 100% |
+| Correct panic trigger in both rollback regressions | Committed on `main` | 100% |
+| Production conversion/recovery behavior | Unchanged; fixture now exercises existing recovery contract | 100% |
+| Focused and adjacent runtime tests | Awaiting local execution | 0% |
+| Full Go test suite | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Supply required scope in SAFEARRAY bounds validation regression
 
 - [x] Traced all three subtest failures to the fixture calling `automationValueFromNativeSafeArray(0x44, nil)`, which correctly rejects non-NULL SAFEARRAY decoding without a durable `AutomationResourceScope`.
