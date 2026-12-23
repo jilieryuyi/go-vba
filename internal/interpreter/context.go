@@ -2214,6 +2214,61 @@ func (c *EvaluationContext) variableDefaultForType(reference *ast.TypeReference,
 	}
 	declaration := c.lookupUserType(reference.Name)
 	if declaration == nil {
+		// Default construction may be reached through a ByRef proxy while
+		// the owning module frame is being switched. Recover only an
+		// unambiguous declaration from this EvaluationContext's registered
+		// module ASTs; never choose between same-named Private UDTs.
+		var recovered *ast.UserTypeDeclaration
+		consider := func(module *ast.Module) {
+			if module == nil {
+				return
+			}
+			for _, item := range module.Declarations {
+				candidate, ok := item.(*ast.UserTypeDeclaration)
+				if !ok || candidate == nil || normalizeIdentifier(candidate.Name) != key {
+					continue
+				}
+				if recovered != nil && recovered != candidate {
+					recovered = nil
+					return
+				}
+				recovered = candidate
+			}
+		}
+		if c.currentModule != nil {
+			consider(c.currentModule.module)
+		}
+		if c.declarationScope != nil {
+			consider(c.declarationScope.module)
+		}
+		if recovered == nil {
+			for _, module := range c.modules {
+				if module == nil {
+					continue
+				}
+				candidate := module.userTypes[key]
+				if candidate == nil && module.module != nil {
+					for _, item := range module.module.Declarations {
+						declared, ok := item.(*ast.UserTypeDeclaration)
+						if ok && declared != nil && normalizeIdentifier(declared.Name) == key {
+							candidate = declared
+							break
+						}
+					}
+				}
+				if candidate == nil {
+					continue
+				}
+				if recovered != nil && recovered != candidate {
+					recovered = nil
+					break
+				}
+				recovered = candidate
+			}
+		}
+		declaration = recovered
+	}
+	if declaration == nil {
 		return runtime.Variant{}, 0, false, err
 	}
 	if visiting[key] {
