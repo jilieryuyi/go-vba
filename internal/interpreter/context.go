@@ -2689,11 +2689,15 @@ func (c *EvaluationContext) beginModuleStaticReset() error {
 	if c == nil {
 		return ErrUnknownProcedure
 	}
-	if c.closeActive.Load() || c.closingState.Load() {
-		return ErrEvaluationContextCloseReentrant
-	}
+	// Report the active execution boundary before the broader Close
+	// reentrancy guard. Class_Terminate runs inside Close, but a Static reset
+	// attempted from that callback is still fundamentally a reset-during-
+	// execution error (and must not be mistaken for a nested Close attempt).
 	if c.executeDepth > 0 || c.callDepth > 0 {
 		return ErrResetDuringExecution
+	}
+	if c.closeActive.Load() || c.closingState.Load() {
+		return ErrEvaluationContextCloseReentrant
 	}
 	if c.moduleStaticResetActive {
 		return ErrModuleStaticResetInProgress
