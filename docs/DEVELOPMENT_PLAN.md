@@ -2910,3 +2910,18 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Diagnose nested UDT field writeback after Preserve | Complete | 100% |
 | Validate nested UDT writes using captured field identity | Committed on main (`0f78e334`) | 100% |
 | Focused and package regression verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Resolve nested UDT writeback by registered declaration identity
+
+- [x] Continued the ByRef UDT-array regression. The remaining fallback path can run after the declaring module's lexical lookup frame is suspended; a name-only lookup then reports the nested UDT as an unsupported declaration type.
+- [x] In `convertUDTFieldValueWithDeclaration`, when context-aware name resolution fails for a UDT value, match the value's non-empty declaration identity against registered module UDT identities in the same project context. Resolve the matching declaration from its lookup map or module AST, recursively validate the identity graph, and only then clone the value.
+- [x] Reused the existing `TestClassPropertyLetByRefUDTArrayParameterWritesBackNestedFields` regression in `property_test.go`; no new test file.
+- [ ] Run the focused test and adjacent nested UDT/ByRef array tests locally.
+- [ ] Run `go test ./internal/interpreter -count=1` locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose suspended-frame nested UDT lookup | Complete | 100% |
+| Resolve and validate UDT writeback by registered identity | Committed on main (`42595780`) | 100% |
+| Focused and package regression verification | Pending local execution | 0% |
