@@ -1,3 +1,18 @@
+## 2026-12-24 — Compare the truncated Binary UDT Byte field without lossy integer conversion
+
+- [x] Traced the reported `(77, 0)` to the test assertion: it called `Int64()` on a `runtime.Byte` field and discarded the conversion error, so the local variable remained zero even when the destination still held Byte(88).
+- [x] Changed the existing regression to compare the Byte field using `Variant.Equal(runtime.Byte(88))`, and made field access / Long conversion errors explicit.
+- [x] No production-code change and no new test file.
+- [ ] Run `go test ./internal/interpreter -run '^TestBinaryGetUDTStreamTruncationPreservesDestinationAndCursor$' -count=1 -v -timeout 10s`.
+- [ ] Re-run both stream-UDT truncation regressions, including `TestBinaryGetUDTFixedArrayAndNestedUDTTruncationPreservesDestinationAtNonzeroOffset`, then adjacent Binary UDT tests and the interpreter suite. Reconcile cursor/EOF expectations from actual focused results; ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose Byte assertion's ignored conversion error | Complete | 100% |
+| Correct destination-preservation assertion | Committed on `main`; awaiting focused test | 100% |
+| Paired Binary UDT truncation tests | Pending local execution | 0% |
+| Adjacent UDT and interpreter verification | Pending | 0% |
+
 ## 2026-12-24 — Preserve EOF state after a truncated staged Binary UDT Get
 
 - [x] Traced the failure to the staged UDT path: `PeekFileBytes` intentionally restores the original cursor, and a short-field decoder error returned before the staged read updated `lastGetIncomplete` or moved the cursor to physical EOF.
