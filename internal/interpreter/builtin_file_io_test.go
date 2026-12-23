@@ -4304,6 +4304,21 @@ func (fsys *hostFailureFileSystem) OpenFile(path string, mode VBAFileMode, acces
 	}, nil
 }
 
+// OpenFileWithLock must route through this fixture's OpenFile override;
+// otherwise the promoted memoryIOFileSystem method bypasses host-failure
+// injection and returns an unwrapped stream.
+func (fsys *hostFailureFileSystem) OpenFileWithLock(path string, mode VBAFileMode, access VBAFileAccess, lock VBAFileLock) (VBAFileStream, error) {
+	stream, err := fsys.OpenFile(path, mode, access)
+	if err != nil {
+		return nil, err
+	}
+	if fsys.memoryIOFileSystem.lockModes == nil {
+		fsys.memoryIOFileSystem.lockModes = make(map[string]VBAFileLock)
+	}
+	fsys.memoryIOFileSystem.lockModes[path] = lock
+	return stream, nil
+}
+
 func TestCloseFileNumberPreservesWrappedHostErrorMetadata(t *testing.T) {
 	ctx, base := newFileIOContext()
 	hostErr := runtime.NewHostError(440, "host close rejected", "Office.FileSystem.Close", "office-help.chm", 91, fs.ErrPermission)
