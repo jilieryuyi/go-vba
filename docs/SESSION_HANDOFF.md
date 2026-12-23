@@ -509,3 +509,11 @@ Next actions:
 - Root cause: `udtFieldCell` discovered the field's nested UDT declaration when creating the proxy, but its write closure later called `convertUDTFieldValue`, which re-resolved the declaration by name. A nested writeback can occur after the lexical module frame that exposed a Private UDT is suspended.
 - Updated `lvalue.go` to retain the resolved nested UDT declaration in the field proxy and pass it to a conversion helper at writeback. Generic conversion remains for non-UDT fields.
 - Focused and adjacent local Go tests remain pending; no pass claimed. CI ignored.
+
+
+## Continuation — scalar nested UDT field writeback lookup
+
+- Starting `main` HEAD: `acaa573ccc31a3731dba3a3eff4528a3f0b432f8`.
+- Failure: `TestByValUDTParameterNestedFieldMutationDoesNotWriteBack` reported `SnapshotLeaf` as an unsupported declaration during writeback of `SnapshotContainer.Payload`.
+- The prior change cached a nested declaration when the field proxy was created, but a proxy created while the owning module's lexical frame is suspended can have no cached declaration. Updated `convertUDTFieldValueWithDeclaration` to retry `lookupUserType` in the writeback frame before falling through to intrinsic conversion. Captured declarations remain preferred.
+- Focused and adjacent local Go tests remain pending; no pass claimed. CI ignored.
