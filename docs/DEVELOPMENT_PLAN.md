@@ -1859,3 +1859,19 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Correct Commit LIFO cleanup hand-off | Not changed; awaiting proven owner classification | 0% |
 | Focused regression verification | Awaiting local Go execution | 0% |
 | Runtime package verification | Pending | 0% |
+## 2026-12-24 — Map partial Binary/Random Put provider failures to Disk Full
+
+- [x] Traced both failures to PutFileBytes and PutFileRecord: a provider may return a positive byte count smaller than the requested payload together with its own error. The methods preserved that error but did not attach the interpreter's ErrDiskFull classification, so MapExecutionError fell back to VBA error 5.
+- [x] For both Binary and Random Put, classify a partial accepted prefix (0 < n < len(data)) plus provider error as ErrDiskFull, while retaining the original provider error in the joined error tree. Callers can still use errors.Is(err, providerErr).
+- [x] Leave zero-byte provider failures unchanged, preserve full-write-plus-error behavior, and retain the existing io.ErrShortWrite mapping for short writes without a provider error.
+- [x] Reused TestBinaryAndRandomPutPartialProviderErrorsMapToDiskFull in builtin_file_io_test.go; no new test file.
+- [ ] Run go test ./internal/interpreter -run '^TestBinaryAndRandomPutPartialProviderErrorsMapToDiskFull$' -count=1 -v.
+- [ ] Re-run adjacent Binary/Random Put partial-write, full-write-with-error, cursor/Loc, and error-mapping tests, then the interpreter package suite. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Trace partial provider write mapping gap | Complete | 100% |
+| Preserve provider cause while adding Disk Full classification | Committed on main (cec7d5f5) | 100% |
+| Keep zero-byte and full-write error semantics unchanged | Implemented; awaiting focused verification | 100% |
+| Focused and adjacent interpreter tests | Awaiting local execution | 0% |
+| Full interpreter package verification | Pending | 0% |
