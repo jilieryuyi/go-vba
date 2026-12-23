@@ -277,14 +277,19 @@ func BuildNativeAutomationSafeArray(value AutomationValue, scope *AutomationReso
 				// already-created element temporaries owned by the child scope.
 				// Close it now, and retain a retry in the parent scope if native
 				// cleanup itself fails; otherwise the failed subtree is lost.
-				closeErr := nestedScope.Close()
-				var retainErr error
-				if closeErr != nil {
-					_, retainErr = scope.Own(nestedScope.Close)
+				// Keep the failed child scope owned by the outer call scope.
+				// Closing it here would destroy the nested descriptor before
+				// the caller's cleanup phase and violate the construction
+				// transaction's deferred, inner-before-outer cleanup order.
+				_, retainErr := scope.Own(nestedScope.Close)
+				if retainErr != nil {
+					retainErr = errors.Join(
+						fmt.Errorf("retain failed nested SAFEARRAY scope: %w", retainErr),
+						nestedScope.Close(),
+					)
 				}
 				return nil, errors.Join(
 					fmt.Errorf("marshal nested SAFEARRAY element %d: %w", flatIndex, err),
-					closeErr,
 					retainErr,
 				)
 			}
