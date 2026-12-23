@@ -2445,3 +2445,19 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Correct test observations to use module-owned storage | Committed on main; awaiting local execution | 100% |
 | Focused nested typed-object-array regression | Pending local execution | 0% |
 | Adjacent UDT/ByRef regression suite | Pending | 0% |
+
+
+## 2026-12-24 — Keep nested UDT fields out of scalar default coercion
+
+- [x] Traced `TestByRefUDTArrayFieldPreservesNestedIdentityAndWritesBack` to `udtFieldCell`: creating a ByRef proxy eagerly called the context-aware default-value resolver for a nested UDT field. In this forwarded array-element frame, that resolver could not materialize `LeafRecord` and rejected the otherwise valid l-value before the procedure body ran.
+- [x] Narrowed the default-value lookup to its actual purpose: identifying intrinsic scalar numeric coercion. Intrinsic declarations use the package-level scalar resolver; Enum fields retain Long coercion through enum lookup. Nested UDT declaration identity continues through the existing `declaredUDTType` validation/write-back path without requiring a throwaway default value.
+- [x] Reused `internal/interpreter/lvalue.go` and the existing regression in `internal/interpreter/udt_test.go`; no new test file.
+- [ ] Run `go test ./internal/interpreter -run '^TestByRefUDTArrayFieldPreservesNestedIdentityAndWritesBack$' -count=1 -v -timeout 10s`.
+- [ ] Run adjacent nested UDT array ByRef forwarding, scalar nested UDT field assignment, Enum field coercion, and the interpreter package suite. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose eager default-value resolution on nested UDT ByRef field | Complete | 100% |
+| Restrict scalar coercion metadata to intrinsic/Enum declarations | Committed on main; awaiting local execution | 100% |
+| Focused nested UDT array ByRef regression | Pending local execution | 0% |
+| Adjacent UDT/Enum regression suite | Pending | 0% |
