@@ -3476,7 +3476,7 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 					value = viewed
 				}
 				if parameter.Type != nil {
-					_, kind, typed, err := c.variableDefault(parameter.Type)
+					_, kind, typed, err := c.variableDefaultForType(parameter.Type, make(map[string]bool))
 					if err != nil {
 						return runtime.Variant{}, err
 					}
@@ -3508,7 +3508,7 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 				}
 				cell, _ := frame.findVariable(parameter.Name)
 				if parameter.Type != nil {
-					_, declaredKind, typed, typeErr := c.variableDefault(parameter.Type)
+					_, declaredKind, typed, typeErr := c.variableDefaultForType(parameter.Type, make(map[string]bool))
 					if typeErr != nil {
 						return runtime.Variant{}, fmt.Errorf("parameter %s type: %w", parameter.Name, typeErr)
 					}
@@ -3587,7 +3587,7 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 					return runtime.Variant{}, fmt.Errorf("%w: ByRef array parameter %s requires %d dimensions, got %d", ErrUnsupportedArgument, parameter.Name, len(parameter.Dimensions), len(bounds))
 				}
 				if parameter.Type != nil {
-					_, expectedKind, typed, err := c.variableDefault(parameter.Type)
+					_, expectedKind, typed, err := c.variableDefaultForType(parameter.Type, make(map[string]bool))
 					if err != nil {
 						return runtime.Variant{}, err
 					}
@@ -3632,7 +3632,7 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 					return runtime.Variant{}, fmt.Errorf("%w: scalar ByRef parameter %s cannot receive an array", ErrUnsupportedArgument, parameter.Name)
 				}
 				if parameter.Type != nil {
-					_, expectedKind, typed, err := c.variableDefault(parameter.Type)
+					_, expectedKind, typed, err := c.variableDefaultForType(parameter.Type, make(map[string]bool))
 					if err != nil {
 						return runtime.Variant{}, err
 					}
@@ -3750,7 +3750,7 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 			value = viewed
 		}
 		if parameter.Type != nil {
-			_, kind, typed, err := c.variableDefault(parameter.Type)
+			_, kind, typed, err := c.variableDefaultForType(parameter.Type, make(map[string]bool))
 			if err != nil {
 				return runtime.Variant{}, err
 			}
@@ -3793,7 +3793,7 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 			return runtime.Variant{}, err
 		}
 		if !isArrayParameter && parameter.Type != nil {
-			_, declaredKind, typed, typeErr := c.variableDefault(parameter.Type)
+			_, declaredKind, typed, typeErr := c.variableDefaultForType(parameter.Type, make(map[string]bool))
 			if typeErr != nil {
 				return runtime.Variant{}, fmt.Errorf("parameter %s type: %w", parameter.Name, typeErr)
 			}
@@ -3814,7 +3814,7 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 			cell.arrayDeclared = true
 			cell.arrayElementObjectType = c.declaredObjectType(parameter.Type)
 			cell.arrayElementObjectIdentity = c.declaredObjectIdentity(parameter.Type)
-			defaultValue, _, _, defaultErr := c.variableDefault(parameter.Type)
+			defaultValue, _, _, defaultErr := c.variableDefaultForType(parameter.Type, make(map[string]bool))
 			if defaultErr != nil {
 				return runtime.Variant{}, defaultErr
 			}
