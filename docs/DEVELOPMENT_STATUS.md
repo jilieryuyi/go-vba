@@ -561,3 +561,18 @@
 | Implement pre-commit array element identity validation | Committed on `main` | 100% |
 | Focused function-return and Property Get regressions | Pending local execution | 0% |
 | Adjacent UDT-array and interpreter suite verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Property Get UDT-array regression fixture correction
+
+- The reported failure occurred before the Property Get assertion: `records` is declared inside `VariantPropertyArraySource`, but the fixture attempted to resolve it using root-scope `ctx.Execute`.
+- Updated the Property Let setup to run through `ctx.ExecuteModule(source.Name, ...)`, where the module-local array is in scope and the globally declared holder remains available.
+- Committed directly to `main`: `0dbd1d7040bf303c0a192f902a7a15fc296590f5`.
+- Tests have not been run in this editing session; no test pass is claimed. CI results are ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose module-local source identifier resolution | Complete | 100% |
+| Correct fixture to execute in source module scope | Committed on `main` | 100% |
+| Focused Property Get and function-return regressions | Pending local execution | 0% |
+| Interpreter suite verification | Pending local execution | 0% |
