@@ -66,23 +66,36 @@ type objectReferenceCloseState struct {
 	mu      sync.Mutex
 	closed  bool
 	closing bool
+	done    chan struct{}
 }
 
 func (state *objectReferenceCloseState) close(release func() error) (result error) {
 	if state == nil {
 		return release()
 	}
-	state.mu.Lock()
-	if state.closed {
+	for {
+		state.mu.Lock()
+		if state.closed {
+			state.mu.Unlock()
+			return nil
+		}
+		if state.closing {
+			// Concurrent Close calls on the same owned leaf are serialized.
+			// A waiter observes the first attempt's result and retries only if
+			// that attempt failed or panicked; a successful close is idempotent.
+			done := state.done
+			state.mu.Unlock()
+			if done != nil {
+				<-done
+				continue
+			}
+			return ErrObjectReferenceReleaseInProgress
+		}
+		state.closing = true
+		state.done = make(chan struct{})
 		state.mu.Unlock()
-		return nil
+		break
 	}
-	if state.closing {
-		state.mu.Unlock()
-		return ErrObjectReferenceReleaseInProgress
-	}
-	state.closing = true
-	state.mu.Unlock()
 
 	completed := false
 	defer func() {
@@ -90,6 +103,8 @@ func (state *objectReferenceCloseState) close(release func() error) (result erro
 			recovered := recover()
 			state.mu.Lock()
 			state.closing = false
+			close(state.done)
+			state.done = nil
 			state.mu.Unlock()
 			panic(recovered)
 		}
@@ -101,6 +116,8 @@ func (state *objectReferenceCloseState) close(release func() error) (result erro
 	if result == nil {
 		state.closed = true
 	}
+	close(state.done)
+	state.done = nil
 	state.mu.Unlock()
 	completed = true
 	return result
