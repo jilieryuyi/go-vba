@@ -247,3 +247,17 @@
 | Retain object references in successful Array results | Committed on main | 100% |
 | Focused Array builtin regression verification | Awaiting user run | 0% |
 | Interpreter package regression verification | Pending | 0% |
+
+
+## 2026-12-24 — Windows recovery gate stale-binary report reconciliation
+
+- [x] Inspected current `main` HEAD `c24ffe92da493a1a4a2e03e23e26852747512640` and the committed Windows recovery gate opener.
+- [x] Current source does not use `FILE_OPEN_IF` (disposition 3). It attempts exclusive `FILE_CREATE` (2) and falls back to `FILE_OPEN` (1) only for `STATUS_OBJECT_NAME_COLLISION`; the validation call with `FILE_OPEN` remains non-creating.
+- [x] The supplied failure explicitly reports operation label `NtCreateFile relative recovery gate open-if`, while current source emits `NtCreateFile relative recovery gate`. This is a source/binary or checkout mismatch, not evidence against the already-committed fallback. No speculative production change was made.
+- [ ] Confirm the failing Windows checkout is exactly `c24ffe92da493a1a4a2e03e23e26852747512640`, rebuild, and rerun the failing test. If it persists, provide the new trace with both disposition attempts and statuses.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Compare reported NT operation with current source | Complete | 100% |
+| Exact-SHA Windows rebuild and focused regression | Awaiting target-host run | 0% |
+| Full Windows suite | Pending | 0% |
