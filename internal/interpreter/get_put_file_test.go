@@ -10730,7 +10730,8 @@ func TestBinaryGetOutOfRangeArrayElementTargetPreservesStreamAndValue(t *testing
 func TestBinaryGetIntoNestedUDTFieldVariableExpression(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	path := "get-nested-udt-field.bin"
-	fs.files[path] = &memoryVBAStream{data: []byte{0x34, 0x12}}
+	// Long occupies four bytes; provide the complete little-endian payload.
+	fs.files[path] = &memoryVBAStream{data: []byte{0x34, 0x12, 0x00, 0x00}}
 	leaf := runtime.UserDefinedValue("GetLeaf", map[string]runtime.Variant{
 		"Value": runtime.Long(7),
 	})
