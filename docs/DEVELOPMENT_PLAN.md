@@ -3053,6 +3053,7 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 - [x] Confirmed `TestCloneOwnedObjectReferencesForTracksOwnerLeases` already asserts the required Host contract: after `CloseAdmission`, the second clone must invoke Retain, reject the resulting lease, and call Close exactly once.
 - [x] Fixed the admission boundary in `ObjectReferenceOwnerToken`: clone transactions and in-flight Retain reservations may run their callbacks after admission closes, but `finishRetain` marks the returned lease as rejected; the existing clone transaction records and rolls it back. No rejected lease becomes a committed owner reference.
 - [x] Preserved teardown synchronization: `CloseAdmission` counts in-flight acquisitions, `AcquisitionsDone` waits for both clone transactions and Retain reservations, and `Done` remains gated by active leases and pending rollback cleanup.
+- [x] Kept the terminal boundary intact: once `Done` has closed, `beginClone` rejects without invoking Host code; callbacks are permitted after admission closes only while the owner still has outstanding teardown work.
 - [x] Reused `internal/runtime/object_reference_test.go`; no new test file.
 - [ ] Run `go test ./internal/runtime -run '^TestCloneOwnedObjectReferencesForTracksOwnerLeases$' -count=1 -v -timeout 10s` locally.
 - [ ] Run adjacent owner-token admission, clone rollback, panic rollback, and `go test ./internal/runtime -count=1`. Ignore CI results.

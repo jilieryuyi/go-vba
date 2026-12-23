@@ -324,10 +324,13 @@ func (owner *ObjectReferenceOwnerToken) beginClone() error {
 	}
 	owner.mu.Lock()
 	defer owner.mu.Unlock()
-	// Let the clone transaction reach the owner-aware Retain callback even
-	// after admission closes. finishRetain rejects the resulting lease and
-	// the transaction rolls it back, preserving the Host's acquisition/release
-	// contract while ensuring no new lease is committed to this owner.
+	// Once the owner is fully drained, its Done signal is permanent and no
+	// further Host callbacks may begin. Before that point, allow the clone to
+	// reach Retain even after admission closes so finishRetain can reject and
+	// roll back the actual lease returned by the Host.
+	if owner.doneClosed {
+		return ErrObjectReferenceOwnerClosed
+	}
 	owner.cloning++
 	return nil
 }
