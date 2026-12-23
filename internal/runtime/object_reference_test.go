@@ -2881,8 +2881,20 @@ func (o *panicAutomationCloneObject) CloneAutomationObjectReference() (Object, e
 	panic("injected CloneAutomationObjectReference panic")
 }
 
+type panicAutomationCloneRollbackLease struct {
+	calls int
+}
+
+func (lease *panicAutomationCloneRollbackLease) Close() error {
+	lease.calls++
+	if lease.calls == 1 {
+		return errors.New("injected earlier lease rollback failure")
+	}
+	return nil
+}
+
 type panicAutomationCloneLeaseOwner struct {
-	lease *panicRetryCleanupLease
+	lease *panicAutomationCloneRollbackLease
 }
 
 func (o *panicAutomationCloneLeaseOwner) RetainObjectReference() (ObjectReferenceLease, error) {
@@ -2890,7 +2902,7 @@ func (o *panicAutomationCloneLeaseOwner) RetainObjectReference() (ObjectReferenc
 }
 
 func TestCloneOwnedObjectReferencesAutomationClonePanicRollsBackEarlierLeases(t *testing.T) {
-	lease := &panicRetryCleanupLease{}
+	lease := &panicAutomationCloneRollbackLease{}
 	automation := &panicAutomationCloneObject{}
 	value := Array([]Variant{
 		ObjectValue(&panicAutomationCloneLeaseOwner{lease: lease}),
