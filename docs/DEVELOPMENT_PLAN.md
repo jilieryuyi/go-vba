@@ -3125,3 +3125,17 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Identify zero-based storage index vs. declared VBA subscript mismatch | Complete | 100% |
 | Correct rollback fixture array assignments | Committed on main | 100% |
 | Focused and runtime package verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Make later Retain panic reachable after partial-lease acquisition
+
+- [x] Diagnosed the fixture contradiction in `TestCloneOwnedObjectReferencesRetainsPartialLeaseBeforeLaterRetainPanic`: Beta returned both a non-nil lease and an error, which correctly makes cloning stop immediately, so Gamma's panic could never execute.
+- [x] Changed Beta to return its lease successfully; Gamma now supplies the later Retain panic, while Beta and Alpha still fail their first rollback Release to exercise pending-cleanup preservation and retry.
+- [x] Reused `internal/runtime/object_reference_transaction_test.go`; no production-code change and no new test file.
+- [ ] Run the focused partial-lease panic test, adjacent partial-retain rollback tests, and `go test ./internal/runtime -count=1`. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Correct partial-lease/later-panic fixture sequencing | Committed on main | 100% |
+| Preserve rollback ordering and retry assertions | Complete | 100% |
+| Focused and runtime package verification | Pending local execution | 0% |

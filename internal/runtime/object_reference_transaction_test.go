@@ -831,10 +831,7 @@ func TestCloneOwnedObjectReferencesRetainsPartialLeaseBeforeLaterRetainPanic(t *
 	retainCause := errors.New("later RetainObjectReference panic")
 	source := UserDefinedValueWithIdentity("PartialLeasePanic", "partial-lease-panic-v1", map[string]Variant{
 		"Alpha": ObjectValue(&partialLeaseThenPanicOwner{lease: alpha}),
-		"Beta": ObjectValue(&partialLeaseThenPanicOwner{
-			lease: beta,
-			retainErr: errors.New("Beta returned a lease and an error"),
-		}),
+		"Beta": ObjectValue(&partialLeaseThenPanicOwner{lease: beta}),
 		"Gamma": ObjectValue(&partialLeaseThenPanicOwner{panicValue: retainCause}),
 	})
 
