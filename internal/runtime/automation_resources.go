@@ -344,11 +344,8 @@ func (s *AutomationResourceScope) Close() error {
 	s.mu.Unlock()
 
 	// Completed resources outside the retained dependency closure can now
-	// release their owner links. Retained prerequisites remain attached.
-	// Completed prerequisite nodes may have been retained while dependents
-	// were live. Once this scope pass has processed the whole snapshot, clear
-	// their owner links along with removing them from the registry. Do this
-	// after releasing the scope lock to preserve resource -> scope lock order.
+	// release their owner links. Do this after releasing the scope lock to
+	// preserve resource -> scope lock order.
 	for _, resource := range resources {
 		if retainedSet[resource] {
 			continue
