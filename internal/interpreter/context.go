@@ -4850,7 +4850,19 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 		} else {
 			return fmt.Errorf("Get: declaration stream UDT requires Random or Binary mode")
 		}
-		if decodeErr != nil { return decodeErr }
+		if decodeErr != nil {
+			// Binary UDT reads are staged so a failed decode cannot partially
+			// mutate the destination. When the decoder reports a short field,
+			// publish the physical-EOF cursor and incomplete-Get state that a
+			// direct short read would have produced.
+			if file.mode == VBAFileBinary && strings.Contains(strings.ToLower(decodeErr.Error()), "short ") {
+				if !udtBinaryStartValid { return fmt.Errorf("%w (missing staged Binary UDT position)", decodeErr) }
+				if commitErr := c.CommitIncompletePeekedFileBytes(number, udtBinaryStart, len(data)); commitErr != nil {
+					return errors.Join(decodeErr, commitErr)
+				}
+			}
+			return decodeErr
+		}
 		if consumed > len(data) {
 			return fmt.Errorf("Get: UDT stream decoder consumed %d bytes from %d-byte buffer", consumed, len(data))
 		}
