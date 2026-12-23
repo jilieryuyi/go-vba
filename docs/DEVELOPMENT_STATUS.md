@@ -413,3 +413,18 @@
 | Isolate trigger to one failed forward write | Committed on main | 100% |
 | Focused regression verification | Awaiting local test run | 0% |
 | Runtime package regression suite | Pending | 0% |
+
+
+## 2026-12-24 — Class Method ParamArray fixture declaration
+
+- [x] Confirmed the registration error came from the test's hand-built AST, not ParamArray packing: the parameter had `ParamArray: true` but lacked `IsArray: true`, which the common declaration validator correctly requires for VBA's `ParamArray values() As Variant` shape.
+- [x] Updated the existing regression fixture in `internal/interpreter/class_byref_test.go`; production validation and runtime binding are unchanged. No additional test file.
+- [ ] Focused test and adjacent ParamArray/Class Method regressions: pending local execution (not inferred from CI).
+- [ ] Full `internal/interpreter` package test: pending local execution.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Root-cause diagnosis | Complete | 100% |
+| Test fixture correction | Committed on main (`5aa7dd95`) | 100% |
+| Focused regression verification | Pending local execution | 0% |
+| Adjacent and package regression verification | Pending local execution | 0% |
