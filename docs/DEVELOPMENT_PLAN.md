@@ -1,3 +1,18 @@
+## 2026-12-24 — Avoid validation-only reads of nested ByRef snapshots
+
+- [x] Followed the remaining six-clone regression to the ByRef conversion branch: after acquiring and registering the outer snapshot, `current.validateDepth()` recursively read nested ByRef values; recursive conversion then read those same nested references again. This duplicated snapshot acquisition at each nested level.
+- [x] Removed the recursive validation pre-pass for an acquired ByRef snapshot. The snapshot is now passed directly into recursive conversion, which validates scalar payloads and SAFEARRAY descriptors while registering each independently-owned ByRef snapshot exactly once.
+- [x] Kept descriptor base-type checking and conversion depth limits; reused the existing nested repeated-alias test in `automation_value_test.go`.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationValueToVariantRollsBackRepeatedAliasesAcrossNestedArrays$' -count=1 -v -timeout 10s`.
+- [ ] Re-run the nested failed-rollback retry test, flat/nested repeated-alias tests, SAFEARRAY validation, and full runtime suite. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify recursive validation as duplicate nested snapshot source | Complete | 100% |
+| Remove validation-only nested ByRef reads | Committed on `main` | 100% |
+| Preserve recursive conversion validation and cleanup registration | Implemented; awaiting focused test | 100% |
+| Focused and adjacent runtime tests | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Keep nested ByRef snapshot cleanup inside the conversion transaction
 
 - [x] Traced the single-clone failure to generic `value.Validate()` running before array conversion. For nested arrays it recursively read and closed ByRef snapshots as a validation side effect; with injected Release failures, conversion aborted during this preflight before acquiring the two snapshots the regression intended to exercise.
