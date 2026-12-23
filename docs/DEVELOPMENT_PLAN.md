@@ -2387,3 +2387,17 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Identify private-by-default module variables as the cause | Complete | 100% |
 | Make fixture visibility explicit without weakening production access checks | Committed on main (4956e990) | 100% |
 | Focused and adjacent interpreter regression execution | Awaiting test execution | 0% |
+
+
+## 2026-12-24 — Resolve nested UDT field declarations through the active type scope
+
+- [x] Traced the failure to `udtFieldCell` using package-level `variableDefault` to inspect a non-array field's declared type. That helper recognizes intrinsic VBA types only, so a valid nested UDT field such as `Payload As ByRefArrayLeaf` failed with "unsupported declaration type" before ByRef alias binding could proceed.
+- [x] Switched the field metadata lookup to `c.variableDefault`, which resolves intrinsic, Enum, and UDT declarations through the active module/project scope. Numeric declared-kind metadata remains unchanged; nested UDT fields continue through the existing identity checks and writeback path.
+- [x] Reused `lvalue.go` and the existing `udt_byref_nested_array_field_writeback_test.go`; no new files and no visibility/type-validation relaxation.
+- [ ] Run `TestByRefNestedUDTArrayFieldMutationWritesBackAcrossFrames` plus adjacent nested UDT field ByRef, UDT identity graph, and array writeback tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify intrinsic-only type lookup in UDT field proxy construction | Complete | 100% |
+| Resolve field declaration types using active interpreter scope | Committed on main (977d58ec) | 100% |
+| Focused and adjacent interpreter regression execution | Awaiting test execution | 0% |
