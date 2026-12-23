@@ -885,10 +885,10 @@ func (o *nestedRollbackOrderObject) Close() error {
 
 func TestCloneOwnedAutomationValueNestedRollbackPreservesReverseOrderAcrossRetries(t *testing.T) {
 	var releaseOrder []string
-	firstCalls, secondCalls := 0, 0
+	firstCalls, secondCalls, deepestCalls := 0, 0, 0
 	first := &nestedRollbackOrderObject{name: "first", order: &releaseOrder, closeCalls: &firstCalls, failFirst: true}
 	second := &nestedRollbackOrderObject{name: "second", order: &releaseOrder, closeCalls: &secondCalls, failFirst: true}
-	deepest := &nestedRollbackOrderObject{name: "deepest", order: &releaseOrder, failClone: true}
+	deepest := &nestedRollbackOrderObject{name: "deepest", order: &releaseOrder, closeCalls: &deepestCalls, failClone: true}
 
 	value := AutomationValue{
 		VARTYPE: AutomationVTArray | AutomationVTVariant,
@@ -922,8 +922,8 @@ func TestCloneOwnedAutomationValueNestedRollbackPreservesReverseOrderAcrossRetri
 	if firstCalls != 1 || secondCalls != 1 {
 		t.Fatalf("initial rollback calls: first=%d second=%d, want 1 each", firstCalls, secondCalls)
 	}
-	if deepest.closeCalls != 0 {
-		t.Fatalf("source object at failing leaf was released %d times", deepest.closeCalls)
+	if deepestCalls != 0 {
+		t.Fatalf("source object at failing leaf was released %d times", deepestCalls)
 	}
 
 	if err := cloneErr.RetryCleanup(); err != nil {
