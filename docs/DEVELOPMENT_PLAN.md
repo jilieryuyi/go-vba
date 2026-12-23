@@ -1117,3 +1117,18 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Separate Clone panic injection from snapshot identity | Committed on main | 100% |
 | Focused regression verification | Awaiting local execution | 0% |
 | Runtime package verification | Awaiting local execution | 0% |
+
+
+## 2026-12-24 — Begin failure must not queue a still-published source owner
+
+- [x] Traced `TestAutomationOwnedReferenceBeginRetainsMultipleSnapshotReleasePanicsIndependently`: the third cell's Clone panic entered Begin's snapshot-failure branch, which unconditionally queued that cell's source owner even though it was still the cell's live published owner. This produced the unexpected `cellC.pending == 1` and duplicated ownership.
+- [x] Changed Begin failure cleanup to retain the source owner only when a concurrent Write/Close has detached it (or closed the cell), with a deduplicating check under the cell mutex. A still-published owner remains owned solely by `cell.owner`; failed snapshot owners from earlier cells continue to be retained independently as before.
+- [x] Updated production code in the existing `internal/runtime/automation_owned_reference.go`; no new files.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationOwnedReferenceBeginRetainsMultipleSnapshotReleasePanicsIndependently$' -count=1 -v`, the related Begin clone/release panic tests, and `go test ./internal/runtime -count=1`. This GitHub editing session cannot execute Go tests; no passing result is claimed. CI results are intentionally ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify duplicate retention of still-published source owner | Complete | 100% |
+| Retain source owner only after concurrent detach | Committed on main | 100% |
+| Focused Begin cleanup verification | Awaiting local execution | 0% |
+| Runtime package verification | Awaiting local execution | 0% |
