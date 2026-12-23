@@ -265,3 +265,19 @@
 | Correct the test fixture without weakening assignment validation | Committed on main | 100% |
 | Focused runtime test verification | Awaiting user run | 0% |
 | Runtime package regression verification | Pending | 0% |
+
+
+## 2026-12-24 — Array builtin object-reference ownership transfer
+
+- [x] Traced `TestArrayBuiltinTransfersSuccessfulObjectArgumentsToResult` to the registered `Array` intrinsic: it returned `runtime.ArrayWithLowerBound` directly, whose ordinary value-copy semantics intentionally do not acquire object-reference leases.
+- [x] Updated the `Array` builtin to pass the constructed array through `runtime.CloneOwnedObjectReferences` before returning it. This acquires independent ownership for object arguments in the result and uses the runtime transaction's rollback behavior if cloning fails; the general-purpose borrowed `runtime.Array` constructor remains unchanged.
+- [x] Kept the change localized to the existing builtin implementation; no extra test file or production runtime API was introduced.
+- [ ] Run `go test ./internal/interpreter -run '^(TestArrayBuiltinTransfersSuccessfulObjectArgumentsToResult|TestArrayBuiltinReleasesEarlierObjectArgumentsWhenLaterEvaluationFails|TestArrayBuiltinPreflightsAllArgumentsBeforeEvaluation)$' -count=1 -v`.
+- [ ] Run the full interpreter package tests after the focused cases pass.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose Array result ownership loss | Complete | 100% |
+| Retain object references in successful Array results | Committed on main | 100% |
+| Focused Array builtin regression verification | Awaiting user run | 0% |
+| Interpreter package regression verification | Pending | 0% |
