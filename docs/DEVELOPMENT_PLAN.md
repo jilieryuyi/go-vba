@@ -3260,3 +3260,18 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Clear both lock bookkeeping maps after provider Close success | Committed on main (f94f36c2) | 100% |
 | Verify failed Close preserves state and successful retry clears all state | Pending local execution | 0% |
 | Adjacent file-lock lifecycle and interpreter package verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Route host-failure fixture opens through injected stream wrapper
+
+- [x] Diagnosed why `TestCloseFileNumberPreservesWrappedHostErrorMetadata` observed a nil mapped error: the embedded `memoryIOFileSystem.OpenFileWithLock` method was promoted and bypassed the fixture's `OpenFile` override, so the configured `closeErr` never reached the registered stream.
+- [x] Added an explicit `OpenFileWithLock` implementation to `hostFailureFileSystem`. It routes through the fixture's wrapped `OpenFile` and preserves the base fixture's lock-mode bookkeeping.
+- [x] Kept the correction in the existing `internal/interpreter/builtin_file_io_test.go`; no production error-mapping change and no new test file.
+- [ ] Run `TestCloseFileNumberPreservesWrappedHostErrorMetadata`, neighboring Seek/LOF/EOF host metadata tests, and `go test ./internal/interpreter -count=1` locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify promoted optional-interface method bypassing host error injection | Complete | 100% |
+| Explicitly forward OpenFileWithLock through host-failure wrapper | Committed on main (1174ef85) | 100% |
+| Verify Close preserves HostError number, description, source, help file/context and cause | Pending local execution | 0% |
+| Adjacent host I/O metadata and interpreter package verification | Pending local execution | 0% |
