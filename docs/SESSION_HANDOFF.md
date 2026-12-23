@@ -484,3 +484,11 @@ Next actions:
 - Failure: `TestByValNestedUDTFunctionReturnIsIndependent` reports that nested field `InnerRecord` cannot be resolved while constructing the Function return UDT default.
 - Changed `lookupUserType`: after the active module's `userTypes` map misses, inspect that same active module's AST declarations for the UDT. This is a narrowly scoped lexical fallback; it does not broaden visibility into other modules or referenced projects.
 - The existing regression in `udt_test.go` is retained. Local Go test execution remains pending; no pass claimed. CI ignored.
+
+
+## Continuation — ByVal nested typed-object-array isolation test fixture
+
+- Starting `main` HEAD: `e70f21154f40380ca2d12f07965411e2c5dd18f0`.
+- Failure: `TestByValNestedUDTTypedObjectArrayElementReplacementIsIsolated` attempted to evaluate module-local `source.Items(0)` through the root EvaluationContext. StandardModule variables live in the registered module's own Environment.
+- Updated the test to read `source` through `ctx.modules[normalizeIdentifier(module.Name)].variables`, then inspect its `Items(0)` element. The same helper is used before and after the ByVal call, preserving the object identity/isolation checks.
+- No production runtime change; existing `udt_test.go` retained. Focused and adjacent local Go tests remain pending; no pass claimed. CI ignored.
