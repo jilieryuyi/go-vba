@@ -4554,7 +4554,7 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) (resultErr
 		// discard the active fault's Resume cursor. VBA still permits Resume
 		// Next to finish that recovery; only subsequent errors become
 		// unhandled. Other On Error modes replace the pending recovery state.
-		if !wasHandlingError {
+		if !wasHandlingError || node.Mode != ast.OnErrorDisable {
 			c.resumeState.continuation = nil
 			c.resumeState.retryContinuation = nil
 		}
