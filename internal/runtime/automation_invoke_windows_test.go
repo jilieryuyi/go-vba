@@ -974,9 +974,11 @@ func TestAutomationValueFromNativeSafeArrayRollsBackNestedMixedCOMReferences(t *
 	if releases[dispatchPointer] != 2 || releases[unknownPointer] != 2 {
 		t.Fatalf("retried Release counts: dispatch=%d unknown=%d", releases[dispatchPointer], releases[unknownPointer])
 	}
-	if clearCalls != 3 { t.Fatalf("temporary VARIANT clear calls=%d, want 3", clearCalls) }
+	// Three outer SAFEARRAY elements plus the nested SAFEARRAY element each
+	// produce an independent temporary VARIANT that must be cleared once.
+	if clearCalls != 4 { t.Fatalf("temporary VARIANT clear calls=%d, want 4", clearCalls) }
 	if err := scope.Close(); err != nil { t.Fatalf("idempotent scope.Close: %v", err) }
-	if releases[dispatchPointer] != 2 || releases[unknownPointer] != 2 || clearCalls != 3 {
+	if releases[dispatchPointer] != 2 || releases[unknownPointer] != 2 || clearCalls != 4 {
 		t.Fatalf("cleanup repeated: dispatch=%d unknown=%d clears=%d", releases[dispatchPointer], releases[unknownPointer], clearCalls)
 	}
 }
