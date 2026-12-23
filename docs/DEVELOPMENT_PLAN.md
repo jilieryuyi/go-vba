@@ -1,3 +1,20 @@
+## 2026-12-24 — Transfer failed cleanup groups atomically for retry
+
+- [x] Traced the regression to `TransferResourcesTo` still rejecting every closed source, while single-resource `TransferTo` already permits handoff after a completed failed cleanup pass.
+- [x] Align group-transfer eligibility: allow a completed source close with a retained error result to hand off pending obligations; reject active close passes and successfully closed sources.
+- [x] Preserve atomic validation and commit, active-use checks, resource eligibility, registry membership, and both directions of dependency-closure validation.
+- [x] Reused `TestAutomationResourceFailedCleanupSetTransfersAtomicallyForRetry` in `automation_resources_test.go`; no new test file added.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationResourceFailedCleanupSetTransfersAtomicallyForRetry$' -count=1 -v -timeout 10s`.
+- [ ] Re-run failed single/group cleanup handoff, complete dependency-group transfer races, and `go test ./... -count=1 -v -timeout 10s`. Ignore CI results; GitHub editing tools cannot execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify inconsistent source-scope eligibility between single and group transfer | Complete | 100% |
+| Permit atomic handoff from completed failed source scopes | Committed on `main` (`39403e16`) | 100% |
+| Preserve dependency closure and concurrent-close guards | Complete | 100% |
+| Focused and adjacent runtime verification | Awaiting local execution | 0% |
+| Full Go test suite | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Allow retry handoff from completed failed resource scopes
 
 - [x] Reproduced the guard mismatch in `TestAutomationResourceFailedCleanupCanTransferToRetryOwner`: the transfer path inferred eligibility from the scope's aggregate `closeErr`, even though the resource itself remained a registered, retryable cleanup obligation.
