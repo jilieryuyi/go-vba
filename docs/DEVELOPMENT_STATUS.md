@@ -458,3 +458,18 @@
 | Root-cause diagnosis | Complete | 100% |
 | Public access fixture correction | Committed on main (`dda27fea`) | 100% |
 | Focused and package regression verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Class Optional default error restores the Nothing receiver sentinel
+
+- [x] The failing test's root environment and module state were already restored. The remaining `currentObject=Empty` came from `NewEvaluationContext` leaving the Variant field at its Go zero value.
+- [x] Initialized `currentObject` to `runtime.Nothing()`, the correct sentinel outside a Class instance procedure. This ensures nested class-call restoration returns to Nothing on success and error paths.
+- [x] Existing `TestClassOptionalDefaultRestoresInstanceAfterNestedMethodCall` remains the regression; no additional test file.
+- [ ] Focused and adjacent Class Optional/default/nested invocation tests: pending local execution.
+- [ ] Full `internal/interpreter` package test: pending local execution.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Root sentinel diagnosis | Complete | 100% |
+| Context sentinel initialization | Committed on main (`d8004e6f`) | 100% |
+| Focused and package regression verification | Pending local execution | 0% |
