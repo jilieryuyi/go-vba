@@ -4194,7 +4194,7 @@ func TestBinaryGetPartialDynamicVariantArrayPreservesAllDestinationElements(t *t
 	// descriptor; each element carries its own Variant descriptor.
 	fs.files["partial-binary-variant-array.dat"] = &memoryVBAStream{data: []byte{
 		3, 0, 0x40, 0xe2, 0x01, 0x00,
-		11, 0, 0xff,
+		0x11, 0x00, 0xff,
 	}}
 	executeFileSource(t, ctx, `Dim values() As Variant
 ReDim values(0 To 1)
