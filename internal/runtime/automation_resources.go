@@ -315,9 +315,12 @@ func (s *AutomationResourceScope) Close() error {
 		late = append(late, s.resources[len(resources):]...)
 	}
 	s.resources = append(pending, late...)
+	s.mu.Unlock()
+
 	// Completed prerequisite nodes may have been retained while dependents
 	// were live. Once this scope pass has processed the whole snapshot, clear
-	// their owner links along with removing them from the registry.
+	// their owner links along with removing them from the registry. Do this
+	// after releasing the scope lock to preserve resource -> scope lock order.
 	for _, resource := range resources {
 		if pendingSet[resource] {
 			continue
@@ -328,7 +331,6 @@ func (s *AutomationResourceScope) Close() error {
 		}
 		resource.mu.Unlock()
 	}
-	s.mu.Unlock()
 
 	// A resource may finish an independent Close after the scope snapshot
 	// classified it as pending but before this pass committed its registry.
