@@ -1,3 +1,18 @@
+## 2026-12-24 — Deduplicate transaction cells before acquiring locks
+
+- [x] Diagnosed `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases`: it intentionally passes the same cell twice to Begin. The input collection checked `tx.snapshots` for duplicates, but snapshots are populated only after all source cells have been locked and pinned. The duplicate therefore entered `ordered` twice and the goroutine deadlocked locking the same non-reentrant `cell.mu`.
+- [x] Added a dedicated `seenCells` set during input validation/collection. Repeated pointers now contribute one lock/pin/snapshot, while distinct cells with a conflicting identity are still rejected.
+- [x] Kept the fix local to `BeginAutomationOwnedReferenceTransaction`; the existing transfer/release test already covers duplicate input and snapshot deduplication. No new test file.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases$' -count=1 -v -timeout 10s` on a local checkout synchronized to this `main` commit.
+- [ ] Re-run transaction Begin duplicate-cell, Commit/Rollback transfer, identity collision, and concurrent commit tests; then the focused Owned Reference Runtime group and `go test ./... -count=1 -v -timeout 10s`. Ignore CI results as requested; this GitHub editing session cannot execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose duplicate-cell lock deadlock | Root cause confirmed | 100% |
+| Deduplicate input pointers before locking | Committed on `main`; local execution pending | 90% |
+| Preserve identity collision and single-snapshot semantics | Logic retained; regression execution pending | 90% |
+| Focused and full Go verification | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Correct Commit cleanup retry fixture for every owned clone
 
 - [x] Diagnosed `TestAutomationOwnedReferenceTransactionCommitCleanupFailureCanBeRetried`: `BeginAutomationOwnedReferenceTransaction` creates an independently owned snapshot clone. The fixture's Clone method copies `failClose` into that clone, but the test previously cleared the failure flag only on the original cell owner. Consequently the explicit retry correctly continued to report the still-failing snapshot clone's Release.
