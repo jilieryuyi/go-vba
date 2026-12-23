@@ -1,3 +1,18 @@
+## 2026-12-24 — Declare the Binary variable-length String array in VBA source
+
+- [x] Traced the failing fixture to a host-injected runtime array: runtime element values alone do not establish the VBA declaration's homogeneous array element type for Binary Get/Put dispatch.
+- [x] Reworked the existing regression to declare `values(-1 To 0) As String` and `tail As Long` in VBA source, then initialize them in source before Put. This follows the typed-source fixture pattern used by the preceding homogeneous-array regressions.
+- [x] Kept the original boundary regression: after overwriting destination strings with lengths 3 and 2, Get must restore `abc` and `xy`, and the following Long must still decode as 123456. No production-code change or new test file.
+- [ ] Run `go test ./internal/interpreter -run '^TestBinaryGetPutVariableLengthStringArrayFromSource$' -count=1 -v -timeout 10s`.
+- [ ] If the tail boundary still fails, add a Put-byte assertion before changing codec logic; then inspect Binary string-array dispatch and consumed-byte accounting. Re-run adjacent homogeneous/Variant String-array, scalar-following-array, and interpreter tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify missing VBA element-type metadata in host-injected fixture | Complete | 100% |
+| Convert regression to source-declared String array | Committed on `main`; awaiting focused test | 100% |
+| Focused and adjacent Binary String-array tests | Pending local execution | 0% |
+| Full interpreter package verification | Pending | 0% |
+
 ## 2026-12-24 — Align Binary partial-Get expectation with the cursor after positioned Put
 
 - [x] Traced the failure to the test's cursor expectation, not 1-based positioning: Get at position 2 reads bytes at offsets 1–2 and leaves the cursor at offset 3; Put at position 2 writes two bytes at offsets 1–2 and likewise leaves the cursor at offset 3.
