@@ -77,7 +77,10 @@ func validateAtomicFencedMutationBridgeCall(
 		return err
 	}
 	if err := request.Validate(); err != nil {
-		return err
+		// A malformed request is an invalid adapter invocation regardless of
+		// which individual identity field failed validation. Preserve the
+		// specific validation sentinel for callers that need finer diagnosis.
+		return fmt.Errorf("%w: invalid operation request: %w", ErrInvalidHostArgumentTransaction, err)
 	}
 	if err := validateReconciliationMutation(mutation); err != nil {
 		return err
