@@ -900,19 +900,16 @@ func TestBuildNativeAutomationVariantArgBufferClearsTransferredSafeArraysInRever
 	safeArrayDestroyCall = func(pointer uintptr) uintptr { destroyOrder = append(destroyOrder, pointer); return 0 }
 	var clearOrder []uintptr
 	failedSecondArrayClear := false
-	var bufferBase uintptr
 	variantClearCall = func(address unsafe.Pointer) uintptr {
-		if bufferBase == 0 {
-			bufferBase = uintptr(address) - NativeAutomationVariantArgSize()
+		layout := (*nativeVARIANTARGLayout)(address)
+		if AutomationVARTYPE(layout.vt) != AutomationVTArray|AutomationVTVariant {
+			// Recursive SAFEARRAY construction clears its scalar temporaries
+			// before the completed arrays are transferred into the argument buffer.
+			return 0
 		}
-		offset := uintptr(address) - bufferBase
-		var pointer uintptr
-		if offset == NativeAutomationVariantArgSize() {
-			pointer = pointers[1]
-		} else if offset == 0 {
-			pointer = pointers[0]
-		} else {
-			t.Errorf("VariantClear address offset=%d, want 0 or one stride", offset)
+		pointer := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
+		if pointer != pointers[0] && pointer != pointers[1] {
+			t.Errorf("VariantClear array pointer=%#x is unknown", pointer)
 			return uintptr(uint32(0x80004005))
 		}
 		clearOrder = append(clearOrder, pointer)
