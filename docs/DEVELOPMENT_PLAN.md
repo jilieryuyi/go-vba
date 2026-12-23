@@ -2805,3 +2805,18 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Use context-aware UDT default resolution for Host reference cells | Committed on main (f91e95de) | 100% |
 | Focused Host UDT-array concurrent replacement conflict regression | Pending local execution | 0% |
 | Adjacent Host array and interpreter regressions | Pending local execution | 0% |
+
+
+## 2026-12-24 — Correct Class Method ParamArray declaration fixture
+
+- [x] Traced `TestClassMethodParamArrayBindsToVariantArray` to class registration's shared declaration validator. The manually constructed AST marked the parameter as `ParamArray` and `ByVal Variant`, but omitted `IsArray: true`, unlike existing valid ParamArray fixtures and parser-produced declarations (`ParamArray name() As Variant`).
+- [x] Corrected only the fixture in the existing `internal/interpreter/class_byref_test.go` by setting `IsArray: true`. Kept the production validator's required array-shape check unchanged; no new test file.
+- [ ] Run `go test ./internal/interpreter -run '^TestClassMethodParamArrayBindsToVariantArray$' -count=1 -v -timeout 10s` locally, then run the existing ParamArray declaration/binding and Class Method ByRef regressions.
+- [ ] Run `go test ./internal/interpreter -count=1`. CI results are excluded from local verification decisions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose malformed Class Method ParamArray AST fixture | Complete | 100% |
+| Align fixture with the required Variant-array declaration shape | Committed on main (`5aa7dd95`) | 100% |
+| Focused Class Method ParamArray regression | Pending local execution | 0% |
+| Adjacent ParamArray and Class Method argument regressions | Pending local execution | 0% |
