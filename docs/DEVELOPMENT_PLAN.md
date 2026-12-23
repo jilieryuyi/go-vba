@@ -2315,3 +2315,19 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Permit late buffer cleanup registration while no Close pass is executing | Committed on main (b9346cf4) | 100% |
 | Focused Windows COM-reference regression | Awaiting Windows execution | 0% |
 | Adjacent lease/cleanup regressions | Pending | 0% |
+
+
+## 2026-12-24 — Isolate transferred SAFEARRAY cleanup failure injection from element-temporary cleanup
+
+- [x] Traced the unexpected first-slot error: SAFEARRAY construction clears each temporary element VARIANT before the outer argument buffer is built. The test's global one-shot `variantClearCall` failure was consumed by this legitimate VT_I4 temporary cleanup, not by the transferred VT_ARRAY|VT_VARIANT slot.
+- [x] Updated the existing regression fixture to inspect the VARIANT VARTYPE and inject its one-shot HRESULT failure only for the transferred SAFEARRAY-bearing VARIANTARG. Temporary scalar element cleanup now succeeds independently.
+- [x] Kept the regression beside the other VARIANTARG/SAFEARRAY tests in `automation_variant_windows_test.go`; no new file and no production behavior change.
+- [ ] Run `TestBuildNativeAutomationVariantArgBufferReclaimsTransferredSafeArrayAfterLaterMarshalFailure` on Windows/amd64 and verify the second-slot marshal error is preserved, the first array clear failure remains retryable, and SafeArrayDestroy occurs exactly once on retry.
+- [ ] Run neighboring transferred SAFEARRAY reverse-order/retry and nested SAFEARRAY cleanup tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify failure-injection collision with temporary element VariantClear | Complete | 100% |
+| Scope injected failure to transferred SAFEARRAY VARIANTARG | Committed on main (c7735e6f) | 100% |
+| Focused Windows regression execution | Awaiting Windows execution | 0% |
+| Adjacent SAFEARRAY cleanup regressions | Pending | 0% |
