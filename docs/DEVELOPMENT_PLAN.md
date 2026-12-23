@@ -1,3 +1,20 @@
+## 2026-12-24 — Transfer retryable resources out of failed scopes
+
+- [x] Traced the failure to `AutomationResource.TransferTo`: it rejected every closed source scope, even when a completed Close pass had retained this resource because its cleanup panicked or failed.
+- [x] Relaxed only the single-resource transfer guard: a resource may move from a source whose Close pass has finished with an error, provided the source is no longer actively closing and the resource itself remains pending. Transfers from actively closing or successfully closed scopes remain rejected.
+- [x] Kept dependency-connected group transfer semantics unchanged; the existing regression explicitly requires group transfer to remain rejected after source Close was requested.
+- [x] Reused the regression in `automation_resources_test.go`; no new test file added.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationResourceCleanupPanicCanTransferAcrossScopesAndRetry$' -count=1 -v -timeout 10s`.
+- [ ] Re-run single-resource/group transfer, failed cleanup, and concurrent transfer regressions, then `go test ./... -count=1 -v -timeout 10s`. Ignore CI results; GitHub editing tools cannot execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify closed-source rejection of retained failed cleanup | Complete | 100% |
+| Allow safe single-resource handoff after failed Close | Committed on `main` (`b16dc7e7`) | 100% |
+| Preserve stricter group-transfer and in-flight-close guards | Complete | 100% |
+| Focused and adjacent runtime verification | Awaiting local execution | 0% |
+| Full Go test suite | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Drain snapshot rollback after concurrent owner Close
 
 - [x] Traced the missing retry: a snapshot clone could fail after a concurrent Close had pinned teardown. `finishSnapshot` completed the source owner's cleanup, but `snapshotPinned` always deferred the independent nested-clone rollback scope, leaving it queued despite Close having finished.
