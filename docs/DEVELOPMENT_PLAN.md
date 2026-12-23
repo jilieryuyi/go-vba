@@ -2776,3 +2776,18 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Register the manually constructed instance before the Host invocation | Committed on main (e332d2cc) | 100% |
 | Focused lease-release retry and final disposal regression | Pending local execution | 0% |
 | Adjacent Host lease and Context lifecycle regressions | Pending local execution | 0% |
+
+## 2026-12-24 — Resolve UDT element declarations during Host ByRef array binding
+
+- [x] Traced `TestClassHostVersionedUDTArrayAliasesCommitNestedFieldMutationOnce`: the Host ByRef array binding path called the primitive-only `variableDefault` for the parameter element declaration. For `ItemRecord`, this returned `unsupported declaration type` before the existing context-aware UDT identity and element-graph validation could run.
+- [x] Updated all seven parameter-type default lookups in argument binding to use `variableDefaultForType`, which resolves registered UDT declarations, builds their typed default values and preserves recursive UDT detection. Primitive, Enum and Object handling remains centralized in the same resolver.
+- [x] Kept the regression in the existing `internal/interpreter/class_host_test.go`; no new test file. Host lease, snapshot/CAS and nested-field commit behavior are unchanged.
+- [ ] Run `go test ./internal/interpreter -run '^TestClassHostVersionedUDTArrayAliasesCommitNestedFieldMutationOnce$' -count=1 -v -timeout 10s`.
+- [ ] Run Host UDT-array alias/ByRef regressions, UDT argument binding and nested-field mutation tests, then the full interpreter package. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify primitive-only parameter default lookup in UDT Host-array binding | Complete | 100% |
+| Route parameter declaration defaults through context-aware UDT resolver | Committed on main (0ab64a00) | 100% |
+| Focused versioned UDT-array alias nested mutation regression | Pending local execution | 0% |
+| Adjacent UDT ByRef/array and interpreter regressions | Pending local execution | 0% |
