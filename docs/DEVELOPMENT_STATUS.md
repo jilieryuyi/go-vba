@@ -503,3 +503,17 @@
 | Root cause diagnosis | Complete | 100% |
 | Declaration-aware nested UDT writeback | Committed on main (`db427c2d`) | 100% |
 | Focused and package regression verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Multidimensional UDT array nested field writeback
+
+- [x] Updated nested UDT field writeback to use the UDT default already captured in the receiver when the lexical declaration frame is unavailable. The captured declaration identity is checked before cloning the value; recursive UDT identity validation is retained.
+- [x] Existing `TestClassPropertyLetByRefMultidimensionalUDTArrayAfterPreserve` is the regression; no new test file.
+- [ ] Focused and adjacent UDT array tests: pending local execution.
+- [ ] Full `internal/interpreter` package test: pending local execution.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Root cause diagnosis | Complete | 100% |
+| Captured-identity nested UDT writeback | Committed on main (`0f78e334`) | 100% |
+| Focused and package regression verification | Pending local execution | 0% |
