@@ -3030,3 +3030,17 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Verify cleanup callback attempt sequence | Complete | 100% |
 | Correct retry-count assertions | Committed on main (f588e0bf) | 100% |
 | Focused and runtime package verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Exercise Automation clone panic after a successful earlier lease acquisition
+
+- [x] Diagnosed the false-negative panic assertion: the first array element used `panicRetryCleanupOwner`, whose Retain callback returns a non-nil lease together with an error. Clone therefore stopped at element 0 and never invoked the Automation clone callback at element 1.
+- [x] Added a narrowly scoped fixture owner whose Retain succeeds; its lease still fails on the initial rollback Close, while the following Automation wrapper triggers the intended panic.
+- [x] Reused `internal/runtime/object_reference_test.go`; production code unchanged and no new test file.
+- [ ] Run `TestCloneOwnedObjectReferencesAutomationClonePanicRollsBackEarlierLeases` and `go test ./internal/runtime -count=1` locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Verify test reaches the Automation clone panic | Complete | 100% |
+| Correct first-element lease fixture | Committed on main (7eb3f07e) | 100% |
+| Focused and runtime package verification | Pending local execution | 0% |
