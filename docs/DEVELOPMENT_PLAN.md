@@ -1205,3 +1205,22 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Identify residual failure in independent Begin snapshot fixture | Complete | 100% |
 | Align retry fixture state across old owner and snapshot clone | Committed on main | 100% |
 | Focused and transaction-wide verification | Awaiting local execution | 0% |
+
+
+## 2026-12-24 — Commit must drain newer partial-Clone cleanup before older transaction owners
+
+- [x] Re-fetched the current remote `main` sources and the failing regression in the consolidated `internal/runtime/automation_owned_reference_test.go`. The latest observed `main` commit before this plan update is `e45e2c56bfcde18e70496c2a88a3b874b8ab7a2b`.
+- [x] Confirmed the regression deliberately leaves one failed partial-Clone cleanup scope after StageBatch has already attempted its initial rollback and retry. The Commit contract under test requires that newer scope to be released before older staged/snapshot cleanup obligations.
+- [x] Inspected `Commit`, `detachPrivateOwnersLocked`, `closeOwners`, and `retryCleanupStatus`. Clone scopes and owners are sorted by a shared acquisition sequence once they enter the retry pass; however, the observed result `[partial-clone]` proves that this pass is not processing the complete expected owner set. Do not weaken the event-order assertion or infer that the shared sort alone guarantees correct queue hand-off.
+- [ ] Trace the exact ownership state at Commit entry and after `detachPrivateOwnersLocked`: staged owners, snapshot owners, `pending`, `pendingImmediate`, `pendingCloneCleanup`, and their sequence maps. In particular, distinguish staged values transferred into cells from older owners that Commit is actually obligated to release; preserve the transaction's publication semantics.
+- [ ] Add focused state assertions to this existing test (no new test file) or instrument a temporary local reproduction to identify which expected owner is omitted before changing production cleanup behavior.
+- [ ] Once the omitted-owner/queue-boundary is proven, fix the shared Commit cleanup hand-off so eligible newer clone rollback is drained before older retained owners, preserving LIFO order and retryability.
+- [ ] Run the single regression, related Commit/StageBatch cleanup-order tests, then `go test ./internal/runtime -count=1` from the user's synchronized checkout. This GitHub editing session cannot execute Go tests; no test pass is claimed. CI results remain intentionally ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reconcile reported failure with current main source | Complete | 100% |
+| Identify exact owner omitted from Commit cleanup pass | In progress; queue/ownership trace required | 45% |
+| Correct Commit LIFO cleanup hand-off | Not changed; awaiting proven owner classification | 0% |
+| Focused regression verification | Awaiting local Go execution | 0% |
+| Runtime package verification | Pending | 0% |
