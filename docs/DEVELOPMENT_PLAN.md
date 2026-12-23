@@ -2622,3 +2622,18 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Declare fixture fields public without weakening runtime access checks | Committed on main (492e436c) | 100% |
 | Focused typed class-array identity regression | Pending local execution | 0% |
 | Adjacent class array and access-control regressions | Pending | 0% |
+
+## 2026-12-24 — Accept setter-only VBA class default members
+
+- [x] Traced `TestClassDefaultMemberAssignmentPreservesNamedByRefArguments`: its `Item` default member is a public `Property Let` used only for indexed/default assignment; registration incorrectly required a public `Property Get` or `Function`, rejecting valid setter-only default members.
+- [x] Updated `resolveClassDefaultMember` to recognize public `Property Let` and `Property Set` declarations as callable default-member entry points for assignment, while preserving the single-public-getter/function validation for read/invocation paths.
+- [x] Reused `internal/interpreter/class_runtime.go` and the existing regression in `internal/interpreter/class_advanced_runtime_test.go`; no new test files.
+- [ ] Run `go test ./internal/interpreter -run '^TestClassDefaultMemberAssignmentPreservesNamedByRefArguments$' -count=1 -v -timeout 10s`.
+- [ ] Run adjacent default-member read/indexed-call validation, Property Let/Set dispatch, named/optional ByRef binding, and full interpreter tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose default-member validation excluding setter-only declarations | Complete | 100% |
+| Allow public Property Let/Set as assignment-capable default members | Committed on main (3b17b282) | 100% |
+| Focused named ByRef default-member assignment regression | Pending local execution | 0% |
+| Adjacent default-member getter/setter and argument-binding regressions | Pending | 0% |
