@@ -2509,3 +2509,19 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Restore active-module AST fallback | Committed on main; awaiting local execution | 100% |
 | Focused nested UDT Function return regression | Pending local execution | 0% |
 | Adjacent UDT return/copy regressions | Pending | 0% |
+
+
+## 2026-12-24 — Fix module-local source lookup in ByVal object-array isolation test
+
+- [x] Diagnosed `TestByValNestedUDTTypedObjectArrayElementReplacementIsIsolated`: `source` is a StandardModule variable, but the test tried to evaluate `source.Items(0)` through the root EvaluationContext, where module-local names are intentionally not visible.
+- [x] Read the caller's source value through the registered module's variable Environment, before and after the ByVal call; retain the object-kind/type and independent-array-container assertions.
+- [x] Kept the regression in `internal/interpreter/udt_test.go`; no new test file and no production runtime change.
+- [ ] Run `go test ./internal/interpreter -run '^TestByValNestedUDTTypedObjectArrayElementReplacementIsIsolated$' -count=1 -v -timeout 10s`.
+- [ ] Run adjacent ByVal nested UDT array/object ownership and caller-isolation tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose root-context lookup of StandardModule variable | Complete | 100% |
+| Read test subject through owning module Environment | Committed on main; awaiting local execution | 100% |
+| Focused typed-object-array ByVal regression | Pending local execution | 0% |
+| Adjacent nested UDT array/object regressions | Pending | 0% |
