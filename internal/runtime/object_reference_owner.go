@@ -324,9 +324,10 @@ func (owner *ObjectReferenceOwnerToken) beginClone() error {
 	}
 	owner.mu.Lock()
 	defer owner.mu.Unlock()
-	if owner.closed {
-		return ErrObjectReferenceOwnerClosed
-	}
+	// Let the clone transaction reach the owner-aware Retain callback even
+	// after admission closes. finishRetain rejects the resulting lease and
+	// the transaction rolls it back, preserving the Host's acquisition/release
+	// contract while ensuring no new lease is committed to this owner.
 	owner.cloning++
 	return nil
 }
@@ -353,9 +354,9 @@ func (owner *ObjectReferenceOwnerToken) beginRetain() error {
 	}
 	owner.mu.Lock()
 	defer owner.mu.Unlock()
-	if owner.closed {
-		return ErrObjectReferenceOwnerClosed
-	}
+	// Reserve even after CloseAdmission: the Host Retain callback may return
+	// a real lease that must be explicitly rejected and released by
+	// finishRetain/clone rollback. AcquisitionsDone waits for this reservation.
 	owner.acquiring++
 	return nil
 }
