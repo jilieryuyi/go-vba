@@ -181,3 +181,19 @@
 | Correct regression fixture to exercise adapter retry panic | Committed on main | 100% |
 | Focused adapter cleanup verification | Awaiting local run | 0% |
 | Full-suite verification | Pending | 0% |
+
+
+## 2026-12-24 — Append SeekEnd non-moving provider test fixture
+
+- [x] Traced `OpenFileNumberWithLock`: append providers position the stream at EOF before `Seek(0, io.SeekEnd)` is invoked.
+- [x] Confirmed the test's `nonMovingEndSeekVBAStream` only returned `Size()` and left the already-EOF cursor unchanged. Consequently the subsequent `SeekCurrent` correctly returned EOF and the test's expected mismatch was impossible with that fixture setup.
+- [x] Updated the existing `builtin_file_io_test.go` fixture to move the underlying stream to offset zero before wrapping it. The faulty `SeekEnd` then reports EOF without moving the cursor, making the current-position mismatch observable. No production code changes and no new test files.
+- [ ] Run `go test ./internal/interpreter -run '^TestAppendOpenRejectsInvalidEndPositionAndSize$' -count=1 -v`.
+- [ ] Run adjacent file I/O tests and then the full suite after focused verification.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose append fixture starting at EOF | Complete | 100% |
+| Correct non-moving SeekEnd regression fixture | Committed on main | 100% |
+| Focused interpreter file I/O verification | Awaiting local run | 0% |
+| Full-suite verification | Pending | 0% |
