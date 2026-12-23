@@ -165,3 +165,19 @@
 | Platform-specific identity fix, if required | Awaiting failing-host result | 0% |
 | Related staging-writer regressions | Pending | 0% |
 | Full-suite verification | Pending | 0% |
+
+
+## 2026-12-24 — Adapter Close clone-cleanup panic test timing
+
+- [x] Traced `CloneOwnedObjectReferences` rollback: when a later `RetainObjectReference` fails, `objectReferenceTransaction.rollback()` immediately calls `closeOwnedObjectReferencesForRollback` on earlier acquisitions and stores failed releases in `PendingObjectReferenceCleanup`.
+- [x] Identified the fixture mismatch: `panicOnceObjectReferenceLease` panicked on its first `Close`, which is the immediate clone-rollback attempt, not the adapter's later `Close` retry. The panic was correctly converted and retained before the adapter was invoked; the adapter retry then succeeded, so expecting its first `Close` to return a panic error was invalid.
+- [x] Replaced the fixture for this test with a staged lease: first Close returns an ordinary error (leaving a pending handle), second Close panics during adapter retry, third Close succeeds. Updated the expected call count to three. Production cleanup handling was not weakened or changed.
+- [ ] Run `go test . -run '^TestAdapterCloseRetainsPendingCloneCleanupAfterReleasePanic$' -count=1 -v` and the adjacent adapter cleanup tests on the target host.
+- [ ] Re-run the full suite through `test-full-suite.ps1` after focused tests pass.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose panic timing mismatch | Complete | 100% |
+| Correct regression fixture to exercise adapter retry panic | Committed on main | 100% |
+| Focused adapter cleanup verification | Awaiting local run | 0% |
+| Full-suite verification | Pending | 0% |
