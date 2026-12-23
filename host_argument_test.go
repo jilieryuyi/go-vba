@@ -31462,6 +31462,17 @@ func TestAbortStagingWriterMarkerRefusesReplacedRoot(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, ".govba-staging.writer-lock"), owned, 0600); err != nil {
 		t.Fatal(err)
 	}
+	// Prove the filesystem reports the replacement as a distinct directory
+	// before exercising rollback. Include platform and FileInfo diagnostics
+	// so a platform-specific SameFile failure is immediately actionable.
+	replacementInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if os.SameFile(rootInfo, replacementInfo) {
+		t.Fatalf("replacement root has the same reported identity as displaced root (GOOS=%s GOARCH=%s): original=%#v replacement=%#v",
+			goruntime.GOOS, goruntime.GOARCH, rootInfo, replacementInfo)
+	}
 	cause := errors.New("injected acquisition failure")
 	gotErr := abortHostArgumentTransactionStagingWriterMarker(marker, root, rootInfo, owned, nil, cause)
 	if !errors.Is(gotErr, cause) || !strings.Contains(gotErr.Error(), "root directory changed") {
