@@ -1,3 +1,18 @@
+## 2026-12-24 — Keep nested ByRef snapshot cleanup inside the conversion transaction
+
+- [x] Traced the single-clone failure to generic `value.Validate()` running before array conversion. For nested arrays it recursively read and closed ByRef snapshots as a validation side effect; with injected Release failures, conversion aborted during this preflight before acquiring the two snapshots the regression intended to exercise.
+- [x] Changed `automationValueToVariant` to validate SAFEARRAY descriptor type, payload, bounds, and element count directly, then convert elements recursively. ByRef elements are now read by the conversion path, where each acquired snapshot is registered with the transaction cleanup scope.
+- [x] Preserved empty/unallocated-array behavior and malformed SAFEARRAY validation errors. Reused the existing nested repeated-alias retry regression; no new test file.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationValueToVariantRetriesFailedNestedRepeatedAliasRollbackIndependently$' -count=1 -v -timeout 10s`.
+- [ ] Re-run adjacent flat/nested repeated-alias rollback, SAFEARRAY validation, and AutomationValue conversion tests, then the full runtime suite. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify validation-only ByRef reads before conversion | Complete | 100% |
+| Keep array descriptor validation separate from reference reads | Committed on `main` | 100% |
+| Ensure acquired snapshots enter transaction rollback scope | Implemented; awaiting focused test | 100% |
+| Focused and adjacent runtime tests | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Assert the reference callback panic boundary during conversion
 
 - [x] Followed the newly-triggered panic through `readAutomationReference`: provider panics are intentionally recovered at the AutomationReference boundary and represented as `AutomationReferenceCallbackPanicError`, before they can reach `AutomationValueToVariant`'s outer conversion-panic recovery.
