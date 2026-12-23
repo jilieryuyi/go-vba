@@ -2727,6 +2727,6 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Work item | Status | Progress |
 |---|---|---:|
 | Diagnose mismatch between canonical class declaration identity and dotted fixture identity | Complete | 100% |
-| Align typed object-array fixture and metadata with canonical `project.crm::customer` identity | Committed on main (pending commit result) | 100% |
+| Align typed object-array fixture and metadata with canonical `project.crm::customer` identity | Committed on main (`2ac1d3e3`) | 100% |
 | Focused typed object-array alias replacement regression | Pending local execution | 0% |
 | Adjacent typed object-array identity and alias regressions | Pending local execution | 0% |
