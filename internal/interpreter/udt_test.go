@@ -1300,7 +1300,22 @@ func TestByValNestedUDTTypedObjectArrayElementReplacementIsIsolated(t *testing.T
 		t.Fatalf("initialize nested object array: %v", err)
 	}
 
-	before, err := ctx.Evaluate(parseExpressionForContext("source.Items(0)"))
+	moduleState := ctx.modules[normalizeIdentifier(module.Name)]
+	if moduleState == nil || moduleState.variables == nil {
+		t.Fatal("registered module variable environment is unavailable")
+	}
+	readCallerObject := func() (runtime.Variant, error) {
+		source, sourceErr := moduleState.variables.Get("source")
+		if sourceErr != nil {
+			return runtime.Variant{}, sourceErr
+		}
+		items, fieldErr := source.Field("Items")
+		if fieldErr != nil {
+			return runtime.Variant{}, fieldErr
+		}
+		return items.ArrayAt([]int64{0})
+	}
+	before, err := readCallerObject()
 	if err != nil {
 		t.Fatalf("read caller object before ByVal call: %v", err)
 	}
@@ -1321,7 +1336,7 @@ func TestByValNestedUDTTypedObjectArrayElementReplacementIsIsolated(t *testing.T
 	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("ClearNestedObjectArrayElement source")); err != nil {
 		t.Fatalf("invoke ByVal nested object-array mutator: %v", err)
 	}
-	after, err := ctx.Evaluate(parseExpressionForContext("source.Items(0)"))
+	after, err := readCallerObject()
 	if err != nil {
 		t.Fatalf("read caller object after ByVal call: %v", err)
 	}
