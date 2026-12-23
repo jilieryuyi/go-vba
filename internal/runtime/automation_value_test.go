@@ -1032,12 +1032,15 @@ func TestCloneOwnedAutomationValueRetainsFailedRollbackForRetry(t *testing.T) {
 	if err := cloneErr.RetryCleanup(); err == nil {
 		t.Fatal("RetryCleanup succeeded while Release still fails")
 	}
+	if failedRelease.lastClone.closed != 2 {
+		t.Fatalf("failed wrapper close attempts after unsuccessful retry = %d, want 2", failedRelease.lastClone.closed)
+	}
 	failedRelease.lastClone.failClose = false
 	if err := cloneErr.RetryCleanup(); err != nil {
 		t.Fatalf("RetryCleanup: %v", err)
 	}
-	if failedRelease.lastClone.closed != 2 {
-		t.Fatalf("failed wrapper close attempts = %d, want 2", failedRelease.lastClone.closed)
+	if failedRelease.lastClone.closed != 3 {
+		t.Fatalf("failed wrapper close attempts after successful retry = %d, want 3", failedRelease.lastClone.closed)
 	}
 	if released.lastClone.closed != 1 {
 		t.Fatalf("successful wrapper was released again: %d", released.lastClone.closed)
@@ -1045,7 +1048,7 @@ func TestCloneOwnedAutomationValueRetainsFailedRollbackForRetry(t *testing.T) {
 	if err := cloneErr.RetryCleanup(); err != nil {
 		t.Fatal(err)
 	}
-	if failedRelease.lastClone.closed != 2 {
+	if failedRelease.lastClone.closed != 3 {
 		t.Fatal("successful retry was repeated")
 	}
 }
