@@ -2604,6 +2604,6 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Work item | Status | Progress |
 |---|---|---:|
 | Identify redundant parent token created during child close | Complete | 100% |
-| Remove duplicate parent dependency registration while retaining Environment hierarchy guard | Committed on main (c9eb1ee3) | 100% |
+| Remove duplicate parent dependency registration while retaining Environment hierarchy guard | Committed on main (c9eb1ee3, 19bd901e) | 100% |
 | Focused child clone rollback/context token regression | Pending local execution | 0% |
 | Adjacent parent-child cleanup and clone rollback regressions | Pending | 0% |
