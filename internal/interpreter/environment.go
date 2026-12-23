@@ -617,7 +617,6 @@ func (v *variable) prepareAssignment(value runtime.Variant, kind ast.AssignmentK
 	return value, nil
 }
 
-
 // validateUDTArrayElementDeclaration enforces the declared UDT identity of
 // every element in a typed array. The outer Variant/Array value carries no
 // declaration identity of its own, so checking only its Kind would allow a
