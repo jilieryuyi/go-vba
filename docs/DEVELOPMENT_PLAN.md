@@ -3181,3 +3181,19 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Correct earlier-array-elements fixture indexing | Committed on main | 100% |
 | Preserve partial-clone rollback assertions | Complete | 100% |
 | Focused and runtime package verification | Pending local execution | 0% |
+
+
+
+## 2026-12-24 — Exercise reverse-order rollback after the third array retain fails
+
+- [x] Traced the reported failure to fixture construction: `SetElement` performs an owned-reference clone, so the injected third-object failure occurred while populating the source array, before `CloneOwnedObjectReferences` was called.
+- [x] Changed only the existing test fixture to populate its source array backing elements directly. This keeps the failing owner borrowed in the source and moves the failure to the intended clone operation after the first two acquisitions.
+- [x] Preserved the assertion that rollback releases object 2 before object 1; no production change and no new test file.
+- [ ] Run `TestCloneOwnedObjectReferencesRollsBackInReverseAcquisitionOrder`, adjacent Variant clone/rollback-order tests, and `go test ./internal/runtime -count=1` locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose premature failure during SetElement fixture setup | Complete | 100% |
+| Move injected failure into CloneOwnedObjectReferences operation | Committed on main (eee819e0) | 100% |
+| Focused reverse-order rollback regression | Pending local execution | 0% |
+| Adjacent Variant rollback and runtime package verification | Pending local execution | 0% |
