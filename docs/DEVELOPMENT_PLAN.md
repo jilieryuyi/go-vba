@@ -1,3 +1,19 @@
+## 2026-12-24 — Re-investigate RetryDoesNotOverlapCommitRelease regression
+
+- [x] Reproduced the reported failure against the current `main` report: the callback-start signal is not observed within the test deadline.
+- [x] Reviewed the latest Commit publication path and the isolated terminal cleanup branch introduced in `closeOwners`.
+- [x] Improved the existing regression's wait logic to report an early Commit return (including its actual error) separately from a Commit goroutine that remains blocked. This is diagnostic instrumentation in the existing test file, not a production fix.
+- [ ] Run the focused test against this commit and capture whether Commit returns early or remains blocked. Use that result to locate the failing transition before changing synchronization again.
+- [ ] Correct the actual cause; specifically verify that Commit's detached old cell owner and snapshot owners are selected into the isolated terminal batch, and that any concurrent/in-flight cleanup ownership does not suppress them.
+- [ ] Run the related non-overlap, reentrant Stage, cleanup retry, and lifecycle tests, followed by the focused runtime group and `go test ./... -count=1 -v -timeout 10s`. CI results remain ignored. GitHub editing tools do not execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Review current isolated terminal cleanup logic | Complete | 100% |
+| Distinguish early Commit return from missing callback | Diagnostic test committed; runtime execution pending | 70% |
+| Fix callback not entered at root cause | Not started; avoid another speculative production change | 0% |
+| Regression and full-suite verification | Awaiting local test execution | 0% |
+
 ## 2026-12-24 — Release Commit owners independently of older queued cleanup
 
 - [x] Diagnosed `TestAutomationOwnedReferenceTransactionRetryDoesNotOverlapCommitRelease`: `closeOwners` returned early whenever an older owner was pending, so Commit skipped releasing its newly transferred owners. The test's old-owner Release callback was consequently never entered.
