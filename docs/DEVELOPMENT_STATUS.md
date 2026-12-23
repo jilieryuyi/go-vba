@@ -517,3 +517,17 @@
 | Root cause diagnosis | Complete | 100% |
 | Captured-identity nested UDT writeback | Committed on main (`0f78e334`) | 100% |
 | Focused and package regression verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — ByRef UDT-array nested field writeback
+
+- [x] Added an identity-based fallback for nested UDT writeback when the declaring module's lexical lookup frame is suspended. The fallback requires a non-empty identity registered to a module UDT in the same project context, resolves that exact declaration, and recursively validates the value graph before cloning.
+- [x] Existing `TestClassPropertyLetByRefUDTArrayParameterWritesBackNestedFields` remains the regression; no new test file.
+- [ ] Focused and adjacent nested UDT/ByRef array tests: pending local execution.
+- [ ] Full `internal/interpreter` package test: pending local execution.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Root cause diagnosis | Complete | 100% |
+| Registered-identity nested UDT writeback fallback | Committed on main (`42595780`) | 100% |
+| Focused and package regression verification | Pending local execution | 0% |
