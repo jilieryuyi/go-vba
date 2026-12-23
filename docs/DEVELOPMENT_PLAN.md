@@ -2283,3 +2283,19 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Correct homogeneous-array test declaration | Committed on main (5a4be076) | 100% |
 | Focused and adjacent regression tests | Awaiting local execution | 0% |
 | Full interpreter package verification | Pending | 0% |
+
+
+## 2026-12-24 — Clear VARIANTARG buffers immediately when registered with an already-closed scope
+
+- [x] Diagnosed `TestBuildNativeAutomationVariantArgBufferClosedScopeClearsAfterMarshalling`: buffer construction returned at `BeginUse` before marshalling, so the late-registration cleanup contract in `AutomationResourceScope.Own` was never exercised and `VariantClear` was not called.
+- [x] Permit construction without a lease only when the scope is fully closed (close requested, not currently closing, and no active uses). The completed buffer is then registered through the normal `Own` path, which immediately invokes `Clear`; actively-closing scopes still reject construction.
+- [x] Reused the existing Windows/amd64 regression in `internal/runtime/automation_variant_windows_test.go`; no new test file.
+- [ ] Run `GOOS=windows GOARCH=amd64 go test ./internal/runtime -run '^TestBuildNativeAutomationVariantArgBufferClosedScopeClearsAfterMarshalling$' -count=1 -v` on a Windows runner (or compile/test with an appropriate Windows execution environment).
+- [ ] Run adjacent closed-scope COM-reference cleanup, buffer partial-build/retry, lease-vs-Close, and nested SAFEARRAY buffer tests. Ignore CI results as requested.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Trace why closed-scope buffer construction skipped marshalling | Complete | 100% |
+| Preserve lease protection while allowing fully-closed late registration cleanup | Committed on main (9fcfd628) | 100% |
+| Focused Windows regression verification | Awaiting Windows execution | 0% |
+| Adjacent VARIANTARG/SAFEARRAY cleanup verification | Pending | 0% |
