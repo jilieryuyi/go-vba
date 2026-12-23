@@ -987,3 +987,20 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Preserve Bound/retryable state when no write callback was entered | Committed on main | 100% |
 | Focused regression verification | Awaiting local test run | 0% |
 | Runtime package regression suite | Pending | 0% |
+
+
+## 2026-12-24 — Stale batch revision regression fixture
+
+- [x] Traced `TestAutomationDispatchReferenceSetRejectsStaleBatchBeforeAnyWrite` through `writeBackBatchDomains` and the existing `batchDispatchReferenceLease` test fixture.
+- [x] Root cause was the test fixture, not production batch preflight: `batchDispatchReferenceLease.DispatchReferenceVersion` validated the reference but always returned revision `0`. The test mutates the second reference's revision during batch lease acquisition, but the lease reported the stale constant `0`, making the implementation's locked revision check blind to the mutation and allowing the batch to proceed.
+- [x] Corrected the fixture to return `candidate.revision`, so the batch lease exposes the actual locked revision for each reference. Existing production logic already reads all locked revisions before the first write and needs no change.
+- [x] Kept the regression in `internal/runtime/automation_dispatch_reference_test.go`; no new test file added.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationDispatchReferenceSetRejectsStaleBatchBeforeAnyWrite$' -count=1 -v`.
+- [ ] Run the batch/reference-set regression tests and the runtime package suite.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose stale batch acceptance | Complete | 100% |
+| Correct batch lease test fixture revision reporting | Committed on main | 100% |
+| Focused regression verification | Awaiting local test run | 0% |
+| Runtime package regression suite | Pending | 0% |
