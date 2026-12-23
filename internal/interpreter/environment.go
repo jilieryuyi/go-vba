@@ -800,7 +800,7 @@ func validateObjectTypeIdentity(value runtime.Variant, expectedType, expectedIde
 		return nil
 	}
 	if value.Kind() != runtime.ObjectKind {
-		return fmt.Errorf("expected object identity %s, got %s", expectedIdentity, value.Kind())
+		return fmt.Errorf("%w: expected object identity %s, got %s", ErrObjectTypeMismatch, expectedIdentity, value.Kind())
 	}
 	object, err := value.Object()
 	if err != nil {
@@ -835,11 +835,11 @@ func validateObjectTypeIdentity(value runtime.Variant, expectedType, expectedIde
 	}
 	typed, ok := object.(interface{ VBATypeIdentity() string })
 	if !ok {
-		return fmt.Errorf("expected object identity %s, got object without VBA type identity", expectedIdentity)
+		return fmt.Errorf("%w: expected object identity %s, got object without VBA type identity", ErrObjectTypeMismatch, expectedIdentity)
 	}
 	actual := typed.VBATypeIdentity()
 	if actual != expectedIdentity {
-		return fmt.Errorf("expected object identity %s, got %s", expectedIdentity, actual)
+		return fmt.Errorf("%w: expected object identity %s, got %s", ErrObjectTypeMismatch, expectedIdentity, actual)
 	}
 	return nil
 }
