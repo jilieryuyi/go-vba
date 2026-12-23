@@ -1,3 +1,21 @@
+## 2026-12-24 — Preserve completed prerequisites when dependent cleanup remains pending
+
+- [x] Corrected the regression assertion to match the established `OwnAfter` contract: prerequisites are successfully released before dependent cleanup runs, so a dependent failure must not roll back the prerequisite's completed state.
+- [x] Found the ownership-graph defect in scope finalization: it removed successful prerequisites even when a failed dependent still referenced them.
+- [x] Retain the transitive prerequisite closure of pending resources in the source registry, including completed prerequisite nodes, so the complete graph remains eligible for atomic group transfer and later retry.
+- [x] Keep completed prerequisite nodes attached across subsequent close passes; remove them only after all dependent cleanup obligations in the retained graph have completed.
+- [x] Reused `TestAutomationResourceFailedDependencyGroupTransfersFromClosedScope` in `automation_resources_test.go`; no new test file added.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationResourceFailedDependencyGroupTransfersFromClosedScope$' -count=1 -v -timeout 10s`.
+- [ ] Re-run OwnAfter cleanup ordering/retry tests, failed dependency-group handoff, direct/group transfer races, and `go test ./... -count=1 -v -timeout 10s`. Ignore CI results; GitHub editing tools cannot execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Align dependent-failure state assertion with prerequisite-first cleanup contract | Committed on `main` (`452399b2`) | 100% |
+| Preserve transitive completed prerequisite nodes for pending dependents | Committed on `main` (`a99790de`, `e77af4e5`) | 100% |
+| Clarify scope finalization comments | Committed on `main` (`d4504af4`) | 100% |
+| Focused and adjacent runtime verification | Awaiting local execution | 0% |
+| Full Go test suite | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Transfer failed cleanup groups atomically for retry
 
 - [x] Traced the regression to `TransferResourcesTo` still rejecting every closed source, while single-resource `TransferTo` already permits handoff after a completed failed cleanup pass.
