@@ -73,6 +73,14 @@ func validateNativeAutomationByRefDescriptor(value AutomationValue, scope *Autom
 		base != (AutomationVTArray|AutomationVTVariant) && !nativeAutomationByRefScalarSupported(base) {
 		return fmt.Errorf("native VT_BYREF VARTYPE %#x is not supported", base)
 	}
+	// Validate the full descriptor before taking the construction snapshot.
+	// For VT_BYREF this reads and validates the current reference value and
+	// releases any independently-owned snapshot, including partial values
+	// returned alongside a read error. The builder then takes its own snapshot
+	// for native initialization.
+	if err := value.Validate(); err != nil {
+		return fmt.Errorf("invalid native ByRef descriptor: %w", err)
+	}
 	return nil
 }
 
