@@ -2956,3 +2956,18 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Add public getter-based observation | Committed on `main` | 100% |
 | Focused regression verification | Pending local execution | 0% |
 | Adjacent property/member-access regressions | Pending local execution | 0% |
+
+
+## 2026-12-24 — Preserve Static reset error precedence during class teardown
+
+- [x] Diagnosed the regression: beginModuleStaticReset checked the active Close guard before checking executeDepth / callDepth, so a Static reset attempted by Class_Terminate surfaced ErrEvaluationContextCloseReentrant instead of ErrResetDuringExecution.
+- [x] Reordered the guards so active VBA execution is reported first; the Close reentrancy guard remains in force for calls outside an active execution frame.
+- [x] Reused the existing TestClassTerminateCannotResetModuleStaticScopesDuringContextTeardown in context_test.go; no new test file.
+- [ ] Run the focused regression and adjacent module Static reset / Class_Terminate tests locally.
+- [ ] Run go test ./internal/interpreter -count=1 locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose teardown-time Static reset error precedence | Complete | 100% |
+| Reorder Static reset admission guards | Committed on main (c91a730a) | 100% |
+| Focused and package regression verification | Pending local execution | 0% |
