@@ -2607,3 +2607,18 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Remove duplicate parent dependency registration while retaining Environment hierarchy guard | Committed on main (c9eb1ee3, 19bd901e) | 100% |
 | Focused child clone rollback/context token regression | Pending local execution | 0% |
 | Adjacent parent-child cleanup and clone rollback regressions | Pending | 0% |
+
+## 2026-12-24 — Align typed class-array identity fixture with VBA member visibility
+
+- [x] Traced `TestClassArrayFieldsPreserveEnumAndUDTElementIdentity`: the test directly calls `classInstance.arrayFieldCell` from outside the class, while its `VariableDeclaration` omitted `Access`; class-module fields therefore correctly defaulted to private and `checkFieldAccess` rejected the access.
+- [x] Marked the three typed array fields in this focused fixture as `Public`, matching the test's external inspection and ByRef handoff. Kept production access checks unchanged; private/default class fields remain inaccessible to external callers.
+- [x] Reused `internal/interpreter/class_runtime_test.go`; no new test file.
+- [ ] Run `go test ./internal/interpreter -run '^TestClassArrayFieldsPreserveEnumAndUDTElementIdentity$' -count=1 -v -timeout 10s`.
+- [ ] Run adjacent class array access-control, Enum/UDT identity, ByRef array-field and ReDim/Erase tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose class-field access rejection in typed array fixture | Complete | 100% |
+| Declare fixture fields public without weakening runtime access checks | Committed on main (492e436c) | 100% |
+| Focused typed class-array identity regression | Pending local execution | 0% |
+| Adjacent class array and access-control regressions | Pending | 0% |
