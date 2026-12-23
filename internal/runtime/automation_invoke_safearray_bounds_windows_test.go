@@ -68,7 +68,13 @@ func TestAutomationValueFromNativeSafeArrayUsesValidatedBoundsReader(t *testing.
 				return 0
 			}
 
-			_, err := automationValueFromNativeSafeArray(0x44, nil)
+			// Native SAFEARRAY decoding requires a durable scope even when
+			// descriptor validation fails before any element is copied.
+			var scope AutomationResourceScope
+			_, err := automationValueFromNativeSafeArray(0x44, &scope)
+			if closeErr := scope.Close(); closeErr != nil {
+				t.Fatalf("close empty decode scope: %v", closeErr)
+			}
 			if err == nil || !strings.Contains(err.Error(), test.want) {
 				t.Fatalf("decode error=%v, want %q", err, test.want)
 			}
