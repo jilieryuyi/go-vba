@@ -500,3 +500,12 @@ Next actions:
 - Failure: `TestByValTypedUDTDeepCopiesNestedUDTArrayElements` declared `drawing` as a StandardModule variable, then attempted to read it using root-context `ctx.Evaluate` after `ExecuteModule`.
 - Updated assertions to retrieve `drawing` from `ctx.modules[normalizeIdentifier(module.Name)].variables`, then inspect `Points(0/1).Count` through UDT fields and array elements. The expected unchanged caller values remain 5 and 6.
 - No production runtime change and no new test file. Focused and adjacent local Go tests remain pending; no pass claimed. CI ignored.
+
+
+## Continuation — ByVal nested array field writeback
+
+- Starting `main` HEAD: `6db807ab0a341e56cdb31c7aa5dd3e0455289d43`.
+- Failure: `TestByValUDTParameterNestedArrayFieldMutationDoesNotWriteBack` reported unsupported declaration type `SnapshotArrayLeaf` while writing a nested array element through UDT field proxies.
+- Root cause: `udtFieldCell` discovered the field's nested UDT declaration when creating the proxy, but its write closure later called `convertUDTFieldValue`, which re-resolved the declaration by name. A nested writeback can occur after the lexical module frame that exposed a Private UDT is suspended.
+- Updated `lvalue.go` to retain the resolved nested UDT declaration in the field proxy and pass it to a conversion helper at writeback. Generic conversion remains for non-UDT fields.
+- Focused and adjacent local Go tests remain pending; no pass claimed. CI ignored.
