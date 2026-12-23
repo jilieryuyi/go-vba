@@ -1,3 +1,18 @@
+## 2026-12-24 — Declare the Binary multidimensional homogeneous-array fixture with its VBA element type
+
+- [x] Traced `TestBinaryGetPutHomogeneousMultidimensionalArrayFromSource` returning `2` instead of `11` to the same fixture mismatch as the preceding one-dimensional regression: a host-injected runtime array has no VBA `Integer()` declaration, so Binary Put follows the Variant-array descriptor path.
+- [x] Changed the existing test to declare `Dim matrix(1 To 2, -1 To 0) As Integer` and initialize its four values in VBA source before Put. The test still verifies both dimensions' bounds, all row-major values after clearing/Get, and the exact eight-byte payload.
+- [x] Reused `internal/interpreter/get_put_file_test.go`; no production-code change and no new test file.
+- [ ] Run `go test ./internal/interpreter -run '^TestBinaryGetPutHomogeneousMultidimensionalArrayFromSource$' -count=1 -v -timeout 10s`.
+- [ ] Re-run the one-dimensional and multidimensional Binary homogeneous-array tests, Random multidimensional homogeneous-array coverage, adjacent Variant-array descriptor tests, then the interpreter package suite. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify untyped host-injected array fixture | Complete | 100% |
+| Declare and initialize the typed multidimensional array in VBA source | Implemented on `main`; awaiting focused test | 100% |
+| Focused and adjacent Binary/Random array tests | Awaiting local execution | 0% |
+| Full interpreter package verification | Pending | 0% |
+
 ## 2026-12-24 — Correct partial-read expectations for Random Get
 
 - [x] Traced the Random subtest's partial data to record addressing: with a four-byte record length, record 2 starts at byte offset 4 and therefore returns the prefix `EF`; Binary position 3 correctly returns `CD`.
