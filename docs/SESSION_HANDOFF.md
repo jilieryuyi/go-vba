@@ -396,3 +396,19 @@ Next actions:
 | Correct lifecycle test fixture | Committed on main | 100% |
 | Focused regression verification | Awaiting local test run | 0% |
 | Runtime package regression suite | Pending | 0% |
+
+
+## 2026-12-24 — Multiple compensation retry ordering assertions
+
+- [x] Traced `TestAutomationDispatchReferenceSetRetriesMultipleCompensationsInReverseOrder` and verified binding indices are zero-based (`ArgumentIndex: index`). The test writes `100 + ArgumentIndex`, so the first and second caller values after successful forward writes are 100 and 101 respectively.
+- [x] Corrected the two post-failed-compensation assertions from 101/102 to 100/101. The existing expected callback order remains `first,second,third,third,second,first`; the first and second compensation attempts deliberately fail and leave their successfully published values unchanged until retry.
+- [x] No production change and no new test file; the regression is confined to incorrect expected values in the existing test.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationDispatchReferenceSetRetriesMultipleCompensationsInReverseOrder$' -count=1 -v`.
+- [ ] Run compensation-focused tests and `go test ./internal/runtime -count=1`.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose reverse-order compensation assertion | Complete | 100% |
+| Correct zero-based argument expectations | Committed on main | 100% |
+| Focused regression verification | Awaiting local test run | 0% |
+| Runtime package regression suite | Pending | 0% |
