@@ -1,3 +1,17 @@
+## 2026-12-24 — Correct StageBatch cleanup-panic regression fixture VARTYPE
+
+- [x] Traced the failure to test setup: both initial cells were created with `AutomationVTVariant` (`0x0c`), which `AdoptAutomationOwnedValue` does not accept as an owned standalone value.
+- [x] Changed only those two primitive initial cell values to `AutomationVTI4`. The test's staged object candidates, reentrant `StageBatch`, panic injection, pending cleanup assertions, callback ordering, and Rollback behavior remain unchanged.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationOwnedReferenceTransactionStageBatchCleanupPanicReentryQueuesDisplacedOwner$' -count=1 -v -timeout 10s`.
+- [ ] Run adjacent StageBatch cleanup panic/re-entry and transaction cleanup retry tests, then `go test ./... -count=1 -v -timeout 10s`. Ignore CI results. GitHub editing tools cannot execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify unsupported VARTYPE during fixture setup | Complete | 100% |
+| Replace invalid primitive cell initial VARTYPEs | Committed | 100% |
+| Focused and adjacent regression verification | Awaiting local execution | 0% |
+| Full Go test suite | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Fix rollback re-entry test fault-injection timing
 
 - [x] Traced the reported failure to the test's `AutomationOwnedByRefValue` validation, which creates and releases a temporary snapshot before the transaction is begun.
