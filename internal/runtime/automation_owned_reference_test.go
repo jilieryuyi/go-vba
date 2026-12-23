@@ -649,12 +649,13 @@ var (
 
 type beginSnapshotReleasePanicReference struct {
     snapshot bool
+    panicClone bool
     snapshotCalls *int
     sourceCalls *int
 }
 
 func (reference *beginSnapshotReleasePanicReference) CloneAutomationObjectReference() (Object, error) {
-    if reference.snapshot {
+    if reference.snapshot || reference.panicClone {
         panic(errBeginLaterCellClonePanic)
     }
     return &beginSnapshotReleasePanicReference{
@@ -689,7 +690,7 @@ func TestAutomationOwnedReferenceBeginClonePanicRetainsEarlierSnapshotReleasePan
     cellB, err := NewAutomationOwnedReferenceCell("com/transaction/begin-release-panic/b", AutomationValue{
         VARTYPE: AutomationVTUnknown,
         Value: &beginSnapshotReleasePanicReference{
-            snapshot: true,
+            panicClone: true,
             snapshotCalls: &snapshotCalls,
             sourceCalls: &sourceCallsB,
         },
