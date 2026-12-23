@@ -1,3 +1,19 @@
+## 2026-12-24 — Distinguish nested and outer SAFEARRAY insertion in cleanup regression
+
+- [x] Traced the failure to the test callback rejecting the first recursive SafeArrayPutElement call, which correctly targets the nested descriptor (0xb700), not the outer descriptor (0xa600).
+- [x] Updated the existing regression stub to accept the nested scalar insertion separately and count/assert the outer VARIANT insertion that the test is intended to exercise.
+- [x] Preserved the VariantClear failure injection, nested-before-outer cleanup order, panic retention, and outer destroy retry assertions.
+- [x] Reused automation_safearray_late_cleanup_windows_test.go; no new test file and no production change.
+- [ ] Run focused Windows/amd64 test: go test ./internal/runtime -run '^TestBuildNativeAutomationSafeArrayRetainsNestedVariantClearFailureAfterPut$' -count=1 -v -timeout 10s.
+- [ ] Run adjacent nested SAFEARRAY construction, VariantClear retry, and resource cleanup-order tests on Windows/amd64. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose incorrect descriptor assumption in test stub | Complete | 100% |
+| Correct nested/outer insertion handling | Committed on main; awaiting Windows test | 100% |
+| Focused cleanup regression | Pending Windows execution | 0% |
+| Adjacent nested SAFEARRAY cleanup tests | Pending Windows execution | 0% |
+
 ## 2026-12-24 — Align SAFEARRAY COM-order assertion with established traversal
 
 - [x] Compared the failing first/last coordinate assertion with TestNativeAutomationSafeArrayThreeDimensionalPutGetRoundTrip, which independently checks every coordinate and confirms the right-most portable dimension varies fastest from its lower bound.
