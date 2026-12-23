@@ -1435,7 +1435,7 @@ func (l *batchDispatchReferenceLease) DispatchReferenceVersion(reference Dispatc
 	if !ok || candidate.domain != l.domain {
 		return 0, errors.New("reference belongs to another batch domain")
 	}
-	return 0, nil
+	return candidate.revision, nil
 }
 func (l *batchDispatchReferenceLease) WriteDispatchReference(reference DispatchReference, value Variant) error {
 	candidate, ok := reference.(*batchDispatchReference)
