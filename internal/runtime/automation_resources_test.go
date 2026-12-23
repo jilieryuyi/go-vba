@@ -933,15 +933,15 @@ func TestCloneOwnedAutomationValueNestedRollbackPreservesReverseOrderAcrossRetri
 		t.Fatalf("release order after retry = %v, want %v", releaseOrder, want)
 	}
 	if firstCalls != 2 || secondCalls != 2 {
-		t.Fatalf("retry calls: first=%d second=%d, want 2 each", first.closeCalls, second.closeCalls)
+		t.Fatalf("retry calls: first=%d second=%d, want 2 each", firstCalls, secondCalls)
 	}
-	if deepest.closeCalls != 0 {
-		t.Fatalf("source object at failing leaf was released %d times", deepest.closeCalls)
+	if deepestCalls != 0 {
+		t.Fatalf("source object at failing leaf was released %d times", deepestCalls)
 	}
 	if err := cloneErr.RetryCleanup(); err != nil {
 		t.Fatalf("idempotent RetryCleanup: %v", err)
 	}
-	if first.closeCalls != 2 || second.closeCalls != 2 {
+	if firstCalls != 2 || secondCalls != 2 {
 		t.Fatal("successful rollback cleanup was repeated")
 	}
 }
