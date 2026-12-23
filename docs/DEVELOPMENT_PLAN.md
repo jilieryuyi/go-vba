@@ -1,3 +1,18 @@
+## 2026-12-24 — Preserve reentrant Stage cleanup after Commit callback
+
+- [x] Diagnosed `TestAutomationOwnedReferenceTransactionReentrantStageDuringCommitQueuesCleanup`: Commit's cleanup pass executes provider Release callbacks without holding `cleanupMu`. A Stage re-entered from that callback published its rejected owner to `pending`/ `pendingImmediate`, but then acquired `cleanupMu` and closed the owner synchronously. Once Commit's original pass returned, no retryable obligation remained, so LifecycleStatus incorrectly reported complete.
+- [x] Updated `closeRejectedStage` to observe `activeCleanupOperations` while holding `tx.mu`. If a cleanup pass is active, the rejected owner remains queued and the reentrant Stage returns without invoking another Release callback. A later explicit RetryCleanup drains it.
+- [x] Reused the existing runtime regression test; no new test file and no changes to transaction business outcome or owner acquisition ordering.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationOwnedReferenceTransactionReentrantStageDuringCommitQueuesCleanup$' -count=1 -v -timeout 10s` on a local checkout synchronized to this `main` commit.
+- [ ] Re-run reentrant Stage cleanup, Commit/Rollback cleanup, concurrent RetryCleanup, and pendingImmediate ordering tests; then the focused Owned Reference Runtime group and `go test ./... -count=1 -v -timeout 10s`. Ignore CI results as requested; this GitHub editing session cannot execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose reentrant Stage cleanup being consumed inside Commit | Root cause confirmed | 100% |
+| Defer rejected Stage cleanup while a retry/terminal cleanup pass is active | Committed on `main`; local execution pending | 90% |
+| Preserve queued obligation for explicit RetryCleanup and lifecycle reporting | Logic updated; regression execution pending | 90% |
+| Focused and full Go verification | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Deduplicate transaction cells before acquiring locks
 
 - [x] Diagnosed `TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases`: it intentionally passes the same cell twice to Begin. The input collection checked `tx.snapshots` for duplicates, but snapshots are populated only after all source cells have been locked and pinned. The duplicate therefore entered `ordered` twice and the goroutine deadlocked locking the same non-reentrant `cell.mu`.
