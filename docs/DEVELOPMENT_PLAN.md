@@ -1069,3 +1069,20 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Isolate trigger to one failed forward write | Committed on main | 100% |
 | Focused regression verification | Awaiting local test run | 0% |
 | Runtime package regression suite | Pending | 0% |
+
+
+## 2026-12-24 — Correct transient failure injection in dispatch compensation race
+
+- [x] Traced `TestAutomationDispatchReferenceSetSerializesRetryAgainstWriteBackCompensation` through the shared `WriteBack` / `compensate` / `RetryCompensation` lifecycle under `AutomationDispatchReferenceSet.mu`.
+- [x] Confirmed the set mutex is held across WriteBack compensation callbacks, so a concurrent retry cannot enter until WriteBack has finished publishing pending obligations.
+- [x] Identified the fixture defect: the second reference used `failWrite: true`, rejecting both its forward write and its own compensation write. Because a failed Write callback may have partially mutated caller storage, the implementation correctly includes that attempted write in reverse-order compensation. The permanently failing second reference therefore remains pending and makes RetryCompensation return `write rejected`.
+- [x] Changed only the test fixture to `failWriteAt: 1`, preserving the intended single forward-write failure while allowing compensation to succeed. The first reference still blocks on its compensation callback, so the test continues to exercise retry serialization against an in-flight WriteBack compensation.
+- [x] Kept the regression in the existing `internal/runtime/automation_dispatch_reference_test.go`; no new test file added. No production-code change was necessary.
+- [ ] Run the focused test and `go test ./internal/runtime -count=1` in a local Go checkout. This GitHub editing session cannot execute Go tests; no passing result is claimed. CI results are intentionally ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose WriteBack compensation/retry failure | Root cause identified in test fixture | 100% |
+| Correct transient write-failure injection | Committed on main | 100% |
+| Focused Runtime verification | Awaiting local execution | 0% |
+| Full Runtime package verification | Awaiting local execution | 0% |
