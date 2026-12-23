@@ -5550,6 +5550,12 @@ func TestAppendOpenRejectsInvalidEndPositionAndSize(t *testing.T) {
 		ctx.SetFileSystem(&appendValidationFileSystem{
 			memoryIOFileSystem: base,
 			wrap: func(stream VBAFileStream) VBAFileStream {
+				// The in-memory provider positions Append streams at EOF. Move
+				// away from EOF before installing the faulty SeekEnd wrapper so
+				// its non-moving behavior is observably incorrect.
+				if _, err := stream.Seek(0, io.SeekStart); err != nil {
+					t.Fatalf("position underlying stream before wrapping: %v", err)
+				}
 				return nonMovingEndSeekVBAStream{VBAFileStream: stream}
 			},
 		})
