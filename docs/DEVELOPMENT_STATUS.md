@@ -531,3 +531,17 @@
 | Root cause diagnosis | Complete | 100% |
 | Registered-identity nested UDT writeback fallback | Committed on main (`42595780`) | 100% |
 | Focused and package regression verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Nested UDT default lookup during ByRef array initialization
+
+- [x] Added a conservative fallback to nested UDT default construction when normal lookup misses during module-frame switching. The fallback searches only the current context's active/declaration module ASTs and registered modules, and refuses ambiguous same-named declarations.
+- [x] Existing `TestClassPropertyLetByRefUDTArrayRejectsForeignNestedIdentityBeforeMutation` remains the regression; no new test file.
+- [ ] Focused and adjacent nested UDT/ByRef array tests: pending local execution.
+- [ ] Full `internal/interpreter` package test: pending local execution.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Root cause diagnosis | Complete | 100% |
+| Conservative nested UDT declaration recovery | Committed on main (`be2166ab`) | 100% |
+| Focused and package regression verification | Pending local execution | 0% |
