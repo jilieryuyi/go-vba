@@ -942,8 +942,15 @@ func (tx *AutomationOwnedReferenceTransaction) closeRejectedStage(owner *Automat
 	defer tx.cleanupMu.Unlock()
 
 	tx.mu.Lock()
-	// The owner was queued optimistically above. Since this goroutine now
-	// owns cleanupMu, no retry pass can have detached it concurrently.
+	// A concurrent RetryCleanup pass does not take cleanupMu; it may have
+	// detached this optimistic queue entry while this call was acquiring the
+	// single-owner lock. In that case the retry pass already owns the Release.
+	if _, inFlight := tx.inFlightOwners[owner]; inFlight {
+		tx.mu.Unlock()
+		return cause
+	}
+	// Otherwise remove the optimistic queue entry and claim it in-flight
+	// atomically under tx.mu, so no retry pass can detach it after this point.
 	remaining := tx.pending[:0]
 	for _, existing := range tx.pending {
 		if existing != owner {
