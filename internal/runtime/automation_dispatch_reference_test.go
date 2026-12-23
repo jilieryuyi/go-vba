@@ -730,7 +730,10 @@ func TestAutomationDispatchReferenceSetPreflightsAllLifecyclesBeforeWriteBack(t 
 
 
 type panickingReadDispatchReference struct {
-	automationDispatchReferenceStub
+	// Embed only the base DispatchReference contract. Embedding the concrete
+	// test stub would also promote ReadDispatchReferenceSnapshot, causing Bind
+	// to use that optional fast path instead of the panicking Read callback.
+	DispatchReference
 }
 
 func (r *panickingReadDispatchReference) Read() (Variant, error) {
@@ -759,7 +762,7 @@ func (r *panickingWriteDispatchReference) Write(value Variant) error {
 
 func TestBindAutomationDispatchReferencesContainsReadCallbackPanic(t *testing.T) {
 	ref := &panickingReadDispatchReference{
-		automationDispatchReferenceStub: automationDispatchReferenceStub{
+		DispatchReference: &automationDispatchReferenceStub{
 			identity: "panic-read", value: func() *Variant { v := Long(5); return &v }(),
 		},
 	}
