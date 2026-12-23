@@ -672,6 +672,7 @@ func BeginAutomationOwnedReferenceTransaction(cells ...*AutomationOwnedReference
 		staged: make(map[*AutomationOwnedReferenceCell]*AutomationOwnedValue),
 	}
 	identities := make(map[string]*AutomationOwnedReferenceCell, len(cells))
+	seenCells := make(map[*AutomationOwnedReferenceCell]struct{}, len(cells))
 	ordered := make([]*AutomationOwnedReferenceCell, 0, len(cells))
 	for _, cell := range cells {
 		if cell == nil { return nil, fmt.Errorf("owned Automation transaction: nil cell") }
@@ -679,7 +680,12 @@ func BeginAutomationOwnedReferenceTransaction(cells ...*AutomationOwnedReference
 			return nil, fmt.Errorf("owned Automation transaction: identity %q belongs to multiple cells", cell.identity)
 		}
 		identities[cell.identity] = cell
-		if _, ok := tx.snapshots[cell]; !ok { ordered = append(ordered, cell) }
+		// snapshots is populated only after the source has been pinned and
+		// cloned below, so it cannot be used to deduplicate this input list.
+		// In particular, locking the same cell twice here deadlocks Begin.
+		if _, ok := seenCells[cell]; ok { continue }
+		seenCells[cell] = struct{}{}
+		ordered = append(ordered, cell)
 	}
 	sortAutomationOwnedReferenceCells(ordered)
 
