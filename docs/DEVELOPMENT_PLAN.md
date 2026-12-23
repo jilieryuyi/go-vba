@@ -1,3 +1,18 @@
+## 2026-12-24 — Fix rollback re-entry test fault-injection timing
+
+- [x] Traced the reported failure to the test's `AutomationOwnedByRefValue` validation, which creates and releases a temporary snapshot before the transaction is begun.
+- [x] Confirmed the fixture's `failFirst` flag was set before validation; cloned wrappers inherit that flag, so the transient Release error was consumed by validation and Rollback was never exercised.
+- [x] Moved the failure injection until after ByRef validation in the existing `automation_owned_reference_test.go` test. The test continues to assert Rollback returns the retained cleanup error, the Release callback can re-enter `tx.Read`, and explicit RetryCleanup succeeds.
+- [ ] Execute the focused rollback re-entry test and adjacent transaction re-entry/retry tests locally.
+- [ ] Execute `go test ./... -count=1 -v -timeout 10s`; ignore CI results as requested. GitHub editing tools cannot run Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify why rollback test fails before Rollback | Complete | 100% |
+| Correct fault injection point in existing test | Committed | 100% |
+| Focused and adjacent regression verification | Awaiting local execution | 0% |
+| Full Go test suite | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Re-investigate RetryDoesNotOverlapCommitRelease regression
 
 - [x] Reproduced the reported failure against the current `main` report: the callback-start signal is not observed within the test deadline.
