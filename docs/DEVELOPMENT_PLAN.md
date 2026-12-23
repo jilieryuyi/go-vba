@@ -1,3 +1,18 @@
+## 2026-12-24 — Prevent duplicate cleanup of rejected AutomationOwnedValue replacements
+
+- [x] Traced the double Release in `TestAutomationOwnedValueRejectedReplaceRetainsFailedCleanup`: `Replace` first called `scope.Close()`, then `retainPendingCleanup` immediately called `owned.Close()` again when the owner was already closed and not closing.
+- [x] Changed all rejected-replacement cleanup branches to retain a failed scope with `retainPendingCleanupDeferred`. The Replace operation now makes exactly one initial cleanup attempt; a later explicit `Close` or `RetryPendingCleanup` owns the retry.
+- [x] Kept the regression in the existing `automation_resources_test.go`; no new test file was added.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationOwnedValueRejectedReplaceRetainsFailedCleanup$' -count=1 -v -timeout 10s`.
+- [ ] Run adjacent `AutomationOwnedValue` rejected Replace, Close, snapshot, and RetryPendingCleanup tests, then `go test ./... -count=1 -v -timeout 10s`. Ignore CI results; GitHub editing tools cannot execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify duplicate immediate retry after rejected replacement | Complete | 100% |
+| Defer failed rejected-value cleanup until explicit retry | Committed on `main` (`0bcbba47`) | 100% |
+| Focused and adjacent runtime verification | Awaiting local execution | 0% |
+| Full Go test suite | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Correct concurrent owned-value cleanup regression setup
 
 - [x] Traced the reported unexpected Replace success to a test that called `Replace` on an active owner with no active snapshots. The API explicitly transfers replacement ownership and should succeed in that state; it does not clone/reject the replacement.
