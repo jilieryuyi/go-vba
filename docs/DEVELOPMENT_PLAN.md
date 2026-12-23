@@ -2587,6 +2587,6 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Work item | Status | Progress |
 |---|---|---:|
 | Diagnose active handler state being conflated with enabled handler policy | Complete | 100% |
-| Preserve Resume cursor across in-handler On Error GoTo 0 | Committed on main (dc2dfc29) | 100% |
+| Preserve Resume cursor only across in-handler On Error GoTo 0; clear it for other mode changes | Committed on main (dc2dfc29, c8e55af7) | 100% |
 | Focused GoSub/callee handler regression execution | Pending local execution | 0% |
 | Adjacent procedure error propagation and GoSub recovery regressions | Pending | 0% |
