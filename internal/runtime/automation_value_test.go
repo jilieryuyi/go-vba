@@ -1937,7 +1937,9 @@ func TestAutomationValueToVariantConvertsPanicNilAndRollsBackSnapshots(t *testin
 		secondReference := &panicOnReadAutomationReference{
 			identity:  "convert/provider-panic-nil",
 			value:     AutomationValue{VARTYPE: AutomationVTI4, Value: int32(42)},
-			panicAt:   3,
+			// The second array element is read once during conversion. Panic
+			// immediately there, after the first element has acquired a snapshot.
+			panicAt:   1,
 			panicNil:  true,
 		}
 		value := AutomationValue{
@@ -2000,7 +2002,7 @@ func TestAutomationValueToVariantRecoversProviderPanicAndRollsBackSnapshots(t *t
 	secondReference := &panicOnReadAutomationReference{
 		identity: "convert/provider-panic",
 		value:    AutomationValue{VARTYPE: AutomationVTI4, Value: int32(42)},
-		panicAt:  3,
+		panicAt:  1,
 	}
 	value := AutomationValue{
 		VARTYPE: AutomationVTArray | AutomationVTVariant,
