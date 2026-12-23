@@ -3197,3 +3197,20 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Move injected failure into CloneOwnedObjectReferences operation | Committed on main (eee819e0) | 100% |
 | Focused reverse-order rollback regression | Pending local execution | 0% |
 | Adjacent Variant rollback and runtime package verification | Pending local execution | 0% |
+
+
+
+## 2026-12-24 — Reach nested Gamma retain panic after successful Beta acquisition
+
+- [x] Traced the missing panic to contradictory fixture sequencing: Beta returned a non-nil lease together with an error, which correctly stopped recursive cloning before the later Gamma callback.
+- [x] Changed Beta to return its lease successfully, allowing traversal to reach Gamma's injected Retain panic after Alpha and Beta have both been acquired.
+- [x] Preserved first-release failures for both acquired leases, reverse rollback order, pending-cleanup extraction, successful retry, and idempotent retry assertions. Partial-lease-plus-error remains covered by dedicated tests.
+- [x] Reused `internal/runtime/object_reference_transaction_test.go`; no production change and no new test file.
+- [ ] Run `TestCloneOwnedObjectReferencesRollsBackNestedArrayUDTInReverseAcquisitionOrder`, adjacent nested-array/UDT panic rollback tests, and `go test ./internal/runtime -count=1` locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose Beta partial-retain error masking Gamma panic | Complete | 100% |
+| Correct nested rollback fixture sequencing | Committed on main (363eebf7) | 100% |
+| Focused nested panic/rollback retry regression | Pending local execution | 0% |
+| Adjacent transaction rollback and runtime package verification | Pending local execution | 0% |
