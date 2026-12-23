@@ -3214,3 +3214,19 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Correct nested rollback fixture sequencing | Committed on main (363eebf7) | 100% |
 | Focused nested panic/rollback retry regression | Pending local execution | 0% |
 | Adjacent transaction rollback and runtime package verification | Pending local execution | 0% |
+
+
+
+## 2026-12-24 — Restore close-failure injection through the optional locking interface
+
+- [x] Traced the missing provider close error to Go method promotion: embedding `memoryIOFileSystem` promoted its `OpenFileWithLock` method, making the tracking wrapper satisfy `FileSystemIOLocking` and causing OpenFileNumberWithLock to bypass the wrapper's overridden `OpenFile`.
+- [x] Added an explicit `OpenFileWithLock` implementation to `closeTrackingFileSystem` that routes through its instrumented `OpenFile`, preserving close-order tracking and the injected close failure for the shared-lock test fixture.
+- [x] Kept the change in the existing `internal/interpreter/builtin_file_io_test.go`; no production change and no new test file.
+- [ ] Run `TestCloseAllFilesAttemptsEveryHandleInNumericOrderAndRetainsFailures`, adjacent CloseAllFiles/CloseFileNumber tests, and `go test ./internal/interpreter -count=1` locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose promoted OpenFileWithLock bypassing tracking OpenFile | Complete | 100% |
+| Restore wrapper interception for lock-aware opens | Committed on main (4f370e34) | 100% |
+| Focused close ordering and retry regression | Pending local execution | 0% |
+| Adjacent file-close and interpreter package verification | Pending local execution | 0% |
