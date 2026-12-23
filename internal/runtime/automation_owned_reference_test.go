@@ -8652,8 +8652,15 @@ func TestAutomationOwnedReferenceTransactionRetryDoesNotOverlapCommitRelease(t *
 	go func() { commitResult <- tx.Commit() }()
 	select {
 	case <-started:
+	case err := <-commitResult:
+		t.Fatalf("Commit returned before entering its Release callback: %v", err)
 	case <-time.After(2 * time.Second):
-		t.Fatal("Commit did not enter its Release callback")
+		select {
+		case err := <-commitResult:
+			t.Fatalf("Commit returned before entering its Release callback: %v", err)
+		default:
+			t.Fatal("Commit did not enter its Release callback")
+		}
 	}
 
 	if pendingWrapper.closeCalls != 0 {
