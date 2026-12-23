@@ -444,3 +444,11 @@ Next actions:
 | Isolate trigger to one failed forward write | Committed on main | 100% |
 | Focused regression verification | Awaiting local test run | 0% |
 | Runtime package regression suite | Pending | 0% |
+
+
+## Continuation — nested UDT typed object-array ByRef write-back fixture
+
+- Current `main` starting HEAD: `e3cbfc1664c28857b7fc2748b078ac1f6e689c68`.
+- Failure `TestByRefNestedUDTTypedObjectArrayElementReplacementWritesBack` occurred before the ByRef call: the test evaluated module-local `source.Items(0)` using root `ctx.Evaluate`, which cannot resolve identifiers declared only in the StandardModule.
+- Corrected the existing `internal/interpreter/udt_test.go` test to read `source` from the registered module's variable store and then access `Items(0)`; both before/after observations share that path. Production code unchanged; no new test file.
+- Focused and adjacent local Go tests remain pending in the user's environment. CI ignored; no test pass is claimed.
