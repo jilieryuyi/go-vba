@@ -2637,3 +2637,19 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Allow public Property Let/Set as assignment-capable default members | Committed on main (3b17b282) | 100% |
 | Focused named ByRef default-member assignment regression | Pending local execution | 0% |
 | Adjacent default-member getter/setter and argument-binding regressions | Pending | 0% |
+
+## 2026-12-24 — Preserve named ByRef indices in default Property Let/Set assignment
+
+- [x] Traced the shared `Let`/`Set` failure to the class-instance default-member assignment branch in `context.go`: it sent named index syntax straight to `assignPropertyWithArguments`, bypassing the reference-aware default-member l-value path used by `lvalue.go`.
+- [x] For named default assignments whose accessor family has a public `Property Get`, route through `defaultMemberCell` and commit via `cell.assignValue`. This carries each index's `runtime.ArgumentReference` through the matching Let/Set writer and preserves caller write-back.
+- [x] Kept the direct setter route for write-only default members, which cannot form a readable default-member cell. Existing `Property Let`/`Property Set` declarations and their argument contracts are unchanged.
+- [x] Reused `internal/interpreter/context.go` and the existing cases in `internal/interpreter/class_runtime_test.go`; no new test files.
+- [ ] Run `go test ./internal/interpreter -run '^TestClassDefaultPropertyLetAndSetBindNamedByRefIndexArguments$' -count=1 -v -timeout 10s`.
+- [ ] Run `TestClassDefaultMemberAssignmentPreservesNamedByRefArguments`, setter-only default-member assignment, named/default indexed ByRef forwarding, and full interpreter tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify named assignment bypassing reference-aware default-member binding | Complete | 100% |
+| Route readable named default-member Let/Set through reference-aware l-value | Committed on main (efe5cbe7) | 100% |
+| Focused named ByRef Let/Set regression | Pending local execution | 0% |
+| Setter-only and adjacent default-member ByRef regressions | Pending | 0% |
