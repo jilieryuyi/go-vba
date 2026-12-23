@@ -1162,3 +1162,18 @@ Current expected remote `main` HEAD: `cf72b8422ab9177b0a9fc227fbfa206e8fca629c`.
 | Defer new owners while preserving failed-owner acquisition order | Committed on main | 100% |
 | Focused reentrant LIFO retry verification | Awaiting local execution | 0% |
 | Runtime package verification | Awaiting local execution | 0% |
+
+
+## 2026-12-24 — Cell Close must not retry owners retained by prior Writes
+
+- [x] Diagnosed `TestAutomationOwnedReferenceCellRetryCleanupUsesReverseAcquisitionOrder`: each failed Write already attempted Release for the superseded owner (A, then B). Cell Close appended the current owner C to the same pending queue and called `RetryCleanup`, causing A/B to be retried as part of the Close operation. This produced extra callbacks before the explicit retry boundary.
+- [x] Changed cell Close to detach and close only the owner that was current at the time of Close. If that owner's Release fails, or it still has pinned/in-flight cleanup, retain it in the pending queue without retrying older pending owners. `RetryCleanup` remains the explicit operation that drains retained owners in reverse acquisition order.
+- [x] Updated the existing `internal/runtime/automation_owned_reference.go`; no new files.
+- [ ] Run `go test ./internal/runtime -run '^TestAutomationOwnedReferenceCellRetryCleanupUsesReverseAcquisitionOrder$' -count=1 -v`, the related LIFO/reentrant retry tests, and `go test ./internal/runtime -count=1`. Go tests were not run in this GitHub editing session; no passing result is claimed. CI results are intentionally ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify retries leaking across the Cell Close boundary | Complete | 100% |
+| Restrict Close to the currently published owner | Committed on main | 100% |
+| Focused reverse-acquisition retry verification | Awaiting local execution | 0% |
+| Runtime package verification | Awaiting local execution | 0% |
