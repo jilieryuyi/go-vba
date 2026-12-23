@@ -900,42 +900,68 @@ func (tx *AutomationOwnedReferenceTransaction) closeRejectedStage(owner *Automat
 	if tx == nil || owner == nil {
 		return cause
 	}
-	if !tx.cleanupMu.TryLock() {
-		// The active cleanup pass owns the serialization boundary. A rejected
-		// Stage may be called from its Release callback, so it must not wait or
-		// invoke another Release concurrently. Keep the obligation visible in
-		// the ordinary pending queue; the active pass detaches it after the
-		// callback returns, while concurrent status/retry calls remain nonblocking.
-		tx.mu.Lock()
-		tx.assignPendingOrderLocked(owner)
-		// Rejected Stage cleanup is the one class that the active pass
-		// drains immediately after its current Release callback. Keep it in
-		// the public pending queue as well as the priority queue: observers
-		// and lifecycle diagnostics must see every retained owner while the
-		// callback is blocked. The active pass removes this mirrored entry
-		// when it promotes pendingImmediate, preventing duplicate retries.
-		for _, existing := range tx.pendingImmediate {
-			if existing == owner {
-				tx.mu.Unlock()
-				return cause
-			}
+
+	// Publish the rejected owner before attempting to take the cleanup
+	// serialization lock. An active Release callback can be blocked while
+	// another goroutine observes pending; queue visibility must not depend on
+	// which side wins the TryLock race after the callback has returned.
+	tx.mu.Lock()
+	tx.assignPendingOrderLocked(owner)
+	alreadyPending := false
+	for _, existing := range tx.pending {
+		if existing == owner {
+			alreadyPending = true
+			break
 		}
-		tx.pendingImmediate = append(tx.pendingImmediate, owner)
+	}
+	if !alreadyPending {
 		tx.pending = append(tx.pending, owner)
 		tx.cleanupGeneration++
-		tx.mu.Unlock()
+	}
+	immediate := false
+	for _, existing := range tx.pendingImmediate {
+		if existing == owner {
+			immediate = true
+			break
+		}
+	}
+	if !immediate {
+		tx.pendingImmediate = append(tx.pendingImmediate, owner)
+	}
+	tx.mu.Unlock()
+
+	if !tx.cleanupMu.TryLock() {
+		// The active cleanup pass owns the serialization boundary. It will
+		// promote this visible pendingImmediate entry after its current
+		// provider callback returns; re-entrant Stage must never block here.
 		return cause
 	}
 	defer tx.cleanupMu.Unlock()
 
 	tx.mu.Lock()
-	tx.assignPendingOrderLocked(owner)
+	// The owner was queued optimistically above. Since this goroutine now
+	// owns cleanupMu, no retry pass can have detached it concurrently.
+	remaining := tx.pending[:0]
+	for _, existing := range tx.pending {
+		if existing != owner {
+			remaining = append(remaining, existing)
+		}
+	}
+	tx.pending = remaining
+	immediateRemaining := tx.pendingImmediate[:0]
+	for _, existing := range tx.pendingImmediate {
+		if existing != owner {
+			immediateRemaining = append(immediateRemaining, existing)
+		}
+	}
+	tx.pendingImmediate = immediateRemaining
 	if tx.inFlightOwners == nil {
 		tx.inFlightOwners = make(map[*AutomationOwnedValue]struct{})
 	}
 	tx.inFlightOwners[owner] = struct{}{}
 	tx.activeCleanupOperations++
 	tx.mu.Unlock()
+
 	closeErr := owner.Close()
 	tx.mu.Lock()
 	tx.activeCleanupOperations--
