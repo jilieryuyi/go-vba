@@ -1073,7 +1073,7 @@ func (source *ownerRegistryCallbackSource) RetainObjectReference() (ObjectRefere
 
 func TestOwnerTokenRetryPendingCleanupsRestoresBatchAdmissionAfterPanic(t *testing.T) {
 	lease := &panicRetryCleanupLease{}
-	_, cloneErr := CloneOwnedObjectReferences(ObjectValue(&panicRetryCleanupOwner{lease: lease}))
+	_, cloneErr := CloneOwnedObjectReferences(ObjectValue(&panicRetryCleanupOwner{lease: lease, failRetain: true}))
 	if cloneErr == nil {
 		t.Fatal("CloneOwnedObjectReferences error = nil, want failed rollback")
 	}
@@ -2513,11 +2513,15 @@ func (l *panicRetryCleanupLease) Close() error {
 }
 
 type panicRetryCleanupOwner struct {
-	lease *panicRetryCleanupLease
+	lease      *panicRetryCleanupLease
+	failRetain bool
 }
 
 func (o *panicRetryCleanupOwner) RetainObjectReference() (ObjectReferenceLease, error) {
-	return o.lease, errors.New("injected retain failure")
+	if o.failRetain {
+		return o.lease, errors.New("injected retain failure")
+	}
+	return o.lease, nil
 }
 
 func TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanic(t *testing.T) {

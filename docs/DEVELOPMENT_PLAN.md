@@ -3081,3 +3081,19 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Make partial-retain injection point explicit | Committed on main | 100% |
 | Focused rollback/retry tests | Pending local execution | 0% |
 | Runtime package regression tests | Pending local execution | 0% |
+
+
+## 2026-12-24 — Correct Retain-success fixture for nested UDT panic rollback tests
+
+- [x] Diagnosed the panic tests' fixture ordering: `panicRetryCleanupOwner` always returned a non-nil lease together with a Retain error, so cloning stopped at the first field and never reached the later panic-trigger owner.
+- [x] Added an explicit `failRetain` switch to the shared helper. Existing tests that require partial-Retain failure opt in; the nested panic tests now acquire their earlier leases successfully before the later owner panics.
+- [x] Preserved the failed first Close attempt on each lease, so rollback still creates pending cleanup and Retry assertions remain meaningful.
+- [x] Reused `internal/runtime/object_reference_test.go`; no new test file and no production code change.
+- [ ] Run the direct and nested Retain-panic rollback tests locally, then adjacent cleanup-panic tests and `go test ./internal/runtime -count=1`. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify premature partial-Retain failure masking nested panic | Complete | 100% |
+| Make shared panic-cleanup owner success/failure configurable | Committed on main | 100% |
+| Direct and nested Retain-panic regression tests | Pending local execution | 0% |
+| Runtime package regression tests | Pending local execution | 0% |
