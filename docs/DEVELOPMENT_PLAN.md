@@ -1,3 +1,18 @@
+## 2026-12-24 — Assert the reference callback panic boundary during conversion
+
+- [x] Followed the newly-triggered panic through `readAutomationReference`: provider panics are intentionally recovered at the AutomationReference boundary and represented as `AutomationReferenceCallbackPanicError`, before they can reach `AutomationValueToVariant`'s outer conversion-panic recovery.
+- [x] Updated both ordinary panic and `GODEBUG=panicnil=1` regression assertions to expect `AutomationReferenceCallbackPanicError`; retained the nil payload check and acquired-snapshot rollback assertions.
+- [x] Kept coverage in the existing `automation_value_test.go`; no production change and no new test file.
+- [ ] Run `go test ./internal/runtime -run '^(TestAutomationValueToVariantConvertsPanicNilAndRollsBackSnapshots|TestAutomationValueToVariantRecoversProviderPanicAndRollsBackSnapshots)$' -count=1 -v -timeout 10s`.
+- [ ] Re-run adjacent AutomationReference callback panic, AutomationValue conversion rollback, and full runtime tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Trace mismatch between callback and conversion panic layers | Complete | 100% |
+| Align both panic regression assertions with callback contract | Committed on `main` | 100% |
+| Production panic recovery and rollback behavior | Unchanged | 100% |
+| Focused and adjacent runtime tests | Awaiting local execution | 0% |
+
 ## 2026-12-24 — Make conversion panic rollback regressions trigger at the intended callback
 
 - [x] Traced the panic(nil) subprocess failure to its provider fixture: the second array element's reference was configured to panic on read 3, although conversion reads that reference once. The panic was never raised, so conversion correctly returned nil error.
