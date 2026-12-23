@@ -918,6 +918,9 @@ func (tx *AutomationOwnedReferenceTransaction) closeRejectedStage(owner *Automat
 		tx.pending = append(tx.pending, owner)
 		tx.cleanupGeneration++
 	}
+	sort.SliceStable(tx.pending, func(i, j int) bool {
+		return tx.pendingOrder[tx.pending[i]] < tx.pendingOrder[tx.pending[j]]
+	})
 	immediate := false
 	for _, existing := range tx.pendingImmediate {
 		if existing == owner {
