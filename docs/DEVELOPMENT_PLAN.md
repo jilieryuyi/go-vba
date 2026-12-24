@@ -4867,3 +4867,14 @@ The supplied failure log matches an earlier source/test revision, not the curren
 6. [ ] Execute all adjacent marshaled-interface tests, then the full local Go suite; ignore CI.
 
 **Progress:** source and regression committed; Windows execution remains pending (0% verified).
+
+## 2026-12-25 — Event typelib fixture and Invoke lease regression follow-up
+
+1. [x] Align the event test fixture's normalized optional/direction metadata with raw PARAMFLAGS `0x11`, retaining the no-default semantics.
+2. [x] Trace the Invoke scope lifetime: the outer Invoke lease remains active through ByRef synchronization, so nested synchronization must not acquire a new lease after Close has begun.
+3. [x] Add an internal `syncByReferencesWithScopeLease` path. Public/package standalone synchronization keeps its own lease; Invoke reuses its enclosing lease.
+4. [x] Reconcile the argument diagnostic mismatch: current-main formatter and colocated test both intentionally omit the redundant `Value` formal name for a Property Put value slot. Recheck the local failure only after exact HEAD synchronization and test-cache clearing.
+5. [ ] Run the three reported tests with `go clean -testcache` on Windows, then run adjacent event typelib and Invoke/ByRef scope-lease tests.
+6. [ ] Run the full local Go suite only after focused tests pass; ignore CI.
+
+**Progress:** source and fixture corrections committed; Windows test execution remains pending.
