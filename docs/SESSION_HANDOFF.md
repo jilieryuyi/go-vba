@@ -1150,3 +1150,10 @@ Important newly verified contract conflict:
 - Failure: `TestHostArgumentTransactionRegistryWALRejectsDuplicateSnapshotJSONKeys/literal_unicode_escape_text_in_nested_field` expected rejection, but its JSON spelling uses a doubled backslash. A JSON decoder correctly decodes that once to literal `\\u004c...` text, not to the key `Last_sequence`/ `last_sequence`; therefore it is a unique key, not a duplicate or case-insensitive alias.
 - Commit `6b12d2531a89d7adea4c3a0852ccad9a39004f80` removes that case from the negative table and adds it to the existing positive unique nested-key test. The actual single-escaped Unicode alias test remains in the negative table. No production change and no new test file.
 - Run focused duplicate/unique tests and strict snapshot JSON tests, then full local Go suite. Ignore CI/Actions. No test execution through GitHub editing; status unverified.
+
+
+## Continuation — trailing payload JSON test boundary
+
+- Failure in `TestHostArgumentTransactionRegistryWALRejectsTrailingSnapshotJSON/payload` occurred during test setup: a `json.RawMessage` cannot be marshaled when its raw bytes contain two top-level JSON values. This is correct behavior of `encoding/json`; a valid enclosing JSON envelope cannot embed such trailing top-level payload bytes as one RawMessage value.
+- Commit `3dccb350981564b5395e795c565ffedb3014d083` changes the payload subtest to invoke `decodeSingleWALSnapshotJSON` directly on the payload bytes plus trailing JSON. The envelope subtest remains an end-to-end WAL open test. Production code unchanged.
+- Run focused trailing JSON and adjacent strict snapshot tests, then full local Go suite. Ignore CI/Actions. No tests were executed through GitHub editing; status remains unverified.
