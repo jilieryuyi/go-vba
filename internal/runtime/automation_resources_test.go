@@ -4812,6 +4812,62 @@ func TestAutomationResourceScopeWaiterCanRetryAfterFailedPass(t *testing.T) {
 	}
 }
 
+func TestAutomationResourceScopeWaitForCloseObservesDeferredCleanupFailure(t *testing.T) {
+	transient := errors.New("deferred native cleanup failed")
+	attempts := 0
+	var scope AutomationResourceScope
+	if _, err := scope.Own(func() error {
+		attempts++
+		if attempts == 1 {
+			return transient
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	releaseUse, err := scope.BeginUse()
+	if err != nil {
+		t.Fatalf("BeginUse: %v", err)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("Close with active lease should defer cleanup: %v", err)
+	}
+
+	waitDone := make(chan error, 1)
+	go func() { waitDone <- scope.WaitForClose() }()
+	select {
+	case err := <-waitDone:
+		t.Fatalf("WaitForClose returned before lease release: %v", err)
+	case <-time.After(20 * time.Millisecond):
+	}
+
+	releaseUse()
+	select {
+	case err := <-waitDone:
+		if !errors.Is(err, transient) {
+			t.Fatalf("WaitForClose error = %v, want deferred cleanup failure %v", err, transient)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("WaitForClose did not observe deferred cleanup completion")
+	}
+	if attempts != 1 {
+		t.Fatalf("cleanup attempts after deferred pass = %d, want 1", attempts)
+	}
+	status := scope.Status()
+	if status.LastCloseError == nil || !errors.Is(status.LastCloseError, transient) || status.CleanupComplete {
+		t.Fatalf("status after deferred cleanup failure = %+v, want retained retryable failure", status)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("Close retry after deferred cleanup failure: %v", err)
+	}
+	if err := scope.WaitForClose(); err != nil {
+		t.Fatalf("WaitForClose after successful retry: %v", err)
+	}
+	if attempts != 2 {
+		t.Fatalf("total cleanup attempts = %d, want 2", attempts)
+	}
+}
+
 func TestAutomationResourceScopeWaitForCloseWaitsForLeaseAndCleanup(t *testing.T) {
 	cleanupStarted := make(chan struct{})
 	finishCleanup := make(chan struct{})
