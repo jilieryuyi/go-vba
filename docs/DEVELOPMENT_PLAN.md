@@ -4203,3 +4203,18 @@ The supplied failure log matches an earlier source/test revision, not the curren
 | Undefined SAFEARRAY helper | Obsolete reference removed | `5d458350` |
 
 **Verification:** fetched current `main` source and commit history and inspected the relevant test/function bodies. The reported failures have not been re-executed in this environment; CI results are excluded.
+
+
+## 2026-12-24 — Cover Spc allocation overflow atomicity
+
+- [x] Add `TestWritePrintSpacesFileNumberRejectsUnrepresentableCountWithoutMutation` to the existing `builtin_file_io_test.go`.
+- [x] Exercise the no-Width path with MaxInt64, where modulo cannot reduce the request and the helper must return `runtime.ErrOverflow` before allocating or mutating the stream.
+- [x] Assert the current output column, stream bytes, and stream position remain unchanged after rejection.
+- [ ] Run the focused Spc/Tab/Width and file-I/O tests on the latest main checkout; package execution remains pending.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Spc huge-count allocation guard regression | Added to existing test file; execution pending | 100% |
+| Print spacing/positioning runtime verification | Pending Go test execution | 0% |
+
+**Verification:** current implementation's no-Width path was inspected to confirm MaxInt64 reaches the allocation guard. No Go tests were executed; CI results are excluded.
