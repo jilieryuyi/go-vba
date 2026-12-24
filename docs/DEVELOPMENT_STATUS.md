@@ -1741,3 +1741,11 @@
 - [x] Kept the regression in the existing `host_argument_test.go`; no new test file.
 - [ ] Run the focused test locally and confirm it either passes or skips for the documented capability reason; then run adjacent snapshot replacement/refresh tests and the full local suite. Ignore CI/Actions.
 - This is a portability adjustment to test setup, not a change to production snapshot-refresh behavior. GitHub editing does not execute Go tests; no pass is claimed.
+
+
+## 2026-12-25 — Correct literal Unicode-escape JSON key regression
+
+- [x] Diagnosed `literal unicode escape text in nested field`: the raw JSON contains `\\\\u004c...`, which decodes once to a key containing literal backslash-u text. It is not an alias of `last_sequence`; rejecting it would incorrectly double-decode JSON strings and reject valid distinct keys.
+- [x] Moved this case from the duplicate-key rejection table into the existing positive unique-nested-keys test. Actual escaped Unicode aliases (single JSON escape) remain covered by the rejection case.
+- [x] Kept tests in `host_argument_test.go`; no new file and no production decoder change.
+- [ ] Run focused duplicate-key and unique-key tests, then adjacent strict snapshot JSON tests and full local suite. Ignore CI/Actions. GitHub edits do not execute Go tests; no pass is claimed.
