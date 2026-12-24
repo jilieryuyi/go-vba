@@ -507,3 +507,31 @@ Commits on `main`:
 - `11e27beedc06e698dd897d6578ee634561e2a782` — `test(runtime): isolate rollback retry failure to snapshot clone`
 
 No local Go tests were executed here, so neither targeted change is marked verified. CI results are intentionally ignored. Next step is to run the three named tests against the resulting exact `main` HEAD with `-count=1 -v`; for the still-failing StageBatch case, retain the full diagnostic output and inspect per-owner identity/in-flight transitions. Do not weaken release-count assertions.
+
+
+## Runtime follow-up — rejected Stage cleanup claimant race (2026-12-24)
+
+### Root cause and changes
+
+- [x] Identified a second race in `closeRejectedStage`: it publishes an owner, then waits for `cleanupMu`. A concurrent `RetryCleanupStatus` can detach and fully release that owner, clear `inFlightOwners`, and finish before the original claimant reaches its in-flight check. The old code treated the now-absent in-flight marker as permission to call `Close` again.
+- [x] Added `AutomationOwnedValue.isClosedAndClean` to distinguish an owner whose previous cleanup has completely finished from one whose in-flight marker has merely disappeared.
+- [x] Make the late rejected-stage claimant discard stale queue mirrors/order and return without issuing a second Release when the owner is already closed and clean.
+- [x] Added a focused regression in the existing `internal/runtime/automation_owned_reference_test.go`; no new test file and no weakened Release-count assertion.
+
+### Commits on main
+
+- `963294dbd89c4306dad8a217ff034bc0bbd07309` — `fix(runtime): avoid duplicate rejected-stage release after retry`
+- `1d8b1f05b404bd0606773937aed96ed0a2590927` — `fix(runtime): expose completed owner cleanup state`
+- `e2be8c6e7a46d48e30f7be25aad2825476d4048f` — `test(runtime): cover late rejected-stage cleanup claimant`
+
+### Updated progress
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Concurrent StageBatch rejected-candidate duplicate Release | Root race addressed; original concurrent regression and new focused regression still need local execution | 90% |
+| Partial Clone retry racing terminal Rollback drain | Atomic retry-boundary publication committed; focused test still needs local execution | 90% |
+| Rollback Release reentrancy fixture | Failure injection isolated to snapshot clone; focused test still needs local execution | 90% |
+| Run all three supplied regressions plus new late-claimant regression | Not run; local Go execution unavailable in this session | 0% |
+| Runtime package and full Go suite | Not run | 0% |
+
+Latest inspected `main` HEAD after these changes: `e2be8c6e7a46d48e30f7be25aad2825476d4048f`. CI is intentionally ignored. Do not mark the regressions verified until executed locally against this exact HEAD. Next: run the four focused tests individually with `-count=1 -v`, then run the runtime package; retain full output for any remaining failures.
