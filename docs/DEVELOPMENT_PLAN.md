@@ -4908,3 +4908,12 @@ The supplied failure log matches an earlier source/test revision, not the curren
 5. [ ] Run the remaining interpreter package tests, then the full local Go suite; ignore CI.
 
 **Progress:** source and fixture changes committed; local execution remains pending.
+
+
+### Follow-up: semantic catalog consistency audit
+
+1. [x] Compare keys from the interpreter's core and file-I/O builtin registration maps against the semantic catalog (100 registered keys; no missing names).
+2. [x] Remove the duplicate `CreateObject` function entry; retain intentional type/function name overlaps such as `Date` and `String`.
+3. [ ] Run semantic and interpreter focused tests locally with `-count=1`; then run the full interpreter package and repository suite. Ignore CI.
+
+**Progress:** static registration/catalog audit complete; local test execution remains pending.
