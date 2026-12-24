@@ -1157,7 +1157,12 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 	// identities and cause redundant Property Get calls during ByRef forwarding.
 	referenceIdentity := externalPropertyReferenceIdentity(object, getBound, memberName, supplied)
 	sharedRevision := c.sharedProxyRevision(referenceIdentity)
-	snapshot := c.sharedProxyReadSnapshot(referenceIdentity)
+	// Keep one read snapshot per captured ByRef occurrence. Two explicit
+	// source occurrences that address the same Host property each perform
+	// their own initial Get; forwarding either captured reference through
+	// nested procedures reuses that occurrence's cell and snapshot. The shared
+	// revision still invalidates sibling snapshots after writes.
+	snapshot := &externalPropertyReadSnapshot{}
 	// The property proxy outlives the dispatch that created it. Retain a
 	// private object-reference snapshot of every evaluated index argument and
 	// keep it attached to the EvaluationContext until deterministic teardown.
