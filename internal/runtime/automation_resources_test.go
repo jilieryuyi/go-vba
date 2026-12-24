@@ -1036,6 +1036,11 @@ func TestAutomationOwnedValueRetriesRejectedReplacementWithoutClosingCurrentValu
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Replacement is rejected while a snapshot is pinned. Without this
+	// precondition an idle owner is allowed to accept the replacement.
+	if _, err := owner.beginSnapshot(); err != nil {
+		t.Fatalf("begin active snapshot: %v", err)
+	}
 
 	rejected := &automationOwnedObjectFixture{failClose: true}
 	_, err = owner.Replace(AutomationValue{VARTYPE: AutomationVTUnknown, Value: rejected})
@@ -1044,6 +1049,9 @@ func TestAutomationOwnedValueRetriesRejectedReplacementWithoutClosingCurrentValu
 	}
 	if rejected.closed != 1 {
 		t.Fatalf("initial rejected cleanup attempts = %d, want 1", rejected.closed)
+	}
+	if err := owner.finishSnapshot(); err != nil {
+		t.Fatalf("finish active snapshot: %v", err)
 	}
 
 	if err := owner.RetryPendingCleanup(); err == nil {
@@ -1148,18 +1156,39 @@ func TestAutomationOwnedReferenceBeginRetainsNestedCloneRollbackFailure(t *testi
 	if rollbackCalls != 1 {
 		t.Fatalf("rollback Release attempts = %d, want 1", rollbackCalls)
 	}
-	if len(cell.pending) != 1 {
-		t.Fatalf("retained source owners = %d, want 1", len(cell.pending))
+	if len(cell.pending) != 0 {
+		t.Fatalf("detached pending owners = %d, want 0 while source remains cell owner", len(cell.pending))
+	}
+	cell.mu.Lock()
+	sourceOwner := cell.owner
+	cell.mu.Unlock()
+	if sourceOwner == nil {
+		t.Fatal("source owner was detached after Begin snapshot failure")
+	}
+	sourceOwner.mu.Lock()
+	pendingCleanup := len(sourceOwner.pendingCleanup)
+	sourceOwner.mu.Unlock()
+	if pendingCleanup != 1 {
+		t.Fatalf("source owner pending cleanup scopes = %d, want 1", pendingCleanup)
 	}
 
 	if err := cell.RetryCleanup(); err != nil {
 		t.Fatalf("RetryCleanup: %v", err)
 	}
-	if rollbackCalls != 3 {
-		t.Fatalf("Release attempts after retry = %d, want 3 (source plus failed clone)", rollbackCalls)
+	if rollbackCalls != 2 {
+		t.Fatalf("Release attempts after retry = %d, want 2 (initial rollback failure plus retry)", rollbackCalls)
 	}
-	if len(cell.pending) != 0 {
-		t.Fatalf("pending owners after retry = %d, want 0", len(cell.pending))
+	sourceOwner.mu.Lock()
+	pendingCleanup = len(sourceOwner.pendingCleanup)
+	sourceOwner.mu.Unlock()
+	if pendingCleanup != 0 {
+		t.Fatalf("source owner pending cleanup after retry = %d, want 0", pendingCleanup)
+	}
+	if err := cell.Close(); err != nil {
+		t.Fatalf("close source cell: %v", err)
+	}
+	if rollbackCalls != 3 {
+		t.Fatalf("source Release attempts after cell close = %d, want 3", rollbackCalls)
 	}
 }
 
