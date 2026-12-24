@@ -1300,6 +1300,50 @@ func (tx *AutomationOwnedReferenceTransaction) prunePendingOrderLocked() {
 	}
 }
 
+// adoptOrphanedPendingOrderLocked recovers owners whose cleanup sequence is
+// still reserved but which are no longer represented by any transaction
+// ownership set. This is safe only after admitted operations have quiesced:
+// while an operation is active, a reservation may be between Clone and
+// publication/cleanup. tx.mu must be held.
+func (tx *AutomationOwnedReferenceTransaction) adoptOrphanedPendingOrderLocked() {
+	if tx.activeOperations != 0 || len(tx.pendingOrder) == 0 {
+		return
+	}
+	live := make(map[*AutomationOwnedValue]struct{},
+		len(tx.pending)+len(tx.pendingImmediate)+len(tx.inFlightOwners)+len(tx.staged)+len(tx.snapshots))
+	for _, owner := range tx.pending {
+		if owner != nil { live[owner] = struct{}{} }
+	}
+	for _, owner := range tx.pendingImmediate {
+		if owner != nil { live[owner] = struct{}{} }
+	}
+	for owner := range tx.inFlightOwners {
+		if owner != nil { live[owner] = struct{}{} }
+	}
+	for _, owner := range tx.staged {
+		if owner != nil { live[owner] = struct{}{} }
+	}
+	for _, snapshot := range tx.snapshots {
+		if snapshot.owner != nil { live[snapshot.owner] = struct{}{} }
+	}
+	orphans := make([]*AutomationOwnedValue, 0)
+	for owner := range tx.pendingOrder {
+		if owner == nil {
+			delete(tx.pendingOrder, owner)
+			continue
+		}
+		if _, retained := live[owner]; retained {
+			continue
+		}
+		if !owner.isClosedAndClean() {
+			orphans = append(orphans, owner)
+		} else {
+			delete(tx.pendingOrder, owner)
+		}
+	}
+	tx.mergePendingLocked(orphans)
+}
+
 // mergePendingLocked adds obligations once and restores their acquisition
 // order. tx.mu must be held. Release callbacks are never invoked here.
 func (tx *AutomationOwnedReferenceTransaction) mergePendingLocked(owners []*AutomationOwnedValue) {
@@ -2031,6 +2075,11 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 	// from being processed twice. Independent retries can therefore make
 	// progress while an earlier provider Release callback is blocked.
 	tx.mu.Lock()
+	// Once admitted operations quiesce, any unclean reserved owner that is
+	// absent from every ownership set is an orphaned cleanup obligation.
+	// Recover it before detaching the retry batch; never do this while Clone or
+	// Stage publication may still be between reservation and handoff.
+	tx.adoptOrphanedPendingOrderLocked()
 	// A terminal Commit/Rollback release batch is deliberately isolated from
 	// previously queued obligations. Reentrant or concurrent retries wait for
 	// that batch to finish rather than consuming the older queue out of order.
