@@ -1172,7 +1172,6 @@ func (t *publicHostArgumentTransactionAdapter) retainPendingDependentStageCleanu
 	}
 	t.pendingDependentStageCleanup = append(t.pendingDependentStageCleanup, value)
 	t.pendingDependentStageCleanupTokens = append(t.pendingDependentStageCleanupTokens, token)
-	t.cleanupRegistrationVersion++
 	return errors.Join(registerErr, linkErr)
 }
 
@@ -1186,7 +1185,6 @@ func (t *publicHostArgumentTransactionAdapter) retainPendingCloneCleanup(err err
 	t.pendingCloneCleanup = append(t.pendingCloneCleanup, pending)
 	token, registerErr := t.registerCleanupTokenLocked(hostCleanupOwnerClone)
 	t.pendingCloneCleanupTokens = append(t.pendingCloneCleanupTokens, token)
-	t.cleanupRegistrationVersion++
 	return token, registerErr
 }
 
