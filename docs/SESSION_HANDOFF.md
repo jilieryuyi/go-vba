@@ -743,3 +743,15 @@ Next actions:
 - Re-run:
   `go test ./internal/interpreter -run '^(TestHostMemberMultidimensionalUDTArrayNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext)$' -count=1 -v -timeout 30s`
 - Check Host Record=2, Child=2, indexed Get=2, normal Put=2, failed Put=1, and context reuse Child/Get=4/4. Also verify resulting UDT values and Resume Next state. No tests were run in this session; ignore CI/Actions.
+
+
+## Continuation — 2026-12-25 ownership-safe UDT/array proxy snapshots
+
+- The prior traversal-local proxy dedup patch could not lower getter counts because `externalPropertyReadSnapshot.store/replace` refused every Variant for which `runtime.HasOwnedObjectReferences` was true. The Host Record and indexed Item snapshots are nested UDT/array graphs, so the cache was bypassed for the actual failing values.
+- Snapshot storage now retains an Environment-owned clone of owned graphs. A cached read returns a fresh `CloneOwnedObjectReferences` result, so each caller receives independent ownership. Successful alias writes retain one clone per captured snapshot; rejected writes restore the old retained snapshot.
+- Each snapshot records its exact capture Environment. This matters because the proxy may be read/written while executing a nested procedure with a different active `Variables` environment. Persistent snapshots must not be attached to a callee Environment that is closed on return.
+- Persistent snapshot helper refactor: `host_member_ownership.go` adds `cloneEnvironmentOwnedObjectReferencesFor` and `retainLValueVariantSnapshotsForEnvironment`; existing APIs delegate using the current Environment.
+- Commits: `8786620`, `4fb6a33`, `802d1c3`, `82c81df`, `53d4e55`, `960d36c`, `b0bd558`, `683f3dc`, `8236dc5`, `1218bf6`, `0d652e8`.
+- Re-run focused tests:
+  `go test ./internal/interpreter -run '^(TestHostMemberMultidimensionalUDTArrayNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext)$' -count=1 -v -timeout 30s`
+- Verify Host Record=2, Child=2, indexed Get=2, normal Put=2, failed Put=1, and context reuse Child/Get=4/4. Also verify nested UDT/array values, Resume Next continuation, independent clone ownership, and Environment Close cleanup diagnostics. No tests were run in this session; ignore CI/Actions.
