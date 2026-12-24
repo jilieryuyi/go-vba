@@ -1,3 +1,10 @@
+## 2026-12-25 — Re-entrant cleanup completion blockers with sibling progress
+
+- `host_argument.go`: Clone Rollback, Stage snapshot, and dependent Stage snapshot retries now mark a failed token completion as blocked work, restore the token's queue ownership, and retain the idempotent cleanup handle. They only add `ErrCleanupDependencyBlocked` when no other obligation completed in that pass. Genuine cleanup and ownership-transfer errors remain visible (commit `a2fc01a5030ffd96496216b788f394f83a6f7447`).
+- `host_argument_test.go`: added `TestCleanupCompletionBlockDoesNotMaskSiblingProgress` for all three queues. It verifies that a sibling can complete while a re-entrant callback adds a dependency immediately before token completion, that the blocked item remains queued, and that the queue drains after the blocker completes (commits `8e131477f487f7a5105fe2e0c06d64a59ef9bade`, `d563fca60c799f3c3fc115bbe9df35a803e0a91e`, `634345a3d41b3de211d282a398f92252a44fa726`).
+- The existing blocked-only completion regression should continue to receive `ErrCleanupDependencyBlocked`, because no sibling obligation completes in that pass. The multi-layer DAG's independent-success behavior is now covered at the re-entrant completion boundary too.
+- No Go tests were run in this GitHub editing session. Focused and full local verification remain pending; CI/Actions ignored.
+
 ## 2026-12-25 — Host cleanup rollback handles and dependency-DAG progress
 
 - `host_argument.go`: all three retry queues (Clone Rollback, Stage snapshot, dependent Stage snapshot) now distinguish blocked entries from successful progress. They continue retaining blocked payload/token pairs, but suppress a blocked-only diagnostic when another eligible obligation completed in the same pass. If no obligation completes, `ErrCleanupDependencyBlocked` remains visible. Real Release, ownership-transfer, and re-entrant completion errors remain reported (commits `48e09baab7b328e4122a8d36654cff4863921e9a`, `87e34a7ddcd88adc7e0ec747b37eff213148a1a2`).
