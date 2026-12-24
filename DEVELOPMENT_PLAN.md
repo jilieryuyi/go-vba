@@ -3907,3 +3907,21 @@ The supplied failure predates the current cleanup retry implementation. The fina
 | Adjacent and full-suite verification | Pending local run | 0% |
 
 This is a test-fixture correction; production validation remains unchanged. No local Go tests were executed in this GitHub editing session.
+
+
+## 2026-12-25 — Reconcile stale Begin panic-formatter failure report
+
+- [x] Compared the supplied `TestPublicHostTransactionBeginContainsPanicAndHostileError` run (`2026-12-25T06:08:06+08:00`) with the panic formatter fix commit `1b7463c49200fcc2b7ecf0f006605871efd2ab31` (`2026-12-24T22:25:57Z` = `2026-12-25T06:25:57+08:00`). The reported run predates the fix by about 18 minutes.
+- [x] Verified current `main` contains `safePublicHostPanicMessage`'s direct `fmt.Stringer.String()` call inside its recovery boundary. This avoids `fmt.Sprint` swallowing a hostile Stringer panic and emitting `%!v(PANIC=...)`; the stable fallback is `Host callback panic value formatter panicked`.
+- [x] Confirmed the hostile returned-error subtest is independent and already passed in the supplied run; the reported failure is limited to the panicking Begin callback's formatter output.
+- [ ] Run `go test -count=1 -run='^TestPublicHostTransactionBeginContainsPanicAndHostileError$' -v -parallel=1 -timeout=1m0s .` against synchronized current `main`.
+- [ ] Run adjacent public Host transaction callback panic/error containment tests, then the Host transaction adapter group and full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Compare failure timestamp with panic formatter fix | Complete; report predates fix | 100% |
+| Verify current-main panic formatter recovery boundary | Complete by source inspection | 100% |
+| Focused local regression test | Pending synchronized checkout | 0% |
+| Adjacent and full local verification | Pending | 0% |
+
+No production or test change was needed: the current `main` already contains the targeted formatter fix. This GitHub-only session did not execute Go tests; no test pass is claimed. CI/Actions ignored.
