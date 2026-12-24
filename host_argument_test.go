@@ -11367,9 +11367,12 @@ func TestPublicHostTransactionConcurrentCloseRejectsAllContenders(t *testing.T) 
 	fixture := &transactionLifecycleFixture{
 		close: func() error {
 			callbackCalls++
-			close(entered)
-			<-release
-			return errors.New("first close attempt failed")
+			if callbackCalls == 1 {
+				close(entered)
+				<-release
+				return errors.New("first close attempt failed")
+			}
+			return nil
 		},
 	}
 	adapter := &publicHostArgumentTransactionAdapter{transaction: fixture}
