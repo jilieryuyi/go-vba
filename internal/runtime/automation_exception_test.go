@@ -215,6 +215,26 @@ func TestFormatAutomationArgumentErrorIncludesResolvedParameterContext(t *testin
 	}
 }
 
+func TestFormatAutomationArgumentErrorPreservesOrdinaryNamedParameterContext(t *testing.T) {
+	detail := AutomationArgumentErrorDetail{
+		RawIndex: 1,
+		Name: "count",
+		Named: true,
+		Direction: "in",
+	}
+	invokeErr := NewAutomationExceptionHostError(AutomationExceptionInfo{
+		InvokeHRESULT: int32(-2147352571),
+		ArgumentIndex: 1,
+		HasArgumentIndex: true,
+		ArgumentDetail: &detail,
+	})
+	got := FormatAutomationArgumentError(invokeErr)
+	want := `raw rgvarg index 1 (parameter "count", named argument, direction in)`
+	if got != want {
+		t.Fatalf("formatted ordinary named argument = %q, want %q", got, want)
+	}
+}
+
 func TestFormatAutomationArgumentErrorFallsBackToRawIndexWithoutResolvedDetail(t *testing.T) {
 	invokeErr := NewAutomationExceptionHostError(AutomationExceptionInfo{
 		ArgumentIndex: 4,
