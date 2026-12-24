@@ -5880,13 +5880,14 @@ func TestPublicHostTransactionAdapterStageArrayRetainsNativeReferencesInsideUDTF
 	udt := runtimebridge.UserDefinedValueWithIdentity("Record", "module.Record", map[string]runtimebridge.Variant{
 		"Native": runtimebridge.ObjectValue(owner),
 	})
-	source, err := runtimebridge.ArrayWithBounds([]runtimebridge.ArrayBound{{Lower: 0, Upper: 0}}, runtimebridge.Nothing())
+	// The array declaration must match the UDT value assigned below.
+	source, err := runtimebridge.ArrayWithBounds([]runtimebridge.ArrayBound{{Lower: 0, Upper: 0}}, udt)
 	if err != nil { t.Fatal(err) }
 	if err := source.SetArrayAt([]int64{0}, udt); err != nil { t.Fatalf("populate UDT array: %v", err) }
 	if owner.retains != 1 { t.Fatalf("source UDT retains = %d, want 1", owner.retains) }
 	underlying := &udtNativeStageTransaction{bridgeTestTransaction: &bridgeTestTransaction{}, owner: owner}
 	adapter := &publicHostArgumentTransactionAdapter{transaction: underlying}
-	metadata := runtimebridge.ArrayArgumentMetadata{ElementDefault: runtimebridge.Nothing(), Bounds: []runtimebridge.ArrayBound{{Lower: 0, Upper: 0}}}
+	metadata := runtimebridge.ArrayArgumentMetadata{ElementDefault: udt, Bounds: []runtimebridge.ArrayBound{{Lower: 0, Upper: 0}}}
 	if err := adapter.StageArray(context.Background(), location, source, metadata); err != nil { t.Fatalf("StageArray: %v", err) }
 	if underlying.retainsDuringCallback != 2 { t.Fatalf("retains during callback = %d, want source plus nested UDT field snapshot (2)", underlying.retainsDuringCallback) }
 	if underlying.observedObject != owner { t.Fatal("UDT field object identity changed across StageArray snapshot") }
