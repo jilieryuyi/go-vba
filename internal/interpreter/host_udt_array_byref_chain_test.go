@@ -503,3 +503,87 @@ func TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext(t *testing.
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+
+// Repeated source-level ByRef aliases must stage UDT graphs that contain
+// owned Class references, then release the invocation-owned stage without
+// disposing the object that remains stored in the caller's UDT.
+func TestSourceByRefAliasStageRetainsNestedUDTObjectGraph(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	className := "SourceByRefAliasOwnedObject"
+	if err := ctx.RegisterClassModule(&ast.Module{Name: className, Kind: ast.ClassModule}); err != nil {
+		t.Fatalf("register object class: %v", err)
+	}
+	recordType := &ast.TypeReference{Name: "SourceByRefAliasOwnedRecord"}
+	module := &ast.Module{
+		Name: "SourceByRefAliasOwnedGraph",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: recordType.Name, Fields: []*ast.VariableDeclarator{
+				{Name: "Count", Type: &ast.TypeReference{Name: "Long"}},
+				{Name: "Child", Type: &ast.TypeReference{Name: className, IsObject: true}},
+			}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "source", Type: recordType}}},
+			procedure("MutateSourceByRefAliasOwnedGraph", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: recordType, Passing: ast.ByRef},
+				{Name: "second", Type: recordType, Passing: ast.ByRef},
+			}, nil, "first.Count = first.Count + 1\nsecond.Count = first.Count + second.Count"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext(
+		"source.Count = 2\nSet source.Child = New " + className,
+	)); err != nil {
+		t.Fatalf("initialize caller UDT: %v", err)
+	}
+
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext(
+		"MutateSourceByRefAliasOwnedGraph source, source",
+	)); err != nil {
+		t.Fatalf("invoke aliased ByRef UDT procedure: %v", err)
+	}
+	stored, err := ctx.modules[normalizeIdentifier(module.Name)].variables.Get("source")
+	if err != nil {
+		t.Fatalf("read stored UDT: %v", err)
+	}
+	count, err := stored.Field("Count")
+	if err != nil {
+		t.Fatalf("read stored Count: %v", err)
+	}
+	if got, valueErr := count.Int64(); valueErr != nil || got != 6 {
+		t.Fatalf("stored Count = %v (%v), want 6", count, valueErr)
+	}
+	child, err := stored.Field("Child")
+	if err != nil {
+		t.Fatalf("read stored Child: %v", err)
+	}
+	object, err := child.Object()
+	if err != nil {
+		t.Fatalf("read stored Child object: %v", err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("stored Child object type = %T, want *classInstance", object)
+	}
+	if instance.isDisposed() {
+		t.Fatal("source ByRef alias stage disposed the object still owned by the caller UDT")
+	}
+	if err := runtime.CloseOwnedObjectReferences(child); err != nil {
+		t.Fatalf("release Child inspection snapshot: %v", err)
+	}
+	if err := runtime.CloseOwnedObjectReferences(stored); err != nil {
+		t.Fatalf("release UDT inspection snapshot: %v", err)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+	if !instance.isDisposed() {
+		t.Fatal("caller-owned UDT object remains alive after Context.Close")
+	}
+	if got := ctx.classInstanceCount(); got != 0 {
+		t.Fatalf("registered class instances after teardown = %d, want 0", got)
+	}
+}
