@@ -1105,3 +1105,10 @@ Important newly verified contract conflict:
 - Commit `28962104b8cffc08cdfa9167f1f2a26daeb6b455` corrects the existing `blockingHostCleanupLease` fixture in `host_argument_test.go`.
 - `makePendingCloneCleanupForTest` triggers an immediate first rollback Release synchronously. The old fixture blocked there, causing timeout before the Adapter.Close goroutine existed. First Release now returns an injected error; second Release signals `entered` and blocks until the test releases it. Expected counts are 2 (initial rollback + Adapter.Close retry).
 - Production concurrency implementation unchanged. Run the focused test and adjacent concurrent/reentrant Close regressions locally. No test pass claimed; ignore CI/Actions.
+
+
+## Continuation — Hostile recovery callback diagnostics
+
+- Commits `1b7463c49200fcc2b7ecf0f006605871efd2ab31` and `b4fe33ed52fbc0fc9f370ada07735f2e07231dd4` address `TestHostArgumentTransactionRecoveryCallbacksContainHostileDiagnostics`.
+- Panic Stringer values are formatted by direct `String()` invocation inside the panic guard because `fmt.Sprint` suppresses formatter panics. Returned Lookup/Resolve errors now join `ErrInvalidHostArgumentTransaction` with the original error to preserve classification and `errors.Is` cause checks.
+- Run the focused and adjacent recovery/status lookup tests locally; GitHub editing did not run tests. No test pass claimed. Ignore CI/Actions.
