@@ -949,3 +949,9 @@
 - Audited the semantic function catalog against both interpreter registration maps (`registerBuiltInFunctions` and the file-I/O registration map): all 100 registered keys are represented; no duplicate registration keys were found.
 - Removed a redundant second `CreateObject` entry in the semantic function catalog. Repeated `Date` and `String` names remain intentional because those names also identify VBA types.
 - Static source audit only; no Go tests were executed. Local Windows verification remains pending and CI is ignored.
+
+
+### Follow-up: prevent duplicate function catalog entries
+
+- Added a semantic-package regression that checks the function-name catalog case-insensitively for duplicate entries. This protects the catalog from redundant function entries while allowing intentional cross-category names such as `Date` and `String`.
+- The test is committed but has not been executed in this environment; local Go verification remains pending and CI is ignored.
