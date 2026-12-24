@@ -1,3 +1,26 @@
+## 2026-12-25 — Receipt takeover integration reaches successor cleanup but lease marker read is denied
+
+- [x] Inspect `TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover` on current `main`: it acquires epoch 1, publishes an Applying receipt, performs explicitly verified stale-owner cleanup, acquires epoch 2, rejects the predecessor's stale receipt write, advances the receipt under epoch 2, and reloads the durable Applied receipt.
+- [x] Trace the reported failure location: line 18878 is the deferred successor-lease Release assertion. The failure is therefore during cleanup of the successor marker, after the test's receipt fencing/takeover assertions have progressed to teardown; it is not evidence that the predecessor wrote or removed successor state.
+- [x] Compare the error with the repeated lease failures already tracked for directory-sync retry and gate-open retry: the same legacy `govba: remove recovery lease: read <hash>.recovery-lock: Access is denied` signature appears, while current remote `Release()` separately wraps its pre-read as `govba: read recovery lease before release` and wraps remover errors with the platform helper's operation context.
+- [ ] Obtain local checkout SHA, dirty state, GOOS/GOARCH, and exact local implementations of `Release`, `readRecoveryLeaseMarkerAtRoot`, and `removeRecoveryEntryAtRoot`. Do not infer that the epoch takeover algorithm is defective from a teardown marker-read error.
+- [ ] Reproduce the denied marker operation on the user's active platform/build; identify whether the denial occurs during pre-read, the remover's verification read, or DELETE-handle open/unlink.
+- [ ] Fix the shared lease marker access path once the active implementation is identified, preserving the epoch/token comparison, root identity checks, and read-vs-delete handle separation.
+- [ ] Rerun this takeover integration test plus all marker Release retry/root/gate/sync regressions locally. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Trace takeover test and ownership epochs | Completed | 100% |
+| Locate failure in successor Release teardown | Completed | 100% |
+| Correlate with shared marker-read error group | Completed | 100% |
+| Reconcile active local source/platform | Pending user-local diagnostics | 0% |
+| Identify denied native operation | Pending | 0% |
+| Shared lease fix and focused local verification | Blocked on diagnostics | 0% |
+
+No production code was changed. The reported failure is in successor marker cleanup; it does not by itself invalidate the predecessor fencing assertions. The recurring Access Denied signature remains inconsistent with the current remote Release/remover error context, so a speculative production edit would be unsafe. No Go tests were executed in this GitHub editing session. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Receipt store accepts a replacement directory after backing-path recreation
 
 - [x] Inspect `TestFileMutationReceiptStoreRejectsBackingDirectoryReplacedByDirectory` on current `main`: it opens the receipt store, removes the backing directory, creates a new directory at the same path with a sentinel, then requires both `Load` and `Save` to reject it.
