@@ -79,21 +79,50 @@ func removeRecoveryEntryAtRoot(root string, expected os.FileInfo, name string, e
 		}
 	}()
 
-	file, err := openHostArgumentTransactionStoreEntryForCleanupAt(dir, name)
+	// Read and verify through a read-only handle. Requesting DELETE and
+	// FILE_READ_DATA on the same Windows handle is not portable across ACL
+	// providers (notably Cygwin-backed temp directories): the delete-capable
+	// handle may be granted deletion but deny ReadFile. Pin the file identity
+	// with the read handle, then reopen it with DELETE-only access and compare
+	// identities before unlinking.
+	readFile, err := openHostArgumentTransactionStoreEntryAt(dir, name)
 	if err != nil {
 		return err
 	}
 	var native syscall.ByHandleFileInformation
-	if err := syscall.GetFileInformationByHandle(syscall.Handle(file.Fd()), &native); err != nil {
-		return closeWindowsTransactionStoreFileOnError(file, "inspect recovery entry before removal", err)
+	if err := syscall.GetFileInformationByHandle(syscall.Handle(readFile.Fd()), &native); err != nil {
+		return closeWindowsTransactionStoreFileOnError(readFile, "inspect recovery entry before removal", err)
 	}
 	if native.FileAttributes&(transactionStoreFileAttributeDir|transactionStoreFileAttributeReparse) != 0 {
-		return closeWindowsTransactionStoreFileOnError(file, "reject recovery entry before removal", fmt.Errorf("govba: recovery entry is not a regular non-reparse file"))
+		return closeWindowsTransactionStoreFileOnError(readFile, "reject recovery entry before removal", fmt.Errorf("govba: recovery entry is not a regular non-reparse file"))
 	}
-	data, readErr := io.ReadAll(io.LimitReader(file, 64*1024+1))
-	if readErr != nil || len(data) > 64*1024 || !bytes.Equal(data, expectedData) {
-		if readErr == nil { readErr = fmt.Errorf("govba: recovery entry changed before removal") }
-		return closeWindowsTransactionStoreFileOnError(file, "verify recovery entry before removal", readErr)
+	readInfo, statErr := readFile.Stat()
+	data, readErr := io.ReadAll(io.LimitReader(readFile, 64*1024+1))
+	readCloseErr := readFile.Close()
+	if statErr != nil || readErr != nil || readCloseErr != nil {
+		return fmt.Errorf("govba: inspect recovery entry before removal: %w", errors.Join(statErr, readErr, readCloseErr))
+	}
+	if !readInfo.Mode().IsRegular() || len(data) > 64*1024 || !bytes.Equal(data, expectedData) {
+		return fmt.Errorf("govba: recovery entry changed before removal")
+	}
+
+	file, err := openHostArgumentTransactionStoreEntryForCleanupAt(dir, name)
+	if err != nil {
+		return err
+	}
+	var deleteNative syscall.ByHandleFileInformation
+	if err := syscall.GetFileInformationByHandle(syscall.Handle(file.Fd()), &deleteNative); err != nil {
+		return closeWindowsTransactionStoreFileOnError(file, "inspect recovery entry delete handle", err)
+	}
+	if deleteNative.FileAttributes&(transactionStoreFileAttributeDir|transactionStoreFileAttributeReparse) != 0 {
+		return closeWindowsTransactionStoreFileOnError(file, "reject recovery delete handle", fmt.Errorf("govba: recovery entry is not a regular non-reparse file"))
+	}
+	deleteInfo, statErr := file.Stat()
+	if statErr != nil {
+		return closeWindowsTransactionStoreFileOnError(file, "stat recovery delete handle", statErr)
+	}
+	if !deleteInfo.Mode().IsRegular() || !os.SameFile(readInfo, deleteInfo) {
+		return closeWindowsTransactionStoreFileOnError(file, "verify recovery delete handle identity", fmt.Errorf("govba: recovery entry identity changed before removal"))
 	}
 	unlinkErr := unlinkHostArgumentTransactionStoreEntryAt(file)
 	closeErr := file.Close()
