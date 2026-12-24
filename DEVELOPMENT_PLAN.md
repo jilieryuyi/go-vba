@@ -740,3 +740,20 @@ Gate correction commit: `ae735befc3632a5f494d661c243098bad2ef00e1`.
 | Partial-Clone explicit retry boundary | Implemented; execution pending | 90% |
 | Focused Runtime verification | Awaiting Windows checkout | 0% |
 | Full local Go suite | Pending focused verification | 0% |
+
+
+## 2026-12-24 — Follow-up rollback and cross-cell cleanup regressions
+
+- [x] Narrow deferred partial-Clone terminal retry: only a Rollback that observes an already-retained clone cleanup while admitted Stage work remains active can authorize retry at final quiescence. A later Rollback after StageBatch has already returned no longer retries that scope implicitly.
+- [x] Make transaction retry passes leave owners already claimed by isolated cleanup in their queues rather than detaching them into a second Release batch.
+- [x] Clear reentrant pending/immediate queue mirrors when an isolated owner Release succeeds.
+- [x] Make AutomationOwnedReferenceCell.Close drain the cleanup obligations it detached at the terminal transition, preserving failed/reentrant work for a later retry.
+- [ ] Verify the nested clone rollback, cross-cell close reentry, and concurrent StageBatch release-count regressions locally; run the focused Runtime suite and then the full local suite.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Deferred clone retry boundary | Implemented; execution pending | 95% |
+| Isolated/retry owner single-claim interaction | Implemented; execution pending | 95% |
+| Cell close reentrant cleanup handoff | Implemented; execution pending | 90% |
+| Focused Runtime verification | Awaiting Windows execution | 0% |
+| Full local Go suite | Pending focused verification | 0% |
