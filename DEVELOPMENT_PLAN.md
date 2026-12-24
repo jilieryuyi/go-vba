@@ -478,3 +478,4 @@ Latest test-diagnostic commit: `ae7218a746fb3ed5bec8439444487df01ab3face`. No pr
 | Local focused verification | Not run in this GitHub-only session | 0% |
 
 Latest production fix: `4a1744a689d218bfcbb61785413cc32fdd824f9b`. Latest runtime test diagnostics remain in `internal/runtime/automation_owned_reference_test.go`. Continue to ignore CI results.
+- Tightened the concurrent Rollback/StageBatch regression fixture: after the first rejected candidate enters its blocked Release callback, the gate is disabled for any later attempt. A duplicate Release now reaches the explicit call-count assertion instead of panicking because the fixture closes the same start channel twice. Test-only change; no expected cleanup count was relaxed.
