@@ -6453,3 +6453,21 @@ No production or test code changed in this reconciliation. No Go test pass is cl
 | Focused and full Go tests | Not run in this GitHub editing session | 0% |
 
 Commit: `0b24f50f36471d78db8ca1cb6fc7b2b8730646e1`. No Go test pass is claimed. CI ignored.
+
+
+## 2026-12-25 — Reconcile cross-process duplicate mutation lease cleanup report
+
+- [x] Compared the supplied test start time (2026-12-25 05:53:38 +08:00) with the Windows recovery cleanup access fix commit `ec146b653ff54d1d70a9f929cba161786d9350f0` (2026-12-24 21:53:40 UTC = 2026-12-25 05:53:40 +08:00). The test began two seconds before the fix was committed, so its `Access is denied` result is from the pre-fix implementation.
+- [x] Verified current `main` Windows cleanup open requests `transactionStoreDelete | transactionStoreFileReadData | transactionStoreFileReadAttributes | transactionStoreSynchronize`, including the read right required by recovery marker validation before unlink.
+- [x] Reviewed `TestConcurrentCrossProcessDuplicateMutationAppliesExactlyOnce`: the failure is reported by its deferred lease Release after both child processes and exactly-once assertions have completed; it does not indicate duplicate side effects or idempotency-key disagreement. The cleanup failure masked the final successful test teardown.
+- [ ] Re-run `TestConcurrentCrossProcessDuplicateMutationAppliesExactlyOnce` on Windows against current `main`; confirm deferred Release removes the marker successfully.
+- [ ] Re-run the focused Windows recovery lease cleanup and cross-process idempotency tests, then focused package and full Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Failure timestamp vs Windows access fix | Confirmed test predates fix by two seconds | 100% |
+| Current cleanup handle access audit | `FILE_READ_DATA` present | 100% code |
+| Cross-process exactly-once assertions | Test reached deferred Release; post-fix runtime verification pending | 100% diagnosis |
+| Focused and full Go tests | Not run in this GitHub editing session | 0% |
+
+No production or test code changed in this reconciliation. No Go test pass is claimed. CI ignored.
