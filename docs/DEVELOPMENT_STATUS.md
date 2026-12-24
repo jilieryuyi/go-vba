@@ -1121,3 +1121,10 @@
 - Reviewed existing same-file regressions for concurrent Rollback, whole-batch ordering, mixed owner/Clone cleanup failures, multiple cleanup panics, and overlapping cleanup passes. No new test file was added.
 - Static review did not establish a new invariant violation; no speculative production change was made.
 - Focused StageBatch tests, Runtime package tests, and the full local Go suite remain pending local execution. No tests ran in this session; CI/Actions excluded.
+
+
+## 2026-12-25 — StageBatch partial-Clone retry test contract correction
+
+- Corrected a stale test expectation: a retained partial-Clone cleanup scope must not receive a second Release attempt before the failing StageBatch returns. The explicit RetryCleanup call is the next retry boundary.
+- Updated the existing same-file regression to assert the initial partial cleanup, independent earlier-candidate cleanup, queued clone scope, and explicit retry sequence. Test-only change; production implementation unchanged.
+- Local Go verification remains pending; no tests were executed in this session. CI/Actions excluded.
