@@ -425,17 +425,11 @@ func (cell *AutomationOwnedReferenceCell) Close() error {
 	cell.mu.Unlock()
 	cell.cleanupMu.Unlock()
 
-	// Release callbacks may have registered additional owners after the
-	// terminal batch was detached. Drain them after relinquishing the gate;
-	// reentrant RetryCleanup calls made from those callbacks are non-blocking
-	// and intentionally leave the work for this final handoff.
-	cell.mu.Lock()
-	hasPending := len(cell.pending) != 0 || len(cell.pendingCleanup) != 0
-	cell.mu.Unlock()
-	if hasPending {
-		_, retryErr := cell.retryCleanupStatus(true)
-		result = errors.Join(result, retryErr)
-	}
+	// Work published re-entrantly by a Release callback remains queued for an
+	// explicit retry. A callback that finishes after Close returns detects the
+	// closed cell in retainRejectedOwner and starts its own serialized retry;
+	// callbacks running inside this Close must not consume their failed retry
+	// obligation a second time before the caller can observe it.
 	return result
 }
 
