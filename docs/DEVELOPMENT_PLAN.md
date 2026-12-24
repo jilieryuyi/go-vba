@@ -6316,3 +6316,23 @@ Latest plan-only follow-up is based on `f025f7aa38f8fb9689b1f0243b8f91447ea3f832
 | Current-main focused runtime verification | Awaiting local output | 0% |
 
 ---
+
+
+## 2026-12-25 — Distinguish recycled Windows staging-root file IDs
+
+- [x] Reproduced the supplied Windows diagnostic in the existing regression: the displaced and replacement directories can report the same volume serial and file index even though their creation timestamps differ. Windows may recycle a directory file index after the old pathname is renamed away; `os.SameFile` alone is therefore insufficient for this generation check.
+- [x] Added a Windows-specific staging-root identity comparator: require `os.SameFile` and an equal native `CreationTime`. If native creation-time metadata is unavailable, comparison fails closed rather than treating the directories as identical.
+- [x] Added the non-Windows comparator as a thin `os.SameFile` fallback, and routed all four staging-writer lease generation/root checks through the shared comparator.
+- [x] Updated the existing `TestAbortStagingWriterMarkerRefusesReplacedRoot` assertion in `host_argument_test.go` to validate the same generation-aware identity contract. No new test file.
+- [ ] Run the focused replacement-root, displaced-lease-generation, marker-cleanup, and acquisition/release tests on Windows and Linux.
+- [ ] Run the broader staging writer lease regression group, then the full local Go suite. Ignore CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Windows recycled file-index diagnosis | Confirmed from supplied FileInfo: same volume/index, different CreationTime | 100% |
+| Generation-aware staging-root identity helper | Implemented; Windows creation-time guard and portable fallback | 100% code / runtime verification pending |
+| Existing replacement-root regression | Updated in-place in `host_argument_test.go` | 100% code / runtime verification pending |
+| Focused Windows/Linux tests | Not run in this GitHub editing session | 0% |
+| Full local Go suite | Pending focused tests | 0% |
+
+Commits: `c1b91d39b97f6005768248cb40e7dfa791cedc77`, `9f8529a79584ce2f7260289913837065f3dfd8d8`, `9668c617243faac332fa497dbd17e580526ab6c1`, `a25478d3f3e264d670603540b65add8512d8a7af`. No Go test pass is claimed. CI ignored.
