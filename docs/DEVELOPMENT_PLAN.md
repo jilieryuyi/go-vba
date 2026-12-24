@@ -3920,3 +3920,18 @@ Verification: the failing lookup occurred before any array-field resolution beca
 - [ ] Run the targeted Windows test repeatedly and under the race detector where supported. Ignore CI results.
 
 **Verification:** the test synchronizes on the transfer reservation and active native read, then checks the post-failure state before allowing scope cleanup. Go tests were not executed.
+
+
+## 2026-12-24 — Verify SAFEARRAY Len serializes against external Close
+
+- [x] Added a deterministic regression in the existing `internal/runtime/automation_safearray_windows_test.go` that blocks a bounds callback while `Len()` holds its descriptor read pin.
+- [x] Asserted that an independent `Close()` reserves the descriptor, hides its pointer, and does not call `SafeArrayDestroy` while the bounds read is active.
+- [x] Released the bounds callback and asserted `Len()` completes, `Close()` destroys the descriptor exactly once, and the wrapper exposes no pointer afterward.
+- [ ] Run the focused Windows SAFEARRAY concurrency tests repeatedly and under the race detector where supported. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Len/Close serialization regression | Committed on main; awaiting Windows execution | 100% |
+| Repeated/race execution | Pending local Windows environment | 0% |
+
+**Verification:** source review confirms `Len()` and `Element()` share the same active-read/drain mechanism. The new test specifically exercises the bounds-callback path and checks that Close cannot destroy the descriptor before the final read pin is released. Go tests were not executed in this remote-edit workflow.
