@@ -2028,6 +2028,28 @@ func TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwner
 	if len(tx.pendingCloneCleanup) != 1 {
 		t.Fatalf("pending clone cleanup scopes = %d, want 1 after two failed releases", len(tx.pendingCloneCleanup))
 	}
+	if len(tx.pending) != 0 {
+		t.Fatalf("pending owner cleanup before Commit = %d, want 0; staged/snapshot owners must remain transaction-private", len(tx.pending))
+	}
+	if len(tx.pendingImmediate) != 0 {
+		t.Fatalf("pending immediate cleanup before Commit = %d, want 0", len(tx.pendingImmediate))
+	}
+	stagedOwner := tx.staged[cellA]
+	snapshotOwnerA := tx.snapshots[cellA].owner
+	snapshotOwnerB := tx.snapshots[cellB].owner
+	cloneSequence := tx.pendingCloneOrder[tx.pendingCloneCleanup[0]]
+	stagedSequence := tx.pendingOrder[stagedOwner]
+	snapshotSequenceA := tx.pendingOrder[snapshotOwnerA]
+	snapshotSequenceB := tx.pendingOrder[snapshotOwnerB]
+	if stagedOwner == nil || snapshotOwnerA == nil || snapshotOwnerB == nil {
+		t.Fatalf("Commit private owners missing: staged=%p snapshotA=%p snapshotB=%p", stagedOwner, snapshotOwnerA, snapshotOwnerB)
+	}
+	if !(cloneSequence > stagedSequence && stagedSequence > snapshotSequenceB && snapshotSequenceB > snapshotSequenceA) {
+		t.Fatalf("cleanup acquisition sequence = clone:%d staged:%d snapshotB:%d snapshotA:%d; want strict descending release order", cloneSequence, stagedSequence, snapshotSequenceB, snapshotSequenceA)
+	}
+	if earlierCandidate.closeCalls != 1 {
+		t.Fatalf("earlier successful batch candidate Close calls = %d, want 1 before Commit", earlierCandidate.closeCalls)
+	}
 
 	events = nil
 	if err := tx.Commit(); err != nil {
