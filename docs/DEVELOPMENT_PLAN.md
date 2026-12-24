@@ -5363,3 +5363,24 @@ Code commit: `11736b7c3653d49e9846356ef8049c2e0c211106`.
 | Adjacent interface-view regression group | Awaiting focused verification | 0% |
 | Full local Go test suite | Pending focused verification | 0% |
 
+
+
+## 2026-12-25 — Host StageArray declaration and independent snapshot cleanup
+
+- [x] Recorded the latest local test report: `go test ./... -json -timeout=300s` exited 1 with 350 failed cases; the three latest displayed failures were two callback error/panic propagation cases in `TestPublicHostTransactionAdapterStageArrayRetriesBothSnapshotsBeforeHostClose` and `TestPublicHostTransactionAdapterStageArrayReleasesSnapshotsAfterCallbackPanic`, plus `TestStageArrayCommitFailureRetriesHostOwnedNestedGraphReleaseBeforeCloseCompletes`. CI/Actions are ignored.
+- [x] Corrected `newNativeArrayStageFixture` so the array's declared element default is Object, matching both its populated object element and `HostArrayArgumentMetadata.ElementDefault`. The shared runtime metadata validator remains strict; no validation was weakened.
+- [x] Corrected `commitFailureNestedArrayHostTransaction.Close` to attempt cleanup of both independently owned snapshots even when one graph has a failed native Release. Successfully closed graphs are cleared immediately; only graphs with pending cleanup remain for retry.
+- [x] Kept the regression cases in the existing root `host_argument_test.go`; no new test file was created. Commit: `87a6394b690abad58598080343e111fe5d1de270`.
+- [ ] Run the two StageArray callback retry/panic cases and the nested Host graph Close retry case locally.
+- [ ] Run adjacent StageArray snapshot ownership, metadata validation, and nested UDT cleanup tests.
+- [ ] Run the complete local Go test suite after focused regressions pass. Do not use CI/Actions as evidence. This GitHub editing session cannot execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Align StageArray array declaration with metadata fixture | Fixed on main | 100% |
+| Continue releasing independent metadata graph after array cleanup failure | Fixed on main | 100% |
+| Preserve retry ownership for failed graph | Existing contract retained; test needs verification | 100% |
+| Focused StageArray regression verification | Awaiting local execution | 0% |
+| Adjacent Host array ownership regressions | Pending focused verification | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
