@@ -4064,3 +4064,21 @@ Verification: the failing lookup occurred before any array-field resolution beca
 | Windows runtime and full-suite verification | Pending Windows-capable environment | 0% |
 
 **Verification:** source inspection confirms that a failed `nestedScope.Close()` after successful `TransferToVariant()` now registers `nestedScope.Close` with the parent scope, while the transferred pointer remains assigned to the VARIANTARG for cleanup. No Go tests were executed in this session.
+
+## 2026-12-24 — Make WaitForClose observe deferred lease cleanup
+
+- [x] Fix `WaitForClose` returning a stale nil result when `Close` has only recorded a close request and active leases remain.
+- [x] Wake waiters when the final lease is released; ensure a waiter either observes the automatically-started cleanup pass or starts it if it wins the wake-up race.
+- [x] Preserve the exact completed pass result: a waiter must report a deferred cleanup failure rather than silently retrying it and hiding the failure.
+- [x] Add `TestAutomationResourceScopeWaitForCloseObservesDeferredCleanupFailure` to the existing `automation_resources_test.go`, covering deferred failure visibility and explicit retry.
+- [ ] Run the focused resource-scope wait tests and race repetitions in a Go-capable environment.
+- [ ] Run Windows runtime tests and the full suite. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Wait for deferred close request and final lease release | Committed on main; execution pending | 100% |
+| Preserve deferred pass error without implicit retry | Committed on main; execution pending | 100% |
+| Regression for deferred cleanup failure and explicit retry | Added to existing resource-scope test file; execution pending | 100% |
+| Focused/race/full test execution | Pending local Go/Windows environment | 0% |
+
+**Verification:** remote source inspection confirms `WaitForClose` now waits while a close-requested scope has active leases, coordinates with the final-lease close pass, and returns that pass's immutable result without initiating an unintended second retry. The regression asserts one failed deferred attempt, observable error, and a successful explicit retry. No Go tests were executed in this session.
