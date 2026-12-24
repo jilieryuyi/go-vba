@@ -2549,3 +2549,23 @@ Static review only; no Go compilation or tests were executed. No runtime pass is
 | Full local Go suite | Not run in this editing session | 0% |
 
 Test-fixture correction commit: `b3c607fb0d154fc19eff01e128ff32a82186a057`. No production runtime change was made in this triage. No Go test pass is claimed.
+
+
+## 2026-12-25 — Add pre-teardown ownership diagnostics for source Release retry
+
+- [x] Extended the existing `TestCurrentOwnedHostArrayReadRetriesSourceReleaseFailure` in-place (no new test file) to snapshot the active object-reference count and per-ID map immediately before `EvaluationContext.Close`.
+- [x] Included the pre-Close snapshot in teardown and post-Close count failure messages. This distinguishes references retained by the failed source-read cleanup from references that remain after the Context retry.
+- [ ] Run this focused test on the exact latest main revision and compare the pre-Close map with the expected Host-owned six leaves plus the failed source cleanup obligation.
+- [ ] If post-Close ownership is still unbalanced, use the first differing object ID to trace the specific Clone/Release path before changing runtime ownership code.
+- [ ] Re-run identity-less metadata and partial-clone rollback tests after synchronizing latest main; the reported local errors do not match the currently checked-in fixture/interface behavior.
+- [ ] Run focused multi-target compensation tests, then the full local Go suite. Ignore all CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Source-read cleanup stage diagnostics | Pre-Close count and per-ID snapshot added | 85% |
+| Source Release retry runtime correction | Awaiting exact-revision focused test evidence | 0% |
+| Identity-less metadata regression | Current main contract reviewed; exact-revision local rerun pending | 70% |
+| Partial Clone rollback regression | Fixture injection timing corrected; exact-revision local rerun pending | 90% |
+| Focused/full local verification | Not run in this editing session | 0% |
+
+Diagnostic test commit: `1041302ef7cd24608c111887991a17ececdebd24`. No production runtime change was made; no test pass is claimed.
