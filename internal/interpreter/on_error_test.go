@@ -2941,7 +2941,7 @@ func TestProcedureExitSignalKindMatrix(t *testing.T) {
 				invocation := "item.Value = 1"
 				if test.procedureKind == ast.PropertySetProcedure {
 					valueType = &ast.TypeReference{Name: "Object", IsObject: true}
-					invocation = "Set item.Value = Nothing"
+					invocation = "Set item.Value = source"
 				}
 				module := &ast.Module{Name: "ExitSignalMatrix", Kind: ast.ClassModule, Declarations: []ast.Declaration{
 					procedure("Value", test.procedureKind, []*ast.Parameter{{
@@ -2950,6 +2950,19 @@ func TestProcedureExitSignalKindMatrix(t *testing.T) {
 				}}
 				if err = ctx.RegisterClassModule(module); err != nil {
 					t.Fatalf("register class module: %v", err)
+				}
+				if test.procedureKind == ast.PropertySetProcedure {
+					sourceModule := &ast.Module{Name: "ExitSignalMatrixSource", Kind: ast.ClassModule}
+					if err = ctx.RegisterClassModule(sourceModule); err != nil {
+						t.Fatalf("register Property Set source class: %v", err)
+					}
+					source, sourceErr := ctx.Evaluate(parseExpressionForContext("New ExitSignalMatrixSource"))
+					if sourceErr != nil {
+						t.Fatalf("create Property Set source object: %v", sourceErr)
+					}
+					if err = ctx.DeclareVariable("source", source); err != nil {
+						t.Fatalf("declare Property Set source object: %v", err)
+					}
 				}
 				instance, createErr := ctx.Evaluate(parseExpressionForContext("New ExitSignalMatrix"))
 				if createErr != nil {
