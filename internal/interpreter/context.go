@@ -7202,7 +7202,7 @@ func (c *EvaluationContext) resumeLoopStatementTail(retry, remaining []ast.State
 		continuation = remaining
 	}
 	if len(continuation) > 0 {
-		if err := c.executeWithGoSubFrames(continuation, cursor); err != nil {
+		if err := c.executeGoSubContinuationFrames(continuation, cursor); err != nil {
 			var signal *controlFlowSignal
 			if exitTarget != 0 && errors.As(err, &signal) && signal.target == exitTarget {
 				cursor.frames = nil
@@ -7767,6 +7767,18 @@ func clauseBodyFrom(clause *ast.CaseClause, first ast.Statement) ([]ast.Statemen
 // seeds only that execution frame with a suspended GoSub return stack. Ordinary
 // nested Execute calls never consume another continuation's return addresses.
 func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, cursor *goSubFrameCursor) error {
+	return c.executeWithGoSubFramesMode(statements, cursor, false)
+}
+
+// executeGoSubContinuationFrames resumes a suspended statement tail that owns
+// the GoSub return frames explicitly carried by its cursor. Unlike an ordinary
+// nested body, this recovery frame must be allowed to consume those inherited
+// Return addresses as it unwinds the resumed GoSub/Return sequence.
+func (c *EvaluationContext) executeGoSubContinuationFrames(statements []ast.Statement, cursor *goSubFrameCursor) error {
+	return c.executeWithGoSubFramesMode(statements, cursor, true)
+}
+
+func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statement, cursor *goSubFrameCursor, consumeInheritedGoSubFrames bool) error {
 	if cursor == nil {
 		cursor = &goSubFrameCursor{}
 	}
@@ -7920,7 +7932,7 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 			// caller owns the suspended GoSub address. Bubble that transfer to
 			// the frame that entered this body; only Return addresses pushed by
 			// this frame itself may be consumed here.
-			if c.executeDepth > 1 && len(frame.goSubReturnStack) <= inheritedGoSubDepth {
+			if c.executeDepth > 1 && len(frame.goSubReturnStack) <= inheritedGoSubDepth && !consumeInheritedGoSubFrames {
 				return err
 			}
 			if len(frame.goSubReturnStack) == 0 {
