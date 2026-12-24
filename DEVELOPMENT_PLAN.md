@@ -1,3 +1,27 @@
+## 2026-12-25 — Root-replacement Release retry joins the shared Windows marker-read failure
+
+- [x] Trace `TestFileMutationBatchRecoveryLeaseReleaseFailsClosedAcrossRootReplacementAndRetriesAfterRestore`: the lease correctly rejects Release while the configured root identifies a replacement directory; the replacement remains untouched and the original directory is restored to the configured path.
+- [x] Confirm the retry remains intentionally possible: the failure occurs only after restoration, when Release re-enters marker removal; it is not a false success against the replacement root and does not indicate that the failed attempt consumed the lease.
+- [x] Inspect current `main` Windows implementation: the retry validates the original directory identity, opens the marker relative to that directory handle, verifies marker bytes and file identity, then opens a DELETE-capable handle and compares identity before unlink. The reported `read <name>: Access is denied` text does not match the current Windows helper's NTSTATUS-wrapped relative-open errors.
+- [x] Correlate this with the competing-owner, crash-recovery cleanup, concurrent Release, and epoch-survival failures: all reported failures converge on the shared Release marker-removal path and carry the same legacy-looking `read <name>` error signature.
+- [ ] Reconcile the actual local test checkout with remote `main` before making a code change. Capture `git rev-parse HEAD`, `git status --short --branch`, `go env GOOS GOARCH`, and the exact local implementations of `Release`, `readRecoveryLeaseMarkerAtRoot`, and `removeRecoveryEntryAtRoot`.
+- [ ] On the exact failing checkout, isolate the first denied Windows operation (relative marker read-open, marker read, DELETE-handle open, or unlink). Do not weaken root identity, marker content, or file identity checks.
+- [ ] After identifying the denied operation, make one narrow correction in the existing recovery-lease platform file and keep regression tests together in `host_argument_test.go`.
+- [ ] Rerun root-replacement retry, competing-owner, crash-cleanup, concurrent Release, stale-cleanup/epoch-survival, and sequential Release locally; then run the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Verify Release fails closed against replacement root | Completed | 100% |
+| Verify original root restoration preserves retryability | Completed | 100% |
+| Correlate retry failure with shared marker-removal signature | Completed | 100% |
+| Reconcile local checkout/platform | Pending user-local diagnostics | 0% |
+| Identify exact denied operation | Pending | 0% |
+| Narrow fix and focused/full local verification | Blocked on diagnostics | 0% |
+
+No production code was changed: current remote `main` already contains the intended root-identity and retry behavior, while the supplied error string is inconsistent with its Windows helper. No Go tests were run in this GitHub editing session. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Competing-owner regression isolates Release access-denied failure
 
 - [x] Trace `TestFileMutationBatchRecoveryLeaseExcludesCompetingOwner`: the first owner acquires epoch 1; the second Acquire is correctly rejected with `ErrHostArgumentTransactionMutationBatchRecoveryOwned`; the epoch remains 1; failure occurs only when the first owner calls `Release`.
