@@ -3415,3 +3415,17 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Add deterministic repeated-failure fixture and repair regression | Committed on `main` (3e7b8047) | 100% |
 | Focused cross-queue retry regression | Pending local execution | 0% |
 | Adjacent cleanup and Host Close verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — DateFromOADate open lower civil boundary rounding
+
+- [x] Traced the boundary failure: the first representable serial above `-657435` has a negative fractional component that rounds to a full day; the generic carry advanced the civil date to 0100-01-02.
+- [x] Added an explicit half-millisecond rounding window at the open lower OA bound, mapping values in that window to the minimum supported civil millisecond (0100-01-01 00:00:00 UTC).
+- [ ] Run `go test ./internal/runtime -run '^TestDateFromOADateCivilRangeBoundaries$' -count=1 -v`.
+- [ ] Run adjacent OA Date conversion, negative serial, and overflow tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose lower-bound fractional-day carry | Complete | 100% |
+| Implement lower-bound rounding rule | Committed on `main` (9dd5d3e8) | 100% |
+| Focused boundary and adjacent conversion tests | Pending local execution | 0% |
