@@ -700,3 +700,18 @@
 |---|---|---:|
 | Correct nil receiver read-operation assertions | Committed on main | 100% |
 | Target-host focused verification | Awaiting execution | 0% |
+
+
+## 2026-12-24 — Latest main reconciliation: rollback cleanup regressions
+
+- Latest main commit reviewed: `0fb26d38f8dbe92aa96e2de908a592a5faa067c9`.
+- Production code already contains the deferred partial-Clone retry boundary and the rejected-Stage owner claim/terminal-clean checks. No speculative runtime change was made in this pass.
+- Corrected the concurrent StageBatch/Rollback test instrumentation: snapshot and rejected-candidate Release callbacks now have independent gates; unrelated Commit test setup was restored. Fixture correction: `ae735befc3632a5f494d661c243098bad2ef00e1`.
+- Runtime tests have not been executed in this editing environment. No pass is claimed; CI results are ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Partial-Clone retry-boundary implementation | Committed on main | 100% |
+| Concurrent StageBatch/Rollback fixture correction | Committed on main | 100% |
+| Focused Windows Runtime verification | Awaiting local execution | 0% |
+| Full local Go suite | Pending focused verification | 0% |
