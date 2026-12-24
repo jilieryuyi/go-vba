@@ -1,3 +1,27 @@
+## 2026-12-25 — Lease validator regression is blocked by initial owner cleanup
+
+- [x] Inspect `TestFileRecoveryLeaseValidatorRejectsReleasedOrReplacedOwner` on current `main`.
+- [x] Trace the supplied failure line 15125: the test first validates the active owner, verifies a wrong token is rejected, then calls `lease.Release()`; the failure is at this explicit Release, before the subsequent assertion that a released owner is rejected.
+- [x] Correlate with the same recurring recovery marker cleanup failure reported by receipt publication, superseded-owner, takeover, gate retry, and directory-sync retry tests.
+- [x] Re-check current remote Windows `removeRecoveryEntryAtRoot`: it reads marker bytes on a read-only handle, validates the bytes and identity, then opens a DELETE-only handle and verifies identity before unlink. The local error string does not include the current helper's `inspect recovery entry before removal` context.
+- [ ] Obtain local checkout SHA, dirty state, GOOS/GOARCH, and exact local marker read/remove helper implementation to reconcile the repeated local/remote error-format mismatch.
+- [ ] Identify the denied filesystem operation and repair the shared marker cleanup path without weakening lease owner token/epoch validation.
+- [ ] Run this validator regression plus the receipt publication, superseded-owner, takeover, and Release retry regressions locally. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Trace validator test order and assertions | Completed | 100% |
+| Locate failure before released-owner validation assertion | Completed | 100% |
+| Correlate shared marker cleanup failure group | Completed | 100% |
+| Compare current remote Windows marker remover | Completed | 100% |
+| Reconcile active local source/platform | Pending user-local diagnostics | 0% |
+| Identify denied operation and implement shared fix | Pending | 0% |
+| Focused local regression verification | Blocked on diagnostics | 0% |
+
+No production code was changed. The failure occurs in the initial owner's explicit `Release()`, before the test reaches its post-release validator assertion; it therefore does not demonstrate a validator logic defect. The recurring local error text still does not match the current remote Windows helper's wrapped read error. No Go tests were executed in this GitHub editing session. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Superseded-owner receipt publication test fails during first-owner Release
 
 - [x] Inspect `TestFileRecoveryLeaseReceiptPublicationRejectsSupersededOwner` on current `main`.
