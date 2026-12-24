@@ -498,6 +498,19 @@ func (v *variable) currentValue() (runtime.Variant, error) {
 // graph, so a transaction that stages a whole replacement array must read
 // through this form to keep the snapshots it defers release on balanced.
 func (v *variable) currentOwnedValue() (runtime.Variant, error) {
+	if v == nil {
+		return runtime.Variant{}, ErrUnknownVariable
+	}
+	// Keep the owning Environment alive across the read, clone, and source
+	// Release. A Host Release callback can re-enter Environment.Close; without
+	// this outer lease, Close could finish between currentValue returning and
+	// the failed source Release being registered for retry.
+	releaseOwner, err := v.acquireOwnerLease()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	defer releaseOwner()
+
 	value, err := v.currentValue()
 	if err != nil {
 		return runtime.Variant{}, err
