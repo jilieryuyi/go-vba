@@ -2310,3 +2310,22 @@ Test commit: `f842cd8567e7e51374e0dbd53dbd8fcc99afbb0e`. No runtime pass is clai
 | Interpreter package and full local suite | Pending | 0% |
 
 Test commit: `d1bde8363510aed34398e8eb16bf16568012b128`. This is a test-fixture ownership correction; no runtime pass is claimed.
+
+
+## 2026-12-25 — Continue Host array/UDT fixture ownership audit
+
+- [x] Re-audited every array/UDT construction and owned-reference operation in `host_array_transaction_outcome_test.go`. The object-bearing source-array leak in `newObjectBearingOutcomeHostArrays` is now closed immediately after the owned clone is made; the other array fixtures in this file use primitive values or explicitly close their temporary nested arrays/UDT values.
+- [x] Re-audited `host_array_transaction_rollback_test.go`: its array fixtures contain only primitive values; the extracted element snapshot is explicitly closed.
+- [x] Re-audited `host_udt_partial_clone_rollback_test.go`: it exercises scalar object-valued UDT fields and relies on the EvaluationContext pending-clone cleanup path; no temporary array source graph is constructed.
+- [x] Re-audited `host_nested_array_udt_rollback_test.go`: its nested arrays hold object defaults but do not materialize object-valued elements with `SetArrayAt`; the current construction path does not create the independently retained temporary element leases found in the fixed fixture.
+- [ ] Run the focused ownership/rollback tests locally. Still blocked by the unavailable local checkout; no runtime pass is claimed.
+- [ ] Run `go test ./internal/interpreter -count=1` and `go test ./... -json -timeout=300s` after focused tests. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Host array outcome fixture ownership audit | Complete; one concrete source-array leak fixed in preceding commit | 100% |
+| Adjacent Host array rollback fixture audit | Complete; no additional object-array source leak found | 100% |
+| UDT and nested array/UDT rollback fixture audit | Complete; no matching temporary retained-element leak found | 100% |
+| Focused and full local Go execution | Blocked; not run | 0% |
+
+Audit-only follow-up to `2851ff2a7901d8dc244f5094d134d13945ff7847`; no production code or test behavior changed in this pass.
