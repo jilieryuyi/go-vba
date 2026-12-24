@@ -349,7 +349,7 @@ func (argument *NativeAutomationByRefArgument) readNative() (AutomationValue, er
 		// Element reads create temporary native VARIANTs. Register their
 		// cleanup in the Invoke call scope so they are cleared before the
 		// ByRef storage (and its SAFEARRAY) is destroyed.
-		return automationValueFromNativeSafeArray(pointer, argument.scope)
+		return automationValueFromNativeSafeArrayWithScopeLease(pointer, argument.scope, false)
 	}
 	if argument.base == AutomationVTUnknown {
 		bytes := unsafe.Slice((*byte)(argument.storage), 8)
@@ -422,7 +422,7 @@ func (argument *NativeAutomationByRefArgument) readNative() (AutomationValue, er
 	if argument.base == AutomationVTVariant {
 		// Nested SAFEARRAY elements decoded from a replacement VARIANT
 		// must share the call scope for deterministic temporary cleanup.
-		return automationValueFromNativeVariantWithScope((*nativeVARIANTARGLayout)(argument.storage), argument.scope)
+		return automationValueFromNativeVariantWithScopeLease((*nativeVARIANTARGLayout)(argument.storage), argument.scope, false)
 	}
 	bytes := unsafe.Slice((*byte)(argument.storage), 8)
 	value := AutomationValue{VARTYPE:argument.base}
