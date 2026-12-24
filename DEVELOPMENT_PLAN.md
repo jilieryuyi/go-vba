@@ -774,3 +774,17 @@ Gate correction commit: `ae735befc3632a5f494d661c243098bad2ef00e1`.
 | StageBatch multiple cleanup panic ordering | Fix implemented; execution pending | 95% |
 | Focused Runtime verification | Awaiting Windows execution | 0% |
 | Full local Go suite | Pending focused verification | 0% |
+
+
+## 2026-12-24 — Preserve reserved owner order during cleanup handoff
+
+- [x] Tighten `prunePendingOrderLocked`: an owner absent from pending/staged/in-flight sets may still hold a sequence reserved during the short handoff before publication. Preserve its order entry until `isClosedAndClean` proves the obligation is discharged.
+- [x] Add `TestAutomationOwnedReferencePruneOrderPreservesReservedOwnerHandoff` in the existing runtime test file; verify the reserved sequence survives pruning before close and is removed after close.
+- [ ] Run this regression together with the concurrent StageBatch rollback and both clone-panic cleanup regressions; then run the Runtime package and full local suite.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reserved owner sequence handoff safety | Implemented; awaiting execution | 98% |
+| Cleanup order ledger convergence | Implemented; awaiting execution | 96% |
+| Focused Runtime verification | Awaiting local execution | 0% |
+| Full local Go suite | Pending focused verification | 0% |
