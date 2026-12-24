@@ -5114,3 +5114,23 @@ go test ./internal/interpreter -run '^(TestGoToIntoUninitializedForExecutesTarge
 | Interpreter package and full repository tests | Await focused run | 0% |
 
 Go 1.23.2 is installed in the current execution workspace, but the repository is not checked out there; no Go tests were executed and no pass is claimed.
+
+## 2026-12-25 — Nested UDT StageArray declaration-shape regression
+
+- [x] Traced the three reported StageArray failures to EqualUDTDeclarationShape, not to missing ElementTypeIdentity: the metadata default is an instantiated nested UDT whose object-typed Reference field contains a non-nil Object, while the array's declaration template correctly represents that field with Nothing.
+- [x] Updated recursive UDT declaration-shape comparison to treat Nothing (the default for an object field) and a populated Object reference as the same field declaration. The exception is deliberately limited to direct UDT fields; array element defaults and scalar subtypes remain strictly checked.
+- [x] Added a runtime regression test for a nested UDT with a populated Object field and matching nested Object array declaration.
+- [ ] Run focused local tests:
+  `go test ./internal/runtime -run '^TestEqualUDTDeclarationShape(AcceptsPopulatedObjectFields|ChecksFieldsRecursively|RecursesThroughArrayFields)$' -count=1 -v`
+  `go test . -run '^(TestPublicHostTransactionAdapterStageArrayRetainsNestedUDTObjectGraph|TestStageArrayHostOwnedNestedUDTGraphOutlivesCallbackLeases|TestStageArrayCommitFailureRetriesHostOwnedNestedGraphReleaseBeforeCloseCompletes)$' -count=1 -v`
+- [ ] If focused tests pass, run `go test ./... -json -timeout=300s`. CI ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose nested UDT declaration mismatch | Complete | 100% |
+| Correct recursive Object/Nothing declaration-shape comparison | Committed | 100% |
+| Add runtime regression coverage | Committed | 100% |
+| Focused runtime and Host StageArray tests | Not run locally | 0% |
+| Full repository tests | Await focused run | 0% |
+
+No Go tests were executed during this source-level repair; no test pass is claimed.
