@@ -1678,3 +1678,9 @@
 - Commit `2a78883d787028eee08eed8e0d2750ce5d8937ef` strengthens the existing midpoint test: every test expression now asserts its exact `CInt` result. For 2.5, the test also builds an `executionFrame`, runs `indexLabels`, and verifies the `Second` map entry points to the actual `Second:` label statement before asserting `ExecuteStatement` emits `goSubSignal` for that label.
 - This separates numeric conversion, procedure label indexing, statement dispatch, and the remaining execution loop/Return path. No production code changed.
 - Go tests were not run in this GitHub-only session; execute the focused test on the synchronized main checkout before changing runtime behavior. Ignore CI/Actions.
+
+## 2026-12-25 — HostAdapter Clone Rollback Close regression fixture
+
+- Corrected `TestHostAdapterCloseDrainsIndependentDependentStageDuringCloneRollbackFailure`: `CloneOwnedObjectReferences` attempts rollback immediately on partial clone failure, so `failFirst` was consumed before Adapter.Close. The test now injects two failures (`failCalls: 2`) to cover initial rollback plus first Close retry, then verifies successful convergence on the second Close.
+- This is a test-fixture correction; no HostAdapter production behavior changed. Existing cleanup dependency semantics remain: independent dependent-stage work drains, Clone Rollback-dependent stage work waits, and Host Close is withheld until all obligations complete.
+- Commit: `73057b541445fc644c8c6a9d4e06816d82f0d96d`. Focused and adjacent local tests remain pending; no Go tests were executed through GitHub source editing. Ignore CI/Actions.
