@@ -4986,3 +4986,13 @@ The supplied failure log matches an earlier source/test revision, not the curren
 - [x] Re-audited the corrected Property Let/Set matrix against existing `property_test.go` patterns. Property Set is consistently exercised with a real class-instance object (`Set holder.Child = child`), while `Nothing` is used in separate cleanup/replacement scenarios.
 - [x] Tightened `TestProcedureExitSignalKindMatrix` to register a small source class and pass a real instance to `Set item.Value = source`; this keeps the test on the normal object-assignment dispatch path and avoids conflating Exit-target validation with null-object binding behavior. Commit: `a19ced0e4cd7c383bca05eba594017bf58640cec`.
 - [ ] Run the focused matrix locally, then interpreter package and full suite. No test execution is available in this GitHub editing session; CI remains ignored.
+
+ 
+## 2026-12-25 — Reconcile repeated Exit matrix failure against current main
+
+- [x] Recorded the newest user-provided full-suite summary: `go test ./... -json -timeout=300s` exceeded the outer 5m15s window and reported 373 failures; the retained failures again show `unknown VBA identifier: CheckExit` for the Property Let/Set matrix cases. CI remains ignored.
+- [x] Compared the reported failure location/diagnostic with the current committed test source. Current `main` is `bacd2549d9051628ef9bd49f305149758dcdc250`; in that source, Property Let/Set branches invoke `item.Value = 1` and `Set item.Value = source`, and the `CheckExit` call exists only in the non-property branch. The reported `unknown CheckExit` therefore does not match execution of the current committed fixture; it strongly indicates the tested checkout is stale, has local modifications, or the output came from a different source revision.
+- [x] Confirmed the Property Set fixture follows the existing class-instance assignment pattern in `internal/interpreter/property_test.go`. No further production or test-code change is justified by this mismatched report.
+- [ ] Before changing code, obtain the exact local `git rev-parse HEAD`, `git status --short`, and the current lines 2937–2983 of `internal/interpreter/on_error_test.go` from the user's checkout. Synchronize to the current `main` SHA and rerun only `TestProcedureExitSignalKindMatrix` with `-count=1 -v`.
+- [ ] If the focused test still fails on exact SHA `bacd2549d9051628ef9bd49f305149758dcdc250`, capture the complete failure output; then trace the actual class accessor dispatch path before editing runtime code.
+- [ ] Interpreter package and full local suite remain unverified; no pass is claimed. CI ignored.
