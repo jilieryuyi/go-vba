@@ -7378,6 +7378,48 @@ func TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPrese
 	}
 }
 
+// TestUDTStreamDynamicVariantArrayRoundTripsWithPerElementDescriptors verifies
+// that dynamic Variant arrays in UDT streams retain their own per-element
+// descriptors and their Variant (Empty) element declaration.
+func TestUDTStreamDynamicVariantArrayRoundTripsWithPerElementDescriptors(t *testing.T) {
+	layout, err := NewVBAUDTStreamLayout("Record", []VBAUDTStreamField{
+		{Name: "Values", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.EmptyKind},
+	})
+	if err != nil { t.Fatal(err) }
+	values, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: 0}}, runtime.Empty())
+	if err != nil { t.Fatal(err) }
+	if err := values.SetArrayAt([]int64{-1}, runtime.Long(1234)); err != nil { t.Fatal(err) }
+	if err := values.SetArrayAt([]int64{0}, runtime.String("second")); err != nil { t.Fatal(err) }
+	encoded, err := layout.EncodeRandom(map[string]runtime.Variant{"Values": values})
+	if err != nil { t.Fatal(err) }
+	decoded, consumed, err := layout.DecodeRandom(encoded)
+	if err != nil { t.Fatal(err) }
+	if consumed != len(encoded) {
+		t.Fatalf("decoded UDT stream consumed %d bytes, want %d", consumed, len(encoded))
+	}
+	got := decoded["Values"]
+	bounds, err := got.ArrayBounds()
+	if err != nil { t.Fatal(err) }
+	if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: -1, Upper: 0}) {
+		t.Fatalf("decoded Variant array bounds = %#v", bounds)
+	}
+	defaultValue, err := got.ArrayElementDefault()
+	if err != nil { t.Fatal(err) }
+	if defaultValue.Kind() != runtime.EmptyKind {
+		t.Fatalf("decoded Variant array element default = %s, want Empty", defaultValue.Kind())
+	}
+	first, err := got.ArrayAt([]int64{-1})
+	if err != nil { t.Fatal(err) }
+	if equal, err := first.Equal(runtime.Long(1234)); err != nil || !equal {
+		t.Fatalf("decoded first Variant element = %v (equal=%v err=%v)", first, equal, err)
+	}
+	second, err := got.ArrayAt([]int64{0})
+	if err != nil { t.Fatal(err) }
+	if equal, err := second.Equal(runtime.String("second")); err != nil || !equal {
+		t.Fatalf("decoded second Variant element = %v (equal=%v err=%v)", second, equal, err)
+	}
+}
+
 // TestRandomGetVariantExtendedLengthMarkerPreservesDestinationAndConsumesRecord
 // verifies that the reserved 0xffff Random String length marker is rejected
 // without treating it as an ordinary 65535-byte length. A physically complete
