@@ -59,6 +59,12 @@ func (owned *AutomationOwnedValue) retainPendingCleanup(scope *AutomationResourc
 	owned.pendingCleanup = append(owned.pendingCleanup, scope)
 	closed := owned.closed
 	closing := owned.closing
+	if closed && closing {
+		// The active Close may already have detached its retry batch. Request
+		// one more pass so this newly admitted obligation is not stranded when
+		// that batch finishes.
+		owned.closeRequested = true
+	}
 	owned.mu.Unlock()
 	if closed && !closing {
 		return owned.Close()
