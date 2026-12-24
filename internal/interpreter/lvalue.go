@@ -1283,6 +1283,40 @@ func (c *EvaluationContext) resolveUDTFieldParent(expression ast.Expression) (*v
 	}
 }
 
+// registeredUserTypeForIdentity recovers a module-private UDT declaration
+// from the exact identity carried by a runtime value. A matching type name is
+// not sufficient because separate modules may declare same-named Private UDTs.
+func (c *EvaluationContext) registeredUserTypeForIdentity(typeName, identity string) *ast.UserTypeDeclaration {
+	if c == nil || identity == "" {
+		return nil
+	}
+	key := normalizeIdentifier(typeName)
+	var found *ast.UserTypeDeclaration
+	for _, module := range c.modules {
+		if module == nil || module.udtIdentities[key] != identity {
+			continue
+		}
+		declaration := module.userTypes[key]
+		if declaration == nil && module.module != nil {
+			for _, item := range module.module.Declarations {
+				candidate, ok := item.(*ast.UserTypeDeclaration)
+				if ok && candidate != nil && normalizeIdentifier(candidate.Name) == key {
+					declaration = candidate
+					break
+				}
+			}
+		}
+		if declaration == nil {
+			continue
+		}
+		if found != nil && found != declaration {
+			return nil
+		}
+		found = declaration
+	}
+	return found
+}
+
 func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variable, error) {
 	if parent == nil {
 		return nil, ErrInvalidAssignment
@@ -1328,6 +1362,15 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 				strings.EqualFold(actualName, declaredType.Name) {
 				declaredUDTType = actualName
 				declaredUDTDeclaration = c.lookupUserType(actualName)
+			}
+		}
+	}
+	if declaredUDTType != "" && declaredUDTDeclaration == nil {
+		if fieldValue, fieldErr := current.Field(name); fieldErr == nil && fieldValue.Kind() == runtime.UserDefinedKind {
+			actualName, nameErr := fieldValue.UserDefinedTypeName()
+			actualIdentity, identityErr := fieldValue.UserDefinedTypeIdentity()
+			if nameErr == nil && identityErr == nil && strings.EqualFold(actualName, declaredUDTType) {
+				declaredUDTDeclaration = c.registeredUserTypeForIdentity(actualName, actualIdentity)
 			}
 		}
 	}
