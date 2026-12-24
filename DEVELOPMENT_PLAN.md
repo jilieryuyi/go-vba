@@ -1,3 +1,24 @@
+## 2026-12-25 — Competing-owner regression isolates Release access-denied failure
+
+- [x] Trace `TestFileMutationBatchRecoveryLeaseExcludesCompetingOwner`: the first owner acquires epoch 1; the second Acquire is correctly rejected with `ErrHostArgumentTransactionMutationBatchRecoveryOwned`; the epoch remains 1; failure occurs only when the first owner calls `Release`.
+- [x] Correlate this with the crash-recovery replacement-owner and concurrent-Release reports: all failures converge on removal of the published `.recovery-lock` marker, not on competing-owner exclusion or epoch advancement.
+- [x] Re-fetch the current `main` test and lease implementation. Current `Release` wraps its pre-removal marker read as `read recovery lease before release`, and its remover reports platform-open errors with operation/NTSTATUS context; the supplied `remove recovery lease: read <name>: Access is denied` text still does not match the current source path.
+- [ ] Reconcile the exact local checkout and target before changing production code: capture `git rev-parse HEAD`, `git status --short --branch`, `go env GOOS GOARCH`, and the local `Release` plus platform-specific `removeRecoveryEntryAtRoot` implementation.
+- [ ] Identify the first denied operation in that exact build (Release pre-read, remover verification read-open/read, or DELETE-capable open). Preserve marker byte verification, file identity checks, and handle-relative deletion.
+- [ ] Apply a narrowly scoped fix only after source/platform parity and the denied operation are established; rerun competing-owner, crash-cleanup, stale-cleanup/epoch-survival, concurrent-Release, retry, and sequential-Release tests locally.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Trace competing-owner test ordering and failure boundary | Completed | 100% |
+| Correlate with shared marker-removal failure | Completed | 100% |
+| Reconcile local checkout/platform | Pending user-local diagnostics | 0% |
+| Identify denied operation in active build | Pending | 0% |
+| Narrow fix and focused local verification | Blocked on diagnostics | 0% |
+
+No implementation change is justified from this output alone: the ownership assertion and epoch check succeed before Release, while the error text remains inconsistent with the current remote `main` implementation. No Go tests were executed in this GitHub editing session. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Crash-recovery Release failure joins the shared marker-removal issue
 
 - [x] Trace `TestFileMutationBatchRecoveryLeaseCrashRequiresVerifiedCleanup`: the child process exits with a deliberately retained marker; the parent verifies stale ownership, removes the stale marker, acquires a replacement lease, then fails in the replacement lease's `Release`.
