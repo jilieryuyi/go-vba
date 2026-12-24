@@ -2095,3 +2095,13 @@ Test commit: `c38becb3fa0eac597893175eba6427fdd7f4dd6e`.
 | Interpreter package and full local suite | Pending | 0% |
 
 Relevant commits: `cacea172`, `85bc3ab`, `3ecc64a`, `1db56ba`.
+
+## Continuation checkpoint — static review after fixture correction
+
+- [x] Re-read the committed ParamArray regression in context: the declaration is a direct `ast.ProcedureDeclaration`, the final parameter is explicitly `ByVal Variant`, and `IsArray: true` is set; adapter callback assertions remain in the same test.
+- [x] Re-read the fingerprint regression and production path: `beginHostArgumentTransaction` computes the fingerprint on an invocation-local copy (including a copied Metadata slice), then passes that snapshot to `BeginOperation`. The test now observes the coordinator's received fingerprint and confirms the caller-owned operation remains unchanged.
+- [x] Re-confirm the nil-reference production guard and regression are present on `main`.
+- [ ] Execute focused Go tests. This session has GitHub repository access but no mounted checkout or Go execution environment; do not substitute CI results (explicitly ignored) or mark tests passed.
+- [ ] After local test output is available, fix the first deterministic failure, then run the interpreter package and full suite.
+
+Progress remains 3/5 (60%) for this task: source and fixture corrections are committed and statically reviewed; runtime validation is deliberately still pending. Current code commit: `b5c88aa032382d1d033d3145e60ed4c03b7d2457`. Current plan commit before this checkpoint: `7980479f5b45d871a529b22401e30fa54707629d`. CI ignored.
