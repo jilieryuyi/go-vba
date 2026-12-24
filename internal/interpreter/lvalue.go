@@ -66,9 +66,17 @@ func (c *EvaluationContext) resolveLValueAndValue(expression ast.Expression) (*v
 // resolveLValueCached memoizes AST locations and proxy snapshots during one
 // root traversal. Each independent ByRef source occurrence gets a fresh cache.
 func (c *EvaluationContext) resolveLValueCached(expression ast.Expression, cache *lvalueResolutionCache) (cell *variable, resultErr error) {
-	if expression == nil { return nil, ErrInvalidAssignment }
-	if cached := cache.cells[expression]; cached != nil { return cached, nil }
-	defer func() { if resultErr == nil && cell != nil { cache.cells[expression] = cell } }()
+	if expression == nil {
+		return nil, ErrInvalidAssignment
+	}
+	if cached := cache.cells[expression]; cached != nil {
+		return cached, nil
+	}
+	defer func() {
+		if resultErr == nil && cell != nil {
+			cache.cells[expression] = cell
+		}
+	}()
 	switch node := expression.(type) {
 	case *ast.IdentifierExpression:
 		if node == nil {
