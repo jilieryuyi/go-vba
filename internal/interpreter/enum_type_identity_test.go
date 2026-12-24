@@ -243,6 +243,9 @@ func TestEnumArrayElementAssignmentRetainsDestinationProjectIdentity(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
+	// modes is a private module variable. Resolve its element while the
+	// owning module is the active lexical scope, as module code would.
+	first.currentModule = first.modules["enumarray"]
 	element, err := first.resolveLValue(parseExpressionForContext("modes(0)"))
 	if err != nil {
 		t.Fatal(err)
