@@ -2854,3 +2854,13 @@ Production fix commit: `e51e27553c1946e804692ff5bc2e61d5fdf6bbb3`. Source inspec
 | Interpreter package and full local suite | Focused reruns required before full-suite diagnosis | 0% |
 
 Regression commit: `1fa5badb1d805e4041565bd56a9e6ad034dcd68d`. Test-only change; no local Go tests executed. CI ignored.
+
+
+### Follow-up refinement
+
+- [x] Bound the plain-Resume regression so the retried statement raises a distinct second error only once: first attempt raises 754, plain `Resume` retries it, second attempt raises 755, and the handler's `Resume Next` then completes the GoSub.
+- [x] Re-read the test source after the edit to ensure the generated VBA program remains a sequence of separate Go statements.
+- [ ] Local Go execution remains pending; no claim of test pass.
+- [x] Reconciled the transaction log location: in the latest `main`, `TestMemoryHostTransactionUnrelatedLocationWriteDoesNotCauseConflict` starts at line 1091, not the reported line 1057. That is concrete evidence the supplied failure came from a different checkout/revision. Re-run against the current commit before changing the per-location validator.
+
+Test refinement commits: `387ea1d97d7e309d7cfebc50a7e1c7af63a33147`, `61d0d98d75d8c6b18820378a0ab1e18e8c37dc8f`. No local Go tests executed. CI ignored.
