@@ -528,9 +528,10 @@ func newObjectBearingOutcomeHostArrays(t *testing.T) *objectBearingOutcomeHostAr
 				t.Fatal(err)
 			}
 		}
-		owned, err := runtime.CloneOwnedObjectReferences(initial)
-		if err != nil {
-			t.Fatal(err)
+		owned, cloneErr := runtime.CloneOwnedObjectReferences(initial)
+		closeErr := runtime.CloseOwnedObjectReferences(initial)
+		if err := errors.Join(cloneErr, closeErr); err != nil {
+			t.Fatalf("clone and release temporary initial array: %v", err)
 		}
 		values[name] = owned
 	}
