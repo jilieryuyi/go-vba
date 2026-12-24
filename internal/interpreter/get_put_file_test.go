@@ -8492,9 +8492,10 @@ func TestBinaryAndRandomPutRejectInvalidProviderWriteCounts(t *testing.T) {
 }
 
 
-// TestBinaryAndRandomGetNonEOFProviderErrorsDoNotSetEOF verifies that a
-// provider failure unrelated to physical EOF is not exposed as VBA EOF. The
-// actual bytes consumed and mode-specific Loc behavior are still observable.
+// TestBinaryAndRandomGetNonEOFProviderErrorsPreserveEOFState verifies that a
+// provider failure unrelated to physical EOF does not overwrite the previous
+// EOF observation. The actual bytes consumed and mode-specific Loc behavior
+// remain observable.
 func TestBinaryAndRandomGetNonEOFProviderErrorsPreserveEOFState(t *testing.T) {
 	tests := []struct {
 		name string
