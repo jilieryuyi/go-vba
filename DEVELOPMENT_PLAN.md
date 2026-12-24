@@ -2801,3 +2801,20 @@ This entry records source inspection only. Existing runtime tests were read but 
 | Interpreter package and full local suite | Awaiting focused local test results | 0% |
 
 Test commit: `3bcf7c2be5acb9054b1cb1880645ed7f64bf5d9d`. This adds regression coverage only; no local Go tests were executed here. CI ignored.
+
+
+## 2026-12-25 — Distinguish read-your-writes from snapshot read dependencies
+
+- [x] Added `TestMemoryHostTransactionRollbackToSavepointDropsReadYourWritesDependency` in the existing transaction-model test file.
+- [x] The test stages a nested value, reads the staged overlay, rolls back the savepoint, and then externally updates the key. Commit must succeed and preserve the external value: reading the transaction's own staged value is not a dependency on the original snapshot.
+- [x] Together with the two preceding savepoint regressions, the test matrix now distinguishes (1) discarded write-only dependencies, (2) durable true snapshot reads, and (3) read-your-writes observations of an overlay that is later discarded.
+- [ ] Execute the focused transaction-model tests locally; this remote editing session has not run Go tests. CI ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Savepoint-aware transaction conflict model | Three complementary regression cases now cover rollback/write/read dependency boundaries; local execution pending | 99% |
+| Enum declaration identity failure reproduction | Fresh latest-main local test output still required; strict checks retained | 0% |
+| Identity-less Host array alias map | Source audit complete; local execution pending | 95% |
+| Interpreter package and full local suite | Awaiting focused local test results | 0% |
+
+Regression commit: `90d82ad3a035335b280cb43e243f3e25bc2ec3e6`. Test-only change; no local Go tests executed. CI ignored.
