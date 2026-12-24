@@ -4870,7 +4870,8 @@ func TestOnErrorGoToMinusOneInsideGoSubAllowsPlainResumeRetry(t *testing.T) {
 			"Worker:\n"+
 			"attempts = attempts + 1\n"+
 			"If attempts = 1 Then Err.Raise 754, \"gosub.reset.retry.first\", \"first retry error\"\n"+
-			"If attempts = 2 Then Err.Raise 755, \"gosub.reset.retry.second\", \"second retry error\"\n"+			"workerTail = workerTail + 1\n"+
+			"If attempts = 2 Then Err.Raise 755, \"gosub.reset.retry.second\", \"second retry error\"\n"+
+			"workerTail = workerTail + 1\n"+
 			"Return\n"+
 			"Failed:\n"+
 			"handlerCount = handlerCount + 1\n"+
