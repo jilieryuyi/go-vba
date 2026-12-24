@@ -344,8 +344,14 @@ func (owned *AutomationOwnedValue) RetryPendingCleanup() error {
 	failed := make([]*AutomationResourceScope, 0, len(scopes))
 	for i := len(scopes) - 1; i >= 0; i-- {
 		if err := scopes[i].Close(); err != nil {
-			result = errors.Join(result, fmt.Errorf("pending Automation cleanup %d: %w", i, err))
-			failed = append(failed, scopes[i])
+			// An independently closing resource remains attached to its scope
+			// until its callback finishes. Do not retain that scope on the owner
+			// when the in-progress marker is its only remaining condition.
+			cleanupErr := automationOwnedCleanupError(err)
+			result = errors.Join(result, fmt.Errorf("pending Automation cleanup %d: %w", i, cleanupErr))
+			if cleanupErr != nil {
+				failed = append(failed, scopes[i])
+			}
 		}
 	}
 	owned.mu.Lock()
