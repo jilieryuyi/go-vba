@@ -838,8 +838,8 @@ func TestPublicHostTransactionAdapterStageArrayReleasesSnapshotsAfterCallbackPan
 
 func metadataToRuntimeForStageTest(metadata HostArrayArgumentMetadata) runtimebridge.ArrayArgumentMetadata {
 	return runtimebridge.ArrayArgumentMetadata{
-		ElementDefault: metadata.ElementDefault.inner,
-		Bounds:         []runtimebridge.ArrayBound{{Lower: 0, Upper: 0}},
+		ElementDefault:      metadata.ElementDefault.inner,
+		Bounds:              []runtimebridge.ArrayBound{{Lower: 0, Upper: 0}},
 		ElementTypeIdentity: metadata.ElementTypeIdentity,
 	}
 }
@@ -2166,8 +2166,8 @@ func TestStageArrayCallbackPanicAndSnapshotReleaseFailureRemainRetryable(t *test
 
 	metadataDefault := makePartialCloneNestedOwnedUDT(owner)
 	metadata := runtimebridge.ArrayArgumentMetadata{
-		ElementDefault: metadataDefault,
-		Bounds:         bounds,
+		ElementDefault:      metadataDefault,
+		Bounds:              bounds,
 		ElementTypeIdentity: "module.OuterRecord",
 	}
 	tx := &panicReleaseStageArrayTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
