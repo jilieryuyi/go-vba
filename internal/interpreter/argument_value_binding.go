@@ -28,16 +28,12 @@ func bindProcedureArgumentValue(caller *EvaluationContext, parameter *ast.Parame
 			}
 			return procedureArgument{value: value, forcedByVal: true}, nil
 		}
-		cell, err := caller.resolveLValue(expression)
+		cell, value, err := caller.resolveLValueAndValue(expression)
 		if err != nil {
 			return procedureArgument{}, fmt.Errorf("%w: ByRef argument %d: %w", ErrUnsupportedArgument, position, err)
 		}
 		if cell.constant {
 			return procedureArgument{}, fmt.Errorf("%w: ByRef argument %d is constant", ErrUnsupportedArgument, position)
-		}
-		value, err := cell.currentValue()
-		if err != nil {
-			return procedureArgument{}, err
 		}
 		return procedureArgument{value: value, cell: cell}, nil
 	}
