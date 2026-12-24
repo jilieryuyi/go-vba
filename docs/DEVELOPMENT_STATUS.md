@@ -1700,3 +1700,10 @@
 - Fixed `TestHostAdapterConcurrentCloseIsRejectedDuringCleanup`: the fixture blocked in the initial synchronous clone rollback inside `makePendingCloneCleanupForTest`, before Adapter.Close started.
 - The lease now fails its first Release to produce a pending cleanup handle, then blocks on its second Release when Adapter.Close retries. Assertions expect two lease calls while the callback is blocked and after completion. Production code unchanged.
 - Commit: `28962104b8cffc08cdfa9167f1f2a26daeb6b455`. Focused and adjacent local tests remain pending; no tests run through GitHub source editing. Ignore CI/Actions.
+
+
+## 2026-12-25 — Hostile recovery callback diagnostic fixes
+
+- `safePublicHostPanicMessage` now directly invokes `fmt.Stringer.String()` under its recover boundary; `fmt.Sprint` had converted Stringer panics into `%!v(PANIC=...)`, preventing the expected stable fallback.
+- Transaction status lookup and recovery callback errors now retain `ErrInvalidHostArgumentTransaction` classification while preserving the original error in the unwrap chain (`errors.Join`). Existing hostile-diagnostics test reused.
+- Commits: `1b7463c49200fcc2b7ecf0f006605871efd2ab31` and `b4fe33ed52fbc0fc9f370ada07735f2e07231dd4`. Local tests pending; no pass claimed. Ignore CI/Actions.
