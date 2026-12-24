@@ -4,6 +4,7 @@
 - [x] Trace the remaining `a-1` object lease: `currentOwnedValue` stored failed source-Release cleanup on the transient Host member proxy variable. That proxy is not necessarily registered in `Environment.values`, so `Environment.Close` could never visit its private `pendingObjectCleanup` queue.
 - [x] Keep the EvaluationContext operation lease open across `currentOwnedValue` read/clone/release and cleanup registration. Transfer failed source and failed returned-snapshot Release obligations to the existing tracked `pendingVariantCleanup` queue when a proxy context exists; retain the variable-local fallback for context-free cells.
 - [x] Strengthen the existing `TestCurrentOwnedHostArrayReadRetriesSourceReleaseFailure` in `host_array_transaction_outcome_test.go`: assert that the failed source graph is retained exactly once in `pendingVariantCleanup` with a non-nil dependency token before `Close`; update the test comment to document the actual context-owned retry path. No new test file added.
+- [x] Close the adjacent partial-clone rollback ownership gap in `currentOwnedValue`: when cloning an owned Host proxy result fails, transfer its `PendingObjectReferenceCleanup` to `EvaluationContext.retainPendingCloneCleanup` instead of the transient proxy's variable-local queue. This reuses the context's deduplication and `cleanupOwnerCloneRollback` dependency tracking; context-free variables keep the original local handoff.
 - [ ] Run `TestCurrentOwnedHostArrayReadRetriesSourceReleaseFailure` and adjacent owned Host array cleanup regressions locally against synchronized `main`; specifically confirm the context queue drains and the `a-1` reference reaches zero.
 - [ ] Re-run `TestMultiTargetHostArrayTransactionsReportCommittedCompensationErrorAndContinue` after syncing; confirm the fixture source is `17` and both ReDim/Erase cases pass.
 - [ ] Run the full local Go suite and triage the next deterministic failure. Ignore CI/Actions results.
@@ -12,11 +13,12 @@
 |---|---|---:|
 | Compensation sentinel source mismatch | Current `main` fixture verified as 17; local sync pending | 90% |
 | Failed proxy-read Release ownership | Fixed by transferring retry ownership to tracked context Variant cleanup | 100% |
+| Failed partial-clone rollback ownership | Fixed by transferring pending rollback handles to the context clone-cleanup queue | 100% |
 | Regression assertion for context-owned retry entry | Added to existing host-array transaction outcome test; local execution pending | 100% |
 | Focused owned-array verification | Not run in this GitHub editing session | 0% |
 | Full local Go suite | Not run in this GitHub editing session | 0% |
 
-Implementation commit: `17d1fb47f8cfe9da99502980ce9c98688945d887`. Regression assertion commit: `bf943522b60bb50af54e12f7059f7af05d01e041`. No local Go tests were run here; no test pass is claimed. Latest user-reported full suite: 340 failures, timeout beyond 5m15s, exit 1. CI ignored.
+Implementation commit: `17d1fb47f8cfe9da99502980ce9c98688945d887`. Regression assertion commit: `bf943522b60bb50af54e12f7059f7af05d01e041`. Partial-clone handoff fix: `2e343e6a81c32e922b85d8c23b7f9ce4dfd60ac0`. No local Go tests were run here; no test pass is claimed. Latest user-reported full suite: 340 failures, timeout beyond 5m15s, exit 1. CI ignored.
 
 ---
 
