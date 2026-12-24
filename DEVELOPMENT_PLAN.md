@@ -3087,3 +3087,19 @@ Implementation commit: `e7a5299901f9d1a70ab4dee064040a914c6ba35d`.
 | Root cause of reported error 20 | Not isolated without runtime trace | 60% |
 | Runtime state-handoff fix | Not justified yet | 0% |
 | Focused and full local verification | Awaiting local execution | 0% |
+
+
+## 2026-12-25 — On GoSub continuation and On Branch upper-bound regressions
+
+- [x] Corrected `TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion`: initialize `selected` to the fall-through sentinel before `On...GoSub`, let the selected label overwrite it, and use a separate `afterGoSub` variable to prove the caller continuation executes after `Return`. The old test incorrectly overwrote the selected target value in the caller immediately after Return.
+- [x] Corrected the contradictory 32767 boundary row in `TestOnBranchSelectorConversionAndRangeErrorsAreResumable`: it is outside the statement's implemented 0..255 selector range and therefore expects VBA error 5, consistently with the existing 256 case. This preserves the `runtime.CInt` Integer overflow behavior (32768 remains error 6) while testing the subsequent On Branch range check.
+- [ ] Run both focused tests locally against this exact `main` commit and inspect all subtests.
+- [ ] Run adjacent selector conversion, GoSub Return, and Resume Next tests, then the interpreter package and full `go test ./...` suite. Ignore CI/Actions.
+- [ ] If the focused tests expose any production mismatch beyond the corrected test assumptions, capture the full assertion and adjust the runtime only against that evidence.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| GoSub test isolates target selection from caller continuation | Complete | 100% |
+| On Branch 32767 range expectation reconciled with 0..255 rule | Complete | 100% |
+| Focused local test verification | Pending | 0% |
+| Adjacent and full-suite verification | Pending | 0% |
