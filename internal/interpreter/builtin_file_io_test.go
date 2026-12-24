@@ -5323,6 +5323,31 @@ func TestPositionPrintFileNumberRejectsUnrepresentableColumnWithoutMutation(t *t
 	}
 }
 
+func TestWritePrintSpacesFileNumberRejectsUnrepresentableCountWithoutMutation(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	fs.files["spc-overflow.txt"] = &memoryVBAStream{}
+	if err := ctx.OpenFileNumber(57, "spc-overflow.txt", VBAFileOutput, VBAFileWrite); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[57]
+	file.lineColumn = 5
+	if err := ctx.WritePrintSpacesFileNumber(57, int64(^uint64(0)>>1)); !errors.Is(err, runtime.ErrOverflow) {
+		t.Fatalf("Spc overflow error = %v, want runtime.ErrOverflow", err)
+	}
+	if file.lineColumn != 5 {
+		t.Fatalf("line column after rejected Spc = %d, want 5", file.lineColumn)
+	}
+	if len(fs.files["spc-overflow.txt"].data) != 0 {
+		t.Fatalf("Spc overflow wrote bytes: %v", fs.files["spc-overflow.txt"].data)
+	}
+	if position := fs.files["spc-overflow.txt"].pos; position != 0 {
+		t.Fatalf("stream position after rejected Spc = %d, want 0", position)
+	}
+	if err := ctx.CloseAllFiles(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestPositionPrintFileNumberAppliesWidthBeforeColumnRangeCheck(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["tab-width-overflow.txt"] = &memoryVBAStream{}
