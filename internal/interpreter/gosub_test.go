@@ -1396,6 +1396,13 @@ func TestForEachResumeNextInsideNestedGoSubPreservesAllReturnFrames(t *testing.T
 		if err != nil {
 			t.Fatalf("resolve %s: %v", name, err)
 		}
+		if name == "total" {
+			got, valueErr := value.Float64()
+			if valueErr != nil || got != float64(want) {
+				t.Errorf("%s = %v (Float64=%v), %v; want %d", name, value, got, valueErr, want)
+			}
+			continue
+		}
 		if got, valueErr := value.Int64(); valueErr != nil || got != want {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
@@ -3399,12 +3406,13 @@ func TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion(t *testing.T) {
 	tests := []struct {
 		name       string
 		expression string
+		wantCInt   int64
 		want       int64
 	}{
-		{name: "zero midpoint falls through", expression: "0.5", want: 3},
-		{name: "lower odd midpoint selects second", expression: "1.5", want: 2},
-		{name: "upper even midpoint selects second", expression: "2.5", want: 2},
-		{name: "past list midpoint falls through", expression: "3.5", want: 3},
+		{name: "zero midpoint falls through", expression: "0.5", wantCInt: 0, want: 3},
+		{name: "lower odd midpoint selects second", expression: "1.5", wantCInt: 2, want: 2},
+		{name: "upper even midpoint selects second", expression: "2.5", wantCInt: 2, want: 2},
+		{name: "past list midpoint falls through", expression: "3.5", wantCInt: 4, want: 3},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
