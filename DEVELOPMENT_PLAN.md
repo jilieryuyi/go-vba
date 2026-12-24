@@ -1,3 +1,21 @@
+## 2026-12-25 — Versioned Host array ReDim Preserve fixture
+
+- [x] Diagnosed `TestPublicSessionInvokesProcedureWithVersionedHostArrayByRef`: its initial array used lower bound `0`, while the procedure executed `ReDim Preserve values(-1 To 3)`. VBA correctly rejects changing an array lower bound under `Preserve`.
+- [x] Corrected the test's initial array and Host metadata lower bound to `-1`, preserving the intended expansion from `-1 To 1` to `-1 To 3`.
+- [x] Left production ReDim semantics unchanged; this is a test-fixture correction, not a runtime relaxation.
+- [ ] Run `go test -count=1 -run='^TestPublicSessionInvokesProcedureWithVersionedHostArrayByRef$' -v -parallel=1 -timeout=1m0s .`.
+- [ ] Run adjacent versioned Host array alias, metadata, CAS conflict and lower-bound Preserve rejection tests.
+- [ ] Run broader package tests. CI/Actions ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| ReDim Preserve fixture correction | Committed | 100% code |
+| Focused and adjacent verification | Not run in this GitHub editing session | 0% |
+
+Test commit: `642db4b191cb2adadda255d2dd85b5d15cbc96c3`. No local Go tests executed; CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Public Host lease acquisition panic identity
 
 - [x] Traced the public panic key mismatch to the public adapter boundary: internal lease keys are namespaced (`identity:<Host identity>`) while the public API regression expects the Host-supplied identity (`z:second`). Kept internal registry keying, sorting, and alias de-duplication unchanged; translate the key only when the acquisition-panic wrapper crosses the public Session boundary.
