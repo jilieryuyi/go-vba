@@ -54,7 +54,7 @@ func (s *FileHostArgumentTransactionMutationReceiptStore) VerifyRootIdentity() e
 	if s == nil {
 		return fmt.Errorf("%w: receipt store is required", ErrInvalidHostArgumentTransaction)
 	}
-	return verifyHostArgumentTransactionStoreRootHandle(s.root, s.rootHandle)
+	return verifyHostArgumentTransactionStoreRoot(s.root, s.rootIdentity)
 }
 
 func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) VerifyRootIdentity() error {
