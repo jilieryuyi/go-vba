@@ -952,28 +952,25 @@ func (tx *AutomationOwnedReferenceTransaction) closeRejectedStage(owner *Automat
 			break
 		}
 	}
-	// A terminal cleanup pass may be executing a provider Release callback
-	// without holding cleanupMu. Reentrant Stage must leave its rejected owner
-	// in pending, but not pendingImmediate: the active pass drains that mirror
-	// after callbacks and would otherwise consume the new obligation itself.
-	// pendingImmediate remains reserved for reentrancy under cleanupMu, where
-	// a later pass must promote it after the serialized callback returns.
-	cleanupPassActive := tx.activeCleanupOperations != 0
-	if !immediate && !cleanupPassActive {
+	// A terminal Commit/Rollback cleanup pass drains pendingImmediate itself.
+	// Other serialized single-owner cleanups do not, so retain the immediate
+	// marker even while one of those callbacks is active. Its owner will drain
+	// the marker after the callback returns and releases cleanupMu.
+	terminalCleanupActive := tx.activeTerminalCleanupOperations != 0
+	if !immediate && !terminalCleanupActive {
 		tx.pendingImmediate = append(tx.pendingImmediate, owner)
 	}
 	tx.mu.Unlock()
 
-	if cleanupPassActive {
+	if terminalCleanupActive {
 		return cause
 	}
 	if !tx.cleanupMu.TryLock() {
-		// The active cleanup pass owns the serialization boundary. It will
-		// promote this visible pendingImmediate entry after its current
-		// provider callback returns; re-entrant Stage must never block here.
+		// A serialized single-owner cleanup currently owns cleanupMu. It will
+		// drain this visible immediate obligation after its callback returns;
+		// re-entrant Stage must never block here.
 		return cause
 	}
-	defer tx.cleanupMu.Unlock()
 
 	tx.mu.Lock()
 	// A concurrent RetryCleanup pass does not take cleanupMu; it may have
@@ -981,6 +978,7 @@ func (tx *AutomationOwnedReferenceTransaction) closeRejectedStage(owner *Automat
 	// single-owner lock. In that case the retry pass already owns the Release.
 	if _, inFlight := tx.inFlightOwners[owner]; inFlight {
 		tx.mu.Unlock()
+		tx.cleanupMu.Unlock()
 		return cause
 	}
 	// Otherwise remove the optimistic queue entry and claim it in-flight
@@ -1016,7 +1014,29 @@ func (tx *AutomationOwnedReferenceTransaction) closeRejectedStage(owner *Automat
 		delete(tx.pendingOrder, owner)
 	}
 	tx.mu.Unlock()
-	return errors.Join(cause, closeErr)
+	tx.cleanupMu.Unlock()
+	var retryErr error
+	if closeErr == nil {
+		retryErr = tx.retryPendingImmediateAfterSerializedCleanup()
+	}
+	return errors.Join(cause, closeErr, retryErr)
+}
+
+// retryPendingImmediateAfterSerializedCleanup drains obligations queued by
+// concurrent or reentrant rejected Stage calls after a serialized Release
+// callback has returned. Terminal cleanup passes own their own immediate drain.
+func (tx *AutomationOwnedReferenceTransaction) retryPendingImmediateAfterSerializedCleanup() error {
+	if tx == nil {
+		return nil
+	}
+	tx.mu.Lock()
+	retry := tx.activeTerminalCleanupOperations == 0 && len(tx.pendingImmediate) != 0
+	tx.mu.Unlock()
+	if !retry {
+		return nil
+	}
+	_, err := tx.RetryCleanupStatus()
+	return err
 }
 
 // closeOneOwned reserves the owner's cleanup sequence before invoking its
@@ -1039,8 +1059,6 @@ func (tx *AutomationOwnedReferenceTransaction) closeOneOwned(owner *AutomationOw
 		tx.mu.Unlock()
 		return nil
 	}
-	defer tx.cleanupMu.Unlock()
-
 	tx.mu.Lock()
 	tx.assignPendingOrderLocked(owner)
 	tx.mu.Unlock()
@@ -1057,6 +1075,10 @@ func (tx *AutomationOwnedReferenceTransaction) closeOneOwned(owner *AutomationOw
 		delete(tx.pendingOrder, owner)
 	}
 	tx.mu.Unlock()
+	tx.cleanupMu.Unlock()
+	if err == nil {
+		err = tx.retryPendingImmediateAfterSerializedCleanup()
+	}
 	return err
 }
 
