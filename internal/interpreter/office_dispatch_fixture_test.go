@@ -144,7 +144,7 @@ func TestOfficeDispatchFixtureFlowsFromImportedTypeLibraryToRuntimeRequest(t *te
 					{Name: "FileName", Type: "BSTR", Direction: typelib.DirectionIn},
 					{Name: "LocaleID", Type: "Long", Direction: typelib.DirectionIn,
 						ParamFlags: typelib.ParamFlagIn | typelib.ParamFlagLCID, HasParamFlags: true},
-					{Name: "Document", Type: "IDispatch", Direction: typelib.DirectionOut,
+					{Name: "Document", Type: "IDispatch", Direction: typelib.DirectionOut, ByReference: true,
 						ParamFlags: typelib.ParamFlagOut | typelib.ParamFlagRetval, HasParamFlags: true},
 				},
 			}},
