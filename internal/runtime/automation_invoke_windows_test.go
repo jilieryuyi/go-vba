@@ -607,12 +607,29 @@ func TestInvokeNativeAutomationDispatchHoldsScopeLeaseUntilSyscallReturns(t *tes
 
 	invokeEntered := make(chan struct{})
 	releaseInvoke := make(chan struct{})
+	reference := &nativeDispatchByRefTestReference{value: Long(1)}
 	nativeAutomationInvokeSyscallN = func(_ uintptr, args ...uintptr) (uintptr, uintptr, syscall.Errno) {
 		if len(args) != 9 {
 			t.Errorf("native Invoke argument count=%d, want 9", len(args))
 		}
 		close(invokeEntered)
 		<-releaseInvoke
+		if len(args) == 9 {
+			dispatchParameters := (*nativeDISPPARAMSLayout)(unsafe.Pointer(args[5]))
+			if dispatchParameters.cArgs != 1 {
+				t.Errorf("native Invoke argument count=%d, want one ByRef argument", dispatchParameters.cArgs)
+			} else {
+				argument := (*nativeVARIANTARGLayout)(unsafe.Pointer(dispatchParameters.rgvarg))
+				if argument.vt != uint16(AutomationVTVariant|AutomationVTByRef) {
+					t.Errorf("native ByRef argument VARTYPE=%#x", argument.vt)
+				} else {
+					cell := (*nativeVARIANTARGLayout)(unsafe.Pointer(binary.LittleEndian.Uint64(argument.unionBytes())))
+					if err := populateNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(42)}, cell); err != nil {
+						t.Errorf("write native ByRef result: %v", err)
+					}
+				}
+			}
+		}
 		return 0, 0, 0
 	}
 
@@ -629,6 +646,10 @@ func TestInvokeNativeAutomationDispatchHoldsScopeLeaseUntilSyscallReturns(t *tes
 			Flags:   AutomationDispatchMethod,
 			HasLCID: true,
 			LCID:    automationLocaleUserDefault,
+			Parameters: AutomationDispatchParameters{Arguments: []DispatchArgument{{
+				Name: "value", Value: Long(1), ByReference: true,
+				Reference: reference, AutomationType: AutomationVTVariant,
+			}}},
 		}, &scope)
 		invokeDone <- err
 	}()
@@ -658,6 +679,9 @@ func TestInvokeNativeAutomationDispatchHoldsScopeLeaseUntilSyscallReturns(t *tes
 	}
 	if len(scope.resources) != 0 {
 		t.Fatalf("scope retained %d resources after close", len(scope.resources))
+	}
+	if got, err := reference.value.Int64(); err != nil || got != 42 {
+		t.Fatalf("ByRef caller writeback = %d, err=%v; want 42", got, err)
 	}
 }
 
