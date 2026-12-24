@@ -6765,6 +6765,69 @@ func (o *rollbackStageCloneObject) Close() error {
 	return nil
 }
 
+func TestAutomationOwnedReferenceIsolatedCleanupClaimsOwnerOnlyOnce(t *testing.T) {
+	gate := &rollbackStageCloneGate{
+		closeBlock: true,
+		closeStarted: make(chan struct{}),
+		closeRelease: make(chan struct{}),
+	}
+	owner, err := NewAutomationOwnedValue(AutomationValue{
+		VARTYPE: AutomationVTUnknown,
+		Value: &rollbackStageCloneObject{gate: gate},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx := &AutomationOwnedReferenceTransaction{}
+
+	firstDone := make(chan error, 1)
+	go func() {
+		firstDone <- tx.closeOwnersIsolated([]*AutomationOwnedValue{owner})
+	}()
+	select {
+	case <-gate.closeStarted:
+	case <-time.After(2 * time.Second):
+		t.Fatal("first isolated cleanup did not enter Release")
+	}
+
+	// A second isolated caller can observe the same owner while its provider
+	// callback is blocked. It must not acquire a second Release right.
+	if err := tx.closeOwnersIsolated([]*AutomationOwnedValue{owner}); err != nil {
+		t.Fatalf("overlapping isolated cleanup: %v", err)
+	}
+	gate.mu.Lock()
+	releasesWhileBlocked := gate.releases
+	gate.mu.Unlock()
+	if releasesWhileBlocked != 1 {
+		t.Fatalf("Release calls while first cleanup is blocked = %d, want 1", releasesWhileBlocked)
+	}
+
+	close(gate.closeRelease)
+	select {
+	case err := <-firstDone:
+		if err != nil {
+			t.Fatalf("first isolated cleanup: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("first isolated cleanup did not finish")
+	}
+
+	gate.mu.Lock()
+	releases := gate.releases
+	gate.mu.Unlock()
+	if releases != 1 {
+		t.Fatalf("isolated cleanup Release calls = %d, want exactly 1", releases)
+	}
+	tx.mu.Lock()
+	pending, pendingOrder, inFlight := len(tx.pending), len(tx.pendingOrder), len(tx.inFlightOwners)
+	activeCleanup, activeTerminal := tx.activeCleanupOperations, tx.activeTerminalCleanupOperations
+	tx.mu.Unlock()
+	if pending != 0 || pendingOrder != 0 || inFlight != 0 || activeCleanup != 0 || activeTerminal != 0 {
+		t.Fatalf("isolated cleanup residue = (pending=%d order=%d in-flight=%d active=%d terminal=%d), want all zero",
+			pending, pendingOrder, inFlight, activeCleanup, activeTerminal)
+	}
+}
+
 func TestAutomationOwnedReferenceRollbackRejectsInFlightStageAndReleasesCandidate(t *testing.T) {
 	snapshotGate := &rollbackStageCloneGate{}
 	candidateGate := &rollbackStageCloneGate{}
