@@ -180,7 +180,7 @@ func (p *Parser) parseParameterList(propertyAccessor bool) []*ast.Parameter {
 		p.advance()
 		if p.peek().Kind == token.LeftParen {
 			param.IsArray = true
-			param.Dimensions = p.parseEmptyArrayDimensions()
+			param.ArrayRank = p.parseEmptyArrayDimensions()
 		}
 		if p.matchKeyword("as") {
 			param.Type = p.parseTypeReference()
@@ -236,7 +236,7 @@ func (p *Parser) validateParameterList(params []*ast.Parameter, propertyAccessor
 			if param.Type != nil && !param.Type.IsVariant && !strings.EqualFold(param.Type.Name, "Variant") {
 				p.parameterDiagnostic(param, diagPAR212, "ParamArray parameter must have Variant element type")
 			}
-			if !param.IsArray || param.Default != nil {
+			if !param.IsArray || param.ArrayRank != 0 || param.Default != nil {
 				p.parameterDiagnostic(param, diagPAR213, "ParamArray must use an empty array suffix and cannot have a default value")
 			}
 			continue
@@ -312,18 +312,39 @@ func (p *Parser) parseTypeReference() *ast.TypeReference {
 	return typeRef
 }
 
-func (p *Parser) parseEmptyArrayDimensions() []*ast.ArrayBound {
+// parseEmptyArrayDimensions parses a dynamic-array parameter suffix. VBA
+// permits an omitted upper bound in every dimension, so commas carry the
+// explicit rank while () leaves the rank unconstrained.
+func (p *Parser) parseEmptyArrayDimensions() int {
 	p.advance()
-	if p.peek().Kind != token.RightParen {
-		p.errorAt(p.peek(), diagPAR209, "only empty parameter array suffix is supported here")
-		for p.peek().Kind != token.RightParen && p.peek().Kind != token.EOF {
-			p.advance()
+	if p.peek().Kind == token.RightParen {
+		p.advance()
+		return 0
+	}
+	rank := 1
+	valid := true
+	for p.peek().Kind != token.RightParen && p.peek().Kind != token.EOF {
+		if p.peek().Kind != token.Comma {
+			valid = false
+			p.errorAt(p.peek(), diagPAR209, "parameter array suffix dimensions must be empty")
+			for p.peek().Kind != token.RightParen && p.peek().Kind != token.EOF {
+				p.advance()
+			}
+			break
 		}
+		p.advance()
+		rank++
 	}
 	if p.peek().Kind == token.RightParen {
 		p.advance()
+	} else {
+		p.errorAt(p.peek(), diagPAR207, "expected closing parenthesis after parameter array suffix")
+		valid = false
 	}
-	return nil
+	if !valid {
+		return 0
+	}
+	return rank
 }
 
 
