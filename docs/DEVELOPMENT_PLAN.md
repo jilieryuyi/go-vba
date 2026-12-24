@@ -6939,3 +6939,20 @@ Commit: `a32c8f065a37a9ed33a07f27a20d0e1ca8bd091a`. GitHub source editing does n
 | Full local Go suite | Pending focused results | 0% |
 
 Test-only commit: `aa71b016ad670bf866506cbf41df3ba727da4747`. No test pass is claimed.
+
+
+## 2026-12-25 — Make native ReadArray metadata-default fixture declaration-consistent
+
+- [x] Traced `TestPublicHostTransactionAdapterReadArrayRetainsNativeMetadataDefault`: its source array declared `Nothing` as the element default while Host metadata declared an ordinary native object default. `ArrayArgumentMetadata.ValidateValue` correctly rejects that declaration mismatch before ownership cloning.
+- [x] Changed the fixture's source array declaration to use a native object default matching the Host metadata declaration. Updated lease accounting to distinguish the source default, Host metadata default, and independently retained returned metadata default.
+- [ ] Run the focused native metadata-default regression and adjacent ReadArray tests on synchronized main.
+- [ ] Run the full local Go suite after focused regressions. Ignore CI/Actions; no local Go tests were run during this source update.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| ReadArray metadata declaration consistency | Fixture declares matching native object defaults | 100% code / runtime verification pending |
+| Returned metadata-default ownership | Asserts independent retained lease and balanced cleanup | 100% code / runtime verification pending |
+| Focused ReadArray tests | Not run in this editing session | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+Test-only commit: pending. No test pass is claimed.
