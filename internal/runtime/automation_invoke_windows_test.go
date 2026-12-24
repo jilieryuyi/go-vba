@@ -623,7 +623,7 @@ func TestInvokeNativeAutomationDispatchHoldsScopeLeaseUntilSyscallReturns(t *tes
 				if argument.vt != uint16(AutomationVTVariant|AutomationVTByRef) {
 					t.Errorf("native ByRef argument VARTYPE=%#x", argument.vt)
 				} else {
-					cell := (*nativeVARIANTARGLayout)(unsafe.Pointer(binary.LittleEndian.Uint64(argument.unionBytes())))
+					cell := (*nativeVARIANTARGLayout)(unsafe.Pointer(uintptr(binary.LittleEndian.Uint64(argument.unionBytes()))))
 					if err := populateNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(42)}, cell); err != nil {
 						t.Errorf("write native ByRef result: %v", err)
 					}
