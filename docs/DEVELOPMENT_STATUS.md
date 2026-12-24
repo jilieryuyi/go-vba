@@ -656,3 +656,19 @@
 |---|---|---:|
 | Cross-check supplied diagnostic against current Windows implementation | Complete | 100% |
 | Rebuild exact current main and run focused Windows test | Awaiting target-host execution | 0% |
+
+
+## 2026-12-24 — Dictionary.Remove zero-length slice panic
+
+- Fixed the panic in Dictionary.Remove: after removing the final key, d.keys has length zero, so d.keys[len(d.keys)] is out of bounds even though the backing array may still have capacity. Cleanup now reslices to cap(d.keys) before zeroing the vacated slot.
+- Expanded TestDictionaryRemoveClearsVacatedKeyBackingArraySlot with a sole-key case and retained the multi-entry final-key case. The reported CompareMode test also exercises sole-key removal.
+- Commits: runtime fix 1a108f93b8addee3fac73325e637bd17dd18f55b; regression test e0763f39d2a4cd0abdea99214395b1b42c560997.
+- Verification command: go test ./internal/runtime -run '^(TestDictionaryCompareModeAndItemAssignment|TestDictionaryRemoveClearsVacatedKeyBackingArraySlot)$' -count=1 -v
+- Then run: go test ./internal/runtime -count=1
+- No Go tests were executed here; no pass is claimed. CI results remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Dictionary.Remove panic fix | Committed on main | 100% |
+| Regression coverage for sole-key removal | Committed on main | 100% |
+| Target-host runtime verification | Awaiting execution | 0% |
