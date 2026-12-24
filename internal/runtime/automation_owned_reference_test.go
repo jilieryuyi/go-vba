@@ -7706,7 +7706,7 @@ func TestAutomationOwnedReferenceStageBatchQueuesCloneCleanupDuringAnotherCleanu
 		activeCleanup, activeTerminal := tx.activeCleanupOperations, tx.activeTerminalCleanupOperations
 		activeStages, activeBatches, activeOperations := tx.activeStages, tx.activeStageBatches, tx.activeOperations
 		deferredRetry := tx.cleanupRetryDeferred
-		_, inFlightClones := len(tx.inFlightCloneCleanup)
+		inFlightClones := len(tx.inFlightCloneCleanup)
 		tx.mu.Unlock()
 		t.Fatalf("partial clone cleanup attempts after Rollback = %d, want 2 (pending owners=%d pending clones=%d in-flight clones=%d active cleanup=%d active terminal cleanup=%d active stages=%d active batches=%d active operations=%d deferred retry=%v)", state.calls["concurrent-partial-clone"], pendingOwners, pendingClones, inFlightClones, activeCleanup, activeTerminal, activeStages, activeBatches, activeOperations, deferredRetry)
 	}
