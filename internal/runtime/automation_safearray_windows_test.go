@@ -2726,3 +2726,120 @@ func TestNativeAutomationSafeArrayCloseReservationRejectsConcurrentTransfer(t *t
 		t.Fatalf("final state: pointer=%#x closed=%v closing=%v", array.pointer, array.closed, array.closing)
 	}
 }
+
+
+func TestNativeAutomationSafeArrayTransferReservationWinsConcurrentClose(t *testing.T) {
+	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
+	oldGet, oldClear, oldDestroy := safeArrayGetElementCall, variantClearCall, safeArrayDestroyCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
+		safeArrayGetElementCall, variantClearCall, safeArrayDestroyCall = oldGet, oldClear, oldDestroy
+	}()
+
+	const pointer = uintptr(0x995600)
+	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
+		return 0
+	}
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
+		return 0
+	}
+	getStarted, releaseGet := make(chan struct{}), make(chan struct{})
+	safeArrayGetElementCall = func(got uintptr, _ unsafe.Pointer, output unsafe.Pointer) uintptr {
+		if got != pointer {
+			t.Errorf("SafeArrayGetElement pointer=%#x, want %#x", got, pointer)
+		}
+		close(getStarted)
+		<-releaseGet
+		layout := (*nativeVARIANTARGLayout)(output)
+		layout.vt = uint16(AutomationVTI4)
+		*(*int32)(unsafe.Pointer(&layout.alignment)) = 29
+		return 0
+	}
+	variantClearCall = func(unsafe.Pointer) uintptr { return 0 }
+	destroyCalls := 0
+	safeArrayDestroyCall = func(got uintptr) uintptr {
+		if got != pointer {
+			t.Errorf("SafeArrayDestroy pointer=%#x, want %#x", got, pointer)
+		}
+		destroyCalls++
+		return 0
+	}
+
+	array := &NativeAutomationSafeArray{pointer: pointer}
+	var scope AutomationResourceScope
+	resource, err := scope.Own(array.Close)
+	if err != nil {
+		t.Fatalf("register SAFEARRAY cleanup: %v", err)
+	}
+	array.resource = resource
+
+	elementDone := make(chan error, 1)
+	go func() {
+		value, readErr := array.Element(0)
+		if readErr == nil && value.Value != int32(29) {
+			readErr = fmt.Errorf("element value=%v, want 29", value.Value)
+		}
+		elementDone <- readErr
+	}()
+	<-getStarted
+
+	type transferResult struct {
+		pointer uintptr
+		err error
+	}
+	transferDone := make(chan transferResult, 1)
+	go func() {
+		got, transferErr := array.TransferToVariant()
+		transferDone <- transferResult{pointer: got, err: transferErr}
+	}()
+
+	// Wait for TransferToVariant to reserve the descriptor while the Element
+	// read is still pinned. This makes the transfer-wins ordering deterministic.
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		array.closeMu.Lock()
+		reserved := array.closing && array.closeWait
+		array.closeMu.Unlock()
+		if reserved {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("TransferToVariant did not reserve the descriptor")
+		}
+		runtime.Gosched()
+	}
+
+	if err := array.Close(); !errors.Is(err, ErrAutomationResourceCleanupInProgress) {
+		t.Fatalf("concurrent Close error=%v, want cleanup-in-progress", err)
+	}
+	if got := array.Pointer(); got != 0 {
+		t.Fatalf("Pointer during transfer reservation=%#x, want zero", got)
+	}
+
+	close(releaseGet)
+	if err := <-elementDone; err != nil {
+		t.Fatalf("Element: %v", err)
+	}
+	result := <-transferDone
+	if result.err != nil {
+		t.Fatalf("TransferToVariant: %v", result.err)
+	}
+	if result.pointer != pointer {
+		t.Fatalf("transferred pointer=%#x, want %#x", result.pointer, pointer)
+	}
+	if got := array.Pointer(); got != 0 {
+		t.Fatalf("Pointer after transfer=%#x, want zero", got)
+	}
+	if err := array.Close(); err != nil {
+		t.Fatalf("wrapper Close after transfer: %v", err)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope Close after transfer: %v", err)
+	}
+	if destroyCalls != 0 {
+		t.Fatalf("wrapper/scope destroyed transferred SAFEARRAY %d times, want zero", destroyCalls)
+	}
+}
