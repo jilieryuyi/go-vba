@@ -4510,3 +4510,30 @@ The supplied failure log matches an earlier source/test revision, not the curren
 | Full local suite | Pending focused tests | 0% |
 
 **Verification boundary:** current-main HEAD and relevant source/test bodies were inspected remotely. No local Go tests or race tests were executed. CI results are excluded.
+
+
+
+## 2026-12-24 — Reconcile the latest 200-failure resource lease report with main
+
+- [x] Record the latest supplied local run: `go test ./... -json -timeout=300s` exited 1 without a reported timeout; 200 cases failed and only the latest three were retained.
+- [x] Preserve the three retained failures verbatim by test identity and intent: `TestAutomationResourceTransfersRejectClosedSourceWithPendingCleanup/single_resource_transfer`, `.../dependency_group_transfer`, and `TestNativeAutomationSafeArrayDecodeHoldsScopeLeaseAcrossAllElements`.
+- [x] Re-fetch current `main` source and the colocated runtime tests. `AutomationResource.TransferTo` checks `source.closed || source.closing` before changing ownership; `TransferResourcesTo` checks the same seal before validating/moving the group.
+- [x] Verify `AutomationResourceScope.Close` sets `closed`, `closing`, `closeRunning`, and publishes `closeAttempt` before waiting on `activeUses`; `BeginUse` rejects new leases after that publication. The Windows decode regression waits for this observable state before releasing the first element callback.
+- [x] Confirm all three regression cases already exist in the existing `automation_resources_test.go` and `automation_safearray_decode_lease_windows_test.go`; no new test file is needed.
+- [x] Confirm the latest repository commit is the plan-only `f82ed9c461232378727a88e0d626a9686354993e`, following `ac31b9c744695292b3aea0ef166e08885be77f78`; the relevant implementation/test files on main contain the expected guards and assertions.
+- [ ] Obtain the exact local checkout metadata that produced the 200-failure run: `git rev-parse HEAD`, `git status --short`, and confirmation that tests ran from the repository root on branch `main`. Remote source inspection cannot establish what source the local test process compiled.
+- [ ] Once the local worktree is confirmed at the current main commit, run the two portable transfer subtests first; then run the Windows/amd64 SAFEARRAY decode lease regression on a Windows host.
+- [ ] If those focused tests pass, run `go test ./... -json -timeout=300s` locally and retain the complete failure output rather than only the last three entries. If any focused test still fails on the exact current-main checkout, diagnose that reproduction before changing production code.
+- [ ] Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Record latest 200-failure local result and retained test identities | Recorded | 100% |
+| Audit current-main source guards and matching regression assertions | Complete by source inspection | 100% |
+| Preserve test-file grouping | Confirmed; existing runtime files reused | 100% |
+| Identify the exact failing local checkout and dirty state | Blocked on originating worktree metadata | 0% |
+| Focused portable transfer tests | Pending exact local checkout | 0% |
+| Windows/amd64 SAFEARRAY decode lease test | Pending Windows host and exact checkout | 0% |
+| Full local suite with complete failure output | Pending focused verification | 0% |
+
+**Verification boundary:** current `main` source and test bodies were fetched and inspected; no Go tests were executed in this session. The supplied 200-failure run is a local result, not CI, and its retained failures do not override the matching current-main implementation. No production change is justified until the exact current-main worktree reproduces a focused failure.
