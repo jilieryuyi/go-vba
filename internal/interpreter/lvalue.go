@@ -1334,7 +1334,17 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 	var declaredType *ast.TypeReference
 	declaredArray, declaredFixed := false, false
 	if typeName, typeErr := current.UserDefinedTypeName(); typeErr == nil {
-		if declaration := c.lookupUserType(typeName); declaration != nil {
+		declaration := c.lookupUserType(typeName)
+		if declaration == nil {
+			// An array-element proxy can expose a UDT after its declaring
+			// module's lexical lookup frame has been suspended. Recover the
+			// receiver declaration from its exact runtime identity before
+			// looking up the field's own type.
+			if identity, identityErr := current.UserDefinedTypeIdentity(); identityErr == nil {
+				declaration = c.registeredUserTypeForIdentity(typeName, identity)
+			}
+		}
+		if declaration != nil {
 			for _, field := range declaration.Fields {
 				if field != nil && strings.EqualFold(field.Name, name) {
 					declaredType = field.Type
