@@ -262,10 +262,15 @@ func (s *AutomationResourceScope) Close() error {
 	if s.closed && len(s.resources) == 0 {
 		err := s.closeErr
 		if s.activeUses == 0 {
-			// A deferred close request on an empty scope still needs to
-			// publish completion when its final lease is released.
+			// A resource may finish an independent Close after an earlier
+			// scope pass retained it as pending. Once that resource detaches,
+			// the old pass error no longer represents a live cleanup
+			// obligation. Keep the immutable closeAttempt result for existing
+			// waiters, but make subsequent Close calls observe the drained scope.
 			s.closing = false
 			s.closeRunning = false
+			s.closeErr = nil
+			err = nil
 		}
 		s.mu.Unlock()
 		return err
