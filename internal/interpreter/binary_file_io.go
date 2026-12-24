@@ -225,7 +225,11 @@ func (c *EvaluationContext) GetFileBytes(number int, position *int64, count int)
 		// Binary Loc is the last successfully completed Get position, except
 		// that a physical short read records the actual consumed boundary.
 		// Arbitrary provider failures do not publish a partial Loc.
-		if physicalEOF && n > 0 {
+		// A bounded no-progress failure still follows bytes the provider
+		// already accepted. Publish that consumed Binary boundary just as
+		// for a physical short read, while keeping EOF false. Other provider
+		// failures retain the prior completed Loc for compatibility.
+		if (physicalEOF || errors.Is(err, io.ErrNoProgress)) && n > 0 {
 			file.lastLoc = start + int64(n)
 		}
 		// Preserve bytes actually consumed. The caller must still treat the
