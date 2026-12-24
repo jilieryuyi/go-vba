@@ -535,3 +535,13 @@ No local Go tests were executed here, so neither targeted change is marked verif
 | Runtime package and full Go suite | Not run | 0% |
 
 Implementation and regression-test changes are committed through `e2be8c6e7a46d48e30f7be25aad2825476d4048f`; this plan-status update is committed separately afterward. CI is intentionally ignored. Do not mark the regressions verified until executed locally against this exact HEAD. Next: run the four focused tests individually with `-count=1 -v`, then run the runtime package; retain full output for any remaining failures.
+
+
+## Runtime follow-up — strengthen delayed rejected-stage claimant regression (2026-12-24)
+
+- [x] Strengthened `TestAutomationOwnedReferenceRejectedStageDoesNotReleaseAfterConcurrentRetry`: the candidate is now admitted to the transaction cleanup queue and released by `RetryCleanupStatus`; only after that pass has completed does the test invoke the delayed `closeRejectedStage` claimant. The assertion compares the post-retry Release count before and after the late claimant, rather than pre-closing the owner directly.
+- [x] Kept the regression in `internal/runtime/automation_owned_reference_test.go`; no new test file.
+- [ ] Execute the strengthened regression and all three originally reported tests locally. Not run in this session.
+- [ ] If the original StageBatch concurrent regression still fails, instrument ownership transitions around `closeRejectedStage`, `inFlightOwners`, and the final-operation retry handoff before changing queue semantics.
+
+Latest code/test commit: `5fd4933d06af2ae712c6b2c198bf3a2517920ed7`. No Go test result is claimed. CI remains explicitly excluded from decision-making.
