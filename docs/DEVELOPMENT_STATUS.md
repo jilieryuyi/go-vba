@@ -1547,3 +1547,18 @@
 | Focused On Branch test | Awaiting local run | 0% |
 | Adjacent GoSub regressions | Pending | 0% |
 | Full local Go suite | Pending | 0% |
+
+
+## 2026-12-25 — GoSub regression source audit and test-file cleanup
+
+- Reviewed the current On Branch GoTo/GoSub selector test and nested If/Select Case Return regressions in `internal/interpreter/gosub_test.go`. Related cases remain colocated; no new test file was introduced.
+- Confirmed the invalid-selector `Resume Next` test's `selected = 3` sentinel is executed after the failed On Branch statement is skipped. No production change is warranted without the exact local failure output.
+- Removed a duplicated two-line comment above `TestReturnWithoutGoSubInsideNestedIfRaisesError3AndResumesNext` (commit `e7a52999`). Behavior unchanged.
+- Local Go tests have not been run in this session. Focused selector/Return/Resume retry tests and the full local suite remain pending. CI/Actions are intentionally ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| GoSub selector and nested Return source audit | Complete | 100% |
+| Test comment cleanup | Complete | 100% |
+| Focused GoSub regression tests | Pending local execution | 0% |
+| Full local Go suite | Pending | 0% |
