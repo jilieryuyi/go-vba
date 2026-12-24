@@ -6209,14 +6209,16 @@ func TestAutomationOwnedReferenceRollbackCleanupUsesReverseAcquisitionOrder(t *t
 func TestAutomationOwnedReferenceRollbackDuringConcurrentStageBatches(t *testing.T) {
 	gateA := &rollbackStageCloneGate{}
 	gateB := &rollbackStageCloneGate{}
+	snapshotGateA := &rollbackStageCloneGate{}
+	snapshotGateB := &rollbackStageCloneGate{}
 	cellA, err := NewAutomationOwnedReferenceCell("com/rollback-concurrent-stage-batch/a", AutomationValue{
-		VARTYPE: AutomationVTUnknown, Value: &rollbackStageCloneObject{gate: gateA},
+		VARTYPE: AutomationVTUnknown, Value: &rollbackStageCloneObject{gate: snapshotGateA},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	cellB, err := NewAutomationOwnedReferenceCell("com/rollback-concurrent-stage-batch/b", AutomationValue{
-		VARTYPE: AutomationVTUnknown, Value: &rollbackStageCloneObject{gate: gateB},
+		VARTYPE: AutomationVTUnknown, Value: &rollbackStageCloneObject{gate: snapshotGateB},
 	})
 	if err != nil {
 		t.Fatal(err)
