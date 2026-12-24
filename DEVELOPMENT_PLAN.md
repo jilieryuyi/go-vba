@@ -1,15 +1,14 @@
-## Current task: reconcile the repeated Property Let/Set Exit matrix failure with the exact local checkout
+## Current task: correct Property Get invocation in the Exit signal matrix
 
-- [x] Re-fetch the current `main` head and the complete `TestProcedureExitSignalKindMatrix` implementation.
-- [x] Verify Property Let/Set cases register a class module, instantiate its class, and execute property assignment; `CheckExit` is only called by the Sub/Function/Property Get branch.
-- [x] Confirm the earlier fixture correction and real-object Property Set follow-up are already present on `main`; no additional test file or production change is justified by the retained failure text.
-- [ ] Obtain the local checkout's `git rev-parse HEAD`, `git status --short`, and source excerpt for the matrix. Synchronize the local `main` to the remote head below before rerunning.
-- [ ] Run `go test ./internal/interpreter -run '^TestProcedureExitSignalKindMatrix$' -count=1 -v`; if it reproduces on the exact head, trace the actual dispatch path and make the narrowest correction in the existing test/module file.
-- [ ] Run adjacent TypeLib/Invoke and interpreter tests, then the full local `go test ./... -json -timeout=300s`. Ignore all CI results.
+- [x] Reconcile the latest failure report with the exact current `main` source: Property Get cases incorrectly entered the ordinary procedure branch and attempted to call the nonexistent `CheckExit` identifier.
+- [x] Move Property Get into the class-module accessor fixture, alongside Property Let/Set, and invoke it by evaluating `item.Value`; retain assignment invocation for Let/Set.
+- [x] Keep accessor declarations and invocation in the existing `internal/interpreter/on_error_test.go` file; no new test file and no speculative production change.
+- [ ] Run `go test ./internal/interpreter -run '^TestProcedureExitSignalKindMatrix$' -count=1 -v` on the updated local `main` checkout.
+- [ ] Run the relevant neighboring interpreter tests, then `go test ./... -json -timeout=300s`; triage the next real failure. Ignore all CI results.
 
-Progress: 3/6 completed (50%). The remaining 50% requires evidence from the user's local Go checkout. This GitHub editing session can inspect and commit repository files but cannot execute the repository's Go test commands or read the user's local worktree.
+Progress: 3/5 completed (60%). The fixture correction is committed, but this GitHub source-editing session cannot execute Go tests or inspect the user's local worktree. No test pass is claimed.
 
-Latest verified remote `main` HEAD: `51c832c3414799f94c18a27c3fc182781d0db1e8` (documentation-only commits after the source audit; interpreter source is unchanged). The matrix source was re-fetched at this head and its Property Let/Set branches use `item.Value = 1` and `Set item.Value = source`; only the non-property branch invokes `CheckExit`. The reported `unknown VBA identifier: CheckExit` therefore still does not match the current committed source. No test pass is claimed. CI ignored.
+Latest fixture correction: `07d59df1e4ed25a2072ffc455d610711172a051b`. Property Get now uses a class instance and member read; Let/Set continue to use member assignment. Awaiting local focused-test output. CI ignored.
 
 ---
 
