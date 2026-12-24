@@ -5076,3 +5076,18 @@ The supplied failure log matches an earlier source/test revision, not the curren
 - [ ] Execute the focused nested UDT StageArray/ReadArray tests locally, then the Host argument package and full suite. This editing session has GitHub repository access but no local Go execution; no test pass is claimed. CI ignored.
 
 **Commit:** `6f796ea800200fe43b5d454d3498d8175092b2a8`.
+
+## 2026-12-25 — StageArray helper call-site audit
+
+- [x] Enumerated every call site of `metadataToRuntimeForStageTest` in `host_argument_test.go`. The shared native-object lease fixtures use object-valued defaults, not declaration-identity UDT defaults; the nested `OuterRecord` array cases carry `module.OuterRecord` explicitly.
+- [x] Rechecked the Host argument test file's identity-bearing `OuterRecord` array metadata declarations: all nine audited declarations now include the matching identity. No further fixture change was indicated by this source audit.
+- [ ] Local execution remains outstanding: run the five focused regressions, then the Host argument package, then `go test ./... -json -timeout=300s`. Do not use CI outcomes as a substitute.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Enumerate StageArray test-helper call sites | Complete | 100% |
+| Verify identity-bearing UDT metadata declarations | Complete | 100% |
+| Focused local Go tests | Not run in this environment | 0% |
+| Full local Go test suite | Blocked on focused run | 0% |
+
+No Go tests were executed during this audit; no pass is claimed. CI ignored.
