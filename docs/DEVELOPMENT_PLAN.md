@@ -4450,3 +4450,22 @@ The supplied failure log matches an earlier source/test revision, not the curren
 | Full local suite | Pending focused verification | 0% |
 
 **Verification boundary:** current-main source and test files were updated remotely and re-fetched. No Go tests were executed in this session. Windows/amd64 decode test requires a Windows host. CI results are excluded.
+
+
+## 2026-12-24 — Complete deferred close state for empty scopes
+
+- [x] Closed the empty-scope edge case introduced by publishing deferred close requests: when the final lease leaves a scope with no resources, the deferred Close path now clears the observable `closing` state instead of leaving the scope permanently marked as closing.
+- [x] Added `TestAutomationResourceScopeCloseRequestCompletesAfterEmptyScopeLease` to the existing `automation_resources_test.go`; it covers Close, WaitForClose, lease release, and final status on an empty scope.
+- [x] Renamed legacy failed-cleanup transfer tests to reflect the sealed-source contract: failed cleanup is retried by its original scope owner, not transferred after Close.
+- [ ] Execute portable resource scope/transfer tests, race tests, and Windows SAFEARRAY decode lease test on the local worktree.
+- [ ] Run the full local suite and retain complete failure output. No tests were executed in this session; ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Deferred close completion for empty scopes | Implemented | 100% |
+| Empty-scope regression coverage | Added to existing test file | 100% |
+| Test names aligned with source-close transfer contract | Complete | 100% |
+| Portable/race/Windows focused execution | Pending local execution | 0% |
+| Full local verification | Pending focused tests | 0% |
+
+**Verification boundary:** changes were committed to current main and re-fetched. No Go tests or race tests were executed in this session.
