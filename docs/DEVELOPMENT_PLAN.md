@@ -3383,3 +3383,19 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Preserve retryable busy sentinel at registration transaction boundary | Committed on `main` (799e94c2) | 100% |
 | Focused busy/retry regression | Pending local execution | 0% |
 | Adjacent Implements and interpreter verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Seed cross-project error modes in panic-unwind regression
+
+- [x] Traced the four assertions to `assertProcedureFrameRestored`, whose contract explicitly expects `ResumeNext=true`.
+- [x] The regression invoked both contexts directly without first installing `On Error Resume Next`; their correct initial mode was the zero value (`false`), so the test was asserting restoration of a state it had never established.
+- [x] Updated the test fixture to execute `On Error Resume Next` in both caller and target contexts before the panic and retry paths. The existing assertions now verify preservation of an explicitly configured, non-default error mode across both project frames.
+- [ ] Run `go test ./internal/interpreter -run '^TestCrossProjectPanicUnwindsEveryFrameAndPreservesStaticStorage$' -count=1 -v -timeout 10s`.
+- [ ] Run adjacent project-frame panic, error-state restoration, and Static-storage tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify mismatch between test expectation and fixture state | Complete | 100% |
+| Initialize Resume Next mode in both project contexts | Committed on `main` (dd13983c) | 100% |
+| Focused panic-unwind regression | Pending local execution | 0% |
+| Adjacent project execution verification | Pending local execution | 0% |
