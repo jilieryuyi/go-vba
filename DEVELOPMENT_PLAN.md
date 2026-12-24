@@ -2592,3 +2592,21 @@ Diagnostic enhancement commit: `c3acbd602f3abafa964971094324275b4357aad8`. No ru
 
 
 - [x] Follow-up compile-safety review: updated the Context.Close error path to use the renamed `afterExecute` snapshot variables. Correction commit: `03b9935a3586015859423ccfe69c5cfe31570ba5`.
+
+
+## 2026-12-25 — Capture partial state when Context.Close itself fails
+
+- [x] Extended the source-Release regression's Context.Close error path to capture active reference count, per-ID ownership, pending Variant cleanup count, and Release-attempt counts after the failed Close attempt.
+- [x] Kept the diagnostic in the existing transaction outcome test file; no additional test file or production ownership change.
+- [ ] Run this focused test locally against the exact main HEAD. If Close fails, compare after-Execute and after-failed-Close maps to identify which cleanup retry made progress or remained blocked.
+- [ ] Continue with the Identityless and partial-clone tests, then focused multi-target compensation and full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Source Release failure diagnostics | Execute, failed-Close, successful-Close, and Host teardown states reported | 100% |
+| Source Release runtime correction | Awaiting exact-revision local failure evidence | 0% |
+| Identity-less metadata regression | Main contract/fixture reviewed; local rerun pending | 70% |
+| Partial-clone rollback regression | Fixture injection timing corrected; local rerun pending | 90% |
+| Focused/full local verification | Not run in this editing session | 0% |
+
+Diagnostic commit: `113a162fd49ab7099a98c66ced221abbc511d5fe`. No runtime behavior or test expectation was changed; no Go test pass is claimed.
