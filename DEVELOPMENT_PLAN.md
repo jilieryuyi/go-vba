@@ -2744,3 +2744,23 @@ Commits: `dd41bf5a4ec64d87483952fdba93b31197b073da` (transaction model); `40150d
 | Interpreter package and full local suite | Blocked on focused verification | 0% |
 
 This audit is against the current `main` file contents. It is a source audit only; no local Go test execution is available in this GitHub editing session. Do not claim the reported failures are resolved until fresh local tests pass. CI ignored.
+
+
+## 2026-12-25 — Make transaction conflict tracking follow the active savepoint overlay
+
+- [x] Found a savepoint edge case in the test transaction model: `stage` inserted keys into the permanent read set, while `rollbackTo` restored only the staged overlay. A discarded nested write could therefore leave behind a stale conflict dependency.
+- [x] Changed commit validation to check the union of actual snapshot reads and the currently active staged-write keys. The staged map is the write set, so savepoint rollback naturally removes discarded write dependencies.
+- [x] Kept read-your-writes behavior: reading a staged value does not create a dependency on the original snapshot value; an active staged write is independently validated at commit.
+- [x] Added `TestMemoryHostTransactionRollbackToSavepointDropsDiscardedWriteConflict` alongside the existing transaction-model tests. It verifies that after a staged write is rolled back, an external update to that location does not create a false conflict and is not overwritten.
+- [ ] Run the focused transaction-model tests locally, including stale active writes, read-only snapshot conflicts, unrelated writes, nested savepoint rollback, and the new discarded-write case.
+- [ ] Continue with the Enum and identity-less Host array focused tests, then the interpreter package and full local suite. Ignore CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Read/write-set scoped transaction conflict detection | Active read set and active staged overlay are validated separately; savepoint rollback regression added | 95% |
+| Identity-less Host array alias map | Source change committed; fresh local verification pending | 95% |
+| Enum declaration identity validation | Strict check retained; fresh diagnostic output pending | 60% |
+| Focused regression verification | Awaiting local execution/output | 0% |
+| Interpreter package and full local suite | Awaiting focused verification | 0% |
+
+Implementation/test commit: `9eefd0a85a951d3d202691a1276adfbd13c6275e`. This is a source-level correction and regression addition; no local Go tests were executed in this remote GitHub editing session. CI ignored.
