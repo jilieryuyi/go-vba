@@ -216,8 +216,14 @@ func TestDictionaryCompareModeConstantsAndSupportedModes(t *testing.T) {
 	if got := d.CompareMode(); got != DictionaryCompareText {
 		t.Fatalf("CompareMode = %d, want %d", got, DictionaryCompareText)
 	}
+	if err := d.Add(String("key"), Long(1)); err != nil {
+		t.Fatalf("Add before changing CompareMode: %v", err)
+	}
 	if err := d.SetCompareMode(DictionaryCompareBinary); !errors.Is(err, ErrDictionaryCompareMode) {
 		t.Fatalf("changing populated CompareMode error = %v, want ErrDictionaryCompareMode", err)
+	}
+	if got := d.CompareMode(); got != DictionaryCompareText {
+		t.Fatalf("CompareMode after rejected change = %d, want %d", got, DictionaryCompareText)
 	}
 }
 
