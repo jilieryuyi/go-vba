@@ -212,7 +212,10 @@ func FormatAutomationArgumentError(err error) string {
 		return fmt.Sprintf("raw rgvarg index %d", index)
 	}
 	var parts []string
-	if detail.Name != "" {
+	// The property value occupies its own DISPPARAMS slot. Its formal
+	// parameter name (commonly "Value") is redundant and can make the
+	// diagnostic look like an ordinary named argument.
+	if detail.Name != "" && !detail.PropertyValue {
 		parts = append(parts, fmt.Sprintf("parameter %q", detail.Name))
 	}
 	if detail.Named {
