@@ -1,3 +1,10 @@
+## 2026-12-25 — Host cleanup retry sibling-progress correction
+
+- `host_argument.go`: corrected all three Host cleanup retry queues (Clone Rollback, Stage snapshot, dependent Stage snapshot). A re-entrant dependency added immediately before token completion remains queued, but no longer forces `ErrCleanupDependencyBlocked` when another independent obligation completed successfully in the same pass. If no obligation completes, the blocked sentinel is still returned; genuine Release and ownership-transfer errors remain visible.
+- `host_argument_test.go`: reused `TestCleanupCompletionBlockDoesNotMaskSiblingProgress` (clone/stage/dependent-stage subtests) and the existing blocked-only completion regression. No additional test file or duplicate test was created.
+- Implementation commit: `d7a78669671a60490a8518150d67240789cd069a`.
+- Verification: source/test contract reviewed. No local Go tests were executed in this GitHub editing session; focused and full-suite verification remain pending. CI/Actions ignored.
+
 ## 2026-12-25 — Random Put record suffix and implicit-position regressions
 
 - `internal/interpreter/context.go`: Random Put no longer allocates a zero-filled buffer of the full record length before calling `PutFileRecord`. It now passes the serialized payload directly. `PutFileRecord` writes that prefix and preserves bytes already present in the rest of the record; it still extends the record extent when necessary.
