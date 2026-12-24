@@ -12433,6 +12433,14 @@ func TestAtomicMutationAdapterIntegratesWithLeaseBackedBatchCoordinator(t *testi
 	if err != nil { t.Fatal(err) }
 	receipts, _, err := coordinator.RecoverPreparedBatch(ctx, request, []HostArgumentTransactionMutation{mutation})
 	if err != nil { t.Fatalf("recover through atomic Host adapter: %v", err) }
+	// A successful coordinator return includes a durable release of its lease;
+	// verify that the Windows marker is not merely hidden by the next test.
+	marker, markerErr := readRecoveryLeaseMarkerAtRoot(
+		leaseStore.root, leaseStore.rootIdentity, filepath.Base(leaseStore.leasePath(request)),
+	)
+	if !errors.Is(markerErr, os.ErrNotExist) {
+		t.Fatalf("recovery lease marker remains after successful atomic adapter recovery: marker=%q err=%v", marker, markerErr)
+	}
 	if len(receipts) != 1 || receipts[0].State != HostArgumentTransactionMutationReceiptApplied {
 		t.Fatalf("recovery receipts=%+v; want one Applied receipt", receipts)
 	}
