@@ -2175,3 +2175,19 @@ Test commit: `429729fabc60e5a6f6acad57ad9f11db549dccc4`.
 
 Test commit: 391e2501717529e190430f8ee13e9aac80c35776. CI/Actions ignored.
 
+## 2026-12-25 — Typed-nil partial transaction return
+
+- [x] Extended TestBeginHostArgumentTransactionRejectsTypedNilTransaction with table-driven coverage for both a typed-nil transaction returned without an error and a typed-nil transaction returned alongside a Begin initialization error.
+- [x] Asserted that the no-error case is rejected as ErrUnsupportedArgument, while the error case preserves the original Begin error.
+- [x] Both cases assert no scope is created, Begin is called exactly once, and neither Rollback nor Close is invoked for a typed-nil handle.
+- [x] Reused the existing test file and coordinator fixture; no production change and no new test file.
+- [ ] Execute the focused typed-nil transaction test, adjacent Begin/partial-handle tests, interpreter package, and full Go suite locally. This session has no Go runtime; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Typed-nil transaction success-return coverage | Added | 100% |
+| Typed-nil transaction plus Begin-error coverage | Added | 100% |
+| Focused and full local Go verification | Pending local execution | 0% |
+
+Test commit: e0afba9f60714f6f0b7bf99eea344cb697ef32ee. CI/Actions ignored.
+
