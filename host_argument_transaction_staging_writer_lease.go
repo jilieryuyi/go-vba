@@ -70,7 +70,7 @@ func acquireHostArgumentTransactionStagingWriterLease(root string) (*hostArgumen
 		// A path can have multiple in-process lease generations after the
 		// directory at that path is replaced. Match by directory identity,
 		// not pathname alone, so an old generation cannot block a new root.
-		if !os.SameFile(rootInfo, entry.lease.rootInfo) {
+		if !sameHostArgumentTransactionStagingRootIdentity(rootInfo, entry.lease.rootInfo) {
 			continue
 		}
 		if entry.refs > 0 {
@@ -125,7 +125,7 @@ func acquireHostArgumentTransactionStagingWriterLease(root string) (*hostArgumen
 	if err := syncWALSnapshotDirectory(root); err != nil {
 		return nil, abortHostArgumentTransactionStagingWriterMarker(path, root, rootInfo, data, nil, fmt.Errorf("govba: persist staging writer marker: %w", err))
 	}
-	if current, statErr := os.Stat(root); statErr != nil || !current.IsDir() || !os.SameFile(rootInfo, current) {
+	if current, statErr := os.Stat(root); statErr != nil || !current.IsDir() || !sameHostArgumentTransactionStagingRootIdentity(rootInfo, current) {
 		if statErr == nil {
 			statErr = fmt.Errorf("staging directory identity changed during lease acquisition")
 		}
@@ -176,7 +176,7 @@ func verifyHostArgumentTransactionStagingRootIdentity(root string, expected os.F
 	if err != nil {
 		return fmt.Errorf("govba: inspect staging writer root: %w", err)
 	}
-	if !current.IsDir() || expected == nil || !os.SameFile(expected, current) {
+	if !current.IsDir() || expected == nil || !sameHostArgumentTransactionStagingRootIdentity(expected, current) {
 		return fmt.Errorf("govba: staging writer root directory changed; refusing marker mutation at %s", root)
 	}
 	return nil
@@ -368,7 +368,7 @@ func RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease(root, verifica
 		return fmt.Errorf("govba: staging writer root is not a directory")
 	}
 	for _, entry := range hostArgumentTransactionStagingWriterLeases.byRoot[absolute] {
-		if entry.refs > 0 && os.SameFile(rootInfo, entry.lease.rootInfo) {
+		if entry.refs > 0 && sameHostArgumentTransactionStagingRootIdentity(rootInfo, entry.lease.rootInfo) {
 			return fmt.Errorf("govba: staging writer is active in this process")
 		}
 	}
