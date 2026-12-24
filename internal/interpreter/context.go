@@ -3611,12 +3611,39 @@ func (s *sourceByRefAliasStage) closeOwned(c *EvaluationContext) error {
 	return result
 }
 
+// indexedExternalPropertyAliasWriteThrough identifies a nested l-value rooted
+// at an indexed external Property Get. Each ByRef assignment to that l-value
+// is an observable Property Put, so it must not be collapsed into the single
+// representative write-back used for ordinary Host-member UDT snapshots.
+func indexedExternalPropertyAliasWriteThrough(cell *variable) bool {
+	if cell == nil {
+		return false
+	}
+	identity := cell.storageIdentity()
+	for identity != nil {
+		switch current := identity.(type) {
+		case variableStoragePath:
+			identity = current.parent
+		case externalPropertyReferenceKey:
+			if current.typeName == "" {
+				return false
+			}
+			emptyArguments := fmt.Sprintf("%#v", []externalBoundPropertyArgumentIdentity{})
+			return current.arguments != emptyArguments
+		default:
+			return false
+		}
+	}
+	return false
+}
+
 func sourceByRefAliasProxies(c *EvaluationContext, arguments []procedureArgument, parameters []*ast.Parameter) (map[int]*variable, map[int]*sourceByRefAliasStage, []*sourceByRefAliasStage, error) {
 	groups := make(map[any][]int)
 	firstIndexes := make([]int, 0)
 	for index, argument := range arguments {
 		if index >= len(parameters) || parameters[index] == nil || parameters[index].Passing != ast.ByRef || argument.forcedByVal || argument.missing || argument.cell == nil ||
-			!isComparableStorageIdentity(argument.cell.storageIdentity()) {
+			!isComparableStorageIdentity(argument.cell.storageIdentity()) ||
+			indexedExternalPropertyAliasWriteThrough(argument.cell) {
 			continue
 		}
 		identity := argument.cell.storageIdentity()
