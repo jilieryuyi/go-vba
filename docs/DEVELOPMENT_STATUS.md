@@ -1,3 +1,13 @@
+## 2026-12-25 — Random Put record suffix and implicit-position regressions
+
+- `internal/interpreter/context.go`: Random Put no longer allocates a zero-filled buffer of the full record length before calling `PutFileRecord`. It now passes the serialized payload directly. `PutFileRecord` writes that prefix and preserves bytes already present in the rest of the record; it still extends the record extent when necessary.
+- `internal/interpreter/get_put_file_test.go`: corrected the implicit Random Get-after-Seek assertion to expect Long `303`. The test assigns `value = 303` before writing record 2, whose serialized bytes are `2f 01 00 00`; expecting `47` confused the first byte with the complete Long value.
+- The reported Binary Loc result (`3`, expected `2`) is not explained by current remote `binary_file_io.go`: its partial-read error branch updates Loc only for `io.EOF` / `io.ErrUnexpectedEOF`, while this regression injects `io.ErrClosedPipe`. Reconcile the local checkout's `git rev-parse HEAD` and confirm it contains the Binary Loc fix commit `5e92b035a9ef14f76ddb36e221e6232ca54da6b7` before modifying the already-correct branch.
+- Code commit: `8a9ebbf2b09a97ffe55559a65d2d4a57f25b3790`. Test correction commit: `eeadec5148ac1255290c425b98bc5b68c490858d`.
+- No Go tests were run in this GitHub editing session. Focused and full verification remain pending; no pass is claimed. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Binary/Random Get non-EOF provider failure state
 
 - `internal/interpreter/binary_file_io.go`: Binary and Random Get now assign `lastGetIncomplete` from the current read error rather than preserving a stale prior EOF result. Non-EOF provider errors therefore clear EOF; physical `io.EOF` and `io.ErrUnexpectedEOF` still mark incomplete reads.
