@@ -378,9 +378,12 @@ func (array *NativeAutomationSafeArray) TransferToVariant() (uintptr, error) {
 	// read that already holds a native descriptor pin.
 	array.closing = true
 	array.closeWait = true
+	array.closeDone = make(chan struct{})
 	if array.activeReads > 0 && array.readThreads[nativeAutomationCurrentThreadID()] > 0 {
 		array.closing = false
 		array.closeWait = false
+		close(array.closeDone)
+		array.closeDone = nil
 		array.closeMu.Unlock()
 		return 0, fmt.Errorf("SAFEARRAY is in use by the current COM callback")
 	}
@@ -397,11 +400,19 @@ func (array *NativeAutomationSafeArray) TransferToVariant() (uintptr, error) {
 	if array.closed || array.pointer == 0 {
 		array.closing = false
 		array.closeWait = false
+		if array.closeDone != nil {
+			close(array.closeDone)
+			array.closeDone = nil
+		}
 		return 0, fmt.Errorf("SAFEARRAY is nil, closed, closing, or in use")
 	}
 	if err := array.resource.Disown(); err != nil {
 		array.closing = false
 		array.closeWait = false
+		if array.closeDone != nil {
+			close(array.closeDone)
+			array.closeDone = nil
+		}
 		return 0, err
 	}
 	pointer := array.pointer
@@ -409,6 +420,10 @@ func (array *NativeAutomationSafeArray) TransferToVariant() (uintptr, error) {
 	array.closed = true
 	array.closing = false
 	array.closeWait = false
+	if array.closeDone != nil {
+		close(array.closeDone)
+		array.closeDone = nil
+	}
 	return pointer, nil
 }
 
