@@ -5211,3 +5211,15 @@ This entry supersedes the unresolved diagnosis and status table in the earlier â
 | Full repository | No source-level test result available | Not run |
 
 Current verified `main` HEAD at time of this entry: `04e327fc6e7d4c91f1dfbe730c03dff6cc06501f`. No CI run was used as evidence.
+
+## 2026-12-25 â€” Reconcile repeated local failures with the current main branch
+
+- [x] Compared the newly supplied local failure text against the current `main` source. The Static failure still expects the old owner-specific count (`pending Environment tokens`), while the current test checks `cleanupOwnerEnvironmentRetry` and verifies the token owner.
+- [x] Confirmed the current GoTo handler in `internal/interpreter/context.go` returns `ErrForLoopNotInitialized` immediately after the target tail succeeds. The reported `label not found: Target` is the pre-fix fallthrough behavior.
+- [x] Confirmed the current versions of both GoTo regression tests remain in `internal/interpreter/nested_loop_control_test.go`.
+- [x] Verified the current `main` HEAD is `6f3c8cfeca917ca6a77fc3ba741f453fcc3bebdc`; the reported output is therefore not evidence from this exact source revision.
+- [ ] Synchronize the user's local checkout to this `main` commit (or later) before interpreting another run. Check `git rev-parse HEAD` and `git status --short`; preserve any local work before updating.
+- [ ] Re-run the three focused tests against the synchronized checkout. Only if they still fail on this exact source revision, investigate new runtime behavior rather than repeating the already-applied edits.
+- [ ] After focused tests, run the interpreter package and full `go test ./... -json -timeout=300s`; record exact local results. CI remains excluded.
+
+No production change was made in this follow-up because the supplied failures match superseded source lines and assertions. Reapplying the same fix would duplicate existing changes and would not address the version mismatch.
