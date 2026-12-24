@@ -8,6 +8,8 @@
 
 Progress: 3/5 completed (60%). Test fixture corrections are committed in `b5c88aa032382d1d033d3145e60ed4c03b7d2457`. The nil-reference production fix is already present in `8543449705909b14e3c617c8d4484fcb5d37be75`. No Go tests have been run in this GitHub editing session; no test pass is claimed. CI results are ignored.
 
+Latest user-reported local full-suite run: `go test ./... -json -timeout=300s` exceeded 5m15s and exited 1 with 342 reported failures (the report retained only the latest three). Treat this as local test evidence, not CI; it does not establish which of the three focused regressions above is failing. This GitHub editing session cannot execute Go tests, so focused verification remains 0% and no pass is claimed.
+
 ---
 
 ## Current task: correct Property Get invocation in the Exit signal matrix
