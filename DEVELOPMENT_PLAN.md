@@ -3,7 +3,7 @@
 - [x] Re-fetch the reported files from remote `main`. The current `internal/interpreter/gosub_test.go` already declares `wantCInt int64` in `TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion`; the reported undefined-field compile error is therefore stale/local-source divergence, not a defect in current remote `main`. No unnecessary edit was made.
 - [x] Correct the fork/join cleanup DAG fixture to match the registry contract: `AddCleanupDependency(dependent, prerequisite)` means the dependent must be cleaned first. The leaf is now dependent on each branch, and each branch is dependent on the root, so the root is correctly blocked until both branches complete.
 - [x] Correct `TestRetryPendingCloneCleanupContinuesAfterEarlierHandleFailure` fixture accounting: the later-registered handle now fails during initial Clone rollback but succeeds on its first adapter retry; the earlier handle remains the single failed pending handle. This matches the test's expected reverse-registration retry order and pending count.
-- [ ] Diagnose `TestStageArrayPartialNestedCloneRollbackCompletesBeforeHostClose`'s remaining retry-count mismatch. Keep its expected Host Close boundary and ownership assertions; do not weaken them or change production cleanup behavior without tracing the exact number of Release attempts.
+- [x] Trace `TestStageArrayPartialNestedCloneRollbackCompletesBeforeHostClose`: the clone failure performs one rollback Release attempt, the first adapter Close performs one retry, and the second adapter Close performs the next retry. The fixture had configured four failures, which necessarily made the second Close fail; set the failure budget to two so it models exactly the two intended failures before successful retry. Keep Host Close boundary and ownership assertions unchanged.
 - [ ] Run the three focused Host regressions and GoSub selector test on the synchronized local `main` checkout.
 - [ ] Run the full local Go suite and triage the next deterministic failure. Ignore CI/Actions results.
 
@@ -12,11 +12,11 @@
 | GoSub selector compile report | Current remote source already contains the required field; local checkout synchronization required | 100% |
 | Fork/join dependency DAG fixture | Corrected dependency direction to match registry API | 100% |
 | Pending clone handle retry fixture | Corrected one-shot failure accounting | 100% |
-| Partial nested Clone Rollback retry count | Root cause not yet established | 25% |
+| Partial nested Clone Rollback retry count | Corrected one-shot failure budget to match initial rollback + first Close retry | 100% |
 | Focused local verification | Not run in this GitHub editing session | 0% |
 | Full local Go suite | Not run in this GitHub editing session | 0% |
 
-Code commit: `45e9e366a30050996be9f441dbd8499faf2af5c3`. No Go tests were executed in this GitHub editing session; no test pass is claimed. CI ignored.
+Code commits: `45e9e366a30050996be9f441dbd8499faf2af5c3` (DAG and pending-handle fixtures), `a2f6866e496cd386cca436900a30771dac5d70d7` (nested rollback retry budget). No Go tests were executed in this GitHub editing session; no test pass is claimed. CI ignored.
 
 ---
 
