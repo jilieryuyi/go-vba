@@ -442,12 +442,22 @@ func NativeAutomationDISPPARAMSSize() uintptr { return unsafe.Sizeof(nativeDISPP
 // any result. Owned cells are staged through one transaction, so an invalid
 // later argument cannot leave an earlier owned cell updated. Caller-storage
 // callbacks run only after cell publication and remain individually retryable.
-func (value *NativeAutomationDispatchParameters) SyncByReferences() (result error) {
+func (value *NativeAutomationDispatchParameters) SyncByReferences() error {
+	return value.syncByReferencesWithScopeLease(true)
+}
+
+// syncByReferencesWithScopeLease reuses an existing caller lease when the
+// synchronization is part of a larger operation (notably IDispatch::Invoke).
+// A scope Close request rejects new top-level leases, but must not interrupt
+// ByRef writeback that is still protected by the Invoke operation's lease.
+func (value *NativeAutomationDispatchParameters) syncByReferencesWithScopeLease(acquireScopeLease bool) (result error) {
 	if value == nil { return nil }
 	if value.scope == nil { return fmt.Errorf("native DISPPARAMS has no resource scope") }
-	releaseUse, err := value.scope.BeginUse()
-	if err != nil { return fmt.Errorf("begin DISPPARAMS ByRef sync scope use: %w", err) }
-	defer releaseUse()
+	if acquireScopeLease {
+		releaseUse, err := value.scope.BeginUse()
+		if err != nil { return fmt.Errorf("begin DISPPARAMS ByRef sync scope use: %w", err) }
+		defer releaseUse()
+	}
 	value.transactionMu.Lock()
 	defer value.transactionMu.Unlock()
 	value.byRefSyncAttempted = true
