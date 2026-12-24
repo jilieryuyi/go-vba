@@ -42,6 +42,7 @@ type HostArgumentTransactionCommitEvidenceStore interface {
 type FileHostArgumentTransactionCommitEvidenceStore struct {
 	root          string
 	rootIdentity  os.FileInfo
+	rootHandle    *os.File
 	publishLink   func(string, string) error
 	syncDirectory func(string) error
 }
@@ -63,7 +64,22 @@ func OpenFileHostArgumentTransactionCommitEvidenceStore(root string) (*FileHostA
 	rootInfo, err := os.Stat(absolute)
 	if err != nil { return nil, fmt.Errorf("govba: inspect commit evidence directory after open: %w", err) }
 	if !rootInfo.IsDir() { return nil, fmt.Errorf("govba: commit evidence path %q is not a directory", absolute) }
-	return &FileHostArgumentTransactionCommitEvidenceStore{root: absolute, rootIdentity: rootInfo}, nil
+	// Keep the directory itself open for the lifetime of the store. FileInfo
+	// alone does not pin an inode/file ID: after RemoveAll + Mkdir a filesystem
+	// may immediately recycle the old directory identity, making SameFile
+	// incorrectly accept the replacement.
+	rootHandle, err := os.Open(absolute)
+	if err != nil { return nil, fmt.Errorf("govba: pin commit evidence directory: %w", err) }
+	handleInfo, err := rootHandle.Stat()
+	if err != nil {
+		_ = rootHandle.Close()
+		return nil, fmt.Errorf("govba: inspect pinned commit evidence directory: %w", err)
+	}
+	if !handleInfo.IsDir() || !os.SameFile(rootInfo, handleInfo) {
+		_ = rootHandle.Close()
+		return nil, fmt.Errorf("%w: commit evidence directory changed while opening", ErrHostArgumentTransactionStoreRootReplaced)
+	}
+	return &FileHostArgumentTransactionCommitEvidenceStore{root: absolute, rootIdentity: handleInfo, rootHandle: rootHandle}, nil
 }
 
 // HostArgumentTransactionCommitEvidenceDurability reports implementation-level
@@ -93,13 +109,7 @@ func (s *FileHostArgumentTransactionCommitEvidenceStore) path(request HostArgume
 	if s == nil || s.root == "" || epoch == 0 {
 		return "", fmt.Errorf("%w: evidence store and positive epoch are required", ErrInvalidHostArgumentTransaction)
 	}
-	info, err := os.Stat(s.root)
-	if err != nil {
-		return "", fmt.Errorf("%w: inspect commit evidence directory %q: %w", ErrHostArgumentTransactionStoreRootUnavailable, s.root, err)
-	}
-	if !info.IsDir() || (s.rootIdentity != nil && !os.SameFile(s.rootIdentity, info)) {
-		return "", fmt.Errorf("%w: commit evidence directory %q no longer identifies the directory opened by this store", ErrHostArgumentTransactionStoreRootReplaced, s.root)
-	}
+	if _, err := s.pathRootIdentity(); err != nil { return "", err }
 	if err := request.Validate(); err != nil {
 		return "", err
 	}
@@ -238,12 +248,17 @@ func (s *FileHostArgumentTransactionCommitEvidenceStore) LoadHostArgumentTransac
 
 func (s *FileHostArgumentTransactionCommitEvidenceStore) pathRootIdentity() (os.FileInfo, error) {
 	if s == nil || s.root == "" { return nil, fmt.Errorf("%w: evidence store is required", ErrInvalidHostArgumentTransaction) }
-	info, err := os.Stat(s.root)
+	if s.rootHandle == nil {
+		return nil, fmt.Errorf("%w: commit evidence directory identity handle is unavailable", ErrHostArgumentTransactionStoreRootUnavailable)
+	}
+	pinned, err := s.rootHandle.Stat()
+	if err != nil { return nil, fmt.Errorf("%w: inspect pinned commit evidence directory: %w", ErrHostArgumentTransactionStoreRootUnavailable, err) }
+	current, err := os.Stat(s.root)
 	if err != nil { return nil, fmt.Errorf("%w: inspect commit evidence directory %q: %w", ErrHostArgumentTransactionStoreRootUnavailable, s.root, err) }
-	if !info.IsDir() || (s.rootIdentity != nil && !os.SameFile(s.rootIdentity, info)) {
+	if !pinned.IsDir() || !current.IsDir() || !os.SameFile(pinned, current) {
 		return nil, fmt.Errorf("%w: commit evidence directory %q no longer identifies the directory opened by this store", ErrHostArgumentTransactionStoreRootReplaced, s.root)
 	}
-	return info, nil
+	return current, nil
 }
 
 func (s *FileHostArgumentTransactionCommitEvidenceStore) syncRoot(ctx context.Context) error {
