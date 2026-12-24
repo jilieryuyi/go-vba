@@ -4590,3 +4590,24 @@ The supplied failure log matches an earlier source/test revision, not the curren
 | Full local suite | Pending focused verification | 0% |
 
 **Verification boundary:** the change was inspected after commit but no Go test was executed in this session. The local failure output is user-provided; no CI result is used.
+
+
+## 2026-12-24 — Reconcile the two remaining owned-value failures
+
+- [x] Re-read the current-main `Replace` implementation and the exact `TestAutomationOwnedValueRetriesRejectedReplacementWithoutClosingCurrentValue` body.
+- [x] Confirm the test as currently present creates an active owner, then calls `Replace` without creating an active snapshot or otherwise making the current resources unavailable. The implementation's documented contract is to transfer the replacement and return the previous value; with an idle, open owner this is a valid success path. The test's expected rejection therefore lacks a rejecting precondition. Do not weaken `Replace` to reject valid transfers merely to satisfy this setup.
+- [x] Re-read `snapshotPinned`, `AutomationOwnedReferenceCell.retryCleanupStatus`, and `TestAutomationOwnedReferenceBeginRetainsNestedCloneRollbackFailure`.
+- [x] Confirm the current design deliberately attaches a failed nested-clone rollback scope to the still-active source `AutomationOwnedValue.pendingCleanup`; `cell.RetryCleanup` drains that active owner's pending cleanup. The test's `len(cell.pending)==1` assertion assumes a different ownership-transfer design and is not evidence that the source owner should be closed or duplicated in the cell's detached-owner queue.
+- [ ] Reconcile these two test expectations against the originating local checkout and intended API contract before editing either production code or tests. Required metadata: `git branch --show-current`, `git rev-parse HEAD`, `git status --short`; include the full definitions of the two failing tests if local source differs from current main.
+- [ ] Run the reentrant cleanup focused test on the local checkout and report the full output.
+- [ ] After test-contract reconciliation, update or replace only the contradictory regression setup/assertions, keeping tests in the existing runtime test files; then run the three focused tests and the full suite.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reconcile Replace failure against current-main contract | Source/test precondition mismatch confirmed; local checkout needed | 50% |
+| Reconcile Begin rollback retention against current-main ownership model | Queue ownership mismatch confirmed; local checkout needed | 50% |
+| Reentrant cleanup pass-generation fix | Committed; local focused test pending | 75% |
+| Three focused tests | Pending local Go execution | 0% |
+| Full local suite | Pending focused verification | 0% |
+
+**Verification boundary:** current-main source and test bodies were inspected only. No Go tests were executed; CI is intentionally ignored.
