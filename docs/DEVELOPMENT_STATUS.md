@@ -968,3 +968,11 @@
 - Current main after these changes: `2bd97d747f7a842a634df02e4d378ab700daa63f`.
 - The two Invoke failures remain open. Static inspection confirms the outer lease and explicit lease-reuse parameters, but the reported nested lease attempt and four cleanup calls have not been mapped to their exact call sites. No speculative runtime change was made.
 - No local Go test execution is available from this GitHub editing session. The new regression and all three reported Windows tests must be executed locally against the updated SHA. Do not mark them passed. CI ignored.
+
+## 2026-12-25 — Current-main re-audit of Invoke lease and panic cleanup
+
+- Current main SHA confirmed from the repository main ref: 288494b3a584c2befb82cbca6fad10abe4cdb0d1.
+- Re-audited the earlier ByRef fix (107c49ef85754ce91c3825cb28105fc357f2a673): nested VT_VARIANT and SAFEARRAY decoders use the explicit no-new-lease path. Standalone sync methods acquire a lease at their public boundary; Invoke keeps its outer lease through synchronization. The reported nested decode error is not explained by the currently visible path. Require a fresh -count=1 -v run at this exact SHA before changing it again.
+- Re-audited the panic cleanup path. The empty-argument fixture registers a zero-length argument buffer, an empty transaction closer, one result VARIANT, and an empty EXCEPINFO cleanup. Only the result cleanup should call variantClearCall. The reported count of four remains unexplained; the next diagnostic must record each pointer and VARTYPE at the test stub, not simply add another cleanup guard.
+- No runtime code changed in this follow-up because neither remaining report currently maps to a proven defect in the current main source. This avoids speculative lifecycle changes.
+- Test status remains unverified. CI ignored.
