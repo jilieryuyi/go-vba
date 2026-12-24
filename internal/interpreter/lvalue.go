@@ -151,13 +151,13 @@ func (c *EvaluationContext) resolveLValueCached(expression ast.Expression, cache
 		if err != nil {
 			return nil, fmt.Errorf("%w: %s receiver is not an object", ErrUnsupportedMember, node.Name)
 		}
-		if cell, handled, cellErr := c.registeredExternalPropertyCell(object, node.Name, nil); handled {
+		if cell, handled, cellErr := c.registeredExternalPropertyCell(object, node.Name, nil, cache); handled {
 			return cell, cellErr
 		}
 		if instance, ok := object.(*classInstance); ok {
 			return instance.memberCell(node.Name), nil
 		}
-		return hostMemberCell(c, object, node.Name)
+		return hostMemberCell(c, object, node.Name, cache)
 	case *ast.CallExpression:
 		if node == nil {
 			return nil, ErrInvalidAssignment
@@ -293,7 +293,7 @@ func (c *EvaluationContext) resolveLValueCached(expression ast.Expression, cache
 				}
 				return nil, fmt.Errorf("%w: class member %s is not an indexed Property Get", ErrInvalidAssignment, member.Name)
 			}
-			if cell, handled, cellErr := c.registeredExternalPropertyCell(object, member.Name, node.Arguments); handled {
+			if cell, handled, cellErr := c.registeredExternalPropertyCell(object, member.Name, node.Arguments, cache); handled {
 				return cell, cellErr
 			}
 			if hasNamedIndexedArgument(node.Arguments) {
