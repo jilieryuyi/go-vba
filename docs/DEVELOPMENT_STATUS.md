@@ -1335,3 +1335,11 @@
 - Static review: runtime `CloneOwnedObjectReferencesFor` tracks successful object leaves in `objectReferenceTransaction` and rolls back in reverse acquisition order. The first-class disposal symptom still needs tracing across the caller's original reference lease and `classInstance.RetainObjectReferenceFor`; no rollback behavior was changed speculatively.
 - Static review: source-language procedure binding uses `frame.BindReference(parameter.Name, argument.cell)`; nested UDT field writes call `parent.assignValue`, reaching the Host setter for each assignment. The two explicit alias captures have separate cells, and the existing Host Automation transaction coordinator is not used by this normal VBA procedure call.
 - No test source or assertions changed. No Go compilation/tests run in this session. Both issues remain open.
+
+
+## 2026-12-25 — Class root lease accounting cross-check
+
+- New visible rollback test expects first Class references=1 after a failed clone. Static inspection shows `newClassInstance` initializes `references` to its Go zero value and `Resolve(New)` returns the raw `ObjectValue`; no counted root lease is created on that path.
+- Existing `TestMutuallyOwnedClassInstancesCanDisposeWithoutRecursiveReentry` creates two instances, assigns one field reference in each direction, and asserts exactly one reference per instance before disposal. Adding a permanent initial reference to each new instance would make those counts two and break the existing lifecycle contract.
+- Therefore no runtime change was made for this mismatch. The test needs to model a caller-owned reference explicitly, or the public New/Evaluate root-lease contract must be redesigned consistently (including ReleaseObject and cycle cleanup). A clone rollback must continue to release all references it acquired.
+- Host UDT setter duplicate remains open. Required design is call-scoped alias staging and one commit after source-language procedure execution, not a global setter suppression.
