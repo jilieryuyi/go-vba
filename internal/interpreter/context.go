@@ -420,6 +420,19 @@ type EvaluationContext struct {
 	lastRandom               float32
 }
 
+// contextManagesEnvironment reports whether environment's cleanup
+// obligation is associated with this EvaluationContext. Read the owner under
+// the Environment lock because ownership may be established during teardown.
+func (c *EvaluationContext) contextManagesEnvironment(environment *Environment) bool {
+	if c == nil || environment == nil {
+		return false
+	}
+	environment.cleanupTokenMu.Lock()
+	defer environment.cleanupTokenMu.Unlock()
+	return environment.ownerContext == c
+}
+
+
 
 // attachProxyRevision binds a reconstructed proxy cell to the context-scoped
 // revision counter for its stable storage identity. Non-comparable or absent
