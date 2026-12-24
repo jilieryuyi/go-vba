@@ -275,6 +275,7 @@ func TestKillPreservesProviderPathNotFoundClassification(t *testing.T) {
 // Source: internal/interpreter/builtin_filesystem_mutation_errors_test.go
 type filesystemMutationFailureProvider struct {
 	*testFileSystem
+	statErr      error
 	copyErr      error
 	removeErr    error
 	removeAllErr error
@@ -282,6 +283,13 @@ type filesystemMutationFailureProvider struct {
 	removeDirErr error
 	changeDirErr error
 	setAttrErr   error
+}
+
+func (p *filesystemMutationFailureProvider) Stat(path string) (VBAFileInfo, error) {
+	if p.statErr != nil {
+		return VBAFileInfo{}, p.statErr
+	}
+	return p.testFileSystem.Stat(path)
 }
 
 func (p *filesystemMutationFailureProvider) CopyFile(string, string) error {
@@ -514,12 +522,12 @@ func TestDirectoryOperationsMapMissingPathToVBA76(t *testing.T) {
 		{
 			name:       "RmDir target path missing",
 			expression: `RmDir("missing-folder")`,
-			provider:   &filesystemMutationFailureProvider{testFileSystem: filesystemFixture()},
+			provider:   &filesystemMutationFailureProvider{testFileSystem: filesystemFixture(), statErr: fs.ErrNotExist},
 		},
 		{
 			name:       "ChDir target path missing",
 			expression: `ChDir("missing-folder")`,
-			provider:   &filesystemMutationFailureProvider{testFileSystem: filesystemFixture()},
+			provider:   &filesystemMutationFailureProvider{testFileSystem: filesystemFixture(), statErr: fs.ErrNotExist},
 		},
 	}
 	for _, test := range tests {
