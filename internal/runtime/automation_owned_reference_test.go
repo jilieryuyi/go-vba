@@ -8470,6 +8470,9 @@ func TestAutomationOwnedReferenceTransactionRollbackReleaseCanReenter(t *testing
 	select {
 	case err := <-done:
 		if err == nil { t.Fatal("Rollback should retain the injected transient Release failure") }
+		if !strings.Contains(err.Error(), "transient Release failure") {
+			t.Fatalf("Rollback error = %v, want injected transient Release failure (snapshot clone Release calls = %d, callback calls = %d)", err, snapshotClone.closeCalls, callbackCalls)
+		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("Rollback deadlocked when Release callback re-entered transaction")
 	}
