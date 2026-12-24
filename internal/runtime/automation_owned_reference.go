@@ -845,8 +845,7 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupAfterFinalOperation()
 		return nil
 	}
 	tx.mu.Lock()
-	retry := tx.closed && tx.activeOperations == 0 &&
-		(tx.activeCleanupOperations == 0 || tx.activeTerminalCleanupOperations == 0) &&
+	retry := tx.closed && tx.activeOperations == 0 && tx.activeTerminalCleanupOperations == 0 &&
 		(len(tx.pending) != 0 || len(tx.pendingImmediate) != 0 || len(tx.pendingCloneCleanup) != 0)
 	tx.mu.Unlock()
 	if !retry {
