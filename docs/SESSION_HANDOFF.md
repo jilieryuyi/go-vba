@@ -1112,3 +1112,10 @@ Important newly verified contract conflict:
 - Commits `1b7463c49200fcc2b7ecf0f006605871efd2ab31` and `b4fe33ed52fbc0fc9f370ada07735f2e07231dd4` address `TestHostArgumentTransactionRecoveryCallbacksContainHostileDiagnostics`.
 - Panic Stringer values are formatted by direct `String()` invocation inside the panic guard because `fmt.Sprint` suppresses formatter panics. Returned Lookup/Resolve errors now join `ErrInvalidHostArgumentTransaction` with the original error to preserve classification and `errors.Is` cause checks.
 - Run the focused and adjacent recovery/status lookup tests locally; GitHub editing did not run tests. No test pass claimed. Ignore CI/Actions.
+
+
+## Continuation — Registry lookup hostile diagnostics
+
+- Commit `a32c8f065a37a9ed33a07f27a20d0e1ca8bd091a` updates `host_argument_transaction_status_lookup.go` so returned registry callback errors retain `ErrInvalidHostArgumentTransaction` via `errors.Join` while preserving the original error.
+- Panic diagnostics use the already hardened shared safe formatter; no duplicate formatter implementation.
+- Run `TestHostArgumentTransactionRegistryLookupContainsHostileDiagnostics` and adjacent registry/recovery tests locally. No test pass claimed; ignore CI/Actions.
