@@ -3599,6 +3599,17 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 	// Resolve parameter and return declarations in the callee's module scope.
 	// This is essential when caller and callee each declare a same-named Private Type.
 	previousBindingModule := c.currentModule
+	var sourceAliasStages []*sourceByRefAliasStage
+	// Commit after activation and binding cleanup have unwound, with the
+	// caller's module context restored. The stages are populated only after
+	// every source argument has been captured and grouped.
+	defer func() {
+		for _, stage := range sourceAliasStages {
+			if commitErr := stage.commit(); commitErr != nil {
+				resultErr = errors.Join(resultErr, fmt.Errorf("commit source ByRef alias group: %w", commitErr))
+			}
+		}
+	}()
 	if moduleState != nil {
 		c.currentModule = moduleState
 	}
@@ -4223,18 +4234,6 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 	c.resumeState = resumeExecutionState{}
 	c.executeDepth = 0
 	c.callDepth++
-	// Register source-level alias commits only after every argument and the
-	// return slot have been validated and the activation is attached. This
-	// defer runs before frame teardown and also publishes accepted writes when
-	// the VBA body exits through a runtime error or a procedure Exit signal.
-	defer func() {
-		for _, stage := range sourceAliasStages {
-			if commitErr := stage.commit(); commitErr != nil {
-				resultErr = errors.Join(resultErr, fmt.Errorf("commit source ByRef alias group: %w", commitErr))
-			}
-		}
-	}()
-
 	// Keep the execution frame transactional. VBA runtime errors are returned
 	// normally, while an unexpected Go panic must still unwind every piece of
 	// interpreter state before it propagates to the host.
