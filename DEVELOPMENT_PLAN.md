@@ -1,3 +1,18 @@
+## Current task: reconcile the repeated Property Let/Set Exit matrix failure with the exact local checkout
+
+- [x] Re-fetch the current `main` head and the complete `TestProcedureExitSignalKindMatrix` implementation.
+- [x] Verify Property Let/Set cases register a class module, instantiate its class, and execute property assignment; `CheckExit` is only called by the Sub/Function/Property Get branch.
+- [x] Confirm the earlier fixture correction and real-object Property Set follow-up are already present on `main`; no additional test file or production change is justified by the retained failure text.
+- [ ] Obtain the local checkout's `git rev-parse HEAD`, `git status --short`, and source excerpt for the matrix. Synchronize the local `main` to the remote head below before rerunning.
+- [ ] Run `go test ./internal/interpreter -run '^TestProcedureExitSignalKindMatrix$' -count=1 -v`; if it reproduces on the exact head, trace the actual dispatch path and make the narrowest correction in the existing test/module file.
+- [ ] Run adjacent TypeLib/Invoke and interpreter tests, then the full local `go test ./... -json -timeout=300s`. Ignore all CI results.
+
+Progress: 3/6 completed (50%). The remaining 50% requires a synchronized local Go checkout; this GitHub editing session can inspect and commit repository files but cannot execute the repository's Go test commands.
+
+Latest verified remote `main` HEAD: `86ad918f0a7179fd0561943dc5392afb32d317c9`. The matrix source was re-fetched at this head and its Property Let/Set branches use `item.Value = 1` and `Set item.Value = source`; only the non-property branch invokes `CheckExit`. The reported `unknown VBA identifier: CheckExit` therefore still does not match the current committed source. No test pass is claimed. CI ignored.
+
+---
+
 ## Current task: distinguish remaining owner cleanup queue failures
 
 - [x] Re-check the current `pendingImmediate` admission, batch-detach, in-flight, and terminal-cleanup gates against the three reported failures.
