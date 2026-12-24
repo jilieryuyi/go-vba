@@ -2484,3 +2484,5 @@ Static review only; no Go compilation or tests were executed. No runtime pass is
 
 - [x] Added TestCurrentOwnedHostArrayReadRetriesSourceReleaseFailure to the existing Host array transaction outcome test file. It injects a one-shot Release failure during cleanup of the owned ReadMember source graph, asserts Erase does not commit, then verifies EvaluationContext.Close retries the retained obligation and final Host teardown balances all references.
 - [ ] Run the focused Erase leak test and the new source-Release retry regression locally on this exact main revision.
+
+- [x] Held the owning Environment read lease across currentOwnedValue's entire read/clone/source-cleanup sequence. This closes a lifecycle gap where a Host Release callback could re-enter Environment.Close after currentValue released its nested lease but before a failed source Release had been queued for retry.
