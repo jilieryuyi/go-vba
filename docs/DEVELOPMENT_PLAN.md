@@ -3816,3 +3816,22 @@ Verification: the failing lookup occurred before any array-field resolution beca
 | Focused SAFEARRAY cleanup tests | Pending local execution | 0% |
 
 **Verification:** source review confirms the first cleanup attempt occurs before returning the nested build error; if it fails, the helper registers the still-owned child scope with the parent, preserving the existing retry path. Go tests were not executed; CI results are intentionally ignored.
+
+
+## 2026-12-24 — Serialize SAFEARRAY Element with Close and ownership transfer
+
+- [x] Traced the Close regression: Close marked the descriptor closing and immediately returned `ErrAutomationResourceCleanupInProgress` when an Element read was active, while the regression expects the caller to wait for that read and then destroy the descriptor.
+- [x] Traced the Transfer regression: TransferToVariant rejected active reads instead of reserving the descriptor and waiting for existing reads to drain.
+- [x] Added a read-drain notification channel around the existing active-read pins. Close and TransferToVariant now prevent new readers, wait for existing readers to release the descriptor, and then perform their ownership operation.
+- [x] Ensured the deferred close reservation is cleared on both successful destruction and cleanup failure.
+- [x] Reused the existing Close/Element and Transfer/Element concurrency tests in `internal/runtime/automation_safearray_windows_test.go`; no new test file.
+- [ ] Run the three focused Windows SAFEARRAY tests and broader runtime tests on Windows. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Close waits for active Element reads | Committed on main; awaiting Go tests | 100% |
+| Transfer waits for active Element reads | Committed on main; awaiting Go tests | 100% |
+| Read-drain lifecycle and failure reset | Committed on main; awaiting Go tests | 100% |
+| Windows SAFEARRAY concurrency verification | Pending local execution | 0% |
+
+**Verification:** reviewed both read-pin acquisition sites (Len and Element) and confirmed they initialize a shared drain channel for the first reader; the final reader closes it. Close/Transfer reserve the descriptor before waiting, so no new read can race into the gap. Go tests were not executed in this remote editing workflow; CI results are intentionally ignored.
