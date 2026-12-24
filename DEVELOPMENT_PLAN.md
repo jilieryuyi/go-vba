@@ -788,3 +788,18 @@ Gate correction commit: `ae735befc3632a5f494d661c243098bad2ef00e1`.
 | Cleanup order ledger convergence | Implemented; awaiting execution | 96% |
 | Focused Runtime verification | Awaiting local execution | 0% |
 | Full local Go suite | Pending focused verification | 0% |
+
+
+## 2026-12-24 — Recover orphaned owner cleanup reservations
+
+- [x] Add a quiescence-only reconciliation before cleanup retry: reserved owners absent from pending, immediate, in-flight, staged, and snapshot sets are adopted into pending if still unclean; clean owners have their stale sequence removed.
+- [x] Keep active-operation handoffs untouched. Clone/Stage reservations are not adopted while `activeOperations` is nonzero.
+- [x] Add `TestAutomationOwnedReferenceRetryRecoversOrphanedReservedOwner` to verify an orphaned reserved owner receives exactly one Release and leaves no pending/order residue.
+- [ ] Run the reserved-order, orphan-recovery, concurrent StageBatch rollback, and both clone-panic tests locally; then run the Runtime package and full local suite.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Quiescent orphan-owner recovery | Implemented; awaiting execution | 98% |
+| Reserved order handoff safety | Implemented; awaiting execution | 98% |
+| Focused Runtime verification | Awaiting local execution | 0% |
+| Full local Go suite | Pending focused verification | 0% |
