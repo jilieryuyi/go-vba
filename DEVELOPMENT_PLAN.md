@@ -2273,3 +2273,22 @@ Test commits: `77b2195b5486b7b08cefb9fdebf83c7b4786c8c8`, `eaa1318fe08e12d675389
 | Interpreter package and full local suite | Pending local execution | 0% |
 
 Test commit: `3d6986a666696ae84c77e0d35e05fd84dc3d9b77`. This follow-up corrects an additional fixture-owned reference source found during static review; no runtime pass is claimed.
+
+
+## 2026-12-25 — Strengthen nested rollback failed-leaf identity assertion
+
+- [x] Audited adjacent `host_array_transaction_rollback_test.go` and `host_udt_partial_clone_rollback_test.go`; their fixtures do not construct owned nested child arrays through the problematic `SetArrayAt` then UDT-clone path.
+- [x] Audited the two nested-array/UDT rollback fixtures: they use object-valued array defaults and do not create additional owned materialized child elements, so the temporary child-array cleanup change is not applicable there.
+- [x] Strengthened `TestHostNestedArrayUDTPartialCloneRollbackRetriesMultipleFailedLeaves` to assert the independently failed object identities are exactly `A` and `B`, in addition to checking the two pending cleanup references and deterministic retry order.
+- [x] Reused the existing rollback test file; no new test file and no production-code changes.
+- [ ] Run the focused rollback tests and the three previously reported regressions locally. Execution remains blocked until a local checkout is available; GitHub DNS resolution is still unavailable in this environment.
+- [ ] Run the interpreter package and full local suite after focused verification. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Adjacent Host transaction fixture ownership audit | Static review complete; no matching issue found | 100% |
+| Explicit identity assertion for both failed rollback leaves | Added; static review complete | 100% |
+| Focused local Go execution | Blocked by missing checkout and DNS resolution | 0% |
+| Interpreter package and full local suite | Pending local execution | 0% |
+
+Test commit: `f842cd8567e7e51374e0dbd53dbd8fcc99afbb0e`. No runtime pass is claimed.
