@@ -5545,6 +5545,58 @@ func TestAutomationOwnedReferenceCellsCrossCloseReentryCompletes(t *testing.T) {
 }
 
 
+func TestAutomationOwnedValueRetryPendingCleanupDoesNotRetainInFlightScope(t *testing.T) {
+	started := make(chan struct{})
+	release := make(chan struct{})
+	done := make(chan error, 1)
+	defer func() {
+		select {
+		case <-release:
+		default:
+			close(release)
+		}
+	}()
+	scope := &AutomationResourceScope{}
+	_, err := scope.Own(func() error {
+		close(started)
+		<-release
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("Own resource: %v", err)
+	}
+	owner := &AutomationOwnedValue{pendingCleanup: []*AutomationResourceScope{scope}}
+	resource := scope.resources[0]
+	go func() { done <- resource.Close() }()
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("independent resource Release did not start")
+	}
+	if err := owner.RetryPendingCleanup(); err != nil {
+		t.Fatalf("RetryPendingCleanup with independently closing resource: %v", err)
+	}
+	owner.mu.Lock()
+	pending := len(owner.pendingCleanup)
+	closing := owner.closing
+	owner.mu.Unlock()
+	if pending != 0 || closing {
+		t.Fatalf("owner retained in-flight retry scope: pending=%d closing=%v", pending, closing)
+	}
+	close(release)
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("independent resource Close: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("independent resource Release did not finish")
+	}
+	if status := scope.Status(); !status.CleanupComplete {
+		t.Fatalf("scope after independent Release = %+v, want complete", status)
+	}
+}
+
 func TestAutomationOwnedValueFinishSnapshotDoesNotRetainInFlightResourceScope(t *testing.T) {
 	started := make(chan struct{})
 	release := make(chan struct{})
