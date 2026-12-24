@@ -1,3 +1,23 @@
+## 2026-12-25 — Random/Binary file I/O state and error mapping
+
+- [x] Reconcile `TestRandomGetProviderReadFailureDoesNotMasqueradeAsEOF` with the established last-Get contract: a non-EOF provider read failure is the latest Get attempt and clears stale physical-EOF state. Preserve the prior EOF state only when Get fails before a read attempt (for example, a seek failure). The existing `TestBinaryAndRandomGetNonEOFProviderErrorsDoNotSetEOF` and `TestRandomGetSeekFailurePreservesLastGetState` cover these distinct boundaries.
+- [x] Map an oversized stream-layout UDT Random Put to `ErrBadRecordLength`, so `MapExecutionError` returns VBA error 59 instead of falling back to generic error 5. The pre-write size check remains before stream mutation.
+- [x] Initialize Random `Loc` from a successful Seek target only when no completed Random record has yet established `lastLoc`; preserve a previously completed record across later Seeks. Failed Seek and extension/positioning failures continue to preserve Loc.
+- [ ] Run focused Random Get provider-error, Random Put UDT overflow, Random Seek/Loc, and adjacent Seek/EOF regressions on synchronized local main.
+- [ ] Run the full local Go suite and triage the next deterministic failure. Ignore CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Random Get non-EOF provider error state | Reconciled the new regression with existing last-Get semantics; the attempted read clears stale EOF | 100% |
+| Random Put UDT overflow mapping | Wraps the size error with `ErrBadRecordLength` | 100% |
+| Random Seek initial Loc | Successful Seek initializes Loc only when no prior completed record exists | 100% |
+| Focused file-I/O verification | Not run in this GitHub editing session | 0% |
+| Full local Go suite | Not run in this GitHub editing session | 0% |
+
+Code commits: `31141f2f14e881a5c742dfe22143b61644af7daf` (Random Put error mapping), `46e0ee0c499d133eaccbc97bf4bd6dfe74a9527e` (Random Seek Loc initialization), `5eb2ebb872a14d800aea2de44c024b7f0406b0be` (reconcile non-EOF provider error EOF regression). No Go tests were executed in this GitHub editing session; no test pass is claimed. CI ignored.
+
+---
+
 ## 2026-12-25 — Correct Host cleanup regression fixtures and reconcile GoSub compile report
 
 - [x] Re-fetch the reported files from remote `main`. The current `internal/interpreter/gosub_test.go` already declares `wantCInt int64` in `TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion`; the reported undefined-field compile error is therefore stale/local-source divergence, not a defect in current remote `main`. No unnecessary edit was made.
