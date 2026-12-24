@@ -2123,3 +2123,22 @@ Progress remains 3/5 (60%) for this task: source and fixture corrections are com
 | Interpreter package and full Go suite | Pending local execution | 0% |
 
 Progress: 3/5 implementation/review items complete (60%); execution remains outstanding. Test commit: `73a64f003b431cad5ae4ed8efb11ba6a6d2c1e13`. Previous source/test commit: `b5c88aa032382d1d033d3145e60ed4c03b7d2457`. CI ignored.
+
+
+## Continuation checkpoint — Host ByRef preflight invariant review
+
+- [x] Re-read the complete Host invocation preflight ordering: omitted Optional/reference conflicts and ByVal/ParamArray reference conflicts are rejected before any adapter callback; typed-nil ByRef references are rejected before identity, array-identity, lease, or transaction capability sampling.
+- [x] Re-read `snapshotHostArgumentLocations` and confirmed it independently guards typed-nil references before calling `sampleHostArgumentIdentity`; its array identity capability is sampled only after the ByRef reference passes that guard.
+- [x] Re-read `validateProcedureParameters`: ParamArray is constrained to one final, non-Optional, no-default, ByVal Variant array parameter with no explicit dimensions. The corrected fixture explicitly represents this shape.
+- [x] Re-read `beginHostArgumentTransaction`: fingerprint is generated from canonical coordinator/domain, operation fields, sorted canonical locations, and copied metadata on an invocation-local operation snapshot before `BeginOperation`.
+- [x] Compared `b5c88aa` with `main`: main is ahead by four commits, behind by zero; the intervening changes are limited to `internal/interpreter/host_procedure_test.go` and `DEVELOPMENT_PLAN.md`.
+- [ ] Runtime verification remains blocked: no mounted checkout or Go toolchain is available in this session. Run the three focused tests, then `go test ./internal/interpreter -count=1` and `go test ./... -json -timeout=300s` locally. CI/Actions remain excluded.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Host ByRef preflight ordering audit | Complete | 100% |
+| ParamArray declaration-shape audit | Complete | 100% |
+| Recoverable operation fingerprint audit | Complete | 100% |
+| Focused and full local Go verification | Blocked pending local Go environment | 0% |
+
+No production change was made: this review found no additional invariant violation. Current focused test commit: `73a64f003b431cad5ae4ed8efb11ba6a6d2c1e13`.
