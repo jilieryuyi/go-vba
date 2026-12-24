@@ -913,3 +913,21 @@ Gate correction commit: `ae735befc3632a5f494d661c243098bad2ef00e1`.
 | Nested VARIANT outer-lease final cleanup | Still open; Windows reproduction required | 70% |
 | Focused regression verification | Awaiting local execution | 0% |
 | Runtime package and full local Go suite | Pending focused verification | 0% |
+
+
+## 2026-12-25 — Close the late publication window after retry finalization
+
+- [x] Re-audited the failed-`TryLock` path after making the active retry the sole drain owner. Identified a second boundary: Close can fail its first gate check, then wait for `cell.mu` while the retry completes its final queue check and releases the gate under that same mutex. Publishing the source owner only after that point would strand it.
+- [x] Added a second non-blocking cleanup-gate check while holding `cell.mu` immediately after publishing the source owner. If the retry still owns the gate, it cannot pass its final queue check until the publication is visible. If the retry has already completed, Close claims the free gate and hands the queued work to the common retry entry point.
+- [x] Kept the active-callback behavior non-blocking: while the active retry owns the gate, Close only publishes and returns; it does not start a competing drain that could overtake re-entrant registrations.
+- [ ] Run `TestAutomationOwnedReferenceCellCloseDuringRetryDrainsNewOwner`, `TestAutomationOwnedReferenceCellReentrantRegistrationAfterCloseIsDrained`, `TestAutomationOwnedReferenceCellRetryPreservesCleanupQueuedByReentrantCallback`, and `TestAutomationOwnedReferenceCellWriteAfterCloseRetriesRejectedOwnerCleanup` with `-count=1 -v`.
+- [ ] Run the Windows nested VARIANT lease regression with the enhanced resource completion diagnostics.
+- [ ] Run the Runtime package and full local `go test ./... -json -timeout=300s`. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Active retry / terminal Close queue handoff | Single-owner drain plus late-publication gate check implemented; verification pending | 95% |
+| Re-entrant owner/source LIFO ordering | Implementation preserved; verification pending | 95% |
+| Nested VARIANT outer-lease final cleanup | Diagnostic assertions added; root cause awaits Windows execution | 70% |
+| Focused regression verification | Awaiting local execution | 0% |
+| Runtime package and full local Go suite | Pending focused verification | 0% |
