@@ -1778,6 +1778,52 @@ func TestEqualUDTDeclarationShapeAcceptsPopulatedObjectFields(t *testing.T) {
 	}
 }
 
+func TestArrayArgumentMetadataValidateValueAcceptsPopulatedNestedUDTGraph(t *testing.T) {
+	bounds := []ArrayBound{{Lower: 0, Upper: 0}}
+	declaredReferences, err := ArrayWithBounds(bounds, Nothing())
+	if err != nil {
+		t.Fatal(err)
+	}
+	declaredInner := UserDefinedValueWithIdentity("InnerRecord", "module.InnerRecord", map[string]Variant{
+		"Reference":  Nothing(),
+		"References": declaredReferences,
+	})
+	declaration := UserDefinedValueWithIdentity("OuterRecord", "module.OuterRecord", map[string]Variant{
+		"Nested": declaredInner,
+	})
+	arrayValue, err := ArrayWithBounds(bounds, declaration)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	populatedReferences, err := ArrayWithBounds(bounds, Nothing())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := populatedReferences.SetArrayAt([]int64{0}, ObjectValue(&struct{}{})); err != nil {
+		t.Fatal(err)
+	}
+	populatedInner := UserDefinedValueWithIdentity("InnerRecord", "module.InnerRecord", map[string]Variant{
+		"Reference":  ObjectValue(&struct{}{}),
+		"References": populatedReferences,
+	})
+	populatedOuter := UserDefinedValueWithIdentity("OuterRecord", "module.OuterRecord", map[string]Variant{
+		"Nested": populatedInner,
+	})
+	if err := arrayValue.SetArrayAt([]int64{0}, populatedOuter); err != nil {
+		t.Fatal(err)
+	}
+
+	metadata := ArrayArgumentMetadata{
+		ElementDefault:      populatedOuter,
+		Bounds:              bounds,
+		ElementTypeIdentity: "module.OuterRecord",
+	}
+	if err := metadata.ValidateValue(arrayValue); err != nil {
+		t.Fatalf("ValidateValue rejected populated nested UDT object graph: %v", err)
+	}
+}
+
 func TestEqualUDTDeclarationShapeRecursesThroughArrayFields(t *testing.T) {
 	expectedChild := UserDefinedValueWithIdentity("Child", "project.child", map[string]Variant{"Value": Long(0)})
 	actualChild := UserDefinedValueWithIdentity("Child", "project.child", map[string]Variant{"Value": Long(99)})
