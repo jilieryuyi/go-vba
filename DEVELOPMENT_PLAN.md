@@ -102,3 +102,15 @@ Verification: source review confirms the field proxy previously queried only the
 Progress: 4/4 completed (100%).
 
 Verification: the shared `memoryIOFileSystem.OpenFile` intentionally rejects missing files in Input mode. The test previously attempted to open an unseeded path and failed before installing `invalidSizeVBAStream`; the fixture now creates the file first. Go tests were not executed in this remote-edit workflow. CI results are intentionally ignored as requested.
+
+
+## Current task: Enum array element assignment preserves destination project identity
+
+- [x] Trace the unknown-variable failure through the module variable visibility rules.
+- [x] Resolve the private `modes` array while its owning module is the active lexical scope in the regression test.
+- [x] Keep the regression coverage in the existing `internal/interpreter/enum_type_identity_test.go`; no new test file.
+- [x] Review that the test still assigns a foreign-project Enum value and verifies the destination array element retains the local Enum identity.
+
+Progress: 4/4 completed (100%).
+
+Verification: `modes` is a private module-level variable. After `ExecuteModule` returns, the context restores its prior module scope, so a direct external `resolveLValue("modes(0)")` correctly rejects the private name. The test now explicitly enters the owning module's lexical scope before resolving the private array element; production visibility rules remain unchanged. Go tests were not executed in this remote-edit workflow. CI results are intentionally ignored as requested.
