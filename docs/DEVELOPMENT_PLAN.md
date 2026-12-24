@@ -5557,3 +5557,11 @@ Code commit: `11736b7c3653d49e9846356ef8049c2e0c211106`.
 - [ ] Verify getter counts, independent alias ownership, rejected Put/Resume Next, Environment teardown, and full local suite. This session cannot execute Go tests.
 
 - [x] Follow-up review: capture Environment is recorded on each individual snapshot (not only the group), so aliases captured under different active scopes retain their own cleanup owner. Snapshot-group publication and rebase now traverse capture order deterministically; indexed Property Put propagates snapshot-publication failures as committed-write errors. Commits: `1218bf6`, `a1db78f`, `ba8c6b1`.
+
+
+## 2026-12-25 — Triage after owned-snapshot change
+
+- [ ] Investigate `TestCloneOwnedObjectReferencesForRollsBackPartialArrayRetention`: the failing assertion observes the first Class disposed after a later disposed leaf aborts `runtime.CloneOwnedObjectReferencesFor`. The runtime clone transaction does track acquired leaves and rolls them back in reverse order; inspect the class-instance caller lease and owner-token lease boundary before changing rollback semantics. Do not suppress rollback or alter the test expectation.
+- [ ] Investigate duplicate Host Record setter calls in `TestHostMemberUDTArrayNestedFieldByRefAliasChain` and its multidimensional counterpart. Each explicit ByRef argument is captured through its own l-value resolution; the procedure activation binds each argument cell directly, and assignments currently propagate immediately through nested UDT field writeback to the Host parent. The existing Host argument transaction coordinator is a separate Host Automation path and does not automatically stage ordinary source-language procedure writes.
+- [ ] Design a call-scoped writeback mechanism for aliases that share one Host storage identity. It must preserve per-source-occurrence getter counts, make later aliases observe earlier staged mutations, perform one final Host setter, and define error/Resume Next/partial-exit behavior before implementation.
+- [ ] Verify both regressions with focused local tests, then rerun the full local suite. No Go tests were executed in this editing session.
