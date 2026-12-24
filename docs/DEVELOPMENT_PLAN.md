@@ -5999,3 +5999,16 @@ Latest plan-only follow-up is based on `f025f7aa38f8fb9689b1f0243b8f91447ea3f832
 | Resume Next policy retention assertion | Committed on main; unverified | 100% |
 | GoSub cursor/scope/return-stack cleanup assertions | Committed on main; unverified | 100% |
 | Focused selector regression execution | Awaiting local run | 0% |
+
+
+## 2026-12-25 — Assert successful On...GoSub state cleanup
+
+- [x] Extended the existing midpoint-to-even On...GoSub regression to assert that a completed valid GoSub leaves no active cursor, procedure GoSub scope, or saved GoSub return frames.
+- [x] Kept coverage in gosub_test.go; no production implementation or new test file was added.
+- [ ] Run the focused midpoint/coercion and invalid-selector tests locally; committed assertions remain unverified until that run.
+- [ ] Proceed to adjacent GoSub/Return/Resume regression cases after focused verification. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Successful On...GoSub return-state cleanup assertion | Committed on main; unverified | 100% |
+| Focused On Branch/GoSub test execution | Awaiting local run | 0% |
