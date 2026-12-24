@@ -3901,3 +3901,13 @@ Verification: the failing lookup occurred before any array-field resolution beca
 | Race/repeated execution | Pending local Windows environment | 0% |
 
 **Verification:** the callback gate makes the Close-wins ordering deterministic and the test checks both transfer rejection and exactly-once destruction. Go tests were not executed.
+
+
+## 2026-12-24 — Cover SAFEARRAY Transfer reservation against concurrent Close
+
+- [x] Added a deterministic regression test to the existing Windows SAFEARRAY test file.
+- [x] Hold an Element read active until TransferToVariant reserves the descriptor; invoke Close during that reservation and require the in-progress result.
+- [x] Release the reader, verify transfer returns the original pointer, and verify wrapper/scope cleanup never destroys transferred ownership.
+- [ ] Run the targeted Windows test repeatedly and under the race detector where supported. Ignore CI results.
+
+**Verification:** the test synchronizes on the protected `closing/closeWait` reservation state rather than relying on scheduler timing. Go tests were not executed.
