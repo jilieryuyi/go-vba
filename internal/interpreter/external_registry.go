@@ -1097,6 +1097,7 @@ type externalPropertyReadSnapshot struct {
 
 type externalPropertyReadSnapshotGroup struct {
 	mu        sync.Mutex
+	owner     *EvaluationContext
 	snapshots map[*externalPropertyReadSnapshot]struct{}
 }
 
@@ -1112,12 +1113,12 @@ func (g *externalPropertyReadSnapshotGroup) add(snapshot *externalPropertyReadSn
 	g.mu.Unlock()
 }
 
-// publish propagates a committed value to every captured occurrence of the
-// same storage location. Each occurrence keeps its own initial Get, but later
-// alias reads observe the staged write without issuing another Host Get.
-func (g *externalPropertyReadSnapshotGroup) publish(value runtime.Variant, revision uint64, shared *atomic.Uint64) {
+// publish propagates a committed value to every captured occurrence. Owned
+// object graphs receive a distinct Environment-owned clone per snapshot;
+// readers clone again when borrowing a value from the persistent snapshot.
+func (g *externalPropertyReadSnapshotGroup) publish(value runtime.Variant, revision uint64, shared *atomic.Uint64) error {
 	if g == nil {
-		return
+		return nil
 	}
 	g.mu.Lock()
 	snapshots := make([]*externalPropertyReadSnapshot, 0, len(g.snapshots))
@@ -1125,15 +1126,27 @@ func (g *externalPropertyReadSnapshotGroup) publish(value runtime.Variant, revis
 		snapshots = append(snapshots, snapshot)
 	}
 	g.mu.Unlock()
+	var result error
 	for _, snapshot := range snapshots {
-		snapshot.replace(value, revision, shared)
+		retained := value
+		if runtime.HasOwnedObjectReferences(value) {
+			if g.owner == nil {
+				result = errors.Join(result, errors.New("cannot retain owned proxy snapshot without an EvaluationContext"))
+				continue
+			}
+			clones, err := g.owner.retainLValueVariantSnapshots([]runtime.Variant{value})
+			if err != nil {
+				result = errors.Join(result, err)
+				continue
+			}
+			retained = clones[0]
+		}
+		snapshot.replace(retained, revision, shared)
 	}
+	return result
 }
 
-// rebase keeps each occurrence's own last-known value after a rejected write.
-// assignValue advances the shared revision before invoking the Host setter, so
-// without rebasing sibling snapshots a failed Put would force an unnecessary
-// Get even though the Host explicitly rejected the write.
+// rebase keeps each occurrence's last-known value after a rejected write.
 func (g *externalPropertyReadSnapshotGroup) rebase(revision uint64, shared *atomic.Uint64) {
 	if g == nil {
 		return
@@ -1161,8 +1174,10 @@ func (s *externalPropertyReadSnapshot) load(revision uint64) (runtime.Variant, b
 	return s.value.Clone(), true, s.generation
 }
 
+// store takes ownership of value when it contains owned object references.
+// Callers must first retain such values with retainLValueVariantSnapshots.
 func (s *externalPropertyReadSnapshot) store(value runtime.Variant, revision, generation uint64, shared *atomic.Uint64) {
-	if s == nil || runtime.HasOwnedObjectReferences(value) {
+	if s == nil {
 		return
 	}
 	s.mu.Lock()
@@ -1170,7 +1185,12 @@ func (s *externalPropertyReadSnapshot) store(value runtime.Variant, revision, ge
 	if s.generation != generation || (shared != nil && shared.Load() != revision) {
 		return
 	}
-	s.value, s.revision, s.cached = value.Clone(), revision, true
+	if runtime.HasOwnedObjectReferences(value) {
+		s.value = value
+	} else {
+		s.value = value.Clone()
+	}
+	s.revision, s.cached = revision, true
 }
 
 func (s *externalPropertyReadSnapshot) replace(value runtime.Variant, revision uint64, shared *atomic.Uint64) {
@@ -1181,10 +1201,11 @@ func (s *externalPropertyReadSnapshot) replace(value runtime.Variant, revision u
 	defer s.mu.Unlock()
 	s.generation++
 	if runtime.HasOwnedObjectReferences(value) {
-		s.value, s.revision, s.cached = runtime.Variant{}, revision, false
-		return
+		s.value = value
+	} else {
+		s.value = value.Clone()
 	}
-	s.value, s.revision, s.cached = value.Clone(), revision, true
+	s.revision, s.cached = revision, true
 }
 
 func (s *externalPropertyReadSnapshot) rebase(revision uint64, shared *atomic.Uint64) {
@@ -1204,7 +1225,10 @@ func (s *externalPropertyReadSnapshot) invalidate() (runtime.Variant, bool, uint
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	previous, hadPrevious := s.value.Clone(), s.cached
+	previous, hadPrevious := s.value, s.cached
+	if !runtime.HasOwnedObjectReferences(previous) {
+		previous = previous.Clone()
+	}
 	s.generation++
 	s.value, s.cached = runtime.Variant{}, false
 	return previous, hadPrevious, s.generation
@@ -1219,7 +1243,34 @@ func (s *externalPropertyReadSnapshot) restoreAfterRejectedWrite(previous runtim
 	if s.generation != generation || s.cached || (shared != nil && shared.Load() != revision) {
 		return
 	}
-	s.value, s.revision, s.cached = previous.Clone(), revision, true
+	if runtime.HasOwnedObjectReferences(previous) {
+		s.value = previous
+	} else {
+		s.value = previous.Clone()
+	}
+	s.revision, s.cached = revision, true
+}
+
+// retainProxyReadSnapshotValue creates a persistent Environment-owned copy for
+// the cache. Scalars and borrowed graphs need no separate ownership record.
+func (c *EvaluationContext) retainProxyReadSnapshotValue(value runtime.Variant) (runtime.Variant, error) {
+	if !runtime.HasOwnedObjectReferences(value) {
+		return value.Clone(), nil
+	}
+	clones, err := c.retainLValueVariantSnapshots([]runtime.Variant{value})
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	return clones[0], nil
+}
+
+// cloneProxyReadSnapshotValue returns a fresh owned graph to the caller. The
+// snapshot itself remains owned by the Environment until deterministic teardown.
+func (c *EvaluationContext) cloneProxyReadSnapshotValue(value runtime.Variant) (runtime.Variant, error) {
+	if !runtime.HasOwnedObjectReferences(value) {
+		return value, nil
+	}
+	return c.cloneOwnedObjectReferences(value)
 }
 
 func (c *EvaluationContext) registeredExternalPropertyCell(
