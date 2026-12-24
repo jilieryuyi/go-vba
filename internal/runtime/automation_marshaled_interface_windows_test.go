@@ -254,7 +254,23 @@ func TestNativeAutomationMarshaledInterfaceUnmarshalFailureConsumesLease(t *test
 	defer func() { nativeCOMUnmarshalCall, nativeCOMReleaseCall = originalUnmarshal, originalRelease }()
 	released := 0
 	nativeCOMReleaseCall = func(function, pointer uintptr) { if pointer == stream { released++ } }
-	nativeCOMUnmarshalCall = func(received, iid, result uintptr) uintptr { if releaseErr := releaseNativeAutomationInterface(received); releaseErr != nil { t.Errorf("COM stream release: %v", releaseErr) }; return 0x80004005 }
+	nativeCOMUnmarshalCall = func(received, iid, result uintptr) uintptr {
+		if received != stream {
+			t.Errorf("unmarshal stream=%#x want=%#x", received, stream)
+		}
+		if iid == 0 {
+			t.Error("CoGetInterfaceAndReleaseStream received a NULL IID")
+		} else if got := *(*nativeCOMGUID)(unsafe.Pointer(iid)); got != nativeCOMIIDDispatch {
+			t.Errorf("unmarshal IID=%#v want IID_IDispatch (%#v)", got, nativeCOMIIDDispatch)
+		}
+		if result == 0 {
+			t.Error("CoGetInterfaceAndReleaseStream received a NULL result pointer")
+		}
+		if releaseErr := releaseNativeAutomationInterface(received); releaseErr != nil {
+			t.Errorf("COM stream release: %v", releaseErr)
+		}
+		return 0x80004005
+	}
 	lease := &NativeAutomationMarshaledInterface{
 		stream: stream,
 		iid: NativeAutomationInterfaceID(nativeCOMIIDDispatch),
