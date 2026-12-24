@@ -266,6 +266,12 @@ func (s *AutomationResourceScope) Close() error {
 	}
 	if s.closed && len(s.resources) == 0 {
 		err := s.closeErr
+		if s.activeUses == 0 {
+			// A deferred close request on an empty scope still needs to
+			// publish completion when its final lease is released.
+			s.closing = false
+			s.closeRunning = false
+		}
 		s.mu.Unlock()
 		return err
 	}
