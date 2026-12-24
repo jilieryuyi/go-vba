@@ -1059,3 +1059,11 @@ Important newly verified contract conflict:
 - The supplied `TestForEachResumeNextInsideNestedGoSubPreservesAllReturnFrames` output contains only the `total` assertion failure. Its expected outer/inner visits, both nested GoSub tails, after-call count, handler count, one-time enumerator creation, continuation cleanup, and procedure-frame cleanup did not report failures. This points to the `/` result's Double subtype assertion, not a demonstrated GoSub return-frame loss.
 - The supplied midpoint diagnostic says `want 3` at the CInt preflight, but current main's `wantCInt` for 0.5 is 0. This is a stale-checkout signal; verify `git rev-parse HEAD` after pulling `d7a0f5c` or newer before diagnosing runtime coercion.
 - No further runtime changes are justified without a synchronized focused run. Continue with the focused command in the preceding handoff section; no local tests were run here.
+
+## Continuation — single-GoSub For Each division subtype
+
+- Commit `8ef9857263388ac29c34fb18a46a41d6597748d1` updates `TestForEachResumeNextInsideGoSubPreservesEnumeratorAndReturnFrame`.
+- This test also computes `total = total + item / divisor`; `/` produces a Double Variant. Its previous `Int64()` assertion was inconsistent with the runtime subtype, just like the nested-GoSub test. `total` now uses `Float64()`; other Long values remain checked with `Int64()`.
+- Run together:
+  `go test ./internal/interpreter -run '^(TestForEachResumeNextInsideGoSubPreservesEnumeratorAndReturnFrame|TestForEachResumeNextInsideNestedGoSubPreservesAllReturnFrames)$' -count=1 -v -timeout 60s`
+- Then run the midpoint test and adjacent GoSub/For Each Resume Next regressions. No Go tests were run in this editing session; do not claim runtime behavior verified. Ignore CI/Actions.
