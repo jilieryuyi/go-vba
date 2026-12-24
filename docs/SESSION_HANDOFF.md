@@ -980,3 +980,15 @@ Important newly verified contract conflict:
 - The existing midpoint test file remains the only test location; no new file and no production runtime change.
 - Next: run `go test ./internal/interpreter -run '^TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion$' -count=1 -v -timeout 30s` on synchronized local main.
 - If the failure persists, inspect the runtime transitions at GoSub signal reception, label transfer, Return pop, and caller continuation. No test pass is claimed. Ignore CI/Actions.
+
+
+## Continuation — Resume Next inside GoSub nested in For Each
+
+- Implementation commit: `7110b0b7cbfe7013bcdcda69cb281227187bc3fe`.
+- Root cause identified for the two For Each failures: `resumeLoopStatementTail` replays the nested statement tail with the suspended GoSub cursor, but the generic `executeWithGoSubFrames` Return guard refuses to consume any frame that was already present at entry. Consequently Return bubbles out of the recovery tail rather than restoring the next suspended GoSub caller.
+- Added `executeGoSubContinuationFrames` as an explicit recovery-only entry point. It enables consumption of inherited frames only in the continuation frame that owns the saved cursor. Ordinary `executeWithGoSubFrames` remains unchanged in behavior and continues to bubble parent-owned Return signals.
+- Existing regression tests remain in `internal/interpreter/gosub_test.go`; no new test file.
+- Next focused command:
+  `go test ./internal/interpreter -run '^(TestResumeNextInsideGoSubNestedInForEachPreservesEnumerator|TestResumeNextInsideNestedGoSubFramesInForEach|TestUnrelatedExecuteCannotConsumeSuspendedGoSubFrames|TestNestedLoopContinuationsShareUpdatedGoSubCursor)$' -count=1 -v -timeout 60s`
+- Separately investigate `TestProcedureGoSubForBoundaryErrorUsesOnErrorHandler/GoTo_handler_and_Resume_Next`. Inspect whether synthetic error 92 is reached and whether `Err.Number` is read before or after `Resume Next`; do not alter expected semantics without checking adjacent Err-state tests.
+- No local compile or test was run in this GitHub editing session. Ignore CI/Actions.
