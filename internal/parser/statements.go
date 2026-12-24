@@ -129,7 +129,10 @@ func (p *Parser) parseStatement() ast.Statement {
 	if strings.EqualFold(t.Lexeme, "open") {
 		return p.parseOpenFileStatement()
 	}
-	if strings.EqualFold(t.Lexeme, "name") {
+	if strings.EqualFold(t.Lexeme, "name") && p.peekN(1).Kind != token.Equal {
+		// Name is also a valid Property Get result/variable identifier. Prefer
+		// ordinary assignment parsing for "Name = value"; the file-rename
+		// statement begins with a pathname expression followed by As.
 		return p.parseRenameFileStatement()
 	}
 	if strings.EqualFold(t.Lexeme, "close") {
