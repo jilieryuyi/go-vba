@@ -2553,3 +2553,107 @@ func TestNativeAutomationSafeArrayTransferRejectedWhileScopeLeaseActive(t *testi
 	}
 }
 
+
+
+func TestNativeAutomationSafeArrayCloseWaitsForEveryConcurrentElementReader(t *testing.T) {
+	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
+	oldGet, oldClear, oldDestroy := safeArrayGetElementCall, variantClearCall, safeArrayDestroyCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
+		safeArrayGetElementCall, variantClearCall, safeArrayDestroyCall = oldGet, oldClear, oldDestroy
+	}()
+
+	const pointer = uintptr(0x994400)
+	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
+		return 0
+	}
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 1
+		return 0
+	}
+
+	entered := []chan struct{}{make(chan struct{}), make(chan struct{})}
+	release := []chan struct{}{make(chan struct{}), make(chan struct{})}
+	var getMu sync.Mutex
+	getCalls := 0
+	safeArrayGetElementCall = func(got uintptr, indices, output unsafe.Pointer) uintptr {
+		if got != pointer {
+			t.Errorf("SafeArrayGetElement pointer=%#x, want %#x", got, pointer)
+		}
+		getMu.Lock()
+		index := getCalls
+		getCalls++
+		getMu.Unlock()
+		if index >= len(entered) {
+			t.Errorf("unexpected SafeArrayGetElement call %d", index+1)
+			return uintptr(uint32(0x80004005))
+		}
+		close(entered[index])
+		<-release[index]
+		layout := (*nativeVARIANTARGLayout)(output)
+		layout.vt = uint16(AutomationVTI4)
+		*(*int32)(unsafe.Pointer(&layout.alignment)) = int32(index + 31)
+		return 0
+	}
+	variantClearCall = func(unsafe.Pointer) uintptr { return 0 }
+
+	var destroyMu sync.Mutex
+	destroyCalls := 0
+	safeArrayDestroyCall = func(got uintptr) uintptr {
+		if got != pointer {
+			t.Errorf("SafeArrayDestroy pointer=%#x, want %#x", got, pointer)
+		}
+		destroyMu.Lock()
+		destroyCalls++
+		destroyMu.Unlock()
+		return 0
+	}
+
+	array := &NativeAutomationSafeArray{pointer: pointer}
+	elementDone := make(chan error, 2)
+	for i := 0; i < 2; i++ {
+		go func() {
+			_, err := array.Element(0)
+			elementDone <- err
+		}()
+	}
+	<-entered[0]
+	<-entered[1]
+
+	closeDone := make(chan error, 1)
+	go func() { closeDone <- array.Close() }()
+	time.Sleep(20 * time.Millisecond)
+	if got := array.Pointer(); got != 0 {
+		t.Fatalf("Pointer while Close drains readers=%#x, want zero", got)
+	}
+
+	close(release[0])
+	if err := <-elementDone; err != nil {
+		t.Fatalf("first Element: %v", err)
+	}
+	destroyMu.Lock()
+	beforeLastReader := destroyCalls
+	destroyMu.Unlock()
+	if beforeLastReader != 0 {
+		t.Fatalf("SafeArrayDestroy ran with one active reader remaining: %d", beforeLastReader)
+	}
+
+	close(release[1])
+	if err := <-elementDone; err != nil {
+		t.Fatalf("second Element: %v", err)
+	}
+	if err := <-closeDone; err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	destroyMu.Lock()
+	gotDestroyCalls := destroyCalls
+	destroyMu.Unlock()
+	if gotDestroyCalls != 1 {
+		t.Fatalf("SafeArrayDestroy calls=%d, want exactly one", gotDestroyCalls)
+	}
+	if array.pointer != 0 || !array.closed || array.activeReads != 0 {
+		t.Fatalf("final state: pointer=%#x closed=%v activeReads=%d", array.pointer, array.closed, array.activeReads)
+	}
+}
