@@ -1128,3 +1128,11 @@ Important newly verified contract conflict:
 - [x] Reused the existing regression in `host_argument_test.go`; no new test file.
 - [ ] Run `TestHostArgumentTransactionRegistryWALCompactCheckpointDirectorySyncFailureKeepsWALRecoverable` locally, then adjacent compact-checkpoint publication/retry/crash-recovery tests and the full local Go suite. Ignore CI/Actions.
 - GitHub source editing does not execute Go tests; no pass is claimed.
+
+
+## Continuation — compact WAL partial-truncate residue after recovery append
+
+- Reported failure: `TestHostArgumentTransactionRegistryWALCompactCheckpointPartialTruncateFailureRecovers` failed when reopening after a recovery append with `compact WAL expected sequence 2, got 3`.
+- Root cause: the compact snapshot at sequence 2 safely subsumes a validated surviving sequence-1 prefix from interrupted truncation. Recovery discarded the prefix only in memory and did not truncate it from disk. The recovery append then wrote sequence 3 after stale sequence 1; a second reopen correctly detected the resulting sequence gap.
+- Commit `edd1941ab7ecccc96ba8fe880f365583e31dca59` updates `host_argument_transaction_registry_wal_compact_replay.go`: when either recognized partial-prefix crash window is fully validated and subsumed by the snapshot, recovery truncates the WAL to zero and syncs it before later appends. Complete surviving frames are still validated before discard; sequence checks are not weakened.
+- Existing regression in `host_argument_test.go` is sufficient; no new test file. Run the focused test plus adjacent compact partial/repeated truncation and publish/truncate recovery tests, then full local suite. No local Go test was run through GitHub editing. Ignore CI/Actions.
