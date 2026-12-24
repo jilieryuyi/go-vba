@@ -66,8 +66,8 @@
 - [x] Traced the timeout to Close waiting for an active construction lease while invoked synchronously from SafeArrayPutElement inside that same lease.
 - [x] Changed Close to mark the scope closed and return when active leases remain, avoiding a callback waiting on its own lease.
 - [x] Preserve late Own behavior: registrations after the close request are cleaned immediately, and failed late cleanup remains retained for an explicit subsequent Close retry.
-- [x] Reuse TestBuildNativeAutomationSafeArrayClosedScopeRetriesLateVariantCleanupOnce in the existing Windows late-cleanup test file; no new test file.
-- [ ] Run focused Windows/amd64 regression: go test ./internal/runtime -run '^TestBuildNativeAutomationSafeArrayClosedScopeRetriesLateVariantCleanupOnce$' -count=1 -v -timeout 10s (on Windows).
+- [x] Reuse TestBuildNativeAutomationSafeArrayClosedScopeDefersAndRetriesTemporaryVariantCleanupOnce in the existing Windows late-cleanup test file; no new test file.
+- [ ] Run focused Windows/amd64 regression: go test ./internal/runtime -run '^TestBuildNativeAutomationSafeArrayClosedScopeDefersAndRetriesTemporaryVariantCleanupOnce$' -count=1 -v -timeout 10s (on Windows).
 - [ ] Run adjacent BeginUse/Close concurrency, late registration retry, and SAFEARRAY cleanup tests on Windows/amd64. Ignore CI results.
 
 | Work item | Status | Progress |
@@ -4269,3 +4269,24 @@ The supplied failure log matches an earlier source/test revision, not the curren
 | Windows runtime and full-suite verification | Pending Windows Go environment | 0% |
 
 **Verification:** current `main` source was traced through `BuildNativeAutomationSafeArray`, `AutomationResourceScope.BeginUse`/`Close`, and recursive child-scope failure handling. These changes reconcile tests with the current ownership contract; they do not establish runtime success. No Go tests were executed in this session; CI results are excluded.
+
+
+## 2026-12-24 — Record the latest SAFEARRAY failure report and verification boundary
+
+- [x] Re-read the three reported Windows regression tests and the current SAFEARRAY builder/resource-scope implementation on `main`.
+- [x] Confirmed the closed-scope case exercises reentrant Close during an active construction lease; cleanup is deferred until the final lease release, and a failed temporary clear is retried by that close pass.
+- [x] Confirmed nested VARIANT cleanup first sees the recursive scalar temporary, then the outer temporary carrying `VT_ARRAY|VT_VARIANT`; the test now distinguishes these callback payloads.
+- [x] Confirmed recursive nested PutElement failure attempts child-scope cleanup before returning; the parent retains the child-scope cleanup callback and the outer descriptor for parent cleanup/retry.
+- [x] Updated stale focused-test references to the renamed closed-scope regression.
+- [ ] Execute the three focused Windows/amd64 tests on a Windows Go host; verify exact cleanup counts and destruction order.
+- [ ] Run adjacent resource-scope lease, late-registration retry, nested SAFEARRAY transfer, VariantClear retry, and descriptor-destroy panic tests.
+- [ ] Re-run the full suite with an adequate timeout. The supplied 203-failure summary retained only three recent failures and does not establish that all 203 failures share this SAFEARRAY cause.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reconcile the three reported SAFEARRAY assertions with current ownership order | Changes committed; source-level review complete | 100% |
+| Windows/amd64 focused regression execution | Pending Windows Go host | 0% |
+| Adjacent SAFEARRAY/resource-scope regressions | Pending Windows Go host | 0% |
+| Full-suite timeout and omitted failures | Requires a fresh full report after focused tests | 0% |
+
+**Verification:** current `main` implementation and test bodies were fetched and inspected. No Go tests were executed in this session. The reported full-suite run exceeded its timeout; CI results remain excluded.
