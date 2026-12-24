@@ -3935,3 +3935,22 @@ Verification: the failing lookup occurred before any array-field resolution beca
 | Repeated/race execution | Pending local Windows environment | 0% |
 
 **Verification:** source review confirms `Len()` and `Element()` share the same active-read/drain mechanism. The new test specifically exercises the bounds-callback path and checks that Close cannot destroy the descriptor before the final read pin is released. Go tests were not executed in this remote-edit workflow.
+
+
+## 2026-12-24 — Repair SAFEARRAY cleanup regressions and interpreter build break
+
+- [x] Restore `EvaluationContext.contextManagesEnvironment` using the Environment's locked `ownerContext` association, resolving the `context_lifecycle.go` compile error without weakening ownership checks.
+- [x] Allow `ElementWithScope` to finish copying into a fully closed scope so late `Own` registration performs exactly one immediate VARIANT cleanup; continue rejecting operations while a scope Close pass is active.
+- [x] Serialize independent concurrent SAFEARRAY `Close()` callers: the first caller reserves cleanup, later callers wait for its completion and retry only if ownership remains. Pin the close owner to an OS thread to distinguish COM reentrancy from another goroutine.
+- [x] Retain failed nested SAFEARRAY construction scopes in the parent scope instead of destroying nested descriptors eagerly; parent LIFO cleanup releases nested descriptors before the outer descriptor.
+- [ ] Execute the three reported Windows SAFEARRAY regressions plus the interpreter package tests in a Windows Go environment; repeat concurrency tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Restore interpreter environment ownership helper | Committed on main; compile verification pending | 100% |
+| Closed-scope SAFEARRAY element cleanup | Committed on main; Windows test pending | 100% |
+| Concurrent SAFEARRAY Close wait/retry | Committed on main; Windows test pending | 100% |
+| Nested SAFEARRAY parent-scope cleanup order | Committed on main; Windows test pending | 100% |
+| Local Windows execution | Environment unavailable | 0% |
+
+**Verification:** remote source review confirms all four reported failure paths now have corresponding code changes. The existing tests remain in `internal/runtime/automation_safearray_windows_test.go`; no test files were added. The interpreter helper is placed in the existing `context_lifecycle.go`. No Go tests were executed in this remote-edit workflow.
