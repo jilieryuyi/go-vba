@@ -5305,3 +5305,22 @@ The previous entry's recorded pre-documentation HEAD was `382e810387c1174c7fbf37
 | Optional argument regressions | Test corrections committed; focused verification pending | 80% |
 
 No Go tests were executed in this session. This entry records queue reconciliation only, not a test pass. Current main HEAD at review: `6d23cc8e93efe24e76dad7d73e26709d435bbfc6`.
+
+
+## 2026-12-25 — Rebase nested UDT StageArray lease assertions on fixture counters
+
+- [x] Investigated the three reported failures in `TestPublicHostTransactionAdapterStageArrayRetainsNestedUDTObjectGraph`, `TestStageArrayHostOwnedNestedUDTGraphOutlivesCallbackLeases`, and `TestStageArrayCommitFailureRetriesHostOwnedNestedGraphReleaseBeforeCloseCompletes`.
+- [x] Confirmed `retryScalarStageNativeOwner.retains/releases` are cumulative call counters, not live-lease counts. `makeNestedOwnedUDT` itself performs intermediate `SetField`/`SetArrayAt` clone-and-release operations before the StageArray call; absolute assertions therefore counted fixture setup inconsistently.
+- [x] Updated all three tests in the existing root `host_argument_test.go` to snapshot retain/release counters immediately before StageArray and assert operation deltas. Callback-only StageArray expects +4 Retains at callback and +4 Releases on return; Host-persistent callback tests expect +8 Retains and +4 Releases, with later Host/source cleanup checked relative to the same baseline.
+- [x] Kept production code unchanged: the reported 16 versus 8 and 20/12 versus 12/4 values are explained by cumulative fixture construction and callback/Host lease operations; no production leak is established by these assertions alone.
+- [ ] Run the three focused tests with `-count=1 -v`, then adjacent Host argument transaction tests and the full local `go test ./... -json -timeout=300s`. This GitHub editing session cannot execute Go tests; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Failure triage and counter semantics | Complete | 100% |
+| Callback-only nested UDT lease assertion | Rebased on fixture baseline | 100% |
+| Persistent Host graph and commit-failure retry assertions | Rebased on fixture baseline | 100% |
+| Focused local Go verification | Pending | 0% |
+| Host argument package/full-suite verification | Pending focused run | 0% |
+
+Code commit: `11736b7c3653d49e9846356ef8049c2e0c211106`.
