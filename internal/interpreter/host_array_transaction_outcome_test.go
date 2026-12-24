@@ -149,7 +149,7 @@ func TestIndexedHostArrayTransactionsCompensateCommittedErrorOutcome(t *testing.
 				if err != nil {
 					t.Fatal(err)
 				}
-				if err := value.SetArrayAt([]int64{0}, runtime.Long(29)); err != nil {
+				if err := value.SetArrayAt([]int64{0}, runtime.Long(17)); err != nil {
 					t.Fatal(err)
 				}
 				values[index] = value
