@@ -9048,6 +9048,17 @@ func TestPublicHostTransactionDataCallbacksContainHostileErrors(t *testing.T) {
 }
 
 func TestPublicHostTransactionDataCallbacksContainPanics(t *testing.T) {
+	stageArrayValue, err := runtimebridge.ArrayWithBounds(
+		[]runtimebridge.ArrayBound{{Lower: 0, Upper: 0}},
+		runtimebridge.Long(0),
+	)
+	if err != nil {
+		t.Fatalf("create valid StageArray fixture: %v", err)
+	}
+	stageArrayMetadata := runtimebridge.ArrayArgumentMetadata{
+		ElementDefault: runtimebridge.Long(0),
+		Bounds:         []runtimebridge.ArrayBound{{Lower: 0, Upper: 0}},
+	}
 	tests := []struct {
 		name string
 		configure func(*transactionDataPathFixture)
@@ -9071,7 +9082,7 @@ func TestPublicHostTransactionDataCallbacksContainPanics(t *testing.T) {
 		{
 			name: "StageArray",
 			configure: func(f *transactionDataPathFixture) { f.stageArray = func() error { panic(hostileTransactionLifecyclePanicValue{}) } },
-			call: func(a *publicHostArgumentTransactionAdapter) error { return a.StageArray(context.Background(), runtimebridge.HostArgumentTransactionLocation{}, runtimebridge.Variant{}, runtimebridge.ArrayArgumentMetadata{}) },
+			call: func(a *publicHostArgumentTransactionAdapter) error { return a.StageArray(context.Background(), runtimebridge.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}, stageArrayValue, stageArrayMetadata) },
 		},
 	}
 	for _, test := range tests {
