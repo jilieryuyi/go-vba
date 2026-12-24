@@ -292,6 +292,14 @@ func (v *classInterfaceView) AssignPropertyWithNamedArguments(name string, suppl
 		return updated, err
 	}
 	_, updated, err = v.instance.invokeNamedProcedure(actual, forwarded)
+	// The implementation uses private parameter names for binding, but the
+	// Host contract is the public interface declaration. Preserve each
+	// caller-supplied name and order in the returned write-back snapshot.
+	for i := range updated {
+		if i < len(supplied) {
+			updated[i].Name = supplied[i].Name
+		}
+	}
 	return updated, err
 }
 
