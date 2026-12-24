@@ -913,3 +913,12 @@ Important newly verified contract conflict:
 - Do not make speculative runtime changes. The next meaningful verification requires local output from the latest main checkout. Run:
   `go test ./internal/interpreter -run 'TestOnBranchSelectorConversionAndRangeErrorsAreResumable|TestReturnFromNestedIfGoSubTargetRestoresCallerContinuation|TestReturnFromNestedIfOnGoSubTargetRestoresCallerContinuation|TestReturnFromSelectCaseGoSubTargetRestoresCallerContinuation|TestReturnFromSelectCaseOnGoSubTargetRestoresCallerContinuation|TestReturnWithoutGoSubInsideNestedIfRaisesError3AndResumesNext|TestOnErrorGoToMinusOneInsideGoSubAllowsPlainResumeRetry' -count=1 -v -timeout 90s`
 - Then run the broader interpreter package and full `go test ./...` locally. CI/Actions are not evidence and must be ignored. No local tests were executed in this GitHub editing session.
+
+
+## Continuation — Nested If On Error GoTo -1 / Resume Next
+
+- Latest source-audit documentation commits: plan `d0f0851b`, status `a260e3f3`.
+- Pending exact regression: `TestOnErrorGoToMinusOneInsideSingleLineIfRetainsResumeCursor` in `internal/interpreter/gosub_test.go`. The handler executes `On Error GoTo -1` in the selected If body, then `Resume Next` in the enclosing handler stream.
+- Static trace: `newExecutionFrame` stores the same `*resumeExecutionState` pointer passed by `executeWithGoSubFrames`; If dispatch calls `c.Execute(branch.Body)`. `OnErrorReset` should observe `handlerActive` and set `resumePending`. Resume accepts either active or pending state. No code change justified by source alone.
+- Next action requires the full local failing output on synchronized main. Capture the state immediately before On Error GoTo -1 and immediately before Resume (or add narrowly scoped temporary diagnostics) to determine whether `handlerActive` was already false or `resumePending` was lost after nested Execute.
+- Then fix only the proven state transition, keep regression in `gosub_test.go`, run GoSub reset + plain/named Resume companions and interpreter suite locally. Ignore CI/Actions. No local tests executed in this GitHub-only session.
