@@ -1097,8 +1097,9 @@ type externalPropertyReadSnapshot struct {
 
 type externalPropertyReadSnapshotGroup struct {
 	mu        sync.Mutex
-	owner     *EvaluationContext
-	snapshots map[*externalPropertyReadSnapshot]struct{}
+	owner            *EvaluationContext
+	ownerEnvironment *Environment
+	snapshots        map[*externalPropertyReadSnapshot]struct{}
 }
 
 func (g *externalPropertyReadSnapshotGroup) add(snapshot *externalPropertyReadSnapshot) {
@@ -1134,7 +1135,7 @@ func (g *externalPropertyReadSnapshotGroup) publish(value runtime.Variant, revis
 				result = errors.Join(result, errors.New("cannot retain owned proxy snapshot without an EvaluationContext"))
 				continue
 			}
-			clones, err := g.owner.retainLValueVariantSnapshots([]runtime.Variant{value})
+			clones, err := g.owner.retainLValueVariantSnapshotsForEnvironment(g.ownerEnvironment, []runtime.Variant{value})
 			if err != nil {
 				result = errors.Join(result, err)
 				continue
@@ -1253,11 +1254,11 @@ func (s *externalPropertyReadSnapshot) restoreAfterRejectedWrite(previous runtim
 
 // retainProxyReadSnapshotValue creates a persistent Environment-owned copy for
 // the cache. Scalars and borrowed graphs need no separate ownership record.
-func (c *EvaluationContext) retainProxyReadSnapshotValue(value runtime.Variant) (runtime.Variant, error) {
+func (c *EvaluationContext) retainProxyReadSnapshotValue(owner *Environment, value runtime.Variant) (runtime.Variant, error) {
 	if !runtime.HasOwnedObjectReferences(value) {
 		return value.Clone(), nil
 	}
-	clones, err := c.retainLValueVariantSnapshots([]runtime.Variant{value})
+	clones, err := c.retainLValueVariantSnapshotsForEnvironment(owner, []runtime.Variant{value})
 	if err != nil {
 		return runtime.Variant{}, err
 	}
@@ -1314,6 +1315,7 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 		}
 	}
 	sharedRevision := c.sharedProxyRevision(referenceIdentity)
+	snapshotOwner := c.Variables
 	// Keep one read snapshot per captured ByRef occurrence. Two explicit
 	// source occurrences that address the same Host property each perform
 	// their own initial Get; forwarding either captured reference through
@@ -1357,7 +1359,7 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 		}
 		value, _, err := c.invokeBoundExternalMember(object, getBound, supplied)
 		if err == nil {
-			retained, retainErr := c.retainProxyReadSnapshotValue(value)
+			retained, retainErr := c.retainProxyReadSnapshotValue(snapshotOwner, value)
 			if retainErr != nil {
 				return runtime.Variant{}, errors.Join(retainErr, c.closeTemporaryVariants([]runtime.Variant{value}))
 			}
