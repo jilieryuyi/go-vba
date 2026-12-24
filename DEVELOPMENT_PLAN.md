@@ -3053,3 +3053,21 @@ The supplied TestMemoryHostCoordinatorBeginsOneScopedTransactionForCanonicalLoca
 | Full local Go test suite | Pending focused verification | 0% |
 
 The supplied failure identifier does not include the assertion's actual value or the local HEAD. The current remote test source already contains the corrected `wantSelect: 3` expectation; do not make a speculative production change until the focused output from this exact source is available. No Go tests were executed through this GitHub editing session; no pass is claimed. CI ignored.
+
+
+## 2026-12-25 — GoSub regression source audit and test-file cleanup
+
+- [x] Re-audited the shared On Branch selector regression and the nested If/Select Case GoSub Return regressions on current `main`; retained GoTo and GoSub cases together in `internal/interpreter/gosub_test.go`.
+- [x] Confirmed the selector regression's Resume Next sentinel behavior is consistent with the test program: a failed selector statement is skipped and the subsequent `selected = 3` statement executes. No runtime change is supported without a fresh local failing assertion.
+- [x] Removed an accidentally duplicated two-line explanatory comment immediately above `TestReturnWithoutGoSubInsideNestedIfRaisesError3AndResumesNext`. No test behavior or production code changed.
+- [ ] Run focused selector, nested Return, and Resume retry regressions locally against latest `main`; source-only GitHub editing cannot establish runtime pass/fail.
+- [ ] Continue with the next reproducible local failure and update the relevant module tests in place. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| GoSub selector and nested Return source audit | Complete | 100% |
+| Duplicate test comment cleanup | Committed on main | 100% |
+| Focused GoSub regression execution | Awaiting local run | 0% |
+| Full local Go test suite | Awaiting focused run | 0% |
+
+Implementation commit: `e7a5299901f9d1a70ab4dee064040a914c6ba35d`.
