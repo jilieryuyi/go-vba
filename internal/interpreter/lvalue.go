@@ -24,7 +24,7 @@ func newLValueResolutionCache() *lvalueResolutionCache {
 func currentLValueValue(cell *variable, cache *lvalueResolutionCache) (runtime.Variant, error) {
 	if cell == nil { return runtime.Variant{}, ErrUnknownVariable }
 	if cache != nil && cache.active { if value, ok := cache.values[cell]; ok { return value, nil } }
-	value, err := currentLValueValue(cell, cache)
+	value, err := cell.currentValue()
 	if err == nil && cache != nil && cache.active { cache.values[cell] = value }
 	return value, err
 }
@@ -410,7 +410,7 @@ type defaultMemberCellArgumentReference struct { cell *variable }
 
 func (r *defaultMemberCellArgumentReference) Read() (runtime.Variant, error) {
 	if r == nil || r.cell == nil { return runtime.Variant{}, ErrInvalidAssignment }
-	return r.currentLValueValue(cell, cache)
+	return r.cell.currentValue()
 }
 
 func (r *defaultMemberCellArgumentReference) Write(value runtime.Variant) error {
@@ -441,7 +441,7 @@ func (c *EvaluationContext) evaluateDefaultMemberArguments(arguments []*ast.Argu
 		case *ast.IdentifierExpression:
 			if node == nil { return nil, nil, fmt.Errorf("%w: default-member argument %d is invalid", ErrUnsupportedArgument, i+1) }
 			if cell, lookupErr := c.findVisibleVariable(node.Name); lookupErr == nil {
-				value, err = currentLValueValue(cell, cache)
+				value, err = cell.currentValue()
 				if err != nil { return nil, nil, err }
 				if !cell.constant { reference = &defaultMemberCellArgumentReference{cell: cell} }
 			} else if !errors.Is(lookupErr, ErrUnknownVariable) {
@@ -457,7 +457,7 @@ func (c *EvaluationContext) evaluateDefaultMemberArguments(arguments []*ast.Argu
 			// of receiving a detached value snapshot.
 			cell, resolveErr := c.resolveLValue(argument.Value)
 			if resolveErr != nil { return nil, nil, resolveErr }
-			value, err = currentLValueValue(cell, cache)
+			value, err = cell.currentValue()
 			if err != nil { return nil, nil, err }
 			if !cell.constant { reference = &defaultMemberCellArgumentReference{cell: cell} }
 		case *ast.CallExpression:
@@ -473,7 +473,7 @@ func (c *EvaluationContext) evaluateDefaultMemberArguments(arguments []*ast.Argu
 					if _, nested := member.Receiver.(*ast.MemberExpression); nested {
 						cell, resolveErr := c.resolveLValue(argument.Value)
 						if resolveErr != nil { return nil, nil, resolveErr }
-						value, err = currentLValueValue(cell, cache)
+						value, err = cell.currentValue()
 						if err != nil { return nil, nil, err }
 						if !cell.constant { reference = &defaultMemberCellArgumentReference{cell: cell} }
 						break
@@ -486,12 +486,12 @@ func (c *EvaluationContext) evaluateDefaultMemberArguments(arguments []*ast.Argu
 					if receiverCall, isCall := member.Receiver.(*ast.CallExpression); isCall && receiverCall != nil {
 						if receiverName, isArray := receiverCall.Callee.(*ast.IdentifierExpression); isArray && receiverName != nil {
 							if receiverCell, lookupErr := c.findVisibleVariable(receiverName.Name); lookupErr == nil {
-								receiverValue, readErr := currentLValueValue(receiverCell, cache)
+								receiverValue, readErr := receiverCell.currentValue()
 								if readErr != nil { return nil, nil, readErr }
 								if receiverValue.Kind() == runtime.ArrayKind {
 									cell, resolveErr := c.resolveLValue(argument.Value)
 									if resolveErr != nil { return nil, nil, resolveErr }
-									value, err = currentLValueValue(cell, cache)
+									value, err = cell.currentValue()
 									if err != nil { return nil, nil, err }
 									if !cell.constant { reference = &defaultMemberCellArgumentReference{cell: cell} }
 									break
@@ -505,7 +505,7 @@ func (c *EvaluationContext) evaluateDefaultMemberArguments(arguments []*ast.Argu
 					// inspect the visible variable before resolving the call.
 					if receiverName, simple := member.Receiver.(*ast.IdentifierExpression); simple && receiverName != nil {
 						if receiverCell, lookupErr := c.findVisibleVariable(receiverName.Name); lookupErr == nil {
-							receiverValue, readErr := currentLValueValue(receiverCell, cache)
+							receiverValue, readErr := receiverCell.currentValue()
 							if readErr != nil { return nil, nil, readErr }
 							if receiverValue.Kind() == runtime.ObjectKind {
 								object, objectErr := receiverValue.Object()
@@ -513,7 +513,7 @@ func (c *EvaluationContext) evaluateDefaultMemberArguments(arguments []*ast.Argu
 								if instance, isClass := object.(*classInstance); isClass && instance.findProcedure(member.Name, ast.PropertyGetProcedure) != nil && (instance.findProcedure(member.Name, ast.PropertyLetProcedure) != nil || instance.findProcedure(member.Name, ast.PropertySetProcedure) != nil) {
 									cell, resolveErr := c.resolveLValue(argument.Value)
 									if resolveErr != nil { return nil, nil, resolveErr }
-									value, err = currentLValueValue(cell, cache)
+									value, err = cell.currentValue()
 									if err != nil { return nil, nil, err }
 									if !cell.constant { reference = &defaultMemberCellArgumentReference{cell: cell} }
 									break
@@ -526,7 +526,7 @@ func (c *EvaluationContext) evaluateDefaultMemberArguments(arguments []*ast.Argu
 								if _, isClass := object.(*classInstance); !isClass {
 									if cell, handled, cellErr := c.registeredExternalPropertyCell(object, member.Name, node.Arguments); handled {
 										if cellErr != nil { return nil, nil, cellErr }
-										value, err = currentLValueValue(cell, cache)
+										value, err = cell.currentValue()
 										if err != nil { return nil, nil, err }
 										if !cell.constant { reference = &defaultMemberCellArgumentReference{cell: cell} }
 										break
@@ -540,12 +540,12 @@ func (c *EvaluationContext) evaluateDefaultMemberArguments(arguments []*ast.Argu
 				}
 				if identifier, ok := node.Callee.(*ast.IdentifierExpression); ok && identifier != nil {
 					if base, lookupErr := c.findVisibleVariable(identifier.Name); lookupErr == nil {
-						current, readErr := currentLValueValue(base, cache)
+						current, readErr := base.currentValue()
 						if readErr != nil { return nil, nil, readErr }
 						if current.Kind() == runtime.ArrayKind {
 							cell, resolveErr := c.resolveLValue(argument.Value)
 							if resolveErr != nil { return nil, nil, resolveErr }
-							value, err = currentLValueValue(cell, cache)
+							value, err = cell.currentValue()
 							if err != nil { return nil, nil, err }
 							if !cell.constant { reference = &defaultMemberCellArgumentReference{cell: cell} }
 							break
@@ -692,7 +692,7 @@ func (c *EvaluationContext) arrayElementCellFromBase(name string, base *variable
 	var elementDefault runtime.Variant
 	if base.arrayDeclared {
 		elementDefault = base.arrayElementDefault.Clone()
-	} else if array, arrayErr := currentLValueValue(base, cache); arrayErr == nil {
+	} else if array, arrayErr := base.currentValue(); arrayErr == nil {
 		elementDefault, _ = array.ArrayElementDefault()
 	}
 	if elementDefault.Kind() != runtime.EmptyKind && elementDefault.Kind() != runtime.MissingKind && elementDefault.Kind() != runtime.NothingKind {
@@ -721,14 +721,14 @@ func (c *EvaluationContext) arrayElementCellFromBase(name string, base *variable
 		fixedStringLength: fixedElementLength,
 		refreshByRefValue: true,
 		readValue: func() (runtime.Variant, error) {
-			array, err := currentLValueValue(base, cache)
+			array, err := base.currentValue()
 			if err != nil {
 				return runtime.Variant{}, err
 			}
 			return array.ArrayAt(copied)
 		},
 		writeValue: func(value runtime.Variant, kind ast.AssignmentKind) (resultErr error) {
-			array, err := currentLValueValue(base, cache)
+			array, err := base.currentValue()
 			if err != nil {
 				return err
 			}
@@ -1069,7 +1069,7 @@ func classArrayFieldElementCell(context *EvaluationContext, instance *classInsta
 	if base == nil {
 		return nil, false, nil
 	}
-	value, err := currentLValueValue(base, cache)
+	value, err := base.currentValue()
 	if err != nil {
 		return nil, true, err
 	}
