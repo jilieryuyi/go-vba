@@ -4968,6 +4968,60 @@ func TestOnErrorGoToMinusOneInsideGoSubAllowsResumeLabel(t *testing.T) {
 }
 
 
+
+func TestOnErrorGoToMinusOneInsideSingleLineIfInGoSubHandlerPreservesReturnAddress(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name := range map[string]bool{
+		"handlerCount": true, "errorNumber": true, "workerTail": true,
+		"afterGoSub": true, "completed": true,
+	} {
+		if err := ctx.DeclareVariable(name, runtime.Long(0)); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Failed\n"+
+			"GoSub Worker\n"+
+			"afterGoSub = afterGoSub + 1\n"+
+			"GoTo Finished\n"+
+			"Worker:\n"+
+			"Err.Raise 758, \"gosub.if.reset\", \"nested handler reset\"\n"+
+			"workerTail = workerTail + 1\n"+
+			"Return\n"+
+			"Failed:\n"+
+			"handlerCount = handlerCount + 1\n"+
+			"errorNumber = Err.Number\n"+
+			"If handlerCount = 1 Then On Error GoTo -1\n"+
+			"Resume Next\n"+
+			"Finished:\n"+
+			"completed = 1",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume Next after nested On Error GoTo -1 in GoSub handler: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"handlerCount": 1, "errorNumber": 758, "workerTail": 1,
+		"afterGoSub": 1, "completed": 1,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v (%v); want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.resumeState.handlerActive || ctx.resumeState.resumePending ||
+		len(ctx.resumeState.goSubFrames) != 0 || len(ctx.resumeState.continuation) != 0 ||
+		len(ctx.resumeState.retryContinuation) != 0 {
+		t.Fatalf("error/GoSub recovery state leaked: %+v", ctx.resumeState)
+	}
+	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("execution frame leaked: executeDepth=%d callDepth=%d callStack=%#v",
+			ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+}
+
 // A single-line If executes its body in a nested statement frame. Clearing
 // the active error from that body must leave the outer procedure's Resume
 // cursor available to the following Resume Next statement.
