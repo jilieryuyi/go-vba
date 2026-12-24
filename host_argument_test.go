@@ -25710,10 +25710,7 @@ func TestHostArgumentTransactionRegistryWALRejectsDuplicateSnapshotJSONKeys(t *t
 			name: "escaped unicode alias in nested field",
 			data: `{"payload":{"baseline":{"last_sequence":1,"\u004cast_sequence":2}}}`,
 		},
-		{
-			name: "literal unicode escape text in nested field",
-			data: `{"payload":{"baseline":{"last_sequence":1,"\\u004cast_sequence":2}}}`,
-		},
+
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -25730,6 +25727,13 @@ func TestHostArgumentTransactionRegistryWALAcceptsUniqueNestedSnapshotJSONKeys(t
 	var destination map[string]any
 	if err := decodeSingleWALSnapshotJSON(data, &destination); err != nil {
 		t.Fatalf("decoder rejected unique nested JSON keys: %v", err)
+	}
+
+	// A key containing literal Unicode-escape text is distinct from the key
+	// produced by decoding that escape. JSON strings must be decoded once.
+	literalEscape := []byte(`{"payload":{"baseline":{"last_sequence":1,"\\\\u004cast_sequence":2}}}`)
+	if err := decodeSingleWALSnapshotJSON(literalEscape, &destination); err != nil {
+		t.Fatalf("decoder rejected literal Unicode-escape text in a distinct key: %v", err)
 	}
 }
 
