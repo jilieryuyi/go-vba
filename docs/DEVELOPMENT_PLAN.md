@@ -6770,3 +6770,21 @@ Commit: `a32c8f065a37a9ed33a07f27a20d0e1ca8bd091a`. GitHub source editing does n
 | Full local Go suite | Pending focused verification | 0% |
 
 **Verification boundary:** this is a test-harness lifecycle correction. The production writer lease remains fail-closed. Changes are committed to main; no Go test execution or pass is claimed. CI/Actions ignored.
+
+## 2026-12-25 — Complete the public class Host ByRef recovery manager surface
+
+- [x] Diagnosed `TestPublicClassObjectExposesHostByRefRecoveryManager`: the public `HostByRefRecoveryManager` interface includes `HostByRefCompensationQueueStats()`, but `*hostObject` forwarded only the other four methods. Consequently `Session.NewObject` returned a wrapper that failed the interface assertion.
+- [x] Added `hostObject.HostByRefCompensationQueueStats`, forwarding the point-in-time snapshot from the underlying interpreter object and returning an empty snapshot for nil/unsupported objects, consistent with the existing optional recovery accessors.
+- [x] Added a compile-time `HostByRefRecoveryManager` implementation assertion and exercised queue-statistics access in the existing `govba_test.go` class-object regression.
+- [ ] Run `TestPublicClassObjectExposesHostByRefRecoveryManager` and `TestPublicHostObjectReportsUnsupportedByRefRecovery` locally.
+- [ ] Run adjacent public Host ByRef recovery/session aggregation regressions, then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify missing public wrapper method | Complete | 100% |
+| Forward queue stats and assert interface implementation | Committed on main; runtime verification pending | 100% |
+| Focused class-object and unsupported-manager tests | Pending local execution | 0% |
+| Adjacent recovery/session regressions | Pending local execution | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+**Verification boundary:** GitHub source updates and read-back only; no Go tests were executed in this editing session. No test pass is claimed. CI/Actions ignored.
