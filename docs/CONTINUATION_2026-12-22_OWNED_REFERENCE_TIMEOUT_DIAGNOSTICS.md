@@ -128,3 +128,36 @@ The user repeated the same 176-failure summary and the same truncated timeout ex
 | Minimal code fix and focused regression validation | Not started; no speculative patch committed | 0% |
 
 No source or test file was changed in this follow-up. The repeated truncated report does not justify a safe synchronization change. CI remains excluded.
+
+
+---
+
+## Follow-up report — 2026-12-24: StageBatch re-entry, Replace close-window, and retry completion
+
+The latest supplied local report names three failures on the user's checkout:
+
+- `TestAutomationOwnedReferenceTransactionStageBatchCleanupPanicReentryQueuesDisplacedOwner`: the rejected candidate's cleanup callback is followed by `initial-staged` during the same rejected `StageBatch` call.
+- `TestAutomationOwnedValueReplaceRetainsCleanupWhenOwnerClosesBeforeEnqueue`: the owner is closed but still has one pending cleanup scope after the replacement close-window race.
+- `TestAutomationOwnedReferenceLifecycleStatusRetainsReentrantRetryIncompleteState`: after the deferred reentrant retry, `LifecycleStatus` reports `(rolled_back, true)` instead of `(rolled_back, false)`.
+
+### Current remote-main inspection
+
+- Remote `main` was rechecked at `24cc3813516d7165f49d7301444b7f25aa3fb499`.
+- The StageBatch failure path calls `closeOwners` for rejected candidates. A reentrant StageBatch can replace an existing staged owner, and `closeOwners` can start a nested cleanup pass while another cleanup callback is active. This is the concrete path to investigate for the unexpected `initial-staged` callback; the required isolation boundary must preserve acquisition order and not suppress cleanup obligations.
+- `AutomationOwnedValue.retainPendingCleanup` already sets `closeRequested` when an owner is both closed and closing, and a closed, non-closing owner immediately calls `Close`. The Replace report therefore needs the exact owner/scope state at the point the replacement scope is retained; the current assertion only shows the final stranded count.
+- `retryCleanupStatus` deliberately permits overlapping cleanup passes so an independent retry can make progress while another provider callback is blocked. It increments `cleanupPassGeneration`, and the outer pass compares the captured epoch before reporting completion. However, the final lifecycle query derives completion only from active counters and pending queues. The regression's required distinction between a reentrant retry and an independent concurrent retry must be resolved without regressing the existing independent-progress contract.
+
+### Updated plan
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reconcile the three new assertions with current remote-main source | Complete | 100% |
+| Identify StageBatch nested cleanup entry point | Source path identified; synchronization contract still needs focused reproduction | 70% |
+| Trace Replace pending scope admission through close completion | Existing closeRequested guard verified; exact interleaving still unproven | 60% |
+| Preserve incomplete lifecycle observation after reentrant retry without blocking independent retries | Contract conflict identified; implementation not yet proven | 40% |
+| Apply minimal production fixes and add/adjust grouped Runtime regressions | Not started pending safe synchronization design | 0% |
+| Run focused Runtime tests and full local suite on exact synchronized checkout | Not run in this GitHub-only environment | 0% |
+
+### Verification boundary and next action
+
+The supplied assertions are treated as local test evidence, but no Go execution is available in this GitHub-only editing session. Do not infer a test pass from source inspection or CI. On the Windows checkout that produced the report, synchronize to the exact `main` SHA above and run the three tests individually with `-count=1 -v`, capturing the complete output and checkout SHA. Then run the three tests together in one process. Use the first isolated failure's exact state to implement the narrowest fix; keep all regression coverage in `internal/runtime/automation_owned_reference_test.go` and `internal/runtime/automation_owned_value_test.go` (or the existing grouped file already containing the Replace test). Ignore CI results.
