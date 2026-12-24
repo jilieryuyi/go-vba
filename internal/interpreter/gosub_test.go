@@ -4020,7 +4020,7 @@ func TestOnErrorGoToMinusOneInsideNestedGoSubPreservesReturnFrames(t *testing.T)
 			t.Errorf("%s = %v (%v); want %d", name, value, valueErr, want)
 		}
 	}
-	if ctx.resumeState.handlerActive || ctx.resumeState.errorLabel != "Failed" ||
+	if ctx.resumeState.handlerActive || ctx.resumeState.resumePending || ctx.resumeState.errorLabel != "Failed" ||
 		len(ctx.resumeState.goSubFrames) != 0 || len(ctx.resumeState.continuation) != 0 ||
 		len(ctx.resumeState.retryContinuation) != 0 {
 		t.Fatalf("error/GoSub state leaked: %+v", ctx.resumeState)
