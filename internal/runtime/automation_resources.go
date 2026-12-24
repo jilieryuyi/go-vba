@@ -494,6 +494,14 @@ func (s *AutomationResourceScope) WaitForClose() error {
 			<-attempt.done
 			return attempt.err
 		}
+		if attempt != nil {
+			// A deferred close may have completed before this waiter was
+			// scheduled. Return that pass's result rather than interpreting
+			// retained failed resources as a request to retry them here.
+			err := attempt.err
+			s.mu.Unlock()
+			return err
+		}
 		if s.closed && s.activeUses > 0 {
 			// Close may have recorded a deferred request without starting a
 			// cleanup attempt. Wait for the final lease to leave, then observe
