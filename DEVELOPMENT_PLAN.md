@@ -1,3 +1,26 @@
+## 2026-12-25 — Recovery lease Release access-denied report
+
+- [x] Trace `TestFileMutationBatchRecoveryFencingEpochSurvivesVerifiedStaleCleanup`: stale cleanup is followed by a new acquisition (epoch 2), then the new owner's `Release` enters the marker removal path.
+- [x] Inspect current `main` Windows implementation: `Release` first reads the marker via `readRecoveryLeaseMarkerAtRoot`; `removeRecoveryEntryAtRoot` then opens a separate read handle, verifies marker bytes, opens a DELETE-capable handle, checks file identity, and unlinks by handle.
+- [x] Compare the reported local error text with current `main`: current Windows relative-open failures are wrapped with the operation name and NTSTATUS (for example, `NtCreateFile relative open ... failed with NTSTATUS ...`); the supplied bare `read <name>: Access is denied` does not match that implementation's error shape. This is evidence that the tested checkout may not contain current `main` or is building a different platform file.
+- [ ] Reconcile local checkout commit and build target before changing Windows handle access semantics. Required diagnostics: `git rev-parse HEAD`, `git status --short --branch`, `go env GOOS GOARCH`.
+- [ ] With matching source/platform confirmed, identify which open is denied (Release pre-read vs remover's verification read vs DELETE-handle open) and capture the native Windows error/status.
+- [ ] Apply a narrowly scoped fix that preserves marker-content verification, file-identity comparison, and handle-relative unlink; do not bypass checks with pathname deletion or weaker validation.
+- [ ] Run this test and adjacent stale-cleanup/release/handoff tests locally, then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Trace stale cleanup → epoch-2 acquisition → Release | Completed | 100% |
+| Audit current Windows marker read/remove sequence | Completed | 100% |
+| Compare reported error shape against current main | Completed | 100% |
+| Local checkout/platform reconciliation | Pending | 0% |
+| Narrow Windows release correction | Blocked on diagnostics | 0% |
+| Focused and full local verification | Pending local execution | 0% |
+
+No implementation change is safe to commit until the local source revision and build target are reconciled. No Go tests were run in this GitHub editing session. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Mutation manifest store accepts a replacement directory
 
 - [x] Trace `TestFileMutationBatchManifestStoreRejectsBackingDirectoryReplacedByDirectory`: `LoadBatchManifest` returned the ordinary manifest-not-found sentinel after the backing directory was removed and recreated.
