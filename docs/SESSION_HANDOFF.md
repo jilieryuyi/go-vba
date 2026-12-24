@@ -1119,3 +1119,12 @@ Important newly verified contract conflict:
 - Commit `a32c8f065a37a9ed33a07f27a20d0e1ca8bd091a` updates `host_argument_transaction_status_lookup.go` so returned registry callback errors retain `ErrInvalidHostArgumentTransaction` via `errors.Join` while preserving the original error.
 - Panic diagnostics use the already hardened shared safe formatter; no duplicate formatter implementation.
 - Run `TestHostArgumentTransactionRegistryLookupContainsHostileDiagnostics` and adjacent registry/recovery tests locally. No test pass claimed; ignore CI/Actions.
+
+
+## 2026-12-25 — Preserve live WAL history after compact snapshot directory-sync failure
+
+- [x] Diagnosed `TestHostArgumentTransactionRegistryWALCompactCheckpointDirectorySyncFailureKeepsWALRecoverable`: snapshot rename succeeds, directory Sync fails, and CompactCheckpoint correctly leaves the WAL untruncated. However, the live handle retained stale loaded-snapshot metadata; its next Entries call reloaded the newly visible compact V2 snapshot and discarded its still-valid in-memory event history.
+- [x] On snapshot publication error, CompactCheckpoint now records the visible WAL/snapshot disk generation without replacing the live entries, sequence, or current-record projection. This preserves complete history on the original handle while allowing a newly opened handle to recover from the published snapshot. If recording the disk generation itself fails, the handle is poisoned and both errors are retained.
+- [x] Reused the existing regression in `host_argument_test.go`; no new test file.
+- [ ] Run `TestHostArgumentTransactionRegistryWALCompactCheckpointDirectorySyncFailureKeepsWALRecoverable` locally, then adjacent compact-checkpoint publication/retry/crash-recovery tests and the full local Go suite. Ignore CI/Actions.
+- GitHub source editing does not execute Go tests; no pass is claimed.
