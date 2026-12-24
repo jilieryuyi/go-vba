@@ -793,3 +793,17 @@
 | StageBatch cleanup panic ordering | Implemented; awaiting execution | 95% |
 | Focused Runtime verification | Awaiting Windows execution | 0% |
 | Full local Go suite | Pending focused verification | 0% |
+
+
+## 2026-12-24 — Reserved cleanup-order handoff safety
+
+- Tightened order-ledger pruning: a sequence entry absent from pending/staged/in-flight sets is no longer deleted solely on absence. It is retained while its owner is not terminally clean, covering the handoff between sequence reservation and publication/claim. Clean owners are still pruned.
+- Added `TestAutomationOwnedReferencePruneOrderPreservesReservedOwnerHandoff` beside existing cleanup-order tests. It checks retention of an unqueued reserved owner and removal after its cleanup completes.
+- Go tests have not been executed in this editing session; implementation and test additions remain unverified locally. CI results are ignored as requested.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reserved owner sequence handoff safety | Implemented; awaiting execution | 98% |
+| Cleanup order ledger convergence | Implemented; awaiting execution | 96% |
+| Focused Runtime verification | Awaiting local execution | 0% |
+| Full local Go suite | Pending focused verification | 0% |
