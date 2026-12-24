@@ -782,7 +782,7 @@
 ## 2026-12-24 — StageBatch clone panic and order-ledger fixes
 
 - StageBatch now releases successfully cloned peers through isolated cleanup when a partial Clone rollback already panicked or otherwise crossed the deferred retry boundary. This prevents `closeOwners` from immediately retrying the panic-classified Clone scope before the caller invokes explicit `RetryCleanup`.
-- Retry-pass completion prunes orphaned `pendingOrder` records by reconciling the ledger with pending, immediate, in-flight, staged, and snapshot owners. Live ownership keeps its sequence; discharged/unreferenced owners no longer leave residue.
+- Retry-pass completion and isolated-cleanup completion prune orphaned `pendingOrder` records by reconciling the ledger with pending, immediate, in-flight, staged, and snapshot owners. Live ownership keeps its sequence; discharged/unreferenced owners no longer leave residue.
 - The code paths and existing regression assertions have been reviewed, but Go tests have not been executed in this editing session. No passing result is claimed; CI results remain ignored.
 
 | Work item | Status | Progress |
