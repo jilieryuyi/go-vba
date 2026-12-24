@@ -1,3 +1,26 @@
+## 2026-12-25 — Separate On GoSub selector coercion from branch outcome
+
+- [x] Reviewed the new midpoint failures. The test used one `want` value for two different observables: `CInt(selector)` and the final `selected` branch/sentinel value.
+- [x] Confirmed the expected banker-rounded Integer values for the four selector literals are `0, 2, 2, 4`; the final selected values remain `3, 2, 2, 3`.
+- [x] Added a separate `wantCInt` field and kept `want` for the end-to-end branch result. No runtime coercion or dispatch code changed.
+- [x] Moved the GoTo-handler test's `Err.Number` capture to the first handler statement, before incrementing its counter, to rule out any intervening handler statement as the cause.
+- [ ] Re-run the selector midpoint test and confirm both coercion and final dispatch.
+- [ ] Re-run `TestProcedureGoSubForBoundaryErrorUsesOnErrorHandler`. Latest report observed `Err.Number = 0` inside the GoTo handler; this remains an unresolved runtime-state propagation issue, not a confirmed assertion-timing-only issue.
+- [ ] If Err.Number remains zero, trace the error-92 boundary from `ErrForLoopNotInitialized` through nested GoSub frame unwinding and `recordRuntimeErrorAt`; do not weaken the expected VBA error number.
+- [ ] Run adjacent GoSub/Return/Resume tests and then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Midpoint test expected-value separation | Corrected in test | 100% code / 0% runtime verification |
+| CInt implementation | No change; existing expected conversions are 0, 2, 2, 4 | Review only |
+| Error-92 Err.Number in GoTo handler | Still reads 0 in latest local report; capture moved to first handler statement for next verification | Diagnosis open |
+| Focused GoSub tests | Not run in this editing session | 0% |
+| Full local Go suite | Pending | 0% |
+
+Test commit: `fe63df91e14d691bd9fe8631ac2fc91b04531dbe`. No test pass is claimed. CI ignored.
+
+---
+
 ## 2026-12-25 — Unify Resume replay ownership across loop types
 
 - [x] Re-read current `main` after the previous GoSub recovery-tail change and verify For Each already routes its Resume replay through `resumeLoopStatementTail` / `executeGoSubContinuationFrames`.
