@@ -1475,3 +1475,5 @@
 | UDT nested-array fixture fault timing | Source corrected; pending local run | 80% |
 | 4-reference leak after independent retry | Investigating | 20% |
 | Focused and full local Go tests | Not run | 0% |
+
+- Commit `191b716` adds per-ID active lease diagnostics to the existing Host array test fixture. The first regression now reports the exact retained reference IDs alongside the count; this is diagnostic instrumentation only, not a runtime fix.
