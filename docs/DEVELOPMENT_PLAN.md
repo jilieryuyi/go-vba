@@ -5496,3 +5496,11 @@ Code commit: `11736b7c3653d49e9846356ef8049c2e0c211106`.
 | Three focused Host UDT / indexed ByRef regressions | Awaiting local rerun | 0% |
 | Adjacent interpreter regression group | Pending focused rerun | 0% |
 | Full local Go suite | Pending focused rerun | 0% |
+
+
+## 2026-12-25 — Preserve the resolved Host receiver value
+
+- [x] Follow-up static review found that the new UDT-first receiver probe could read a non-UDT Host receiver and then fall through to a second resolution/evaluation of the same receiver. That risks invoking observable Host getters more than once for one source occurrence.
+- [x] Updated both ordinary member and indexed-member l-value paths to retain the already-resolved receiver Variant and use it for Object dispatch. UDT receivers still resolve directly to their field/array storage cells; only unresolved/non-l-value expressions use the previous fallback classification/evaluation path.
+- [ ] Verify exact Child/Get counts in all three focused tests and confirm existing object member and indexed property behavior remains unchanged.
+- This is a defensive follow-up based on static control-flow review, not a claimed test result.
