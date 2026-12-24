@@ -1,3 +1,27 @@
+## 2026-12-25 — Superseded-owner receipt publication test fails during first-owner Release
+
+- [x] Inspect `TestFileRecoveryLeaseReceiptPublicationRejectsSupersededOwner` on current `main`.
+- [x] Locate the reported line 16570: it is the explicit `first.Release()` immediately after the first owner acquires its lease and captures its token/epoch. The test fails before acquiring the second owner, so this run does not reach the stale-owner publication assertion or current-owner publication callback.
+- [x] Correlate the failure with the same shared lease marker cleanup signature seen in receipt publication retry, directory-sync retry, gate-open retry, and takeover tests: `govba: remove recovery lease: read <hash>.recovery-lock: Access is denied`.
+- [x] Compare the current Windows remover implementation: it reads and verifies the marker through a read-only handle, then opens a separate DELETE-only handle and compares file identity before unlink. Its current error wrapping for the read phase is `inspect recovery entry before removal`, unlike the supplied local error text.
+- [ ] Reconcile the active local checkout SHA, dirty state, GOOS/GOARCH, and local implementation of `removeRecoveryEntryAtRoot`; current remote source does not reproduce the reported error wording.
+- [ ] Identify the denied filesystem operation and fix the shared marker cleanup path without weakening owner-token/epoch fencing or handle-relative identity checks.
+- [ ] Run the superseded-owner test and the other lease marker Release regressions locally. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Trace test setup and ownership handoff sequence | Completed | 100% |
+| Locate failure before successor acquisition/publication assertions | Completed | 100% |
+| Correlate shared marker cleanup error group | Completed | 100% |
+| Compare remote Windows remover/error wrapping | Completed | 100% |
+| Reconcile local source and platform | Pending user-local diagnostics | 0% |
+| Identify denied operation and implement shared fix | Pending | 0% |
+| Focused local regression verification | Blocked on diagnostics | 0% |
+
+No production code was changed. This failure occurs during explicit cleanup of the first lease, before the test exercises superseded-owner publication rejection. The recurring local error text still differs from the current remote Windows helper's wrapped read error. No Go tests were executed in this GitHub editing session. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Receipt publication close-error retry is blocked at final lease marker cleanup
 
 - [x] Inspect `TestFileRecoveryLeaseReceiptPublicationCloseErrorRetriesWithoutDuplicateReceipt` on current `main`: first guarded Save publishes one Applying frame, then the injected gate-close callback closes the gate file and returns an injected error; the identical retry must be idempotent and leave exactly one frame.
