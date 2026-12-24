@@ -2905,10 +2905,10 @@ func TestProcedureExitSignalsCannotEscapeMismatchedProcedureKind(t *testing.T) {
 
 func TestProcedureExitSignalKindMatrix(t *testing.T) {
 	tests := []struct {
-		name         string
+		name          string
 		procedureKind ast.ProcedureKind
-		statement    string
-		wantError    bool
+		statement     string
+		wantError     bool
 	}{
 		{name: "Sub accepts Exit Sub", procedureKind: ast.SubProcedure, statement: "Exit Sub"},
 		{name: "Function accepts Exit Function", procedureKind: ast.FunctionProcedure, statement: "Exit Function"},
@@ -2953,6 +2953,34 @@ func TestProcedureExitSignalKindMatrix(t *testing.T) {
 				module := &ast.Module{Name: "ExitSignalMatrix", Kind: ast.ClassModule, Declarations: []ast.Declaration{
 					procedure("Value", test.procedureKind, parameters, returnType, test.statement),
 				}}
+				if err = ctx.RegisterClassModule(module); err != nil {
+					t.Fatalf("register class module: %v", err)
+				}
+				if test.procedureKind == ast.PropertySetProcedure {
+					sourceModule := &ast.Module{Name: "ExitSignalMatrixSource", Kind: ast.ClassModule}
+					if err = ctx.RegisterClassModule(sourceModule); err != nil {
+						t.Fatalf("register Property Set source class: %v", err)
+					}
+					source, sourceErr := ctx.Evaluate(parseExpressionForContext("New ExitSignalMatrixSource"))
+					if sourceErr != nil {
+						t.Fatalf("create Property Set source object: %v", sourceErr)
+					}
+					if err = ctx.DeclareVariable("source", source); err != nil {
+						t.Fatalf("declare Property Set source object: %v", err)
+					}
+				}
+				instance, createErr := ctx.Evaluate(parseExpressionForContext("New ExitSignalMatrix"))
+				if createErr != nil {
+					t.Fatalf("create class instance: %v", createErr)
+				}
+				if err = ctx.DeclareVariable("item", instance); err != nil {
+					t.Fatalf("declare class instance: %v", err)
+				}
+				if test.procedureKind == ast.PropertyGetProcedure {
+					_, err = ctx.Evaluate(parseExpressionForContext(invocation))
+				} else {
+					err = ctx.Execute(parseStatementsForContext(invocation))
+				}
 			} else {
 				module := &ast.Module{Name: "ExitSignalMatrix", Declarations: []ast.Declaration{
 					procedure("CheckExit", test.procedureKind, nil, returnType, test.statement),
@@ -2975,7 +3003,6 @@ func TestProcedureExitSignalKindMatrix(t *testing.T) {
 		})
 	}
 }
-
 
 func TestResumeNextPreservesNestedForLoopContinuation(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
