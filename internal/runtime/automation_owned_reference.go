@@ -1838,6 +1838,19 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 		tx.mu.Unlock()
 		return false, nil
 	}
+	// A reentrant status probe made from the Release callback of an active
+	// pass has no independent work when all queues are empty. Report the
+	// in-flight state without advancing the pass epoch or setting the deferred
+	// marker: the owning pass will observe any work enqueued after this probe
+	// and will drain immediate obligations after the callback returns. Treating
+	// this empty probe as an overlapping retry would make an otherwise
+	// successful final Release permanently report incomplete until a needless
+	// third call.
+	if tx.activeCleanupOperations != 0 &&
+		len(tx.pending) == 0 && len(tx.pendingCloneCleanup) == 0 && len(tx.pendingImmediate) == 0 {
+		tx.mu.Unlock()
+		return false, nil
+	}
 	// Remember whether an earlier overlapping retry has already been
 	// reported as deferred. The first pass that observes a reentrant retry
 	// must leave that marker set; only a later, non-overlapping pass may clear
