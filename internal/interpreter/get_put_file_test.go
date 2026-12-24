@@ -8492,11 +8492,11 @@ func TestBinaryAndRandomPutRejectInvalidProviderWriteCounts(t *testing.T) {
 }
 
 
-// TestBinaryAndRandomGetNonEOFProviderErrorsPreserveEOFState verifies that a
-// provider failure unrelated to physical EOF does not overwrite the previous
-// EOF observation. The actual bytes consumed and mode-specific Loc behavior
-// remain observable.
-func TestBinaryAndRandomGetNonEOFProviderErrorsPreserveEOFState(t *testing.T) {
+// TestBinaryAndRandomGetNonEOFProviderErrorsDoNotSetEOF verifies that a
+// provider failure unrelated to physical EOF clears stale EOF state without
+// publishing a partial Binary Loc. The underlying cursor still reflects bytes
+// actually consumed by the provider.
+func TestBinaryAndRandomGetNonEOFProviderErrorsDoNotSetEOF(t *testing.T) {
 	tests := []struct {
 		name string
 		mode VBAFileMode
@@ -8547,8 +8547,8 @@ func TestBinaryAndRandomGetNonEOFProviderErrorsPreserveEOFState(t *testing.T) {
 				t.Fatalf("EOF after physical EOF %s Get = %v, %v; want true", tt.name, eof, err)
 			}
 
-			// A later non-EOF provider failure does not establish a new
-			// physical EOF result, so preserve the previous observation.
+			// A later non-EOF provider failure supersedes the earlier incomplete
+			// Get attempt and therefore clears the EOF result.
 			file.stream = prefixThenErrorReadVBAStream{
 				VBAFileStream: stream,
 				limit: 1,
@@ -8562,13 +8562,10 @@ func TestBinaryAndRandomGetNonEOFProviderErrorsPreserveEOFState(t *testing.T) {
 			if !errors.Is(err, io.ErrClosedPipe) || string(got) != wantBytes {
 				t.Fatalf("later Get = %q, %v; want %s and io.ErrClosedPipe", got, err, wantBytes)
 			}
-			if eof, err := ctx.EOF(124); err != nil || !eof {
-				t.Fatalf("EOF after non-EOF %s provider error = %v, %v; want preserved true", tt.name, eof, err)
+			if eof, err := ctx.EOF(124); err != nil || eof {
+				t.Fatalf("EOF after non-EOF %s provider error = %v, %v; want false", tt.name, eof, err)
 			}
 			wantLoc := tt.wantLoc
-			if tt.mode == VBAFileBinary {
-				wantLoc = 3
-			}
 			if loc, err := ctx.Loc(124); err != nil || loc != wantLoc {
 				t.Fatalf("Loc after non-EOF %s provider error = %d, %v; want %d", tt.name, loc, err, wantLoc)
 			}
