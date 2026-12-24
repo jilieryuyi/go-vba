@@ -1154,10 +1154,7 @@ func (g *externalPropertyReadSnapshotGroup) rebase(revision uint64, shared *atom
 		return
 	}
 	g.mu.Lock()
-	snapshots := make([]*externalPropertyReadSnapshot, 0, len(g.snapshots))
-	for snapshot := range g.snapshots {
-		snapshots = append(snapshots, snapshot)
-	}
+	snapshots := append([]*externalPropertyReadSnapshot(nil), g.ordered...)
 	g.mu.Unlock()
 	for _, snapshot := range snapshots {
 		snapshot.rebase(revision, shared)
