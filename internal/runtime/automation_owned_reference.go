@@ -633,6 +633,8 @@ type AutomationOwnedReferenceTransaction struct {
 	// activeTerminalCleanupOperations protects newly transferred Commit/Rollback
 	// owners while they are released separately from older queued obligations.
 	activeTerminalCleanupOperations int
+	// retryDeferredCloneAtQuiescence is set only when Rollback races an already-retained partial-Clone cleanup while admitted Stage operations are still active. A later final-operation handoff may then perform the terminal retry.
+	retryDeferredCloneAtQuiescence bool
 	inFlightOwners map[*AutomationOwnedValue]struct{}
 	state AutomationOwnedReferenceTransactionState
 }
@@ -847,15 +849,18 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupAfterFinalOperation()
 	tx.mu.Lock()
 	retry := tx.closed && tx.activeOperations == 0 && tx.activeTerminalCleanupOperations == 0 &&
 		(len(tx.pending) != 0 || len(tx.pendingImmediate) != 0 || len(tx.pendingCloneCleanup) != 0)
+	allowDeferredCloneRetry := retry && tx.retryDeferredCloneAtQuiescence
+	if allowDeferredCloneRetry {
+		tx.retryDeferredCloneAtQuiescence = false
+	}
 	tx.mu.Unlock()
 	if !retry {
 		return nil
 	}
-	// Final-operation handoff drains ordinary queued owners, but must not
-	// cross the explicit retry boundary for a partial Clone whose first
-	// rollback attempt already failed. Commit/Rollback's own terminal cleanup
-	// path decides when deferred clone scopes become eligible.
-	_, err := tx.retryCleanupStatus(false)
+	// Final-operation handoff normally drains ordinary owners only. It may
+	// retry deferred Clone scopes solely when Rollback observed such a retained
+	// scope while another admitted Stage operation was still active.
+	_, err := tx.retryCleanupStatus(allowDeferredCloneRetry)
 	return err
 }
 
@@ -1785,7 +1790,7 @@ func (tx *AutomationOwnedReferenceTransaction) closeOwners(owners []*AutomationO
 	}
 	hadPendingCleanup := len(tx.pending) != 0 || len(tx.pendingImmediate) != 0 || len(tx.pendingCloneCleanup) != 0
 	pendingOwners := len(tx.pending) != 0
-	terminalCloneRetry := tx.closed && tx.activeStages == 0
+	terminalCloneRetry := tx.closed && tx.retryDeferredCloneAtQuiescence && tx.activeStages == 0
 	eligibleCloneCleanup := false
 	for _, cloneErr := range tx.pendingCloneCleanup {
 		if cloneErr == nil { continue }
@@ -1838,6 +1843,10 @@ func (tx *AutomationOwnedReferenceTransaction) Rollback() error {
 	}
 	tx.closed = true
 	tx.state = AutomationOwnedReferenceTransactionRolledBack
+	// A previously retained partial-Clone rollback may be retried after
+	// admitted Stage operations quiesce, but Rollback after all Stage work has
+	// completed is not itself an implicit retry boundary.
+	tx.retryDeferredCloneAtQuiescence = tx.activeStages != 0 && len(tx.pendingCloneCleanup) != 0
 	owners := tx.detachPrivateOwnersLocked()
 	tx.mu.Unlock()
 	return tx.closeOwners(owners)
