@@ -7630,7 +7630,12 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 						if err := c.executeWithGoSubFrames(tail, cursor); err != nil {
 							return err
 						}
-						err = ErrForLoopNotInitialized
+						// The target tail has run without the loop initializer.
+						// Its implicit Next boundary is therefore error 92, not a
+						// failed label lookup. Return the real runtime error here;
+						// falling through would incorrectly replace it with
+						// "label not found".
+						return ErrForLoopNotInitialized
 					}
 				}
 				// Do/While/With are stateful owners too. Rebuild the owner
