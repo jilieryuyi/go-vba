@@ -1,5 +1,21 @@
 # Development Plan
 
+## Current task: Err.Raise / Err.Number test records LastDllError before handler setup
+
+- [x] Trace `TestErrRaiseAndNumberAssignmentPreserveLastDllError`: it recorded the native error before executing `On Error Resume Next`.
+- [x] Confirm the existing interpreter contract: executing an `On Error` statement clears public Err properties, including `LastDllError`; existing Err.Clear / On Error reset tests cover this behavior.
+- [x] Correct the test setup in `internal/interpreter/err_object_test.go`: configure Resume Next first, then record the simulated native DLL error, then execute `Err.Raise` and `Err.Number = 9`.
+- [x] Keep the change in the existing Err object test file; no production semantic change and no new test file.
+- [ ] Run the focused test and adjacent LastDllError / On Error reset tests in `internal/interpreter`. Ignore CI results.
+
+Progress: 4/5 completed (80%).
+
+Verification: the original setup necessarily cleared the value before the behavior under test began. The revised sequence isolates the intended assertion (Err.Raise and Err.Number assignment preserve the last DLL error) without weakening the documented reset behavior. Tests have not been executed in this remote GitHub-edit workflow.
+
+---
+
+# Development Plan
+
 ## Current task: Err.Clear / Resume retry test expects the wrong Variant subtype
 
 - [x] Trace the failing assertion in `TestErrClearPreservesResumeRetryContinuation`: the retry produced numeric value 4, but the test called `Variant.Int64()` on the result.
