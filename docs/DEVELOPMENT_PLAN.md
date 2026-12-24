@@ -6509,3 +6509,25 @@ No production or test code changed in this reconciliation. No Go test pass is cl
 | Focused and full Go tests | Not run in this GitHub editing session | 0% |
 
 No production or test code changed in this reconciliation. No Go test pass is claimed. CI ignored.
+
+
+## 2026-12-25 — Protect staging envelope request metadata from corruption
+
+- [x] Reproduced the reported failure path from the current implementation: the staging file stored a SHA-256 only for opaque payload bytes, while the request-binding fields (domain_identity, operation_id, and fingerprint) were unchecked. A bit flip in the serialized fingerprint could therefore be misreported as a legitimate request fingerprint mismatch.
+- [x] Added an envelope-integrity SHA-256 over the version, domain identity, operation ID, fingerprint, and payload checksum. The payload checksum is validated first, then the envelope integrity checksum, and only after both pass are request identity/fingerprint mismatches reported.
+- [x] Advanced the staging envelope format version to 2 so older envelopes without the metadata-integrity field are rejected as corrupt rather than silently treated as the new format.
+- [x] Reused the existing corruption regression TestFileTransactionStagingStoreDetectsCorruptionAndFingerprintMismatch and the colocated TestFileTransactionStagingStoreRejectsOperationFingerprintMismatch in host_argument_test.go; no new test file was added.
+- [ ] Run both staging corruption/fingerprint tests locally against commit dcbec5a04aa2a6c1f494b1b0591bd01197a6186f.
+- [ ] Run the adjacent staging Save/Load, concurrent Save, and recovery-from-stored-payload tests, then the full local Go suite. Ignore CI/Actions entirely.
+- [ ] If tests expose a compatibility requirement for pre-v2 staging files, define an explicit safe migration policy; do not accept v1 request metadata without an integrity check.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose corruption vs fingerprint-mismatch misclassification | Complete | 100% |
+| Add integrity coverage for request-binding metadata | Committed on main | 100% |
+| Version staging envelope format | Committed on main | 100% |
+| Reuse existing colocated staging tests | Complete | 100% |
+| Focused staging test execution | Awaiting local run | 0% |
+| Adjacent staging/recovery regressions and full local suite | Pending | 0% |
+
+Implementation commits: 7624635e87b9f0664d4ae90872084b28b1cac5c6, dcbec5a04aa2a6c1f494b1b0591bd01197a6186f. GitHub source editing does not execute Go tests; no test pass is claimed. CI/Actions ignored.
