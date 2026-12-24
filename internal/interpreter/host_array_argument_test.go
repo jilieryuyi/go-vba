@@ -250,6 +250,32 @@ type countingHostArrayReference struct {
 	writeCalls int
 }
 
+// identitylessCountingHostArrayReference deliberately does not implement
+// runtime.ArrayArgumentReferenceIdentity. Empty identity strings on a type
+// that implements that capability are invalid; a genuinely identity-less
+// adapter must opt out of cross-wrapper metadata caching entirely.
+type identitylessCountingHostArrayReference struct {
+	metadata runtime.ArrayArgumentMetadata
+	metadataCalls int
+	readCalls int
+	writeCalls int
+}
+
+func (r *identitylessCountingHostArrayReference) Read() (runtime.Variant, error) {
+	r.readCalls++
+	return runtime.Variant{}, nil
+}
+
+func (r *identitylessCountingHostArrayReference) Write(runtime.Variant) error {
+	r.writeCalls++
+	return nil
+}
+
+func (r *identitylessCountingHostArrayReference) ArrayMetadata() (runtime.ArrayArgumentMetadata, error) {
+	r.metadataCalls++
+	return r.metadata.Clone(), nil
+}
+
 func (r *countingHostArrayReference) Read() (runtime.Variant, error) {
 	r.readCalls++
 	return runtime.Variant{}, nil
@@ -368,8 +394,8 @@ func TestSnapshotHostArrayArgumentMetadataRejectsEmptyOptInIdentitiesBeforeSampl
 func TestSnapshotHostArrayArgumentMetadataDoesNotCacheIdentitylessReferences(t *testing.T) {
 	ctx := &EvaluationContext{}
 	metadata := runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0)}
-	first := &countingHostArrayReference{metadata: metadata}
-	second := &countingHostArrayReference{metadata: metadata}
+	first := &identitylessCountingHostArrayReference{metadata: metadata}
+	second := &identitylessCountingHostArrayReference{metadata: metadata}
 	_, identities, err := ctx.snapshotHostArrayArgumentMetadata([]hostArrayMetadataRequest{
 		{inputIndex: 0, parameter: hostVariantArrayParameter("first"), reference: first},
 		{inputIndex: 1, parameter: hostVariantArrayParameter("second"), reference: second},
