@@ -3457,3 +3457,15 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Fix Dictionary.Remove zero-length slice panic | Committed on main | 100% |
 | Add sole-key removal regression coverage | Committed on main | 100% |
 | Focused and package-level runtime verification | Awaiting target-host execution | 0% |
+
+
+## 2026-12-24 — Dictionary CompareMode lock test fixture
+
+- [x] Diagnosed TestDictionaryCompareModeConstantsAndSupportedModes: it expected ErrDictionaryCompareMode after changing the mode, but had never inserted an entry. The implementation correctly permits changing CompareMode while the dictionary is empty.
+- [x] Inserted a key before attempting the mode change and asserted that the rejected change leaves CompareMode unchanged.
+- [ ] Run the focused Dictionary CompareMode tests and the full runtime package on the target host.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Correct CompareMode populated-dictionary test setup | Committed on main | 100% |
+| Verify CompareMode tests and runtime package | Awaiting target-host execution | 0% |
