@@ -903,3 +903,19 @@
 | Reuse Invoke scope lease during ByRef synchronization | Implemented on main | 100% |
 | Focused three reported regressions | Awaiting synchronized Windows execution | 0% |
 | Full local Go suite | Pending focused verification | 0% |
+
+## 2026-12-25 — Strengthen Invoke/ByRef close-race regression
+
+- Extended the existing `TestInvokeNativeAutomationDispatchHoldsScopeLeaseUntilSyscallReturns` in `automation_invoke_windows_test.go` so the fake COM call receives a real `VT_VARIANT | VT_BYREF` argument and replaces its pointed VARIANT while the scope close request is pending.
+- The test now verifies not only that Close waits for the native syscall, but also that the post-syscall ByRef synchronization publishes the replacement value (42) to the caller reference before the outer Invoke lease is released and cleanup proceeds.
+- This specifically exercises the repaired `syncByReferencesWithScopeLease(false)` path rather than merely exercising the no-ByRef fast path.
+- Regression commit: `1bf06cbf494d63a242efecbaafdb7a60d5672f32`.
+- No Go tests were executed in this editing session; Windows verification remains pending and CI is ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Invoke ByRef writeback under concurrent scope close | Regression strengthened with actual VT_BYREF replacement | 100% implemented |
+| Event typelib fixture normalization | Implemented | 100% |
+| Property Put diagnostic discrepancy | Current main test/source agree; local checkout/cache verification needed | 100% source |
+| Focused Windows regression execution | Awaiting local execution | 0% |
+| Full local Go suite | Pending focused verification | 0% |
