@@ -7554,6 +7554,12 @@ func TestAutomationOwnedReferenceStageBatchQueuesCloneCleanupDuringAnotherCleanu
 	case <-time.After(2 * time.Second):
 		t.Fatal("replaced staged owner's Release did not enter blocking callback")
 	}
+	tx.mu.Lock()
+	activeCleanupAtCloneAdmission := tx.activeCleanupOperations
+	tx.mu.Unlock()
+	if activeCleanupAtCloneAdmission != 1 {
+		t.Fatalf("active cleanup operations at concurrent Clone admission = %d, want 1", activeCleanupAtCloneAdmission)
+	}
 
 	state := &partialAutomationCloneRetryState{calls: make(map[string]int)}
 	partial := &partialAutomationCloneRetryObject{name: "concurrent-partial-clone", state: state, failCloseOnce: true}
@@ -7568,7 +7574,7 @@ func TestAutomationOwnedReferenceStageBatchQueuesCloneCleanupDuringAnotherCleanu
 		t.Fatalf("concurrent failed StageBatch error = %v, want provider error", stageErr)
 	}
 	if state.calls["concurrent-partial-clone"] != 1 {
-		t.Fatalf("partial clone initial cleanup attempts = %d, want 1", state.calls["concurrent-partial-clone"])
+		t.Fatalf("partial clone initial cleanup attempts = %d, want 1 (active cleanup operations at admission = %d; cleanup order = %v)", state.calls["concurrent-partial-clone"], activeCleanupAtCloneAdmission, state.order)
 	}
 	tx.mu.Lock()
 	pendingCloneCleanup := len(tx.pendingCloneCleanup)
@@ -8351,6 +8357,10 @@ func TestAutomationOwnedReferenceTransactionRollbackReleaseCanReenter(t *testing
 	initial.failFirst = true
 	tx, err = BeginAutomationOwnedReferenceTransaction(cell)
 	if err != nil { t.Fatal(err) }
+	snapshotClone := initial.lastClone
+	if snapshotClone == nil {
+		t.Fatal("Begin did not retain the expected transaction snapshot clone")
+	}
 	if err := tx.Stage(cell, AutomationValue{VARTYPE: AutomationVTUnknown, Value: &automationOwnedObjectFixture{}}); err != nil { t.Fatal(err) }
 
 	done := make(chan error, 1)
@@ -8362,7 +8372,9 @@ func TestAutomationOwnedReferenceTransactionRollbackReleaseCanReenter(t *testing
 		t.Fatal("Rollback deadlocked when Release callback re-entered transaction")
 	}
 	if callbackCalls != 1 { t.Fatalf("Release callback calls after Rollback = %d, want 1", callbackCalls) }
-	if err := tx.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup: %v", err) }
+	if err := tx.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup: %v (snapshot clone Release calls = %d, callback calls = %d)", err, snapshotClone.closeCalls, callbackCalls)
+	}
 	if callbackCalls != 2 { t.Fatalf("Release callback calls after retry = %d, want 2", callbackCalls) }
 	if err := cell.Close(); err != nil { t.Fatal(err) }
 }
