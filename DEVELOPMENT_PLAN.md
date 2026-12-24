@@ -3863,3 +3863,12 @@ The supplied failure is timestamped before this fix. Source-level ownership acco
 | Host transaction adapter and full-suite verification | Pending local run | 0% |
 
 The supplied failure predates this fixture correction. Source-level ownership accounting is consistent with the expected retain/release counts; no local Go test pass is claimed.
+
+
+### Follow-up — stale scalar Stage retain-count report
+
+- [x] Rechecked `TestPublicHostTransactionAdapterStageRetainsNativeObjectForCallbackOnly` on current `main`: the source is now created with `runtimebridge.CloneOwnedObjectReferences(runtimebridge.ObjectValue(owner))`, which invokes the native owner's Retain contract for the scalar Object Variant.
+- [x] The supplied log timestamp (2026-12-25 06:08:01 +08:00) predates the fixture correction commit; its `source Retain calls = 0` observation corresponds to the earlier borrowed `ObjectValue(owner)` fixture, not the current source.
+- [ ] Rerun the focused success and callback error/panic tests against synchronized current `main`; use only a fresh failure report to diagnose any remaining issue.
+
+This report is stale relative to the current fixture correction. No additional code change is warranted from this old output; runtime verification remains pending.
