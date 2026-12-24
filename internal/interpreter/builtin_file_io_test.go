@@ -6549,6 +6549,29 @@ func TestSeekPastEOFRejectsProviderThatDoesNotActuallyExtend(t *testing.T) {
 }
 
 
+func TestWritePrintSpacesFileNumberAppliesWidthModuloBeforeAllocationLimit(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	if err := ctx.OpenFileNumber(56, "spc-width-modulo-overflow.txt", VBAFileOutput, VBAFileWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetFileWidthNumber(56, 80); err != nil {
+		t.Fatal(err)
+	}
+	const maxInt64 = int64(^uint64(0) >> 1)
+	if err := ctx.WritePrintSpacesFileNumber(56, maxInt64); err != nil {
+		t.Fatalf("Spc(MaxInt64) with Width 80 = %v, want success after modulo", err)
+	}
+	if got, want := string(fs.files["spc-width-modulo-overflow.txt"].data), strings.Repeat(" ", 47); got != want {
+		t.Fatalf("Spc(MaxInt64) with Width 80 wrote %d bytes, want %d", len(got), len(want))
+	}
+	if got := ctx.openFiles[56].lineColumn; got != 47 {
+		t.Fatalf("line column after width-limited Spc = %d, want 47", got)
+	}
+	if err := ctx.CloseAllFiles(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestVBAPrintSpcModuloAndTabAtCurrentColumn(t *testing.T) {
 	t.Run("Spc applies modulo before line wrapping", func(t *testing.T) {
 		ctx, fs := newFileIOContext()
