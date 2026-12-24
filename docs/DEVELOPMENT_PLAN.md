@@ -6734,3 +6734,21 @@ Commit: `a32c8f065a37a9ed33a07f27a20d0e1ca8bd091a`. GitHub source editing does n
 | Full local Go suite | Pending focused verification | 0% |
 
 **Verification boundary:** the existing test was updated on main and source re-fetch is pending. No Go tests were executed. CI/Actions ignored.
+
+## 2026-12-25 — Supply complete owner fence in Applying-receipt recovery regression
+
+- [x] Diagnosed `TestMutationRecoveryUpgradesApplyingReceiptToNewOwnerEpoch`: its test-only `HostArgumentTransactionMutationFence` supplied epoch 2 but omitted `OwnershipToken`. Fence validation correctly rejects incomplete proofs before the Host-side atomic mutation boundary.
+- [x] Updated the existing test fixture with a non-empty new-owner token while retaining epoch 2; added an assertion that the Host receives that exact token as well as epoch 2.
+- [x] Kept the regression in `host_argument_test.go`; no new test file and no relaxation of production fence validation.
+- [ ] Run `TestMutationRecoveryUpgradesApplyingReceiptToNewOwnerEpoch` locally; confirm Applying receipt upgrades to epoch 2 and Host receives the matching token/epoch.
+- [ ] Run adjacent mutation receipt recovery, fenced adapter validation, stale-owner rejection, and lease lifecycle regressions; then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify incomplete ownership fence fixture | Complete | 100% |
+| Add owner token and assert Host receives complete fence | Committed on main; runtime verification pending | 100% |
+| Focused Applying receipt recovery test | Pending local execution | 0% |
+| Adjacent receipt/fencing regressions | Pending local execution | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+**Verification boundary:** production fence validation remains unchanged. Test fixture and plan updates are committed to main; no Go test execution or pass is claimed. CI/Actions ignored.
