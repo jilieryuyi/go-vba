@@ -558,3 +558,11 @@ Next actions:
 - Production commits: `cc20ae7f30b0e9765cf55f3a174cf0f9a46489f8` and `da98888ea5eb3822d496bb5a57a353f2fe00a681`.
 - Extended the existing `diagnose-owned-reference.ps1` test list with `TestAutomationOwnedValueReplaceRetainsCleanupWhenOwnerClosesBeforeEnqueue` and `TestAutomationOwnedReferenceLifecycleStatusIncludesImmediateReentrantCleanup`; the existing reentrant retry test is already included. No new test files.
 - Next: pull current `main`, run `./diagnose-owned-reference.ps1`, then send the full log. No Go tests executed in this GitHub-only workflow; no pass claimed. CI ignored.
+
+
+## Continuation — 2026-12-24 independent resource-close retry regression
+
+- Static review confirmed the merged immediate/ordinary owner batch retains acquisition ordering, unified LIFO sorting, and in-flight owner de-duplication.
+- Added `TestAutomationResourceScopeRetryAfterIndependentCloseDrainsStaleError` to the existing `internal/runtime/automation_resources_test.go`. It deterministically overlaps direct resource Close with scope Close, then checks that the drained scope's second Close returns nil while WaitForClose still reports the immutable first-attempt result.
+- Added this test to the existing `diagnose-owned-reference.ps1` focused runner; no new test files.
+- Test execution remains pending on the user's synchronized Windows checkout. No Go test pass is claimed; CI ignored.
