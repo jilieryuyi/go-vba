@@ -90,3 +90,15 @@ Verification: source review confirms the field proxy now captures the concrete d
 Progress: 4/4 completed (100%).
 
 Verification: source review confirms the field proxy previously queried only the active lexical UDT registry for the array element's receiver type. When that lookup was suspended, the field's declared type was never discovered. It now recovers the receiver declaration from the runtime UDT identity registered to its owning module, then resolves the field metadata. Go tests were not executed in this remote-edit workflow. CI results are intentionally ignored as requested.
+
+
+## Current task: EOF rejects negative provider size
+
+- [x] Trace the failure to the Input-mode file provider fixture rather than EOF size validation.
+- [x] Seed `negative-size.txt` in the existing in-memory filesystem before opening it in Input mode, so the test reaches the injected negative `Size()` result.
+- [x] Keep the regression test in the existing `internal/interpreter/builtin_file_io_test.go`; no new test file.
+- [x] Review that EOF and LOF still assert rejection of the negative provider size.
+
+Progress: 4/4 completed (100%).
+
+Verification: the shared `memoryIOFileSystem.OpenFile` intentionally rejects missing files in Input mode. The test previously attempted to open an unseeded path and failed before installing `invalidSizeVBAStream`; the fixture now creates the file first. Go tests were not executed in this remote-edit workflow. CI results are intentionally ignored as requested.
