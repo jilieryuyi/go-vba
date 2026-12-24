@@ -14794,3 +14794,68 @@ func TestHostProcedureMixedArrayScalarRollbackContinuesAfterScalarCompensationFa
 		t.Fatalf("third scalar after unknown commit = %d, want published value 31", got)
 	}
 }
+
+
+func TestSnapshotHostArgumentTransactionsRejectsTypedNilCoordinatorAndHandle(t *testing.T) {
+	validCoordinator := &atomicHostTransactionCoordinator{}
+	var typedNilCoordinator *atomicHostTransactionCoordinator
+	var typedNilHandle *struct{ name string }
+
+	tests := []struct {
+		name        string
+		coordinator runtime.HostArgumentTransactionCoordinator
+		handle      any
+	}{
+		{
+			name:        "typed nil coordinator",
+			coordinator: typedNilCoordinator,
+			handle:      "handle-A1",
+		},
+		{
+			name:        "typed nil location handle",
+			coordinator: validCoordinator,
+			handle:      typedNilHandle,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			base := &atomicHostTransactionReference{
+				coordinator: validCoordinator,
+				domain:      "workbook-1",
+				location: runtime.HostArgumentTransactionLocation{
+					Identity: "cell-A1",
+					Handle:   "base-handle",
+				},
+			}
+			reference := &fixedHostTransactionDescriptorReference{
+				atomicHostTransactionReference: base,
+				descriptor: runtime.HostArgumentTransactionDescriptor{
+					Coordinator:    test.coordinator,
+					CoordinatorID:  "atomic-host-coordinator",
+					DomainIdentity: "workbook-1",
+					Location: runtime.HostArgumentTransactionLocation{
+						Identity: "cell-A1",
+						Handle:   test.handle,
+					},
+				},
+			}
+			parameters := []*ast.Parameter{{
+				Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef,
+			}}
+			supplied := []HostCallArgument{{
+				Value: runtime.Empty(), Reference: reference,
+			}}
+
+			_, err := snapshotHostArgumentTransactions(
+				parameters, supplied, []int{0}, map[int]string{0: "cell-A1"},
+			)
+			if !errors.Is(err, ErrUnsupportedArgument) {
+				t.Fatalf("snapshot error = %v, want ErrUnsupportedArgument", err)
+			}
+			if !strings.Contains(err.Error(), "argument 1") {
+				t.Fatalf("snapshot error = %v, want failure attributed to argument 1", err)
+			}
+		})
+	}
+}
