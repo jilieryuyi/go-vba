@@ -5557,7 +5557,7 @@ func TestAutomationOwnedValueRetryPendingCleanupDoesNotRetainInFlightScope(t *te
 		}
 	}()
 	scope := &AutomationResourceScope{}
-	_, err := scope.Own(func() error {
+	resource, err := scope.Own(func() error {
 		close(started)
 		<-release
 		return nil
@@ -5566,7 +5566,6 @@ func TestAutomationOwnedValueRetryPendingCleanupDoesNotRetainInFlightScope(t *te
 		t.Fatalf("Own resource: %v", err)
 	}
 	owner := &AutomationOwnedValue{pendingCleanup: []*AutomationResourceScope{scope}}
-	resource := scope.resources[0]
 	go func() { done <- resource.Close() }()
 	select {
 	case <-started:
