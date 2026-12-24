@@ -992,3 +992,11 @@ Important newly verified contract conflict:
   `go test ./internal/interpreter -run '^(TestResumeNextInsideGoSubNestedInForEachPreservesEnumerator|TestResumeNextInsideNestedGoSubFramesInForEach|TestUnrelatedExecuteCannotConsumeSuspendedGoSubFrames|TestNestedLoopContinuationsShareUpdatedGoSubCursor)$' -count=1 -v -timeout 60s`
 - Separately investigate `TestProcedureGoSubForBoundaryErrorUsesOnErrorHandler/GoTo_handler_and_Resume_Next`. Inspect whether synthetic error 92 is reached and whether `Err.Number` is read before or after `Resume Next`; do not alter expected semantics without checking adjacent Err-state tests.
 - No local compile or test was run in this GitHub editing session. Ignore CI/Actions.
+
+
+## Follow-up — error-92 handler assertion timing
+
+- Test-only commit: `37a5dd24fd4f1cdbe8d3fa99109efc2c70cf9593`.
+- The error-92 boundary test's handler was reached; the only reported failed assertion was `errNumber`. The test previously read `Err.Number` after explicit `Resume Next`, which clears the active error state.
+- Updated the existing test: the GoTo handler captures `Err.Number` before `Resume Next`; the `On Error Resume Next` case still captures it after the skipped fault because no explicit Resume statement executes.
+- Runtime error-92 dispatch was not changed. Focused and full local tests remain unrun in this GitHub-only session.
