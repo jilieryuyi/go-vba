@@ -58,6 +58,7 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 		// receiver cell before evaluating it as an Object; otherwise a chain
 		// such as root.Child.Record.Items can incorrectly fail at Object().
 		var receiver runtime.Variant
+		var err error
 		receiverResolved := false
 		if receiverCell, cellErr := c.resolveLValue(node.Receiver); cellErr == nil {
 			receiverValue, valueErr := receiverCell.currentValue()
@@ -169,6 +170,7 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 			// parent chain. A Host Property Get may return a UDT value that owns
 			// an array field; it is not an Object and must not reach Object().
 			var receiver runtime.Variant
+			var err error
 			receiverResolved := false
 			if receiverCell, cellErr := c.resolveLValue(member.Receiver); cellErr == nil {
 				receiverValue, valueErr := receiverCell.currentValue()
