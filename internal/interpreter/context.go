@@ -5606,7 +5606,7 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 	}
 	if file.mode == VBAFileRandom {
 		if int64(len(data)) > file.recordLen {
-			return fmt.Errorf("Put: value width %d exceeds Random record length %d", len(data), file.recordLen)
+			return fmt.Errorf("Put: %w: value width %d exceeds Random record length %d", ErrBadRecordLength, len(data), file.recordLen)
 		}
 		buffer := make([]byte, int(file.recordLen))
 		copy(buffer, data)
