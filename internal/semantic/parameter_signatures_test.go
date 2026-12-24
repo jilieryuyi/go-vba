@@ -161,6 +161,7 @@ func TestDiagnoseParameterSignaturesForHostConstructedAST(t *testing.T) {
 		{"ParamArray wrong type", []*ast.Parameter{{NodeBase: ast.NodeBase{Span: span}, ParamArray: true, IsArray: true, Type: longType}}, "SEM020"},
 		{"ParamArray missing suffix", []*ast.Parameter{{NodeBase: ast.NodeBase{Span: span}, ParamArray: true, Type: variantType, Passing: ast.ByVal}}, "SEM021"},
 		{"ParamArray with explicit dimensions", []*ast.Parameter{{NodeBase: ast.NodeBase{Span: span}, ParamArray: true, IsArray: true, Dimensions: []*ast.ArrayBound{{}}, Type: variantType, Passing: ast.ByVal}}, "SEM021"},
+		{"ParamArray with explicit rank", []*ast.Parameter{{NodeBase: ast.NodeBase{Span: span}, ParamArray: true, IsArray: true, ArrayRank: 2, Type: variantType, Passing: ast.ByVal}}, "SEM021"},
 		{"ParamArray not ByVal", []*ast.Parameter{{NodeBase: ast.NodeBase{Span: span}, ParamArray: true, IsArray: true, Type: variantType, Passing: ast.ByRef}}, "SEM029"},
 		{"Optional non-Variant without default", []*ast.Parameter{{NodeBase: ast.NodeBase{Span: span}, Optional: true, Type: longType}}, "SEM024"},
 		{"default without Optional", []*ast.Parameter{{NodeBase: ast.NodeBase{Span: span}, Type: longType, Default: &ast.LiteralExpression{}}}, "SEM025"},
