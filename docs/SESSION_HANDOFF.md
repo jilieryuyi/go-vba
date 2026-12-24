@@ -1179,3 +1179,11 @@ Important newly verified contract conflict:
 - Failure: `TestHostStageCleanupSchedulerRunsReadyTasksAndDefersBlockedPrerequisites` showed the ready dependent snapshot was released, but the prerequisite remained pending. The scheduler used `blocked && !progressed` and therefore returned nil after independent progress; `Close` subsequently returned a generic invalid-transaction error for the nonempty queue instead of `ErrCleanupDependencyBlocked`.
 - Commit `0c792cd6785f551ef4114631dcc9c29f91b65db4` changes all three cleanup queues (clone, Stage, dependent Stage) to surface the blocked-dependency sentinel whenever any blocked prerequisite remains, even if other tasks progressed. Completed independent tasks remain completed.
 - Validate focused scheduler, dependency ordering, retry and Host Close barrier tests, then full local suite. Ignore CI/Actions. Tests not executed via GitHub editing; status unverified.
+
+
+## Continuation — lease-backed recovery fixture did not publish state
+
+- Failure: `TestLeaseBackedRecoveryPublishesHostEpochWhenAllReceiptsAlreadyApplied` failed on initial recovery with “Host mutation returned success but ExpectedAfter was not observed”.
+- Root cause: `explicitIdempotencyFencedMutationAdapterFixture.ApplyMutationWithIdempotencyKeyAndFencingEpoch` increments counters but does not change `observed`. Production reconciliation correctly observes again after Apply and refuses to mark Applied when the Host remains at ExpectedBefore.
+- Commit `a61fd9146945f667b606bd4d1a76bbcbe26220c1` updates the specific test fixture setup with an `afterApply` callback that publishes `ExpectedAfter`. No production code changed.
+- Validate focused test, adjacent lease-backed recovery and receipt tests, then full local suite. Ignore CI/Actions. Tests not executed through GitHub editing; status unverified.
