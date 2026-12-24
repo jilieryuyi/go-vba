@@ -1,3 +1,22 @@
+## 2026-12-25 — Host data callback panic containment
+
+- [x] Diagnosed the three scalar/array callback failures: hostile panic Stringer formatting was escaping as fmt's internal `%!v(PANIC=...)` diagnostic instead of the stable fallback. Hardened `safePublicHostPanicMessage` to recognize and replace fmt's internally recovered Stringer panic diagnostic, while retaining direct Stringer invocation behind a recovery boundary.
+- [x] Corrected the StageArray panic test fixture: the previous zero-value Variant and empty metadata were rejected before callback invocation. The test now supplies a valid one-element Long array, matching default/bounds, and a valid location so the panic callback is actually exercised.
+- [ ] Run `go test -count=1 -run='^TestPublicHostTransactionDataCallbacksContainPanics$' -v -parallel=1 -timeout=1m0s .`.
+- [ ] Run sibling `TestPublicHostTransactionDataCallbacksContainHostileErrors`, terminal callback panic/error tests, and related array validation/cleanup tests.
+- [ ] Run broader package tests. CI/Actions ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Panic formatter fallback | Hardened against fmt's swallowed Stringer panic diagnostic | 100% code |
+| StageArray panic fixture | Valid input reaches Host callback | 100% code |
+| Focused local verification | Not run in this GitHub editing session | 0% |
+| Adjacent verification | Pending | 0% |
+
+Implementation commit: `d2b0db582b67b307e56273981b6eef2d0af8d202`. Test commit: `f89cd7129b57076728c3bb5b2565b4e99f772c98`. No local Go tests executed; CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — StageArray hostile-error test fixture
 
 - [x] Diagnosed `TestPublicHostTransactionDataCallbacksContainHostileErrors/StageArray`: its callback was never reached because the test supplied a zero-value Variant and empty array metadata; StageArray correctly rejected the invalid staged value before invoking Host code.
