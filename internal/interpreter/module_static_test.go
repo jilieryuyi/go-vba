@@ -752,8 +752,11 @@ func TestModuleStaticResetRetainsEnvironmentDependencyTokenAcrossRetry(t *testin
 	if err := ctx.ResetModuleStaticLocals("StaticTokenProbe"); err != nil {
 		t.Fatalf("retry Static reset: %v", err)
 	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentRetry); got != 0 {
+		t.Fatalf("pending Environment retry tokens after retry=%d, want 0", got)
+	}
 	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerEnvironment); got != 0 {
-		t.Fatalf("pending Environment tokens after retry=%d, want 0", got)
+		t.Fatalf("pending initial Environment tokens after retry=%d, want 0", got)
 	}
 	if environment.contextCleanupToken != nil {
 		t.Fatal("completed Environment token remains in context ownership map")
