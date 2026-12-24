@@ -706,6 +706,15 @@ func TestCurrentOwnedHostArrayReadRetriesSourceReleaseFailure(t *testing.T) {
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("context Close should retry failed source-read Release: %v", err)
 	}
+	// Context teardown owns only the transient Property Get result; the two
+	// Host property arrays remain alive until the explicit Host teardown below.
+	// Each array contains its default object plus two indexed objects.
+	if got, want := host.state.active, 6; got != want {
+		t.Fatalf("active object references after Context.Close = %d, want %d Host-owned references only (IDs=%v, pending Variant cleanup=%d)", got, want, host.state.activeIDs, len(ctx.pendingVariantCleanup))
+	}
+	if got := len(ctx.pendingVariantCleanup); got != 0 {
+		t.Fatalf("pending Context Variant cleanup entries after Close = %d, want 0", got)
+	}
 	for name, value := range host.values {
 		if err := runtime.CloseOwnedObjectReferences(value); err != nil {
 			t.Fatalf("close Host property %s: %v", name, err)
