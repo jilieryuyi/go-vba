@@ -703,3 +703,21 @@ Gate correction commit: `ae735befc3632a5f494d661c243098bad2ef00e1`.
 | Rollback Release callback reentrancy | Existing regressions cover Read and rejected Stage re-entry; execution pending | 85% |
 | Focused Runtime verification | Awaiting Windows execution | 0% |
 | Full local Go suite | Pending focused verification | 0% |
+
+
+## 2026-12-24 — Fix terminal Stage cleanup and partial-Clone retry leakage
+
+- [x] Reproduced the reported failure pattern by tracing the admitted Stage/StageBatch path after Rollback: late candidates were routed through the reentrant rejected-Stage queue even though they belonged to operations admitted before the terminal transition.
+- [x] Change admitted Stage and StageBatch operations that observe the closed transaction after Clone to release their fresh candidates through `closeOwnersIsolated`. The reentrant `closeRejectedStage` path remains for Stage calls admitted after the transaction is already closed.
+- [x] Separate concurrent StageBatch candidate accounting from snapshot accounting in `TestAutomationOwnedReferenceRollbackDuringConcurrentStageBatches`; the prior fixture reused each candidate gate for the transaction snapshot, although Rollback deliberately defers snapshot cleanup while batches remain active.
+- [x] Make final-operation cleanup handoff leave the entire partial-Clone queue untouched. It may drain ordinary owner cleanup, but it is not an explicit retry boundary for failed Clone rollback scopes. Explicit `RetryCleanupStatus` and terminal cleanup after Stage quiescence retain authority to retry them.
+- [ ] Run the three reported regressions with `-count=1 -v` on Windows, then run `go test ./internal/runtime -count=1 -timeout=300s`.
+- [ ] After focused/runtime verification, run the full local suite. CI remains ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Late Stage candidate double-release path | Fix committed; runtime execution pending | 90% |
+| Concurrent StageBatch snapshot/candidate accounting | Fixture corrected; runtime execution pending | 90% |
+| Partial-Clone implicit retry boundary | Fix committed; runtime execution pending | 90% |
+| Focused Runtime verification | Awaiting Windows execution | 0% |
+| Full local Go suite | Pending focused verification | 0% |
