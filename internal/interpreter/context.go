@@ -361,6 +361,9 @@ type EvaluationContext struct {
 	// GoSub is issued by a nested loop or conditional body, which owns only its
 	// own sub-slice of statements.
 	procedureGoSubScope      *executionFrame
+	// activeGoSubCursor is borrowed only while a statement is being dispatched. Structured statement bodies execute through nested Execute calls and must share the owning procedure's live Return stack.
+	activeGoSubCursor *goSubFrameCursor
+	activeGoSubCursorCallDepth int
 	procedures               map[string]*ast.ProcedureDeclaration
 	procedureModules         map[string]*moduleRuntime
 	ambiguousProcedures      map[string]bool
@@ -7616,6 +7619,9 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 	if err := c.ensureOpen(); err != nil {
 		return err
 	}
+	if c.activeGoSubCursor != nil && c.activeGoSubCursorCallDepth == c.callDepth {
+		return c.executeWithGoSubFrames(statements, c.activeGoSubCursor)
+	}
 	return c.executeWithGoSubFrames(statements, &goSubFrameCursor{})
 }
 
@@ -7804,7 +7810,10 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 		// continuation execution before handling its control-flow signal.
 		cursor.frames = cloneGoSubReturnFrames(frame.goSubReturnStack)
 		statement := frame.statements[frame.pc]
+		previousGoSubCursor, previousGoSubCursorCallDepth := c.activeGoSubCursor, c.activeGoSubCursorCallDepth
+		c.activeGoSubCursor, c.activeGoSubCursorCallDepth = cursor, c.callDepth
 		err := c.ExecuteStatement(statement)
+		c.activeGoSubCursor, c.activeGoSubCursorCallDepth = previousGoSubCursor, previousGoSubCursorCallDepth
 		frame.goSubReturnStack = cloneGoSubReturnFrames(cursor.frames)
 		if err == nil {
 			frame.pc++
