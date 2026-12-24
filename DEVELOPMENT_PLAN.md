@@ -840,3 +840,20 @@ Gate correction commit: `ae735befc3632a5f494d661c243098bad2ef00e1`.
 | Multiple cleanup-panic independent retention | Investigation ongoing | 45% |
 | Focused StageBatch regressions | Pending executable test access | 0% |
 | Runtime package and full local suite | Pending | 0% |
+
+
+### Follow-up implementation — defer all retained partial-Clone scopes
+
+- [x] Changed `StageBatch` so every `AutomationCloneError` carrying a retained cleanup scope is marked deferred after its initial Clone-side rollback attempt. This applies to ordinary Release errors and panic-classified failures.
+- [x] The failed Clone scope is no longer retried during the initial `StageBatch` failure return. Successfully cloned peers still receive their independent initial Release attempt through `closeOwnersIsolated`.
+- [x] This preserves the intended sequence: initial Clone rollback attempt, candidate-owner initial cleanup, then (only on explicit `RetryCleanup`) the retained Clone and owner obligations in shared reverse-acquisition order. It also prevents a panic in one cleanup class from triggering an extra attempt while another independent panic is still being recorded.
+- [ ] Verify the panic-order, multiple-panic, and concurrent-cleanup handoff regressions using local Go tests.
+- [ ] Review terminal Rollback behavior with deferred scopes to ensure its quiescence retry remains the only implicit retry boundary.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Rollback quiescence handoff after isolated terminal cleanup | Implemented; tests not run | 80% |
+| StageBatch initial cleanup ordering and duplicate partial-Clone retry | Implemented; tests not run | 85% |
+| Multiple independent cleanup-panic retention | Shared retry boundary corrected; tests not run | 75% |
+| Focused StageBatch regressions | Awaiting local execution | 0% |
+| Runtime package and full local Go suite | Pending focused verification | 0% |
