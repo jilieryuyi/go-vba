@@ -691,3 +691,10 @@ Next actions:
 - Next run:
   `go test ./internal/interpreter -run '^(TestHostMemberMultidimensionalUDTArrayNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext)$' -count=1 -v -timeout 30s`
 - If these pass, run adjacent shared proxy revision/re-entrancy/interface-view/UDT array tests, then the full local suite. Do not use CI/Actions results. This session did not execute Go tests, so all verification remains pending.
+
+
+## Follow-up — Single-read Host receiver dispatch
+
+- Commit `75c580e14cda13d4ad0a48464ed695a1f2015a44` updates both ordinary and indexed member l-value paths to reuse the already-read non-UDT receiver Variant for Object dispatch. This prevents an unnecessary second Host receiver evaluation introduced by the UDT-first probe.
+- Re-run the three focused tests in `host_udt_array_byref_chain_test.go` and pay special attention to `root.reads["child"]` and indexed Property Get counts. Also run adjacent object member, indexed property, UDT field and array alias tests.
+- No tests were executed in this session; this follow-up is not verified.
