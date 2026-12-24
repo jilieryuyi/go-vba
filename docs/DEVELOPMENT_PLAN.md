@@ -3769,6 +3769,8 @@ Verification: the failing lookup occurred before any array-field resolution beca
 - [x] Found that SEM021 checked only `IsArray`, `Dimensions`, and defaults; it did not reject a ParamArray carrying the newly introduced nonzero `ArrayRank` metadata.
 - [x] Updated semantic ParamArray validation to require `ArrayRank == 0`, keeping the parser and semantic contracts consistent.
 - [x] Added the regression to the existing `internal/semantic/parameter_signatures_test.go`; no new test file.
+
+- [x] Extended Property accessor index-contract comparison to include explicit array rank, and added a mismatched-rank regression to the existing semantic test file.
 - [ ] Run the focused semantic signature tests and adjacent parser/ParamArray tests locally. Ignore CI results.
 
 | Work item | Status | Progress |
@@ -3776,6 +3778,7 @@ Verification: the failing lookup occurred before any array-field resolution beca
 | Detect ParamArray explicit-rank semantic gap | Complete | 100% |
 | Enforce empty suffix rank in semantic validation | Committed on main; awaiting Go tests | 100% |
 | Host-constructed AST regression | Committed on main; awaiting Go tests | 100% |
+| Property accessor explicit-rank contract and regression | Committed on main; awaiting Go tests | 100% |
 | Focused local Go test verification | Pending; current environment cannot resolve github.com | 0% |
 
-**Verification:** source review confirms semantic validation now rejects `ParamArray values(,)` even when the AST is constructed directly by a Host rather than parsed from source. Local Go tests were not executed; CI results are intentionally ignored.
+**Verification:** source review confirms semantic validation now rejects `ParamArray values(,)` even when the AST is constructed directly by a Host rather than parsed from source. Local Go tests were not executed; CI results are intentionally ignored. A second review found that Property Get/Let/Set index-contract comparison also needed to include the new explicit rank field; that comparison and its same-file regression are included in this task.
