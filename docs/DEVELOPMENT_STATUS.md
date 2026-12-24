@@ -989,3 +989,12 @@
 - Follow-up source audit found existing Property Set tests predominantly pass a real class instance. Updated the Exit matrix to register `ExitSignalMatrixSource`, instantiate it, and invoke `Set item.Value = source` rather than using `Nothing` as the assignment operand.
 - This isolates the intended test (invalid Exit target inside a dispatched Property Set accessor) from any special handling of null object assignment. Commit: `a19ced0e4cd7c383bca05eba594017bf58640cec`.
 - Focused test and package execution remain pending; no test pass is claimed. CI ignored.
+
+ 
+## 2026-12-25 — Repeated Exit matrix report does not match current main source
+
+- Latest user report: full suite exceeded the outer 5m15s limit and reported 373 failures. The three retained Property Let/Set matrix failures still say `unknown VBA identifier: CheckExit`.
+- Current remote `main` is `bacd2549d9051628ef9bd49f305149758dcdc250`. Its current Property Let/Set branches execute assignment statements (`item.Value = 1` / `Set item.Value = source`); `CheckExit` is invoked only for Sub/Function/Property Get. Thus this failure text cannot be produced by the currently committed Property Let/Set branch as inspected.
+- Existing Property Set tests in `property_test.go` confirm class-instance assignment is an established fixture pattern. No speculative code change made.
+- Required next evidence: local HEAD SHA, `git status --short`, and the current matrix source lines 2937–2983. The local checkout must be synchronized to `bacd2549d9051628ef9bd49f305149758dcdc250` before the focused matrix is rerun. If it reproduces there, investigate actual property dispatch from that exact source.
+- No Go test pass is claimed; CI ignored.
