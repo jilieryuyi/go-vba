@@ -7665,7 +7665,7 @@ func TestSnapshotHostArgumentLocationsSamplesEachByRefIdentityOnce(t *testing.T)
 		{Value: runtime.Empty(), Reference: first},
 		{Value: runtime.Empty(), Reference: second},
 	}
-	identities, registry, err := snapshotHostArgumentLocations(parameters, supplied, []int{0, 1})
+	identities, _, registry, err := snapshotHostArgumentLocations(parameters, supplied, []int{0, 1})
 	if err != nil {
 		t.Fatalf("snapshot locations: %v", err)
 	}
@@ -7685,7 +7685,7 @@ func TestSnapshotHostArgumentLocationsSamplesEachByRefIdentityOnce(t *testing.T)
 
 func TestSnapshotHostArgumentLocationsRejectsNilByRefReference(t *testing.T) {
 	parameters := []*ast.Parameter{{Name: "value", Passing: ast.ByRef}}
-	_, _, err := snapshotHostArgumentLocations(parameters, []HostCallArgument{{Value: runtime.Empty()}}, []int{0})
+	_, _, _, err := snapshotHostArgumentLocations(parameters, []HostCallArgument{{Value: runtime.Empty()}}, []int{0})
 	if !errors.Is(err, ErrUnsupportedArgument) {
 		t.Fatalf("error = %v, want ErrUnsupportedArgument", err)
 	}
