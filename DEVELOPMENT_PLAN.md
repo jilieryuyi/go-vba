@@ -931,3 +931,19 @@ Gate correction commit: `ae735befc3632a5f494d661c243098bad2ef00e1`.
 | Nested VARIANT outer-lease final cleanup | Diagnostic assertions added; root cause awaits Windows execution | 70% |
 | Focused regression verification | Awaiting local execution | 0% |
 | Runtime package and full local Go suite | Pending focused verification | 0% |
+
+
+## 2026-12-25 — Strengthen nested VARIANT close assertions
+
+- [x] Removed an unsynchronized read of `NativeAutomationVariantArg.initialized` while the scope's close goroutine may be running. The test now reads the flag under the variant mutex both while the outer lease is held and after the close attempt completes.
+- [x] Strengthened the final Windows assertion to require all three independent completion signals: the VARIANT resource is done, the scope reports `CleanupComplete`, and the native VARTYPE has been reset to `VT_EMPTY`. Failure output retains the scope status and resource state to distinguish ownership retention from an incomplete VariantClear.
+- [ ] Run the nested VARIANT regression on Windows/amd64. This change tightens the test and removes a test-side data race; it does not claim to fix a production cleanup failure.
+- [ ] Re-run the Close/Retry LIFO regressions and the full local test suite after the latest queue-handoff changes. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Active retry / terminal Close queue handoff | Implementation updated; local verification pending | 95% |
+| Re-entrant owner/source LIFO ordering | Implementation updated; local verification pending | 95% |
+| Nested VARIANT outer-lease final cleanup | Test synchronization and completion assertions strengthened; Windows verification pending | 80% |
+| Focused regression verification | Awaiting local execution | 0% |
+| Runtime package and full local Go suite | Pending focused verification | 0% |
