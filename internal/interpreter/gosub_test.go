@@ -334,7 +334,7 @@ func TestResumeNextInsideGoSubNestedInDoWhilePreservesBothContinuations(t *testi
 			t.Fatalf("resolve %s: %v", name, err)
 		}
 		if got, valueErr := value.Int64(); valueErr != nil || got != want {
-			t.Errorf("%s = %v (Int64=%d), %v; want %d", name, value, got, valueErr, want)
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
 	if ctx.resumeState.handlerActive {
@@ -3226,7 +3226,7 @@ func TestProcedureGoSubForBoundaryErrorUsesOnErrorHandler(t *testing.T) {
 					t.Fatalf("read %s: %v", name, err)
 				}
 				if got, valueErr := value.Int64(); valueErr != nil || got != want {
-					t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+					t.Errorf("%s = %v (Int64=%d), %v; want %d", name, value, got, valueErr, want)
 				}
 			}
 		})
