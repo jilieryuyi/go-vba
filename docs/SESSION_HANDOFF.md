@@ -624,3 +624,14 @@ Next actions:
 - Next run:
   `go test ./internal/interpreter -run '^(TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext|TestHostObjectNamedPropertySetThroughInterfaceView|TestInterfaceViewPropertySetThroughVBAAssignmentSyntax)$' -count=1 -v -timeout 30s`
 - Then run adjacent indexed external Property Get/Put ByRef and interface-view object Property Get/Set tests, followed by the full local suite. This session did not execute Go tests. Ignore CI/Actions results.
+
+
+## Continuation — 2026-12-25 external ByRef cache coherence
+
+- Follow-up static audit found the first cache implementation could retain a stale borrowed value after a setter callback returned an error (Host callbacks may partially mutate before failing), and a cache on one reconstructed proxy did not observe successful writes through a sibling proxy for the same stable Host location.
+- Updated the cache to compare a per-proxy epoch and the context-shared revision for the stable external property identity. Every setter attempt invalidates the local cache before callback dispatch. A successful setter repopulates only if no re-entrant/sibling write advanced the shared revision during that callback.
+- Owned Automation graphs are still never cached.
+- Existing file only: `internal/interpreter/external_registry.go`; no new test file. Plan/status/handoff were incrementally updated.
+- Next focused command:
+  `go test ./internal/interpreter -run '^(TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext|TestHostObjectNamedPropertySetThroughInterfaceView|TestInterfaceViewPropertySetThroughVBAAssignmentSyntax)$' -count=1 -v -timeout 30s`
+- Then run relevant proxy-revision and external property ByRef tests, followed by the full local suite. No Go tests were run in this session. Ignore CI/Actions results.

@@ -1195,3 +1195,22 @@
 | Focused regression verification | Awaiting local run | 0% |
 | Adjacent tests and full local suite | Pending focused run | 0% |
 
+
+
+## 2026-12-25 — External ByRef cache revision-coherence follow-up
+
+- Added a second consistency layer to the indexed external Property Get snapshot cache. Cache hits now validate both a per-cell epoch and the shared proxy revision associated with stable Host storage identity.
+- Setter attempts invalidate the cache before Host dispatch. This is intentional even on error because a callback may partially mutate Host storage before returning an error.
+- Successful writes republish a borrowed snapshot only if the shared revision did not change during the callback, preventing a re-entrant or sibling write from being hidden by the outer callback's cache update.
+- Owned Automation reference graphs remain excluded from caching.
+- Modified only the existing `internal/interpreter/external_registry.go` and the three existing development tracking documents; no new source or test files.
+- No Go tests were executed in this session.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Shared revision-aware cache hits | Implemented on main | 100% |
+| Failed setter invalidation | Implemented on main | 100% |
+| Re-entrant setter publication guard | Implemented on main | 100% |
+| Focused and adjacent regression tests | Awaiting local run | 0% |
+| Full local suite | Pending focused verification | 0% |
+

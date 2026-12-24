@@ -5405,3 +5405,24 @@ Code commit: `11736b7c3653d49e9846356ef8049c2e0c211106`.
 | Adjacent ByRef/property/interface regressions | Pending focused verification | 0% |
 | Full local Go suite | Pending focused verification | 0% |
 
+
+
+## 2026-12-25 — External ByRef cache revision coherence
+
+- [x] Audited the indexed external Property Get cache against the variable proxy revision contract.
+- [x] Cache hits now require the same local cache epoch and shared storage revision; separately reconstructed proxies for the same stable Host property therefore invalidate one another's snapshots after writes.
+- [x] Every setter attempt invalidates the local snapshot before invoking Host code, including failed callbacks that may have partially mutated storage.
+- [x] Successful setter results are cached only if no re-entrant/sibling write advanced the shared revision while the setter callback was executing. Owned Automation graphs remain uncached.
+- [ ] Run focused indexed external ByRef and interface-view regression tests locally; then run adjacent proxy revision and external Property Get/Put tests.
+- [ ] Run the full local Go suite after focused regressions pass. CI/Actions results are ignored; this GitHub-only session cannot execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| ByRef indexed Property Get snapshot | Implemented on main | 100% |
+| Shared revision invalidation across reconstructed proxies | Implemented on main | 100% |
+| Invalidate stale cache after failed/partial setter | Implemented on main | 100% |
+| Re-entrant setter cache publication guard | Implemented on main | 100% |
+| Focused regression verification | Awaiting local execution | 0% |
+| Adjacent proxy/property regression verification | Pending focused execution | 0% |
+| Full local Go suite | Pending focused execution | 0% |
+
