@@ -536,6 +536,22 @@ func (o *hostObject) HostByRefCompensationTasks() []HostByRefCompensationTask {
 	return append([]interpreter.HostByRefCompensationTask(nil), tasks...)
 }
 
+// HostByRefCompensationQueueStats returns a point-in-time snapshot of this
+// class object's retained Host ByRef recovery queue. Non-class HostObjects
+// report an empty snapshot.
+func (o *hostObject) HostByRefCompensationQueueStats() HostByRefCompensationQueueStats {
+	if o == nil || o.inner == nil {
+		return HostByRefCompensationQueueStats{}
+	}
+	manager, ok := o.inner.(interface {
+		HostByRefCompensationQueueStats() interpreter.HostByRefCompensationQueueStats
+	})
+	if !ok {
+		return HostByRefCompensationQueueStats{}
+	}
+	return manager.HostByRefCompensationQueueStats()
+ }
+
 // RetryHostByRefCompensation retries retained Host ByRef restores for this
 // class object. Host callbacks are invoked by the underlying runtime.
 func (o *hostObject) RetryHostByRefCompensation() error {
@@ -1472,6 +1488,7 @@ func frontEndError(stage string, diagnostics []source.Diagnostic) error {
 
 var (
 	_ HostObject                      = (*hostObject)(nil)
+	_ HostByRefRecoveryManager         = (*hostObject)(nil)
 	_ interpreter.HostObject          = (*publicHostAdapter)(nil)
 	_ runtime.ObjectIdentityProvider  = (*publicHostAdapter)(nil)
 	_ runtime.MemberReader            = (*publicHostAdapter)(nil)
