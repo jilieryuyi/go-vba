@@ -2569,3 +2569,23 @@ Test-fixture correction commit: `b3c607fb0d154fc19eff01e128ff32a82186a057`. No p
 | Focused/full local verification | Not run in this editing session | 0% |
 
 Diagnostic test commit: `1041302ef7cd24608c111887991a17ececdebd24`. No production runtime change was made; no test pass is claimed.
+
+
+## 2026-12-25 — Make source-Release cleanup diagnostics stage-complete
+
+- [x] Renamed the pre-teardown snapshot to the explicit `after Execute` stage.
+- [x] Included the post-Execute per-ID snapshot in Context.Close and per-ID assertion failures.
+- [x] Captured the post-Host-teardown count and per-ID map, and included both in clone/release balance failures.
+- [ ] Run the focused regression on the exact latest main revision. Use the three stage snapshots to identify the first ownership boundary where IDs diverge.
+- [ ] Only change runtime cleanup/cache behavior after a reproducible stage-specific imbalance is available.
+- [ ] Re-run identity-less metadata and partial-clone rollback tests, focused multi-target compensation tests, then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Source Release stage diagnostics | Execute, Context.Close, and Host teardown failure context captured | 95% |
+| Source Release runtime correction | Awaiting focused local reproduction; no production change justified yet | 0% |
+| Identity-less metadata regression | Current main interface and fixture agree; exact-revision local rerun pending | 70% |
+| Partial-clone rollback regression | Fixture setup corrected; exact-revision local rerun pending | 90% |
+| Focused/full local verification | Not run in this editing session | 0% |
+
+Diagnostic enhancement commit: `c3acbd602f3abafa964971094324275b4357aad8`. No runtime behavior or test expectations were changed; no Go test pass is claimed.
