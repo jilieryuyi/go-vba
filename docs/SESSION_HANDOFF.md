@@ -1,3 +1,14 @@
+## Continuation — public lease acquisition panic identity
+
+- Reported: `TestPublicSessionExposesLeaseAcquisitionPanicAndEarlierCleanupFailure`.
+- Public panic diagnostic must expose the raw Host identity (`z:second`), while internal lease registry keys remain namespaced. Public Session boundary now strips only the `identity:` namespace from `HostArgumentLeaseAcquirePanicError.Key` as it re-propagates the same panic object.
+- Lease adapter identity forwarding falls back to the embedded adapter when explicit capability storage is absent.
+- Test now separates Key and original panic `errors.Is` assertions; cleanup failure remains asserted independently.
+- Commits: `f58961c1a38b0fab67f937eb42e9a9b821b60e2b`, `206f32668a1be8623004dcc51e372d22e1fa99e1`.
+- Focused:
+  `go test -count=1 -run='^TestPublicSessionExposesLeaseAcquisitionPanicAndEarlierCleanupFailure$' -v -parallel=1 -timeout=1m0s .`
+  Then adjacent lease acquisition/identity panic tests. No local Go tests executed; CI/Actions ignored.
+
 ## Continuation — terminal callback panic regression
 
 - `TestPublicHostTransactionTerminalCallbacksContainPanics` reports the same Stringer panic formatting issue. Current `main` has the common fix in `safePublicHostPanicMessage`; Commit/Rollback/Close all use `callPublicHostTransactionResult`, so they share that fix. No duplicate production patch made.
