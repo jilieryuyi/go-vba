@@ -2237,6 +2237,16 @@ func TestAutomationOwnedReferenceCommitOutcomeSurvivesCleanupRetry(t *testing.T)
 		t.Fatal(err)
 	}
 
+	tx.mu.Lock()
+	pendingCloneCleanupBeforeCommit := len(tx.pendingCloneCleanup)
+	activeCleanupBeforeCommit := tx.activeCleanupOperations
+	activeStagesBeforeCommit := tx.activeStages
+	activeOperationsBeforeCommit := tx.activeOperations
+	tx.mu.Unlock()
+	if pendingCloneCleanupBeforeCommit != 1 || activeCleanupBeforeCommit != 0 || activeStagesBeforeCommit != 0 || activeOperationsBeforeCommit != 0 {
+		t.Fatalf("pre-Commit cleanup state = (pending clones=%d active cleanup=%d active stages=%d active operations=%d), want (1, 0, 0, 0)", pendingCloneCleanupBeforeCommit, activeCleanupBeforeCommit, activeStagesBeforeCommit, activeOperationsBeforeCommit)
+	}
+
 	commitErr := tx.Commit()
 	var cleanupErr *AutomationOwnedReferenceCommitCleanupError
 	if !errors.As(commitErr, &cleanupErr) || !errors.Is(commitErr, transient) {
@@ -7697,6 +7707,16 @@ func TestAutomationOwnedReferenceStageBatchQueuesCloneCleanupDuringAnotherCleanu
 		t.Fatal("replacement Stage did not finish after releasing callback")
 	}
 
+	tx.mu.Lock()
+	pendingBeforeRollback := len(tx.pendingCloneCleanup)
+	activeCleanupBeforeRollback := tx.activeCleanupOperations
+	activeStagesBeforeRollback := tx.activeStages
+	activeBatchesBeforeRollback := tx.activeStageBatches
+	activeOperationsBeforeRollback := tx.activeOperations
+	tx.mu.Unlock()
+	if pendingBeforeRollback != 1 || activeCleanupBeforeRollback != 0 || activeStagesBeforeRollback != 0 || activeBatchesBeforeRollback != 0 || activeOperationsBeforeRollback != 0 {
+		t.Fatalf("pre-Rollback cleanup state = (pending clones=%d active cleanup=%d active stages=%d active batches=%d active operations=%d), want (1, 0, 0, 0, 0)", pendingBeforeRollback, activeCleanupBeforeRollback, activeStagesBeforeRollback, activeBatchesBeforeRollback, activeOperationsBeforeRollback)
+	}
 	if err := tx.Rollback(); err != nil {
 		t.Fatalf("Rollback should drain clone cleanup queued during peer pass: %v", err)
 	}
