@@ -3198,7 +3198,7 @@ func TestProcedureGoSubForBoundaryErrorUsesOnErrorHandler(t *testing.T) {
 				"GoSub Worker\nafterGoSub = 1\nGoTo Finished\n" +
 				"For i = 1 To 2\nWorker:\nworkerCount = workerCount + 1\nNext i\n" +
 				"Finished:\nafterProcedure = 2\nIf handlerCount = 0 Then errNumber = Err.Number\nGoTo ProcedureEnd\n" +
-				"Handler:\nhandlerCount = handlerCount + 1\nerrNumber = Err.Number\nResume Next\n" +
+				"Handler:\nerrNumber = Err.Number\nhandlerCount = handlerCount + 1\nResume Next\n" +
 				"ProcedureEnd:"
 			procedure := &ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure,
@@ -3356,12 +3356,13 @@ func TestOnGoToSelectorUsesIntegerMidpointToEvenCoercion(t *testing.T) {
 	tests := []struct {
 		name       string
 		expression string
+		wantCInt   int64
 		want       int64
 	}{
-		{name: "zero midpoint falls through", expression: "0.5", want: 3},
-		{name: "lower odd midpoint selects second", expression: "1.5", want: 2},
-		{name: "upper even midpoint selects second", expression: "2.5", want: 2},
-		{name: "past list midpoint falls through", expression: "3.5", want: 3},
+		{name: "zero midpoint falls through", expression: "0.5", wantCInt: 0, want: 3},
+		{name: "lower odd midpoint selects second", expression: "1.5", wantCInt: 2, want: 2},
+		{name: "upper even midpoint selects second", expression: "2.5", wantCInt: 2, want: 2},
+		{name: "past list midpoint falls through", expression: "3.5", wantCInt: 4, want: 3},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -3443,8 +3444,8 @@ func TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion(t *testing.T) {
 			if err != nil {
 				t.Fatalf("CInt selector %s (%v): %v", test.expression, selectorValue, err)
 			}
-			if got, valueErr := selectorInteger.Int64(); valueErr != nil || got != test.want {
-				t.Fatalf("selector %s evaluated as %v then CInt=%v, %v; want %d", test.expression, selectorValue, selectorInteger, valueErr, test.want)
+			if got, valueErr := selectorInteger.Int64(); valueErr != nil || got != test.wantCInt {
+				t.Fatalf("selector %s evaluated as %v then CInt=%v, %v; want %d", test.expression, selectorValue, selectorInteger, valueErr, test.wantCInt)
 			}
 			if test.expression == "2.5" {
 				frame := newExecutionFrame(program, nil, &ctx.resumeState)
