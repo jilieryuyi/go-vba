@@ -1,4 +1,21 @@
 
+## 2026-12-25 — Match GoSub regression assertions to Variant numeric subtypes
+
+- [x] Fixed `TestForEachResumeNextInsideNestedGoSubPreservesAllReturnFrames`: the `total` expression uses VBA `/`, which produces a floating-point Variant. The computed value is 5, but `Variant.Int64()` correctly returns `ErrKindMismatch` for that subtype. The test now checks `total` with `Float64()` and keeps `Int64()` for the Long counters.
+- [x] Rechecked `TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion` on current `main`: the table already separates `wantCInt` from the final branch `want`, with CInt expectations 0, 2, 2, 4 for selectors 0.5, 1.5, 2.5, 3.5. The supplied failure expecting 3 at the CInt preflight is stale relative to this main revision; synchronize the local checkout before interpreting it as a current failure.
+- [ ] Run focused For Each nested-GoSub Resume Next and On GoSub midpoint tests on synchronized main.
+- [ ] Run adjacent GoSub/Return/Resume regressions, then the full local `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| For Each nested-GoSub continuation behavior | Existing behavior retained; assertion now respects Double subtype | Code/test edit 100%; runtime verification pending |
+| On GoSub midpoint coercion expectations | Current main table has correct CInt values 0/2/2/4 | Static verification complete; local verification pending |
+| Focused and full local Go tests | Not run in this editing session | 0% |
+
+Test update commit: `647e479284627d5f9234d1138179f50317d44df2`. No test pass is claimed.
+
+---
+
 ## 2026-12-25 — Trace synthesized GoSub error-92 boundary
 
 - [x] Confirmed `procedureGoSubStatefulTargetTail` inserts an `ast.ErrorStatement` with literal number 92 at each skipped For/For Each boundary.
