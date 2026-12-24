@@ -4168,3 +4168,18 @@ Verification: the failing lookup occurred before any array-field resolution beca
 | Interpreter/runtime/full-suite verification | Pending Go and Windows execution | 0% |
 
 **Verification:** source-level control-flow review only. No Go tests were executed; CI results are excluded.
+
+
+## 2026-12-24 — Make nested SAFEARRAY cleanup test scope explicit
+
+- [x] Rename the generic parent/child scope retry test so it no longer claims to inject a real SAFEARRAY transfer failure.
+- [x] Remove the synthetic transfer error from that test; retain its actual assertions for parent ownership, failed child cleanup visibility, retry, and idempotent Close.
+- [x] Keep actual builder-path coverage in the adjacent `TestBuildNativeAutomationSafeArrayRetainsNestedVariantClearFailureAfterPut` regression, which injects SafeArrayCreate/PutElement/VariantClear/SafeArrayDestroy callbacks.
+- [ ] Execute all Windows SAFEARRAY late-cleanup regressions on a Windows Go environment.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Test name and assertions match actual scope-retry behavior | Updated on main; execution pending | 100% |
+| Real nested SAFEARRAY builder failure coverage | Existing integration regression retained; Windows execution pending | 100% |
+
+**Verification:** test structure and injected callback coverage inspected remotely. No Go tests were executed; CI results are excluded.
