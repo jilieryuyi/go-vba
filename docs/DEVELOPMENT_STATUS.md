@@ -1,3 +1,12 @@
+## 2026-12-25 — Public Host lease acquisition panic identity
+
+- Failure: `TestPublicSessionExposesLeaseAcquisitionPanicAndEarlierCleanupFailure`.
+- Public API expects the original Host identity in `HostArgumentLeaseAcquirePanicError.Key`; internal interpreter keys intentionally use the `identity:` namespace. Translate that namespace only at the public Session panic boundary, leaving internal ordering and de-duplication unchanged.
+- Lease adapter identity forwarding now falls back to the embedded adapter if its explicit identity capability field is absent.
+- Split test assertions for public key and original panic `errors.Is` cause, retaining cleanup error verification.
+- Commits: implementation `f58961c1a38b0fab67f937eb42e9a9b821b60e2b`; test `206f32668a1be8623004dcc51e372d22e1fa99e1`.
+- Focused and adjacent tests pending. No local Go tests executed; CI/Actions ignored.
+
 ## 2026-12-25 — Terminal callback panic follow-up
 
 - Reported test: `TestPublicHostTransactionTerminalCallbacksContainPanics` (Commit, Rollback, Close).
