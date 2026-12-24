@@ -5527,6 +5527,7 @@ func (object *closeableBridgeHostObject) Close() error {
 type observingBridgeArrayStageTransaction struct {
 	*bridgeTestTransaction
 	observedObject runtimebridge.Object
+	replacementObject *closeableBridgeHostObject
 }
 
 func (transaction *observingBridgeArrayStageTransaction) StageArray(_ context.Context, _ HostArgumentLocation, value Value, _ HostArrayArgumentMetadata) error {
@@ -5535,7 +5536,8 @@ func (transaction *observingBridgeArrayStageTransaction) StageArray(_ context.Co
 	object, err := element.Object()
 	if err != nil { return err }
 	transaction.observedObject = object
-	return value.inner.SetArrayAt([]int64{0}, runtimebridge.Long(99))
+	transaction.replacementObject = &closeableBridgeHostObject{}
+	return value.inner.SetArrayAt([]int64{0}, runtimebridge.ObjectValue(transaction.replacementObject))
 }
 
 func TestPublicHostTransactionAdapterStageArrayPreservesOrdinaryHostObjectIdentity(t *testing.T) {
@@ -5569,6 +5571,12 @@ func TestPublicHostTransactionAdapterStageArrayPreservesOrdinaryHostObjectIdenti
 	}
 	if hostObject.closeCalls != 0 {
 		t.Fatalf("ordinary Host object's Close calls after snapshot verification = %d, want 0", hostObject.closeCalls)
+	}
+	if underlying.replacementObject == nil {
+		t.Fatal("Host StageArray callback did not create a compatible replacement object")
+	}
+	if underlying.replacementObject.closeCalls != 0 {
+		t.Fatalf("replacement ordinary Host object's Close calls = %d, want 0", underlying.replacementObject.closeCalls)
 	}
 }
 
