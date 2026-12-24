@@ -3957,7 +3957,7 @@ func TestOnErrorGoToMinusOneInsideGoSubRetainsHandlerAndReturnAddress(t *testing
 			t.Errorf("%s = %v (%v); want %d", name, value, valueErr, want)
 		}
 	}
-	if ctx.resumeState.handlerActive || ctx.resumeState.errorLabel != "Failed" ||
+	if ctx.resumeState.handlerActive || ctx.resumeState.resumePending || ctx.resumeState.errorLabel != "Failed" ||
 		len(ctx.resumeState.goSubFrames) != 0 || len(ctx.resumeState.continuation) != 0 ||
 		len(ctx.resumeState.retryContinuation) != 0 {
 		t.Fatalf("error/GoSub state leaked: %+v", ctx.resumeState)
@@ -4845,5 +4845,64 @@ func TestGoSubRepeatedResumeReentryPreservesErrErlAndReturnsOnce(t *testing.T) {
 		len(ctx.resumeState.retryContinuation) != 0 ||
 		ctx.resumeState.loopContinuation != nil {
 		t.Fatalf("stale recovery state after GoSub retry: %+v", ctx.resumeState)
+	}
+}
+
+// On Error GoTo -1 must preserve the current fault's retry cursor as well as
+// the handler's ability to catch a later fault. Plain Resume retries the
+// original Err.Raise; the second trip through the handler then uses Resume
+// Next to finish the GoSub target and restore its caller.
+func TestOnErrorGoToMinusOneInsideGoSubAllowsPlainResumeRetry(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name := range map[string]bool{
+		"attempts": true, "handlerCount": true, "firstError": true,
+		"secondError": true, "workerTail": true, "afterGoSub": true,
+	} {
+		if err := ctx.DeclareVariable(name, runtime.Long(0)); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Failed\n"+
+			"GoSub Worker\n"+
+			"afterGoSub = afterGoSub + 1\n"+
+			"GoTo Finished\n"+
+			"Worker:\n"+
+			"attempts = attempts + 1\n"+
+			"Err.Raise 754, \"gosub.reset.retry\", \"retry worker error\"\n"+
+			"workerTail = workerTail + 1\n"+
+			"Return\n"+
+			"Failed:\n"+
+			"handlerCount = handlerCount + 1\n"+
+			"If handlerCount = 1 Then firstError = Err.Number\n"+
+			"If handlerCount = 2 Then secondError = Err.Number\n"+
+			"If handlerCount = 1 Then On Error GoTo -1\n"+
+			"If handlerCount = 1 Then Resume\n"+
+			"Resume Next\n"+
+			"Finished:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("GoTo -1 followed by plain Resume inside GoSub handler: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"attempts": 2, "handlerCount": 2, "firstError": 754,
+		"secondError": 754, "workerTail": 1, "afterGoSub": 1,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v (%v); want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.resumeState.handlerActive || ctx.resumeState.resumePending ||
+		len(ctx.resumeState.goSubFrames) != 0 || len(ctx.resumeState.continuation) != 0 ||
+		len(ctx.resumeState.retryContinuation) != 0 {
+		t.Fatalf("error/GoSub recovery state leaked: %+v", ctx.resumeState)
+	}
+	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("execution frame leaked: executeDepth=%d callDepth=%d callStack=%#v",
+			ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
 }
