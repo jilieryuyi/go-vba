@@ -1,3 +1,16 @@
+## Current task: Exit Sub / Do / nested With test expects an uninstalled caller handler
+
+- [x] Inspect the failing assertion and the procedure body in `TestExitSubInsideDoAndNestedWithRestoresProcedureFrame`.
+- [x] Confirm the test invokes `LeaveSub` without executing `On Error Resume Next` or installing an error label in the caller.
+- [x] Replace the generic Resume-Next restoration assertion with `assertProcedureFrameRestoredWithoutHandler`, preserving the test's frame, environment, and With-stack cleanup checks.
+- [ ] Run the focused test and adjacent Exit Sub / Do / nested With procedure tests locally. Ignore CI results.
+
+Progress: 3/4 completed (75%).
+
+Verification: the observed state `ResumeNext=false, ErrorLabel="", HandlerActive=false` is exactly the expected caller state when no handler was installed. The failure was caused by using a helper that explicitly requires Resume Next to be true; this correction aligns the assertion with the scenario and does not change production behavior. Go tests have not been executed in this remote GitHub-edit workflow.
+
+---
+
 ## Current task: Exit Function / For Each nested With regression declares an undeclared iterator
 
 - [x] Trace the failure to `TestExitFunctionInsideForEachAndNestedWithRestoresProcedureFrame`: its Function body uses `For Each item` under `Option Explicit` without declaring the control variable.
