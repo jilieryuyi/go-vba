@@ -840,3 +840,26 @@
 | Full local Go suite | Pending focused verification | 0% |
 
 **Verification boundary:** the current-main source diff was inspected; no Go test was executed in this GitHub editing session. No passing test result is claimed.
+
+## 2026-12-25 — Native marshaled-interface cleanup retry ordering
+
+- Reconciled the three reported assertions against current `main`:
+  - `FormatAutomationArgumentError` already suppresses the formal name when `PropertyValue` is true. The reported `parameter "Value"` output is inconsistent with that source and the current formatter regression; verify the local checkout includes commit `166938d` and clear the test cache before interpreting it as a new source failure.
+  - `TestNativeAutomationMarshaledInterfaceUnmarshalFailureConsumesLease` on current `main` already initializes `iid: NativeAutomationInterfaceID(nativeCOMIIDDispatch)`. A run reporting this assertion from a fixture without the IID is from an older checkout; the API correctly rejects a non-IDispatch lease before consuming it.
+  - The marshal cleanup failure was real: after the temporary AddRef Release failed once, `cleanupNativeAutomationReferenceAfterFailure` immediately retried it, violating the test's one-attempt-before-explicit-retry contract.
+- Added `retainNativeAutomationReferenceReleaseAfterFailure` to retain the already-failed temporary Release without retrying it inline.
+- Updated marshaled rollback coordination: it attempts valid marshal-data cleanup once, then composes the still-pending temporary Release and lease cleanup scopes so explicit retry attempts the temporary Release before retrying `CoReleaseMarshalData` and then releasing the stream.
+- Existing test file already covers the exact order and retry counts; no additional test file or duplicate fixture was added.
+- Commits on `main`: `6921ae10e7158e8b2e382def9a5ad0f4b53768c5`, `79238b97817382859e6859bd7eed0a15f0b6a30f`, `4ac379de0b5d25d04dde2eff92e241189f8ea873`.
+- Go tests were not executable in this GitHub editing session. Do not mark the regressions passed; CI results are ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Prevent eager retry of failed temporary COM Release | Implemented on main | 100% |
+| Preserve ordered combined marshal cleanup retry | Implemented on main; static review complete | 95% |
+| Property Put formatter source/checkpoint reconciliation | Current main source already fixed | 100% |
+| Failed-unmarshal test fixture IID | Current main fixture already valid | 100% |
+| Focused Windows Runtime verification | Awaiting synchronized local checkout | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+**Required local verification:** `git fetch origin; git checkout main; git pull --ff-only origin main; git rev-parse HEAD; go clean -testcache`, then run the three named tests with `-count=1 -v`. Capture the exact HEAD if either stale-checkpoint assertion persists.
