@@ -545,3 +545,37 @@ Implementation and regression-test changes are committed through `e2be8c6e7a46d4
 - [ ] If the original StageBatch concurrent regression still fails, instrument ownership transitions around `closeRejectedStage`, `inFlightOwners`, and the final-operation retry handoff before changing queue semantics.
 
 Latest code/test commit: `5fd4933d06af2ae712c6b2c198bf3a2517920ed7`. No Go test result is claimed. CI remains explicitly excluded from decision-making.
+
+
+## Runtime follow-up — terminal partial-Clone retry after Stage quiescence (2026-12-24)
+
+Latest supplied local failures reopened the cleanup work:
+
+- `TestAutomationOwnedReferenceCommitRetainsInflightPartialCloneCleanup`: Commit returned nil because the queued ordinary partial-Clone scope remained marked `deferFirstRetry`, so the terminal drain treated it as ineligible and skipped its retry.
+- `TestAutomationOwnedReferenceStageBatchQueuesCloneCleanupDuringAnotherCleanupPass`: Rollback observed the same deferred scope alongside terminal owners. The previous isolation branch closed only terminal owners and left the clone scope queued, producing one attempt instead of the expected terminal retry.
+- `TestAutomationOwnedReferenceTransactionRollbackReleaseCanReenter`: still reported a transient Release error. Current main's corresponding assertion includes snapshot-clone Release and callback counters; the supplied failure points to line 8418, whereas the current assertion is at line 8478. The local output therefore appears to come from a different/older source revision or omit the current diagnostic. Do not alter this fixture or its expected callback count until the exact current-HEAD output is available.
+
+### Changes committed on main
+
+- [x] Terminal Commit/Rollback cleanup now treats deferred partial-Clone scopes as eligible once no Stage operation remains active.
+- [x] When an active Stage operation overlaps terminal publication, defer its cleanup rather than retrying a partial clone while the provider Clone callback is still running.
+- [x] A cleanup pass that skipped clone scopes due to overlap now performs one terminal retry after the last overlapping pass exits, provided the transaction is terminal and no operations or terminal cleanup callbacks remain.
+- [x] Preserve ordinary Stage replacement behavior: the active-Stage guard applies only after the transaction has become terminal.
+- [x] Keep all regression tests in the existing `internal/runtime/automation_owned_reference_test.go`; no new test file.
+
+Commits:
+- `3ddcf64a12bfebd84657fcfadbf38afba6811f6b` — `fix(runtime): retry deferred clone cleanup at terminal quiescence`
+- `2ba993a8b06bfd3798ea36c519c097faf5adeb41` — `fix(runtime): preserve active stage cleanup behavior`
+- `f68ffc399cd5945ab98b3976322c630e24f304dc` — `docs(runtime): clarify terminal clone cleanup retry boundary`
+
+### Status
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Commit retries partial-Clone cleanup at terminal quiescence | Implemented; focused test not executed | 85% |
+| Rollback drains queued partial Clone after overlapping cleanup pass | Implemented; focused test not executed | 85% |
+| Rollback reentrant transient Release retry | Current-main test includes additional counters; exact failing output still needed | 50% |
+| Runtime focused tests | Not run; local checkout unavailable in this session | 0% |
+| Full Go test suite | Not run | 0% |
+
+Latest code HEAD before this plan update: `f68ffc399cd5945ab98b3976322c630e24f304dc`. GitHub checkout from this execution environment is unavailable because DNS resolution for github.com fails; no Go test is claimed. Sync this exact main HEAD and run the three named tests individually with `-count=1 -v`. Keep CI results excluded.
