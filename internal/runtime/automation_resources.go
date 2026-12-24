@@ -190,7 +190,7 @@ func (s *AutomationResourceScope) OwnAfter(cleanup func() error, after ...*Autom
 			return nil, errors.New("Automation resource dependency must belong to the same scope")
 		}
 	}
-	if !s.closed || (s.closing && s.activeUses > 0) {
+	if !s.closed || s.activeUses > 0 {
 		s.resources = append(s.resources, resource)
 		s.mu.Unlock()
 		unlockDependencies()
@@ -232,10 +232,17 @@ func (s *AutomationResourceScope) BeginUse() (func(), error) {
 		once.Do(func() {
 			s.mu.Lock()
 			s.activeUses--
+			shouldClose := s.activeUses == 0 && s.closed && !s.closing
 			if s.activeUses == 0 && s.useCond != nil {
 				s.useCond.Broadcast()
 			}
 			s.mu.Unlock()
+			// Close requested during an active lease is deferred. The final
+			// lease owner completes that request after all borrowed reads and
+			// their cleanup registrations have finished.
+			if shouldClose {
+				_ = s.Close()
+			}
 		})
 	}, nil
 }
