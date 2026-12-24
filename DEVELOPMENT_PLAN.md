@@ -2701,3 +2701,26 @@ Commits: `c5aedfc3b65ff9e2d53731550858a42dec8d63dd` (production fallback), `d810
 | Full local Go suite | Awaiting focused verification | 0% |
 
 Remote source audit HEAD: `42d5110a9e6be6df23535b82a49b868c97bcd8f9`. Relevant implementation: `internal/interpreter/host_array_argument.go`; relevant tests remain in `internal/interpreter/host_array_argument_test.go`. No Go tests were executed in this GitHub source-edit session, so no test pass is claimed. CI ignored.
+
+
+## 2026-12-25 — Triage transaction conflict and Host array identity regressions
+
+Input: local `go test ./... -json -timeout=300s` reported a timeout and 333 failing tests; the three supplied failures were used for triage. CI/Actions results remain explicitly out of scope.
+
+- [x] Fixed the test-only memory transaction model to validate optimistic conflicts against the transaction's actual read/write set instead of every key in the backing store. Staging a key adds it to the write set; a successful read adds it to the read set.
+- [x] Updated `TestMemoryHostTransactionDetectsConcurrentWriteToReadSnapshotLocation` to actually read the read-only location before its concurrent write, so it continues to verify stale-read detection rather than relying on an unrelated snapshot entry.
+- [x] Hardened Host array metadata snapshot output by removing empty alias identity entries before returning. Empty identities represent absence of alias information and must never appear as map keys.
+- [x] Improved Enum metadata mismatch diagnostics to report the actual annotation and expected declaration name/identity. This preserves strict identity validation while making the reported matching-fixture failure diagnosable.
+- [ ] Re-run the three reported focused tests against the updated `main` checkout. In particular, capture the expanded Enum mismatch details if that test still fails; do not weaken Enum declaration identity checks without identifying the differing value.
+- [ ] Run the interpreter package suite after focused regressions pass.
+- [ ] Run the full local Go suite and continue triaging the next deterministic failures. The reported 5m15s timeout is not treated as a CI result; local test execution remains required.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Memory transaction false conflict in executable test model | Read/write-set validation and read-only regression corrected; local verification pending | 80% |
+| Empty Host array alias identity entries | Defensive canonicalization committed; local verification pending | 90% |
+| Enum array declaration identity rejection | Diagnostic improved; underlying mismatch not yet proven/fixed | 45% |
+| Focused regression verification | Awaiting local execution | 0% |
+| Interpreter package and full local suite | Awaiting focused verification | 0% |
+
+Commits: `dd41bf5a4ec64d87483952fdba93b31197b073da` (transaction model); `40150d6e83b0991795f7f9098a62b05e814441bd` (Host array identity canonicalization and Enum diagnostics). No local Go tests were executed by this remote GitHub editing session. CI ignored.
