@@ -2400,3 +2400,20 @@ Static review only; no Go compilation or tests were executed. No runtime pass is
 | Focused and full local Go verification | Not run in this session | 0% |
 
 - [x] Added per-ID active lease accounting to the existing Host array transaction test fixture and included remaining IDs in the independent-failed-leaf teardown assertion. This makes the 4-reference leak attributable on the next focused local run without adding a test file.
+
+
+## 2026-12-25 — Follow-up: nested Host array lease diagnostics
+
+- [x] Re-read the current `main` version of the three failing regressions and the runtime array/UDT close traversal. The two nested fixture failures reported previously are from before commit `0b173be`; current source now enables their one-shot ID failures only after temporary source graphs have been closed.
+- [x] Extended both nested teardown assertions in the existing `host_array_transaction_outcome_test.go` to report per-ID active lease counts, matching the independent-leaf regression. Commit: `fd50ac6`.
+- [x] Cross-checked runtime semantics: `SetArrayAt` clones the assigned object graph before publishing; array cleanup visits elements in reverse and then the declared default; UDT cleanup writes each updated field value back into its map. Failed leaves retain their close state and should be retried without releasing successful siblings twice.
+- [ ] Obtain a fresh focused test result against current `main` before modifying runtime cleanup. The provided failure log predates the fixture-order correction and contains no remaining-ID output for the 4-reference case.
+- [ ] If the 4-reference failure reproduces, use `activeIDs` to identify exact retained leaves, then trace whether the owning Host value or a detached cleanup batch still holds them. Add runtime fix and regression only after the failing IDs establish the ownership path.
+- [ ] Run focused, package, and full local Go tests. Local clone was attempted but the execution environment cannot resolve `github.com`; no tests or CI were run.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Nested fixture fault-injection order | Corrected in current source; fresh execution pending | 90% |
+| Nested per-ID teardown diagnostics | Added to existing test file | 100% |
+| Independent-leaf 4-reference leak | Still open; requires fresh failure IDs | 25% |
+| Focused/full local Go verification | Blocked by unavailable GitHub network in local runtime | 0% |
