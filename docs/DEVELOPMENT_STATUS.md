@@ -1032,3 +1032,11 @@
 - Refreshed the root plan's latest verified HEAD and clarified that the remaining steps require the user's local checkout evidence. No production/test code was changed because the reported failure is not reproducible from the retained current-main source evidence.
 - To proceed with the unresolved matrix item, provide the output of `git rev-parse HEAD`, `git status --short`, and `go test ./internal/interpreter -run '^TestProcedureExitSignalKindMatrix$' -count=1 -v` from the local checkout after fast-forwarding to current `origin/main`. This is local test output, not CI; CI remains ignored.
 - No Go tests were executed in this session; no pass is claimed.
+
+
+## 2026-12-25 — Exit matrix control-flow boundary audit
+
+- Re-read the current matrix at `internal/interpreter/on_error_test.go:2906-2996`. The Property Let/Set branches construct class modules, register the accessors, instantiate the class, and execute `item.Value = 1` / `Set item.Value = source`; only the non-property branch registers and calls `CheckExit`.
+- Re-read `internal/interpreter/context.go:4055-4124`. Procedure activation cleanup restores call depth, call stack, variables, module, static locals, resume state, and execute depth. Exit Sub/Function/Property is consumed only by its matching procedure kind; mismatches return `ErrInvalidExitTarget`; Property Get/Let/Set share the Exit Property acceptance path.
+- This establishes that the retained `unknown VBA identifier: CheckExit` report cannot be produced by the currently inspected Property Let rejects Exit Function subtest setup. It points to an older/different local test source or checkout, not evidence of a current-main production defect.
+- No source change is justified without a fresh local reproduction. No Go tests were run in this remote source-inspection session; CI remains intentionally ignored.
