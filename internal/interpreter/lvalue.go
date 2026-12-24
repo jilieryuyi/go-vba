@@ -900,7 +900,7 @@ func hostMemberCell(context *EvaluationContext, object runtime.Object, name stri
 							}
 						}
 					} else {
-						retained, retainErr := context.retainProxyReadSnapshotValue(value)
+						retained, retainErr := context.retainProxyReadSnapshotValue(snapshotOwner, value)
 						if retainErr != nil {
 							if resultErr == nil {
 								resultErr = markAssignmentCommitted(retainErr)
