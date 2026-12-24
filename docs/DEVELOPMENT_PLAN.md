@@ -3399,3 +3399,19 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Initialize Resume Next mode in both project contexts | Committed on `main` (dd13983c) | 100% |
 | Focused panic-unwind regression | Pending local execution | 0% |
 | Adjacent project execution verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Exercise a failed explicit Clone Rollback retry across queues
+
+- [x] Traced the unexpected nil: `CloneOwnedObjectReferences` already attempts to release partially retained references before returning its pending cleanup handle. The fixture's `failFirst` therefore injected the failure during initial rollback; the first explicit retry correctly succeeded.
+- [x] Extended the shared `completionRaceStageOwner` test fixture with a bounded `failCalls` setting while preserving existing `failFirst` behavior for other tests.
+- [x] Configured this regression to fail both the initial rollback Release and the first explicit retry, then succeed on the second explicit retry. Added assertions for the initial attempt, failed retry, and final three-call convergence.
+- [ ] Run `go test . -run '^TestCrossQueueCloneRollbackPrerequisiteBlocksDependentStageUntilRetry$' -count=1 -v -timeout 10s`.
+- [ ] Run neighboring Clone Rollback retry, dependency-blocking, and Host Close cleanup tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify initial rollback attempt consumed failFirst | Complete | 100% |
+| Add deterministic repeated-failure fixture and repair regression | Committed on `main` (3e7b8047) | 100% |
+| Focused cross-queue retry regression | Pending local execution | 0% |
+| Adjacent cleanup and Host Close verification | Pending local execution | 0% |
