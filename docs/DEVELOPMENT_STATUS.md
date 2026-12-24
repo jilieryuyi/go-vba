@@ -1493,3 +1493,11 @@
 - Commit `216ecbd` adds exact active-ID expectations to the existing independent failed-leaf regression after the first failed replacement and after retry. This distinguishes an incorrect first cleanup pass from a retry or final teardown leak.
 - Static fixture accounting predicts: after first failure, only `a-1`, `a-default`, and the three untouched `b` leases remain; after retry, only the three `b` leases remain; final teardown should reach zero. This is a source-level expectation, not a test result.
 - No runtime change made. Need a fresh focused local run to establish which transition, if any, differs. Local execution remains blocked by GitHub DNS resolution; no Go tests or CI were run.
+
+
+## 2026-12-25 — Fresh local failure report: snapshot identity and stale-source check
+
+- The reported nested temporary-child Release failures are inconsistent with current main: the current fixtures defer setting their one-shot ID failures until after temporary child/source graphs are closed, and initialize the general one-shot flag to false. The supplied line locations (702 vs current 730) also indicate an older source snapshot. Sync local main and rerun before treating those nested failures as current.
+- The multi-target Erase failure (46 clones, 40 releases) leaves exactly six references. Commit bdbd4dc adds the remaining object IDs to the existing failure message, so the next current-source run will reveal which graphs remain.
+- Static review confirms executeErase has deferred cleanup for both the original snapshots in plans and staged cleared values in pending. Do not change this cleanup path until the remaining IDs identify whether the Host values or the detached snapshots account for the six references.
+- No production code change; no Go tests or CI were run in this step.
