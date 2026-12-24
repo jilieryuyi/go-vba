@@ -283,12 +283,13 @@ func (d *Dictionary) Remove(key Variant) error {
 		return fmt.Errorf("%w: %s", ErrDictionaryKeyMissing, normalized)
 	}
 	delete(d.values, normalized)
-	d.keys = append(d.keys[:position], d.keys[position+1:]...)
-	// The shortened slice still shares its old backing array. Reslice to
-	// capacity before clearing the vacated slot: indexing d.keys directly
-	// panics when removing the final key leaves a zero-length slice.
-	backing := d.keys[:cap(d.keys)]
-	backing[len(d.keys)] = Variant{}
+	// Compact in place, then clear the old final element while it is still
+	// inside the slice. Clearing before shortening avoids relying on spare
+	// capacity (which is not guaranteed after append-based compaction).
+	last := len(d.keys) - 1
+	copy(d.keys[position:], d.keys[position+1:])
+	d.keys[last] = Variant{}
+	d.keys = d.keys[:last]
 	return nil
 }
 
