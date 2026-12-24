@@ -1,3 +1,12 @@
+## Continuation — referenced-project literal argument passing
+
+- Reported: `TestPublicSessionInvokesReferencedProjectProcedure`.
+- Corrected test fixture's referenced function signature from implicit ByRef to explicit `ByVal`, because the source-level call supplies literal `21`; VBA ByRef requires an assignable argument. Runtime behavior is intentionally unchanged.
+- Test commit: `a72195073d6f6ae4b2587d7b5f75eb5fbde9cc50`.
+- Focused:
+  `go test -count=1 -run='^TestPublicSessionInvokesReferencedProjectProcedure$' -v -parallel=1 -timeout=1m0s .`
+  Then adjacent source-level project-qualified ByRef lvalue rejection, ByVal literal, named argument, and access tests. No local Go tests executed; CI/Actions ignored.
+
 ## Continuation — versioned Host array Preserve fixture
 
 - Reported: `TestPublicSessionInvokesProcedureWithVersionedHostArrayByRef`.
