@@ -722,7 +722,9 @@ func TestCurrentOwnedHostArrayReadRetriesSourceReleaseFailure(t *testing.T) {
 	// post-Close identity set below verifies that both context-owned graphs
 	// were released without touching any Host-owned property leaf.
 	if err := ctx.Close(); err != nil {
-		t.Fatalf("context Close should retry failed source-read Release: %v (after Execute: active=%d IDs=%v)", err, afterExecuteActive, afterExecuteIDs)
+		afterFailedCloseActive := host.state.active
+		afterFailedCloseIDs := cloneObjectReferenceIDs(host.state.activeIDs)
+		t.Fatalf("context Close should retry failed source-read Release: %v (after Execute: active=%d IDs=%v; after failed Close: active=%d IDs=%v; pending Variant cleanup=%d; release attempts=%v)", err, afterExecuteActive, afterExecuteIDs, afterFailedCloseActive, afterFailedCloseIDs, len(ctx.pendingVariantCleanup), host.state.releaseAttemptsByID)
 	}
 	// Context teardown owns only the transient Property Get result; the two
 	// Host property arrays remain alive until the explicit Host teardown below.
