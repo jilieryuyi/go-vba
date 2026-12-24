@@ -2957,3 +2957,5 @@ This is a diagnostic regression addition, not a claim that the failing behavior 
 - [ ] Run the interpreter package and full suite after focused tests. Local execution remains pending; CI ignored.
 
 The cursor change is a production behavior fix; the read-set guard is defensive test-model hardening. Neither is marked verified until local test output is supplied.
+
+- [x] Restore the borrowed cursor with a scoped defer around statement dispatch, so error/panic unwinding cannot leave a stale active cursor on the context.
