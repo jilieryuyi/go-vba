@@ -581,6 +581,10 @@ func (array *NativeAutomationSafeArray) elementWithScope(flatIndex int, scope *A
 		array.readDrain = make(chan struct{})
 	}
 	array.activeReads++
+	if array.readThreads == nil {
+		array.readThreads = make(map[uint32]int)
+	}
+	array.readThreads[readThreadID]++
 	pointer := array.pointer
 	array.closeMu.Unlock()
 
