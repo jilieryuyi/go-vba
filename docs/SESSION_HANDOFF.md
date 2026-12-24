@@ -1,3 +1,16 @@
+## Continuation — 2026-12-25 Host cleanup sibling-progress accounting
+
+- Latest implementation commit: `d7a78669671a60490a8518150d67240789cd069a`; plan update: `4e1b2174a92086f3ddc67ab5da6d3fdfe29e0325`; status update: `ad7d70a14d44797c0f7ecd6052a7748d8888c06d`.
+- Fixed a source/plan mismatch in `host_argument.go`: Clone Rollback, Stage, and dependent Stage retry helpers now track successful obligation completion and only return `ErrCleanupDependencyBlocked` when blocked work remains with no successful completion in that pass.
+- Existing `TestCleanupCompletionBlockDoesNotMaskSiblingProgress` already covers all three queues; existing blocked-only completion coverage remains. No new test file was added.
+- Latest Host Close queue-turn fix remains in place: Clone -> Stage -> dependent Stage; later-queue work can drain in the same pass, while work registered into an already-visited queue remains behind the aggregate pending barrier.
+- No local Go tests were run in this GitHub editing session. Do not claim focused/full verification. CI/Actions ignored.
+- Next local focused command:
+  `go test -count=1 -run='^(TestCleanupCompletionBlockDoesNotMaskSiblingProgress|TestCloneRollbackTokenCompletionBlockRetainsRetryQueueEntry|TestDependentStageSiblingCleanupFailureDoesNotRepeatSuccessfulRelease|TestPublicHostTransactionCloseDrainsLaterQueueRegisteredByEarlierQueue|TestHostAdapterCloseDefersStageCleanupRegisteredByReleaseCallback)$' -v -parallel=1 -timeout=1m0s .`
+- Then run adjacent Host cleanup DAG/StageArray metadata ownership tests and the full local Go suite. Preserve genuine Release/transfer errors and blocked-only diagnostics.
+
+---
+
 ## Continuation — nil Host ByRef location snapshot
 
 - Latest implementation commit: `8543449705909b14e3c617c8d4484fcb5d37be75`.
