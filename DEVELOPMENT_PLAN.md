@@ -1,3 +1,27 @@
+## 2026-12-25 — Directory-sync retry test is blocked before its injected sync boundary
+
+- [x] Trace `TestFileMutationBatchRecoveryLeaseReleaseRetriesAfterDirectorySyncFailure`: the test expects the first Release to unlink the marker and then return the injected `syncDir` error; a second Release should sync the already-removed marker and complete idempotently.
+- [x] Locate the actual failure boundary from the report: Release returns `govba: remove recovery lease: read <hash>.recovery-lock: Access is denied`, so it never reaches the injected directory-sync callback. This run does not test or disprove the `removalPending` retry logic.
+- [x] Verify current remote `main` Release ordering: it reads/verifies the owner marker, invokes the platform remover, sets `removalPending` only after successful unlink, and only then calls `syncDir`. A sync failure is retried by syncing the absent marker only when this same lease instance recorded its unlink.
+- [x] Confirm current remote Windows marker-removal implementation performs a relative read/identity open followed by a separate DELETE-capable handle and identity comparison. The reported legacy `read <name>: Access is denied` text remains inconsistent with the current source's operation/NTSTATUS error wrapping.
+- [ ] Reconcile the exact failing local checkout with `main` (HEAD, dirty state, GOOS/GOARCH, and local Release/read/remove implementations). The repeated error-signature mismatch across competing-owner, root-restore, and now sync-retry tests strongly suggests the submitted test run is not exercising the current remote implementation.
+- [ ] On the exact checkout, identify which Windows operation produces Access Denied before directory sync. Preserve marker bytes, root identity, opened-file identity, and handle-relative deletion checks.
+- [ ] After source parity and the denied operation are established, make a narrowly scoped production fix in the existing platform implementation; retain all related tests in `host_argument_test.go`.
+- [ ] Rerun this sync-failure retry test together with competing-owner, crash-cleanup, concurrent Release, root-replacement retry, stale-cleanup/epoch-survival, and sequential Release tests locally; then run the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify expected unlink-then-sync test sequence | Completed | 100% |
+| Identify actual failure occurs before sync injection | Completed | 100% |
+| Verify remote `removalPending` retry ordering | Completed | 100% |
+| Reconcile local checkout/platform with remote `main` | Pending user-local diagnostics | 0% |
+| Isolate pre-sync Windows Access Denied operation | Pending | 0% |
+| Narrow fix and focused/full local verification | Blocked on diagnostics | 0% |
+
+No production change is justified by this report: the failure occurs before the tested directory-sync boundary, and the error signature still does not match current remote `main`. No Go tests were executed in this GitHub editing session. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Root-replacement Release retry joins the shared Windows marker-read failure
 
 - [x] Trace `TestFileMutationBatchRecoveryLeaseReleaseFailsClosedAcrossRootReplacementAndRetriesAfterRestore`: the lease correctly rejects Release while the configured root identifies a replacement directory; the replacement remains untouched and the original directory is restored to the configured path.
