@@ -799,11 +799,9 @@ func (t *publicHostArgumentTransactionAdapter) StageArray(ctx context.Context, l
 		}
 		return fmt.Errorf("clone Host array stage metadata ownership: %w", errors.Join(defaultCloneErr, retainCloneErr))
 	}
-	hostMetadata := hostArrayMetadataFromRuntime(converted)
-	// Preserve the independently retained default value for the synchronous
-	// callback; the generic metadata converter intentionally makes a semantic
-	// clone and therefore is not suitable for this borrowed ownership boundary.
-	hostMetadata.ElementDefault = Value{inner: stagedDefault}
+	// Reuse the callback-scoped default snapshot rather than cloning the
+	// converted metadata default and immediately abandoning that extra lease.
+	hostMetadata := hostArrayMetadataFromRuntimeWithDefault(converted, Value{inner: stagedDefault})
 	stageErr := callPublicHostTransactionCallback("StageArray", func() error {
 		return arrayTransaction.StageArray(t.callbackContext(ctx), HostArgumentLocation{identity: location.Identity, handle: location.Handle}, Value{inner: staged}, hostMetadata)
 	})
