@@ -6636,3 +6636,22 @@ Test-fixture commit: 9cc0289fa40ed1b80b10ff2d43b16f68a5eb8c70. GitHub source edi
 
 
 - Assertion follow-up: after moving registration to the Adapter.Close retry, the callback is invoked twice total (initial rollback failure + retry that registers the dependent obligation). The test now expects 2 calls after first Close and still 2 after convergence, proving the successful native Release is not repeated when token completion is dependency-blocked. Assertion correction committed as `af9f60f0342a3f48c5315e2589fb0872e675f937`.
+
+
+## 2026-12-25 — Fix concurrent Close regression fixture setup deadlock
+
+- [x] Diagnosed `TestHostAdapterConcurrentCloseIsRejectedDuringCleanup`: `makePendingCloneCleanupForTest` invokes the lease's first `Close` synchronously as part of `CloneOwnedObjectReferences` immediate rollback. The original blocking lease waited on `release` on that first call, so the test deadlocked before the adapter or competing Close goroutine existed.
+- [x] Updated the existing `blockingHostCleanupLease`: first Close returns an injected rollback error to create the retryable pending handle; second Close signals `entered` and blocks, which is the intended Adapter.Close cleanup window. Updated expected call counts from 1 to 2.
+- [x] Production HostAdapter serialization logic unchanged; fixture now blocks at the correct lifecycle phase.
+- [ ] Run TestHostAdapterConcurrentCloseIsRejectedDuringCleanup locally.
+- [ ] Run adjacent concurrent/reentrant HostAdapter Close and clone rollback tests, then focused package and full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Setup rollback vs Adapter.Close blocking timing diagnosis | Complete | 100% |
+| Existing blocking lease fixture correction | Committed on main | 100% |
+| Production concurrency path audit | Complete; no production change justified | 100% |
+| Focused runtime test execution | Awaiting local run | 0% |
+| Adjacent and full local Go regression | Pending | 0% |
+
+Test-fixture commit: 28962104b8cffc08cdfa9167f1f2a26daeb6b455. GitHub source editing does not execute Go tests; no test pass is claimed. CI/Actions ignored.
