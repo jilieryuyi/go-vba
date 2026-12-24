@@ -2191,3 +2191,25 @@ Test commit: 391e2501717529e190430f8ee13e9aac80c35776. CI/Actions ignored.
 
 Test commit: e0afba9f60714f6f0b7bf99eea344cb697ef32ee. CI/Actions ignored.
 
+
+
+## 2026-12-25 — Reconcile latest Host ParamArray preflight failure report
+
+- [x] Verified the live `main` head before editing: `04006f8d86d071cc6c30548184eaa77e04b0e9d9`; default branch is `main` and the connected account has push permission.
+- [x] Re-read `InvokePublicProcedureWithHostArguments` preflight ordering in `internal/interpreter/host_procedure.go`: argument binding is planned first; a Host reference on a ByVal parameter or ParamArray element is rejected before typed-nil checks, identity sampling, transaction descriptor callbacks, leases, or adapter reads.
+- [x] Re-read `validateProcedureParameters` in `internal/interpreter/argument_parameter_validation.go`: ParamArray must be final, ByVal, non-Optional, have no default or explicit dimensions, and be a Variant array. The current regression fixture in `internal/interpreter/host_procedure_test.go` explicitly supplies `IsArray: true` and `IsVariant: true` with the required declaration shape.
+- [x] Confirmed `TestHostProcedureRejectsParamArrayReferenceBeforeAdapterCallbacks` remains in the existing consolidated `host_procedure_test.go`; no new test file is needed.
+- [x] Re-read the adjacent ByVal-reference, typed-nil-reference, and all-arguments-before-identity regressions. The code path rejects these invalid references before any adapter callback.
+- [ ] Execute the reported ParamArray regression and adjacent Host preflight tests locally with `-count=1 -v`; then run the full Host procedure test group and `go test ./internal/interpreter -count=1`.
+- [ ] Run `go test ./... -json -timeout=300s` locally after focused/package verification. CI/Actions are explicitly ignored and must not affect status.
+- [ ] If local execution still reproduces the failure, capture the exact assertion/error and trace it to the first violated preflight invariant before changing production code.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Verify current main branch and latest checkpoint | Complete | 100% |
+| ParamArray declaration and preflight source audit | Complete | 100% |
+| Existing consolidated regression placement | Complete | 100% |
+| Focused Host preflight local execution | Pending; no Go runtime available in this editing session | 0% |
+| Interpreter package and full local suite | Pending local execution | 0% |
+
+No production code was changed in this checkpoint: the live source already contains the required early rejection, and static inspection alone does not establish a runtime pass. The latest user-supplied failure remains an execution item until reproduced or cleared by local Go tests. CI/Actions ignored.
