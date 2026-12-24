@@ -1,5 +1,21 @@
 # Development Plan
 
+## Current task: LSet byte-reinterpretation test uses an unregistered project declaration identity
+
+- [x] Trace `TestExecuteLSetUDTStatementReinterpretsBytes` to `RegisterVBAUDTLayout`: identity-bearing layouts must resolve to a UDT declaration registered in the current project.
+- [x] Confirm the test constructs host-provided UDT values directly and never registers a VBA module declaration; the synthetic `Project:Module:*` identities therefore cannot authorize identity-scoped layouts.
+- [x] Register the host-provided byte layouts by name while retaining explicit identities on source/destination runtime values.
+- [x] Keep the regression in the existing `internal/interpreter/context_test.go`; preserve the assertion that LSet retains the destination's identity.
+- [ ] Run the focused test and adjacent LSet UDT byte-layout tests locally. Ignore CI results.
+
+Progress: 4/5 completed (80%).
+
+Verification: production validation remains strict for identity-scoped layouts. The test now exercises the supported legacy Host-layout registration path, while its source and destination Variants retain distinct explicit runtime identities; the final assertion checks the destination identity is unchanged. Go tests have not been executed in this remote GitHub-edit workflow.
+
+---
+
+# Development Plan
+
 ## Current task: Private cross-module Enum access test used the Public default
 
 - [x] Trace `TestEvaluateQualifiedEnumMemberRejectsPrivateCrossModuleAccess`: its Enum declaration omitted the access modifier.
