@@ -94,5 +94,8 @@ func TestQualifiedModuleOptionalDefaultFailureRestoresCallerScope(t *testing.T) 
 	if ctx.currentModule != nil || ctx.Variables != ctx.rootVariables {
 		t.Fatalf("module scope not restored after module call: currentModule=%v variables=%p root=%p", ctx.currentModule, ctx.Variables, ctx.rootVariables)
 	}
-	assertProcedureFrameRestored(t, ctx)
+	// Resume Next belongs to RunFailure's procedure activation. It must handle
+	// the failed declaration default while that activation is running, then
+	// be discarded when RunFailure returns to the root execution scope.
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }
