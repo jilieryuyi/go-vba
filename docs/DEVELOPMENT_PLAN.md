@@ -6956,3 +6956,18 @@ Test-only commit: `aa71b016ad670bf866506cbf41df3ba727da4747`. No test pass is cl
 | Full local Go suite | Pending focused verification | 0% |
 
 Test-only commit: `55fd5d49f8a5b8a7cab4fa87111d479d92d2ee46`. No test pass is claimed.
+
+## 2026-12-25 — Correct native scalar Read ownership test fixture
+
+- [x] Confirmed `runtime.ObjectValue` creates a borrowed object wrapper and does not acquire a native reference lease.
+- [x] Corrected `TestPublicHostTransactionAdapterReadRetainsNativeObjectReference` to construct the Host-owned source with `CloneOwnedObjectReferences`; the subsequent adapter Read must acquire a second, independent lease.
+- [x] Kept the production Read implementation unchanged: it already clones Host-returned values with `CloneOwnedObjectReferences`.
+- [ ] Run the focused scalar Read ownership test and adjacent Host transaction native-reference tests locally; then run the full Go suite. Tests were not executed in this GitHub-only editing session.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Host-owned scalar Read fixture | Source ownership now explicitly acquired before adapter Read | 100% |
+| Independent interpreter lease assertion | Existing two-retain/two-release assertions preserved | 90% |
+| Focused and full local verification | Not run in this session | 0% |
+
+Test commit: `b9793e7804298212515e44ff99747931ec1a0eca`.
