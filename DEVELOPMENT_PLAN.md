@@ -1992,3 +1992,20 @@ Gate correction commit: `ae735befc3632a5f494d661c243098bad2ef00e1`.
 | Nested VARIANT outer-lease final cleanup | Test synchronization and completion assertions in place; Windows verification pending | 80% |
 | Focused regression verification | Awaiting local execution | 0% |
 | Runtime package and full local Go suite | Pending focused verification | 0% |
+
+
+## 2026-12-25 — Nested UDT StageArray lease counter assertions
+
+- [x] Rebased the three nested UDT StageArray test assertions in `host_argument_test.go` on retain/release counter snapshots taken after fixture construction and immediately before StageArray.
+- [x] Verified the tests still cover callback-scoped cleanup, Host-persistent graph lifetime after adapter Close, and retryable Host graph cleanup after Commit failure.
+- [x] Confirmed the changes are test-only; production lease/clone implementation is unchanged.
+- [ ] Execute the three focused tests locally, then adjacent Host argument transaction tests and `go test ./... -json -timeout=300s`. This session cannot run Go; no pass is claimed. CI/Actions excluded.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| StageArray fixture counter baseline | Complete | 100% |
+| Callback and persistent Host lease delta assertions | Updated; local verification pending | 90% |
+| Commit-failure cleanup retry delta assertions | Updated; local verification pending | 90% |
+| Focused and full local Go verification | Pending | 0% |
+
+Code commit: `11736b7c3653d49e9846356ef8049c2e0c211106`.
