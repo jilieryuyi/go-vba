@@ -626,6 +626,34 @@ safeArrayGetElementCall = func(_ uintptr, _ unsafe.Pointer, output unsafe.Pointe
 }
 
 
+func TestNativeAutomationSafeArrayElementRejectsScopeWithPendingCleanup(t *testing.T) {
+	originalDim := safeArrayGetDimCall
+	defer func() { safeArrayGetDimCall = originalDim }()
+
+	dimCalls := 0
+	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) {
+		dimCalls++
+		return 1, 0
+	}
+	cleanupErr := errors.New("retained scope cleanup failure")
+	var scope AutomationResourceScope
+	if _, err := scope.Own(func() error { return cleanupErr }); err != nil {
+		t.Fatalf("register scope cleanup: %v", err)
+	}
+	if err := scope.Close(); !errors.Is(err, cleanupErr) {
+		t.Fatalf("scope.Close error=%v, want %v", err, cleanupErr)
+	}
+
+	array := &NativeAutomationSafeArray{pointer: 0x56}
+	if _, err := array.ElementWithScope(0, &scope); !errors.Is(err, cleanupErr) {
+		t.Fatalf("ElementWithScope error=%v, want retained cleanup error %v", err, cleanupErr)
+	}
+	if dimCalls != 0 {
+		t.Fatalf("SafeArrayGetDim calls=%d, want no native access while scope cleanup is pending", dimCalls)
+	}
+}
+
+
 func TestNativeAutomationSafeArrayPutFailureDefersDestroyUntilTemporaryVariantRetry(t *testing.T) {
 	originalPut, originalClear, originalDestroy := safeArrayPutElementCall, variantClearCall, safeArrayDestroyCall
 	defer func() {
