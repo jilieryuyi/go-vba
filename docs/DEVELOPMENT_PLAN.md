@@ -3497,3 +3497,21 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Stabilize the existing race regression test | Committed on main | 100% |
 | Focused repeated race test | Pending local execution | 0% |
 | Interpreter package verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Epoch-guarded receipt store: Windows recovery-gate diagnostic mismatch
+
+- [x] Located the reported failure at OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore / initial recovery-gate acquisition, before the receipt epoch-guard assertions run.
+- [x] Inspected current main's host_argument_transaction_mutation_batch_recovery_gate_open_windows.go: root-relative create-or-open performs exclusive FILE_CREATE and retries with FILE_OPEN only on name collision; the current diagnostic label is "NtCreateFile relative recovery gate".
+- [x] Compared the supplied "NtCreateFile relative recovery gate open-if" diagnostic and confirmed it does not match the current checked-in opener, indicating a stale/different Windows build or checkout.
+- [x] Avoided speculative native access-right changes or weakening the recovery-gate identity/locking guarantees.
+- [ ] On the Windows test host, sync origin/main, record exact HEAD, run go clean -testcache, and rebuild TestEpochGuardedReceiptStoreRejectsDelayedOwnerAfterHandoff.
+- [ ] If it still fails, capture the new FILE_CREATE / FILE_OPEN diagnostic and investigate against that exact source revision.
+- [ ] Run adjacent Windows recovery-gate create/open, identity, reparse-point and receipt epoch-guard tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Trace failure to initial recovery-gate open before receipt guard | Complete | 100% |
+| Reconcile diagnostic label and native disposition with current main | Complete | 100% |
+| Windows exact-HEAD clean rebuild and focused regression | Pending target-host execution | 0% |
+| Adjacent Windows gate and receipt guard tests | Pending target-host execution | 0% |
