@@ -323,7 +323,12 @@ func (c *EvaluationContext) GetFileRecord(number int, record int64) ([]byte, err
 	}
 	data := make([]byte, int(file.recordLen))
 	if n, err := readFullVBAStream(file.stream, data); err != nil {
-		file.lastGetIncomplete = errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF)
+		// Only physical EOF establishes a new incomplete-record result.
+		// A different provider error is not evidence about file length and
+		// must leave the previous EOF state intact.
+		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+			file.lastGetIncomplete = true
+		}
 		// Match Binary Get's partial-read contract while retaining the
 		// record-specific error context. No complete record is returned.
 		return data[:n], fmt.Errorf("Get: read record %d: read %d of %d bytes: %w", record, n, len(data), err)
