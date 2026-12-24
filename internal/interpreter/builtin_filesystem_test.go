@@ -1785,6 +1785,13 @@ func TestDirMacintoshAliasAttributeRequiresProviderAndFiltersAliases(t *testing.
 	if got, _ := value.Text(); got != "shortcut" {
 		t.Fatalf("Dir with vbAlias = %q, want shortcut", got)
 	}
+	value, err = ctx.Evaluate(parseExpressionForContext("Dir()"))
+	if err != nil {
+		t.Fatalf("continue Dir with vbAlias: %v", err)
+	}
+	if got, _ := value.Text(); got != "" {
+		t.Fatalf("second Dir with vbAlias = %q, want no ordinary entries", got)
+	}
 }
 
 func TestDirMacIDUsesProviderCapability(t *testing.T) {
