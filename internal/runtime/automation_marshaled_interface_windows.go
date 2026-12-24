@@ -119,11 +119,24 @@ func marshalNativeAutomationPointer(pointer uintptr, iid NativeAutomationInterfa
 		errors.As(temporaryReleaseErr, &temporaryReleaseCleanup)
 	}
 	if marshalErr != nil {
+		var streamCleanup *NativeAutomationReferenceCleanupError
 		if stream != 0 {
 			// A failed HRESULT does not establish valid marshal data, so only
 			// release the unexpected IStream output; do not call
 			// CoReleaseMarshalData on an unsuccessful marshal operation.
 			marshalErr = cleanupNativeAutomationReferenceAfterFailure(stream, marshalErr)
+			errors.As(marshalErr, &streamCleanup)
+		}
+		if temporaryReleaseCleanup != nil && streamCleanup != nil {
+			// Both independently acquired references failed to release. Keep
+			// both obligations reachable from one RetryCleanup entry point.
+			// Scope close is LIFO: register the stream first so the temporary
+			// AddRef is retried before the unexpected stream output.
+			var combined AutomationResourceScope
+			_, streamOwnErr := combined.Own(streamCleanup.RetryCleanup)
+			_, temporaryOwnErr := combined.Own(temporaryReleaseCleanup.RetryCleanup)
+			cause := errors.Join(marshalErr, temporaryReleaseErr, streamOwnErr, temporaryOwnErr)
+			return nil, &NativeAutomationReferenceCleanupError{Cause: cause, Cleanup: &combined}
 		}
 		return nil, errors.Join(marshalErr, temporaryReleaseErr)
 	}
