@@ -1,3 +1,16 @@
+## Current task: Exit Function / For Each nested With regression declares an undeclared iterator
+
+- [x] Trace the failure to `TestExitFunctionInsideForEachAndNestedWithRestoresProcedureFrame`: its Function body uses `For Each item` under `Option Explicit` without declaring the control variable.
+- [x] Compare the neighboring nested-With/For Each regression, which explicitly declares its iterator in the evaluation context; the procedure test must declare its iterator in the procedure's own scope.
+- [x] Add `Dim item As Long` to the existing Function body before the loop, preserving the nested With, Exit Function, result, object-mutation, and enumerator cleanup assertions.
+- [ ] Run the focused test and adjacent Exit Function / For Each / nested With procedure tests locally. Ignore CI results.
+
+Progress: 3/4 completed (75%).
+
+Verification: the error occurs when evaluating the loop body because the function's lexical environment has no `item` binding. This fixture enables `Option Explicit`, and the iterator was not declared in the function; adding a local declaration exercises the intended Exit Function frame-restoration behavior without weakening identifier validation. Go tests have not been executed in this remote GitHub-edit workflow.
+
+---
+
 # Development Plan
 
 ## Current task: LSet byte-reinterpretation test uses an unregistered project declaration identity
