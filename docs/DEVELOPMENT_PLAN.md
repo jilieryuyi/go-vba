@@ -6055,3 +6055,17 @@ Latest plan-only follow-up is based on `f025f7aa38f8fb9689b1f0243b8f91447ea3f832
 |---|---|---:|
 | Select Case Return via On...GoSub regression | Committed on main; unverified | 100% |
 | Focused Select Case/If GoSub Return execution | Awaiting local run | 0% |
+
+
+## 2026-12-25 — Reconcile stale On Branch selector failure report
+
+- [x] Compared the reported `want 0` failures for Null/Nothing/Error selectors against the current `main` test table.
+- [x] Confirmed current `main` expects `selected = 3`: `On Error Resume Next` skips the failed selector statement, then the following sentinel assignment executes.
+- [x] Confirmed the correction is already present in commit `6b1b9e10501b656c608536a1c4efbee50820ba9a`; current `gosub_test.go` retains `wantSelect: 3` for all three conversion-error cases.
+- [ ] Re-run after synchronizing the local checkout to the latest `main`. The supplied failure output is inconsistent with the current committed test source and cannot be used to justify a production-code change.
+- [ ] Obtain the next local failure report after synchronization before addressing the remaining omitted failures. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reconcile Null/Nothing/Error selector expected-value report | Current main verified; local checkout synchronization required | 100% |
+| Re-run full suite against current main | Awaiting local run | 0% |
