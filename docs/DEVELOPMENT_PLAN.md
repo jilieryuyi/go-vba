@@ -5134,3 +5134,12 @@ Go 1.23.2 is installed in the current execution workspace, but the repository is
 | Full repository tests | Await focused run | 0% |
 
 No Go tests were executed during this source-level repair; no test pass is claimed.
+
+### Follow-up: exercise the complete metadata validation boundary
+
+- [x] Added `TestArrayArgumentMetadataValidateValueAcceptsPopulatedNestedUDTGraph`, which builds the same shape as the Host regression: a top-level UDT array, a populated nested object field, and a nested object array whose declared element default remains `Nothing`.
+- [x] The regression calls `ArrayArgumentMetadata.ValidateValue` directly, covering the exact runtime validation boundary reported by `StageArray`, rather than testing only the shape helper.
+- [ ] Run `go test ./internal/runtime -run '^(TestEqualUDTDeclarationShapeAcceptsPopulatedObjectFields|TestArrayArgumentMetadataValidateValueAcceptsPopulatedNestedUDTGraph)$' -count=1 -v`.
+- [ ] Re-run the three Host StageArray regressions and then `go test ./... -json -timeout=300s`.
+
+The execution workspace still has no repository checkout and outbound GitHub access is unavailable, so these tests remain unexecuted. This additional test is committed as coverage, not reported as passing.
