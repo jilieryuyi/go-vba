@@ -5475,3 +5475,24 @@ Code commit: `11736b7c3653d49e9846356ef8049c2e0c211106`.
 | Shared snapshot generation/revision and setter invalidation | Implemented on main; static review complete | 95% |
 | Focused interpreter regression group | Awaiting local execution | 0% |
 | Adjacent interpreter tests and full local Go suite | Pending focused verification | 0% |
+
+
+## 2026-12-25 — Correct Host UDT member receiver and ByRef snapshot scope
+
+- [x] Reproduced from the supplied local run: `TestHostMemberMultidimensionalUDTArrayNestedFieldByRefAliasChain` failed with `Items receiver is not an object`; the receiver was being evaluated as an Object before its Host-returned UDT storage cell was recognized.
+- [x] Updated ordinary UDT member l-value resolution to inspect a resolvable receiver cell for `UserDefinedKind` before falling back to Object dispatch. This complements the indexed-member receiver-cell path and covers the `root.Child.Record.Items` field boundary.
+- [x] Reproduced from the supplied local run: the indexed UDT alias test expected two Gets for two explicit source occurrences, while the context-global snapshot incorrectly merged both captures into one. Resume Next reported the same under-count.
+- [x] Changed indexed external Property Get caching to keep one snapshot per captured ByRef occurrence. Nested ByRef forwarding reuses that captured cell; a shared storage revision remains in place to invalidate sibling snapshots after writes.
+- [x] Kept the changes in the existing `lvalue.go` and `external_registry.go`; no new test file or test assertion changes.
+- [ ] Re-run the three focused regressions from `host_udt_array_byref_chain_test.go`; inspect resulting values, Property Get/Put counts, and Resume Next behavior.
+- [ ] Run adjacent proxy revision, re-entrant setter, interface-view, and UDT array tests; then run the full local suite. The supplied full-suite result timed out with 360 failures, but only the three latest interpreter failures are actionable from the provided excerpt. Ignore CI/Actions.
+- This GitHub editing session cannot execute Go tests; the two code changes are not yet claimed as passing.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Host-returned UDT member receiver resolution | Fix committed; focused verification pending | 90% |
+| Per-capture indexed Property Get snapshot scope | Fix committed; focused verification pending | 90% |
+| Shared revision invalidation across sibling captures | Retained; regression verification pending | 90% |
+| Three focused Host UDT / indexed ByRef regressions | Awaiting local rerun | 0% |
+| Adjacent interpreter regression group | Pending focused rerun | 0% |
+| Full local Go suite | Pending focused rerun | 0% |
