@@ -6210,7 +6210,12 @@ func TestPublicHostTransactionAdapterReadArrayRetainsNativeMetadataDefault(t *te
 func TestPublicHostTransactionAdapterReadRetainsNativeObjectReference(t *testing.T) {
 	location := runtimebridge.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
 	owner := &bridgeNativeReferenceOwner{}
-	hostValue := runtimebridge.ObjectValue(owner)
+	// ObjectValue is a borrowed wrapper; model the Host transaction's owned
+	// source value explicitly so Read can be checked for an independent lease.
+	hostValue, err := runtimebridge.CloneOwnedObjectReferences(runtimebridge.ObjectValue(owner))
+	if err != nil {
+		t.Fatalf("create Host-owned source value: %v", err)
+	}
 	if owner.retains != 1 {
 		t.Fatalf("Host source Retain calls = %d, want 1", owner.retains)
 	}
