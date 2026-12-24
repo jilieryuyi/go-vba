@@ -344,7 +344,11 @@ func (cell *AutomationOwnedReferenceCell) Close() error {
 			cell.pending = append(cell.pending, owner)
 		}
 		cell.mu.Unlock()
-		return nil
+		// If the previous pass has already reached its final handoff, this
+		// non-blocking retry claims the just-published owner. Otherwise the
+		// active pass observes it before its own final handoff.
+		_, retryErr := cell.retryCleanupStatus(true)
+		return retryErr
 	}
 	cell.mu.Lock()
 	if cell.closed {
@@ -467,8 +471,6 @@ func (cell *AutomationOwnedReferenceCell) retryCleanupStatus(forceRetry bool) (c
 	if !cell.cleanupMu.TryLock() {
 		return false, nil
 	}
-	defer cell.cleanupMu.Unlock()
-
 	var result error
 	var failed []*AutomationOwnedValue
 	var failedScopes []*AutomationResourceScope
@@ -514,6 +516,10 @@ func (cell *AutomationOwnedReferenceCell) retryCleanupStatus(forceRetry bool) (c
 			}
 			cell.pending = append(failed, cell.pending...)
 			cell.pendingCleanup = append(failedScopes, cell.pendingCleanup...)
+			// Release the gate while still holding cell.mu. A concurrent Close
+			// that failed TryLock then cannot publish late work between this
+			// pass's final queue check and gate release.
+			cell.cleanupMu.Unlock()
 			cell.mu.Unlock()
 			return false, result
 		}
@@ -534,6 +540,9 @@ func (cell *AutomationOwnedReferenceCell) retryCleanupStatus(forceRetry bool) (c
 				currentOwner.mu.Unlock()
 				complete = complete && !ownerPending
 			}
+			// Pair the final queue observation with gate release under
+			// cell.mu, closing the Close-vs-retry handoff race.
+			cell.cleanupMu.Unlock()
 			cell.mu.Unlock()
 			complete = complete && result == nil
 			return complete, result
