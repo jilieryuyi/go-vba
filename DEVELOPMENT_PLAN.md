@@ -727,13 +727,14 @@ Gate correction commit: `ae735befc3632a5f494d661c243098bad2ef00e1`.
 
 - [x] Audit `closeOwnersIsolated`: it bypassed the shared pending queue but did not claim `inFlightOwners`, so overlapping isolated cleanup callers had no common per-owner release-right guard.
 - [x] Claim isolated owners by pointer identity under `tx.mu`; skip owners already in flight or already closed and clean.
+- [x] Route the direct terminal batch-release branch and `closeOneOwned` through the same in-flight identity guard, including retention when `Close` returns nil but cleanup remains pending.
 - [x] Remove this batch's stale pending/immediate mirrors, release only newly claimed owners, restore failed/pending owners, and delete `pendingOrder` after successful cleanup.
 - [x] Add `TestAutomationOwnedReferenceIsolatedCleanupClaimsOwnerOnlyOnce` beside the existing rollback lifecycle tests in `internal/runtime/automation_owned_reference_test.go`.
 - [ ] Execute the isolated-claim regression and the three reported rollback regressions on Windows; then execute the runtime package and full local suite.
 
 | Work item | Status | Progress |
 |---|---|---:|
-| Isolated cleanup per-owner claim | Implemented; execution pending | 95% |
+| Isolated cleanup per-owner claim across all release paths | Implemented; execution pending | 95% |
 | Isolated cleanup order bookkeeping | Implemented; execution pending | 95% |
 | Concurrent rollback regressions | Fixes and assertions committed; execution pending | 90% |
 | Partial-Clone explicit retry boundary | Implemented; execution pending | 90% |
