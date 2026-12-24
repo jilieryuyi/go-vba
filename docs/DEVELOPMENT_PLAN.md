@@ -5969,3 +5969,18 @@ Code commit: `11736b7c3653d49e9846356ef8049c2e0c211106`.
 | Full local Go suite | Blocked on focused verification | 0% |
 
 Latest plan-only follow-up is based on `f025f7aa38f8fb9689b1f0243b8f91447ea3f832`. No Go test or compilation pass is claimed. The prior user-reported full-suite timeout/failure remains unverified against this corrected main snapshot. CI/Actions results are ignored.
+
+
+## 2026-12-25 — Guard failed On...GoSub selector cleanup
+
+- [x] Extended the existing On Branch conversion/range regression in gosub_test.go to assert that invalid On...GoSub selectors do not leave an active GoSub cursor, procedure GoSub scope, execution depth, or call-stack frame behind.
+- [x] Kept the added assertions in the existing GoSub test group; no new test file was introduced and no production code was changed.
+- [ ] Run `go test ./internal/interpreter -run '^TestOnBranchSelectorConversionAndRangeErrorsAreResumable$' -count=1 -v` locally to verify the corrected expectations and cleanup assertions.
+- [ ] After the focused test passes, run the adjacent On GoSub selector/coercion and GoSub Return/Resume regression group, then continue triaging the next fresh local failure. Do not use CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Correct Resume Next selector expectations | Committed on main | 100% |
+| Assert failed On...GoSub leaves no execution state | Committed on main; unverified | 100% |
+| Focused On Branch test execution | Awaiting local run | 0% |
+| Adjacent GoSub/Resume regression group | Blocked on focused run | 0% |
