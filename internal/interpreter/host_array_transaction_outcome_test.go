@@ -697,19 +697,31 @@ func TestHostArrayReplacementRetriesNestedUDTArrayObjectLeaves(t *testing.T) {
 		})
 	}
 
+	defaultNode := makeNode("default-direct", "default-child")
 	initial, err := runtime.ArrayWithBounds(
 		[]runtime.ArrayBound{{Lower: 2, Upper: 2}},
-		makeNode("default-direct", "default-child"),
+		defaultNode,
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := initial.SetArrayAt([]int64{2}, makeNode("element-direct", "element-child")); err != nil {
+	elementNode := makeNode("element-direct", "element-child")
+	if err := initial.SetArrayAt([]int64{2}, elementNode); err != nil {
 		t.Fatal(err)
+	}
+	// SetArrayAt retains an independent object graph. Release the temporary
+	// source node instead of leaking its nested array leaves.
+	if err := runtime.CloseOwnedObjectReferences(elementNode); err != nil {
+		t.Fatalf("close temporary nested element node: %v", err)
 	}
 	owned, err := runtime.CloneOwnedObjectReferences(initial)
 	if err != nil {
 		t.Fatalf("clone nested Host array ownership: %v", err)
+	}
+	// The Host receives the independent clone; the construction-time source
+	// array is no longer needed and must relinquish its own nested references.
+	if err := runtime.CloseOwnedObjectReferences(initial); err != nil {
+		t.Fatalf("close source nested Host array: %v", err)
 	}
 	host := &objectBearingOutcomeHostArrays{
 		values: map[string]runtime.Variant{"a": owned},
@@ -784,6 +796,9 @@ func TestHostUDTReplacementRetriesNestedArrayObjectLeaves(t *testing.T) {
 	owned, err := runtime.CloneOwnedObjectReferences(initial)
 	if err != nil {
 		t.Fatalf("clone UDT Host property ownership: %v", err)
+	}
+	if err := runtime.CloseOwnedObjectReferences(initial); err != nil {
+		t.Fatalf("close source UDT Host property: %v", err)
 	}
 	host := &objectBearingOutcomeHostArrays{
 		values: map[string]runtime.Variant{"a": owned},
