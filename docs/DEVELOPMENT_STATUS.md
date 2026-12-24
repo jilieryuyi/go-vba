@@ -1,3 +1,9 @@
+## 2026-12-25 — Nil Host transaction reference and regression fixture corrections
+
+- `host_procedure_transaction.go`: `snapshotHostArgumentTransactions` now rejects nil and typed-nil references for non-Missing ByRef parameters with `ErrUnsupportedArgument`; it no longer silently skips them.
+- `host_procedure_test.go`: the ParamArray test now registers a direct AST procedure declaration for Variant ByVal `ParamArray items()`, avoiding interference from the generic test helper. The Coordinator.Identity panic test uses a dedicated descriptor provider with no embedded atomic reference method.
+- Static review only; no local Go compile/tests run. CI/Actions ignored.
+
 ## 2026-12-25 — Host ParamArray and Coordinator Identity test fixture corrections
 
 - `host_procedure_test.go`: ParamArray test now sets `IsArray: true`, matching the semantic AST contract for `ParamArray items()`.

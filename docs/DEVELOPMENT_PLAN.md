@@ -1,3 +1,21 @@
+## 2026-12-25 — Reject nil Host ByRef transaction references and isolate fixtures
+
+- [x] Fixed `snapshotHostArgumentTransactions`: a non-Missing ByRef input with a nil or typed-nil Host reference is rejected with `ErrUnsupportedArgument`, rather than silently skipped. This makes the transaction snapshot helper uphold the same preflight contract as the public Host invocation path.
+- [x] Rebuilt the ParamArray registration fixture using a direct `ast.ProcedureDeclaration` instead of the shared `procedure(...)` test helper. The declaration explicitly represents `ParamArray items()` as Variant + ByVal + IsArray; this isolates the validator under test from helper-side AST normalization.
+- [x] Replaced the embedded atomic-reference fixture in the Coordinator.Identity panic regression with a dedicated reference implementation. Its descriptor callback returns a fixed coordinator ID and cannot accidentally promote/call the embedded descriptor method, so the test isolates the Coordinator.Identity panic boundary.
+- [ ] Run the three focused regressions locally and confirm the descriptor panic now reports the Identity diagnostic while preserving its cause. No local tests or compilation run in this session.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Nil transaction ByRef reference validation | Fixed | 100% |
+| ParamArray AST registration fixture | Isolated direct AST declaration | 100% |
+| Coordinator Identity panic test fixture | Dedicated descriptor provider | 100% |
+| Focused interpreter tests | Not run | 0% |
+| Full Go suite | Not run | 0% |
+
+Implementation commit: `a2510b4350351d8ff2f1851b5995f0d652e8e027`.
+---
+
 ## 2026-12-25 — Correct Host ParamArray and Coordinator Identity regression fixtures
 
 - [x] Corrected `TestHostParamArrayRejectsReferenceBeforeHostCallbacks`: a valid VBA ParamArray must be represented by a Variant array parameter (`IsArray: true`) in the AST. The previous fixture omitted array suffix metadata and was rejected during module registration before exercising Host callback preflight.

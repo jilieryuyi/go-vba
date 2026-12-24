@@ -1,3 +1,13 @@
+## Continuation — nil transaction references / ParamArray / Coordinator.Identity
+
+- Latest implementation commit: `a2510b4350351d8ff2f1851b5995f0d652e8e027`.
+- `snapshotHostArgumentTransactions` rejects nil or typed-nil Host references for every non-Missing ByRef parameter. The public Host invocation preflight already enforced this; the standalone transaction snapshot helper now matches that contract.
+- The ParamArray regression now creates `ast.ProcedureDeclaration` directly with one Variant ByVal parameter carrying `ParamArray: true, IsArray: true`; it no longer routes through the shared `procedure(...)` test helper. If registration still rejects it, inspect the exact AST fields and `validateProcedureParameters` condition before changing production validation.
+- The Coordinator.Identity panic regression uses `coordinatorIdentityPanicReference`, a standalone implementation of Read/Write/ArgumentReferenceIdentity/HostArgumentTransactionDescriptor. Its descriptor method never calls Identity, allowing the later coordinator identity sampler to catch and contextualize the panic. Preserve `errors.Is(panicCause)`.
+- Focused command:
+  `go test ./internal/interpreter -run '^(TestSnapshotHostArgumentLocationsRejectsNilByRefReference|TestHostParamArrayRejectsReferenceBeforeHostCallbacks|TestSnapshotHostArgumentTransactionsPreservesCoordinatorIdentityPanicCause)$' -count=1 -v -timeout 30s`
+- No local Go compile/test run in this session. Ignore CI/Actions.
+
 ## Continuation — Host ParamArray / Coordinator Identity test setup
 
 - Latest implementation commit: `fb396608e05fc1081932de5bd1799335fb50c407`.
