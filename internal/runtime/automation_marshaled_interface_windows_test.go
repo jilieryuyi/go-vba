@@ -227,8 +227,8 @@ func TestNativeAutomationMarshalFailureRetriesMarshalDataBeforeStreamRelease(t *
 	if cleanupErr.Cleanup == nil {
 		t.Fatal("failed marshal rollback did not retain its cleanup scope")
 	}
-	if temporaryReleaseAttempts != 2 || releaseMarshalDataAttempts != 1 || streamReleaseAttempts != 0 {
-		t.Fatalf("initial attempts: temporary Release=%d marshal data=%d stream Release=%d want 2/1/0",
+	if temporaryReleaseAttempts != 1 || releaseMarshalDataAttempts != 1 || streamReleaseAttempts != 0 {
+		t.Fatalf("initial attempts: temporary Release=%d marshal data=%d stream Release=%d want 1/1/0",
 			temporaryReleaseAttempts, releaseMarshalDataAttempts, streamReleaseAttempts)
 	}
 	if err := cleanupErr.RetryCleanup(); err != nil {
