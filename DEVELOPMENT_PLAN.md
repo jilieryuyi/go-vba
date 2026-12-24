@@ -896,3 +896,20 @@ Gate correction commit: `ae735befc3632a5f494d661c243098bad2ef00e1`.
 | Windows nested VARIANT outer-lease test | Test corrected; Windows execution pending | 90% |
 | Focused regression verification | Awaiting local execution | 0% |
 | Runtime package and full local Go suite | Pending focused verification | 0% |
+
+
+## 2026-12-25 — Keep concurrent Close handoff in the active retry pass
+
+- [x] Revisited the repeated failures in `TestAutomationOwnedReferenceCellCloseDuringRetryDrainsNewOwner` and `TestAutomationOwnedReferenceCellReentrantRegistrationAfterCloseIsDrained`. The prior failed-TryLock branch published the source owner and then attempted a second cleanup pass, creating a competing queue-drain boundary.
+- [x] Changed the failed-TryLock branch of `AutomationOwnedReferenceCell.Close` to publish the source owner and return without starting another retry. The already-active retry remains the sole drain owner and observes source together with any owner registered re-entrantly by the active callback; reverse-order draining releases the reentrant owner before source.
+- [ ] Re-run both concurrency regressions with `-count=1 -v` on the new `main` HEAD. Confirm callbacks before unblocking B are exactly `[B]` and final order is `[B A source]`; confirm reentrant order is `[active reentrant source]`.
+- [ ] Re-run `TestNativeVariantNestedDecodeReusesOuterScopeLeaseDuringClose` on Windows/amd64 against the new HEAD. The reported initialized VARIANT failure remains open until reproduced against current code.
+- [ ] Run adjacent Runtime tests and the full local `go test ./... -json -timeout=300s`. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Cell Close vs active RetryCleanup serialization | Failed-TryLock handoff simplified; verification pending | 90% |
+| Reentrant owner/source LIFO ordering | Single active drain owner retained; verification pending | 90% |
+| Nested VARIANT outer-lease final cleanup | Still open; Windows reproduction required | 70% |
+| Focused regression verification | Awaiting local execution | 0% |
+| Runtime package and full local Go suite | Pending focused verification | 0% |
