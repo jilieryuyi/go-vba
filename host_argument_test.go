@@ -14782,6 +14782,7 @@ func TestLeaseBackedRecoveryPublishesHostEpochWhenAllReceiptsAlreadyApplied(t *t
 
 	mutation := newBatchMutation(1, "before", "after")
 	host := &explicitIdempotencyFencedMutationAdapterFixture{observed: *mutation.ExpectedBefore}
+	host.afterApply = func() { host.observed = *mutation.ExpectedAfter }
 	bridge, err := NewHostArgumentTransactionAtomicFencedMutationAdapterBridge(host)
 	if err != nil { t.Fatal(err) }
 	coordinator, err := NewHostArgumentTransactionMutationBatchRecoveryCoordinatorWithLeaseStore(
