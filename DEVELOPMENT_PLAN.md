@@ -1,5 +1,21 @@
 # Development Plan
 
+## Current task: Epoch-guarded receipt test fixture missing atomic publication contract
+
+- [x] Trace `TestEpochGuardedReceiptStoreRejectsObsoleteOperationEpoch` to its static test lease validator, which implemented only preflight validation.
+- [x] Confirm production behavior is intentional: guarded receipt Save rejects validators that do not implement `HostArgumentTransactionMutationReceiptPublicationGuard`; relaxing this requirement would reintroduce a lease-handoff TOCTOU race.
+- [x] Extend the existing static test validator in `host_argument_test.go` to implement `PublishReceiptWithActiveRecoveryLease`, validating the expected token/epoch and invoking the callback only after validation.
+- [x] Keep the change in the existing host argument test file; preserve the separate `TestEpochGuardedReceiptStoreRejectsPreflightOnlyLeaseValidator` regression.
+- [ ] Run `go test . -run '^TestEpochGuardedReceiptStoreRejectsObsoleteOperationEpoch$' -count=1` and adjacent receipt epoch-guard tests on a Go-capable checkout. Ignore CI results.
+
+Progress: 4/5 completed (80%).
+
+Verification: the failing assertion was reached on the valid epoch-5 save because its test double did not satisfy the strengthened atomic publication interface. The production guard correctly rejected it. The test double now models the required interface while preserving the stale high-water rejection check; the separate preflight-only regression continues to assert that a validator without the atomic interface cannot publish. Tests have not been executed in this remote GitHub-edit workflow.
+
+---
+
+# Development Plan
+
 ## Current task: Epoch-guarded receipt store Windows recovery-gate open failure
 
 - [x] Locate the failure at the initial file-backed recovery lease store operation in `TestEpochGuardedReceiptStoreRejectsDelayedOwnerAfterHandoff`, before receipt epoch-guard behavior is exercised.
