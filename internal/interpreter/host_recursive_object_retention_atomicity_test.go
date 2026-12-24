@@ -30,6 +30,14 @@ func TestCloneOwnedObjectReferencesForRollsBackPartialArrayRetention(t *testing.
 	if !ok {
 		t.Fatalf("first object type = %T, want *classInstance", firstObject)
 	}
+	// Evaluate(New ...) returns the raw object value; it does not create a
+	// counted caller reference. Acquire the caller's lease explicitly so this
+	// test can distinguish rollback of the clone's temporary lease from the
+	// caller's independent ownership.
+	firstLease, err := first.RetainObjectReference()
+	if err != nil {
+		t.Fatalf("retain first Class caller reference: %v", err)
+	}
 
 	secondValue, err := ctx.Evaluate(parseExpressionForContext("New PartialRetentionDisposed"))
 	if err != nil {
@@ -81,8 +89,8 @@ func TestCloneOwnedObjectReferencesForRollsBackPartialArrayRetention(t *testing.
 		t.Fatalf("first Class after failed recursive retain = disposed:%t references:%d, want false/1 (caller only)", firstDisposed, firstReferences)
 	}
 
-	if err := ctx.ReleaseObject(firstValue); err != nil {
-		t.Fatalf("release first Class: %v", err)
+	if err := firstLease.Close(); err != nil {
+		t.Fatalf("release first Class caller reference: %v", err)
 	}
 	if !first.disposed {
 		t.Fatal("first Class was not disposed after its caller reference was released")
