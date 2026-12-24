@@ -1164,3 +1164,11 @@ Important newly verified contract conflict:
 - Failure: `TestHostArgumentTransactionRejectedCleanupErrorZeroValueIsSafe` showed `RetryCleanup()` returned nil for a zero-value error because nil `transaction` was conflated with a successfully completed cleanup.
 - Commit `6ae4ce61542b06f1fcf7ee25f5f2e95d8320a107` adds explicit `cleanupComplete` state. Successful Close marks completion; later retries remain no-ops. A missing handle without completion returns an error wrapping `ErrInvalidHostArgumentTransaction`. The same guard is used for transfer and owner retry paths.
 - Validate focused zero-value/retry/transfer/owner tests and broader transaction cleanup tests, then full local Go suite. Ignore CI/Actions. Tests were not executed via GitHub editing; status unverified.
+
+
+## Continuation — native lease cleanup retry test accounting
+
+- The supplied three failures were in existing adapter lifecycle tests. The first test observed 4 retains / 1 release after callback: two injected release failures remain pending while an independent sibling release succeeds. The second observed 4 / 3 after recovering the injected panic and releasing independent sibling leases. Assertions now match those observed resource counts instead of assuming no sibling progress / only two releases.
+- `TestPublicHostTransactionAdapterRetriesCloneRollbackAfterReleasePanic` originally configured one panic, which is consumed during the initial clone rollback before the adapter's Retry call. The fixture now injects two panics so the first adapter Close exercises panic recovery in Pending cleanup Retry and the second Close exercises successful retry.
+- Commit `ef849622777165b5452daa1aedd70868105f6f75` contains only these test updates in `host_argument_test.go`; production cleanup logic unchanged.
+- The report lists 284 full-suite failures, of which only these three examples were supplied. Focused and full local tests remain unexecuted via GitHub editing; do not claim pass. Ignore CI/Actions.
