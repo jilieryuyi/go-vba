@@ -18,7 +18,8 @@ type AutomationResourceScope struct {
 	resources      []*AutomationResource
 	deferredDetach map[*AutomationResource]struct{}
 	closed         bool
-	closing        bool
+	closing        bool // close requested or a cleanup pass is active
+	closeRunning   bool // distinguishes an active pass from a deferred lease request
 	closeAttempt   *automationResourceScopeCloseAttempt
 	closeErr       error
 	activeUses     int
@@ -232,7 +233,7 @@ func (s *AutomationResourceScope) BeginUse() (func(), error) {
 		once.Do(func() {
 			s.mu.Lock()
 			s.activeUses--
-			shouldClose := s.activeUses == 0 && s.closed && !s.closing
+			shouldClose := s.activeUses == 0 && s.closed && s.closing && !s.closeRunning
 			if s.activeUses == 0 && s.useCond != nil {
 				s.useCond.Broadcast()
 			}
@@ -257,7 +258,7 @@ func (s *AutomationResourceScope) Close() error {
 		return nil
 	}
 	s.mu.Lock()
-	if s.closing {
+	if s.closeRunning {
 		// A cleanup callback may recursively close its containing scope.
 		// Returning immediately avoids waiting on the callback itself.
 		s.mu.Unlock()
@@ -270,15 +271,15 @@ func (s *AutomationResourceScope) Close() error {
 	}
 	s.closed = true
 	if s.activeUses > 0 {
-		// A scope may be closed reentrantly from a native callback while
-		// the caller still holds a construction/read lease. Waiting here
-		// would deadlock that callback against the lease it cannot release
-		// until the callback returns. Defer cleanup to a later explicit
-		// Close after the active lease has ended.
+		// Publish the close request immediately so transfers and new uses
+		// are rejected while existing leases drain. The final lease release
+		// starts the cleanup pass without waiting inside a reentrant callback.
+		s.closing = true
 		s.mu.Unlock()
 		return nil
 	}
 	s.closing = true
+	s.closeRunning = true
 	attempt := &automationResourceScopeCloseAttempt{done: make(chan struct{})}
 	s.closeAttempt = attempt
 	if s.useCond == nil {
@@ -409,6 +410,7 @@ func (s *AutomationResourceScope) Close() error {
 	s.deferredDetach = nil
 	s.closeErr = result
 	s.closing = false
+	s.closeRunning = false
 	attempt.err = result
 	close(attempt.done)
 	s.mu.Unlock()
@@ -703,7 +705,7 @@ func (r *AutomationResource) TransferTo(target *AutomationResourceScope) error {
 		// the source registry. Permit moving one such pending resource to a
 		// live target so another owner can retry it. Do not permit transfer
 		// while the close pass is still running, or after a successful pass.
-		if source.closing {
+		if source.closed || source.closing {
 			return errors.New("source Automation resource scope is closing or already closed")
 		}
 		// A source-scope lease protects resources from teardown while callers
@@ -785,7 +787,7 @@ func (s *AutomationResourceScope) TransferResourcesTo(target *AutomationResource
 	// A completed failed Close pass may leave retryable obligations in
 	// the source registry. Permit an atomic handoff of those obligations,
 	// but reject an active pass and a successfully closed source.
-	if s.closing || (s.closed && s.closeErr == nil) {
+	if s.closed || s.closing {
 		return errors.New("source Automation resource scope is closing or already closed")
 	}
 	if target.closed || target.closing {
