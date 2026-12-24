@@ -1,3 +1,23 @@
+## 2026-12-25 — Host cleanup rollback handles and dependency-DAG progress
+
+- [x] Repair `TestPublicHostTransactionAdapterCloseDrainsCrossQueueReentrantCleanupInSeparatePasses` fixture: its first clone rollback callback registered Stage cleanup but returned nil, so the clone transaction correctly had no pending rollback handle. The callback now reports a one-shot Release failure after transferring cleanup ownership, exercising the intended pending-handle path.
+- [x] Repair `TestStageArrayMetadataDefaultReleaseFailureRetriesBeforeHostClose` fixture: the source array's declared element default must match metadata. The source now uses the same object default, allowing validation to reach the Host `StageArray` callback and the intended metadata-default Release failure. Expected release accounting includes both the array's default and element snapshots.
+- [x] Fix cleanup retry reporting in Clone Rollback, Stage snapshot, and dependent Stage queues. A blocked sibling no longer makes a pass fail when another eligible obligation completes successfully. The retry still retains blocked entries; it reports `ErrCleanupDependencyBlocked` when the pass makes no successful progress, and preserves all real transfer/Release/completion errors.
+- [ ] Run the three reported Host cleanup regressions plus adjacent cleanup DAG, cross-queue, reentrant Close, and metadata ownership tests on synchronized local main.
+- [ ] Run the full local Go suite and triage the next deterministic failure. Ignore CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Cross-queue clone rollback fixture | Pending rollback handle now corresponds to an actual failed Release after reentrant registration | 100% |
+| StageArray metadata fixture | Source array declaration now matches metadata; callback and cleanup failure path are reachable | 100% |
+| Cleanup DAG retry progress | Blocked siblings no longer mask successful completion of eligible nodes across all three queues | 100% |
+| Focused Host cleanup verification | Not run in this GitHub editing session | 0% |
+| Full local Go suite | Not run in this GitHub editing session | 0% |
+
+No Go tests were executed in this GitHub editing session. These changes are based on static inspection of the reported paths and existing regression contracts; no test pass is claimed. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Preserve EOF observations across non-EOF provider failures
 
 - [x] Fix Random Get: when `readFullVBAStream` returns a non-EOF provider error, do not overwrite `lastGetIncomplete`. Only a physical EOF/UnexpectedEOF establishes an incomplete-record result; a complete Random Get clears it. This restores the reported `prior_EOF_true` expectation (commit `3e1ae7139bee27a5ce313760ca093db8388311da`).
