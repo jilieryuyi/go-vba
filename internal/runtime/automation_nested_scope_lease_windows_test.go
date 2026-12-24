@@ -72,8 +72,16 @@ func TestNativeVariantNestedDecodeReusesOuterScopeLeaseDuringClose(t *testing.T)
 	}
 
 	releaseOuter()
-	if err := scope.Close(); err != nil {
-		t.Fatalf("Close after outer lease release: %v", err)
+	// Observe the original Close attempt that was waiting for the outer lease.
+	// A concurrent Close call is deliberately non-blocking while that pass is
+	// active, so it is not a completion barrier for the pending VariantClear.
+	select {
+	case err := <-closeResult:
+		if err != nil {
+			t.Fatalf("Close after outer lease release: %v", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("Close did not finish after outer lease release")
 	}
 	if result.initialized {
 		t.Fatal("source VARIANT remains initialized after final Close")
