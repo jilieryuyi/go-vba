@@ -9856,7 +9856,7 @@ func TestAutomationOwnedValueReplaceRetainsCleanupWhenOwnerClosesBeforeEnqueue(t
 	pending := len(owner.pendingCleanup)
 	closed := owner.closed
 	owner.mu.Unlock()
-	if !closed || pending != 0 { t.Fatalf("owner state closed=%v pendingCleanup=%d, want closed with no lost obligations", closed, pending) }
+	if !closed || pending != 0 { owner.mu.Lock(); closing, requested, cleanupPending, activeSnapshots := owner.closing, owner.closeRequested, owner.cleanupPending, owner.activeSnapshots; hasCleanup := owner.cleanup != nil; owner.mu.Unlock(); t.Fatalf("owner state closed=%v pendingCleanup=%d closing=%v closeRequested=%v cleanupPending=%v activeSnapshots=%d hasCleanup=%v replacementAttempts=%d oldReleaseCalls=%d, want closed with no lost obligations", closed, pending, closing, requested, cleanupPending, activeSnapshots, hasCleanup, replacementCalls.Load(), oldCalls.Load()) }
 }
 
 
@@ -9992,7 +9992,17 @@ func TestAutomationOwnedReferenceLifecycleStatusRetainsReentrantRetryIncompleteS
 		t.Fatal("nested RetryCleanupStatus reported complete while outer pass was active")
 	}
 	if immediateCalls != 1 {
-		t.Fatalf("immediate cleanup calls = %d, want 1", immediateCalls)
+		tx.mu.Lock()
+		pending, immediate := len(tx.pending), len(tx.pendingImmediate)
+		activeCleanup, activeTerminal := tx.activeCleanupOperations, tx.activeTerminalCleanupOperations
+		inFlight := len(tx.inFlightOwners)
+		tx.mu.Unlock()
+		immediateOwner.mu.Lock()
+		ownerClosed, ownerClosing := immediateOwner.closed, immediateOwner.closing
+		ownerPending := len(immediateOwner.pendingCleanup)
+		ownerCleanup := immediateOwner.cleanup != nil
+		immediateOwner.mu.Unlock()
+		t.Fatalf("immediate cleanup calls = %d, want 1 (tx pending=%d immediate=%d activeCleanup=%d activeTerminal=%d inFlight=%d; owner closed=%v closing=%v pendingCleanup=%d cleanup=%v; scope=%+v)", immediateCalls, pending, immediate, activeCleanup, activeTerminal, inFlight, ownerClosed, ownerClosing, ownerPending, ownerCleanup, immediateScope.Status())
 	}
 
 	state, lifecycleComplete := tx.LifecycleStatus()
