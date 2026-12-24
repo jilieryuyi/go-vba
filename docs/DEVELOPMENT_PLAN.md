@@ -1,3 +1,24 @@
+## 2026-12-25 — Define invocation-scoped source l-value write-back boundary
+
+- [x] Re-read the current Host UDT-array ByRef alias regressions and the complete procedure activation binding path. Each explicit source argument is resolved independently; `invokeProcedureDeclarationWithParent` binds each ByRef parameter directly to its captured `argument.cell`.
+- [x] Confirmed the duplicate-write mechanism: UDT-field and array-element proxy cells carry a `writeValue` closure that immediately propagates each nested assignment through the parent proxy chain. Two distinct captures can have the same `storageIdentity()` while still owning independent getter snapshots, so coalescing the capture itself would incorrectly reduce getter calls.
+- [x] Confirmed the relevant activation boundary: ByRef aliases are borrowed caller storage, while the procedure frame owns ByVal snapshots and local cells. Any invocation-scoped staging must therefore be separately owned and must not accidentally make a borrowed source cell an activation-owned value.
+- [ ] Implement an invocation-local alias group only for repeated ByRef proxy identities. Keep every explicit argument's getter/capture independent, then bind aliases to one shared staged value so later reads observe earlier writes. At invocation exit, publish the final staged value once through a deterministic representative source proxy.
+- [ ] Preserve VBA error semantics: a write accepted before a later runtime error must not be lost merely because publication is deferred; `Resume Next`, setter failure/committed-outcome handling, nested procedure forwarding, and cleanup panics must all retain their current propagation contracts.
+- [ ] Make staged composite values ownership-safe. Use the existing owned-reference clone/close machinery; never shallow-copy a UDT/array graph containing object references. Ensure partial stage creation, commit failure, and activation teardown retain retryable cleanup obligations.
+- [ ] Add tests in existing `host_udt_array_byref_chain_test.go` for: one getter per explicit occurrence; shared alias visibility; exactly one final setter; nested forwarding; failed setter; procedure error after a mutation; and owned object references in staged UDT arrays. Run focused tests locally before the full suite. No Go tests were executed in this GitHub editing session.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Host UDT-array ByRef duplicate Setter root cause | Confirmed immediate parent-proxy propagation across independent captures | 100% |
+| Invocation-scoped alias group design | Boundary and ownership constraints documented; implementation pending | 65% |
+| Getter-count and alias-coherence preservation | Explicit independent capture requirement established | 100% |
+| Error/Resume Next and committed-write semantics | Requires implementation-level design and regression coverage | 25% |
+| Staged composite object-reference ownership | Requires owned clone/rollback integration | 25% |
+| Focused/full local verification | Not run in GitHub editing session | 0% |
+
+---
+
 ## 2026-12-25 — Make pending Clone Rollback test helper deterministic
 
 - [x] Re-investigated the repeated failures at the shared `makePendingCloneCleanupForTest` setup line. The previous fixture relied on a two-element array: the first Retain had to be acquired, the second Retain had to fail, and the first lease's Release then had to fail. That made the test depend on a later-element failure to reach the partial-clone rollback path and obscured the exact ownership contract under test.
