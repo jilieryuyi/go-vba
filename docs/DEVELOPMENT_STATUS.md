@@ -1509,3 +1509,11 @@
 - Static review of the current Host fixture confirms its setter clones the incoming graph, closes the old property graph, then publishes the clone. Both B's initial setter and compensation setter report committed errors after publication; compensation subsequently restores A. The next focused run must show which IDs remain at each cleanup boundary.
 - The nested tests currently defer injected ID-specific failures until after construction-time source graph cleanup. The earlier temporary-child Release errors are therefore likely from a different local source revision; compare against current main before changing those fixtures.
 - No runtime code change; no Go tests or CI were run.
+
+
+## 2026-12-25 — Fix owned proxy-read snapshot leak
+
+- Root cause: variable.currentOwnedValue cloned the result of currentValue but failed to close that source when a Host/proxy read had already returned an owned object-reference graph. The object-bearing Host fixture's ReadMember returns CloneOwnedObjectReferences(value), so each of the two property reads leaked its three source leaves. This exactly explains the observed six-reference delta.
+- Commit e3e9184 updates currentOwnedValue to release the source graph after snapshotting. Failed source cleanup is queued in pendingObjectCleanup; if the cloned snapshot cannot be returned, that snapshot is also closed or queued. Clone rollback cleanup remains retained.
+- This is a production ownership fix supported by the exact clone/release arithmetic and the currentValue proxy-read contract. The existing multi-target regression now reports active IDs at Execute, context Close, and final Host property teardown.
+- No local Go tests were run in this environment; the fix remains unverified until the focused regression and nested retry tests run on this exact main revision.
