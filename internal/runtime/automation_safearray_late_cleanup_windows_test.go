@@ -130,14 +130,16 @@ func TestFailedNestedSafeArrayTransferRetainsChildScopeForCleanupRetry(t *testin
 		t.Fatalf("register nested cleanup: %v", err)
 	}
 
-	// The production path now retains a failed child cleanup directly
-	// with the parent's durable scope instead of using a helper function.
+	// Match BuildNativeAutomationSafeArray: the parent owns the child
+	// scope before nested construction or transfer can fail.
+	if _, err := parent.Own(child.Close); err != nil {
+		t.Fatalf("register child scope with parent: %v", err)
+	}
 	closeErr := child.Close()
 	if closeErr == nil || !errors.Is(closeErr, cleanupErr) {
 		t.Fatalf("child scope Close error = %v, want nested cleanup failure", closeErr)
 	}
-	_, retainErr := parent.Own(child.Close)
-	gotErr := errors.Join(transferErr, closeErr, retainErr)
+	gotErr := errors.Join(transferErr, closeErr)
 	if !errors.Is(gotErr, transferErr) || !errors.Is(gotErr, cleanupErr) {
 		t.Fatalf("transfer cleanup error = %v, want transfer and cleanup causes", gotErr)
 	}
