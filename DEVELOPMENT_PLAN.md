@@ -3119,3 +3119,15 @@ Implementation commit: `e7a5299901f9d1a70ab4dee064040a914c6ba35d`.
 | Correct 32767 boundary expectation | Complete | 100% |
 | Focused local verification | Pending | 0% |
 | Adjacent and full-suite verification | Pending | 0% |
+## 2026-12-25 — Nested If On Error GoTo -1 plain Resume retry coverage
+
+- [x] Added a colocated regression in `internal/interpreter/gosub_test.go` for plain `Resume` after `On Error GoTo -1` executes inside a single-line If in the handler.
+- [x] The regression faults inside a multiline If body, changes the branch condition in the handler, clears Err in a nested single-line If, then uses plain Resume. This checks that the original branch retry continuation survives nested execution and is replayed without repeating the handler.
+- [ ] Run the new regression together with `TestOnErrorGoToMinusOneInsideSingleLineIfRetainsResumeCursor` and adjacent Resume/Resume Next tests locally.
+- [ ] Run the interpreter package and full local `go test ./...` suite after focused recovery tests. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Add plain Resume retry companion for nested On Error GoTo -1 | Complete | 100% |
+| Focused nested Resume and Resume Next execution | Pending | 0% |
+| Interpreter and full-suite execution | Pending | 0% |
