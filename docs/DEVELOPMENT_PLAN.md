@@ -4137,3 +4137,18 @@ Verification: the failing lookup occurred before any array-field resolution beca
 | Focused and full-suite verification | Pending local Go/Windows execution | 0% |
 
 **Verification:** source and regression expectations were reconciled by tracing the existing Tab/Spc tests. No Go test execution was available in this session; CI outcomes are ignored as requested.
+
+
+## 2026-12-24 — Align nested SAFEARRAY retry regression with production ownership order
+
+- [x] Verify `BuildNativeAutomationSafeArray` registers `nestedScope.Close` in the parent scope before recursively constructing the nested descriptor.
+- [x] Update `TestFailedNestedSafeArrayTransferRetainsChildScopeForCleanupRetry` to register the child cleanup with the parent before injecting the child cleanup failure, matching production ownership order.
+- [x] Preserve assertions that the first child cleanup failure remains observable, the parent retries it successfully, and repeated parent Close is idempotent.
+- [ ] Execute the Windows runtime regression and neighboring SAFEARRAY cleanup tests on a Windows Go environment.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Nested scope ownership-order regression | Updated on main; execution pending | 100% |
+| Windows SAFEARRAY verification | Pending Windows Go execution | 0% |
+
+**Verification:** production ownership ordering was checked against `internal/runtime/automation_safearray_windows.go`; no Go tests were executed in this session. CI results remain excluded.
