@@ -807,3 +807,17 @@
 | Cleanup order ledger convergence | Implemented; awaiting execution | 96% |
 | Focused Runtime verification | Awaiting local execution | 0% |
 | Full local Go suite | Pending focused verification | 0% |
+
+
+## 2026-12-24 — Quiescent orphan-owner recovery
+
+- Added `adoptOrphanedPendingOrderLocked` before retry detachment. It runs only when `activeOperations == 0`, preserves entries represented by pending/immediate/in-flight/staged/snapshot ownership, adopts unclean unrepresented owners into pending, and removes clean stale entries.
+- Added `TestAutomationOwnedReferenceRetryRecoversOrphanedReservedOwner` beside the existing cleanup-order regressions. It checks exactly one Release and an empty pending/order ledger after explicit retry.
+- This addresses the case where a sequence reservation survived after its operation had quiesced but no queue/set retained the owner. Go tests have not been executed in this editing session; no pass is claimed. CI results remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Quiescent orphan-owner recovery | Implemented; awaiting execution | 98% |
+| Reserved order handoff safety | Implemented; awaiting execution | 98% |
+| Focused Runtime verification | Awaiting local execution | 0% |
+| Full local Go suite | Pending focused verification | 0% |
