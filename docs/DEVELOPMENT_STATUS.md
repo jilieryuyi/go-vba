@@ -1,3 +1,10 @@
+## 2026-12-25 — UDT stream dynamic Variant array fix
+
+- `internal/interpreter/vba_udt_layout.go`: dynamic Variant arrays (`DynamicArray=true`, `ElementKind=EmptyKind`) no longer flow into the typed dynamic-array decoder. Added symmetric encode/decode paths using the dynamic descriptor (rank, counts, lower bounds) and one Variant descriptor per element. Decode retains an Empty element default and validates descriptor dimensions/counts before constructing the array.
+- `internal/interpreter/get_put_file_test.go`: added `TestUDTStreamDynamicVariantArrayRoundTripsWithPerElementDescriptors` for heterogeneous Variant values and non-zero lower bound; existing `TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPreservesDestination` continues to cover malformed later elements for Binary and Random modes. Tests are grouped in the existing file.
+- Commits: implementation `dd8ed8895fad12282722cb0e64c2c29ce309efd9`; test `f4c455ee03d96c2d64f22fb0468ef71879b47576`.
+- Verification: no local Go tests executed in this GitHub editing session. Focused test, adjacent UDT stream cases and full local suite remain pending. CI/Actions ignored.
+
 ## 2026-12-25 — Concurrent Host transaction Close retry fixture
 
 - `host_argument_test.go`: repaired `TestPublicHostTransactionConcurrentCloseRejectsAllContenders`. Its Host Close callback previously closed `entered` on every invocation, but the test intentionally invokes the callback again after the first attempt fails. The second close of the same channel caused the reported panic. The fixture now blocks/fails only its first callback invocation and succeeds on retry, preserving the two-call assertion.
