@@ -757,3 +757,17 @@ Next actions:
 - Verify Host Record=2, Child=2, indexed Get=2, normal Put=2, failed Put=1, and context reuse Child/Get=4/4. Also verify nested UDT/array values, Resume Next continuation, independent clone ownership, and Environment Close cleanup diagnostics. No tests were run in this session; ignore CI/Actions.
 
 - Follow-up review: every snapshot now stores its exact capture Environment (rather than inheriting only the first group's Environment); group publish/rebase use insertion order; indexed Property Put reports post-commit snapshot retention failures instead of dropping them. Commits: `1218bf6`, `a1db78f`, `ba8c6b1`.
+
+
+## Continuation — 2026-12-25 ByRef rollback/writeback regressions
+
+User's latest local result: `go test ./... -json -timeout=300s` timed out after 5m15s with 357 failures. Visible failures:
+
+1. `TestCloneOwnedObjectReferencesForRollsBackPartialArrayRetention`: first Class is `disposed:true references:0` after a later disposed nested Class causes recursive clone failure; expected caller-only reference `false/1`.
+2. `TestHostMemberUDTArrayNestedFieldByRefAliasChain` and `TestHostMemberMultidimensionalUDTArrayNestedFieldByRefAliasChain`: Host Record setter called twice, expected one committed write-back.
+
+Static findings:
+- `runtime.CloneOwnedObjectReferencesFor` creates an `objectReferenceTransaction`, tracks successfully acquired object leaves, and rolls them back in reverse order. `classInstance.RetainObjectReferenceFor` wraps the ordinary class reference lease in a `foreignClassOwnerLease` when the owner token has no same-context identity. Trace the original caller lease and owner-token lease accounting before changing this code; skipping rollback would violate atomicity.
+- `bindProcedureArgumentValue` resolves each explicit ByRef source occurrence independently. `invokeProcedureDeclarationWithParent` binds each argument cell directly via `frame.BindReference`. Nested UDT field proxies rebuild the parent container and call `parent.assignValue`, so each procedure assignment reaches the Host setter. This explains the two setter calls. Existing `hostArgumentTransactionScope` handles explicit Host Automation transaction capabilities, not ordinary source-language procedure activations.
+- Next design should introduce a call-scoped Host writeback group for aliases sharing storage identity: stage updates so later aliases read the latest staged UDT graph, then commit one final setter. Preserve one getter per explicit source occurrence, independent owned snapshots, rejected-write semantics, and error/Resume Next cleanup.
+- Do not edit tests or expected counts. No Go tests were run in this session. After a narrowly scoped fix, ask the user to run focused tests for the two regressions plus the previous indexed-property trio.
