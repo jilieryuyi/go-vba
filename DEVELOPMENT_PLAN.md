@@ -876,3 +876,23 @@ Gate correction commit: `ae735befc3632a5f494d661c243098bad2ef00e1`.
 | Nested VARIANT outer-lease test completion observation | Test corrected; Windows execution pending | 90% |
 | Focused regression verification | Awaiting local execution | 0% |
 | Runtime package and full local Go suite | Pending focused verification | 0% |
+
+
+## 2026-12-25 — Preserve terminal retry boundaries for re-entrant rejected writes
+
+- [x] Reviewed the existing regression `TestAutomationOwnedReferenceCellRetryPreservesCleanupQueuedByReentrantCallback`: a rejected Write made from inside the terminal Close callback must retain its failed Release obligation for an explicit retry, rather than being consumed by a second implicit pass before Close returns.
+- [x] Removed the unconditional post-Close queue drain. Work registered by an active `RetryCleanup` remains part of that active pass's drain loop; work registered re-entrantly during terminal `Close` remains queued when its first Release fails.
+- [x] Updated `retainRejectedOwner` so a failed rejected-owner Release that completes after the cell is already closed initiates the serialized retry path. If a cleanup pass is still active, the non-blocking retry leaves the obligation for that pass or the next explicit retry.
+- [x] Added a focused regression in the existing `automation_owned_reference_test.go` covering a post-Close rejected Write whose first Release fails and whose terminal retry succeeds.
+- [ ] Run the two Close/retry ordering regressions, the existing re-entrant rejected-Write retry-boundary regression, and the new post-Close rejected-owner test with `-count=1 -v`.
+- [ ] Run adjacent Runtime tests and then the full local `go test ./... -json -timeout=300s`. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Cell Close vs active RetryCleanup serialization | Implemented; local verification pending | 85% |
+| Reentrant owner/source LIFO ordering | Implemented; local verification pending | 85% |
+| Preserve terminal Close retry boundary | Implemented; regression added, local verification pending | 85% |
+| Post-Close rejected-owner cleanup handoff | Implemented; regression added, local verification pending | 85% |
+| Windows nested VARIANT outer-lease test | Test corrected; Windows execution pending | 90% |
+| Focused regression verification | Awaiting local execution | 0% |
+| Runtime package and full local Go suite | Pending focused verification | 0% |
