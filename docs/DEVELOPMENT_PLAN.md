@@ -6471,3 +6471,22 @@ Commit: `0b24f50f36471d78db8ca1cb6fc7b2b8730646e1`. No Go test pass is claimed. 
 | Focused and full Go tests | Not run in this GitHub editing session | 0% |
 
 No production or test code changed in this reconciliation. No Go test pass is claimed. CI ignored.
+
+
+## 2026-12-25 — Delayed recovery worker cleanup report after Windows access fix
+
+- [x] Compared the report start time (2026-12-25 05:53:51 +08:00) with Windows cleanup access fix `ec146b653ff54d1d70a9f929cba161786d9350f0` (05:53:40 +08:00): this report is 11 seconds after the fix commit, unlike the preceding cross-process report that began two seconds before it.
+- [x] Traced `TestDelayedRecoveryWorkerCannotPublishAfterSuccessorConflict` teardown: successor epoch-2 Conflict is persisted and checked before `owner2.Release()`; the reported error occurs during release cleanup, after the stale-worker fencing assertions.
+- [x] Audited both Windows marker access paths on current `main`: `readRecoveryLeaseMarkerAtRoot` opens through `openHostArgumentTransactionStoreEntryAt` with `FILE_READ_DATA | FILE_READ_ATTRIBUTES | SYNCHRONIZE`; `removeRecoveryEntryAtRoot` opens through `openHostArgumentTransactionStoreEntryForCleanupAt` with `DELETE | FILE_READ_DATA | FILE_READ_ATTRIBUTES | SYNCHRONIZE`. The current source therefore contains read access on both paths.
+- [ ] Re-run this exact test after confirming the test process has checked out commit `ec146b653ff54d1d70a9f929cba161786d9350f0` or a descendant (current main includes it). Capture the checked-out `git rev-parse HEAD` and ensure a fresh test binary; the supplied Access Denied output is inconsistent with the audited current source if the fix was actually compiled.
+- [ ] If reproduced on the fixed revision, capture the full unabridged error chain and inspect the failing NT open/delete operation and effective ACL/share state before changing access masks further. Do not broaden permissions speculatively.
+- [ ] Re-run the focused delayed-worker, recovery lease release, Windows cleanup-handle tests, then focused package and full Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Delayed-worker correctness assertions | Reported failure is at successor Release after Conflict and stale-worker assertions | 100% diagnosis |
+| Windows marker read/delete access audit | Both current paths request FILE_READ_DATA | 100% code |
+| Test checkout/build provenance | Not included in supplied output; must verify before attributing a new defect | Pending |
+| Focused and full Go tests | Not run in this GitHub editing session | 0% |
+
+No production or test code changed in this reconciliation. No Go test pass is claimed. CI ignored.
