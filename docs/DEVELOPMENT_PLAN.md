@@ -6431,3 +6431,25 @@ Commit: `c3d0f89aab3b7c71e0dda96c4b54d8e136a9fd6a`. No Go test pass is claimed. 
 | Focused and full Go tests | Not run in this GitHub editing session | 0% |
 
 No production or test code changed in this reconciliation. No Go test pass is claimed. CI ignored.
+
+
+## 2026-12-25 — Preserve Binary Loc after partial no-progress Get
+
+- [x] Compared all three reported failures with current `main` and exact source line numbers.
+- [x] Confirmed the Random Variant String suffix report is inconsistent with current `executePutFile`: it passes only the five-byte encoded Variant String payload to `PutFileRecord`, which writes the prefix and preserves an existing record suffix. The reported zero suffix bytes correspond to an older implementation/run; no padding change is warranted on current `main`.
+- [x] Confirmed the implicit retry/Get report is also from a different test revision: current `get_put_file_test.go:7991` expects `runtime.Long(303)`, whereas the supplied failure says `want 47`. The reported observed value is 303, matching current test intent; do not weaken or rewrite the current assertion to match the stale expectation.
+- [x] Reproduced the remaining issue by tracing `GetFileBytes`: after a partial read followed by the bounded `io.ErrNoProgress` result, the function retained the prior Binary `Loc` because only physical EOF published partial progress. The existing `TestBinaryAndRandomGetPreservePartialReadStateOnZeroProgress/Binary` expects Loc to reflect the two bytes actually consumed.
+- [x] Updated `GetFileBytes` in `internal/interpreter/binary_file_io.go`: partial progress now updates Binary Loc for physical short reads and `io.ErrNoProgress`; EOF remains false for no-progress errors, and unrelated provider failures continue retaining the previous completed Loc.
+- [x] Reused the existing subtest in `get_put_file_test.go`; no new test file or redundant test added.
+- [ ] Run `TestBinaryAndRandomGetPreservePartialReadStateOnZeroProgress` and `TestBinaryAndRandomGetNoProgressProviderErrorDoesNotSetEOF`.
+- [ ] Re-run the two Random Put tests against the current source revision, then run focused file-I/O tests and the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Random Variant suffix failure | Current implementation already preserves suffix; supplied output is stale relative to current source | 100% diagnosis |
+| Random implicit retry/Get mismatch | Supplied expected value 47 differs from current source expectation 303 | 100% diagnosis |
+| Binary partial no-progress Loc | Fixed in `binary_file_io.go` | 100% code |
+| Existing regression coverage | Reused existing Binary/Random subtests | 100% code |
+| Focused and full Go tests | Not run in this GitHub editing session | 0% |
+
+Commit: `0b24f50f36471d78db8ca1cb6fc7b2b8730646e1`. No Go test pass is claimed. CI ignored.
