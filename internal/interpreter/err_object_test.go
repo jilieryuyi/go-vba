@@ -1046,9 +1046,14 @@ func TestRecordLastDllErrorIsSafeOnNilContext(t *testing.T) {
 
 func TestErrRaiseAndNumberAssignmentPreserveLastDllError(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	// Configure the handler first: executing an On Error statement clears the
+	// public Err properties, including LastDllError.
+	if err := ctx.Execute(parseStatementsForContext("On Error Resume Next")); err != nil {
+		t.Fatalf("configure Resume Next: %v", err)
+	}
 	ctx.RecordLastDllError(-2147024891)
 
-	program := parseStatementsForContext("On Error Resume Next\nErr.Raise 714\nErr.Number = 9")
+	program := parseStatementsForContext("Err.Raise 714\nErr.Number = 9")
 	if err := ctx.Execute(program); err != nil {
 		t.Fatalf("execute handled Err.Raise and Err.Number assignment: %v", err)
 	}
