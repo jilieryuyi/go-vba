@@ -700,3 +700,12 @@ Next actions:
 - No tests were executed in this session; this follow-up is not verified.
 
 - Compile-scope cleanup: commit `65a829eededdd4dd458c758024c00f1f1ad88a34` explicitly declares the local error variable in both receiver-dispatch branches after changing fallback evaluation to assignment. Still requires local Go compilation and tests.
+
+
+## Continuation — 2026-12-25 nested ByRef traversal cache
+
+- Latest user test report: Host Child reads 4/2 and 6/2; indexed Property Get reads 1/2; full suite timed out with 360 failures.
+- Commit `38dd4da67fa158897726c8cc51d34594886552a3` adds a traversal-local cache in `lvalue.go`: recursive resolution of the same AST expression within one root ByRef capture reuses its resolved cell. The cache is freshly allocated for each root expression, preserving separate captures for the two explicit source occurrences.
+- Run focused tests:
+  `go test ./internal/interpreter -run '^(TestHostMemberMultidimensionalUDTArrayNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext)$' -count=1 -v -timeout 30s`
+- Inspect Child/Get/Put counts and value/writeback assertions. If focused tests pass, run adjacent lvalue, UDT array, indexed Property Get/Put, proxy revision, reentrant setter, interface-view tests, then full local suite. Ignore CI/Actions. No Go tests were executed in this session.
