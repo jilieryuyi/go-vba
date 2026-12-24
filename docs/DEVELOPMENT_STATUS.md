@@ -1775,3 +1775,11 @@
 - [x] Kept all changes in existing `host_argument_test.go`; production cleanup behavior unchanged.
 - [ ] Run the three focused tests plus neighboring StageArray/clone rollback cleanup tests; then the full local suite. Ignore CI/Actions. GitHub editing does not execute Go tests; no pass is claimed.
 - [ ] The reported full-suite count of 284 failures remains untriaged beyond the three supplied examples; continue with the next failure batch after focused verification.
+
+
+## 2026-12-25 — Preserve cleanup dependency barrier after scheduler progress
+
+- [x] Diagnosed `TestHostStageCleanupSchedulerRunsReadyTasksAndDefersBlockedPrerequisites`: the scheduler successfully releases an independent ready Stage snapshot but suppresses `ErrCleanupDependencyBlocked` because some progress occurred. `Close` then sees the retained prerequisite and reports a generic invalid-transaction error instead of the dependency barrier.
+- [x] Updated clone, Stage, and dependent-Stage cleanup schedulers to report `ErrCleanupDependencyBlocked` whenever any prerequisite remains blocked, regardless of progress on independent tasks. Successful independent cleanup remains committed and is not repeated.
+- [x] Production fix in `host_argument.go`; existing tests retained, no new test file.
+- [ ] Run the focused scheduler test and neighboring dependency-order, independent-progress, retry, and Host Close barrier tests; then full local suite. Ignore CI/Actions. GitHub editing does not execute Go tests; no pass is claimed.
