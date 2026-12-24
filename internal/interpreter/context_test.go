@@ -13765,17 +13765,20 @@ func TestExecuteLSetUDTStatementReinterpretsBytes(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	sourceLayout, err := NewVBAUDTLayout("Packed", []VBAUDTFieldLayout{{Name: "Bits", Kind: runtime.LongKind, Offset: 0}})
 	if err != nil { t.Fatal(err) }
-	sourceLayout.TypeIdentity = "Project:Module:Packed"
 	destinationLayout, err := NewVBAUDTLayout("Pair", []VBAUDTFieldLayout{
 		{Name: "Low", Kind: runtime.IntegerKind, Offset: 0},
 		{Name: "High", Kind: runtime.IntegerKind, Offset: 2},
 	})
 	if err != nil { t.Fatal(err) }
-	destinationLayout.TypeIdentity = "Project:Module:Pair"
+	// These layouts describe host-provided UDT values rather than declarations
+	// registered by a VBA module, so register them by name. The values still
+	// carry explicit identities to verify that LSet preserves the destination.
 	if err := ctx.RegisterVBAUDTLayout(sourceLayout); err != nil { t.Fatal(err) }
 	if err := ctx.RegisterVBAUDTLayout(destinationLayout); err != nil { t.Fatal(err) }
-	source := runtime.UserDefinedValueWithIdentity("Packed", sourceLayout.TypeIdentity, map[string]runtime.Variant{"Bits": runtime.Long(int32(0x00020001))})
-	destination := runtime.UserDefinedValueWithIdentity("Pair", destinationLayout.TypeIdentity, map[string]runtime.Variant{
+	sourceIdentity := "Project:Module:Packed"
+	destinationIdentity := "Project:Module:Pair"
+	source := runtime.UserDefinedValueWithIdentity("Packed", sourceIdentity, map[string]runtime.Variant{"Bits": runtime.Long(int32(0x00020001))})
+	destination := runtime.UserDefinedValueWithIdentity("Pair", destinationIdentity, map[string]runtime.Variant{
 		"Low": runtime.Integer(0), "High": runtime.Integer(0),
 	})
 	if err := ctx.Variables.DeclareUserDefinedType("source", source, "Packed", sourceLayout.TypeIdentity, false); err != nil { t.Fatal(err) }
@@ -13795,7 +13798,7 @@ func TestExecuteLSetUDTStatementReinterpretsBytes(t *testing.T) {
 		if intErr != nil || actual != want { t.Fatalf("%s = %d, %v; want %d", field, actual, intErr, want) }
 	}
 	identity, err := got.UserDefinedTypeIdentity()
-	if err != nil || identity != destinationLayout.TypeIdentity { t.Fatalf("destination identity = %q, %v", identity, err) }
+	if err != nil || identity != destinationIdentity { t.Fatalf("destination identity = %q, %v", identity, err) }
 }
 
 
