@@ -1737,8 +1737,9 @@ func (tx *AutomationOwnedReferenceTransaction) closeOwners(owners []*AutomationO
 	tx.reserveCleanupOrderLocked(owners)
 	tx.mergePendingLocked(owners)
 	if hadPendingCleanup && (pendingOwners || !eligibleCloneCleanup) && !(terminalCloneRetry && eligibleCloneCleanup) {
-		// Do not retry older obligations as a side effect of Commit/Rollback.
-		// Still release this terminal operation's newly transferred owners now;
+		// Do not retry older obligations as a side effect of Commit/Rollback
+		// unless an eligible partial-Clone rollback has reached its terminal
+		// quiescence boundary. Still release newly transferred owners now;
 		// leaving them behind the older queue would also suppress their callbacks.
 		ownerSet := make(map[*AutomationOwnedValue]struct{}, len(owners))
 		for _, owner := range owners { if owner != nil { ownerSet[owner] = struct{}{} } }
@@ -1869,8 +1870,9 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanupStatus() (complete bo
 
 // retryCleanupStatus optionally defers clone rollback scopes whose first
 // rollback attempt already failed inside the Clone operation. Public retries
-// are explicit and may attempt them; Commit/Rollback's incidental owner drain
-// leaves them queued for the caller's next explicit retry.
+// may always attempt them. A terminal Commit/Rollback drain may also retry them
+// once all admitted Stage operations have quiesced; an overlapping pass leaves
+// the scope queued until the last cleanup pass exits.
 func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredCloneRetry bool) (complete bool, err error) {
 	if tx == nil {
 		return true, nil
