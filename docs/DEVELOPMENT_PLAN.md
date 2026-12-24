@@ -4489,3 +4489,24 @@ The supplied failure log matches an earlier source/test revision, not the curren
 | Local focused and full-suite execution | Pending | 0% |
 
 **Verification boundary:** source and plan changes were committed to current main and re-fetched. Test execution remains pending on the user's local worktree; Windows coverage requires Windows/amd64.
+
+
+## 2026-12-24 — Reconcile repeated resource-transfer and SAFEARRAY lease failures
+
+- [x] Re-fetched the current `main` resource implementation, regression tests, and Windows SAFEARRAY decode test after the repeated local failure report.
+- [x] Confirmed `AutomationResource.TransferTo` rejects a source with either `closed` or `closing` set, including same-scope transfer; `TransferResourcesTo` applies the same source seal before validating or moving the dependency group.
+- [x] Confirmed `AutomationResourceScope.Close` sets `closed` and `closing`, publishes `closeAttempt`, and only then waits for active leases. `BeginUse` rejects new leases after that publication.
+- [x] Confirmed the current-main test bodies explicitly assert the two reported transfer failures and poll `scope.closing` in the SAFEARRAY decode lease test. The reported assertions therefore agree with current-main expectations; they are not a request to reverse those semantics.
+- [x] Identified current-main HEAD as `ac31b9c744695292b3aea0ef166e08885be77f78` from the repository's recent commit history.
+- [ ] Obtain the originating local worktree HEAD and dirty-state output. The same test names and assertions failing locally despite the current-main guards strongly indicate a revision/worktree mismatch, but the exact cause cannot be established without the local SHA and source.
+- [ ] After the local worktree is synchronized to the intended commit, rerun the two focused regressions, then the full local suite. Do not infer test success from remote source inspection.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Verify current-main transfer guards and tests | Complete by source inspection | 100% |
+| Verify current-main close publication and decode lease test | Complete by source inspection | 100% |
+| Identify exact local revision/worktree divergence | Blocked on local git metadata | 0% |
+| Focused local regression execution | Pending | 0% |
+| Full local suite | Pending focused tests | 0% |
+
+**Verification boundary:** current-main HEAD and relevant source/test bodies were inspected remotely. No local Go tests or race tests were executed. CI results are excluded.
