@@ -1,3 +1,24 @@
+## 2026-12-25 — Commit evidence store accepts a replacement directory
+
+- [x] Inspect `TestFileCommitEvidenceStoreRejectsBackingDirectoryReplacedByDirectory`: the store opened a directory, the test removed it and created a new directory at the same path, and `Load` treated the missing evidence entry as ordinary not-found.
+- [x] Identify the identity weakness: the store retained only `os.FileInfo`. A filesystem may recycle a removed directory's file ID immediately, allowing a later `os.SameFile` comparison against a replacement directory to pass.
+- [x] Pin the original backing directory with an open `*os.File` for the store lifetime. Validate the current path against `rootHandle.Stat()`, not only the unpinned FileInfo captured during construction. Constructor also checks the path did not change while pinning.
+- [ ] Run `TestFileCommitEvidenceStoreRejectsBackingDirectoryReplacedByDirectory`, plus the file-replacement and removed-directory siblings, on the user's local platform.
+- [ ] Review root-handle lifecycle and race behavior in publish/read/sync helpers; ensure every filesystem operation retains the pinned-directory identity guarantee, not merely the preflight path check.
+- [ ] Run focused commit-evidence store tests, then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reproduce and trace replacement-directory acceptance from supplied test | Completed | 100% |
+| Pin original directory identity with a live handle | Implemented | 100% |
+| Focused replacement/file/removed-directory verification | Pending local execution | 0% |
+| Audit TOCTOU coverage across publication/read/sync helpers | Pending | 20% |
+| Full local Go suite | Pending local execution | 0% |
+
+Implementation commit: `5b7199261d5cc5e278f5f1ffb5d0af7064f72f29`. No Go tests were run in this GitHub editing session. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Cross-process resumed-owner test: successor release still denied
 
 - [x] Inspect `TestFencingRejectsResumedOldProcessAtHostWriteBoundary`: the parent waits for the child process to exit before the deferred successor `Release`, so the failure is not explained by the child still running concurrently at the final release.
