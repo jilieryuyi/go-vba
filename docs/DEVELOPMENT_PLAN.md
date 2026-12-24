@@ -3641,3 +3641,20 @@ Verification: the reported all-false/empty error state is the correct restored s
 | Focused and adjacent interpreter tests | Pending local execution | 0% |
 
 Verification: the failing lookup occurred before any array-field resolution because the active root scope did not contain the module's `record` variable. The test now sets the registered module's variable environment and active module metadata before declaring and resolving the UDT variable. Go tests have not been executed in this remote GitHub-edit workflow.
+
+
+## 2026-12-24 — Report Property Put final ParamArray value-slot rejection precisely
+
+- [x] Traced `TestExternalDefaultPropertyPutRejectsParamArrayAsValueSlot` to the property-accessor family validation in `internal/typelib/model.go`: the final-value guard grouped `IsParamArray` with Optional/default metadata and emitted the generic “input-only and required” diagnostic.
+- [x] Split ParamArray from Optional/default validation and return the dedicated `cannot use its final ParamArray parameter ... as the assigned value slot` error, preserving `ErrUnsupportedArgument` wrapping at external type-library registration.
+- [x] Reused the existing regression in `internal/interpreter/external_registry_test.go`; no new test file and no relaxation of ordinary setter input/required constraints.
+- [ ] Run the focused interpreter regression and adjacent Property Put/PutRef validation tests locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose validation-order/diagnostic mismatch | Complete | 100% |
+| Separate ParamArray-specific validation diagnostic | Committed on main; awaiting focused test | 100% |
+| Focused ParamArray Property Put regression | Pending local execution | 0% |
+| Adjacent setter signature validation tests | Pending local execution | 0% |
+
+**Verification:** reviewed the changed validation branch and confirmed ParamArray is rejected before Optional/default checks. The focused test's expected sentinel and diagnostic now match the production validation path. Go tests were not executed in this remote GitHub-edit workflow; CI results are intentionally ignored.
