@@ -1,3 +1,23 @@
+## 2026-12-24 — Fix empty reentrant cleanup probes invalidating a successful retry
+
+- [x] Reproduced the state-machine path by inspection in `TestAutomationOwnedReferenceRetryCleanupStatusIsReentrantAndNonBlocking`: the Release callback re-enters `RetryCleanupStatus` on both the failed first Release and the successful second Release.
+- [x] Identified the false-incomplete cause: the second, empty reentrant probe incremented `cleanupPassGeneration` and set `cleanupRetryDeferred` despite there being no queued owner, clone rollback scope, or immediate obligation. The outer pass then correctly noticed an epoch change but incorrectly treated an empty status probe as new cleanup work.
+- [x] Added an early non-blocking return for an overlapping cleanup pass when all three pending queues are empty. It reports `complete=false` to the reentrant caller without mutating the pass epoch/deferred marker; the active pass remains responsible for work subsequently queued by the callback.
+- [x] Reused the existing test `TestAutomationOwnedReferenceRetryCleanupStatusIsReentrantAndNonBlocking` in `internal/runtime/automation_owned_reference_test.go`; no new test file or test case was necessary because it already asserts the second pass completes after the owner is released.
+- [x] Committed the production change to `main`: `1d3698a76c4ba322966bd3e87499be292d261446`.
+- [ ] Run the exact focused test with `go test ./internal/runtime -run '^TestAutomationOwnedReferenceRetryCleanupStatusIsReentrantAndNonBlocking$' -count=1 -v -timeout 30s` on the synchronized local checkout.
+- [ ] Run all tests in `diagnose-owned-reference.ps1` in isolated and shared-process modes. Investigate the concurrent StageBatch residue and Rollback Release failure only if they reproduce on the same exact `main` SHA.
+- [ ] Run the full local `go test ./... -json -timeout=300s` after focused regressions pass. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Empty reentrant RetryCleanupStatus false-incomplete fix | Committed on main; local execution pending | 90% |
+| Existing regression test coverage | Existing test directly covers the fixed sequence | 100% |
+| Concurrent StageBatch rollback residue | Current source path reviewed; exact-SHA reproduction pending | 85% |
+| Rollback Release reentrancy failure | Current test body differs from supplied old error text; exact-SHA reproduction pending | 90% |
+| Focused diagnostics (isolated + shared process) | Awaiting local Windows execution | 0% |
+| Full local Go test suite | Pending focused verification | 0% |
+
 ## 2026-12-24 — Reconcile the latest three Owned Reference runtime failures
 
 - [x] Re-fetched the latest remote `main` versions of `automation_owned_reference.go`, `automation_owned_reference_test.go`, and the existing `diagnose-owned-reference.ps1` runner.
