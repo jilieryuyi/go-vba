@@ -6885,3 +6885,22 @@ Commit: `a32c8f065a37a9ed33a07f27a20d0e1ca8bd091a`. GitHub source editing does n
 | Full local Go suite | Pending focused verification | 0% |
 
 **Verification boundary:** production source was committed to `main` and read back with the existing regression. Go tests were not executed in this editing session; no test pass is claimed. CI/Actions ignored.
+
+
+## 2026-12-25 — Correct StageArray retained-lease regression observation
+
+- [x] Diagnosed `TestPublicHostTransactionAdapterHostMayRetainStageArrayWithIndependentLease`: the Host test double recorded the retain count before calling `CloneOwnedObjectReferences`, but asserted a count that included the lease acquired by that later clone. The production adapter correctly supplies the callback-scoped snapshot; the Host transaction acquires its independent retained lease during the callback.
+- [x] Moved the retain-count observation to immediately after the test double successfully clones and stores the staged array. The assertion now observes source + callback snapshot + Host transaction-owned lease at the same point in time.
+- [x] Reused the existing regression in `host_argument_test.go`; no new test file and no production ownership-contract change.
+- [ ] Run `go test -count=1 -run '^TestPublicHostTransactionAdapterHostMayRetainStageArrayWithIndependentLease$' -v -parallel=1 -timeout=1m .` locally.
+- [ ] Run adjacent public Host StageArray ownership/release retry tests, then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify assertion sampling before Host-owned clone | Complete | 100% |
+| Align retain-count observation with successful Host lease acquisition | Committed on main; runtime verification pending | 100% code |
+| Focused retained StageArray lease regression | Pending local execution | 0% |
+| Adjacent StageArray ownership and cleanup regressions | Pending focused verification | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+**Verification boundary:** test source was updated on `main` and read back through GitHub. No local Go tests were executed in this editing session; no test pass is claimed. CI/Actions ignored.
