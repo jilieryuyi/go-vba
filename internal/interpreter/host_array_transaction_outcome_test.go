@@ -456,6 +456,7 @@ type hostArrayObjectReferenceState struct {
 	failedCloneIDs    map[string]bool
 	activeIDs         map[string]int
 	releaseAttempts   int
+	releaseAttemptsByID map[string]int
 }
 
 type hostArrayObjectReference struct {
@@ -486,6 +487,10 @@ func (o *hostArrayObjectReference) Close() error {
 		return nil
 	}
 	o.state.releaseAttempts++
+	if o.state.releaseAttemptsByID == nil {
+		o.state.releaseAttemptsByID = make(map[string]int)
+	}
+	o.state.releaseAttemptsByID[o.id]++
 	if o.state.failReleaseOnce {
 		o.state.failReleaseOnce = false
 		return errHostArrayObjectReleaseOnce
@@ -714,7 +719,7 @@ func TestCurrentOwnedHostArrayReadRetriesSourceReleaseFailure(t *testing.T) {
 	// Host property arrays remain alive until the explicit Host teardown below.
 	// Each array contains its default object plus two indexed objects.
 	if got, want := host.state.active, 6; got != want {
-		t.Fatalf("active object references after Context.Close = %d, want %d Host-owned references only (IDs=%v, pending Variant cleanup=%d)", got, want, host.state.activeIDs, len(ctx.pendingVariantCleanup))
+		t.Fatalf("active object references after Context.Close = %d, want %d Host-owned references only (IDs=%v, pending Variant cleanup=%d, release attempts=%v)", got, want, host.state.activeIDs, len(ctx.pendingVariantCleanup), host.state.releaseAttemptsByID)
 	}
 	wantIDs := map[string]int{
 		"a-default": 1, "a-0": 1, "a-1": 1,
@@ -725,7 +730,7 @@ func TestCurrentOwnedHostArrayReadRetriesSourceReleaseFailure(t *testing.T) {
 	}
 	for id, want := range wantIDs {
 		if got := host.state.activeIDs[id]; got != want {
-			t.Fatalf("active object ID %q after Context.Close = %d, want %d (all IDs=%v)", id, got, want, host.state.activeIDs)
+			t.Fatalf("active object ID %q after Context.Close = %d, want %d (all IDs=%v, release attempts=%v)", id, got, want, host.state.activeIDs, host.state.releaseAttemptsByID)
 		}
 	}
 	if got := len(ctx.pendingVariantCleanup); got != 0 {
