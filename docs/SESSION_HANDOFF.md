@@ -1136,3 +1136,10 @@ Important newly verified contract conflict:
 - Root cause: the compact snapshot at sequence 2 safely subsumes a validated surviving sequence-1 prefix from interrupted truncation. Recovery discarded the prefix only in memory and did not truncate it from disk. The recovery append then wrote sequence 3 after stale sequence 1; a second reopen correctly detected the resulting sequence gap.
 - Commit `edd1941ab7ecccc96ba8fe880f365583e31dca59` updates `host_argument_transaction_registry_wal_compact_replay.go`: when either recognized partial-prefix crash window is fully validated and subsumed by the snapshot, recovery truncates the WAL to zero and syncs it before later appends. Complete surviving frames are still validated before discard; sequence checks are not weakened.
 - Existing regression in `host_argument_test.go` is sufficient; no new test file. Run the focused test plus adjacent compact partial/repeated truncation and publish/truncate recovery tests, then full local suite. No local Go test was run through GitHub editing. Ignore CI/Actions.
+
+
+## Continuation — snapshot replacement identity test portability
+
+- Failure: `TestHostArgumentTransactionRegistryWALRefreshDetectsSnapshotReplacementWithSameSizeAndModTime` fails at its own setup assertion, `snapshot replacement unexpectedly retained the original file identity`, before invoking `Entries()` or testing refresh behavior.
+- Change commit: `d3d04e2a0c96d485f324f5c8fd4a2dcf3f7e4dc0`. The test now skips with a precise reason when `os.SameFile(originalInfo, replacementInfo)` remains true after the rename-based replacement. On filesystems exposing distinct identity, all existing same-size/same-modtime and refresh assertions still execute.
+- Production refresh code is unchanged. No new test file. Run focused and adjacent refresh tests locally, then the full Go suite; ignore CI/Actions. Test status remains unverified through GitHub editing.
