@@ -3576,3 +3576,20 @@ NaN
 | Diagnose incorrect Enum access fixture | Complete | 100% |
 | Correct existing cross-module visibility test | Committed on main | 100% |
 | Focused and adjacent Enum visibility tests | Pending local execution | 0% |
+
+## 2026-12-24 — Register host UDT byte layouts by name in LSet regression
+
+- [x] Traced the failure to identity-scoped layout registration requiring a matching UDT declaration in a registered VBA module.
+- [x] Confirmed the regression constructs host UDT values directly and intentionally has no module declaration for its synthetic project identities.
+- [x] Changed the existing LSet regression to register its host-provided layouts by name while keeping explicit identities on both runtime values.
+- [x] Preserved the byte reinterpretation assertions and the destination-identity retention assertion.
+- [ ] Run the focused interpreter test and adjacent LSet UDT byte-layout tests locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose unregistered synthetic declaration identity | Complete | 100% |
+| Correct Host layout fixture without weakening production validation | Committed on main; awaiting Go test | 100% |
+| Focused LSet byte-reinterpretation regression | Pending local execution | 0% |
+| Adjacent LSet UDT layout tests | Pending local execution | 0% |
+
+Verification: identity-bearing layout registration still requires a real registered project declaration. The test now uses the name-only Host layout path, while runtime UDT values retain explicit source/destination identities and the assertion verifies that the destination identity survives LSet. Go tests have not been executed in this remote-edit workflow.
