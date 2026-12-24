@@ -4251,3 +4251,21 @@ The supplied failure log matches an earlier source/test revision, not the curren
 | Shared Commit cleanup hand-off correction | Not changed pending diagnosis | 0% |
 
 **Verification:** inspected StageBatch sequence reservation, Begin snapshot ordering, Stage owner sequence assignment, Commit detachment, and shared cleanup queue code on current `main`. No Go tests were executed; CI results are excluded.
+
+
+## 2026-12-24 — Reconcile Windows SAFEARRAY late-cleanup regressions with lease ownership
+
+- [x] Align the closed-scope builder regression with the active construction lease: a reentrant Close request is deferred, the builder finishes the current leased operation, and the final lease release performs the retained temporary-VARIANT cleanup retry.
+- [x] Correct nested VARIANT cleanup instrumentation so the scalar element's ordinary VariantClear is not mistaken for the later VT_ARRAY|VT_VARIANT temporary clear; track total and nested clear attempts separately.
+- [x] Align the nested PutElement failure regression with the recursive-build contract: the failed child scope is closed immediately (destroying the nested descriptor), while the parent scope retains and later destroys the outer descriptor.
+- [ ] Run the three focused Windows SAFEARRAY regressions and neighboring late-cleanup tests on a Windows Go environment.
+- [ ] Run the full Go suite with an adequate timeout after focused Windows tests pass.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Closed-scope construction lease cleanup regression | Test expectations aligned with deferred final-lease cleanup; execution pending | 100% |
+| Nested VariantClear type-specific instrumentation | Corrected in existing late-cleanup test file; execution pending | 100% |
+| Recursive child-scope cleanup order assertion | Corrected in existing SAFEARRAY test file; execution pending | 100% |
+| Windows runtime and full-suite verification | Pending Windows Go environment | 0% |
+
+**Verification:** current `main` source was traced through `BuildNativeAutomationSafeArray`, `AutomationResourceScope.BeginUse`/`Close`, and recursive child-scope failure handling. These changes reconcile tests with the current ownership contract; they do not establish runtime success. No Go tests were executed in this session; CI results are excluded.
