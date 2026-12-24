@@ -1,4 +1,12 @@
 ## 2026-12-25 — Host data callback panic containment
+### Follow-up report — terminal callback panic regression
+
+- [x] Compared the reported Commit/Rollback/Close failures against current `main`: all three callbacks flow through the same `callPublicHostTransactionResult` recovery boundary as Read/Stage/ReadArray, and that boundary calls the already-hardened `safePublicHostPanicMessage`. No separate terminal-callback implementation defect or additional production change was found.
+- [x] Confirmed the terminal regression test still asserts the stable formatter fallback and separately preserves `ErrHostArgumentCommitOutcomeUnknown` for Commit.
+- [ ] Re-run the terminal panic test against current `main` to confirm the shared formatter fix is present in the tested checkout; this session cannot execute local Go tests.
+- [ ] Continue with terminal hostile-error and remaining callback ownership/cleanup regressions.
+- Note: the supplied output contains the pre-fix fmt diagnostic. Current source has the shared formatter hardening; do not remove Commit's outcome-unknown marker.
+
 
 - [x] Diagnosed the three scalar/array callback failures: hostile panic Stringer formatting was escaping as fmt's internal `%!v(PANIC=...)` diagnostic instead of the stable fallback. Hardened `safePublicHostPanicMessage` to recognize and replace fmt's internally recovered Stringer panic diagnostic, while retaining direct Stringer invocation behind a recovery boundary.
 - [x] Corrected the StageArray panic test fixture: the previous zero-value Variant and empty metadata were rejected before callback invocation. The test now supplies a valid one-element Long array, matching default/bounds, and a valid location so the panic callback is actually exercised.
