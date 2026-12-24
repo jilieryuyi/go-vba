@@ -2974,3 +2974,11 @@ The cursor change is a production behavior fix; the read-set guard is defensive 
 | Interpreter package and full local suite | Focused verification still required before full-suite diagnosis | 0% |
 
 The supplied TestMemoryHostCoordinatorBeginsOneScopedTransactionForCanonicalLocations panic trace appears to come from a revision before the scoped constructor's readSet initialization: the current main source already initializes it. The new lazy guard is defensive and does not establish that this exact test now passes.
+
+
+## 2026-12-25 — Correct the plain Resume retry regression setup
+
+- [x] Review `TestOnErrorGoToMinusOneInsideGoSubAllowsPlainResumeRetry`: its expected second error (755) requires the handler to repair the retry condition, but the handler previously left `attempts` unchanged, so Resume correctly retried the same `If attempts = 1 Then Err.Raise 754` statement and raised 754 again.
+- [x] Update the first handler pass to increment `attempts` before `On Error GoTo -1` and plain `Resume`. The retry now skips the repaired 754 condition and reaches the distinct 755 fault, allowing the test to verify re-entry into the still-configured handler.
+- [ ] Re-run the plain Resume test locally. This is a regression-fixture correction, not a production behavior change; no local test result is available from GitHub editing.
+- [ ] Re-run the Select Case GoSub Return regression and nested If reset regressions against the latest main to validate the cursor handoff and inherited-Return bubbling changes.
