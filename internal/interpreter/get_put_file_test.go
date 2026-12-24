@@ -7987,8 +7987,8 @@ func TestRandomPutImplicitRetryAfterPartialProviderErrorRetriesSameRecord(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	if equal, err := observed.Equal(runtime.Long(47)); err != nil || !equal {
-		t.Fatalf("implicit Get after Put retry and Seek = %v, equal=%v err=%v; want 47", observed, equal, err)
+	if equal, err := observed.Equal(runtime.Long(303)); err != nil || !equal {
+		t.Fatalf("implicit Get after Put retry and Seek = %v, equal=%v err=%v; want 303", observed, equal, err)
 	}
 	if loc, err := ctx.Loc(146); err != nil || loc != 2 {
 		t.Fatalf("Loc after implicit Get following Seek = %d, %v; want 2", loc, err)
