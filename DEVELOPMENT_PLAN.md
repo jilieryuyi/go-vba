@@ -1,3 +1,17 @@
+## Current task: distinguish remaining owner cleanup queue failures
+
+- [x] Re-check the current `pendingImmediate` admission, batch-detach, in-flight, and terminal-cleanup gates against the three reported failures.
+- [x] Expand the Replace close-window assertion to report `closing`, `closeRequested`, `cleanupPending`, snapshot count, retained cleanup presence, and callback counts.
+- [x] Expand both immediate cleanup assertions to report transaction queues/counters, in-flight owners, owner state, and Resource Scope status.
+- [ ] Run `diagnose-owned-reference.ps1` on the synchronized Windows `main` checkout and use the new failure state to identify the immediate cleanup gate or admission loss.
+- [ ] Run the focused Runtime group and then `go test ./... -json -timeout=300s`. Ignore CI results.
+
+Progress: 3/5 completed (60%).
+
+Latest diagnostic-only commit: `381ac9f8b9708d885957a039c71f9c0bcdad5909`. Static review has not established a second production root cause; no further speculative queue changes are made. No local Go tests were run and no pass is claimed. CI ignored.
+
+---
+
 ## Current task: close-window cleanup admission and immediate retry diagnostics
 
 - [x] Reproduce the owner-close admission race from `TestAutomationOwnedValueReplaceRetainsCleanupWhenOwnerClosesBeforeEnqueue`: a cleanup scope can be appended after `Close` detached its batch but before that close finishes.
