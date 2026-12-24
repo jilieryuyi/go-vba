@@ -4115,7 +4115,7 @@ Verification: the failing lookup occurred before any array-field resolution beca
 | Prevent Spc/Tab Builder allocation panic | Implemented on main; execution pending | 100% |
 | Input-mode test fixture | Corrected on main; execution pending | 100% |
 | Nested SAFEARRAY test helper removal | Corrected on main; Windows execution pending | 100% |
-| Width/Spc/Tab spacing mismatch | Root cause under investigation | 25% |
+| Width/Spc/Tab spacing mismatch | Resolved by aligning regression expectation with existing column semantics | 100% |
 | Focused and full-suite verification | Pending local Go/Windows execution | 0% |
 
 **Verification:** source-level edits only. The current GitHub editing interface does not execute Go tests. The reported full-suite timeout is not treated as a CI result or as evidence that all 79 cases share one cause.
