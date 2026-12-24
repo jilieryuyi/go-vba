@@ -308,15 +308,35 @@ func (cell *AutomationOwnedReferenceCell) retainRejectedOwner(owner *AutomationO
 	cell.mu.Unlock()
 
 	closeErr := owner.Close()
-	if closeErr == nil && !owner.cleanupPendingStatus() {
+	pending := owner.cleanupPendingStatus()
+	if closeErr == nil && !pending {
 		cell.mu.Lock()
-		for i, pending := range cell.pending {
-			if pending == owner {
+		for i, candidate := range cell.pending {
+			if candidate == owner {
 				cell.pending = append(cell.pending[:i], cell.pending[i+1:]...)
 				break
 			}
 		}
+		closed := cell.closed
 		cell.mu.Unlock()
+		if !closed {
+			return errors.Join(cause, closeErr)
+		}
+	} else {
+		cell.mu.Lock()
+		closed := cell.closed
+		cell.mu.Unlock()
+		if !closed {
+			return errors.Join(cause, closeErr)
+		}
+	}
+
+	// A rejected Write can finish its first Release after Close has already
+	// detached its final queue snapshot. If the cell is terminal, retry the
+	// still-pending owner through the serialized cleanup gate rather than
+	// leaving it reachable only through a future explicit RetryCleanup call.
+	if closeErr != nil || pending {
+		return errors.Join(cause, closeErr, cell.RetryCleanup())
 	}
 	return errors.Join(cause, closeErr)
 }
