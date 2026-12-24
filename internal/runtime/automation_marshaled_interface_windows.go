@@ -53,17 +53,41 @@ type NativeAutomationMarshaledInterface struct {
 // cleanupNativeAutomationMarshaledLeaseAfterFailure releases valid marshal
 // data before releasing its stream. The lease's Close state makes either step
 // retryable without repeating a successful CoReleaseMarshalData.
-func cleanupNativeAutomationMarshaledLeaseAfterFailure(stream uintptr, cause error) error {
+func cleanupNativeAutomationMarshaledLeaseAfterFailure(stream uintptr, cause error, priorRelease *NativeAutomationReferenceCleanupError) error {
 	lease := &NativeAutomationMarshaledInterface{stream: stream}
-	var cleanup AutomationResourceScope
-	_, ownErr := cleanup.Own(lease.Close)
+	var leaseCleanup AutomationResourceScope
+	_, ownErr := leaseCleanup.Own(lease.Close)
 	if ownErr != nil {
-		return &NativeAutomationReferenceCleanupError{Cause: errors.Join(cause, ownErr), Cleanup: &cleanup}
+		return &NativeAutomationReferenceCleanupError{Cause: errors.Join(cause, ownErr), Cleanup: &leaseCleanup}
 	}
-	if cleanupErr := cleanup.Close(); cleanupErr != nil {
-		return &NativeAutomationReferenceCleanupError{Cause: errors.Join(cause, cleanupErr), Cleanup: &cleanup}
+	leaseErr := leaseCleanup.Close()
+	if priorRelease == nil {
+		if leaseErr != nil {
+			return &NativeAutomationReferenceCleanupError{Cause: errors.Join(cause, leaseErr), Cleanup: &leaseCleanup}
+		}
+		return cause
 	}
-	return cause
+
+	// The temporary AddRef Release was already attempted once before this
+	// function. If the stream rollback also remains pending, compose both
+	// obligations so a later retry releases the temporary reference first,
+	// then retries CoReleaseMarshalData and finally IStream::Release.
+	if leaseErr == nil {
+		return priorRelease
+	}
+	var pendingLeaseCleanup *NativeAutomationReferenceCleanupError
+	if !errors.As(leaseErr, &pendingLeaseCleanup) || pendingLeaseCleanup == nil {
+		return errors.Join(cause, leaseErr)
+	}
+	var combined AutomationResourceScope
+	// AutomationResourceScope closes in reverse registration order.
+	if _, err := combined.Own(pendingLeaseCleanup.RetryCleanup); err != nil {
+		return &NativeAutomationReferenceCleanupError{Cause: errors.Join(cause, leaseErr, err), Cleanup: &combined}
+	}
+	if _, err := combined.Own(priorRelease.RetryCleanup); err != nil {
+		return &NativeAutomationReferenceCleanupError{Cause: errors.Join(cause, leaseErr, err), Cleanup: &combined}
+	}
+	return &NativeAutomationReferenceCleanupError{Cause: errors.Join(cause, leaseErr), Cleanup: &combined}
 }
 
 // MarshalDispatchReference marshals a separately AddRef'd IDispatch pointer
@@ -86,9 +110,13 @@ func marshalNativeAutomationPointer(pointer uintptr, iid NativeAutomationInterfa
 		marshalErr = errors.New("CoMarshalInterThreadInterfaceInStream succeeded with NULL IStream")
 	}
 	temporaryReleaseErr := releaseNativeAutomationInterface(pointer)
+	var temporaryReleaseCleanup *NativeAutomationReferenceCleanupError
 	if temporaryReleaseErr != nil {
-		// Preserve the temporary AddRef obligation if Release itself fails.
-		temporaryReleaseErr = cleanupNativeAutomationReferenceAfterFailure(pointer, temporaryReleaseErr)
+		// Release has already been attempted. Retain its obligation without an
+		// inline retry; if marshaling also needs rollback, combine both cleanup
+		// steps into one ordered retry scope below.
+		temporaryReleaseErr = retainNativeAutomationReferenceReleaseAfterFailure(pointer, temporaryReleaseErr)
+		errors.As(temporaryReleaseErr, &temporaryReleaseCleanup)
 	}
 	if marshalErr != nil {
 		if stream != 0 {
@@ -103,7 +131,7 @@ func marshalNativeAutomationPointer(pointer uintptr, iid NativeAutomationInterfa
 		// The stream contains valid marshal data, so release the marshal data
 		// before releasing IStream. Close remembers which step completed and
 		// retains the remaining obligation if either native operation fails.
-		return nil, cleanupNativeAutomationMarshaledLeaseAfterFailure(stream, temporaryReleaseErr)
+		return nil, cleanupNativeAutomationMarshaledLeaseAfterFailure(stream, temporaryReleaseErr, temporaryReleaseCleanup)
 	}
 	return &NativeAutomationMarshaledInterface{stream: stream, iid: iid}, nil
 }
