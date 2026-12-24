@@ -31742,7 +31742,7 @@ func TestAbortStagingWriterMarkerRefusesReplacedRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if os.SameFile(rootInfo, replacementInfo) {
+	if sameHostArgumentTransactionStagingRootIdentity(rootInfo, replacementInfo) {
 		t.Fatalf("replacement root has the same reported identity as displaced root (GOOS=%s GOARCH=%s): original=%#v replacement=%#v",
 			goruntime.GOOS, goruntime.GOARCH, rootInfo, replacementInfo)
 	}
