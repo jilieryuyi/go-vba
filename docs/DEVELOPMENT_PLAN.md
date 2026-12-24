@@ -1,3 +1,20 @@
+## 2026-12-24 — Add the three reported lifecycle regressions to synchronized diagnostics
+
+- [x] Rechecked the latest remote `main` implementations and exact regression bodies. The reentrant retry path increments and compares `cleanupPassGeneration`; `Replace` rejects while `activeSnapshots > 0` and defers failed candidate cleanup; `snapshotPinned` retains nested clone rollback cleanup on the source owner when Begin fails.
+- [x] Confirmed all three assertions are present in current remote test files. Their reported outcomes contradict the corresponding current source paths; a local checkout/source-binary mismatch remains the leading explanation, not a proven production defect.
+- [x] Extended the existing `diagnose-owned-reference.ps1` test list with all three reported tests. They now run individually in fresh processes and in the existing shared-process pass, with the script's clean synchronized-`main` SHA gate, Go environment log, and complete `GOTRACEBACK=all` output. No new diagnostic or test file was created.
+- [ ] Run `git pull --ff-only origin main`, then `./diagnose-owned-reference.ps1` from the same Windows checkout that produced the 190-failure report. Preserve the printed HEAD and complete `go-vba-build/owned-reference-diagnostic.log`.
+- [ ] If an isolated regression fails on the exact SHA printed by the script, patch only after reproducing and identifying the concrete state transition. If isolated tests pass but the shared run fails, diagnose cross-test contamination before changing production code.
+- [ ] Once all focused diagnostics pass, run the full local suite. CI results remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reconcile three failures against current source | Source guards and retention paths verified | 90% |
+| Add three tests to existing isolated/shared diagnostic runner | Committed on main | 100% |
+| Reproduce on exact synchronized Windows main | Awaiting local execution | 0% |
+| Root-cause and source fix, if current SHA reproduces | Blocked on exact reproduction | 0% |
+| Focused and full local verification | Pending | 0% |
+
 ## 2026-12-24 — Reconcile three Owned Reference lifecycle failures against current main
 
 - [x] Re-fetched the three exact regression tests and their production paths from remote `main`; retained all tests in the existing `internal/runtime/automation_owned_reference_test.go` and `internal/runtime/automation_resources_test.go` files.
