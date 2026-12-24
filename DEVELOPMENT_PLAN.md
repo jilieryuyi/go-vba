@@ -2961,3 +2961,16 @@ The cursor change is a production behavior fix; the read-set guard is defensive 
 - [x] Restore the borrowed cursor with a scoped defer around statement dispatch, so error/panic unwinding cannot leave a stale active cursor on the context.
 
 - [x] Ensure a nested frame does not consume a GoSub return address inherited from its caller: it bubbles `Return` when its live stack depth has not grown beyond the inherited depth. A GoSub initiated inside that nested frame still has a greater depth and can be returned locally.
+
+
+## Current verification snapshot (2026-12-25)
+
+| Work item | Status | Progress |
+|---|---|---:|
+| GoSub Return through nested If/Select and On Error reset/retry | Nested cursor handoff and inherited-Return bubbling committed; focused local tests still required | 90% |
+| Host transaction model read-set | Both transaction constructors initialize the set; lazy initialization now protects zero-value/custom fixtures; local focused test pending | 95% |
+| Savepoint-aware transaction conflict model | Existing rollback/read-dependency coverage committed; local execution pending | 99% |
+| Enum declaration identity failure reproduction | Fresh latest-main local output still required | 0% |
+| Interpreter package and full local suite | Focused verification still required before full-suite diagnosis | 0% |
+
+The supplied TestMemoryHostCoordinatorBeginsOneScopedTransactionForCanonicalLocations panic trace appears to come from a revision before the scoped constructor's readSet initialization: the current main source already initializes it. The new lazy guard is defensive and does not establish that this exact test now passes.
