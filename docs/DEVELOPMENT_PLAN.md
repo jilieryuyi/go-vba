@@ -24,7 +24,8 @@
 - [x] Added an invocation-local source alias stage for repeated comparable ByRef identities whose captured values contain no owned Automation references. Each source occurrence still evaluates independently; the stage uses the first capture after the existing ByRef refresh step, binds per-parameter proxy cells, publishes staged values to sibling aliases, and commits once through the first source cell before activation teardown.
 - [x] Preserved the original comparable `storageIdentity()` on each staged proxy so nested source calls can stage over an outer proxy and forward their commit outward. Group construction and commit ordering follow source argument order.
 - [ ] Extend source staging to UDT/array graphs containing owned Automation references. Current implementation deliberately leaves those groups on the previous path rather than shallow-copying or stealing `argument.value` ownership.
-- [ ] Verify Let/Set and committed-assignment error propagation, plus behavior when the procedure body exits via runtime error or panic. Commit is registered after argument binding and before frame teardown; tests are still required.
+- [x] Moved commit to the outer activation cleanup boundary: it runs after the callee frame and argument snapshots are released and after the caller's module context is restored. Commit callback panics are converted to errors, so they do not replace a VBA runtime error or an already-unwinding Go panic.
+- [ ] Verify Let/Set and committed-assignment error propagation, plus behavior when the procedure body exits via runtime error or panic. The new path has not been run through Go tests.
 - [ ] Add/extend regression coverage in existing `host_udt_array_byref_chain_test.go` for alias visibility, nested forwarding, failure/Resume Next, and object-reference graph cleanup. Existing duplicate-Setter tests are the first focused verification targets.
 - [ ] Add regression coverage to existing `host_udt_array_byref_chain_test.go`: one setter after multiple nested writes, alias visibility, nested forwarding across two source invocations, failure/Resume Next at caller boundary, and object-reference graph cleanup on both successful and failed stage commits.
 - [ ] Run the focused interpreter tests and then `go test ./... -json -timeout=300s` locally. No tests were executed in this GitHub editing session.
@@ -35,7 +36,7 @@
 | Source-level repeated-identity grouping seam | Confirmed after source argument evaluation and before frame binding | 100% |
 | Nested invocation composition | Design traced through preserved storage identity | 80% |
 | Source stage construction for non-owned scalar/UDT snapshots | Per-invocation proxy stage implemented; owned object graphs intentionally deferred | 70% |
-| Single representative write-back and error propagation | One commit per eligible alias group implemented; error/panic semantics unverified | 65% |
+| Single representative write-back and error propagation | One commit per eligible alias group; commit panic contained; behavior unverified | 75% |
 | Focused/full local verification | Not run in GitHub editing session | 0% |
 
 ---
