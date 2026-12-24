@@ -144,9 +144,14 @@ func (c *EvaluationContext) snapshotHostArrayArgumentMetadata(requests []hostArr
 			}
 		}
 		if identified, ok := request.reference.(runtime.ArrayArgumentReferenceIdentity); ok {
+			arrayIdentitySampled := false
 			if len(sampledIdentities) > 1 && sampledIdentities[1] != nil {
-				identity = sampledIdentities[1][request.inputIndex]
-			} else {
+				if sampled, exists := sampledIdentities[1][request.inputIndex]; exists {
+					arrayIdentitySampled = true
+					identity = sampled
+				}
+			}
+			if !arrayIdentitySampled {
 				var identityErr error
 				identity, identityErr = sampleHostArrayStorageIdentity(identified)
 				if identityErr != nil {
