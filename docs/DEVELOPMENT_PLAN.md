@@ -3469,3 +3469,15 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 |---|---|---:|
 | Correct CompareMode populated-dictionary test setup | Committed on main | 100% |
 | Verify CompareMode tests and runtime package | Awaiting target-host execution | 0% |
+
+
+## 2026-12-24 — Nil Dictionary read API expectations
+
+- [x] Diagnosed the four reported subtest failures: ItemsChecked, ReadMember("Count"), InvokeMember("Keys"), and InvokeMember("Items") intentionally define nil-receiver empty-read behavior; the test incorrectly classified them as operations that must error.
+- [x] Kept mutating/invalid nil-receiver operations in the error-required table and moved the four nil-safe read operations to explicit assertions for empty arrays / zero Count with nil errors.
+- [ ] Run the focused nil-receiver test and the runtime package on the target host.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Align nil receiver test with documented read semantics | Committed on main | 100% |
+| Target-host verification | Awaiting execution | 0% |
