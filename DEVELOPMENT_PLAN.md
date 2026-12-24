@@ -763,7 +763,7 @@ Gate correction commit: `ae735befc3632a5f494d661c243098bad2ef00e1`.
 ## 2026-12-24 — StageBatch clone panic and order-ledger residue
 
 - [x] Prevent StageBatch's already-attempted partial-Clone panic rollback from being retried by `closeOwners` during the same call; release successfully cloned peers through isolated owner cleanup and leave the clone scope for explicit RetryCleanup.
-- [x] Reconcile `pendingOrder` against all live transaction ownership sets after a retry pass, removing orphaned sequence records while retaining entries for pending, immediate, in-flight, staged, and snapshot owners.
+- [x] Reconcile `pendingOrder` against all live transaction ownership sets after retry passes and isolated cleanup batches, removing orphaned sequence records while retaining entries for pending, immediate, in-flight, staged, and snapshot owners.
 - [ ] Verify concurrent rejected StageBatch ledger cleanup and both StageBatch clone-panic ordering/retry regressions locally; run the focused Runtime suite and then the full local suite.
 
 | Work item | Status | Progress |
