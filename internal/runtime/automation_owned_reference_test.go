@@ -6296,6 +6296,13 @@ func TestAutomationOwnedReferenceRollbackDuringConcurrentStageBatches(t *testing
 	case <-time.After(2 * time.Second):
 		t.Fatal("first rejected candidate did not enter Release")
 	}
+	// Only the first callback should block. If cleanup accidentally retries
+	// this owner, let the retry complete so the Release-count assertion below
+	// reports the duplicate attempt instead of the fixture panicking on a
+	// second close(started).
+	gateA.mu.Lock()
+	gateA.closeBlock = false
+	gateA.mu.Unlock()
 	close(releaseB)
 	select {
 	case err := <-batchB:
