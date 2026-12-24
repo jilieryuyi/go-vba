@@ -1,3 +1,25 @@
+## 2026-12-25 — Re-entrant cleanup completion blockers with sibling progress
+
+- [x] Fix Clone Rollback, Stage snapshot, and dependent Stage snapshot retry queues so a dependency added re-entrantly during Release is treated as blocked work rather than immediately appended as an unconditional error. The idempotent cleanup handle and dependency token remain queued, ownership is returned from the in-flight owner, and the blocked condition is reported only if the pass completes no other obligation.
+- [x] Preserve genuine errors: Release failures, token ownership-transfer failures, and cleanup callback errors are still returned even when another item progresses in the same pass.
+- [x] Add a focused regression covering all three queues. Each case has one independent cleanup complete and another cleanup register a dependency immediately before token completion; the pass must return nil, retain the blocked handle/token, and drain it after the blocker completes.
+- [ ] Run the new three-queue regression, the existing completion-block-retention regression, the multi-layer DAG test, and cross-queue Close tests on synchronized local main.
+- [ ] Run the full local Go suite and triage the next deterministic failure. Ignore CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Re-entrant token completion handling | Blocked completion now participates in the same pass-progress accounting in all three queues | 100% |
+| Clone Rollback sibling-progress regression | Added clone pending-handle + sibling completion case | 100% |
+| Stage/dependent Stage sibling-progress regression | Added re-entrant completion-block cases for both queues | 100% |
+| Focused Host cleanup verification | Not run in this GitHub editing session | 0% |
+| Full local Go suite | Not run in this GitHub editing session | 0% |
+
+Code commit: `a2fc01a5030ffd96496216b788f394f83a6f7447`. Regression commits: `8e131477f487f7a5105fe2e0c06d64a59ef9bade`, `d563fca60c799f3c3fc115bbe9df35a803e0a91e`, `634345a3d41b3de211d282a398f92252a44fa726`.
+
+No Go tests were executed in this GitHub editing session. The regression is statically reviewed but unverified; no test pass is claimed. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Host cleanup rollback handles and dependency-DAG progress
 
 - [x] Repair `TestPublicHostTransactionAdapterCloseDrainsCrossQueueReentrantCleanupInSeparatePasses` fixture: its first clone rollback callback registered Stage cleanup but returned nil, so the clone transaction correctly had no pending rollback handle. The callback now reports a one-shot Release failure after transferring cleanup ownership, exercising the intended pending-handle path.
