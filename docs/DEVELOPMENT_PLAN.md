@@ -5984,3 +5984,18 @@ Latest plan-only follow-up is based on `f025f7aa38f8fb9689b1f0243b8f91447ea3f832
 | Assert failed On...GoSub leaves no execution state | Committed on main; unverified | 100% |
 | Focused On Branch test execution | Awaiting local run | 0% |
 | Adjacent GoSub/Resume regression group | Blocked on focused run | 0% |
+
+
+## 2026-12-25 — Verify Resume Next policy and empty GoSub frame stack
+
+- [x] Strengthened the invalid-selector regression: after Resume Next recovers, the Resume Next policy must remain configured while handlerActive is false.
+- [x] For invalid On...GoSub selectors, assert all three GoSub ownership layers are empty (active cursor, procedure scope, and saved return-frame stack), in addition to zero execution depth and an empty call stack.
+- [x] Changes remain in the existing gosub_test.go; no production code or additional test file was introduced.
+- [ ] Run the focused selector regression locally. These stronger state assertions are committed but not executed in this GitHub editing environment.
+- [ ] Continue with the next fresh local test failure; ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Resume Next policy retention assertion | Committed on main; unverified | 100% |
+| GoSub cursor/scope/return-stack cleanup assertions | Committed on main; unverified | 100% |
+| Focused selector regression execution | Awaiting local run | 0% |
