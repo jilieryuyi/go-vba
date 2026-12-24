@@ -1012,3 +1012,15 @@ Important newly verified contract conflict:
   `go test ./internal/interpreter -run '^(TestResumeNextInsideGoSubNestedInForEachPreservesEnumerator|TestResumeNextInsideNestedGoSubFramesInForEach|TestResumeNextInsideGoSubNestedInForPreservesBothContinuations|TestResumeNextInsideGoSubNestedInDoWhilePreservesBothContinuations|TestResumeNextInsideGoSubNestedInMixedLoopsPreservesBothLoops|TestProcedureGoSubForBoundaryErrorUsesOnErrorHandler|TestUnrelatedExecuteCannotConsumeSuspendedGoSubFrames|TestNestedLoopContinuationsShareUpdatedGoSubCursor)$' -count=1 -v -timeout 90s`
 - Then run adjacent GoSub/Return/Resume tests and `go test ./... -timeout=300s`. Ignore CI/Actions.
 - No local Go tests were run in this session; all code changes remain unverified by execution.
+
+
+## Continuation — GoSub midpoint assertion and error-92 Err state
+
+- Latest test commit: `fe63df91e14d691bd9fe8631ac2fc91b04531dbe`.
+- `TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion` conflated the expected CInt value with the final selected branch value. It now has separate `wantCInt` and `want` fields: selector conversions 0.5/1.5/2.5/3.5 => 0/2/2/4; final selected values remain 3/2/2/3. Runtime CInt and On GoSub dispatch were not changed.
+- In `TestProcedureGoSubForBoundaryErrorUsesOnErrorHandler`, moved `errNumber = Err.Number` to the first statement of the GoTo handler. Latest local report still showed zero before this reorder; verify on next local run.
+- If Err.Number still reads zero, inspect the error-92 path from `ErrForLoopNotInitialized` through nested GoSub return-frame handling and `recordRuntimeErrorAt`. Preserve the expected error number 92; do not change it to zero or move capture after Resume Next.
+- Focused command:
+  `go test ./internal/interpreter -run '^(TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion|TestProcedureGoSubForBoundaryErrorUsesOnErrorHandler)$' -count=1 -v -timeout 60s`
+- Then run adjacent GoSub/Return/Resume tests and the full local suite. Ignore CI/Actions.
+- No local Go tests were run in this editing session.
