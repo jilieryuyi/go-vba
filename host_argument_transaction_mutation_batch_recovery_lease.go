@@ -430,7 +430,11 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGateAtRoot(ctx, s.root, s.rootIdentity, filepath.Base(s.gatePath(request)))
 	if err != nil { return nil, err }
 	gate.closeFile = s.closeGate
+	gateClosed := false
 	defer func() {
+		if gateClosed {
+			return
+		}
 		if closeErr := gate.Close(); closeErr != nil {
 			retErr = errors.Join(retErr, fmt.Errorf("govba: close recovery lease gate after acquire: %w", closeErr))
 			if result != nil {
@@ -489,7 +493,16 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 		return nil, fmt.Errorf("govba: persist recovery lease publication: %w", err)
 	}
 	lease := &fileHostArgumentTransactionMutationBatchRecoveryLease{path:path, gatePath:s.gatePath(request), rootIdentity:s.rootIdentity, data:data, token:hex.EncodeToString(token), epoch:epoch, syncDir:s.syncDirectory, closeGate:s.closeGate}
-	if err := ctx.Err(); err != nil { return nil, errors.Join(err, lease.Release()) }
+	if err := ctx.Err(); err != nil {
+		// Release acquires the same operation gate. Drop our acquisition before
+		// invoking it, otherwise post-publication cancellation self-deadlocks.
+		closeErr := gate.Close()
+		gateClosed = true
+		if closeErr != nil {
+			closeErr = fmt.Errorf("govba: close recovery lease gate before canceled acquire cleanup: %w", closeErr)
+		}
+		return nil, errors.Join(err, closeErr, lease.Release())
+	}
 	return lease, nil
 }
 
