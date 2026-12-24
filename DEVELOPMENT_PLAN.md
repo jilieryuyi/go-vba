@@ -1,3 +1,28 @@
+## 2026-12-25 — Receipt publication close-error retry is blocked at final lease marker cleanup
+
+- [x] Inspect `TestFileRecoveryLeaseReceiptPublicationCloseErrorRetriesWithoutDuplicateReceipt` on current `main`: first guarded Save publishes one Applying frame, then the injected gate-close callback closes the gate file and returns an injected error; the identical retry must be idempotent and leave exactly one frame.
+- [x] Trace the reported line 16821: it is the deferred final `lease.Release()` cleanup, after the test has completed the publication/readback/idempotent-retry and journal-version assertions. The supplied failure does not identify a duplicate receipt or a failed publication retry.
+- [x] Confirm the test resets `leaseStore.closeGate = nil` before deferred Release, so the injected close callback is not intended to affect final cleanup.
+- [x] Correlate the final cleanup error with the shared recovery lease marker access failures tracked by the directory-sync, gate-open, and takeover tests: `govba: remove recovery lease: read <hash>.recovery-lock: Access is denied`.
+- [ ] Obtain local checkout SHA, dirty state, GOOS/GOARCH, and exact local implementations of `Release`, `readRecoveryLeaseMarkerAtRoot`, and `removeRecoveryEntryAtRoot`. Current remote `Release` wraps its pre-read and remover errors differently from the supplied legacy error text.
+- [ ] Reproduce and isolate the denied native operation in the active local build; do not alter receipt publication/idempotency behavior to compensate for lease teardown failure.
+- [ ] Fix the shared lease marker access path while preserving ownership bytes/epoch checks, root identity validation, and safe unlink semantics.
+- [ ] Run this test together with the lease marker Release retry, gate-close, gate-open, directory-sync, and takeover regressions locally. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Trace receipt publication and duplicate-frame assertions | Completed | 100% |
+| Locate reported failure at deferred lease Release | Completed | 100% |
+| Verify injected close callback is reset before cleanup | Completed | 100% |
+| Correlate shared marker Access Denied signature | Completed | 100% |
+| Reconcile active local source/platform | Pending user-local diagnostics | 0% |
+| Identify denied native operation and shared fix | Pending | 0% |
+| Focused local regression verification | Blocked on diagnostics | 0% |
+
+No production code was changed. The supplied failure occurs in deferred lease cleanup after the receipt retry assertions; it is not evidence of duplicate receipt publication. The recurring marker-read error remains inconsistent with the current remote Release error wrapping. No Go tests were executed in this GitHub editing session. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Receipt takeover integration reaches successor cleanup but lease marker read is denied
 
 - [x] Inspect `TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover` on current `main`: it acquires epoch 1, publishes an Applying receipt, performs explicitly verified stale-owner cleanup, acquires epoch 2, rejects the predecessor's stale receipt write, advances the receipt under epoch 2, and reloads the durable Applied receipt.
