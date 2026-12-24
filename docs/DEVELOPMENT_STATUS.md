@@ -1023,3 +1023,12 @@
 - Updated the root `DEVELOPMENT_PLAN.md` with the remaining local-checkout reconciliation and verification steps, explicitly recording the 3/6 (50%) completion state and the fact that Go tests cannot be executed from this GitHub editing session.
 - Next required evidence remains local `git rev-parse HEAD`, `git status --short`, and a focused `TestProcedureExitSignalKindMatrix` run after synchronizing to current `main`. If the failure reproduces on that exact revision, investigate the real dispatch path in the existing files.
 - No Go test pass is claimed. CI results are intentionally ignored.
+
+
+## 2026-12-25 — Continue main-branch reconciliation
+
+- Rechecked the root development plan, status log, and the full current `TestProcedureExitSignalKindMatrix` source. The Property Let/Set fixture remains corrected and the source still does not invoke `CheckExit` from those branches.
+- Rechecked recent commit history. Current remote `main` is `ab12324c4c865edfdd7d73de36d3ce434c1a97b9`; the commits since source audit are documentation-only, so the inspected interpreter test source is unchanged.
+- Refreshed the root plan's latest verified HEAD and clarified that the remaining steps require the user's local checkout evidence. No production/test code was changed because the reported failure is not reproducible from the retained current-main source evidence.
+- To proceed with the unresolved matrix item, provide the output of `git rev-parse HEAD`, `git status --short`, and `go test ./internal/interpreter -run '^TestProcedureExitSignalKindMatrix$' -count=1 -v` from the local checkout after fast-forwarding to current `origin/main`. This is local test output, not CI; CI remains ignored.
+- No Go tests were executed in this session; no pass is claimed.
