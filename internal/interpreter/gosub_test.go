@@ -3432,6 +3432,9 @@ func TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion(t *testing.T) {
 			if ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
 				t.Fatalf("execution frames leaked: executeDepth=%d callStack=%d", ctx.executeDepth, len(ctx.callStack))
 			}
+			if ctx.activeGoSubCursor != nil || ctx.procedureGoSubScope != nil || len(ctx.resumeState.goSubFrames) != 0 {
+				t.Fatalf("completed On...GoSub retained GoSub state: cursor=%v scope=%v frames=%d", ctx.activeGoSubCursor != nil, ctx.procedureGoSubScope != nil, len(ctx.resumeState.goSubFrames))
+			}
 		})
 	}
 }
