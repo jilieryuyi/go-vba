@@ -2237,16 +2237,6 @@ func TestAutomationOwnedReferenceCommitOutcomeSurvivesCleanupRetry(t *testing.T)
 		t.Fatal(err)
 	}
 
-	tx.mu.Lock()
-	pendingCloneCleanupBeforeCommit := len(tx.pendingCloneCleanup)
-	activeCleanupBeforeCommit := tx.activeCleanupOperations
-	activeStagesBeforeCommit := tx.activeStages
-	activeOperationsBeforeCommit := tx.activeOperations
-	tx.mu.Unlock()
-	if pendingCloneCleanupBeforeCommit != 1 || activeCleanupBeforeCommit != 0 || activeStagesBeforeCommit != 0 || activeOperationsBeforeCommit != 0 {
-		t.Fatalf("pre-Commit cleanup state = (pending clones=%d active cleanup=%d active stages=%d active operations=%d), want (1, 0, 0, 0)", pendingCloneCleanupBeforeCommit, activeCleanupBeforeCommit, activeStagesBeforeCommit, activeOperationsBeforeCommit)
-	}
-
 	commitErr := tx.Commit()
 	var cleanupErr *AutomationOwnedReferenceCommitCleanupError
 	if !errors.As(commitErr, &cleanupErr) || !errors.Is(commitErr, transient) {
@@ -6627,6 +6617,16 @@ func TestAutomationOwnedReferenceCommitRetainsInflightPartialCloneCleanup(t *tes
 	}
 	if partial.closeCalls != 2 {
 		t.Fatalf("partial clone Release attempts before Commit = %d, want 2", partial.closeCalls)
+	}
+
+	tx.mu.Lock()
+	pendingCloneCleanupBeforeCommit := len(tx.pendingCloneCleanup)
+	activeCleanupBeforeCommit := tx.activeCleanupOperations
+	activeStagesBeforeCommit := tx.activeStages
+	activeOperationsBeforeCommit := tx.activeOperations
+	tx.mu.Unlock()
+	if pendingCloneCleanupBeforeCommit != 1 || activeCleanupBeforeCommit != 0 || activeStagesBeforeCommit != 0 || activeOperationsBeforeCommit != 0 {
+		t.Fatalf("pre-Commit cleanup state = (pending clones=%d active cleanup=%d active stages=%d active operations=%d), want (1, 0, 0, 0)", pendingCloneCleanupBeforeCommit, activeCleanupBeforeCommit, activeStagesBeforeCommit, activeOperationsBeforeCommit)
 	}
 
 	commitErr := tx.Commit()
