@@ -648,3 +648,15 @@ Commits:
 - [ ] Run the focused tests to verify the corrected instrumentation and determine the remaining production behavior. No Go tests were run here; no pass is claimed. CI remains excluded.
 
 Correction commit: `50656f2bd675049fd83bd17a7cec50064000a8e0`.
+
+
+## Deferred partial-Clone retry boundary and rollback ownership accounting (2026-12-24)
+
+- [x] Changed the final-operation handoff to call `retryCleanupStatus(false)`: it may drain ordinary queued owners but does not silently consume a deferred partial-Clone retry reserved for an explicit retry or a later terminal Commit/Rollback cleanup decision.
+- [x] Kept terminal Commit/Rollback cleanup eligibility in `closeOwners`; a subsequent Commit after an in-flight Stage has quiesced can still perform its terminal drain.
+- [x] Split the in-flight rejected-Stage regression's shared Release counter into separate snapshot and candidate gates. It now asserts one deferred snapshot release and one rejected candidate release independently, avoiding treating two distinct owned clones as a duplicate release.
+- [x] Confirmed the rejected-stage late-claim test on current main checks the original cause with `errors.Is`; the supplied failure line corresponds to an older test version and is not reproduced by current source inspection.
+- [ ] Focused Go tests and full suite remain unrun in this environment. Changes are pending runtime verification; no test pass is claimed. CI remains excluded.
+
+Code commit: `f8fd30d2d43357fa134ed7904fc245b3542f0385`.
+Test commit: `360ba15171076c47f0469756d3fb917a15989a5f`.
