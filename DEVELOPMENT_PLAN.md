@@ -1,6 +1,28 @@
+## 2026-12-25 — Preserve EOF observations across non-EOF provider failures
+
+- [x] Fix Random Get: when `readFullVBAStream` returns a non-EOF provider error, do not overwrite `lastGetIncomplete`. Only a physical EOF/UnexpectedEOF establishes an incomplete-record result; a complete Random Get clears it. This restores the reported `prior_EOF_true` expectation (commit `3e1ae7139bee27a5ce313760ca093db8388311da`).
+- [x] Apply the same state transition to Binary Get so the two file modes agree: non-EOF provider failures preserve the previous EOF observation; physical short reads set it; successful Gets clear it (commit `1d225e0be0b939450a2c8efb9f81d8e2f01af779`).
+- [x] Restore the Random provider-error regression's preservation assertion and align the adjacent Binary/Random test to the same contract. Renamed it to `TestBinaryAndRandomGetNonEOFProviderErrorsPreserveEOFState` and corrected its explanatory comment (commits `d2536944965582bb42fea1f190d603ed240271f3`, `17f6a2e990bac18c5f950ac0717fcca870d51600`, `b596a05399da51ddf279bf1bbe2fa674d97ab9cd`).
+- [x] Reconfirm the other two reported paths against current `main`: stream-layout UDT Random Put wraps `ErrBadRecordLength` and `MapExecutionError` maps it to VBA error 59; successful initial Random Seek sets Loc to the target record if no completed record has set Loc yet. These fixes were already committed in `31141f2f14e881a5c742dfe22143b61644af7daf` and `46e0ee0c499d133eaccbc97bf4bd6dfe74a9527e`.
+- [ ] Run focused Binary/Random provider-error EOF, Random Put UDT overflow, and Random Seek/Loc regressions on synchronized local main.
+- [ ] Run the full local Go suite and triage the next deterministic failure. Ignore CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Random Get provider-error EOF state | Non-EOF provider errors preserve prior EOF; physical EOF sets it; complete Get clears it | 100% |
+| Binary Get provider-error EOF state | Aligned with Random Get | 100% |
+| Random Put UDT overflow mapping | Existing committed fix wraps `ErrBadRecordLength`; mapper returns VBA error 59 | 100% |
+| Random Seek initial Loc | Existing committed fix initializes Loc from successful initial Seek | 100% |
+| Focused file-I/O verification | Not run in this GitHub editing session | 0% |
+| Full local Go suite | Not run in this GitHub editing session | 0% |
+
+No Go tests were executed in this GitHub editing session. The reported full-suite run is not treated as verification of the current commits; no test pass is claimed. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Random/Binary file I/O state and error mapping
 
-- [x] Reconcile `TestRandomGetProviderReadFailureDoesNotMasqueradeAsEOF` with the established last-Get contract: a non-EOF provider read failure is the latest Get attempt and clears stale physical-EOF state. Preserve the prior EOF state only when Get fails before a read attempt (for example, a seek failure). The existing `TestBinaryAndRandomGetNonEOFProviderErrorsDoNotSetEOF` and `TestRandomGetSeekFailurePreservesLastGetState` cover these distinct boundaries.
+- [x] Reconcile `TestRandomGetProviderReadFailureDoesNotMasqueradeAsEOF` with the EOF-state contract: a non-EOF provider read failure does not establish physical EOF and must preserve the previous EOF observation. Physical EOF/short reads set the flag; a complete Get clears it; failures before or during provider access that are not EOF leave it unchanged. The Binary and Random regressions now cover both modes and both prior-EOF states.
 - [x] Map an oversized stream-layout UDT Random Put to `ErrBadRecordLength`, so `MapExecutionError` returns VBA error 59 instead of falling back to generic error 5. The pre-write size check remains before stream mutation.
 - [x] Initialize Random `Loc` from a successful Seek target only when no completed Random record has yet established `lastLoc`; preserve a previously completed record across later Seeks. Failed Seek and extension/positioning failures continue to preserve Loc.
 - [ ] Run focused Random Get provider-error, Random Put UDT overflow, Random Seek/Loc, and adjacent Seek/EOF regressions on synchronized local main.
