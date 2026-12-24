@@ -1749,3 +1749,11 @@
 - [x] Moved this case from the duplicate-key rejection table into the existing positive unique-nested-keys test. Actual escaped Unicode aliases (single JSON escape) remain covered by the rejection case.
 - [x] Kept tests in `host_argument_test.go`; no new file and no production decoder change.
 - [ ] Run focused duplicate-key and unique-key tests, then adjacent strict snapshot JSON tests and full local suite. Ignore CI/Actions. GitHub edits do not execute Go tests; no pass is claimed.
+
+
+## 2026-12-25 — Correct trailing snapshot payload JSON test boundary
+
+- [x] Diagnosed the payload subtest setup failure: appending a second top-level JSON value to bytes stored as `json.RawMessage` makes the enclosing envelope itself invalid, so `json.Marshal` correctly refuses to encode it before the WAL decoder is called.
+- [x] Changed the payload case to call `decodeSingleWALSnapshotJSON` directly on the payload bytes with trailing JSON. This tests the decoder's single-document contract at the correct boundary.
+- [x] Kept the envelope trailing-data test as an end-to-end WAL open test; no production code or new test file changed.
+- [ ] Run focused trailing-payload/envelope tests and adjacent strict snapshot JSON tests, then full local suite. Ignore CI/Actions. GitHub editing does not execute Go tests; no pass is claimed.
