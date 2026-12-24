@@ -8400,6 +8400,9 @@ func TestAutomationOwnedReferenceTransactionRollbackReleaseCanReenter(t *testing
 	if snapshotClone == nil {
 		t.Fatal("Begin did not retain the expected transaction snapshot clone")
 	}
+	// The transient failure belongs to the transaction snapshot clone. The
+	// original cell owner is still live after Rollback and must close normally.
+	initial.failFirst = false
 	if err := tx.Stage(cell, AutomationValue{VARTYPE: AutomationVTUnknown, Value: &automationOwnedObjectFixture{}}); err != nil { t.Fatal(err) }
 
 	done := make(chan error, 1)
