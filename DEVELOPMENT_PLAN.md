@@ -10,3 +10,14 @@
 Progress: 4/4 completed (100%).
 
 Verification: the reported panic path is eliminated by construction: the slot is addressed at index `len(d.keys)-1` before the slice is shortened, so no spare-capacity assumption is made. Tests were not executed in this remote-edit workflow. CI results are intentionally ignored as requested.
+
+## Current task: Dir Macintosh vbAlias filtering
+
+- [x] Inspect `startDir`, `dirAttributesMatch`, provider capability checks, and the existing Macintosh alias regression test.
+- [x] Correct `vbAlias` filtering so requesting it excludes ordinary non-alias entries while retaining alias entries.
+- [x] Extend the existing test in `internal/interpreter/builtin_filesystem_test.go` to verify enumeration ends after the alias; no new test file.
+- [x] Review the focused source and test changes.
+
+Progress: 4/4 completed (100%).
+
+Verification: source-level review confirms the alias selector rejects entries without `vbAliasAttr`; the regression test now checks both the first alias result and the absence of ordinary follow-up entries. Go tests were not executed in this remote-edit workflow. CI results are intentionally ignored as requested.
