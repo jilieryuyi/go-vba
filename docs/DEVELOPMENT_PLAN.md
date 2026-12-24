@@ -5244,3 +5244,28 @@ No production change was made in this follow-up because the supplied failures ma
 | Full local Go suite | Blocked on package verification | 0% |
 
 No production code was changed in this reconciliation: current main already contains the retry-owner assertion and corresponding implementation contract. No local Go test was executed from this GitHub editing session; no test pass is claimed. CI results are ignored.
+
+
+## 2026-12-25 — Reconcile three Optional-argument interpreter test failures
+
+- [x] Reviewed the three reported failures against current `main` and inspected the procedure binder, declaration-default evaluator, invocation frame restoration, Variant assignment rules, parser call-argument construction, and the shared procedure-frame assertion helper.
+- [x] Error-scope regression: confirmed `On Error Resume Next` is procedure-activation scoped. `RunFailure` successfully handles the failed qualified declaration default and executes the following statement; once `RunFailure` returns, the root execution scope must have its original disabled handler state. Replaced the test's generic helper (which expects Resume Next to remain enabled in the root scope) with `assertProcedureFrameRestoredWithoutHandler`. This is a test expectation correction, not a production scope change.
+- [x] Explicit Nothing regression: confirmed Let assignment correctly rejects object references/Nothing. Updated the Variant-returning test helper to branch on the already-supported `IsObject`: use `Set EchoOptional = value` for Object/Nothing and Let for Missing/Empty/scalars. This tests preservation of the Nothing Variant kind using valid VBA assignment semantics without weakening Let validation.
+- [x] Missing placeholder regression: inspected `parseCallOrIndex` and confirmed `OptionalVariantMissing(,)` constructs two Missing argument slots (the comma separates two omitted arguments), so a one-parameter procedure correctly rejects the second slot as too many arguments. Changed the one-parameter no-default case to `OptionalVariantMissing()`; the earlier `OptionalPair(, 7)` case continues to cover an actual omitted positional placeholder with a later supplied argument.
+- [x] Kept all related coverage in the existing `module_optional_default_error_scope_test.go` and `module_optional_default_integration_test.go`; no test files added.
+- [ ] Execute the two Optional-focused test files and the three named test cases locally against this exact `main` HEAD. This GitHub editing session cannot execute Go tests; do not infer a pass from source inspection.
+- [ ] If focused tests pass, run the interpreter package and then the full local `go test ./... -json -timeout=300s`. Record the local result only; CI/Actions remains excluded.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Source-level failure triage | Complete | 100% |
+| Procedure-local error-state assertion correction | Complete | 100% |
+| Variant Nothing test uses valid Set semantics | Complete | 100% |
+| Single-parameter Optional Variant omission test syntax | Complete | 100% |
+| Focused local verification | Pending | 0% |
+| Interpreter package verification | Pending focused tests | 0% |
+| Full local Go suite | Pending package verification | 0% |
+
+Changes committed directly to `main`; no production runtime code was changed because all three reported failures were traced to test expectations/fixtures rather than a demonstrated runtime regression. No local Go test pass is claimed. CI results are ignored.
+
+Current main HEAD when this entry was prepared: `382e810387c1174c7fbf37152976ad8642fa0a5a`.
