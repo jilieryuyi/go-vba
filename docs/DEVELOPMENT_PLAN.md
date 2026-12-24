@@ -1,3 +1,21 @@
+## 2026-12-25 — Make pending Clone Rollback test helper deterministic
+
+- [x] Re-investigated the repeated failures at the shared `makePendingCloneCleanupForTest` setup line. The previous fixture relied on a two-element array: the first Retain had to be acquired, the second Retain had to fail, and the first lease's Release then had to fail. That made the test depend on a later-element failure to reach the partial-clone rollback path and obscured the exact ownership contract under test.
+- [x] Replaced the helper's array-based trigger with a dedicated `partialRetainFailureOwner` test double. Its Retain callback delegates to the supplied owner to obtain a real lease, then returns that non-nil lease together with the injected Retain error.
+- [x] This directly exercises the runtime's explicit contract in `cloneOwnedObjectReferences`: a non-nil lease returned alongside a Retain error is tracked by the clone transaction and must be rolled back. A Release failure therefore deterministically yields `PendingObjectReferenceCleanup`, without relying on array traversal, unrelated later elements, or array cleanup ordering.
+- [x] Kept the helper and test double in existing root `host_argument_test.go`; no production code changed and no new test file was added.
+- [ ] Re-run all tests that call `makePendingCloneCleanupForTest`, especially the three reentrant Adapter.Close regressions and retry-order tests. Then run the full local Go suite; ignore CI results. This GitHub editing session cannot execute Go tests, so no pass is claimed.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Pending Clone Rollback fixture determinism | Replaced array/later-element dependency with explicit partial-Retain lease contract | 100% |
+| Reentrant Clone / Stage / Dependent Stage cleanup regressions | Shared helper corrected; focused verification pending | 90% |
+| Runtime Clone partial-Retain rollback contract | Existing implementation explicitly tracks non-nil lease returned with Retain error; unchanged | 95% |
+| Focused root package verification | Awaiting local execution | 0% |
+| Full local Go test suite | Pending focused verification | 0% |
+
+---
+
 ## 2026-12-25 — Strengthen deferred-cleanup retry assertions
 
 - [x] Added an explicit Release-call ledger for the independent cleanup registered reentrantly by the Clone Rollback callback. The test now proves the cleanup was attempted once during fixture rollback, retried once by the subsequent Adapter.Close, and not silently dropped.
