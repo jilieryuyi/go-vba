@@ -3071,3 +3071,19 @@ The supplied failure identifier does not include the assertion's actual value or
 | Full local Go test suite | Awaiting focused run | 0% |
 
 Implementation commit: `e7a5299901f9d1a70ab4dee064040a914c6ba35d`.
+
+
+## 2026-12-25 — Nested If On Error GoTo -1 state-handoff audit
+
+- [x] Re-read the exact pending regression `TestOnErrorGoToMinusOneInsideSingleLineIfRetainsResumeCursor` in `internal/interpreter/gosub_test.go`. It places `On Error GoTo -1` in the handler's selected single-line If body, followed by `Resume Next` in the outer handler stream.
+- [x] Traced the implementation boundary: `executeWithGoSubFrames` creates each nested execution frame with the same `&c.resumeState` pointer (`newExecutionFrame` stores that pointer), and If dispatch calls `c.Execute(branch.Body)`. Therefore the nested body is not supposed to own a detached recovery-state copy; `OnErrorReset` should observe `handlerActive` and set `resumePending` on the shared procedure state.
+- [x] Confirmed the Resume dispatcher accepts either `handlerActive` or `resumePending`, and consumes `resumePending` only when Resume is accepted. The static source path does not expose a justified production edit.
+- [ ] Obtain the exact local failure output for this test on synchronized `main` (especially the state at the Resume statement and the actual error number). If it still reports error 20, add narrowly scoped temporary diagnostics or a colocated regression that isolates whether `handlerActive` is false before On Error GoTo -1 or `resumePending` is lost after the nested Execute returns; then fix that specific transition.
+- [ ] Re-run the two GoSub reset tests and plain/named Resume companions locally, then the interpreter package. No local Go tests are executed by this GitHub-only session. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Nested If recovery-state source trace | Complete | 100% |
+| Root cause of reported error 20 | Not isolated without runtime trace | 60% |
+| Runtime state-handoff fix | Not justified yet | 0% |
+| Focused and full local verification | Awaiting local execution | 0% |
