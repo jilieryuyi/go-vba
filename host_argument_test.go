@@ -32756,8 +32756,8 @@ func TestHostAdapterCloseRetriesCloneTokenAfterReentrantDependentRegistration(t 
 	if registrationErr != nil {
 		t.Fatalf("Release callback dependent registration: %v", registrationErr)
 	}
-	if callbackLease.closes != 1 {
-		t.Fatalf("Clone Rollback Release callback calls = %d, want 1", callbackLease.closes)
+	if callbackLease.closes != 2 {
+		t.Fatalf("Clone Rollback Release callback calls = %d, want 2 (initial rollback failure and Adapter.Close retry)", callbackLease.closes)
 	}
 	if len(adapter.pendingCloneCleanup) != 1 || len(adapter.pendingCloneCleanupTokens) != 1 {
 		t.Fatalf("Clone Rollback retry queue = %d/%d, want 1/1", len(adapter.pendingCloneCleanup), len(adapter.pendingCloneCleanupTokens))
@@ -32778,8 +32778,8 @@ func TestHostAdapterCloseRetriesCloneTokenAfterReentrantDependentRegistration(t 
 	if err := adapter.Close(); err != nil {
 		t.Fatalf("second Close after reentrant dependent cleanup: %v", err)
 	}
-	if callbackLease.closes != 1 || tx.closeCalls != 1 {
-		t.Fatalf("final Release/Host Close calls = %d/%d, want 1/1", callbackLease.closes, tx.closeCalls)
+	if callbackLease.closes != 2 || tx.closeCalls != 1 {
+		t.Fatalf("final Release/Host Close calls = %d/%d, want 2/1", callbackLease.closes, tx.closeCalls)
 	}
 	if adapter.cleanupDependencies.Pending() != 0 {
 		t.Fatalf("pending cleanup tokens after convergence = %d, want 0", adapter.cleanupDependencies.Pending())
