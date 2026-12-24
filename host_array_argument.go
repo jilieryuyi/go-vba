@@ -58,12 +58,20 @@ func (m HostArrayArgumentMetadata) toRuntime() runtime.ArrayArgumentMetadata {
 }
 
 func hostArrayMetadataFromRuntime(m runtime.ArrayArgumentMetadata) HostArrayArgumentMetadata {
+	return hostArrayMetadataFromRuntimeWithDefault(m, Value{inner: m.ElementDefault.Clone()})
+}
+
+// hostArrayMetadataFromRuntimeWithDefault copies declaration metadata while
+// borrowing the supplied default value. Callers that already own a separately
+// retained callback snapshot must use this helper to avoid creating and then
+// abandoning an unnecessary clone of the original default.
+func hostArrayMetadataFromRuntimeWithDefault(m runtime.ArrayArgumentMetadata, elementDefault Value) HostArrayArgumentMetadata {
 	bounds := make([]ArrayBound, len(m.Bounds))
 	for i, bound := range m.Bounds {
 		bounds[i] = ArrayBound{Lower: bound.Lower, Upper: bound.Upper}
 	}
 	return HostArrayArgumentMetadata{
-		ElementDefault:      Value{inner: m.ElementDefault.Clone()},
+		ElementDefault:      elementDefault,
 		Fixed:               m.Fixed,
 		Bounds:              bounds,
 		ElementTypeIdentity: m.ElementTypeIdentity,
