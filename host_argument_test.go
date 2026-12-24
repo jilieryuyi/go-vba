@@ -426,6 +426,10 @@ func (e panickingHostArgumentError) Error() string {
 	panic("injected panic while formatting Host error")
 }
 
+func (e panickingHostArgumentError) Unwrap() error {
+	return e.cause
+}
+
 func TestSafePublicHostErrorMessageContainsFormatterPanic(t *testing.T) {
 	message := safePublicHostErrorMessage(panickingHostArgumentError{})
 	if message != "Host callback error formatter panicked" {
