@@ -248,9 +248,11 @@ func (s *AutomationResourceScope) BeginUse() (func(), error) {
 	}, nil
 }
 
-// Close releases resources in reverse registration order. If active leases remain, it records the close request and returns; a later Close after leases end performs cleanup. Failed cleanups
-// remain owned by the scope and are retried by a later Close call. Cleanup
-// errors are combined and do not prevent later resources from being released.
+// Close releases resources in reverse registration order. If active leases
+// remain, it publishes the close request and returns; the final lease release
+// starts cleanup. Failed cleanups remain owned by the scope and are retried by
+// a later Close call. Cleanup errors are combined and do not prevent later
+// resources from being released.
 // A recursive/concurrent call made while a close pass is active returns nil;
 // use WaitForClose when an external caller must observe that pass result.
 func (s *AutomationResourceScope) Close() error {
