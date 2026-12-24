@@ -961,3 +961,9 @@ Important newly verified contract conflict:
 - If preflight fails, inspect parser/literal evaluation. If it passes and `selected` remains 3, instrument/trace `goSubSignal` target resolution and Return restoration in `executeWithGoSubFrames`.
 - User's 32767 failure log is stale versus current main: current case name is `maximum Integer selector 32767 exceeds the On Branch range`, `wantErr: 5`. Confirm the synchronized checkout SHA before interpreting it.
 - No Go tests executed here; no production fix claimed. Ignore CI/Actions.
+## Follow-up — direct On GoSub signal boundary
+
+- Commit `8e3fd4a700565071ef2fe6a7f312646385ed0a48` adds an assertion to `TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion`: for 2.5, direct `ctx.ExecuteStatement(branch)` must return a `*goSubSignal` targeting `Second`, after AST/evaluation/CInt preflight.
+- Run `go test ./internal/interpreter -run '^TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion$' -count=1 -v -timeout 30s`.
+- If the signal assertion fails, debug OnBranch dispatch. If it passes while full execution still leaves `selected=3`, debug `executeWithGoSubFrames` (label lookup, `frame.pc`, target stream, Return restore).
+- No Go tests run here; no runtime changes. Current-main 32767 expects error 5, while the user-provided failure log is an older expectation. Ignore CI/Actions.
