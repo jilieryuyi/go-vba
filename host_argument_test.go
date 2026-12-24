@@ -5607,7 +5607,8 @@ func TestPublicHostTransactionAdapterReadArrayPreservesOrdinaryHostObjectIdentit
 		t.Fatalf("ordinary Host object's Close calls after ReadArray = %d, want 0", hostObject.closeCalls)
 	}
 
-	if err := snapshot.SetArrayAt([]int64{0}, runtimebridge.Long(99)); err != nil {
+	replacementObject := &closeableBridgeHostObject{}
+	if err := snapshot.SetArrayAt([]int64{0}, runtimebridge.ObjectValue(replacementObject)); err != nil {
 		t.Fatalf("mutate returned snapshot: %v", err)
 	}
 	sourceElement, err := underlying.source.inner.ArrayAt([]int64{0})
@@ -5619,6 +5620,9 @@ func TestPublicHostTransactionAdapterReadArrayPreservesOrdinaryHostObjectIdentit
 	}
 	if hostObject.closeCalls != 0 {
 		t.Fatalf("ordinary Host object's Close calls after snapshot mutation = %d, want 0", hostObject.closeCalls)
+	}
+	if replacementObject.closeCalls != 0 {
+		t.Fatalf("replacement ordinary Host object's Close calls after snapshot mutation = %d, want 0", replacementObject.closeCalls)
 	}
 }
 
