@@ -2142,3 +2142,20 @@ Progress: 3/5 implementation/review items complete (60%); execution remains outs
 | Focused and full local Go verification | Blocked pending local Go environment | 0% |
 
 No production change was made: this review found no additional invariant violation. Current focused test commit: `73a64f003b431cad5ae4ed8efb11ba6a6d2c1e13`.
+
+
+## 2026-12-25 — Typed-nil Host transaction descriptor regression coverage
+
+- [x] Audited the descriptor validation path and confirmed it checks both `Coordinator` and opaque `Location.Handle` with typed-nil-aware guards before coordinator identity callbacks or transaction Begin.
+- [x] Added table-driven subtests to the existing `internal/interpreter/host_procedure_test.go` for a typed-nil `HostArgumentTransactionCoordinator` and a typed-nil opaque location handle. Both must return `ErrUnsupportedArgument` and identify argument 1.
+- [x] Kept coverage in the existing Host procedure test file; no production change or new test file.
+- [ ] Execute the new regression together with the existing descriptor identity/panic tests using `go test ./internal/interpreter -run '^(TestSnapshotHostArgumentTransactionsRejectsTypedNilCoordinatorAndHandle|TestSnapshotHostArgumentTransactionsValidatesEveryCoordinatorIdentity|TestSnapshotHostArgumentTransactionsRejectsPanickingSecondaryCoordinatorIdentity)$' -count=1 -v`; then run the interpreter package and full suite. No Go runtime is available in this session, so execution remains pending and no pass is claimed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Typed-nil coordinator/handle guards in production | Present; statically reviewed | 100% |
+| Typed-nil transaction descriptor regression | Added; static review complete | 100% |
+| Focused Go verification | Pending local execution | 0% |
+| Interpreter package and full suite | Pending local execution | 0% |
+
+Test commit: `429729fabc60e5a6f6acad57ad9f11db549dccc4`.
