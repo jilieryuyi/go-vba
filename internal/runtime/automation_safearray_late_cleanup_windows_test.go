@@ -11,7 +11,7 @@ import (
 	"unsafe"
 )
 
-func TestBuildNativeAutomationSafeArrayClosedScopeRetriesLateVariantCleanupOnce(t *testing.T) {
+func TestBuildNativeAutomationSafeArrayClosedScopeDefersAndRetriesTemporaryVariantCleanupOnce(t *testing.T) {
 	originalPut, originalClear := safeArrayPutElementCall, variantClearCall
 	defer func() {
 		safeArrayPutElementCall, variantClearCall = originalPut, originalClear
@@ -23,8 +23,7 @@ func TestBuildNativeAutomationSafeArrayClosedScopeRetriesLateVariantCleanupOnce(
 		putCalls++
 		if putCalls == 1 {
 			// Close after the first temporary VARIANT has been registered.
-			// The second element therefore exercises Own's late-registration
-			// cleanup path against an already-closed scope.
+			// The active construction lease defers cleanup until Build returns.
 			if err := scope.Close(); err != nil {
 				t.Fatalf("close scope during first insertion: %v", err)
 			}
