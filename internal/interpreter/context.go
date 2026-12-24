@@ -101,6 +101,10 @@ type resumeExecutionState struct {
 	resumeNext        bool
 	errorLabel        string
 	handlerActive     bool
+	// resumePending remains true after On Error GoTo -1 clears the active
+	// error condition inside a handler. It permits the handler's pending
+	// Resume statement without making the handler active for a new fault.
+	resumePending     bool
 	index             int
 	continuation      []ast.Statement
 	retryContinuation []ast.Statement
@@ -4990,30 +4994,37 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) (resultErr
 		// discard the active fault's Resume cursor. VBA still permits Resume
 		// Next to finish that recovery; only subsequent errors become
 		// unhandled. Other On Error modes replace the pending recovery state.
-		if !wasHandlingError || node.Mode != ast.OnErrorDisable {
+		preserveResumeCursor := wasHandlingError &&
+			(node.Mode == ast.OnErrorDisable || node.Mode == ast.OnErrorReset)
+		if !preserveResumeCursor {
 			c.resumeState.continuation = nil
 			c.resumeState.retryContinuation = nil
 		}
 		switch node.Mode {
 		case ast.OnErrorResumeNext:
 			c.resumeState.resumeNext, c.resumeState.errorLabel, c.resumeState.handlerActive = true, "", false
+			c.resumeState.resumePending = false
 			return nil
 		case ast.OnErrorDisable:
 			c.resumeState.resumeNext, c.resumeState.errorLabel = false, ""
+			c.resumeState.resumePending = false
 			if !wasHandlingError {
 				c.resumeState.handlerActive = false
 			}
 			return nil
 		case ast.OnErrorReset:
-			// Clear the active error condition without changing the policy
-			// already configured for this procedure activation.
+			// Clear the active error condition while retaining the pending
+			// Resume cursor. The configured handler remains enabled and can
+			// handle a subsequent fault after Resume completes.
 			c.resumeState.handlerActive = false
+			c.resumeState.resumePending = wasHandlingError
 			return nil
 		case ast.OnErrorGoToLabel:
 			if strings.TrimSpace(node.Label) == "" {
 				return fmt.Errorf("%w: empty error-handler label", ErrUnsupportedStatement)
 			}
 			c.resumeState.resumeNext, c.resumeState.errorLabel, c.resumeState.handlerActive = false, node.Label, false
+			c.resumeState.resumePending = false
 			return nil
 		}
 		return fmt.Errorf("%w: On Error handler mode %d", ErrUnsupportedStatement, node.Mode)
@@ -5055,7 +5066,7 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) (resultErr
 	case *ast.LabelStatement:
 		return nil
 	case *ast.ResumeStatement:
-		if !c.resumeState.handlerActive {
+		if !c.resumeState.handlerActive && !c.resumeState.resumePending {
 			return runtime.ErrResumeWithoutError
 		}
 		return &resumeSignal{next: node.Mode == ast.ResumeNextStatement, label: node.Label}
@@ -8031,6 +8042,9 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 				}
 			}
 			recovery := frame.resumeState.takeRecovery()
+			// Accepting Resume consumes the post-GoTo--1 permission as well
+			// as the ordinary active-handler state.
+			frame.resumeState.resumePending = false
 			continuation := recovery.continuation
 			retryContinuation := recovery.retryContinuation
 			savedGoSubFrames := cloneGoSubReturnFrames(recovery.goSubFrames)
@@ -8361,6 +8375,7 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 				}
 			}
 			frame.resumeState.index, c.resumeState.handlerActive = frame.pc, true
+			frame.resumeState.resumePending = false
 			frame.pc = target
 			continue
 		}
