@@ -1,3 +1,13 @@
+## Continuation — 2026-12-25 concurrent Host transaction Close retry fixture
+
+- Reported test: `TestPublicHostTransactionConcurrentCloseRejectsAllContenders`.
+- Root cause was the test fixture, not adapter Close: its callback closed `entered` every time. The test deliberately retries after the first callback returns an injected error, so the second invocation panicked on the already-closed channel.
+- Existing fixture corrected in `host_argument_test.go`: first callback alone closes `entered`, waits for `release`, and returns the injected error; retry callback returns nil. The test still asserts all eight concurrent contenders are rejected and the underlying callback count reaches exactly two.
+- Test commit: `519d7ffd9aae8ee0933002bd4f1a1b3cd0c259cc`; plan commit: `806744934f8bddba39fd4a2410cdc3955cf40509`; status commit: `b4c2330a400b61ed816be8fb33976dff10b2aa36`.
+- No local Go tests executed in this GitHub editing session. Run the focused concurrent Close test, adjacent Close retry/concurrency and panic containment tests, then full local Go suite. Ignore CI/Actions.
+
+---
+
 ## Continuation — 2026-12-25 Host cleanup sibling-progress accounting
 
 - Latest implementation commit: `d7a78669671a60490a8518150d67240789cd069a`; plan update: `4e1b2174a92086f3ddc67ab5da6d3fdfe29e0325`; status update: `ad7d70a14d44797c0f7ecd6052a7748d8888c06d`.
