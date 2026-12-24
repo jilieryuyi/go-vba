@@ -4119,3 +4119,21 @@ Verification: the failing lookup occurred before any array-field resolution beca
 | Focused and full-suite verification | Pending local Go/Windows execution | 0% |
 
 **Verification:** source-level edits only. The current GitHub editing interface does not execute Go tests. The reported full-suite timeout is not treated as a CI result or as evidence that all 79 cases share one cause.
+
+
+## 2026-12-24 — Finalize Width/Spc/Tab column accounting and safe padding bounds
+
+- [x] Preserve Spc modulo-width behavior before checking allocation size, so large requested counts that reduce to a small modulo result remain valid.
+- [x] Compute the complete Tab padding requirement before emitting a line break; return runtime.ErrOverflow without mutating output when the resulting padding exceeds the safe Builder allocation bound.
+- [x] Confirm the existing one-based Tab column contract from the colocated sequential Print regression: Tab(4) after three characters starts a new line and emits three spaces.
+- [x] Correct the Width/Spc/Tab test expectation: Spc(5) at Width 4 contributes one space modulo the width, and Tab(3) advances to the third column, producing two spaces before the following character.
+- [ ] Run focused interpreter tests and Windows runtime tests in a Go-capable environment.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Safe Spc allocation after width reduction | Implemented on main; execution pending | 100% |
+| Atomic Tab overflow validation before output mutation | Implemented on main; execution pending | 100% |
+| Width/Spc/Tab expected output aligned with one-based column semantics | Test corrected on main; execution pending | 100% |
+| Focused and full-suite verification | Pending local Go/Windows execution | 0% |
+
+**Verification:** source and regression expectations were reconciled by tracing the existing Tab/Spc tests. No Go test execution was available in this session; CI outcomes are ignored as requested.
