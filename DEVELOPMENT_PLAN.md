@@ -1,3 +1,26 @@
+## 2026-12-25 — Dynamic Variant arrays in UDT stream decoding
+
+- [x] Traced the reported `Record.Values` failure to the dynamic-array dispatch in `VBAUDTStreamLayout.DecodeRandomWithCodec`: dynamic Variant arrays were routed through the typed-array decoder, which requires an explicit scalar element declaration, despite the declaration resolver intentionally representing Variant arrays with `ElementKind == runtime.EmptyKind`.
+- [x] Added a dedicated dynamic Variant-array stream decoder. It validates the rank/count/lower-bound descriptor, decodes each element using its own Variant descriptor, and constructs the result with an Empty element default so heterogeneous Variant values remain assignable.
+- [x] Added the matching encoder path so dynamic Variant arrays round-trip with the same rank/count/lower-bound descriptor followed by per-element Variant descriptors.
+- [x] Added `TestUDTStreamDynamicVariantArrayRoundTripsWithPerElementDescriptors` in the existing `internal/interpreter/get_put_file_test.go` module test file. Kept the reported late-malformed-element preservation regression in that same file; no new test file created.
+- [ ] Run `go test -count=1 -run='^(TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPreservesDestination|TestUDTStreamDynamicVariantArrayRoundTripsWithPerElementDescriptors)$' -v -parallel=1 -timeout=1m ./internal/interpreter`.
+- [ ] Run adjacent UDT stream dynamic/fixed Variant array, malformed descriptor, Binary/Random cursor and destination-preservation tests.
+- [ ] Run full local Go suite and triage the remaining failures; CI/Actions ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Failure root-cause diagnosis | Confirmed typed dynamic-array decoder incorrectly selected for Variant element declaration | 100% |
+| Dynamic Variant-array decoder | Implemented rank/bounds validation and per-element Variant decoding | 100% code |
+| Dynamic Variant-array encoder | Implemented symmetric descriptor and per-element encoding | 100% code |
+| Regression tests | Added valid heterogeneous round-trip test; retained malformed late-element test | 100% code |
+| Focused local verification | Not run in this GitHub editing session | 0% |
+| Adjacent and full local verification | Pending focused result | 0% |
+
+Implementation commit: `dd8ed8895fad12282722cb0e64c2c29ce309efd9`. Test commit: `f4c455ee03d96c2d64f22fb0468ef71879b47576`. No local Go tests were executed; no pass is claimed. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Concurrent Host transaction Close retry fixture
 
 - [x] Traced `TestPublicHostTransactionConcurrentCloseRejectsAllContenders` failure to its test callback: it unconditionally closed the one-shot `entered` channel on every Host Close invocation. The test intentionally retries Host Close after the first callback returns an error, so the second invocation panicked with `close of closed channel`.
