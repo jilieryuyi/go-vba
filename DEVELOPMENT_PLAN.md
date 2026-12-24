@@ -372,3 +372,25 @@ New local test evidence supersedes the earlier source-only completion claims for
 | Focused and package verification | Blocked: no executable synchronized checkout in this GitHub-only session | 0% |
 
 Verification performed here: fetched the updated source from `main` and confirmed the overlap guard is present. No Go test or CI result is claimed. Latest main HEAD at plan update: `8a79384287b88fa47258fc17230505865bb8a8ef`. Next action is to sync this exact HEAD locally and run the three named tests with `-count=1 -v`; preserve goroutine dumps on the Commit timeout. Keep additional regressions beside the existing tests in `internal/runtime/automation_owned_reference_test.go`.
+
+
+## Runtime follow-up — second-pass source trace (2026-12-24, based on local failures supplied after HEAD `ed3d3629bdbf9a0c41e03b34136ab248685c6961`)
+
+Re-read the exact current `main` implementations and the three grouped regressions. No new production change is safe to claim without executing the focused tests or obtaining a goroutine dump.
+
+### Findings
+
+- `TestAutomationOwnedReferenceTransactionStageBatchQueuesCloneCleanupDuringAnotherCleanupPass`: the previous overlap guard is present in `retryCleanupStatus`. It only defers transaction-queued clone scopes when the pass actually observes `activeCleanupOperations != 0`; the reported initial count alone does not establish whether the duplicate attempt occurs before enqueue, in an isolated close path, or during a later pass. Keep this item open until the test is rerun against the patch.
+- `TestAutomationOwnedReferenceTransactionRollbackReleaseCanReenter`: `Rollback` detaches both staged and snapshot owners and delegates cleanup to `closeOwners`. The callback is attached to the object and is inherited by its clones, so callback counts must be traced per clone/owner, not assumed to equal one callback per transaction owner. The supplied assertion specifically measures calls after Begin/Stage and still reports two; do not weaken it without identifying the second object/release path.
+- `TestAutomationOwnedReferenceTransactionReentrantStageReleaseFailureIsRetryable`: the test's blocked old-owner callback calls `tx.Stage` after Commit has marked the transaction closed. That path clones the late value and enters `closeRejectedStage`. During an active cleanup pass, `closeRejectedStage` is intended to publish the late owner to `pending` and return without synchronously retrying it. The timeout occurs after the callback is released, so the next diagnostic must capture all goroutine stacks to distinguish a blocked late Clone/Close callback from a queue/owner lock cycle.
+
+### Plan status
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Overlapping partial Clone cleanup retry | Patch present on main; supplied failing case not yet rerun against patch | 65% |
+| Rollback duplicate Release callback | Re-traced transaction detachment and clone callback propagation; second callback path unresolved | 45% |
+| Commit callback re-enters rejected Stage | Re-traced `Stage -> closeRejectedStage`; blocked frame unknown without goroutine dump | 50% |
+| Focused Runtime verification | Not run in this GitHub-only execution session | 0% |
+
+No test files were added or split. Keep regressions grouped in `internal/runtime/automation_owned_reference_test.go`. Next local run should execute the three exact test names separately with `-count=1 -v`; for the Commit timeout, send the complete goroutine dump (not only the testing failure frame). Do not use CI results as evidence.
