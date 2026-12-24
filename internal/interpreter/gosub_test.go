@@ -4869,8 +4869,8 @@ func TestOnErrorGoToMinusOneInsideGoSubAllowsPlainResumeRetry(t *testing.T) {
 			"GoTo Finished\n"+
 			"Worker:\n"+
 			"attempts = attempts + 1\n"+
-			"Err.Raise 754, \"gosub.reset.retry\", \"retry worker error\"\n"+
-			"workerTail = workerTail + 1\n"+
+			"If attempts = 1 Then Err.Raise 754, \"gosub.reset.retry.first\", \"first retry error\"\n"+
+			"If attempts = 2 Then Err.Raise 755, \"gosub.reset.retry.second\", \"second retry error\"\n"+			"workerTail = workerTail + 1\n"+
 			"Return\n"+
 			"Failed:\n"+
 			"handlerCount = handlerCount + 1\n"+
@@ -4886,7 +4886,7 @@ func TestOnErrorGoToMinusOneInsideGoSubAllowsPlainResumeRetry(t *testing.T) {
 	}
 	for name, want := range map[string]int64{
 		"attempts": 2, "handlerCount": 2, "firstError": 754,
-		"secondError": 754, "workerTail": 1, "afterGoSub": 1,
+		"secondError": 755, "workerTail": 1, "afterGoSub": 1,
 	} {
 		value, err := ctx.Resolve(name)
 		if err != nil {
