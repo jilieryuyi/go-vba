@@ -28,7 +28,7 @@ var (
 	ErrUnsupportedStatement           = errors.New("unsupported VBA statement")
 	ErrUnsupportedMember              = errors.New("unsupported VBA host member")
 	ErrInvalidForStep                 = errors.New("VBA For loop step cannot be zero")
-	ErrForLoopNotInitialized          = errors.New("VBA For loop was entered without initialization")
+	ErrForLoopNotInitialized          = runtime.ErrForLoopNotInitialized
 	ErrInvalidExitTarget              = errors.New("VBA Exit statement has no matching construct in the current procedure")
 	ErrDuplicateProcedure             = errors.New("VBA procedure already registered")
 	ErrAmbiguousProcedure             = errors.New("ambiguous VBA procedure reference")
