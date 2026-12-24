@@ -1,3 +1,23 @@
+## 2026-12-24 — Recheck exact current main after lifecycle fixes
+
+- [x] Confirmed the current remote source blob for `internal/runtime/automation_owned_reference.go` is `728d4b2c588ab8c78e22d1b7f8ed96996ea9962c`; current test source blob is `70b70c1c72427d92764a40747ed1c622d275a49e`. Latest repository commit at inspection is `e3f37ef5ddc1282be9bd212a5a370bb0700b324c`.
+- [x] Re-read the full concurrent StageBatch regression. The terminal Rollback path defers owner cleanup while multiple StageBatch operations are active; each rejected batch candidate is published through `closeRejectedStage`; the final admitted operation calls `retryCleanupAfterFinalOperation` after decrementing `activeOperations`. The queue/handoff is present in current source, but the reported two-owner residue is not explained by a proven static defect.
+- [x] Re-read `closeRejectedStage`: it publishes the owner before trying cleanup serialization; while another direct cleanup callback is active it leaves the owner queued, allowing the active operation's final handoff to drain it. This is the intended path exercised by the regression.
+- [x] Re-read the full Rollback reentrancy test and fixture: the first snapshot clone Release is configured to fail once, its callback re-enters `tx.Read` and expects rejection, and `RetryCleanup` must make the second Release attempt. Current Rollback detaches owners under `tx.mu` and calls `closeOwners` after unlocking; provider Release therefore runs outside `tx.mu`.
+- [x] Verified `diagnose-owned-reference.ps1` already checks branch `main`, exact equality of HEAD and `origin/main`, clean working tree, logs the tested SHA/toolchain/environment, runs each selected regression in a fresh process, and repeats the set in one process. No extra diagnostic script changes are needed.
+- [ ] Await the user's local focused-test output against this exact synchronized main revision. The assistant has not run Go tests in the user's Windows environment and must not mark these tests as passing.
+- [ ] If failures persist, capture the full diagnostic log (not only the last three failures) and exact `git rev-parse HEAD`; correlate the first failing callback/queue transition before changing production logic.
+- [ ] After focused tests pass, run `go test ./... -json -timeout=300s` locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| RetryCleanupStatus empty reentrant probe fix | Committed; local verification pending | 90% |
+| Concurrent StageBatch/Rollback queue handoff | Current-main path fully rechecked; runtime reproduction pending | 95% |
+| Rollback Release callback reentrancy | Current-main test/fixture/lock boundary rechecked; runtime reproduction pending | 95% |
+| Diagnostic script exact-SHA and process-isolation checks | Already implemented and verified | 100% |
+| Focused Windows regression suite | Awaiting local output | 0% |
+| Full local Go test suite | Pending focused verification | 0% |
+
 ## 2026-12-24 — Trace the remaining StageBatch and Rollback reentrancy reports
 
 - [x] Read the complete current `TestAutomationOwnedReferenceRollbackDuringConcurrentStageBatches` sequence, not only the reported line. Both StageBatch calls are admitted before Rollback; Rollback defers private-owner cleanup while multiple StageBatch operations remain active; the second rejected candidate is queued while the first candidate's Release callback is blocked.
