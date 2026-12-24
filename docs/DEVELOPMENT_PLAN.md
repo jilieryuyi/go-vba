@@ -4009,3 +4009,24 @@ Verification: the failing lookup occurred before any array-field resolution beca
 | Windows race/regression execution | Pending Windows checkout | 0% |
 
 **Verification:** remote source inspection confirms `closeDone` is created when transfer reserves the descriptor and closed/nil'd on every explicit return path. The regression test is colocated in `automation_safearray_windows_test.go`. No Go test execution was available in this session.
+
+
+## 2026-12-24 — Repair nested SAFEARRAY cleanup and scope lease regressions
+
+- [x] Allow cleanup registrations while a previously acquired scope lease is still active, even if a reentrant `Close` has already marked the scope closed. This preserves the lease guarantee for nested element reads.
+- [x] When the final active-use lease is released after a deferred close request, run the deferred scope cleanup pass. Cleanup errors remain recorded on the scope for `WaitForClose` / a later `Close` retry.
+- [x] On recursive SAFEARRAY construction failure, immediately close the already-registered child scope. The parent retains the child close callback so a failed child destroy remains retryable.
+- [x] Update the two `snapshotHostArgumentLocations` test call sites to receive the current four return values; no production API change.
+- [x] Correct nested lifetime cleanup-count assertions to account for both the inner scalar element VARIANT and the outer nested-array VARIANT. The failed outer clear is retried once; the already-cleared scalar temporary is not repeated.
+- [ ] Run the three reported SAFEARRAY regressions, the nested decode lease regression, and the two host snapshot tests on Windows.
+- [ ] Run the complete package tests after the focused regressions pass.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Deferred scope close / active lease registration | Committed on main; focused test execution pending | 100% |
+| Immediate child-scope cleanup on recursive build failure | Committed on main; focused test execution pending | 100% |
+| Host snapshot test signature alignment | Committed on main; compile/test execution pending | 100% |
+| Nested VariantClear cleanup accounting | Test expectations updated; execution pending | 100% |
+| Windows test execution | Pending Windows environment | 0% |
+
+**Verification:** remote source inspection confirms the active-lease registration path, final-lease deferred cleanup, child-scope close on recursive build failure, updated four-result test call sites, and adjusted retry counts. This is static inspection only; no Go tests were executed in this session.
