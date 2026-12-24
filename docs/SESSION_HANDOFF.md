@@ -1067,3 +1067,10 @@ Important newly verified contract conflict:
 - Run together:
   `go test ./internal/interpreter -run '^(TestForEachResumeNextInsideGoSubPreservesEnumeratorAndReturnFrame|TestForEachResumeNextInsideNestedGoSubPreservesAllReturnFrames)$' -count=1 -v -timeout 60s`
 - Then run the midpoint test and adjacent GoSub/For Each Resume Next regressions. No Go tests were run in this editing session; do not claim runtime behavior verified. Ignore CI/Actions.
+
+## Continuation — audit remaining GoSub division assertions
+
+- Reviewed the remaining `/` expressions in `internal/interpreter/gosub_test.go` after commit `8ef9857263388ac29c34fb18a46a41d6597748d1`.
+- Other division-result tests already use `Float64()` for quotient values. Their integer assertions cover counters, Err.Number, Err.Erl, or other Long values; no further `Int64()`/Double mismatch was identified in this file.
+- No production changes are justified by this static audit. The two For Each focused tests still need to be run locally against current main, followed by the midpoint regression and adjacent GoSub/Resume group.
+- No Go tests were run in this editing session. Ignore CI/Actions.
