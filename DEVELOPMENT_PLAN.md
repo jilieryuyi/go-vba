@@ -2589,3 +2589,6 @@ Diagnostic test commit: `1041302ef7cd24608c111887991a17ececdebd24`. No productio
 | Focused/full local verification | Not run in this editing session | 0% |
 
 Diagnostic enhancement commit: `c3acbd602f3abafa964971094324275b4357aad8`. No runtime behavior or test expectations were changed; no Go test pass is claimed.
+
+
+- [x] Follow-up compile-safety review: updated the Context.Close error path to use the renamed `afterExecute` snapshot variables. Correction commit: `03b9935a3586015859423ccfe69c5cfe31570ba5`.
