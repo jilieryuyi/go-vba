@@ -1637,6 +1637,16 @@ func (tx *AutomationOwnedReferenceTransaction) closeOwnersIsolated(owners []*Aut
 func (tx *AutomationOwnedReferenceTransaction) closeOwners(owners []*AutomationOwnedValue) error {
 	if tx == nil || len(owners) == 0 { return nil }
 	tx.mu.Lock()
+	// A StageBatch cleanup callback may re-enter StageBatch and displace an
+	// older staged owner. Do not synchronously close that displaced owner
+	// while any cleanup callback is active: queue it for the next explicit
+	// retry, preserving the outer operation's isolation boundary.
+	if tx.activeCleanupOperations != 0 {
+		tx.reserveCleanupOrderLocked(owners)
+		tx.mergePendingLocked(owners)
+		tx.mu.Unlock()
+		return nil
+	}
 	hadPendingCleanup := len(tx.pending) != 0 || len(tx.pendingImmediate) != 0 || len(tx.pendingCloneCleanup) != 0
 	pendingOwners := len(tx.pending) != 0
 	eligibleCloneCleanup := false
@@ -1800,6 +1810,11 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 		tx.mu.Unlock()
 		return false, nil
 	}
+	// Remember whether an earlier overlapping retry has already been
+	// reported as deferred. The first pass that observes a reentrant retry
+	// must leave that marker set; only a later, non-overlapping pass may clear
+	// it after proving that all queues are drained.
+	deferredRetryAtStart := tx.cleanupRetryDeferred
 	// Cleanup passes detach disjoint batches under tx.mu and then run external
 	// Release callbacks independently. This lets a later retry make progress
 	// while an earlier pass is blocked in a provider callback. A pass that
@@ -2047,6 +2062,12 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 		tx.cleanupGeneration == passGeneration &&
 		tx.cleanupPassGeneration == passGenerationEpoch &&
 		len(tx.pending) == 0 && len(tx.pendingCloneCleanup) == 0 && len(tx.pendingImmediate) == 0
+	// If this pass began before a nested retry was deferred, it cannot clear
+	// the new marker it caused. A subsequent explicit pass starts with the
+	// marker set and may clear it once it independently proves quiescence.
+	if complete && tx.cleanupRetryDeferred && !deferredRetryAtStart {
+		complete = false
+	}
 	if complete {
 		tx.cleanupRetryDeferred = false
 	}
