@@ -3145,3 +3145,15 @@ Implementation commit: `e7a5299901f9d1a70ab4dee064040a914c6ba35d`.
 | Locate upper-midpoint GoSub dispatch/return failure | Pending | 0% |
 | Verify 32767 against current main test | Pending | 0% |
 | Focused and full local verification | Pending | 0% |
+## 2026-12-25 — Assert On GoSub dispatch signal directly
+
+- [x] Extended the existing 2.5 midpoint regression to call `ExecuteStatement` on the parsed `OnBranchStatement` and assert it emits `goSubSignal{label:"Second"}`. This adds a boundary between correct selector conversion and the execution-frame label transfer.
+- [ ] Run the focused midpoint regression. If the signal assertion fails, fix the OnBranch statement dispatch; if it passes but the full stream still falls through, trace `executeWithGoSubFrames` target resolution and Return restoration.
+- [ ] Verify current-main 32767 range test and then run selector-focused, interpreter, and full test suites locally. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Assert selector conversion and emitted GoSub target signal | Complete | 100% |
+| Isolate execution-frame target transfer / Return behavior | Pending | 0% |
+| Revalidate current-main 32767 range expectation | Pending | 0% |
+| Focused and full local verification | Pending | 0% |
