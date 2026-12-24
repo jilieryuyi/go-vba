@@ -939,3 +939,11 @@ Important newly verified contract conflict:
 - Latest gosub_test.go already separates On GoSub target selection from caller continuation using selected plus afterGoSub.
 - Next command on synchronized main: go test ./internal/interpreter -run '^(TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion|TestOnBranchSelectorConversionAndRangeErrorsAreResumable)$' -count=1 -v -timeout 30s
 - Then run adjacent GoSub Return / Resume Next regressions, interpreter package, and go test ./.... No local tests have been executed in this GitHub-only session. Ignore CI/Actions.
+## Continuation — nested Resume state ownership trace completed
+
+- Latest plan update: nested execution-frame ownership and On Error GoTo -1 transition trace are now marked complete; the runtime error-20 root cause remains pending.
+- `newExecutionFrame` retains the exact `*resumeExecutionState` pointer. `executeWithGoSubFrames` passes `&c.resumeState`; If dispatch uses `c.Execute(branch.Body)`. Thus nested If and outer procedure share `handlerActive`, `resumePending`, error label, and recovery payload.
+- `On Error GoTo -1` captures `wasHandlingError := handlerActive`, clears Err, then sets `handlerActive=false` and `resumePending=wasHandlingError`. Resume accepts active OR pending state and clears pending only after accepting.
+- The GoSub cursor is independently copied/synchronized by `goSubFrameCursor`; do not infer a Resume-state pointer loss from GoSub cursor cloning.
+- No production fix is justified by static inspection alone. If local error 20 persists, capture the exact test output and inspect state at two points: immediately before the nested On Error GoTo -1 statement, and immediately before the outer Resume statement. Determine whether `wasHandlingError` was false or whether `resumePending` changed between those points.
+- Local tests remain unexecuted in this GitHub-only session; ignore CI/Actions.
