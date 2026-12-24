@@ -2009,3 +2009,22 @@ Gate correction commit: `ae735befc3632a5f494d661c243098bad2ef00e1`.
 | Focused and full local Go verification | Pending | 0% |
 
 Code commit: `11736b7c3653d49e9846356ef8049c2e0c211106`.
+
+
+## 2026-12-25 — Continue source audit of pending Close/Retry and Windows COM regressions
+
+- [x] Re-read the current `AutomationOwnedReferenceCell.Close`, `RetryCleanup`, and `retryCleanupStatus` implementations on `main`. The cleanup gate remains non-blocking for reentrant callers; source-owner publication is paired with the retry's final queue observation under `cell.mu`; retry drains newly published work only while no older failed obligation requires a separate explicit retry.
+- [x] Re-read the deterministic Close-during-retry and reentrant-registration tests in the existing `internal/runtime/automation_owned_reference_test.go`. They assert the intended callback order `[B A source]` and `[active reentrant source]`, plus non-blocking Close/status behavior.
+- [x] Re-read the Windows-only nested VARIANT scope-lease, property-put `puArgErr`, marshal-data rollback, and failed-Unmarshal tests. Their assertions exercise the intended native boundaries; Windows/amd64 execution remains essential and cannot be inferred from source inspection.
+- [x] No additional production change is justified by the current evidence: no fresh local failure output was supplied, and the static audit did not expose a concrete violated invariant. Keep the existing implementations unchanged rather than introducing speculative concurrency edits.
+- [ ] Run the four Close/Retry focused tests on the local host, then the Runtime package and full local suite. Run the COM/VARIANT cases on Windows/amd64, including `TestNativeVariantNestedDecodeReusesOuterScopeLeaseDuringClose`, `TestInvokeNativeAutomationDispatchResolvesPropertyPutValuePUArgErr`, `TestNativeAutomationMarshalFailureRetriesMarshalDataBeforeStreamRelease`, and `TestNativeAutomationMarshaledInterfaceUnmarshalFailureConsumesLease`. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Close/Retry source invariant audit | Complete | 100% |
+| Existing deterministic LIFO/concurrent-Close test coverage review | Complete | 100% |
+| Windows COM/VARIANT test-boundary review | Complete; execution pending | 85% |
+| Local focused and full-suite verification | Pending | 0% |
+| Windows/amd64 focused verification | Pending | 0% |
+
+No Go tests were executed in this GitHub editing session. No test pass is claimed.
