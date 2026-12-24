@@ -6622,7 +6622,13 @@ func TestAutomationOwnedReferenceCommitRetainsInflightPartialCloneCleanup(t *tes
 	commitErr := tx.Commit()
 	var cleanupErr *AutomationOwnedReferenceCommitCleanupError
 	if !errors.As(commitErr, &cleanupErr) {
-		t.Fatalf("Commit error = %v, want committed-with-cleanup error", commitErr)
+		tx.mu.Lock()
+		pendingOwners, pendingClones := len(tx.pending), len(tx.pendingCloneCleanup)
+		activeCleanup, activeTerminal := tx.activeCleanupOperations, tx.activeTerminalCleanupOperations
+		activeStages, activeOperations := tx.activeStages, tx.activeOperations
+		deferredRetry := tx.cleanupRetryDeferred
+		tx.mu.Unlock()
+		t.Fatalf("Commit error = %v, want committed-with-cleanup error (partial Release calls=%d pending owners=%d pending clones=%d active cleanup=%d active terminal cleanup=%d active stages=%d active operations=%d deferred retry=%v)", commitErr, partial.closeCalls, pendingOwners, pendingClones, activeCleanup, activeTerminal, activeStages, activeOperations, deferredRetry)
 	}
 	stateAfterCommit, completeAfterCommit := tx.LifecycleStatus()
 	if stateAfterCommit != AutomationOwnedReferenceTransactionCommitted || completeAfterCommit {
@@ -6685,8 +6691,9 @@ func TestAutomationOwnedReferenceRejectedStageDoesNotReleaseAfterConcurrentRetry
 	}
 	// Model a rejected-stage claimant that was delayed until after the retry
 	// pass detached, released, and removed the owner's in-flight marker.
-	if err := tx.closeRejectedStage(candidate, fmt.Errorf("simulated late rejected-stage claimant")); err != nil {
-		t.Fatalf("late rejected-stage cleanup: %v", err)
+	lateClaimCause := fmt.Errorf("simulated late rejected-stage claimant")
+	if err := tx.closeRejectedStage(candidate, lateClaimCause); !errors.Is(err, lateClaimCause) {
+		t.Fatalf("late rejected-stage cause = %v, want original claimant cause", err)
 	}
 	candidateGate.mu.Lock()
 	releases := candidateGate.releases
@@ -7694,7 +7701,14 @@ func TestAutomationOwnedReferenceStageBatchQueuesCloneCleanupDuringAnotherCleanu
 		t.Fatalf("Rollback should drain clone cleanup queued during peer pass: %v", err)
 	}
 	if state.calls["concurrent-partial-clone"] != 2 {
-		t.Fatalf("partial clone cleanup attempts after Rollback = %d, want 2", state.calls["concurrent-partial-clone"])
+		tx.mu.Lock()
+		pendingOwners, pendingClones := len(tx.pending), len(tx.pendingCloneCleanup)
+		activeCleanup, activeTerminal := tx.activeCleanupOperations, tx.activeTerminalCleanupOperations
+		activeStages, activeBatches, activeOperations := tx.activeStages, tx.activeStageBatches, tx.activeOperations
+		deferredRetry := tx.cleanupRetryDeferred
+		_, inFlightClones := len(tx.inFlightCloneCleanup), len(tx.inFlightCloneCleanup)
+		tx.mu.Unlock()
+		t.Fatalf("partial clone cleanup attempts after Rollback = %d, want 2 (pending owners=%d pending clones=%d in-flight clones=%d active cleanup=%d active terminal cleanup=%d active stages=%d active batches=%d active operations=%d deferred retry=%v)", state.calls["concurrent-partial-clone"], pendingOwners, pendingClones, inFlightClones, activeCleanup, activeTerminal, activeStages, activeBatches, activeOperations, deferredRetry)
 	}
 	tx.mu.Lock()
 	pendingCloneCleanup = len(tx.pendingCloneCleanup)
