@@ -1618,8 +1618,11 @@ End Sub`
 	if !ok {
 		t.Fatalf("recovered panic = %T (%v); want public HostArgumentLeaseAcquirePanicError", recovered, recovered)
 	}
-	if panicErr.Key != "z:second" || !errors.Is(panicErr, acquirePanic) {
-		t.Fatalf("panic key/cause = %q / %v; want z:second and acquisition panic", panicErr.Key, panicErr)
+	if panicErr.Key != "z:second" {
+		t.Fatalf("panic key = %q; want public Host identity z:second", panicErr.Key)
+	}
+	if !errors.Is(panicErr, acquirePanic) {
+		t.Fatalf("panic error chain does not preserve acquisition panic %q: %v", acquirePanic, panicErr)
 	}
 	if !errors.Is(panicErr.CleanupError, cleanupFailure) {
 		t.Fatalf("cleanup error = %v; want earlier lease release failure", panicErr.CleanupError)
