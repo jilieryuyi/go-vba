@@ -983,3 +983,9 @@
 - Root cause confirmed from the test source: the matrix invoked `CheckExit` as a standard procedure for all procedure kinds. Property Let/Set are class accessors invoked via assignment, so those declarations were not registered as ordinary callable procedures and execution failed early with unknown identifier `CheckExit`.
 - Fixed the existing test in `internal/interpreter/on_error_test.go` (commit `5581b297e70992148e478e5845c83258fb6cf413`): Property Let now uses a class module and `item.Value = 1`; Property Set uses `Set item.Value = Nothing`. The test body still contains the requested mismatched Exit statement and still expects `ErrInvalidExitTarget`. No production runtime changes and no new test file.
 - No local Go tests can be run from this GitHub editing session. Focused matrix, interpreter package, and full local suite remain pending; do not mark as passed.
+
+## 2026-12-25 follow-up — Property Set matrix uses a real object
+
+- Follow-up source audit found existing Property Set tests predominantly pass a real class instance. Updated the Exit matrix to register `ExitSignalMatrixSource`, instantiate it, and invoke `Set item.Value = source` rather than using `Nothing` as the assignment operand.
+- This isolates the intended test (invalid Exit target inside a dispatched Property Set accessor) from any special handling of null object assignment. Commit: `a19ced0e4cd7c383bca05eba594017bf58640cec`.
+- Focused test and package execution remain pending; no test pass is claimed. CI ignored.
