@@ -3355,6 +3355,43 @@ func TestAutomationOwnedReferenceCleanupCallbacksCanEnqueueOtherObligationClass(
 	})
 }
 
+// TestAutomationOwnedReferencePruneOrderPreservesReservedOwnerHandoff verifies
+// that an owner with a reserved sequence is not discarded merely because it
+// has not yet been published to a pending/staged/in-flight ownership set.
+func TestAutomationOwnedReferencePruneOrderPreservesReservedOwnerHandoff(t *testing.T) {
+	owner, err := NewAutomationOwnedValue(AutomationValue{
+		VARTYPE: AutomationVTI4,
+		Value:   int32(42),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx := &AutomationOwnedReferenceTransaction{
+		state:       AutomationOwnedReferenceTransactionActive,
+		pendingOrder: make(map[*AutomationOwnedValue]uint64),
+	}
+	tx.mu.Lock()
+	tx.assignPendingOrderLocked(owner)
+	sequence := tx.pendingOrder[owner]
+	tx.prunePendingOrderLocked()
+	retainedSequence, retained := tx.pendingOrder[owner]
+	tx.mu.Unlock()
+	if !retained || retainedSequence != sequence {
+		t.Fatalf("reserved owner sequence after prune = (%d, %v), want (%d, true)", retainedSequence, retained, sequence)
+	}
+
+	if err := owner.Close(); err != nil {
+		t.Fatalf("close reserved owner: %v", err)
+	}
+	tx.mu.Lock()
+	tx.prunePendingOrderLocked()
+	remaining := len(tx.pendingOrder)
+	tx.mu.Unlock()
+	if remaining != 0 {
+		t.Fatalf("order ledger after owner close = %d entries, want 0", remaining)
+	}
+}
+
 // Source: automation_owned_reference_interleaved_cleanup_drain_test.go
 func TestAutomationOwnedReferenceCleanupInterleavingDeduplicatesAndDrainsOrders(t *testing.T) {
 	var tx *AutomationOwnedReferenceTransaction
