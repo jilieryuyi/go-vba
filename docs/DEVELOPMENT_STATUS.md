@@ -1014,3 +1014,12 @@
 - The retained local error `unknown VBA identifier: CheckExit` therefore remains inconsistent with the current committed source layout. The local checkout SHA and worktree state are still unknown, so no runtime or test-code change was made.
 - Required local evidence: `git rev-parse HEAD`, `git status --short`, the matrix source excerpt, and `go test ./internal/interpreter -run '^TestProcedureExitSignalKindMatrix$' -count=1 -v` after fast-forwarding to current main.
 - TypeLib and Invoke regression tests, interpreter package tests, and the full Go suite remain unverified locally. No test pass is claimed; CI is ignored.
+
+
+## 2026-12-25 — Revalidate Exit matrix against current main and refresh plan
+
+- Re-fetched `internal/interpreter/on_error_test.go` and confirmed the Property Let/Set matrix branch creates a class instance and executes property assignment. The `CheckExit` identifier is only referenced in the non-property branch.
+- Verified the latest remote `main` before the plan update was `86ad918f0a7179fd0561943dc5392afb32d317c9`; the matrix fix commits and source layout are present. No speculative runtime/test change was made.
+- Updated the root `DEVELOPMENT_PLAN.md` with the remaining local-checkout reconciliation and verification steps, explicitly recording the 3/6 (50%) completion state and the fact that Go tests cannot be executed from this GitHub editing session.
+- Next required evidence remains local `git rev-parse HEAD`, `git status --short`, and a focused `TestProcedureExitSignalKindMatrix` run after synchronizing to current `main`. If the failure reproduces on that exact revision, investigate the real dispatch path in the existing files.
+- No Go test pass is claimed. CI results are intentionally ignored.
