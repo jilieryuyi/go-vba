@@ -491,6 +491,9 @@ func (array *NativeAutomationSafeArray) Len() int {
 	if array == nil {
 		return 0
 	}
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	readThreadID := nativeAutomationCurrentThreadID()
 	array.closeMu.Lock()
 	if array.pointer == 0 || array.closed || array.closing {
 		array.closeMu.Unlock()
