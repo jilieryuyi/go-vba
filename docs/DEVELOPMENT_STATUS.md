@@ -1006,3 +1006,11 @@
 - In the current `internal/interpreter/on_error_test.go`, line 2945 is the end of the Property Set branch's type-selection block, not an execution assertion. Property Let/Set assignment is at line 2974; `CheckExit` appears only in the non-property branch at lines 2977–2982.
 - Therefore the reported `on_error_test.go:2945` / `unknown CheckExit` output cannot correspond to the current committed file layout. No code was changed. Need the user's local HEAD, worktree status, and source excerpt before deciding whether a real runtime defect remains.
 - No Go test pass claimed; CI ignored.
+
+
+## 2026-12-25 — Latest-main Exit matrix source check
+
+- Remote `main` was re-fetched at `114512ea9f8b334642edbc21c276a02e8f150c2e`. The committed Property Let/Set matrix cases execute assignments against a registered class instance; `CheckExit` is registered and called only by the non-property branch.
+- The retained local error `unknown VBA identifier: CheckExit` therefore remains inconsistent with the current committed source layout. The local checkout SHA and worktree state are still unknown, so no runtime or test-code change was made.
+- Required local evidence: `git rev-parse HEAD`, `git status --short`, the matrix source excerpt, and `go test ./internal/interpreter -run '^TestProcedureExitSignalKindMatrix$' -count=1 -v` after fast-forwarding to current main.
+- TypeLib and Invoke regression tests, interpreter package tests, and the full Go suite remain unverified locally. No test pass is claimed; CI is ignored.
