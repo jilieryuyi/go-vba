@@ -395,6 +395,48 @@ func TestSnapshotHostArrayArgumentMetadataRejectsEmptyOptInIdentitiesBeforeSampl
 	}
 }
 
+// preSampledEmptyIdentityHostArrayReference exposes the identity capability but
+// returns an empty identity. The invocation preflight has already sampled it;
+// metadata snapshotting must consume that result rather than call the adapter
+// callback again.
+type preSampledEmptyIdentityHostArrayReference struct {
+	*identitylessCountingHostArrayReference
+	identityCalls int
+}
+
+func (r *preSampledEmptyIdentityHostArrayReference) ArgumentReferenceIdentity() string {
+	r.identityCalls++
+	return ""
+}
+
+func TestSnapshotHostArrayArgumentMetadataDoesNotResampleEmptyIdentity(t *testing.T) {
+	reference := &preSampledEmptyIdentityHostArrayReference{
+		identitylessCountingHostArrayReference: &identitylessCountingHostArrayReference{
+			metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0)},
+		},
+	}
+	_, identities, err := (&EvaluationContext{}).snapshotHostArrayArgumentMetadata(
+		[]hostArrayMetadataRequest{{
+			inputIndex: 0,
+			parameter: hostVariantArrayParameter("values"),
+			reference: reference,
+		}},
+		map[int]string{0: ""},
+	)
+	if err != nil {
+		t.Fatalf("snapshot pre-sampled empty identity: %v", err)
+	}
+	if reference.identityCalls != 0 {
+		t.Fatalf("identity callback calls = %d, want 0 after pre-sampling", reference.identityCalls)
+	}
+	if reference.metadataCalls != 1 {
+		t.Fatalf("metadata callback calls = %d, want 1", reference.metadataCalls)
+	}
+	if len(identities) != 0 {
+		t.Fatalf("pre-sampled empty identity unexpectedly produced alias keys: %#v", identities)
+	}
+}
+
 func TestSnapshotHostArrayArgumentMetadataDoesNotCacheIdentitylessReferences(t *testing.T) {
 	ctx := &EvaluationContext{}
 	metadata := runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0)}
