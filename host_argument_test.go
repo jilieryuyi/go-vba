@@ -20467,6 +20467,17 @@ func TestPreparedReservationCrashFailsClosed(t *testing.T) {
 		t.Fatalf("crash helper error = %v, want process exit 93", runErr)
 	}
 
+	// The child deliberately used os.Exit, so its WAL Close and writer-lease
+	// release did not run. The successful Wait above independently confirms
+	// that the former writer process has stopped; explicitly clear its stale
+	// marker before the parent reopens the WAL. Open remains fail-closed and
+	// never guesses whether an existing writer lease is stale.
+	if err := RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(
+		walPath, "test harness observed child process exit 93 and Wait completed",
+	); err != nil {
+		t.Fatalf("remove verified child WAL writer lease: %v", err)
+	}
+
 	registry, err := OpenWALHostArgumentTransactionOperationRegistry(walPath)
 	if err != nil {
 		t.Fatal(err)
