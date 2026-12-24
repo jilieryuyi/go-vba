@@ -811,17 +811,17 @@ Gate correction commit: `ae735befc3632a5f494d661c243098bad2ef00e1`.
 - [x] Confirmed all three newly reported regressions are in the existing `internal/runtime/automation_owned_reference_test.go`; keep related tests in this file.
 - [x] Traced `StageBatch` partial-Clone failure handling, `closeOwnersIsolated`, `closeOwners`, `Rollback`, `retryCleanupAfterFinalOperation`, and `retryCleanupStatus`. The relevant ownership state spans `pendingCloneCleanup`, `pendingCloneOrder`, `inFlightCloneCleanup`, `pendingOrder`, and terminal/active cleanup counters.
 - [x] Confirmed the reported expectations are contract checks, not interchangeable test fixtures: a failed partial Clone gets one initial cleanup attempt; the candidate owner must be released between the first and retry Clone attempts; multiple cleanup panics must remain independently retryable.
-- [ ] Fix the quiescence handoff when a terminal Rollback is blocked behind an already-active isolated cleanup pass. The final admitted operation can leave before the isolated terminal cleanup counter reaches zero, so the deferred Clone retry may have no subsequent handoff.
-- [ ] Fix StageBatch cleanup ordering so a panic-classified partial Clone cannot be retried ahead of its earlier-admitted candidate owner. Preserve the shared acquisition sequence across the isolated-owner and clone-scope paths.
-- [ ] Fix multiple-panic retention so StageBatch does not perform a second clone-scope cleanup during the initial failure return; preserve both panic payloads and retry each obligation exactly once on the next explicit RetryCleanup.
+- [x] Implemented the quiescence handoff after the last isolated terminal cleanup pass exits. Local regression verification remains pending.
+- [x] Implemented a uniform deferred-retry boundary for retained partial-Clone scopes; initial candidate-owner cleanup is isolated, and explicit retries use the shared acquisition sequence. Local regression verification remains pending.
+- [x] The same deferred-retry boundary prevents an extra Clone cleanup while independently panicking candidate-owner cleanup is being recorded; both obligations remain queued for explicit retry. Local regression verification remains pending.
 - [ ] Add/adjust focused assertions beside the existing StageBatch regressions in `internal/runtime/automation_owned_reference_test.go`; do not create another test file.
 - [ ] Run the three reported tests with `-count=1 -v`, then the relevant Runtime package tests and full local `go test ./... -json -timeout=300s`. Ignore CI results.
 
 | Work item | Status | Progress |
 |---|---|---:|
-| Rollback quiescence handoff for deferred Clone cleanup | Root cause narrowed; implementation pending | 55% |
-| StageBatch mixed owner/Clone reverse-acquisition ordering | Root cause narrowed; implementation pending | 55% |
-| Multiple cleanup-panic independent retention | Root cause narrowed; implementation pending | 45% |
+| Rollback quiescence handoff for deferred Clone cleanup | Implemented; local verification pending | 80% |
+| StageBatch mixed owner/Clone reverse-acquisition ordering | Implemented; local verification pending | 85% |
+| Multiple cleanup-panic independent retention | Retry boundary implemented; local verification pending | 75% |
 | Focused StageBatch regressions | Failing on supplied run; local execution pending | 0% |
 | Runtime package and full local suite | Pending focused fixes | 0% |
 
