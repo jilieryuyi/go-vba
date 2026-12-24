@@ -947,3 +947,22 @@ Gate correction commit: `ae735befc3632a5f494d661c243098bad2ef00e1`.
 | Nested VARIANT outer-lease final cleanup | Test synchronization and completion assertions strengthened; Windows verification pending | 80% |
 | Focused regression verification | Awaiting local execution | 0% |
 | Runtime package and full local Go suite | Pending focused verification | 0% |
+
+
+## 2026-12-25 — Correct property-put diagnostics and marshaled-interface regressions
+
+- [x] Suppress the formal parameter name when formatting a raw `puArgErr` slot marked as the property value. The property value is a dedicated `DISPPARAMS` slot, so the diagnostic now reads `raw rgvarg index 0 (property value)` instead of redundantly including parameter `Value`.
+- [x] Correct the marshaled-interface cleanup test's temporary AddRef Release accounting. `marshalNativeAutomationPointer` makes one direct Release attempt; after that fails, `cleanupNativeAutomationReferenceAfterFailure` performs its documented immediate cleanup attempt. The expected initial count is therefore two, and the successful cleanup is not repeated by the later marshal-data retry.
+- [x] Initialize the failed-Unmarshal test lease with IID_IDispatch. Without the IID, `UnmarshalDispatchReference` correctly rejects the lease before calling COM, so the old test never exercised the intended failed-unmarshal-consumes-lease behavior.
+- [ ] Run the three reported Windows/amd64 regressions with `-count=1 -v`; verify the native property-put diagnostic, marshal-data-before-stream cleanup order, and consumed lease after an actual failed unmarshal.
+- [ ] Run adjacent Runtime tests and the full local `go test ./... -json -timeout=300s`. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Property-put puArgErr formatting | Implementation corrected; Windows verification pending | 95% |
+| Marshal failure cleanup ordering | Test accounting aligned with immediate temporary Release retry; Windows verification pending | 90% |
+| Failed Unmarshal consumes lease | IID fixture corrected to reach the COM unmarshal path; Windows verification pending | 90% |
+| Cell Close / Retry handoff and LIFO ordering | Implementation unchanged; local verification pending | 95% |
+| Nested VARIANT outer-lease final cleanup | Test synchronization and completion assertions in place; Windows verification pending | 80% |
+| Focused regression verification | Awaiting local execution | 0% |
+| Runtime package and full local Go suite | Pending focused verification | 0% |
