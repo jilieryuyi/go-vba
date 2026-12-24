@@ -686,3 +686,17 @@
 |---|---|---:|
 | Correct test fixture and state-preservation assertion | Committed on main | 100% |
 | Target-host focused verification | Awaiting execution | 0% |
+
+
+## 2026-12-24 — Nil Dictionary read API expectations
+
+- Corrected TestDictionaryPublicOperationsOnNilReceiverAreSafe. ItemsChecked, ReadMember("Count"), InvokeMember("Keys"), and InvokeMember("Items") deliberately support nil receivers and return empty/default read results; they should not be asserted as errors.
+- The test now asserts empty Array results and Count=0 explicitly, while retaining error assertions for nil operations that require a valid Dictionary receiver.
+- Test commit: ab4c2911b910d99105ea9f00e7a798a5b9819c4b.
+- Focused verification: go test ./internal/runtime -run '^TestDictionaryPublicOperationsOnNilReceiverAreSafe$' -count=1 -v
+- No Go tests were executed here; no pass is claimed. CI results remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Correct nil receiver read-operation assertions | Committed on main | 100% |
+| Target-host focused verification | Awaiting execution | 0% |
