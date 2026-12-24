@@ -1070,3 +1070,13 @@
 - The shared Environment regression in `internal/interpreter/environment_close_test.go` verifies the same token-transfer contract independently. Related tests remain consolidated; no new test file was added.
 - A failure asserting that the token remains owned by the initial Environment-close owner is stale relative to current main. Do not change production cleanup ownership to satisfy that obsolete expectation. First compare the user's exact local HEAD and worktree status.
 - Validation status: focused tests not executed in this GitHub editing session; interpreter package and full local suite remain pending. No local pass is claimed. CI/Actions results are intentionally ignored.
+
+
+## 2026-12-25 — Optional argument test failure reconciliation
+
+- Reviewed all three reported failures against current main. No production runtime change was justified by the source evidence.
+- Corrected the error-scope test to assert that Resume Next handles the failure within `RunFailure` but does not leak beyond the procedure return into the root scope.
+- Corrected the Variant echo fixture to use Set for Object/Nothing and Let for scalar Variant values, preserving the runtime's valid assignment distinction.
+- Corrected the one-parameter omitted Variant test from `OptionalVariantMissing(,)` (two omitted argument slots per the parser) to `OptionalVariantMissing()`; `OptionalPair(, 7)` still covers an actual positional missing placeholder.
+- Changes remain grouped in the two existing Optional test files. No new test file.
+- Local focused tests, interpreter package, and full Go suite have not been executed from this editing session. Validation remains pending; no pass claimed. CI/Actions results are ignored.
