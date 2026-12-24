@@ -1128,3 +1128,11 @@
 - Corrected a stale test expectation: a retained partial-Clone cleanup scope must not receive a second Release attempt before the failing StageBatch returns. The explicit RetryCleanup call is the next retry boundary.
 - Updated the existing same-file regression to assert the initial partial cleanup, independent earlier-candidate cleanup, queued clone scope, and explicit retry sequence. Test-only change; production implementation unchanged.
 - Local Go verification remains pending; no tests were executed in this session. CI/Actions excluded.
+
+
+## 2026-12-25 — Interface-view Property Let/Set regression fixes
+
+- Host named setter invocation now uses the Property Let/Set signature validator, allowing the required final value parameter after Optional index parameters without weakening ordinary procedure validation.
+- Interface Host setter write-back restores public interface parameter names after implementation-name remapping.
+- Source-level scalar and indexed assignments route typed class-interface views through their dedicated assignment path before generic external dispatch.
+- Local Go tests have not been executed in this session. The three supplied regressions and adjacent interpreter/full-suite tests remain pending. CI/Actions are excluded.
