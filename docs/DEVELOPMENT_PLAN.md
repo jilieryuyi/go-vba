@@ -6844,3 +6844,25 @@ Commit: `a32c8f065a37a9ed33a07f27a20d0e1ca8bd091a`. GitHub source editing does n
 | Full local Go suite | Pending focused verification | 0% |
 
 **Verification boundary:** this is a test-fixture correction for the standard Go error-chain contract. GitHub source editing does not execute Go tests; no test pass is claimed. CI/Actions ignored.
+
+
+## 2026-12-25 — Reconcile public HostObject recovery capability failure report
+
+- [x] Re-fetched current `main` and inspected the complete `HostByRefRecoveryManager` contract: it contains the five expected methods, including queue statistics.
+- [x] Verified `*hostObject` currently implements all five methods: pending count, detached task snapshot, queue-statistics snapshot, general retry, and task-specific retry. The compile-time assertion `_ HostByRefRecoveryManager = (*hostObject)(nil)` is present in the same source file.
+- [x] Traced the exact failing test construction: `&hostObject{inner: &publicHostAdapter{object: &testPublicHostObject{}}}`. The wrapper's method set is independent of whether its wrapped legacy HostObject supports recovery; unsupported retry operations are expected to return `ErrHostByRefRecoveryUnsupported`.
+- [x] Confirmed the current test in `govba_test.go` still exercises that construction and checks both retry paths. The supplied failure at the interface type assertion is inconsistent with the current checked-in source and compile-time assertion; treat that run as stale relative to current `main`, not as justification for duplicating methods or weakening the interface.
+- [ ] Run `go test -count=1 -run '^(TestPublicHostObjectReportsUnsupportedByRefRecovery|TestPublicClassObjectExposesHostByRefRecoveryManager)$' -v -parallel=1 -timeout=1m .` against a synchronized local `main`.
+- [ ] If the synchronized local run still reports the interface assertion failure, capture local `git rev-parse HEAD`, `go list -f '{{.Dir}}'`, and the exact compiled source/build tags before changing code; verify the test and production package resolve to the same checkout.
+- [ ] If the focused pair passes, run adjacent public Host ByRef recovery/session aggregation tests, then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Public wrapper recovery-manager method set | Present and statically verified on current main | 100% code |
+| Unsupported legacy HostObject retry behavior | Present in both retry forwarding methods | 100% code |
+| Supplied runtime failure reconciliation | Source/test mismatch identified; local reproduction pending | 80% diagnosis |
+| Focused public recovery tests | Awaiting synchronized local execution | 0% |
+| Adjacent recovery/session tests | Pending focused result | 0% |
+| Full local Go suite | Pending focused result | 0% |
+
+**Verification boundary:** current `main` source and colocated regression were read back from GitHub. No local Go tests were executed here; no pass is claimed. CI/Actions ignored.
