@@ -953,3 +953,11 @@ Important newly verified contract conflict:
 - Scenario: fault inside a multiline If body; handler changes the branch condition so retry will skip it; nested single-line If executes `On Error GoTo -1`; plain `Resume` must preserve and consume the original retry continuation and continue the procedure exactly once.
 - Next focused command: `go test ./internal/interpreter -run '^(TestOnErrorGoToMinusOneInsideSingleLineIfRetainsRetryCursor|TestOnErrorGoToMinusOneInsideSingleLineIfRetainsResumeCursor)$' -count=1 -v -timeout 30s`.
 - Then run nearby On Error GoTo -1 / plain Resume / Resume Next tests, interpreter package, and full `go test ./...`. No local tests were executed here; do not claim this test passes. Ignore CI/Actions.
+## Continuation — reported On GoSub 2.5 fall-through
+
+- User reported `TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion/upper_even_midpoint_selects_second`: `selected` remains 3, expected 2.
+- Diagnostic commit `e3701e54b7398d82fdde9a597890e516bfbf1729` adds preflight assertions in the same `gosub_test.go` test: first AST node must be `OnBranchStatement{GoSub:true, Labels:[First Second]}`; evaluating its expression and applying `runtime.CInt` must produce 2 for 2.5. This is intended to identify whether the defect is before or after the GoSub signal is emitted.
+- Run: `go test ./internal/interpreter -run '^TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion$' -count=1 -v -timeout 30s`.
+- If preflight fails, inspect parser/literal evaluation. If it passes and `selected` remains 3, instrument/trace `goSubSignal` target resolution and Return restoration in `executeWithGoSubFrames`.
+- User's 32767 failure log is stale versus current main: current case name is `maximum Integer selector 32767 exceeds the On Branch range`, `wantErr: 5`. Confirm the synchronized checkout SHA before interpreting it.
+- No Go tests executed here; no production fix claimed. Ignore CI/Actions.
