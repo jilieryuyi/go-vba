@@ -8,7 +8,7 @@
 
 Progress: 3/5 completed (60%). The fixture correction is committed, but this GitHub source-editing session cannot execute Go tests or inspect the user's local worktree. No test pass is claimed.
 
-Latest fixture correction: `07d59df1e4ed25a2072ffc455d610711172a051b`. Property Get now uses a class instance and member read; Let/Set continue to use member assignment. Awaiting local focused-test output. CI ignored.
+Latest fixture correction: `bc1d2e4298ef0e110ee31809f19e9b287731ff75` (complete class registration, instance creation, and property-read invocation). Property Get now uses a class instance and member read; Let/Set continue to use member assignment. Awaiting local focused-test output. CI ignored.
 
 ---
 
