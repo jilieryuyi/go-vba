@@ -99,12 +99,17 @@ func TestHostProcedureRejectsParamArrayReferenceBeforeAdapterCallbacks(t *testin
 		Name: "HostParamArrayReferencePreflight",
 		Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
-			procedure("Accept", ast.SubProcedure, []*ast.Parameter{{
-				Name: "items",
-				Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
-				Passing: ast.ByVal,
-				ParamArray: true,
-			}}, nil, ""),
+			&ast.ProcedureDeclaration{
+				Name: "Accept",
+				Kind: ast.SubProcedure,
+				Parameters: []*ast.Parameter{{
+					Name: "items",
+					Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+					Passing: ast.ByVal,
+					ParamArray: true,
+					IsArray: true,
+				}},
+			},
 		},
 	}
 	if err := ctx.RegisterModule(module); err != nil {
@@ -2936,6 +2941,7 @@ type identitySnapshotCoordinator struct {
 	identityCalls int
 	beginCalls int
 	operationCalls int
+	operationFingerprint string
 }
 
 func (c *identitySnapshotCoordinator) Identity() string {
@@ -2953,6 +2959,7 @@ func (c *identitySnapshotCoordinator) Begin(context.Context, string, []runtime.H
 
 func (c *identitySnapshotCoordinator) BeginOperation(_ context.Context, _ string, operation runtime.HostArgumentTransactionOperation, _ []runtime.HostArgumentTransactionLocation) (runtime.HostArgumentTransaction, error) {
 	c.operationCalls++
+	c.operationFingerprint = operation.Fingerprint
 	if operation.Fingerprint == "" {
 		return nil, errors.New("operation fingerprint is empty")
 	}
@@ -3007,8 +3014,11 @@ func TestRecoverableHostTransactionFingerprintReusesPreflightCoordinatorIdentity
 	if coordinator.operationCalls != 1 || coordinator.beginCalls != 0 {
 		t.Fatalf("BeginOperation/Begin calls = %d/%d, want 1/0", coordinator.operationCalls, coordinator.beginCalls)
 	}
-	if operation.Fingerprint == "" {
-		t.Fatal("operation fingerprint was not populated")
+	if coordinator.operationFingerprint == "" {
+		t.Fatal("operation fingerprint was not populated in the coordinator's immutable operation snapshot")
+	}
+	if operation.Fingerprint != "" {
+		t.Fatalf("caller-owned operation was mutated with fingerprint %q; want immutable input", operation.Fingerprint)
 	}
 	if err := scope.finish(nil); err != nil {
 		t.Fatalf("finish transaction: %v", err)
