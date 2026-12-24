@@ -15,6 +15,25 @@ import (
 // storage cell. The cell may proxy a property or an array element, so ByRef
 // writes flow back to the original target instead of a copied temporary.
 func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable, error) {
+	return c.resolveLValueCached(expression, make(map[ast.Expression]*variable))
+}
+
+// resolveLValueCached memoizes successfully resolved AST locations for the
+// duration of one root resolution. Nested UDT fields otherwise re-resolve an
+// indexed Property Get receiver at each member boundary, repeating Host getters
+// and losing the identity of the captured ByRef location.
+func (c *EvaluationContext) resolveLValueCached(expression ast.Expression, cache map[ast.Expression]*variable) (cell *variable, resultErr error) {
+	if expression == nil {
+		return nil, ErrInvalidAssignment
+	}
+	if cached := cache[expression]; cached != nil {
+		return cached, nil
+	}
+	defer func() {
+		if resultErr == nil && cell != nil {
+			cache[expression] = cell
+		}
+	}()
 	switch node := expression.(type) {
 	case *ast.IdentifierExpression:
 		if node == nil {
@@ -60,7 +79,7 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 		var receiver runtime.Variant
 		var err error
 		receiverResolved := false
-		if receiverCell, cellErr := c.resolveLValue(node.Receiver); cellErr == nil {
+		if receiverCell, cellErr := c.resolveLValueCached(node.Receiver, cache); cellErr == nil {
 			receiverValue, valueErr := receiverCell.currentValue()
 			if valueErr != nil {
 				return nil, valueErr
@@ -73,7 +92,7 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 			receiver, receiverResolved = receiverValue, true
 		}
 		if !receiverResolved {
-			if parent, parentErr := c.resolveUDTFieldParent(node.Receiver); parentErr == nil {
+			if parent, parentErr := c.resolveUDTFieldParentCached(node.Receiver, cache); parentErr == nil {
 				return c.udtFieldCell(parent, node.Name)
 			} else if !errors.Is(parentErr, ErrNotUDTFieldTarget) {
 				return nil, parentErr
@@ -172,7 +191,7 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 			var receiver runtime.Variant
 			var err error
 			receiverResolved := false
-			if receiverCell, cellErr := c.resolveLValue(member.Receiver); cellErr == nil {
+			if receiverCell, cellErr := c.resolveLValueCached(member.Receiver, cache); cellErr == nil {
 				receiverValue, valueErr := receiverCell.currentValue()
 				if valueErr != nil {
 					return nil, valueErr
@@ -189,7 +208,7 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 				receiver, receiverResolved = receiverValue, true
 			}
 			if !receiverResolved {
-				if parent, parentErr := c.resolveUDTFieldParent(member.Receiver); parentErr == nil {
+				if parent, parentErr := c.resolveUDTFieldParentCached(member.Receiver, cache); parentErr == nil {
 					field, err := c.udtFieldCell(parent, member.Name)
 					if err != nil {
 						return nil, err
@@ -278,7 +297,7 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 			}
 			arguments[i] = &ast.Argument{Value: index}
 		}
-		return c.resolveLValue(&ast.CallExpression{Callee: node.Target, Arguments: arguments})
+		return c.resolveLValueCached(&ast.CallExpression{Callee: node.Target, Arguments: arguments}, cache)
 	default:
 		return nil, fmt.Errorf("%w: expression %T is not assignable", ErrInvalidAssignment, expression)
 	}
@@ -1269,6 +1288,13 @@ var ErrNotUDTFieldTarget = errors.New("expression is not a UDT field storage tar
 // value. Nested member expressions recurse so updates are written back through
 // every containing UDT rather than mutating a detached Variant clone.
 func (c *EvaluationContext) resolveUDTFieldParent(expression ast.Expression) (*variable, error) {
+	return c.resolveUDTFieldParentCached(expression, make(map[ast.Expression]*variable))
+}
+
+// resolveUDTFieldParentCached shares the current l-value traversal cache with
+// nested member/index classification. A Host member expression must be read at
+// most once while one ByRef source expression is being resolved.
+func (c *EvaluationContext) resolveUDTFieldParentCached(expression ast.Expression, cache map[ast.Expression]*variable) (*variable, error) {
 	switch node := expression.(type) {
 	case *ast.IdentifierExpression:
 		cell, err := c.findVisibleVariable(node.Name)
@@ -1301,7 +1327,7 @@ func (c *EvaluationContext) resolveUDTFieldParent(expression ast.Expression) (*v
 			}
 			return c.udtFieldCell(parent, node.Name)
 		}
-		parent, err := c.resolveUDTFieldParent(node.Receiver)
+		parent, err := c.resolveUDTFieldParentCached(node.Receiver, cache)
 		if err == nil {
 			return c.udtFieldCell(parent, node.Name)
 		}
@@ -1312,7 +1338,7 @@ func (c *EvaluationContext) resolveUDTFieldParent(expression ast.Expression) (*v
 		// that complete member expression as a location before deciding whether
 		// it is a UDT field parent. Recursing only into node.Receiver misses this
 		// boundary when the Host object precedes the UDT in the chain.
-		cell, cellErr := c.resolveLValue(node)
+		cell, cellErr := c.resolveLValueCached(node, cache)
 		if cellErr != nil {
 			return nil, cellErr
 		}
@@ -1328,7 +1354,7 @@ func (c *EvaluationContext) resolveUDTFieldParent(expression ast.Expression) (*v
 		// Array elements can themselves be UDT values. Resolve the indexed
 		// expression to its storage cell before deciding whether a following
 		// member access is a UDT field (rather than a host-object member).
-		cell, err := c.resolveLValue(expression)
+		cell, err := c.resolveLValueCached(expression, cache)
 		if err != nil {
 			return nil, err
 		}
