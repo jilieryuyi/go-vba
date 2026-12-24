@@ -1136,3 +1136,26 @@
 - Interface Host setter write-back restores public interface parameter names after implementation-name remapping.
 - Source-level scalar and indexed assignments route typed class-interface views through their dedicated assignment path before generic external dispatch.
 - Local Go tests have not been executed in this session. The three supplied regressions and adjacent interpreter/full-suite tests remain pending. CI/Actions are excluded.
+
+
+## 2026-12-25 — Interface-view named setter status
+
+- User report: 352 aggregate failures in `go test ./... -json -timeout=300s`; the command exceeded the outer runner window (>5m15s). Latest displayed tests were the named interface Property Let, named interface Property Set, and source-level interface Property Set cases. This is local test evidence; CI/Actions are ignored.
+- Main now contains the corresponding code paths:
+  - `cacea172`: named Host setter binding uses the setter-specific signature validator, so an Optional index can precede the required final assigned value.
+  - `3ecc64a0`: Host write-back retains the public interface argument names after private implementation-name remapping.
+  - `1db56ba7`: source-level scalar and indexed assignment routes typed class-interface views before generic external Property Put/PutRef dispatch.
+  - `14e20ce7`: positional Host member binding applies the same dedicated setter validation boundary.
+- All related tests remain consolidated in `internal/interpreter/interface_view_test.go`; no test file proliferation.
+- No Go tests were run in this GitHub-only session. The above is implementation/source status, not a passing-test claim.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Named Host Property Let optional-index validation | Implemented on main | 100% |
+| Named interface Property Set write-back name preservation | Implemented on main | 100% |
+| VBA source-level interface Property Set dispatch | Implemented on main | 100% |
+| Positional Host binder signature validation parity | Implemented on main | 100% |
+| Three reported focused regressions | Awaiting local run | 0% |
+| Adjacent interface-view regression group | Pending focused run | 0% |
+| Full local Go suite | Pending focused run | 0% |
+
