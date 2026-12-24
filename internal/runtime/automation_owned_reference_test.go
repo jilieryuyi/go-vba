@@ -6270,9 +6270,9 @@ func TestAutomationOwnedReferenceRollbackDuringConcurrentStageBatches(t *testing
 	if state != AutomationOwnedReferenceTransactionRolledBack || cleanupComplete {
 		t.Fatalf("lifecycle immediately after Rollback = (%s, %v), want (rolled back, false)", state, cleanupComplete)
 	}
-	// Rollback has released the transaction snapshots. Capture that baseline
-	// so the two candidates produced by the still-running batches can be
-	// accounted for independently after their admission is rejected.
+	// Snapshot cleanup is deferred while the admitted StageBatch operations
+	// remain active. Their gates are deliberately separate from candidate
+	// gates so the Release counts below measure rejected candidates only.
 	gateA.mu.Lock()
 	releasesABeforeCandidates := gateA.releases
 	gateA.mu.Unlock()
