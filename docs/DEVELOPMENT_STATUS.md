@@ -1732,3 +1732,12 @@
 - [x] Reused the existing regression in `host_argument_test.go`; no new test file.
 - [ ] Run the focused partial-truncate regression, adjacent compact truncation/repeated-truncation and post-publication recovery tests, then the full local Go suite. Ignore CI/Actions.
 - GitHub source editing does not execute Go tests; no pass is claimed.
+
+
+## 2026-12-25 — Make snapshot replacement identity regression portable
+
+- [x] Investigated `TestHostArgumentTransactionRegistryWALRefreshDetectsSnapshotReplacementWithSameSizeAndModTime`. The reported failure occurs in the test precondition: the active filesystem reports the original and rename-installed replacement as the same file identity, so the test cannot establish the identity-change condition it is intended to exercise.
+- [x] Changed only that precondition to skip with an explicit filesystem-capability reason when `os.SameFile` cannot observe a distinct identity. Where identity changes are observable, the test continues to assert equal size/modtime, refreshed cached identity, and correct WAL state.
+- [x] Kept the regression in the existing `host_argument_test.go`; no new test file.
+- [ ] Run the focused test locally and confirm it either passes or skips for the documented capability reason; then run adjacent snapshot replacement/refresh tests and the full local suite. Ignore CI/Actions.
+- This is a portability adjustment to test setup, not a change to production snapshot-refresh behavior. GitHub editing does not execute Go tests; no pass is claimed.
