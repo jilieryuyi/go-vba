@@ -2982,3 +2982,11 @@ The supplied TestMemoryHostCoordinatorBeginsOneScopedTransactionForCanonicalLoca
 - [x] Update the first handler pass to increment `attempts` before `On Error GoTo -1` and plain `Resume`. The retry now skips the repaired 754 condition and reaches the distinct 755 fault, allowing the test to verify re-entry into the still-configured handler.
 - [ ] Re-run the plain Resume test locally. This is a regression-fixture correction, not a production behavior change; no local test result is available from GitHub editing.
 - [ ] Re-run the Select Case GoSub Return regression and nested If reset regressions against the latest main to validate the cursor handoff and inherited-Return bubbling changes.
+
+
+## 2026-12-25 — Combine nested If reset with GoSub Resume Next coverage
+
+- [x] Add `TestOnErrorGoToMinusOneInsideSingleLineIfInGoSubHandlerPreservesReturnAddress` beside the existing GoSub and nested-If regressions.
+- [x] The scenario raises an error inside a GoSub target, executes `On Error GoTo -1` inside a single-line If in the procedure error handler, then executes `Resume Next`.
+- [x] Assert the original error number, one handler visit, exactly one execution of the GoSub tail and caller continuation, successful procedure completion, and no leaked handler/recovery/GoSub execution frames.
+- [ ] Run this combined regression and the existing focused GoSub/Select/Resume tests locally. No local Go test execution is available in this GitHub editing session; do not treat the test addition as verified.
