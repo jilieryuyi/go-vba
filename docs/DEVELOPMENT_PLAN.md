@@ -3561,3 +3561,18 @@ NaN
 | Diagnose stale numeric subtype expectations | Complete | 100% |
 | Correct existing expression regression | Committed on main | 100% |
 | Focused and adjacent interpreter expression tests | Pending local execution | 0% |
+
+
+## 2026-12-24 — Correct private cross-module Enum visibility fixture
+
+- [x] Traced the unexpected accessible member to an Enum declaration with omitted access.
+- [x] Confirmed `semantic.EffectiveAccess` defines omitted Enum access as Public.
+- [x] Marked the test Enum explicitly `ast.PrivateAccess`, preserving the intended cross-module rejection assertion.
+- [x] Reused internal/interpreter/context_test.go; no production change and no new test file.
+- [ ] Run focused and adjacent Enum visibility tests locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose incorrect Enum access fixture | Complete | 100% |
+| Correct existing cross-module visibility test | Committed on main | 100% |
+| Focused and adjacent Enum visibility tests | Pending local execution | 0% |
