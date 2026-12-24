@@ -3451,17 +3451,48 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	return c.invokeProcedureDeclarationWithParent(procedure, moduleState, arguments, c.activeProjectFrame)
 }
 
-// sourceByRefAliasStage coalesces repeated source-level ByRef references to
-// one comparable storage identity. It deliberately owns only a value snapshot:
-// groups containing owned Automation references are left on the existing path
-// until they can be cloned into an invocation-scoped reference owner.
+// sourceByRefAliasStage owns an invocation-local snapshot for repeated
+// source-level ByRef aliases. Object-reference graphs are cloned into a
+// dedicated owner so staging never shallow-copies or steals caller ownership.
 type sourceByRefAliasStage struct {
 	mu        sync.Mutex
+	owner     *runtime.ObjectReferenceOwnerToken
+	context   *EvaluationContext
 	original  *variable
 	value     runtime.Variant
+	retired   []runtime.Variant
 	cells     []*variable
 	dirty     bool
 	committed bool
+}
+
+func (s *sourceByRefAliasStage) cloneOwned(value runtime.Variant) (runtime.Variant, error) {
+	if s == nil || s.owner == nil {
+		return runtime.Variant{}, ErrUnknownVariable
+	}
+	next, err := runtime.CloneOwnedObjectReferencesFor(value, s.owner)
+	if err != nil {
+		var pending *runtime.PendingObjectReferenceCleanup
+		if errors.As(err, &pending) && s.context != nil {
+			s.context.retainPendingCloneCleanup(pending)
+		}
+	}
+	return next, err
+}
+
+func (s *sourceByRefAliasStage) initialize(c *EvaluationContext, value runtime.Variant) error {
+	if s == nil || c == nil {
+		return ErrUnknownVariable
+	}
+	s.context = c
+	s.owner = runtime.NewObjectReferenceOwnerToken()
+	next, err := s.cloneOwned(value)
+	if err != nil {
+		s.owner.CloseAdmission()
+		return fmt.Errorf("retain source ByRef alias snapshot: %w", err)
+	}
+	s.value = next
+	return nil
 }
 
 func (s *sourceByRefAliasStage) read() (runtime.Variant, error) {
@@ -3473,11 +3504,22 @@ func (s *sourceByRefAliasStage) read() (runtime.Variant, error) {
 	return s.value.Clone(), nil
 }
 
-func (s *sourceByRefAliasStage) resetInitial(value runtime.Variant) {
-	if s == nil { return }
+func (s *sourceByRefAliasStage) resetInitial(value runtime.Variant) error {
+	if s == nil {
+		return nil
+	}
 	s.mu.Lock()
-	if !s.dirty { s.value = value.Clone() }
-	s.mu.Unlock()
+	defer s.mu.Unlock()
+	if s.dirty {
+		return nil
+	}
+	next, err := s.cloneOwned(value)
+	if err != nil {
+		return fmt.Errorf("refresh source ByRef alias snapshot: %w", err)
+	}
+	s.retired = append(s.retired, s.value)
+	s.value = next
+	return nil
 }
 
 func (s *sourceByRefAliasStage) write(writer *variable, value runtime.Variant, kind ast.AssignmentKind) error {
@@ -3490,10 +3532,18 @@ func (s *sourceByRefAliasStage) write(writer *variable, value runtime.Variant, k
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	next := prepared.Clone()
+	next, err := s.cloneOwned(prepared)
+	if err != nil {
+		return fmt.Errorf("retain source ByRef alias write: %w", err)
+	}
 	if err := publishStagedAliasGroup(s.cells, writer, next); err != nil {
+		if closeErr := safeCloseHostStageValue(next); closeErr != nil {
+			s.retired = append(s.retired, next)
+			return errors.Join(err, fmt.Errorf("retain failed source ByRef alias candidate cleanup: %w", closeErr))
+		}
 		return err
 	}
+	s.retired = append(s.retired, s.value)
 	s.value = next
 	s.dirty = true
 	return nil
@@ -3528,7 +3578,40 @@ func (s *sourceByRefAliasStage) commit() (err error) {
 	return original.assignValue(value, kind)
 }
 
-func sourceByRefAliasProxies(arguments []procedureArgument, parameters []*ast.Parameter) (map[int]*variable, map[int]*sourceByRefAliasStage, []*sourceByRefAliasStage) {
+func (s *sourceByRefAliasStage) closeOwned(c *EvaluationContext) error {
+	if s == nil || s.owner == nil {
+		return nil
+	}
+	s.owner.CloseAdmission()
+	s.mu.Lock()
+	values := make([]runtime.Variant, 0, len(s.retired)+1)
+	values = append(values, s.retired...)
+	values = append(values, s.value)
+	s.retired = nil
+	s.value = runtime.Variant{}
+	s.mu.Unlock()
+	var failed []runtime.Variant
+	var result error
+	for i := len(values) - 1; i >= 0; i-- {
+		if closeErr := safeCloseHostStageValue(values[i]); closeErr != nil {
+			failed = append(failed, values[i])
+			result = errors.Join(result, closeErr)
+		}
+	}
+	if len(failed) != 0 && c != nil {
+		pending := append([]runtime.Variant(nil), failed...)
+		c.retainPendingHostLeaseCleanup(func() error {
+			var retryErr error
+			for i := len(pending) - 1; i >= 0; i-- {
+				retryErr = errors.Join(retryErr, safeCloseHostStageValue(pending[i]))
+			}
+			return retryErr
+		})
+	}
+	return result
+}
+
+func sourceByRefAliasProxies(c *EvaluationContext, arguments []procedureArgument, parameters []*ast.Parameter) (map[int]*variable, map[int]*sourceByRefAliasStage, []*sourceByRefAliasStage, error) {
 	groups := make(map[any][]int)
 	firstIndexes := make([]int, 0)
 	for index, argument := range arguments {
@@ -3545,26 +3628,26 @@ func sourceByRefAliasProxies(arguments []procedureArgument, parameters []*ast.Pa
 	proxies := make(map[int]*variable)
 	initialStages := make(map[int]*sourceByRefAliasStage)
 	stages := make([]*sourceByRefAliasStage, 0)
+	cleanupOnError := func(cause error, extra *sourceByRefAliasStage) (map[int]*variable, map[int]*sourceByRefAliasStage, []*sourceByRefAliasStage, error) {
+		if extra != nil {
+			cause = errors.Join(cause, extra.closeOwned(c))
+		}
+		for i := len(stages) - 1; i >= 0; i-- {
+			cause = errors.Join(cause, stages[i].closeOwned(c))
+		}
+		return nil, nil, nil, cause
+	}
 	for _, firstIndex := range firstIndexes {
 		indexes := groups[arguments[firstIndex].cell.storageIdentity()]
 		if len(indexes) < 2 {
 			continue
 		}
-		// Every argument expression remains independently evaluated and its
-		// captured value remains available for declaration validation. The
-		// stage starts from the first capture, matching the first occurrence
-		// of this storage location in source argument order.
-		initial := arguments[indexes[0]].value
-		ownedReferences := runtime.HasOwnedObjectReferences(initial)
-		for _, index := range indexes[1:] {
-			ownedReferences = ownedReferences || runtime.HasOwnedObjectReferences(arguments[index].value)
-		}
-		if ownedReferences {
-			continue
-		}
-		stage := &sourceByRefAliasStage{
-			original: arguments[indexes[0]].cell,
-			value:    initial.Clone(),
+		// Preserve independent argument evaluation and Getter effects. Only the
+		// first occurrence supplies the initial snapshot; subsequent captures
+		// are refreshed at the normal ByRef binding boundary below.
+		stage := &sourceByRefAliasStage{original: arguments[indexes[0]].cell}
+		if err := stage.initialize(c, arguments[indexes[0]].value); err != nil {
+			return cleanupOnError(err, stage)
 		}
 		initialStages[indexes[0]] = stage
 		for _, index := range indexes {
@@ -3574,15 +3657,15 @@ func sourceByRefAliasProxies(arguments []procedureArgument, parameters []*ast.Pa
 			proxy.writeValue = func(value runtime.Variant, kind ast.AssignmentKind) error {
 				return stage.write(proxyCell, value, kind)
 			}
-			// Keep the exact comparable identity so a nested source call can
-			// form another stage over this proxy and forward its commit outward.
+			// Preserve identity so nested source calls stage over this proxy and
+			// forward their single commit through the outer invocation.
 			proxy.referenceIdentity = arguments[index].cell.storageIdentity()
 			proxies[index] = proxy
 			stage.cells = append(stage.cells, proxy)
 		}
 		stages = append(stages, stage)
 	}
-	return proxies, initialStages, stages
+	return proxies, initialStages, stages, nil
 }
 
 func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.ProcedureDeclaration, moduleState *moduleRuntime, arguments []procedureArgument, parentFrame *projectExecutionFrame) (result runtime.Variant, resultErr error) {
@@ -3612,6 +3695,11 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 		for _, stage := range sourceAliasStages {
 			if commitErr := stage.commit(); commitErr != nil {
 				resultErr = errors.Join(resultErr, fmt.Errorf("commit source ByRef alias group: %w", commitErr))
+			}
+		}
+		for i := len(sourceAliasStages) - 1; i >= 0; i-- {
+			if closeErr := sourceAliasStages[i].closeOwned(c); closeErr != nil {
+				resultErr = errors.Join(resultErr, fmt.Errorf("release source ByRef alias stage: %w", closeErr))
 			}
 		}
 	}()
@@ -3679,7 +3767,10 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 			resultErr = errors.Join(resultErr, closeErr)
 		}
 	}()
-	aliasProxies, sourceAliasInitialStages, sourceAliasStages := sourceByRefAliasProxies(arguments, procedure.Parameters)
+	aliasProxies, sourceAliasInitialStages, sourceAliasStages, stageErr := sourceByRefAliasProxies(c, arguments, procedure.Parameters)
+	if stageErr != nil {
+		return runtime.Variant{}, stageErr
+	}
 	for i, parameter := range procedure.Parameters {
 		if parameter == nil {
 			return runtime.Variant{}, fmt.Errorf("%w: parameter %d of %s", ErrUnsupportedArgument, i+1, procedure.Name)
@@ -3703,7 +3794,9 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 			}
 		}
 		if stage := sourceAliasInitialStages[i]; stage != nil {
-			stage.resetInitial(argument.value)
+			if resetErr := stage.resetInitial(argument.value); resetErr != nil {
+				return runtime.Variant{}, fmt.Errorf("refresh ByRef alias parameter %s: %w", parameter.Name, resetErr)
+			}
 		}
 		if parameter.ParamArray {
 			if i != len(procedure.Parameters)-1 || parameter.Passing != ast.ByVal || !isVariantParameter(parameter) {
