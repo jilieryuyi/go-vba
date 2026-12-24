@@ -8495,7 +8495,7 @@ func TestBinaryAndRandomPutRejectInvalidProviderWriteCounts(t *testing.T) {
 // TestBinaryAndRandomGetNonEOFProviderErrorsDoNotSetEOF verifies that a
 // provider failure unrelated to physical EOF is not exposed as VBA EOF. The
 // actual bytes consumed and mode-specific Loc behavior are still observable.
-func TestBinaryAndRandomGetNonEOFProviderErrorsDoNotSetEOF(t *testing.T) {
+func TestBinaryAndRandomGetNonEOFProviderErrorsPreserveEOFState(t *testing.T) {
 	tests := []struct {
 		name string
 		mode VBAFileMode
@@ -8546,8 +8546,8 @@ func TestBinaryAndRandomGetNonEOFProviderErrorsDoNotSetEOF(t *testing.T) {
 				t.Fatalf("EOF after physical EOF %s Get = %v, %v; want true", tt.name, eof, err)
 			}
 
-			// A later non-EOF provider failure is the last executed Get and
-			// must clear the previous physical-EOF state.
+			// A later non-EOF provider failure does not establish a new
+			// physical EOF result, so preserve the previous observation.
 			file.stream = prefixThenErrorReadVBAStream{
 				VBAFileStream: stream,
 				limit: 1,
@@ -8561,8 +8561,8 @@ func TestBinaryAndRandomGetNonEOFProviderErrorsDoNotSetEOF(t *testing.T) {
 			if !errors.Is(err, io.ErrClosedPipe) || string(got) != wantBytes {
 				t.Fatalf("later Get = %q, %v; want %s and io.ErrClosedPipe", got, err, wantBytes)
 			}
-			if eof, err := ctx.EOF(124); err != nil || eof {
-				t.Fatalf("EOF after non-EOF %s provider error = %v, %v; want false", tt.name, eof, err)
+			if eof, err := ctx.EOF(124); err != nil || !eof {
+				t.Fatalf("EOF after non-EOF %s provider error = %v, %v; want preserved true", tt.name, eof, err)
 			}
 			wantLoc := tt.wantLoc
 			if tt.mode == VBAFileBinary {
