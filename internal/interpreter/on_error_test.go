@@ -264,6 +264,14 @@ func TestOnErrorResumeNextContinuesInsideNestedBlocks(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if name == "quotient" {
+			// Division of two Variant operands produces a Double in VBA,
+			// even when the mathematical result is integral.
+			if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
+				t.Errorf("%s = %v, %v; want %g", name, value, valueErr, float64(want))
+			}
+			continue
+		}
 		if got, valueErr := value.Int64(); valueErr != nil || got != want {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
