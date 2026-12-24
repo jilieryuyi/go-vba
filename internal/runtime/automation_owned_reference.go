@@ -906,6 +906,13 @@ func (tx *AutomationOwnedReferenceTransaction) Stage(cell *AutomationOwnedRefere
 			if deferCloneRetry {
 				return err
 			}
+			// Preserve the caller-driven retry boundary after this operation's
+			// immediate retry. A terminal final-operation handoff may run as soon
+			// as Stage returns; without this marker it would make an additional
+			// implicit attempt at the same failed partial Clone rollback.
+			tx.mu.Lock()
+			cloneErr.deferFirstRetry = true
+			tx.mu.Unlock()
 			_, cleanupErr := tx.RetryCleanupStatus()
 			return errors.Join(err, cleanupErr)
 		}
@@ -1291,6 +1298,14 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 			}
 			// Provider-returned partial clones retain the established immediate
 			// retry behavior when their first rollback returned an ordinary error.
+			// The final-operation handoff runs after this function returns; mark
+			// this scope deferred before the immediate retry so a failed second
+			// attempt is not silently repeated by that incidental terminal drain.
+			tx.mu.Lock()
+			if cloneErr != nil {
+				cloneErr.deferFirstRetry = true
+			}
+			tx.mu.Unlock()
 			// Drain the shared queue to preserve LIFO order across both classes.
 			_, cleanupErr := tx.RetryCleanupStatus()
 			return errors.Join(stageErr, cleanupErr)
