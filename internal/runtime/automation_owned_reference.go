@@ -1442,16 +1442,15 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 				tx.mu.Unlock()
 			}
 			owners := ownedValueMapValues(cells, next)
-			// A failed clone may leave a partial-clone cleanup scope. It was
-			// acquired after every successfully cloned candidate in this batch,
-			// so drain both obligation classes through the shared sequence rather
-			// than closing owners separately and postponing the clone rollback.
+			// A failed clone may leave a partial-Clone cleanup scope. Its first
+			// rollback attempt already ran inside CloneOwnedAutomationValue;
+			// preserve its reserved sequence for the next explicit retry while
+			// independently releasing the successfully cloned candidate owners.
 			tx.mu.Lock()
 			tx.reserveCleanupOrderLocked(owners)
-			// A deferred clone rollback must not cause the newly cloned peers
-			// to be admitted to the shared retry queue before their isolated
-			// release pass. closeOwners owns that admission and can then detach
-			// exactly this batch while leaving the clone scope deferred.
+			// Keep these owners out of the shared retry queue until the isolated
+			// release pass claims them. Failed owner releases are re-enqueued by
+			// closeOwnersIsolated with their original acquisition sequence.
 			if !deferCloneRetry {
 				tx.mergePendingLocked(owners)
 			}
@@ -1477,11 +1476,9 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 				cleanupErr := tx.closeOwnersIsolated(owners)
 				return errors.Join(stageErr, cleanupErr)
 			}
-			// Provider-returned partial clones retain the established immediate
-			// retry behavior when their first rollback returned an ordinary error.
-			// The final-operation handoff runs after this function returns; mark
-			// this scope deferred before the immediate retry so a failed second
-			// attempt is not silently repeated by that incidental terminal drain.
+			// Errors without a retained cleanup scope have no partial-Clone
+			// obligation to defer. Drain any independent owner obligations through
+			// the shared queue; a terminal handoff must not invent a Clone retry.
 			tx.mu.Lock()
 			if cloneErr != nil {
 				cloneErr.deferFirstRetry = true
