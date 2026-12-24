@@ -180,6 +180,7 @@ type HostArgumentTransactionRejectedCleanupError struct {
 	cause       error
 	initialCloseErr error
 	transferred     bool
+	cleanupComplete bool
 	cleanupInProgress bool
 	transferInProgress bool
 }
@@ -238,8 +239,12 @@ func (e *HostArgumentTransactionRejectedCleanupError) RetryCleanup() error {
 	}
 	tx := e.transaction
 	if isNilInterface(tx) {
+		complete := e.cleanupComplete
 		e.mu.Unlock()
-		return nil
+		if complete {
+			return nil
+		}
+		return fmt.Errorf("%w: rejected transaction cleanup handle is missing", ErrInvalidHostArgumentTransaction)
 	}
 	e.cleanupInProgress = true
 	e.mu.Unlock()
@@ -250,6 +255,7 @@ func (e *HostArgumentTransactionRejectedCleanupError) RetryCleanup() error {
 	e.cleanupInProgress = false
 	if closeErr == nil {
 		e.transaction = nil
+		e.cleanupComplete = true
 	}
 	e.mu.Unlock()
 	if closeErr != nil {
@@ -278,8 +284,12 @@ func (e *HostArgumentTransactionRejectedCleanupError) TransferCleanupTo(owner Ho
 		return ErrHostArgumentTransactionCleanupInProgress
 	}
 	if isNilInterface(e.transaction) {
+		complete := e.cleanupComplete
 		e.mu.Unlock()
-		return nil
+		if complete {
+			return nil
+		}
+		return fmt.Errorf("%w: rejected transaction cleanup handle is missing", ErrInvalidHostArgumentTransaction)
 	}
 	e.transferInProgress = true
 	e.mu.Unlock()
@@ -329,8 +339,12 @@ func (e *HostArgumentTransactionRejectedCleanupError) retryCleanupFromOwner() er
 	}
 	tx := e.transaction
 	if isNilInterface(tx) {
+		complete := e.cleanupComplete
 		e.mu.Unlock()
-		return nil
+		if complete {
+			return nil
+		}
+		return fmt.Errorf("%w: rejected transaction cleanup handle is missing", ErrInvalidHostArgumentTransaction)
 	}
 	e.cleanupInProgress = true
 	e.mu.Unlock()
@@ -341,6 +355,7 @@ func (e *HostArgumentTransactionRejectedCleanupError) retryCleanupFromOwner() er
 	e.cleanupInProgress = false
 	if closeErr == nil {
 		e.transaction = nil
+		e.cleanupComplete = true
 	}
 	e.mu.Unlock()
 	if closeErr != nil {
