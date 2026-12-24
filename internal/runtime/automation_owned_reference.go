@@ -603,6 +603,9 @@ type AutomationOwnedReferenceTransaction struct {
 	// pass cannot report complete after a reentrant/concurrent retry overlapped
 	// it and consumed work admitted during its callback.
 	cleanupPassGeneration uint64
+	// cleanupRetryDeferred records a retry invoked while another pass was active.
+	// LifecycleStatus stays incomplete until a later non-overlapping pass verifies quiescence.
+	cleanupRetryDeferred bool
 	snapshots map[*AutomationOwnedReferenceCell]automationOwnedReferenceSnapshot
 	staged map[*AutomationOwnedReferenceCell]*AutomationOwnedValue
 	pending []*AutomationOwnedValue
@@ -1291,7 +1294,9 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 			owners := ownedValueMapValues(cells, next)
 			tx.reserveCleanupOrderLocked(owners)
 			tx.mu.Unlock()
-			cleanupErr := tx.closeOwners(owners)
+			// Rejected candidates are isolated: a callback may re-enter StageBatch
+			// and displace an older staged owner, which must remain queued for retry.
+			cleanupErr := tx.closeOwnersIsolated(owners)
 			return errors.Join(fmt.Errorf("owned Automation cell %q is outside this transaction", cell.identity), cleanupErr)
 		}
 		cell.mu.Lock()
@@ -1301,7 +1306,7 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 			owners := ownedValueMapValues(cells, next)
 			tx.reserveCleanupOrderLocked(owners)
 			tx.mu.Unlock()
-			cleanupErr := tx.closeOwners(owners)
+			cleanupErr := tx.closeOwnersIsolated(owners)
 			return errors.Join(fmt.Errorf("owned Automation cell %q requires VARTYPE %#x", cell.identity, declaredType), cleanupErr)
 		}
 	}
@@ -1734,7 +1739,7 @@ func (tx *AutomationOwnedReferenceTransaction) LifecycleStatus() (state Automati
 		state = AutomationOwnedReferenceTransactionActive
 	}
 	cleanupComplete = state != AutomationOwnedReferenceTransactionActive &&
-		tx.activeOperations == 0 && tx.activeCleanupOperations == 0 &&
+		!tx.cleanupRetryDeferred && tx.activeOperations == 0 && tx.activeCleanupOperations == 0 &&
 		len(tx.pending) == 0 && len(tx.pendingCloneCleanup) == 0 && len(tx.pendingImmediate) == 0
 	tx.mu.Unlock()
 	return state, cleanupComplete
@@ -1802,6 +1807,9 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 	// consume the last queued obligation: its observation was made while
 	// cleanup work from another pass was still in flight.
 	overlappedCleanupPass := tx.activeCleanupOperations != 0
+	if overlappedCleanupPass {
+		tx.cleanupRetryDeferred = true
+	}
 	tx.activeCleanupOperations++
 	tx.cleanupPassGeneration++
 	passGeneration := tx.cleanupGeneration
@@ -2039,6 +2047,9 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 		tx.cleanupGeneration == passGeneration &&
 		tx.cleanupPassGeneration == passGenerationEpoch &&
 		len(tx.pending) == 0 && len(tx.pendingCloneCleanup) == 0 && len(tx.pendingImmediate) == 0
+	if complete {
+		tx.cleanupRetryDeferred = false
+	}
 	tx.mu.Unlock()
 	return complete, result
 }
