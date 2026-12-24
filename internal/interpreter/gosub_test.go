@@ -3197,8 +3197,8 @@ func TestProcedureGoSubForBoundaryErrorUsesOnErrorHandler(t *testing.T) {
 			source := test.handler + "\n" +
 				"GoSub Worker\nafterGoSub = 1\nGoTo Finished\n" +
 				"For i = 1 To 2\nWorker:\nworkerCount = workerCount + 1\nNext i\n" +
-				"Finished:\nafterProcedure = 2\nerrNumber = Err.Number\nGoTo ProcedureEnd\n" +
-				"Handler:\nhandlerCount = handlerCount + 1\nResume Next\n" +
+				"Finished:\nafterProcedure = 2\nIf handlerCount = 0 Then errNumber = Err.Number\nGoTo ProcedureEnd\n" +
+				"Handler:\nhandlerCount = handlerCount + 1\nerrNumber = Err.Number\nResume Next\n" +
 				"ProcedureEnd:"
 			procedure := &ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure,
