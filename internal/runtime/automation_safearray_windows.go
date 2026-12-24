@@ -20,6 +20,7 @@ var (
 	procSafeArrayGetDim     = oleaut32Variant.NewProc("SafeArrayGetDim")
 	procSafeArrayGetLBound  = oleaut32Variant.NewProc("SafeArrayGetLBound")
 	procSafeArrayGetUBound  = oleaut32Variant.NewProc("SafeArrayGetUBound")
+	procGetCurrentThreadID = syscall.NewLazyDLL("kernel32.dll").NewProc("GetCurrentThreadId")
 	safeArrayDestroyCall = func(pointer uintptr) uintptr {
 		hr, _, _ := procSafeArrayDestroy.Call(pointer)
 		return hr
@@ -72,6 +73,7 @@ type NativeAutomationSafeArray struct {
 	cleanupMu       sync.Mutex
 	cleanupRetrying bool
 	pendingScopes   []*AutomationResourceScope
+	readThreads     map[uint32]int
 }
 
 func clearTemporaryNativeVariant(value *nativeVARIANTARGLayout, label string) error {
@@ -389,6 +391,12 @@ func (array *NativeAutomationSafeArray) TransferToVariant() (uintptr, error) {
 	// read that already holds a native descriptor pin.
 	array.closing = true
 	array.closeWait = true
+	if array.activeReads > 0 && array.readThreads[nativeAutomationCurrentThreadID()] > 0 {
+		array.closing = false
+		array.closeWait = false
+		array.closeMu.Unlock()
+		return 0, fmt.Errorf("SAFEARRAY is in use by the current COM callback")
+	}
 	var drained <-chan struct{}
 	if array.activeReads > 0 {
 		drained = array.readDrain
@@ -492,6 +500,10 @@ func (array *NativeAutomationSafeArray) Len() int {
 		array.readDrain = make(chan struct{})
 	}
 	array.activeReads++
+	if array.readThreads == nil {
+		array.readThreads = make(map[uint32]int)
+	}
+	array.readThreads[readThreadID]++
 	pointer := array.pointer
 	array.closeMu.Unlock()
 
@@ -521,6 +533,11 @@ func (array *NativeAutomationSafeArray) ElementWithScope(flatIndex int, scope *A
 	return array.elementWithScope(flatIndex, scope, true)
 }
 
+func nativeAutomationCurrentThreadID() uint32 {
+	id, _, _ := procGetCurrentThreadID.Call()
+	return uint32(id)
+}
+
 // elementWithScope optionally acquires its own scope lease. Bulk decoders hold
 // one outer lease across the complete traversal and disable per-element lease
 // acquisition so a Close that begins between elements cannot reject the next
@@ -529,6 +546,12 @@ func (array *NativeAutomationSafeArray) elementWithScope(flatIndex int, scope *A
 	if array == nil {
 		return AutomationValue{}, fmt.Errorf("SAFEARRAY is nil or closed")
 	}
+	// Keep this operation on one OS thread so a COM callback that re-enters
+	// Close can be distinguished from an independent goroutine waiting for
+	// the read to finish.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	readThreadID := nativeAutomationCurrentThreadID()
 
 	// The source SAFEARRAY is commonly borrowed from a scope-owned VARIANT.
 	// Keep every resource in that scope alive until this element has been
@@ -646,6 +669,12 @@ func (array *NativeAutomationSafeArray) releaseRead() error {
 	if array.activeReads > 0 {
 		array.activeReads--
 	}
+	threadID := nativeAutomationCurrentThreadID()
+	if count := array.readThreads[threadID]; count > 1 {
+		array.readThreads[threadID] = count - 1
+	} else if count == 1 {
+		delete(array.readThreads, threadID)
+	}
 	if array.activeReads == 0 && array.readDrain != nil {
 		close(array.readDrain)
 		array.readDrain = nil
@@ -675,6 +704,14 @@ func (array *NativeAutomationSafeArray) Close() error {
 	}
 	array.closing = true
 	array.closeWait = true
+	if array.activeReads > 0 && array.readThreads[nativeAutomationCurrentThreadID()] > 0 {
+		// A COM callback re-entered Close on the thread that owns the active
+		// Element read. Waiting here would deadlock that read; defer destruction
+		// to releaseRead and report the pending cleanup to the callback.
+		array.closeWait = false
+		array.closeMu.Unlock()
+		return ErrAutomationResourceCleanupInProgress
+	}
 	pointer := array.pointer
 	var drained <-chan struct{}
 	if array.activeReads > 0 {
