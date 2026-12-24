@@ -1,5 +1,21 @@
 # Development Plan
 
+## Current task: Expression operator test expects Double for integral Long arithmetic
+
+- [x] Trace `TestEvaluateExpressionOperatorsAndLiterals`: both `&H10 + 1` and `-3 + 5` evaluate to integral Long Variants.
+- [x] Confirm the runtime arithmetic implementation preserves integral VBA subtypes and returns Long for Long operands when the result fits; division remains Double.
+- [x] Correct the two existing test cases to expect `runtime.LongKind` and assert their values with `Int64()`.
+- [x] Keep the regression in `internal/interpreter/expression_test.go`; no production change and no new test file.
+- [ ] Run the focused expression test and adjacent interpreter expression tests locally. Ignore CI results.
+
+Progress: 4/5 completed (80%).
+
+Verification: the failing expressions use integer literals (hexadecimal and decimal) and integral arithmetic; the runtime's integral arithmetic promotion intentionally retains Long. The previous Double expectations contradicted that contract. Tests have not been executed in this remote GitHub-edit workflow.
+
+---
+
+# Development Plan
+
 ## Current task: Err.Raise / Err.Number test records LastDllError before handler setup
 
 - [x] Trace `TestErrRaiseAndNumberAssignmentPreserveLastDllError`: it recorded the native error before executing `On Error Resume Next`.
