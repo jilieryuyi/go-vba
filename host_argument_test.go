@@ -2701,7 +2701,7 @@ func TestStageCleanupRetriesForkJoinDependencyDAGAcrossFailures(t *testing.T) {
 	// independent prerequisites of the root, so the same retry pass must
 	// attempt both branches before the root becomes eligible.
 	wantCalls := [][]int{
-			{0, 0, 0, 1},
+		{0, 0, 0, 1},
 		{0, 1, 1, 2},
 		{1, 2, 2, 2},
 		{2, 2, 2, 2},
