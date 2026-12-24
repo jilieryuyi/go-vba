@@ -887,3 +887,19 @@
 | New compound-failure Windows regression | Awaiting local execution | 0% |
 | Adjacent marshaled-interface tests | Pending focused verification | 0% |
 | Full local Go suite | Pending focused verification | 0% |
+
+## 2026-12-25 — Reconcile event metadata and Invoke ByRef lease failures
+
+- `TestResolveNativeAutomationEventInterfacesResolvesMultipleSourcesAndInheritedMembers`: the fixture supplied raw PARAMFLAGS `0x11` (FIn | FOptional) while leaving normalized `Optional=false`. The typelib validator correctly rejects contradictory raw and normalized metadata. Updated the fixture to explicitly declare `DirectionIn` and `Optional=true`, while keeping `HasDefault=false` to preserve the FOPT-without-FHASDEFAULT case.
+- `TestFormatAutomationArgumentErrorIncludesResolvedParameterContext`: current `main` already expects the Property Put value slot to omit the redundant formal name `Value`, matching the formatter implementation. The reported expected string includes `parameter "Value"`, so this failure is inconsistent with the current-main test/source pair and should be rechecked after syncing and clearing the test cache; no production change was made for this stale expectation.
+- `TestInvokeNativeAutomationDispatchHoldsScopeLeaseUntilSyscallReturns`: confirmed a real lease nesting defect. Invoke already holds a scope lease across the syscall and subsequent ByRef synchronization, but `SyncByReferences` attempted to acquire a second lease after a concurrent Close had published its close request. Added an internal synchronization path that reuses the existing Invoke lease; standalone `SyncByReferences` still acquires its own lease.
+- Commits: `695c5b7439c51ee310f625f2d841f4b3a52d9593` and `e899dcaaa35187bcc5d3bb78104367f9615d221a` (Invoke lease fix); `458b1fa55d37e7a16fa6582bf3e7072c5b57cf24` (event typelib fixture).
+- No Go tests were executed in this editing session. All Windows verification remains pending; CI results are ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Event typelib optional parameter fixture normalization | Corrected in existing test | 100% |
+| Property Put argument diagnostic discrepancy | Current main test/source agree; local checkout/cache verification needed | 100% source / 0% local verification |
+| Reuse Invoke scope lease during ByRef synchronization | Implemented on main | 100% |
+| Focused three reported regressions | Awaiting synchronized Windows execution | 0% |
+| Full local Go suite | Pending focused verification | 0% |
