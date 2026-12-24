@@ -644,7 +644,7 @@ func sampleHostTransactionCoordinatorIdentity(coordinator runtime.HostArgumentTr
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			if cause, ok := recovered.(error); ok {
-				err = fmt.Errorf("Host transaction coordinator Identity panicked: %w", cause)
+				err = fmt.Errorf("Host transaction Coordinator.Identity panicked: %w", cause)
 				return
 			}
 			err = fmt.Errorf("Host transaction coordinator Identity panicked: %v", recovered)
