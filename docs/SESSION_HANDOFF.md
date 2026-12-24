@@ -574,3 +574,11 @@ Next actions:
 - Added the regression to `diagnose-owned-reference.ps1`; no new test files.
 - This complements the immediate-only admission test: both queue shapes are now represented in focused diagnostics.
 - Local execution is still pending; no Go test pass claimed. CI ignored.
+
+
+## Continuation — 2026-12-24 expanded owner cleanup failure diagnostics
+
+- Rechecked the retry entry gates: `retryCleanupStatus` returns early while a terminal cleanup operation is active; otherwise it merges `pendingImmediate` into the detached batch and marks owners in-flight. The currently supplied test output predates the expanded diagnostics and does not reveal which state caused the zero Release count.
+- Expanded the Replace race assertion with close-window flags, snapshot count, retained-scope presence, and callback counts.
+- Expanded the reentrant retry incomplete-state assertion with transaction queue/counter, in-flight, owner, and scope status. The immediate-only assertion already reports the same transaction state.
+- No second production change is justified until these focused diagnostics run. No local tests executed; no pass claimed; CI ignored.
