@@ -2901,3 +2901,24 @@ Latest test assertion commit: `7c39d1b8088a7be23b6331cfb74fb1df3669c45a`. Remote
 | Interpreter package and full local suite | Awaiting focused local verification | 0% |
 
 Host transaction constructor fix commit: `e606fdb4c4b50dd5e9d397c5f16d809af2014064`. Source-level correction only; no local Go tests were executed in this remote GitHub editing session. CI ignored.
+
+
+
+## 2026-12-25 — Trace GoSub reset failures through nested If execution
+
+- [x] Re-read the exact failing regression programs on current `main`. Both execute `On Error GoTo -1` from a single-line conditional inside the procedure error handler, then issue `Resume Next`.
+- [x] Confirmed `IfStatement` dispatches the selected branch through a nested `c.Execute(branch.Body)` call. This introduces a nested execution-frame boundary between the handler's outer procedure loop and the `On Error GoTo -1` statement.
+- [x] Confirmed the current reset implementation derives `resumePending` solely from `c.resumeState.handlerActive`; the current failure (error 20 on the subsequent Resume) means the recovery permission is not surviving this nested execution path.
+- [ ] Trace the nested execution-frame save/restore and resume-state ownership. Fix the state handoff at the correct frame boundary rather than weakening `Resume` validation or setting `resumePending` unconditionally.
+- [ ] Add a colocated regression in `gosub_test.go` if a distinct nested-frame case is needed; retain the existing GoSub and nested-GoSub tests as the primary reproductions.
+- [ ] Re-run the two GoSub reset tests and the plain/named Resume companion tests locally. No local Go execution is available in this remote GitHub editing session; CI ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Scoped Host transaction read-set initialization | Source fix committed; focused local execution pending | 90% |
+| GoSub reset across nested If execution | Nested execution boundary identified; resume-state handoff root cause still under trace | 88% |
+| Savepoint-aware transaction conflict model | Three colocated rollback/read-dependency regressions committed; local execution pending | 99% |
+| Enum declaration identity failure reproduction | Fresh latest-main local output still required; strict checks retained | 0% |
+| Interpreter package and full local suite | Awaiting focused local verification | 0% |
+
+This entry records a source-level control-flow trace, not a test pass or a completed GoSub fix. No CI result used.
