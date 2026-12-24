@@ -1,3 +1,24 @@
+## 2026-12-25 — Registry rollback test on Windows directory replacement
+
+- [x] Trace `TestFileHostArgumentTransactionRegistryRollsBackBeforeRenameCommitPoint`: after the registry snapshot file is replaced by a directory, `Reserve` correctly fails before rename and rolls back the in-memory mutation; the follow-up `Get` reload then failed unexpectedly.
+- [x] Account for Windows/Cygwin behavior where `os.ReadFile` on a directory can return `ERROR_INVALID_FUNCTION` ("Incorrect function") instead of `EISDIR`.
+- [x] In registry snapshot loading, detect the specific case where the configured snapshot path currently resolves to a directory, clear the in-memory projection to the empty registry, and return without masking unrelated read errors. This preserves the rollback contract and lets `Get` report operation-not-found.
+- [ ] Run the focused rollback test on Windows/Cygwin and on a native Unix platform.
+- [ ] Run related file-registry load, corruption, replacement, and concurrent-reserve tests.
+- [ ] Run the full local Go suite; ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Trace failed-rename rollback and subsequent reload | Completed | 100% |
+| Normalize directory-path read behavior on Windows | Implemented | 100% |
+| Focused cross-platform registry verification | Pending local execution | 0% |
+| Related registry regression tests | Pending local execution | 0% |
+| Full local Go suite | Pending local execution | 0% |
+
+Implementation commit: `6045f4f8e43b3b9abb067ce29002b800f42944dd`. No Go tests were run in this GitHub editing session. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Commit evidence store accepts a replacement directory
 
 - [x] Inspect `TestFileCommitEvidenceStoreRejectsBackingDirectoryReplacedByDirectory`: the store opened a directory, the test removed it and created a new directory at the same path, and `Load` treated the missing evidence entry as ordinary not-found.
