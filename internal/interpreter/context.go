@@ -321,6 +321,7 @@ type EvaluationContext struct {
 	proxyRevisionMu sync.Mutex
 	proxyRevisions map[any]*atomic.Uint64
 	proxyReadSnapshots map[any]*externalPropertyReadSnapshot
+	proxyReadSnapshotGroups map[any]*externalPropertyReadSnapshotGroup
 	closing                  bool
 	closingState             atomic.Bool
 	closed                   bool
@@ -460,6 +461,24 @@ func (c *EvaluationContext) attachProxyRevision(cell *variable) *variable {
 // sharedProxyReadSnapshot returns the borrowed-value cache for one stable
 // Host storage identity. Independently reconstructed l-values share the same
 // captured Property Get snapshot and invalidation state.
+func (c *EvaluationContext) registerProxyReadSnapshot(identity any, snapshot *externalPropertyReadSnapshot) *externalPropertyReadSnapshotGroup {
+	if c == nil || snapshot == nil || c.ensureOpen() != nil || !isComparableStorageIdentity(identity) {
+		return nil
+	}
+	c.proxyRevisionMu.Lock()
+	defer c.proxyRevisionMu.Unlock()
+	if c.proxyReadSnapshotGroups == nil {
+		return nil
+	}
+	group := c.proxyReadSnapshotGroups[identity]
+	if group == nil {
+		group = &externalPropertyReadSnapshotGroup{}
+		c.proxyReadSnapshotGroups[identity] = group
+	}
+	group.add(snapshot)
+	return group
+}
+
 func (c *EvaluationContext) sharedProxyReadSnapshot(identity any) *externalPropertyReadSnapshot {
 	if c == nil || c.ensureOpen() != nil || !isComparableStorageIdentity(identity) { return nil }
 	c.proxyRevisionMu.Lock()
@@ -541,6 +560,7 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 	context := &EvaluationContext{
 		proxyRevisions: make(map[any]*atomic.Uint64),
 		proxyReadSnapshots: make(map[any]*externalPropertyReadSnapshot),
+		proxyReadSnapshotGroups: make(map[any]*externalPropertyReadSnapshotGroup),
 		cleanupDependencies: NewCleanupDependencyRegistry(),
 		Options:             options,
 		Variables:           variables,
