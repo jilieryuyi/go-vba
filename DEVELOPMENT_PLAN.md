@@ -590,3 +590,14 @@ Latest code HEAD before this plan update: `f68ffc399cd5945ab98b3976322c630e24f30
 - [ ] Run runtime package tests and then `go test ./...` only after focused regressions pass. Do not use CI results.
 
 Latest test commit: `009df4fc7787ed47fbdb7872c1c91eeb48565312`. No Go tests were run in this session; test status remains unverified.
+
+
+## Runtime follow-up — distinguish expected Rollback failure from unrelated errors (2026-12-24)
+
+- [x] The reentrant Rollback regression now verifies that the first Rollback error specifically contains the injected `transient Release failure`, rather than accepting any non-nil error.
+- [x] Failure diagnostics include snapshot-clone Release and callback counters; the explicit retry asserts the exact second Release attempt.
+- [x] Static source trace confirms the intended path: Rollback detaches the snapshot and staged owners, the first terminal cleanup pass retains the failed snapshot owner, and the explicit RetryCleanup pass re-enters the same owner after the first Release attempt has completed.
+- [ ] Execute the focused test on the exact latest main checkout to validate runtime behavior. This environment still has no local checkout and cannot resolve github.com for cloning; no test result is claimed.
+- [ ] Continue with the two terminal partial-Clone regressions once the reentrant test's exact output is available.
+
+Latest test commit: `73c8e09ea05ce275100f8bd240be71a6b7b76796`.
