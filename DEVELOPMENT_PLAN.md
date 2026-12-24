@@ -1,3 +1,23 @@
+## 2026-12-25 — Retain failed owned proxy-read cleanup at the context boundary
+
+- [x] Reconcile the two reported `TestMultiTargetHostArrayTransactionsReportCommittedCompensationErrorAndContinue` sentinel failures with current `main`: `newOutcomeHostArrayProperties` initializes the sentinel to `17`, matching `assertHostArrayPropertyRestored`. The supplied local output reports `23`, so that failure is consistent with a stale or unsynchronized local source snapshot; do not alter the already-correct fixture.
+- [x] Trace the remaining `a-1` object lease: `currentOwnedValue` stored failed source-Release cleanup on the transient Host member proxy variable. That proxy is not necessarily registered in `Environment.values`, so `Environment.Close` could never visit its private `pendingObjectCleanup` queue.
+- [x] Keep the EvaluationContext operation lease open across `currentOwnedValue` read/clone/release and cleanup registration. Transfer failed source and failed returned-snapshot Release obligations to the existing tracked `pendingVariantCleanup` queue when a proxy context exists; retain the variable-local fallback for context-free cells.
+- [ ] Run `TestCurrentOwnedHostArrayReadRetriesSourceReleaseFailure` and adjacent owned Host array cleanup regressions locally against synchronized `main`.
+- [ ] Re-run `TestMultiTargetHostArrayTransactionsReportCommittedCompensationErrorAndContinue` after syncing; confirm the fixture source is `17` and both ReDim/Erase cases pass.
+- [ ] Run the full local Go suite and triage the next deterministic failure. Ignore CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Compensation sentinel source mismatch | Current `main` fixture verified as 17; local sync pending | 90% |
+| Failed proxy-read Release ownership | Fixed by transferring retry ownership to tracked context Variant cleanup | 100% |
+| Focused owned-array verification | Not run in this GitHub editing session | 0% |
+| Full local Go suite | Not run in this GitHub editing session | 0% |
+
+Implementation commit: `17d1fb47f8cfe9da99502980ce9c98688945d887`. No local Go tests were run here; no test pass is claimed. Latest user-reported full suite: 340 failures, timeout beyond 5m15s, exit 1. CI ignored.
+
+---
+
 ## Current task: reconcile Host ParamArray, recoverable fingerprint, and nil ByRef location regressions
 
 - [x] Trace ParamArray registration failure to the test fixture: the helper-generated declaration omitted the explicit array shape required by the ParamArray signature validator. Use a direct `ast.ProcedureDeclaration` with `IsArray: true` in the existing Host procedure test file.
