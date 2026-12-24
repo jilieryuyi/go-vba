@@ -325,9 +325,31 @@ func (cell *AutomationOwnedReferenceCell) Close() error {
 	if cell == nil {
 		return nil
 	}
+	// Serialize the terminal detach with retry batches without waiting for an
+	// active Release callback. If a retry already owns the cleanup gate, publish
+	// the source owner into its queue instead of releasing it concurrently with
+	// the in-flight batch. The active pass will drain it after its current LIFO
+	// batch, preserving the callback order across Close/reentrant registration.
+	if !cell.cleanupMu.TryLock() {
+		cell.mu.Lock()
+		if cell.closed {
+			cell.mu.Unlock()
+			return nil
+		}
+		owner := cell.owner
+		cell.owner = nil
+		cell.closed = true
+		cell.version++
+		if owner != nil {
+			cell.pending = append(cell.pending, owner)
+		}
+		cell.mu.Unlock()
+		return nil
+	}
 	cell.mu.Lock()
 	if cell.closed {
 		cell.mu.Unlock()
+		cell.cleanupMu.Unlock()
 		return nil
 	}
 	owner := cell.owner
@@ -377,6 +399,19 @@ func (cell *AutomationOwnedReferenceCell) Close() error {
 		cell.pendingCleanup = append(failedScopes, cell.pendingCleanup...)
 	}
 	cell.mu.Unlock()
+	cell.cleanupMu.Unlock()
+
+	// Release callbacks may have registered additional owners after the
+	// terminal batch was detached. Drain them after relinquishing the gate;
+	// reentrant RetryCleanup calls made from those callbacks are non-blocking
+	// and intentionally leave the work for this final handoff.
+	cell.mu.Lock()
+	hasPending := len(cell.pending) != 0 || len(cell.pendingCleanup) != 0
+	cell.mu.Unlock()
+	if hasPending {
+		_, retryErr := cell.retryCleanupStatus(true)
+		result = errors.Join(result, retryErr)
+	}
 	return result
 }
 
