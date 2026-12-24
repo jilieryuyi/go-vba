@@ -1875,7 +1875,18 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 		if owner != nil { tx.inFlightOwners[owner] = struct{}{} }
 	}
 	cloneCleanup := tx.pendingCloneCleanup
-	tx.pendingCloneCleanup = nil
+	// Owned-value cleanup can make independent progress during an overlapping
+	// pass because each owner has its own in-flight identity. Clone rollback
+	// scopes do not have that same per-resource ownership boundary: retrying a
+	// freshly queued partial Clone while another provider cleanup callback is
+	// still active can repeat its Release before the StageBatch that admitted
+	// it has returned. Leave clone scopes queued for the next non-overlapping
+	// pass, while still allowing this pass to drain independent owners.
+	if overlappedCleanupPass {
+		cloneCleanup = nil
+	} else {
+		tx.pendingCloneCleanup = nil
+	}
 	if !allowDeferredCloneRetry && len(cloneCleanup) != 0 {
 		ready := make([]*AutomationCloneError, 0, len(cloneCleanup))
 		deferred := make([]*AutomationCloneError, 0, len(cloneCleanup))
