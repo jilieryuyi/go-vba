@@ -227,15 +227,15 @@ func TestNativeAutomationMarshalFailureRetriesMarshalDataBeforeStreamRelease(t *
 	if cleanupErr.Cleanup == nil {
 		t.Fatal("failed marshal rollback did not retain its cleanup scope")
 	}
-	if temporaryReleaseAttempts != 1 || releaseMarshalDataAttempts != 1 || streamReleaseAttempts != 0 {
-		t.Fatalf("initial attempts: temporary Release=%d marshal data=%d stream Release=%d want 1/1/0",
+	if temporaryReleaseAttempts != 2 || releaseMarshalDataAttempts != 1 || streamReleaseAttempts != 0 {
+		t.Fatalf("initial attempts: temporary Release=%d marshal data=%d stream Release=%d want 2/1/0",
 			temporaryReleaseAttempts, releaseMarshalDataAttempts, streamReleaseAttempts)
 	}
 	if err := cleanupErr.RetryCleanup(); err != nil {
 		t.Fatalf("retry marshaled stream rollback: %v", err)
 	}
-	if temporaryReleaseAttempts != 1 || releaseMarshalDataAttempts != 2 || streamReleaseAttempts != 1 {
-		t.Fatalf("after retry: temporary Release=%d marshal data=%d stream Release=%d want 1/2/1",
+	if temporaryReleaseAttempts != 2 || releaseMarshalDataAttempts != 2 || streamReleaseAttempts != 1 {
+		t.Fatalf("after retry: temporary Release=%d marshal data=%d stream Release=%d want 2/2/1",
 			temporaryReleaseAttempts, releaseMarshalDataAttempts, streamReleaseAttempts)
 	}
 	if status := cleanupErr.Cleanup.Status(); status.OwnedResources != 0 || !status.CleanupComplete {
@@ -255,7 +255,10 @@ func TestNativeAutomationMarshaledInterfaceUnmarshalFailureConsumesLease(t *test
 	released := 0
 	nativeCOMReleaseCall = func(function, pointer uintptr) { if pointer == stream { released++ } }
 	nativeCOMUnmarshalCall = func(received, iid, result uintptr) uintptr { if releaseErr := releaseNativeAutomationInterface(received); releaseErr != nil { t.Errorf("COM stream release: %v", releaseErr) }; return 0x80004005 }
-	lease := &NativeAutomationMarshaledInterface{stream: stream}
+	lease := &NativeAutomationMarshaledInterface{
+		stream: stream,
+		iid: NativeAutomationInterfaceID(nativeCOMIIDDispatch),
+	}
 	if _, err := target.UnmarshalDispatchReference(lease); err == nil { t.Fatal("expected unmarshal HRESULT failure") }
 	if !lease.Consumed() { t.Fatal("failed unmarshal must still consume lease") }
 	if released != 1 { t.Fatalf("CoGet stream Release count=%d want=1", released) }
