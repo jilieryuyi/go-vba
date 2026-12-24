@@ -15,7 +15,7 @@
 | Runtime error-92 propagation | Not changed; awaiting numeric evidence | Diagnosis open |
 | Focused and full local Go tests | Not run in this editing session | 0% |
 
-Diagnostic commit: `188e7ad0ce1c56cc2ddf2120600a570f585cc6e1`. No test pass is claimed. CI ignored.
+Diagnostic commit: `49df430a60c2200300c9a80e4f2fb2b342f3b82a`. No test pass is claimed. CI ignored.
 
 ---
 ## 2026-12-25 — Separate On GoSub selector coercion from branch outcome
