@@ -3341,11 +3341,16 @@ func makePendingCloneCleanupForTest(t *testing.T, owner runtimebridge.ObjectRefe
 // failed handles remain queued for the next Close/retry pass.
 func TestRetryPendingCloneCleanupContinuesAfterEarlierHandleFailure(t *testing.T) {
 	var calls []string
-	first := &orderedRetryLease{id: "first", failuresRemaining: 1, calls: &calls}
-	second := &orderedRetryLease{id: "second", failuresRemaining: 1, calls: &calls}
+	// Clone rollback itself makes one Release attempt while creating each
+	// pending handle. Fail that setup rollback and the first adapter retry; the
+	// second adapter Close then succeeds. Ignore setup calls when asserting the
+	// adapter's reverse-registration retry order.
+	first := &orderedRetryLease{id: "first", failuresRemaining: 2, calls: &calls}
+	second := &orderedRetryLease{id: "second", failuresRemaining: 2, calls: &calls}
 
 	firstErr := makePendingCloneCleanupForTest(t, &orderedRetryOwner{lease: first})
 	secondErr := makePendingCloneCleanupForTest(t, &orderedRetryOwner{lease: second})
+	calls = nil
 
 	tx := &partialNestedStageArrayTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
 	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}

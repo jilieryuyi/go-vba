@@ -510,6 +510,11 @@ type publicHostArgumentTransactionAdapter struct {
 	pendingStageCleanupTokens []*interpreter.CleanupDependencyToken
 	pendingDependentStageCleanupTokens []*interpreter.CleanupDependencyToken
 	cleanupDependencyErr error
+	// cleanupRegistrationVersion advances whenever a cleanup callback transfers
+	// a new obligation. Close snapshots it before draining detached batches and
+	// stops immediately if a Release callback registers work, so a later queue
+	// in the same Close pass cannot consume that newly transferred obligation.
+	cleanupRegistrationVersion uint64
 
 	// Lifecycle state is guarded by mu. Once Close is requested, no new
 	// transaction operation may enter, even when cleanup or the underlying
@@ -1008,7 +1013,19 @@ func (t *publicHostArgumentTransactionAdapter) Close() error {
 	for t.activeOperations > 0 {
 		t.lifecycleCond.Wait()
 	}
+	cleanupRegistrationVersion := t.cleanupRegistrationVersion
 	t.mu.Unlock()
+
+	cleanupRegisteredDuringPass := func() error {
+		t.mu.Lock()
+		defer t.mu.Unlock()
+		if t.cleanupRegistrationVersion == cleanupRegistrationVersion {
+			return nil
+		}
+		return fmt.Errorf("%w: transaction adapter has cleanup registered during Close (clone=%d, stage=%d, dependent-stage=%d)",
+			ErrInvalidHostArgumentTransaction,
+			len(t.pendingCloneCleanup), len(t.pendingStageCleanup), len(t.pendingDependentStageCleanup))
+	}
 
 	// Do not close the underlying Host transaction while callback-snapshot
 	// leases remain unreleased. The adapter remains terminal to new operations,
@@ -1020,12 +1037,30 @@ func (t *publicHostArgumentTransactionAdapter) Close() error {
 	// callers stop retrying after observing the first error. Each helper
 	// preserves only its failed entries, so joining both errors is safe.
 	cloneCleanupErr := t.retryPendingCloneCleanup()
+	if registrationErr := cleanupRegisteredDuringPass(); registrationErr != nil {
+		t.mu.Lock()
+		t.closeInProgress = false
+		t.mu.Unlock()
+		return errors.Join(cloneCleanupErr, registrationErr)
+	}
 	stageCleanupErr := t.retryPendingStageCleanup()
+	if registrationErr := cleanupRegisteredDuringPass(); registrationErr != nil {
+		t.mu.Lock()
+		t.closeInProgress = false
+		t.mu.Unlock()
+		return errors.Join(cloneCleanupErr, stageCleanupErr, registrationErr)
+	}
 	// The dependency registry, rather than the mere presence of a failed
 	// Clone Rollback queue entry, decides which dependent Stage snapshots are
 	// safe to release. This lets independent dependent-stage obligations make
 	// progress while explicitly linked snapshots remain blocked by CanComplete.
 	dependentStageCleanupErr := t.retryPendingDependentStageCleanup()
+	if registrationErr := cleanupRegisteredDuringPass(); registrationErr != nil {
+		t.mu.Lock()
+		t.closeInProgress = false
+		t.mu.Unlock()
+		return errors.Join(cloneCleanupErr, stageCleanupErr, dependentStageCleanupErr, registrationErr)
+	}
 	if cleanupErr := errors.Join(cloneCleanupErr, stageCleanupErr, dependentStageCleanupErr); cleanupErr != nil {
 		t.mu.Lock()
 		t.closeInProgress = false
@@ -1140,6 +1175,7 @@ func (t *publicHostArgumentTransactionAdapter) retainPendingStageCleanup(value r
 	token, err := t.registerCleanupTokenLocked(hostCleanupOwnerStage)
 	t.pendingStageCleanup = append(t.pendingStageCleanup, value)
 	t.pendingStageCleanupTokens = append(t.pendingStageCleanupTokens, token)
+	t.cleanupRegistrationVersion++
 	return err
 }
 
@@ -1156,6 +1192,7 @@ func (t *publicHostArgumentTransactionAdapter) retainPendingDependentStageCleanu
 	}
 	t.pendingDependentStageCleanup = append(t.pendingDependentStageCleanup, value)
 	t.pendingDependentStageCleanupTokens = append(t.pendingDependentStageCleanupTokens, token)
+	t.cleanupRegistrationVersion++
 	return errors.Join(registerErr, linkErr)
 }
 
@@ -1169,6 +1206,7 @@ func (t *publicHostArgumentTransactionAdapter) retainPendingCloneCleanup(err err
 	t.pendingCloneCleanup = append(t.pendingCloneCleanup, pending)
 	token, registerErr := t.registerCleanupTokenLocked(hostCleanupOwnerClone)
 	t.pendingCloneCleanupTokens = append(t.pendingCloneCleanupTokens, token)
+	t.cleanupRegistrationVersion++
 	return token, registerErr
 }
 
