@@ -2697,19 +2697,21 @@ func TestStageCleanupRetriesForkJoinDependencyDAGAcrossFailures(t *testing.T) {
 		pendingStageCleanupTokens: tokens,
 		cleanupDependencies: registry,
 	}
+	// Both branches become eligible after the leaf completes. They are
+	// independent prerequisites of the root, so the same retry pass must
+	// attempt both branches before the root becomes eligible.
 	wantCalls := [][]int{
-		{0, 0, 0, 1},
-		{0, 0, 1, 2},
-		{0, 1, 2, 2},
+			{0, 0, 0, 1},
+		{0, 1, 1, 2},
 		{1, 2, 2, 2},
 		{2, 2, 2, 2},
 	}
-	wantQueues := []int{4, 3, 2, 1, 0}
+	wantQueues := []int{4, 3, 1, 0}
 	for pass := range wantCalls {
 		err := adapter.retryPendingStageCleanup()
-		if pass < 4 {
+		if pass < 3 {
 			if err == nil || !strings.Contains(err.Error(), "injected initial clone rollback release failure") {
-				t.Fatalf("pass %d error = %v, want one eligible diamond node failure", pass+1, err)
+				t.Fatalf("pass %d error = %v, want eligible diamond node failure(s)", pass+1, err)
 			}
 		} else if err != nil {
 			t.Fatalf("final diamond pass error = %v, want nil", err)
