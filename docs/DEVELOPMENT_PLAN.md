@@ -5099,7 +5099,21 @@ No Go tests were executed during this audit; no pass is claimed. CI ignored.
 - [x] Corrected the Office Type Library integration fixture to mark its `[out, retval]` Document parameter as `ByReference: true`. The importer intentionally keeps direction and VBA ByRef metadata distinct, and the fixture must represent the COM pointer parameter accurately.
 - [x] Extended `TestMapExecutionErrorClassifiesInterpreterFailures` with the uninitialized For loop / error 92 regression case.
 - [ ] Run focused local regressions:
-  `go test ./internal/interpreter -run '^(TestResumeLabelIntoInnerForEachInsideForRaisesError92|TestResumeStatementWithoutActiveErrorRaisesVBAError20|TestOfficeDispatchFixtureFlowsFromImportedTypeLibraryToRuntimeRequest|TestMapExecutionErrorClassifiesInterpreterFailures)$' -count=1 -v`
+  `go test ./internal/interpreter -run '^(TestGoToIntoUninitializedForExecutesTargetTailThenRaisesError92|TestGoToIntoUninitializedForEachWithPreservesReceiverAndRaisesError92|TestResumeLabelIntoForNestedInDoWithRaisesError92AfterTargetTail|TestResumeLabelIntoForEachNestedInDoWithRaisesError92AfterTargetTail|TestResumeLabelIntoInnermostNestedForEachRaisesError92|TestResumeLabelIntoInnerForInsideForEachRaisesError92|TestResumeLabelIntoInnerForEachInsideForRaisesError92|TestResumeStatementWithoutActiveErrorRaisesVBAError20|TestOfficeDispatchFixtureFlowsFromImportedTypeLibraryToRuntimeRequest|TestMapExecutionErrorClassifiesInterpreterFailures|TestInterpreterForLoopErrorSentinelAliasesRuntimeSentinel)
+- [ ] If focused tests pass, run `go test ./internal/interpreter -count=1`, then `go test ./... -json -timeout=300s`. CI ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Resume without active error precedence | Code change committed | 100% |
+| For Each uninitialized error mapping | Code and regression committed | 100% |
+| Office retval fixture metadata | Code fixture corrected | 100% |
+| Focused interpreter regressions | Not run in this environment | 0% |
+| Interpreter package and full repository tests | Await focused run | 0% |
+
+No Go tests were executed during this source-level repair; no test pass is claimed.
+- [x] Added a regression assertion that the interpreter loop-initialization sentinel matches the runtime sentinel via `errors.Is`.
+- [ ] Re-run the focused interpreter regressions after sentinel unification; no local test execution is available in the current workspace because it has Go 1.23.2 installed but no repository checkout.
+ -count=1 -v`
 - [ ] If focused tests pass, run `go test ./internal/interpreter -count=1`, then `go test ./... -json -timeout=300s`. CI ignored.
 
 | Work item | Status | Progress |
