@@ -1195,3 +1195,11 @@ Important newly verified contract conflict:
 - Root cause: fenced abort checked `State == Unknown` before checking the supplied epoch. Since the operation was already `CommitDecided`, the state check masked stale ownership. Fenced CompareAndTransition had the same precedence issue for stale requests with a mismatched expected state.
 - Commit `4575040dcc9ad25f2a7b843acd499db4abe164c3` moves epoch equality checks ahead of state checks in both in-memory fenced transition and fenced abort methods, after operation identity/fingerprint validation. No test assertion was weakened.
 - Validate focused handoff, stale transition/abort precedence, state-conflict behavior, and memory/file registry parity; then full local suite. Ignore CI/Actions. Tests not executed; status unverified.
+
+
+## Continuation — lease token fixture correction
+
+- Failure: `TestMutationBatchRecoveryCoordinatorUsesLeaseStore` observed `Host accepted token=""` while the coordinator forwarded a non-empty lease token.
+- Root cause: test adapter `batchMutationTestAdapter.AdvanceFencingEpoch` records the epoch before mutation, while `ApplyMutationWithLease` bound the token only when the epoch strictly increased. The same-epoch first mutation therefore never bound the token. This was a fixture modeling gap, not a production forwarding omission.
+- Commit `67d57b500a61285a81d8a89a32e840d7a1b98496` allows the fixture to bind a token at the current epoch only if no token has been bound yet. Same-epoch token replacement and stale epochs remain rejected. Production code unchanged.
+- Validate focused lease-store integration, same-epoch token replacement, stale epoch rejection, and lease handoff tests; then full local suite. Ignore CI/Actions. Tests not executed; status unverified.
