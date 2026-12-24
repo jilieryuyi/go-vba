@@ -697,6 +697,7 @@ func (array *NativeAutomationSafeArray) finishClose(pointer uintptr) error {
 	if cleanupErr := array.retryVariantCleanups(); cleanupErr != nil {
 		array.closeMu.Lock()
 		array.closing = false
+		array.closeWait = false
 		array.closeMu.Unlock()
 		return cleanupErr
 	}
