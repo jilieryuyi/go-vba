@@ -1,3 +1,18 @@
+## 2026-12-25 — Host transaction Close reentrant cleanup batch boundary
+
+- Fixed `host_argument.go`: the adapter now increments a mutex-protected cleanup registration version whenever Clone Rollback, Stage, or dependent-Stage cleanup is retained. `Close` snapshots the version after active operations drain and checks it after each detached cleanup queue pass. If a Release callback registers new work, this Close returns `ErrInvalidHostArgumentTransaction` immediately and leaves that work for the next Close pass.
+- Corrected the ordered retry fixture in `host_argument_test.go`: the clone setup rollback itself invokes Release once. The fixture now injects a setup failure and a first adapter-retry failure, then succeeds on the next Close; setup calls are excluded from the adapter-order assertion.
+- Reentrant Stage and dependent-Stage subtests remain grouped in the existing `host_argument_test.go`; no test file added.
+- Static diff review only. Go tests were not run in this GitHub-only session. Do not claim the reported failures are verified fixed until local focused tests pass. CI/Actions ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Retry fixture semantics | Corrected | 100% |
+| Close batch registration barrier | Implemented; runtime verification pending | 90% |
+| Reentrant Stage/dependent-Stage regression coverage | Existing cases retained; runtime verification pending | 85% |
+| Focused local tests | Not run | 0% |
+| Full local suite | Not run | 0% |
+
 ## 2026-12-25 — Source ByRef alias staging owns nested object graphs
 
 - Updated `internal/interpreter/context.go`: source alias stages now clone UDT/array snapshots and accepted writes into a dedicated `runtime.ObjectReferenceOwnerToken`. Replaced stage values are retired and released after the single representative write-back.

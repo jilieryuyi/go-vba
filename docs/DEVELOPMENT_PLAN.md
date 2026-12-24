@@ -1,3 +1,26 @@
+## 2026-12-25 — Host transaction Close cleanup-batch reentrancy
+
+- [x] Reproduced the ordering defect by tracing `Close`: it drained Clone Rollback, then immediately drained Stage and dependent-Stage queues, so a Release callback could register work in a later queue and have that new obligation consumed in the same Close pass.
+- [x] Added `cleanupRegistrationVersion` under the adapter mutex. Every transfer into Clone, Stage, or dependent-Stage cleanup queues advances the version.
+- [x] Snapshot the registration version after in-flight transaction operations drain. After each detached cleanup queue pass, abort the current Close immediately if any callback registered new work; leave the newly registered queue for the next explicit Close and do not cross the Host Close boundary.
+- [x] Corrected `TestRetryPendingCloneCleanupContinuesAfterEarlierHandleFailure`: creating each pending clone handle already attempts rollback once, so the fixture now injects two failures and clears setup-call observations before asserting adapter retry order.
+- [x] Existing root-package regression tests cover reentrant Stage and dependent-Stage registration from a Clone Rollback Release callback; kept them in `host_argument_test.go`.
+- [ ] Run the three reported tests locally and verify retry order, pending token ownership, and that Host Close is not called before the next Close pass.
+- [ ] Run adjacent Host transaction cleanup/reentrant Close tests, then the full local Go suite. Ignore all CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Clone retry failure fixture | Corrected setup rollback vs adapter retry failure counts | 100% |
+| Reentrant cleanup registration boundary | Versioned registration barrier added between each detached cleanup queue | 90% |
+| Stage/dependent-stage deferral regressions | Existing tests retained in root `host_argument_test.go`; runtime execution pending | 85% |
+| Cleanup retry order and token ledger | Existing assertions retained; local verification pending | 80% |
+| Focused local tests | Not run in this GitHub editing session | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+Implementation/test commit: `d3a52a8f5705af2051a05587bf530acbec84895f`.
+
+---
+
 ## 2026-12-25 — Extend source ByRef alias staging to owned object graphs
 
 - [x] Removed the previous conservative bypass for repeated ByRef aliases whose UDT/array snapshots contain owned Automation/Class references.

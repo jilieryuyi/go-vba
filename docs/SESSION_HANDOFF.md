@@ -1,3 +1,18 @@
+## Continuation — 2026-12-25 Host Close cleanup-batch reentrancy
+
+- Current remote `main` after implementation: `d3a52a8f5705af2051a05587bf530acbec84895f`.
+- User-reported failures addressed:
+  - `TestRetryPendingCloneCleanupContinuesAfterEarlierHandleFailure`: fixed test fixture accounting. `makePendingCloneCleanupForTest` invokes one rollback Release while constructing each pending handle, so `failuresRemaining: 1` was consumed before adapter Close. Now set to 2 and clear setup calls before asserting Close retry order.
+  - `TestHostAdapterCloseDefersStageCleanupRegisteredByReleaseCallback/{stage,dependent-stage}`: production fix. A Clone Rollback Release callback could register Stage cleanup that Close would then immediately drain in its next queue. Added `cleanupRegistrationVersion` to the adapter; increment on every retained cleanup obligation and abort Close after each queue if the version changed, preserving reentrant work for the next Close.
+- Modified only `host_argument.go` and existing `host_argument_test.go`; no new test files.
+- Diff reviewed. No local Go compilation/tests were executed in this session. Treat all verification as pending; CI ignored.
+- Next run locally:
+  `go test . -run '^(TestRetryPendingCloneCleanupContinuesAfterEarlierHandleFailure|TestHostAdapterCloseDefersStageCleanupRegisteredByReleaseCallback|TestHostAdapterCloseDefersCleanupRegisteredByReleaseCallback)$' -count=1 -v`
+  Then run adjacent Host adapter Close/cleanup tests, followed by `go test ./... -json -timeout=300s`. Preserve any new failures; do not infer a pass from CI.
+- Implementation/test commit: `d3a52a8f5705af2051a05587bf530acbec84895f`.
+
+---
+
 ## Continuation — 2026-12-25 source ByRef alias owned-graph staging
 
 - The plan/status update was committed at `62cc5ad4755617f13418ac1ab2b01857b886b80c`; this handoff-only update follows it directly on `main`. Re-read the branch head before the next code change.
