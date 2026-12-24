@@ -51,24 +51,27 @@ func TestBuildNativeAutomationSafeArrayClosedScopeRetriesLateVariantCleanupOnce(
 		},
 	}
 	_, err := BuildNativeAutomationSafeArray(value, &scope)
-	if err == nil || !strings.Contains(err.Error(), "late resource cleanup failed") {
-		t.Fatalf("BuildNativeAutomationSafeArray error=%v, want retained late-cleanup failure", err)
+	if err == nil || !strings.Contains(err.Error(), "VariantClear temporary SAFEARRAY element 1 failed") {
+		t.Fatalf("BuildNativeAutomationSafeArray error=%v, want retained temporary cleanup failure", err)
 	}
-	if putCalls != 1 {
-		t.Fatalf("SafeArrayPutElement calls=%d, want 1", putCalls)
+	// Close requested from the first PutElement is deferred by the active
+	// construction lease. Construction reaches the second element; its first
+	// clear fails and the final lease release retries it exactly once.
+	if putCalls != 2 {
+		t.Fatalf("SafeArrayPutElement calls=%d, want 2 while construction lease is active", putCalls)
 	}
-	if clearCalls != 2 {
-		t.Fatalf("VariantClear calls after build=%d, want 2 (one initial, one failed late cleanup)", clearCalls)
+	if clearCalls != 3 {
+		t.Fatalf("VariantClear calls after build=%d, want 3 (first element, failed clear, deferred retry)", clearCalls)
 	}
 
 	if err := scope.Close(); err != nil {
-		t.Fatalf("scope Close retry: %v", err)
+		t.Fatalf("scope Close after deferred retry: %v", err)
 	}
 	if clearCalls != 3 {
-		t.Fatalf("VariantClear calls after retry=%d, want 3", clearCalls)
+		t.Fatalf("VariantClear calls after completed cleanup=%d, want 3", clearCalls)
 	}
 	if err := scope.Close(); err != nil {
-		t.Fatalf("scope Close after successful retry: %v", err)
+		t.Fatalf("scope Close after successful cleanup: %v", err)
 	}
 	if clearCalls != 3 {
 		t.Fatalf("VariantClear repeated after success: calls=%d, want 3", clearCalls)
@@ -174,7 +177,7 @@ func TestBuildNativeAutomationSafeArrayRetainsNestedVariantClearFailureAfterPut(
 		outerPointer  = uintptr(0xA600)
 		nestedPointer = uintptr(0xB700)
 	)
-	createCalls, putCalls, clearCalls := 0, 0, 0
+	createCalls, putCalls, clearCalls, nestedClearCalls := 0, 0, 0, 0
 	destroyed := make([]uintptr, 0, 2)
 	safeArrayCreateCall = func(_, _ uintptr, _ unsafe.Pointer) (uintptr, error) {
 		createCalls++
@@ -205,12 +208,15 @@ func TestBuildNativeAutomationSafeArrayRetainsNestedVariantClearFailureAfterPut(
 		clearCalls++
 		layout := (*nativeVARIANTARGLayout)(pointer)
 		if AutomationVARTYPE(layout.vt) != AutomationVTArray|AutomationVTVariant {
-			t.Fatalf("temporary VARTYPE=%#x, want nested VT_ARRAY|VT_VARIANT", layout.vt)
+			// Recursive construction clears its scalar element before the
+			// outer temporary VARIANT receives the nested SAFEARRAY.
+			return originalClear(pointer)
 		}
+		nestedClearCalls++
 		if got := uintptr(binary.LittleEndian.Uint64(layout.unionBytes())); got != nestedPointer {
 			t.Fatalf("temporary nested pointer=%#x, want %#x", got, nestedPointer)
 		}
-		if clearCalls == 1 {
+		if nestedClearCalls == 1 {
 			return uintptr(uint32(0x80004005))
 		}
 		if hr := safeArrayDestroyCall(nestedPointer); int32(uint32(hr)) < 0 {
@@ -245,8 +251,8 @@ func TestBuildNativeAutomationSafeArrayRetainsNestedVariantClearFailureAfterPut(
 	if _, err := BuildNativeAutomationSafeArray(value, scope); err == nil {
 		t.Fatal("BuildNativeAutomationSafeArray succeeded, want temporary VariantClear failure")
 	}
-	if createCalls != 2 || putCalls != 1 || clearCalls != 1 {
-		t.Fatalf("construction calls: create=%d put=%d clear=%d, want 2/1/1", createCalls, putCalls, clearCalls)
+	if createCalls != 2 || putCalls != 1 || clearCalls != 2 || nestedClearCalls != 1 {
+		t.Fatalf("construction calls: create=%d put=%d clear=%d nested-clear=%d, want 2/1/2/1", createCalls, putCalls, clearCalls, nestedClearCalls)
 	}
 	if status := scope.Status(); status.PendingResources == 0 {
 		t.Fatalf("scope status after failed temporary clear = %+v, want retained cleanup", status)
@@ -257,14 +263,14 @@ func TestBuildNativeAutomationSafeArrayRetainsNestedVariantClearFailureAfterPut(
 	if !errors.As(firstCloseErr, &panicErr) {
 		t.Fatalf("first scope Close error=%v, want outer SafeArrayDestroy panic", firstCloseErr)
 	}
-	if clearCalls != 2 || len(destroyed) != 2 || destroyed[0] != nestedPointer || destroyed[1] != outerPointer {
+	if clearCalls != 3 || nestedClearCalls != 2 || len(destroyed) != 2 || destroyed[0] != nestedPointer || destroyed[1] != outerPointer {
 		t.Fatalf("first Close cleanup: clear=%d destroyed=%#v, want nested success then outer panic", clearCalls, destroyed)
 	}
 	if err := scope.Close(); err != nil {
 		t.Fatalf("scope Close retry of outer descriptor: %v", err)
 	}
-	if clearCalls != 2 {
-		t.Fatalf("VariantClear calls after outer retry=%d, want unchanged 2", clearCalls)
+	if clearCalls != 3 || nestedClearCalls != 2 {
+		t.Fatalf("VariantClear calls after outer retry=%d (nested=%d), want unchanged 3 (2 nested)", clearCalls, nestedClearCalls)
 	}
 	if len(destroyed) != 3 || destroyed[2] != outerPointer {
 		t.Fatalf("SafeArrayDestroy order after retry = %#v, want nested, outer panic, outer retry", destroyed)
@@ -272,7 +278,7 @@ func TestBuildNativeAutomationSafeArrayRetainsNestedVariantClearFailureAfterPut(
 	if err := scope.Close(); err != nil {
 		t.Fatalf("idempotent scope Close: %v", err)
 	}
-	if clearCalls != 2 || len(destroyed) != 3 {
+	if clearCalls != 3 || nestedClearCalls != 2 || len(destroyed) != 3 {
 		t.Fatalf("idempotent Close repeated cleanup: clear=%d destroyed=%#v", clearCalls, destroyed)
 	}
 }
