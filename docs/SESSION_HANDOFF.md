@@ -527,3 +527,13 @@ Next actions:
 - Updated `docs/DEVELOPMENT_PLAN.md` with this evidence and three isolated commands. No production code or test files changed in this continuation.
 - Next required evidence from the exact shell that ran Go: `git rev-parse HEAD`, `git rev-parse origin/main`, `git status --short`; then run each of the three isolated tests with `-count=1` and attach complete output. If all three pass individually, rerun the focused group to detect cross-test state leakage before the full suite.
 - No Go tests were executed in this GitHub-only environment. No pass is claimed. CI ignored; keep tests grouped in the existing Runtime test files.
+
+
+## Continuation — 2026-12-24 latest three lifecycle regressions
+
+- Current remote source was re-read from `main`. The reentrant retry implementation compares both cleanup generation and pass generation; `AutomationOwnedValue.Replace` rejects active snapshots and retains failed rejected-candidate cleanup; `snapshotPinned` retains nested clone rollback cleanup on the source owner when Begin cannot return a transaction.
+- The exact three regression tests are present in current remote files, but their reported failures contradict those source paths. No production change is justified until reproduced against the same current SHA; this may be a stale checkout or test binary/source mismatch.
+- Extended the existing `diagnose-owned-reference.ps1` list with the three failing tests. They execute in isolated processes and, if all isolated tests pass, in one shared process. Existing SHA/clean-worktree gate and environment/logging behavior are preserved. No new test files.
+- Commits: diagnostic runner update and development-plan update are recorded on `main`; see current branch history.
+- Next: in the exact Windows checkout run `git pull --ff-only origin main` then `./diagnose-owned-reference.ps1`. Supply printed HEAD and full `go-vba-build/owned-reference-diagnostic.log`. Do not run another full-suite attempt until focused results are understood.
+- No Go tests were run in this GitHub-only environment. CI ignored; no pass claimed.
