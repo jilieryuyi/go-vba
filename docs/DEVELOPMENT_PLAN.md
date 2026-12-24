@@ -5095,7 +5095,7 @@ No Go tests were executed during this audit; no pass is claimed. CI ignored.
 ## 2026-12-25 — Interpreter Resume / For Each error mapping and Office retval fixture
 
 - [x] Removed static missing-label validation for `Resume Label`. Unlike GoTo/GoSub destinations, a Resume target is only meaningful while an error handler is active; when no error is active, execution must report VBA error 20 before attempting target lookup. Active-handler target resolution remains in the execution loop.
-- [x] Added interpreter-level classification of both the interpreter's `ErrForLoopNotInitialized` sentinel and `runtime.ErrForLoopNotInitialized` as VBA error 92. The runtime catalog already defines error 92; the interpreter mapper had omitted the interpreter sentinel and consequently fell back to error 5.
+- [x] Unified the interpreter's `ErrForLoopNotInitialized` with `runtime.ErrForLoopNotInitialized` instead of keeping two distinct errors. This preserves the expected `errors.Is` contract for loop-control failures as well as mapping them to VBA error 92; the previous separate interpreter sentinel was the reason the nested-loop regression still failed after adding only an error-number mapping.
 - [x] Corrected the Office Type Library integration fixture to mark its `[out, retval]` Document parameter as `ByReference: true`. The importer intentionally keeps direction and VBA ByRef metadata distinct, and the fixture must represent the COM pointer parameter accurately.
 - [x] Extended `TestMapExecutionErrorClassifiesInterpreterFailures` with the uninitialized For loop / error 92 regression case.
 - [ ] Run focused local regressions:
@@ -5111,3 +5111,5 @@ No Go tests were executed during this audit; no pass is claimed. CI ignored.
 | Interpreter package and full repository tests | Await focused run | 0% |
 
 No Go tests were executed during this source-level repair; no test pass is claimed.
+- [x] Added a regression assertion that the interpreter loop-initialization sentinel matches the runtime sentinel via `errors.Is`.
+- [ ] Re-run the focused interpreter regressions after sentinel unification; no local test execution is available in the current workspace because it has Go 1.23.2 installed but no repository checkout.
