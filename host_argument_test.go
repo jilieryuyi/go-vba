@@ -2424,9 +2424,10 @@ func TestStageSnapshotTokenCompletionBlockRetainsRetryQueueEntry(t *testing.T) {
 }
 
 type completionRaceCloneOwner struct {
-	onRetry func()
-	calls int
-	closed bool
+	onRetry   func()
+	failFirst bool
+	calls     int
+	closed    bool
 }
 
 type completionRaceCloneLease struct {
@@ -2442,7 +2443,7 @@ func (lease *completionRaceCloneLease) Close() error {
 		return nil
 	}
 	lease.owner.calls++
-	if lease.owner.calls == 1 {
+	if lease.owner.failFirst && lease.owner.calls == 1 {
 		return errors.New("injected initial clone rollback release failure")
 	}
 	if lease.owner.onRetry != nil {
@@ -2471,6 +2472,7 @@ func TestCleanupCompletionBlockDoesNotMaskSiblingProgress(t *testing.T) {
 				t.Fatalf("register blocker: %v", err)
 			}
 			raceOwner := &completionRaceCloneOwner{
+				failFirst: queue == "clone",
 				onRetry: func() {
 					if err := registry.AddCleanupDependency(blocker, token); err != nil {
 						panic(err)
