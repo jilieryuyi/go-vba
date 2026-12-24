@@ -1,3 +1,22 @@
+## 2026-12-25 — Strengthen deferred-cleanup retry assertions
+
+- [x] Added an explicit Release-call ledger for the independent cleanup registered reentrantly by the Clone Rollback callback. The test now proves the cleanup was attempted once during fixture rollback, retried once by the subsequent Adapter.Close, and not silently dropped.
+- [x] Strengthened both Stage and Dependent Stage subtests: after the second Close, assert the callback was not re-entered, the corresponding payload queue is empty, the matching cleanup-token queue is empty, and underlying Host Close ran exactly once.
+- [x] Kept the regressions in the existing root `host_argument_test.go`; no production behavior was changed.
+- [ ] Execute the two focused root tests and adjacent HostAdapter cleanup tests locally. Then run the full local Go suite; ignore CI results. No Go test execution is available from this GitHub editing session.
+- [ ] Continue the separate interpreter source-level Host UDT-array ByRef write-back issue. Existing Host procedure staging is keyed by Host argument identity, but source l-value UDT field and array-element proxies currently propagate assignments immediately through their parent cells; invocation-scoped grouping needs a separate design that preserves one Getter per explicit source occurrence and exactly one final setter.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reentrant Clone Rollback fixture preconditions | Corrected; focused run pending | 95% |
+| Reentrant deferred Clone cleanup assertions | Added exact Release-call ledger and retry proof | 100% |
+| Reentrant Stage / Dependent Stage assertions | Added post-retry queue/token drain and no-repeat checks | 100% |
+| Focused root package verification | Awaiting local execution | 0% |
+| Source l-value Host UDT-array ByRef write-back grouping | Root propagation path traced; invocation-scoped staging design still pending | 50% |
+| Full local Go test suite | Pending focused verification | 0% |
+
+---
+
 ## 2026-12-25 — Complete retryable deferred-cleanup fixture setup
 
 - [x] Follow-up inspection found a second fixture precondition: the independent `deferredErr` created with `orderedRetryLease` also had zero configured Release failures. Since `makePendingCloneCleanupForTest` requires rollback Release to fail, that helper could not produce its expected pending handle even after correcting the reentrant callback lease.
