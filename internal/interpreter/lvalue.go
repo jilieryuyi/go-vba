@@ -57,6 +57,8 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 		// A Host Property Get can return a UDT value. Resolve its concrete
 		// receiver cell before evaluating it as an Object; otherwise a chain
 		// such as root.Child.Record.Items can incorrectly fail at Object().
+		var receiver runtime.Variant
+		receiverResolved := false
 		if receiverCell, cellErr := c.resolveLValue(node.Receiver); cellErr == nil {
 			receiverValue, valueErr := receiverCell.currentValue()
 			if valueErr != nil {
@@ -65,15 +67,20 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 			if receiverValue.Kind() == runtime.UserDefinedKind {
 				return c.udtFieldCell(receiverCell, node.Name)
 			}
+			// Reuse the already-read receiver. Re-evaluating a Host Property Get
+			// here can duplicate observable getter calls for one source occurrence.
+			receiver, receiverResolved = receiverValue, true
 		}
-		if parent, parentErr := c.resolveUDTFieldParent(node.Receiver); parentErr == nil {
-			return c.udtFieldCell(parent, node.Name)
-		} else if !errors.Is(parentErr, ErrNotUDTFieldTarget) {
-			return nil, parentErr
-		}
-		receiver, err := c.Evaluate(node.Receiver)
-		if err != nil {
-			return nil, err
+		if !receiverResolved {
+			if parent, parentErr := c.resolveUDTFieldParent(node.Receiver); parentErr == nil {
+				return c.udtFieldCell(parent, node.Name)
+			} else if !errors.Is(parentErr, ErrNotUDTFieldTarget) {
+				return nil, parentErr
+			}
+			receiver, err = c.Evaluate(node.Receiver)
+			if err != nil {
+				return nil, err
+			}
 		}
 		object, err := receiver.Object()
 		if err != nil {
@@ -161,6 +168,8 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 			// Resolve a receiver l-value before recursively classifying its
 			// parent chain. A Host Property Get may return a UDT value that owns
 			// an array field; it is not an Object and must not reach Object().
+			var receiver runtime.Variant
+			receiverResolved := false
 			if receiverCell, cellErr := c.resolveLValue(member.Receiver); cellErr == nil {
 				receiverValue, valueErr := receiverCell.currentValue()
 				if valueErr != nil {
@@ -173,19 +182,24 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 					}
 					return c.arrayElementCellFromBase(member.Name, field, node.Arguments)
 				}
+				// Preserve this receiver read instead of invoking a Host getter
+				// again while falling through to indexed Object dispatch.
+				receiver, receiverResolved = receiverValue, true
 			}
-			if parent, parentErr := c.resolveUDTFieldParent(member.Receiver); parentErr == nil {
-				field, err := c.udtFieldCell(parent, member.Name)
+			if !receiverResolved {
+				if parent, parentErr := c.resolveUDTFieldParent(member.Receiver); parentErr == nil {
+					field, err := c.udtFieldCell(parent, member.Name)
+					if err != nil {
+						return nil, err
+					}
+					return c.arrayElementCellFromBase(member.Name, field, node.Arguments)
+				} else if !errors.Is(parentErr, ErrNotUDTFieldTarget) {
+					return nil, parentErr
+				}
+				receiver, err = c.Evaluate(member.Receiver)
 				if err != nil {
 					return nil, err
 				}
-				return c.arrayElementCellFromBase(member.Name, field, node.Arguments)
-			} else if !errors.Is(parentErr, ErrNotUDTFieldTarget) {
-				return nil, parentErr
-			}
-			receiver, err := c.Evaluate(member.Receiver)
-			if err != nil {
-				return nil, err
 			}
 			object, err := receiver.Object()
 			if err != nil {
