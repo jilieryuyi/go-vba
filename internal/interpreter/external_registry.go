@@ -1132,8 +1132,22 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 	for i, index := range valueIndices {
 		supplied[index].Value = ownedIndices[i]
 	}
+	// A ByRef indexed property is one captured storage location. Its Get
+	// supplies the initial value once; subsequent reads in the callee must see
+	// that snapshot rather than repeatedly invoking external code. Cache only
+	// borrowed value graphs here: owned Automation graphs must retain their
+	// per-read ownership contract.
+	var cachedValue runtime.Variant
+	cached := false
 	read := func() (runtime.Variant, error) {
+		if cached {
+			return cachedValue.Clone(), nil
+		}
 		value, _, err := c.invokeBoundExternalMember(object, getBound, supplied)
+		if err == nil && !runtime.HasOwnedObjectReferences(value) {
+			cachedValue = value.Clone()
+			cached = true
+		}
 		return value, err
 	}
 	write := func(value runtime.Variant, kind ast.AssignmentKind) error {
@@ -1141,6 +1155,13 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 			handled, err := c.assignRegisteredExternalMember(object, memberName, value, kind)
 			if !handled && err == nil {
 				return fmt.Errorf("%w: external property %s has no matching setter", ErrUnsupportedMember, memberName)
+			}
+			if err == nil && handled {
+				if runtime.HasOwnedObjectReferences(value) {
+					cached = false
+				} else {
+					cachedValue, cached = value.Clone(), true
+				}
 			}
 			return err
 		}
@@ -1165,6 +1186,13 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 		_, handled, err := c.invokeBoundExternalMember(object, bound, setterArguments)
 		if !handled && err == nil {
 			return fmt.Errorf("%w: external indexed property %s has no matching setter", ErrUnsupportedMember, memberName)
+		}
+		if err == nil && handled {
+			if runtime.HasOwnedObjectReferences(value) {
+				cached = false
+			} else {
+				cachedValue, cached = value.Clone(), true
+			}
 		}
 		return err
 	}

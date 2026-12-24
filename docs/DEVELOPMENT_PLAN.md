@@ -5384,3 +5384,24 @@ Code commit: `11736b7c3653d49e9846356ef8049c2e0c211106`.
 | Adjacent Host array ownership regressions | Pending focused verification | 0% |
 | Full local Go suite | Pending focused verification | 0% |
 
+
+
+## 2026-12-25 — Indexed external Property Get snapshot and interface object getter syntax
+
+- [x] Recorded the latest local report: full local suite exceeded the outer 5m15s window (exit 1), 349 failures; latest visible failures were repeated indexed external Property Get callbacks during ByRef forwarding and two interface-view tests whose object-returning Property Get bodies used implicit Let assignment.
+- [x] Updated `registeredExternalPropertyCell` to cache a successful borrowed (non-owned) Get snapshot for the lifetime of the ByRef l-value. Repeated reads now use the captured location value instead of re-invoking the external getter; successful writes refresh the snapshot, while failed writes leave the last committed snapshot intact. Owned Automation graphs retain their existing per-read ownership behavior and are not cached.
+- [x] Corrected the two object-returning interface Property Get test bodies to use explicit VBA `Set PropertyGetName = object` syntax. This preserves strict Let/Set semantics rather than weakening assignment validation.
+- [x] Kept changes in existing `internal/interpreter/external_registry.go` and `internal/interpreter/interface_view_test.go`; no new test file.
+- [ ] Run the three latest focused regressions locally, then adjacent indexed external Property Get/Put ByRef and interface-view object Property Get/Set cases.
+- [ ] Run the full local Go suite only after focused tests pass. Ignore CI/Actions results. No Go tests are executable in this GitHub-only session.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Avoid repeated indexed external Property Get for one captured ByRef location | Implemented on main | 100% |
+| Refresh borrowed snapshot after successful setter write | Implemented on main | 100% |
+| Preserve ownership semantics for owned Automation return graphs | Implemented on main | 100% |
+| Correct interface object Property Get test syntax | Implemented on main | 100% |
+| Focused regressions | Awaiting local execution | 0% |
+| Adjacent ByRef/property/interface regressions | Pending focused verification | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+

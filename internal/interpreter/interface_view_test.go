@@ -979,7 +979,7 @@ func TestHostObjectNamedPropertySetThroughInterfaceView(t *testing.T) {
 			&ast.ProcedureDeclaration{
 				Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure, Name: "_IObjectSlot_Value",
 				ReturnType: objectType,
-				Body: parseStatementsForContext("_IObjectSlot_Value = mValue"),
+				Body: parseStatementsForContext("Set _IObjectSlot_Value = mValue"),
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PrivateAccess, Kind: ast.PropertySetProcedure, Name: "_IObjectSlot_Value",
@@ -1079,7 +1079,7 @@ func TestInterfaceViewPropertySetThroughVBAAssignmentSyntax(t *testing.T) {
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: objectType}}},
 			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure, Name: "_IASTObjectSlot_Value",
-				ReturnType: objectType, Body: parseStatementsForContext("_IASTObjectSlot_Value = mValue")},
+				ReturnType: objectType, Body: parseStatementsForContext("Set _IASTObjectSlot_Value = mValue")},
 			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.PropertySetProcedure, Name: "_IASTObjectSlot_Value",
 				Parameters: []*ast.Parameter{{Name: "replacement", Type: objectType, Passing: ast.ByVal}},
 				Body: parseStatementsForContext("Set mValue = replacement")},

@@ -611,3 +611,16 @@ Next actions:
   `go test . -run '^(TestPublicHostTransactionAdapterStageArrayRetriesBothSnapshotsBeforeHostClose|TestPublicHostTransactionAdapterStageArrayReleasesSnapshotsAfterCallbackPanic|TestStageArrayCommitFailureRetriesHostOwnedNestedGraphReleaseBeforeCloseCompletes)$' -count=1 -v -timeout 30s`
 - Then run adjacent StageArray snapshot ownership, metadata validation, and nested UDT cleanup tests, followed by the full local suite.
 - No Go tests were run in this GitHub-only session. Do not claim verification complete; ignore CI/Actions results.
+
+
+## Continuation — 2026-12-25 indexed external Property Get and interface object Get
+
+- Latest supplied report: 349 failures; full local test command timed out at the outer >5m15s boundary. Three latest visible cases:
+  - `TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext`: Child receiver count was correct (2), but external indexed Property Get count was 25 rather than 2. Root cause: the ByRef l-value proxy invoked the external getter on every read while nested UDT field proxies and recursive ByRef forwarding repeatedly read the same captured indexed location.
+  - `TestHostObjectNamedPropertySetThroughInterfaceView` and `TestInterfaceViewPropertySetThroughVBAAssignmentSyntax`: object-returning Property Get bodies assigned the object to the procedure result using implicit Let syntax, which correctly rejects object references.
+- Main fix caches successful non-owned values returned by `registeredExternalPropertyCell` for that ByRef l-value's lifetime. Successful writes update the cached snapshot; failed writes leave it unchanged. Owned Automation reference graphs are not cached, preserving their per-read ownership contract.
+- Corrected both interface-view object Property Get test bodies to use explicit `Set <PropertyGetName> = mValue`; no runtime Let/Set validation was relaxed.
+- Modified existing files only: `internal/interpreter/external_registry.go` and `internal/interpreter/interface_view_test.go`. No new test files.
+- Next run:
+  `go test ./internal/interpreter -run '^(TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext|TestHostObjectNamedPropertySetThroughInterfaceView|TestInterfaceViewPropertySetThroughVBAAssignmentSyntax)$' -count=1 -v -timeout 30s`
+- Then run adjacent indexed external Property Get/Put ByRef and interface-view object Property Get/Set tests, followed by the full local suite. This session did not execute Go tests. Ignore CI/Actions results.

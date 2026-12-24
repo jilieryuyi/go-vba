@@ -1177,3 +1177,21 @@
 | Adjacent Host array ownership regressions | Pending focused run | 0% |
 | Full local Go test suite | Pending focused run | 0% |
 
+
+
+## 2026-12-25 — Indexed external property and interface object getter status
+
+- Latest report: 349 failed cases; full local test command exceeded 5m15s. Latest visible failures were `TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext`, `TestHostObjectNamedPropertySetThroughInterfaceView`, and `TestInterfaceViewPropertySetThroughVBAAssignmentSyntax`. CI/Actions are ignored.
+- Main implementation now caches a successful non-owned value returned by the indexed external Property Get l-value proxy, preventing repeated external Get callbacks when a ByRef parameter is forwarded/read multiple times. Successful Let/Set writes refresh the cache; failed writes preserve it. Owned object-reference graphs are deliberately not cached to avoid aliasing ownership obligations.
+- The two interface-view test getters now use explicit `Set` assignment for object-returning Property Get procedures. The runtime's Let-vs-Set validation remains strict.
+- Changes are in the existing external registry implementation and interface-view test file; no new files. No Go tests were run in this session.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Indexed external Property Get callback snapshot | Implemented on main | 100% |
+| Successful setter cache refresh | Implemented on main | 100% |
+| Owned object graph ownership safety | Preserved; needs regression verification | 100% |
+| Interface Property Get object-return syntax | Corrected in tests | 100% |
+| Focused regression verification | Awaiting local run | 0% |
+| Adjacent tests and full local suite | Pending focused run | 0% |
+
