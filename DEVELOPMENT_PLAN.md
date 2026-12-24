@@ -3872,3 +3872,21 @@ The supplied failure predates this fixture correction. Source-level ownership ac
 - [ ] Rerun the focused success and callback error/panic tests against synchronized current `main`; use only a fresh failure report to diagnose any remaining issue.
 
 This report is stale relative to the current fixture correction. No additional code change is warranted from this old output; runtime verification remains pending.
+
+
+## 2026-12-25 — Reconcile nested UDT scalar Stage partial-clone rollback report
+
+- [x] Inspected the current `TestPublicHostTransactionAdapterStageScalarNestedUDTRetainsPartialCloneRollback` and its shared nested-UDT fixture. The test injects failure on the second native Retain, then injects one rollback Release failure; adapter Close is expected to retry the pending clone rollback before the caller-owned source is closed.
+- [x] Compared the supplied run time (`2026-12-25T06:08:03+08:00`) with subsequent current-main cleanup scheduler changes. The report predates `0c792cd6785f` (`2026-12-25T06:37:42+08:00` local), which changed clone/stage cleanup retry handling to preserve dependency-blocked obligations rather than treating sibling progress as completion. It also predates later Host transaction cleanup changes.
+- [x] Re-read current `retryPendingCloneCleanup`: failed rollback handles remain queued and are retried by adapter Close; no source-level evidence from this old output justifies weakening ownership accounting or changing the expected balanced final count.
+- [ ] Re-run `go test -count=1 -run='^TestPublicHostTransactionAdapterStageScalarNestedUDTRetainsPartialCloneRollback$' -v -parallel=1 -timeout=1m0s .` against synchronized current `main`. If it still reports an imbalance, capture the current `retainCalls`/release deltas immediately after source construction, after failed Stage, after Close retry, and after source close to isolate whether the unmatched lease belongs to the source graph or the partial clone rollback.
+- [ ] Run the neighboring partial-clone rollback, scalar Stage, and Host transaction adapter cleanup retry tests, then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Trace injected Retain/Release failure sequence | Complete | 100% |
+| Compare failure run with subsequent cleanup retry implementation | Complete | 100% |
+| Fresh focused local rerun | Awaiting synchronized checkout | 0% |
+| Adjacent and full local verification | Pending focused result | 0% |
+
+The supplied failure predates the current cleanup retry implementation. The final `7/6` count alone does not identify whether the remaining lease is from the caller-owned nested UDT source or the partial clone rollback; do not change the expected ownership balance until a fresh run against current `main` isolates that owner. No local Go tests were executed in this GitHub editing session. CI/Actions ignored.
