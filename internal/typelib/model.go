@@ -934,7 +934,11 @@ func validatePropertyAccessorFamilies(library *Library, typ *Type) error {
 				(value.HasParamFlags && value.ParamFlags&(ParamFlagOut|ParamFlagRetval|ParamFlagLCID) != 0) {
 				return fmt.Errorf("property %q accessor %s final value parameter must be input-only", family.name, setter.InvokeKind)
 			}
-			if value.Optional || value.HasDefault || value.IsParamArray {
+			if value.IsParamArray {
+				return fmt.Errorf("property %q accessor %s cannot use its final ParamArray parameter %q as the assigned value slot",
+					family.name, setter.InvokeKind, value.Name)
+			}
+			if value.Optional || value.HasDefault {
 				return fmt.Errorf("property %q accessor %s final value parameter must be input-only and required", family.name, setter.InvokeKind)
 			}
 		}
