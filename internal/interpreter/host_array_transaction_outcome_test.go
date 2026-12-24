@@ -715,8 +715,8 @@ func TestCurrentOwnedHostArrayReadRetriesSourceReleaseFailure(t *testing.T) {
 	}
 	// Preserve the per-ID ownership state before teardown so a later failure
 	// distinguishes source-read cleanup from Context.Close retry behavior.
-	beforeCloseActive := host.state.active
-	beforeCloseIDs := cloneObjectReferenceIDs(host.state.activeIDs)
+	afterExecuteActive := host.state.active
+	afterExecuteIDs := cloneObjectReferenceIDs(host.state.activeIDs)
 	// Do not assert an aggregate count before teardown: the proxy read cache
 	// owns a separate snapshot in addition to the failed temporary graph. The
 	// post-Close identity set below verifies that both context-owned graphs
@@ -728,18 +728,18 @@ func TestCurrentOwnedHostArrayReadRetriesSourceReleaseFailure(t *testing.T) {
 	// Host property arrays remain alive until the explicit Host teardown below.
 	// Each array contains its default object plus two indexed objects.
 	if got, want := host.state.active, 6; got != want {
-		t.Fatalf("active object references after Context.Close = %d, want %d Host-owned references only (IDs=%v, pending Variant cleanup=%d, release attempts=%v; before Close: active=%d IDs=%v)", got, want, host.state.activeIDs, len(ctx.pendingVariantCleanup), host.state.releaseAttemptsByID, beforeCloseActive, beforeCloseIDs)
+		t.Fatalf("active object references after Context.Close = %d, want %d Host-owned references only (IDs=%v, pending Variant cleanup=%d, release attempts=%v; after Execute: active=%d IDs=%v)", got, want, host.state.activeIDs, len(ctx.pendingVariantCleanup), host.state.releaseAttemptsByID, afterExecuteActive, afterExecuteIDs)
 	}
 	wantIDs := map[string]int{
 		"a-default": 1, "a-0": 1, "a-1": 1,
 		"b-default": 1, "b-0": 1, "b-1": 1,
 	}
 	if len(host.state.activeIDs) != len(wantIDs) {
-		t.Fatalf("active object IDs after Context.Close = %v, want only Host-owned IDs %v", host.state.activeIDs, wantIDs)
+		t.Fatalf("active object IDs after Context.Close = %v, want only Host-owned IDs %v (after Execute: active=%d IDs=%v)", host.state.activeIDs, wantIDs, afterExecuteActive, afterExecuteIDs)
 	}
 	for id, want := range wantIDs {
 		if got := host.state.activeIDs[id]; got != want {
-			t.Fatalf("active object ID %q after Context.Close = %d, want %d (all IDs=%v, release attempts=%v)", id, got, want, host.state.activeIDs, host.state.releaseAttemptsByID)
+			t.Fatalf("active object ID %q after Context.Close = %d, want %d (all IDs=%v, release attempts=%v; after Execute: active=%d IDs=%v)", id, got, want, host.state.activeIDs, host.state.releaseAttemptsByID, afterExecuteActive, afterExecuteIDs)
 		}
 	}
 	if got := len(ctx.pendingVariantCleanup); got != 0 {
@@ -756,11 +756,13 @@ func TestCurrentOwnedHostArrayReadRetriesSourceReleaseFailure(t *testing.T) {
 			t.Fatalf("close Host property %s: %v", name, err)
 		}
 	}
-	if host.state.active != 0 {
-		t.Fatalf("active object references after retry and Host teardown = %d (IDs=%v)", host.state.active, host.state.activeIDs)
+	afterHostTeardownActive := host.state.active
+	afterHostTeardownIDs := cloneObjectReferenceIDs(host.state.activeIDs)
+	if afterHostTeardownActive != 0 {
+		t.Fatalf("active object references after retry and Host teardown = %d (IDs=%v; after Execute: active=%d IDs=%v)", afterHostTeardownActive, afterHostTeardownIDs, afterExecuteActive, afterExecuteIDs)
 	}
 	if host.state.clones != host.state.releases {
-		t.Fatalf("object reference clone/release mismatch: clones=%d releases=%d", host.state.clones, host.state.releases)
+		t.Fatalf("object reference clone/release mismatch: clones=%d releases=%d (after Host teardown: active=%d IDs=%v; after Execute: active=%d IDs=%v)", host.state.clones, host.state.releases, afterHostTeardownActive, afterHostTeardownIDs, afterExecuteActive, afterExecuteIDs)
 	}
 }
 
