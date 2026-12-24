@@ -2959,3 +2959,5 @@ This is a diagnostic regression addition, not a claim that the failing behavior 
 The cursor change is a production behavior fix; the read-set guard is defensive test-model hardening. Neither is marked verified until local test output is supplied.
 
 - [x] Restore the borrowed cursor with a scoped defer around statement dispatch, so error/panic unwinding cannot leave a stale active cursor on the context.
+
+- [x] Ensure a nested frame does not consume a GoSub return address inherited from its caller: it bubbles `Return` when its live stack depth has not grown beyond the inherited depth. A GoSub initiated inside that nested frame still has a greater depth and can be returned locally.
