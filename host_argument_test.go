@@ -17066,7 +17066,7 @@ func (a *batchMutationTestAdapter) ApplyMutationWithLease(ctx context.Context, r
 	if epoch == a.acceptedEpochs[key] && a.acceptedTokens[key] != "" && a.acceptedTokens[key] != token {
 		return ErrHostArgumentTransactionMutationStaleFencingEpoch
 	}
-	if epoch > a.acceptedEpochs[key] {
+	if epoch > a.acceptedEpochs[key] || (epoch == a.acceptedEpochs[key] && a.acceptedTokens[key] == "") {
 		a.acceptedEpochs[key] = epoch
 		a.acceptedTokens[key] = token
 	}
