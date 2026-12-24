@@ -378,14 +378,10 @@ func TestDictionaryPublicOperationsOnNilReceiverAreSafe(t *testing.T) {
 		{"Remove", func() error { return d.Remove(key) }},
 		{"SetCompareMode", func() error { return d.SetCompareMode(DictionaryCompareText) }},
 		{"SetKeyComparer", func() error { return d.SetKeyComparer(nil) }},
-		{"ItemsChecked", func() error { _, err := d.ItemsChecked(); return err }},
-		{"ReadMember", func() error { _, err := d.ReadMember("Count"); return err }},
 		{"LetMember", func() error { return d.LetMember("CompareMode", Long(0)) }},
 		{"SetMember", func() error { return d.SetMember("CompareMode", object) }},
 		{"InvokeMember Add", func() error { _, err := d.InvokeMember("Add", []Variant{key, value}); return err }},
 		{"InvokeMember Item", func() error { _, err := d.InvokeMember("Item", []Variant{key}); return err }},
-		{"InvokeMember Keys", func() error { _, err := d.InvokeMember("Keys", nil); return err }},
-		{"InvokeMember Items", func() error { _, err := d.InvokeMember("Items", nil); return err }},
 		{"InvokeDefault", func() error { _, err := d.InvokeDefault([]Variant{key}); return err }},
 		{"LetDefaultWithArguments", func() error { return d.LetDefaultWithArguments([]Variant{key}, value) }},
 		{"SetDefaultWithArguments", func() error { return d.SetDefaultWithArguments([]Variant{key}, object) }},
@@ -408,6 +404,22 @@ func TestDictionaryPublicOperationsOnNilReceiverAreSafe(t *testing.T) {
 	}
 	if err := d.SetMemberWithArguments("Item", []Variant{key}, value); !errors.Is(err, ErrDictionaryKeyMissing) {
 		t.Fatalf("nil Dictionary SetMember scalar error = %v, want ErrDictionaryKeyMissing", err)
+	}
+
+	// Snapshot/read APIs deliberately return empty values for a nil receiver.
+	if got, err := d.ItemsChecked(); err != nil || got.Kind() != ArrayKind {
+		t.Fatalf("nil Dictionary ItemsChecked = (%v, %v), want empty Array and nil error", got.Kind(), err)
+	}
+	if got, err := d.ReadMember("Count"); err != nil {
+		t.Fatalf("nil Dictionary ReadMember Count error = %v, want nil", err)
+	} else if count, _ := got.Int64(); count != 0 {
+		t.Fatalf("nil Dictionary ReadMember Count = %d, want 0", count)
+	}
+	for _, name := range []string{"Keys", "Items"} {
+		got, err := d.InvokeMember(name, nil)
+		if err != nil || got.Kind() != ArrayKind {
+			t.Fatalf("nil Dictionary InvokeMember %s = (%v, %v), want empty Array and nil error", name, got.Kind(), err)
+		}
 	}
 
 	// These read/cleanup helpers deliberately define harmless nil behavior.
