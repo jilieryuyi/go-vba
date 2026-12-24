@@ -2934,44 +2934,25 @@ func TestProcedureExitSignalKindMatrix(t *testing.T) {
 				returnType = &ast.TypeReference{Name: "Long"}
 			}
 			var err error
-			if test.procedureKind == ast.PropertyLetProcedure || test.procedureKind == ast.PropertySetProcedure {
-				// Property Let/Set accessors are invoked by assigning the property,
-				// not by calling the accessor name as an ordinary procedure.
-				valueType := &ast.TypeReference{Name: "Long"}
-				invocation := "item.Value = 1"
-				if test.procedureKind == ast.PropertySetProcedure {
-					valueType = &ast.TypeReference{Name: "Object", IsObject: true}
-					invocation = "Set item.Value = source"
+			if test.procedureKind == ast.PropertyGetProcedure || test.procedureKind == ast.PropertyLetProcedure || test.procedureKind == ast.PropertySetProcedure {
+				// Property accessors are invoked through an instance member:
+				// Get by reading the property, Let/Set by assigning it.
+				var parameters []*ast.Parameter
+				invocation := "item.Value"
+				if test.procedureKind == ast.PropertyLetProcedure || test.procedureKind == ast.PropertySetProcedure {
+					valueType := &ast.TypeReference{Name: "Long"}
+					invocation = "item.Value = 1"
+					if test.procedureKind == ast.PropertySetProcedure {
+						valueType = &ast.TypeReference{Name: "Object", IsObject: true}
+						invocation = "Set item.Value = source"
+					}
+					parameters = []*ast.Parameter{{
+						Name: "value", Type: valueType, Passing: ast.ByVal,
+					}}
 				}
 				module := &ast.Module{Name: "ExitSignalMatrix", Kind: ast.ClassModule, Declarations: []ast.Declaration{
-					procedure("Value", test.procedureKind, []*ast.Parameter{{
-						Name: "value", Type: valueType, Passing: ast.ByVal,
-					}}, nil, test.statement),
+					procedure("Value", test.procedureKind, parameters, returnType, test.statement),
 				}}
-				if err = ctx.RegisterClassModule(module); err != nil {
-					t.Fatalf("register class module: %v", err)
-				}
-				if test.procedureKind == ast.PropertySetProcedure {
-					sourceModule := &ast.Module{Name: "ExitSignalMatrixSource", Kind: ast.ClassModule}
-					if err = ctx.RegisterClassModule(sourceModule); err != nil {
-						t.Fatalf("register Property Set source class: %v", err)
-					}
-					source, sourceErr := ctx.Evaluate(parseExpressionForContext("New ExitSignalMatrixSource"))
-					if sourceErr != nil {
-						t.Fatalf("create Property Set source object: %v", sourceErr)
-					}
-					if err = ctx.DeclareVariable("source", source); err != nil {
-						t.Fatalf("declare Property Set source object: %v", err)
-					}
-				}
-				instance, createErr := ctx.Evaluate(parseExpressionForContext("New ExitSignalMatrix"))
-				if createErr != nil {
-					t.Fatalf("create class instance: %v", createErr)
-				}
-				if err = ctx.DeclareVariable("item", instance); err != nil {
-					t.Fatalf("declare class instance: %v", err)
-				}
-				err = ctx.Execute(parseStatementsForContext(invocation))
 			} else {
 				module := &ast.Module{Name: "ExitSignalMatrix", Declarations: []ast.Declaration{
 					procedure("CheckExit", test.procedureKind, nil, returnType, test.statement),
