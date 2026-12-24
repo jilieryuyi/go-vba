@@ -688,7 +688,17 @@ func EqualUDTDeclarationShape(expected, actual Variant) bool {
 		}
 		for name, expectedField := range expectedFields {
 			actualField, ok := actualByName[strings.ToLower(name)]
-			if !ok || !EqualUDTDeclarationShape(expectedField, actualField) {
+			if !ok {
+				return false
+			}
+			// Nothing is the default value of an object-typed UDT field, while
+			// an instantiated value may hold a non-nil Object. They describe the
+			// same field declaration; do not confuse the current reference value
+			// with the field's declared storage type.
+			if expectedField.Kind() == NothingKind && actualField.Kind() == ObjectKind {
+				continue
+			}
+			if !EqualUDTDeclarationShape(expectedField, actualField) {
 				return false
 			}
 		}
