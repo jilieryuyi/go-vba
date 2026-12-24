@@ -1,3 +1,16 @@
+## Continuation — 2026-12-25 source ByRef alias owned-graph staging
+
+- Current remote `main` HEAD: `a4c70eb29b2b5a662e45efcdf366436944b18402`.
+- Implementation commit: `3a573b6e77dabd9dabea700177d0d26962e7b93f`; regression commit: `a4c70eb29b2b5a662e45efcdf366436944b18402`.
+- `sourceByRefAliasStage` in `internal/interpreter/context.go` now owns snapshots/writes through a dedicated `ObjectReferenceOwnerToken`, retires replaced values, commits once through the first source l-value, and releases stage-owned values after commit. Clone rollback and failed Release are handed to the existing Context retry queues.
+- Added `TestSourceByRefAliasStageRetainsNestedUDTObjectGraph` to the existing `internal/interpreter/host_udt_array_byref_chain_test.go`; no new test file.
+- Static diff review only. No Go tests or local compilation were run here. CI/Actions ignored; do not claim validation.
+- Next: run focused tests:
+  `go test ./internal/interpreter -run '^(TestHostMemberUDTArrayNestedFieldByRefAliasChain|TestHostMemberMultidimensionalUDTArrayNestedFieldByRefAliasChain|TestSourceByRefAliasStageRetainsNestedUDTObjectGraph|TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext)$' -count=1 -v`
+- Then run adjacent ByRef/UDT/object-reference ownership tests in `internal/interpreter`, followed by the local full Go suite. Investigate source-level error/panic, failed commit, partial clone rollback, and failed stage Release semantics if focused tests expose issues. Keep related tests in existing module files; ignore CI results.
+
+---
+
 
 
 ## Continuation — 2026-12-22 latest 172-failure report

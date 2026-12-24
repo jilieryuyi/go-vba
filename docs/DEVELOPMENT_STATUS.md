@@ -1,3 +1,20 @@
+## 2026-12-25 — Source ByRef alias staging owns nested object graphs
+
+- Updated `internal/interpreter/context.go`: source alias stages now clone UDT/array snapshots and accepted writes into a dedicated `runtime.ObjectReferenceOwnerToken`. Replaced stage values are retired and released after the single representative write-back.
+- Failed clone rollback is registered with `retainPendingCloneCleanup`; failed stage-value Release is retained with `retainPendingHostLeaseCleanup`. This avoids shallow-copying owned references or silently dropping retryable cleanup.
+- Independent source argument evaluation/Getter effects and nested-call storage identity are preserved.
+- Added `TestSourceByRefAliasStageRetainsNestedUDTObjectGraph` to `internal/interpreter/host_udt_array_byref_chain_test.go`, keeping related interpreter ByRef regressions together.
+- No Go tests were run in this GitHub-only editing session. Focused and full local verification remain pending. Ignore CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Owned object graph staging | Implemented; runtime verification pending | 85% |
+| Alias publication and one final write-back | Implemented; focused regression execution pending | 80% |
+| Retryable partial-clone / stage cleanup | Wired to context retry queues; failure injection coverage pending | 75% |
+| Regression test consolidation | New test added to existing module test file | 70% |
+| Focused local tests | Not run | 0% |
+| Full local suite | Not run | 0% |
+
 
 
 ## 2026-12-22 — Latest 172-failure Owned Reference report reconciliation

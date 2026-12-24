@@ -1,3 +1,27 @@
+## 2026-12-25 — Extend source ByRef alias staging to owned object graphs
+
+- [x] Removed the previous conservative bypass for repeated ByRef aliases whose UDT/array snapshots contain owned Automation/Class references.
+- [x] Give each source alias group a dedicated `ObjectReferenceOwnerToken`; clone the initial and refreshed snapshots into that owner rather than shallow-copying or borrowing the caller's object-reference graph.
+- [x] Clone each accepted write into the stage owner, publish it to sibling alias proxies, and retain replaced snapshots until invocation teardown.
+- [x] Commit once through the first source l-value after activation/bound-argument cleanup and caller module restoration; then close the stage-owned graph. Failed clone rollback and failed Release cleanup are handed to the context's existing retry queues.
+- [x] Preserve independent evaluation of each explicit source argument and the original comparable storage identity for nested invocation forwarding.
+- [x] Added `TestSourceByRefAliasStageRetainsNestedUDTObjectGraph` to the existing `internal/interpreter/host_udt_array_byref_chain_test.go`; no new test file.
+- [ ] Verify focused source/Host UDT-array alias, nested forwarding, indexed Property Put failure/Resume Next, and owned-object lifetime tests locally.
+- [ ] Verify procedure error/panic and cleanup-panic paths under the new owned stage, then run the full local Go suite. CI/Actions results are ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Source alias stage owner for UDT/array object graphs | Implemented with dedicated owner token and clone/retire/release lifecycle | 85% |
+| Single representative write-back and sibling alias visibility | Existing staged commit path retained; regression execution pending | 80% |
+| Partial clone rollback / failed stage Release retention | Connected to existing context retry queues; failure injection coverage pending | 75% |
+| Consolidated interpreter regression coverage | Added object-graph lifetime test to existing module test file | 70% |
+| Focused local verification | Not run in this GitHub-only editing session | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+Main commits: implementation `3a573b6e77dabd9dabea700177d0d26962e7b93f`; regression `a4c70eb29b2b5a662e45efcdf366436944b18402`.
+
+---
+
 ## 2026-12-25 — Correct partial-Begin Close panic fixture semantics
 
 - [x] Traced `TestRecoverableBeginOperationRetainsPartialHandleWhenClosePanics` to its transaction double. The test asserted that the underlying transaction's Close counter advances on the initial attempt and again on the context cleanup retry, but reused `panicOnceCloseHostTransaction`, whose first Close panics *before* delegating. That fixture could never satisfy the asserted 1-then-2 underlying Close counts.
