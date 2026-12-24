@@ -621,3 +621,12 @@ Commits:
 
 
 - Follow-up correction: `17af3839e77ec9acd96770def3a4a7b3a020f11e` fixes the in-flight clone diagnostic counter declaration. Latest test source is now syntactically normalized by inspection; compilation and test execution remain unverified.
+
+
+## Latest user test report reconciliation (2026-12-24)
+
+- The newly reported failures still show the old assertion locations: Commit line 6625, delayed rejected-stage line 6678, and StageBatch line 7686.
+- Current main `17af3839e77ec9acd96770def3a4a7b3a020f11e` has moved these assertions and includes the new state diagnostics / corrected delayed-claimant expectation. Therefore the supplied output does not contain the diagnostic state from the current test source and cannot identify the current production-state failure.
+- Static review confirms the intended terminal path in `closeOwners`: once the transaction is closed and active Stage operations have quiesced, eligible pending partial-Clone cleanup is allowed through to `retryCleanupStatus(true)`. The StageBatch path similarly retains clone scopes when a retry pass overlaps another cleanup callback.
+- [ ] Obtain a focused run against exact latest main and inspect the Commit / Rollback state snapshots before changing retry scheduling again. Avoid speculative production changes that could reintroduce duplicate Release attempts.
+- Go tests were not run here; no pass is claimed. CI remains excluded.
