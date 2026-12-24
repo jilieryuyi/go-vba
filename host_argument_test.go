@@ -4115,6 +4115,12 @@ type blockingHostCleanupLease struct {
 
 func (lease *blockingHostCleanupLease) Close() error {
 	lease.closes++
+	// CloneOwnedObjectReferences performs an immediate rollback while the
+	// pending handle is being created. Fail that first attempt so the helper
+	// can return; block only the subsequent Adapter.Close retry.
+	if lease.closes == 1 {
+		return errors.New("injected initial clone rollback failure")
+	}
 	close(lease.entered)
 	<-lease.release
 	return nil
@@ -4157,8 +4163,8 @@ func TestHostAdapterConcurrentCloseIsRejectedDuringCleanup(t *testing.T) {
 	if _, err := adapter.Read(context.Background(), runtimebridge.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
 		t.Fatalf("Read during Close error = %v, want ErrInvalidHostArgumentTransaction", err)
 	}
-	if lease.closes != 1 || tx.closeCalls != 0 {
-		t.Fatalf("during first Close: lease closes=%d Host Close calls=%d, want 1/0",
+	if lease.closes != 2 || tx.closeCalls != 0 {
+		t.Fatalf("during first Close: lease closes=%d Host Close calls=%d, want 2/0",
 			lease.closes, tx.closeCalls)
 	}
 
@@ -4171,8 +4177,8 @@ func TestHostAdapterConcurrentCloseIsRejectedDuringCleanup(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("first Close did not finish after cleanup callback was released")
 	}
-	if lease.closes != 1 || tx.closeCalls != 1 {
-		t.Fatalf("final calls: lease closes=%d Host Close calls=%d, want 1/1",
+	if lease.closes != 2 || tx.closeCalls != 1 {
+		t.Fatalf("final calls: lease closes=%d Host Close calls=%d, want 2/1",
 			lease.closes, tx.closeCalls)
 	}
 	if err := adapter.Close(); err != nil {
