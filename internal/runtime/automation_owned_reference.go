@@ -334,31 +334,50 @@ func (cell *AutomationOwnedReferenceCell) Close() error {
 	cell.owner = nil
 	cell.closed = true
 	cell.version++
+	// Close is an explicit terminal cleanup request. Detach older retained
+	// owners/scopes as well as the published owner so cross-cell Release
+	// callbacks can complete a close chain without requiring an unrelated
+	// second RetryCleanup call.
+	pending := cell.pending
+	scopes := cell.pendingCleanup
+	cell.pending = nil
+	cell.pendingCleanup = nil
 	cell.mu.Unlock()
 
-	// Close only the value that was published when the cell was closed.
-	// Owners retained by earlier failed Write calls belong to the explicit
-	// RetryCleanup boundary; draining them here would retry A/B while closing
-	// C and violate the one-attempt-per-operation contract.
-	if owner == nil {
-		return nil
-	}
-	closeErr := owner.Close()
-	if closeErr != nil || owner.cleanupPendingStatus() {
-		cell.mu.Lock()
-		found := false
-		for _, pending := range cell.pending {
-			if pending == owner {
-				found = true
-				break
-			}
+	var result error
+	if owner != nil {
+		if closeErr := owner.Close(); closeErr != nil {
+			result = errors.Join(result, closeErr)
 		}
-		if !found {
-			cell.pending = append(cell.pending, owner)
+		if owner.cleanupPendingStatus() {
+			pending = append(pending, owner)
 		}
-		cell.mu.Unlock()
 	}
-	return closeErr
+	failed, pendingErr := closeOwnedValueList(pending)
+	result = errors.Join(result, pendingErr)
+
+	failedScopes := make([]*AutomationResourceScope, 0, len(scopes))
+	for i := len(scopes) - 1; i >= 0; i-- {
+		if closeErr := scopes[i].Close(); closeErr != nil {
+			result = errors.Join(result, closeErr)
+			failedScopes = append(failedScopes, scopes[i])
+		}
+	}
+	for left, right := 0, len(failedScopes)-1; left < right; left, right = left+1, right-1 {
+		failedScopes[left], failedScopes[right] = failedScopes[right], failedScopes[left]
+	}
+
+	cell.mu.Lock()
+	// Release callbacks may re-enter and enqueue new work while this detached
+	// batch is closing. Preserve failed older obligations ahead of that work.
+	if len(failed) != 0 {
+		cell.pending = append(failed, cell.pending...)
+	}
+	if len(failedScopes) != 0 {
+		cell.pendingCleanup = append(failedScopes, cell.pendingCleanup...)
+	}
+	cell.mu.Unlock()
+	return result
 }
 
 // RetryCleanup retries releases that previously failed during Write or Close.
