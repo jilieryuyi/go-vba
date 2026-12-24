@@ -3232,6 +3232,14 @@ func TestCrossProjectPanicUnwindsEveryFrameAndPreservesStaticStorage(t *testing.
 		t.Fatalf("register caller module: %v", err)
 	}
 
+	// Establish a non-default caller error mode in both projects so the
+	// panic-unwind assertions verify restoration rather than default state.
+	for name, context := range map[string]*EvaluationContext{"caller": caller, "target": target} {
+		if err := context.Execute(parseStatementsForContext("On Error Resume Next")); err != nil {
+			t.Fatalf("configure %s Resume Next mode: %v", name, err)
+		}
+	}
+
 	func() {
 		defer func() {
 			if recovered := recover(); recovered != "cross-project panic" {
