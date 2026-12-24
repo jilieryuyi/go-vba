@@ -3442,6 +3442,13 @@ func TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion(t *testing.T) {
 			if got, valueErr := selectorInteger.Int64(); valueErr != nil || got != int64(test.want) && test.expression == "2.5" {
 				t.Fatalf("selector %s evaluated as %v then CInt=%v, %v; upper even midpoint must be 2", test.expression, selectorValue, selectorInteger, valueErr)
 			}
+			if test.expression == "2.5" {
+				dispatchErr := ctx.ExecuteStatement(branch)
+				var signal *goSubSignal
+				if !errors.As(dispatchErr, &signal) || signal == nil || statementLabelKey(signal.label) != statementLabelKey("Second") {
+					t.Fatalf("dispatch 2.5 GoSub = %T (%v), signal=%#v; want GoSub Second", dispatchErr, dispatchErr, signal)
+				}
+			}
 			if err := ctx.Execute(program); err != nil {
 				t.Fatalf("execute On...GoSub with selector %s: %v", test.expression, err)
 			}
