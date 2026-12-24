@@ -4336,3 +4336,29 @@ The supplied failure log matches an earlier source/test revision, not the curren
 | Focused, adjacent, and full local verification | Pending | 0% |
 
 **Verification boundary:** GitHub main was inspected. No local Go test was executed in this session. The supplied test output does not match the current-main test symbols/assertions in the inspected files, so it is not safe to infer a production-code defect or alter current-main behavior from this report alone. CI results are excluded.
+
+
+## 2026-12-24 — Verify current-main SAFEARRAY test identities and execution boundary
+
+- [x] Confirmed the current main head is ee98af28a3fc88e107459a7663c88fc78087ee1c; compared it with the previously recorded c168744a and found only the subsequent plan-documentation commit, so no intervening source change explains the differing test output.
+- [x] Re-fetched the current-main SAFEARRAY implementation and both existing Windows test files.
+- [x] Verified the current closed-scope regression is named TestBuildNativeAutomationSafeArrayClosedScopeDefersAndRetriesTemporaryVariantCleanupOnce; its expected failure text is VariantClear temporary SAFEARRAY element 1 failed, and it asserts 2 PutElement calls and 3 VariantClear calls (including deferred retry).
+- [x] Verified the current nested VariantClear regression filters scalar temporaries by VARTYPE and targets VT_ARRAY|VT_VARIANT; it then verifies nested clear retry and outer descriptor destroy retry.
+- [x] Verified the current nested PutElement failure regression expects the child descriptor to be destroyed before parent cleanup, then the outer descriptor on parent Close. Its assertion text is descriptors destroyed before parent scope cleanup, not the text in the supplied failure report.
+- [x] Confirmed no additional test file is needed; all three regressions are already colocated in the two existing runtime Windows test files.
+- [ ] Obtain the exact local worktree revision and full test functions from the machine that produced the reported output. The current-main symbols and assertion strings do not match that output.
+- [ ] Execute the three current-main tests and neighboring resource-scope/SAFEARRAY tests on Windows/amd64. This session has no Windows host or checked-out repository; the container is Linux/amd64 and GitHub clone access is unavailable.
+- [ ] If the current-main tests fail on Windows, fix the demonstrated defect in the existing production/test files and rerun focused tests; otherwise reconcile the stale test runner output before proceeding.
+- [ ] Run the full local suite only after focused tests pass, retaining complete output. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify current-main head and intervening source changes | Complete; no source changes after recorded head | 100% |
+| Compare supplied failure identities/assertions with current main | Complete; all three differ in names or assertion text | 100% |
+| Confirm test-file organization | Complete; reuse two existing files | 100% |
+| Recover exact failing worktree revision | Blocked on originating local worktree | 0% |
+| Windows/amd64 focused execution | Blocked on Windows Go host | 0% |
+| Production fix | Not started; current source review has not established a reproducible production defect | 0% |
+| Adjacent and full local verification | Pending focused Windows execution | 0% |
+
+**Verification boundary:** GitHub source and commit comparison only. No Go tests were executed. The container reports Linux/amd64; cloning GitHub from the container failed because DNS/network access is unavailable. No CI results were used.
