@@ -250,7 +250,8 @@ func (g *hostArgumentTransactionMutationBatchRecoveryGate) Close() error {
 // best-effort portable fallback on other platforms.
 type FileHostArgumentTransactionMutationBatchRecoveryLeaseStore struct {
 	root string
-	rootIdentity os.FileInfo // identity captured at open; detects later path replacement
+	rootIdentity os.FileInfo // identity captured from the pinned directory handle
+	rootHandle *os.File // pins the directory identity against filesystem ID reuse
 	syncDir func(string) error // injectable in package tests; nil uses filesystem sync
 	closeGate func(*os.File) error // injectable in package tests
 }
@@ -357,7 +358,18 @@ func OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root string)
 	rootInfo, err := os.Stat(resolved)
 	if err != nil { return nil, fmt.Errorf("govba: inspect canonical recovery lease directory: %w", err) }
 	if !rootInfo.IsDir() { return nil, fmt.Errorf("govba: canonical recovery lease path %q is not a directory", resolved) }
-	return &FileHostArgumentTransactionMutationBatchRecoveryLeaseStore{root: resolved, rootIdentity: rootInfo}, nil
+	rootHandle, err := os.Open(resolved)
+	if err != nil { return nil, fmt.Errorf("govba: pin recovery lease directory: %w", err) }
+	handleInfo, err := rootHandle.Stat()
+	if err != nil {
+		_ = rootHandle.Close()
+		return nil, fmt.Errorf("govba: inspect pinned recovery lease directory: %w", err)
+	}
+	if !handleInfo.IsDir() || !os.SameFile(rootInfo, handleInfo) {
+		_ = rootHandle.Close()
+		return nil, fmt.Errorf("%w: recovery lease directory changed while opening", ErrHostArgumentTransactionStoreRootReplaced)
+	}
+	return &FileHostArgumentTransactionMutationBatchRecoveryLeaseStore{root: resolved, rootIdentity: handleInfo, rootHandle: rootHandle}, nil
 }
 
 func validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(root string, expected ...os.FileInfo) error {
