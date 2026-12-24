@@ -2486,3 +2486,10 @@ Static review only; no Go compilation or tests were executed. No runtime pass is
 - [ ] Run the focused Erase leak test and the new source-Release retry regression locally on this exact main revision.
 
 - [x] Held the owning Environment read lease across currentOwnedValue's entire read/clone/source-cleanup sequence. This closes a lifecycle gap where a Host Release callback could re-enter Environment.Close after currentValue released its nested lease but before a failed source Release had been queued for retry.
+
+
+## 2026-12-25 — Follow-up on compensation regressions
+
+- [x] Corrected the fixture used by TestMultiTargetHostArrayTransactionsReportCommittedCompensationErrorAndContinue: its initial array sentinel was 23 while the shared restoration assertion requires 17. The fixture now initializes 17, so the test checks compensation rather than failing on inconsistent setup data.
+- [ ] Investigate the remaining six-reference leak reported by the object-bearing ReDim/Erase transaction tests. The current test on main records per-ID ownership snapshots after Execute, after Context.Close, and after Host property teardown; obtain output from this exact revision before changing proxy snapshot lifetime or cleanup ownership.
+- [ ] Verify all focused tests locally on current main; no local Go test was run in this environment.
