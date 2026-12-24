@@ -1,5 +1,22 @@
 # Development Plan
 
+## Current task: Epoch-guarded receipt store Windows recovery-gate open failure
+
+- [x] Locate the failure at the initial file-backed recovery lease store operation in `TestEpochGuardedReceiptStoreRejectsDelayedOwnerAfterHandoff`, before receipt epoch-guard behavior is exercised.
+- [x] Inspect the current `main` implementation in `host_argument_transaction_mutation_batch_recovery_gate_open_windows.go`: root-relative create-or-open uses exclusive `FILE_CREATE`, falling back to `FILE_OPEN` only on name collision; the current diagnostic label is `NtCreateFile relative recovery gate`.
+- [x] Compare the supplied diagnostic (`NtCreateFile relative recovery gate open-if`) with the current source and confirm the log was produced by a stale/different build, not by the current `main` implementation.
+- [ ] On the Windows test host, sync `origin/main`, record `git rev-parse HEAD`, run `go clean -testcache`, and rebuild the exact failing test.
+- [ ] If the rebuilt test still fails, capture the new diagnostic and exact HEAD; investigate the actual `FILE_CREATE` or fallback `FILE_OPEN` NTSTATUS without changing access rights speculatively.
+- [ ] Run adjacent Windows root-relative recovery-gate creation, identity, reparse-point rejection, and receipt epoch-guard tests. Ignore CI results.
+
+Progress: 3/6 completed (50%).
+
+Verification: current source inspection establishes that the supplied `open-if` diagnostic cannot originate from the checked-in current Windows opener: the call path uses `FILE_CREATE` followed by `FILE_OPEN` on `os.ErrExist`, and emits a different error label. No production or test code was changed because the failing binary/source revision has not been reconciled. Target-host execution is required to determine whether a current-source failure remains.
+
+---
+
+# Development Plan
+
 ## Current task: Environment child registration versus parent Close contention
 
 - [x] Trace the race between `NewChildEnvironment` registration and `Environment.Close` through the parent dispatch lock.
