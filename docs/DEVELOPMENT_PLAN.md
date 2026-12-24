@@ -5005,3 +5005,12 @@ The supplied failure log matches an earlier source/test revision, not the curren
 - [x] This independently confirms that the user's reported failure at `on_error_test.go:2945` with `unknown CheckExit` is from a different source layout/revision than current `main`. No code change is safe until the local checkout is identified.
 - [ ] Request local `git rev-parse HEAD`, `git status --short`, and exact source lines 2937–2983. If local HEAD is behind, fast-forward to current main and rerun `go test ./internal/interpreter -run '^TestProcedureExitSignalKindMatrix$' -count=1 -v`.
 - [ ] Do not interpret the 373-failure full-suite report as evidence against the current fixture until the source revision mismatch is resolved. Full suite remains unverified; CI ignored.
+
+
+## 2026-12-25 — Reconfirm Exit matrix on latest main
+
+- [x] Re-fetched the repository default branch and confirmed current `main` is `114512ea9f8b334642edbc21c276a02e8f150c2e`.
+- [x] Re-read the committed `TestProcedureExitSignalKindMatrix` source around the reported location. Property Let/Set cases create a class instance and execute property assignment; only the non-property cases register and invoke `CheckExit`. The reported `unknown CheckExit` failure still does not match this source.
+- [x] Confirmed no intervening test-source change is needed to explain the report; the latest commit only records the line-number verification. No production or test code was changed in this follow-up.
+- [ ] Obtain the local checkout SHA, worktree status, source excerpt, and focused test output after synchronizing to `114512ea9f8b334642edbc21c276a02e8f150c2e`. Do not modify the runtime based on a failure from an unidentified source revision.
+- [ ] Once the matrix is verified, resume the outstanding TypeLib and Invoke focused Windows regressions, then the interpreter package and full local suite. CI ignored; no test pass is claimed.
