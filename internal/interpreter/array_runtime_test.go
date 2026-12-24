@@ -1529,12 +1529,6 @@ func TestExplicitIndexExpressionResolvesUDTArrayFieldLValue(t *testing.T) {
 					Type: &ast.TypeReference{Name: "LeafRecord"},
 				}},
 			},
-			&ast.VariableDeclaration{
-				Variables: []*ast.VariableDeclarator{{
-					Name: "record",
-					Type: &ast.TypeReference{Name: "Record"},
-				}},
-			},
 			&ast.ProcedureDeclaration{
 				Name: "SetSecond",
 				Kind: ast.SubProcedure,
@@ -1613,6 +1607,22 @@ func TestExplicitIndexExpressionResolvesUDTArrayFieldLValue(t *testing.T) {
 	}
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register module: %v", err)
+	}
+
+	// RegisterModule keeps module declarations in a distinct variable
+	// environment. Resolve the lvalue in that module scope rather than the
+	// caller's empty root scope, and declare the module-local UDT value there.
+	moduleState := ctx.modules[normalizeIdentifier(module.Name)]
+	if moduleState == nil {
+		t.Fatal("registered module state is missing")
+	}
+	previousVariables, previousModule := ctx.Variables, ctx.currentModule
+	ctx.Variables, ctx.currentModule = moduleState.variables, moduleState
+	defer func() {
+		ctx.Variables, ctx.currentModule = previousVariables, previousModule
+	}()
+	if err := ctx.Execute(parseStatementsForContext("Dim record As Record")); err != nil {
+		t.Fatalf("declare module-local UDT variable: %v", err)
 	}
 
 	expression := &ast.IndexExpression{
