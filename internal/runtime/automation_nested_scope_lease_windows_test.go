@@ -25,7 +25,8 @@ func TestNativeVariantNestedDecodeReusesOuterScopeLeaseDuringClose(t *testing.T)
 	binary.LittleEndian.PutUint64(result.layout.unionBytes(), uint64(pointer))
 
 	var scope AutomationResourceScope
-	if _, err := scope.Own(result.Clear); err != nil {
+	resource, err := scope.Own(result.Clear)
+	if err != nil {
 		t.Fatal(err)
 	}
 	releaseOuter, err := scope.BeginUse()
@@ -83,7 +84,14 @@ func TestNativeVariantNestedDecodeReusesOuterScopeLeaseDuringClose(t *testing.T)
 	case <-time.After(time.Second):
 		t.Fatal("Close did not finish after outer lease release")
 	}
-	if result.initialized {
-		t.Fatal("source VARIANT remains initialized after final Close")
+	if err := resource.WaitForClose(); err != nil {
+		t.Fatalf("VARIANT resource close attempt: %v", err)
+	}
+	result.mu.Lock()
+	initialized := result.initialized
+	result.mu.Unlock()
+	if initialized {
+		status := scope.Status()
+		t.Fatalf("source VARIANT remains initialized after final Close (resourceDone=%v scopeStatus=%+v)", resource.isDone(), status)
 	}
 }
