@@ -736,8 +736,14 @@ func TestModuleStaticResetRetainsEnvironmentDependencyTokenAcrossRetry(t *testin
 	if token == nil {
 		t.Fatal("failed Static Environment has no retained cleanup token")
 	}
-	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerEnvironment); got != 1 {
-		t.Fatalf("pending Environment tokens=%d, want 1", got)
+	// A failed tracked Close transfers the same retained token to the
+	// retry owner. The obligation remains pending, but it is no longer
+	// counted under the initial Environment-close owner.
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentRetry); got != 1 {
+		t.Fatalf("pending Environment retry tokens=%d, want 1", got)
+	}
+	if token.Owner() != cleanupOwnerEnvironmentRetry {
+		t.Fatalf("failed Static Environment token owner=%q, want %q", token.Owner(), cleanupOwnerEnvironmentRetry)
 	}
 	if module.staticLocals["worker"] != environment {
 		t.Fatal("failed Static Environment was removed from its owner registry")
