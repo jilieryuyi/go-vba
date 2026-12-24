@@ -3499,7 +3499,12 @@ func (s *sourceByRefAliasStage) write(writer *variable, value runtime.Variant, k
 	return nil
 }
 
-func (s *sourceByRefAliasStage) commit() error {
+func (s *sourceByRefAliasStage) commit() (err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = fmt.Errorf("source ByRef alias commit panicked: %v", recovered)
+		}
+	}()
 	if s == nil {
 		return nil
 	}
