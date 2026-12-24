@@ -2632,3 +2632,21 @@ The reported failure text is emitted by `Array.SetArrayAt` while retaining the s
 | Focused/full local verification | Not run in this editing session | 0% |
 
 Commits: `7fa6bf7d47995622a20a365057dc6aafe652c89d` (alias map), `c78e0ec76b217b30a88ca15892093a7603aa2b13` (Enum fixture), and `20cc97eb1c57bbf2f48cb0632125aacfed1bf328` (preserve sampled-empty callback result). No Go tests were executed here; no test pass is claimed.
+
+
+## 2026-12-25 — Verify the three reported failures against current main
+
+- [x] Re-read current `main` at `89a7e03f79a309fafda23f9c9f41abea07b27aba` and confirmed the Enum fixture carries `WithEnumType(enumName, identity)`.
+- [x] Confirmed the identity-less test still asserts an empty alias map, and the snapshot implementation now omits empty identity keys while preserving a pre-sampled empty result (no duplicate identity callback).
+- [x] Re-read `TestCurrentOwnedHostArrayReadRetainsPartialCloneRollbackInContext`: `failCloneIDs["second"]` is assigned only after both `SetArrayAt` fixture writes. The supplied failure at the second `SetArrayAt` therefore cannot originate from the current test's injected clone failure; the local source/revision differs from current main. No production rollback change is justified by that trace.
+- [ ] Required next evidence: synchronize exactly to `89a7e03f79a309fafda23f9c9f41abea07b27aba`, run the three focused tests with `-count=1`, and provide fresh output if any still fail.
+- [ ] After focused tests are clean, rerun `go test ./... -json -timeout=300s`; the earlier 334-failure run predates the current fixes and is not a verification result for this revision.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Enum declaration identity fixture | Corrected and rechecked on main | 100% |
+| Identity-less alias map | Corrected and rechecked on main | 100% |
+| Partial-clone rollback fixture ordering | Correct on main; local failure trace is revision-mismatched | 90% |
+| Source Release cleanup diagnostics | Execute / failed Close / successful Close / Host teardown diagnostics present | 100% |
+| Runtime ownership corrections | Awaiting reproducible failure on exact main revision | 0% |
+| Focused and full local Go tests | Not run by this GitHub-only editing session | 0% |
