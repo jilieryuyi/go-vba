@@ -1043,3 +1043,13 @@ Important newly verified contract conflict:
 - The handler test now reads `Err.Number` as its first statement. The earlier local report showing zero predates this test adjustment; do not treat it as confirmation of a remaining runtime bug.
 - Re-run the focused GoSub boundary and midpoint tests on latest main. If the assertion still fails, use the new `Int64=` diagnostic value before changing runtime code.
 - No production code changed and no Go tests were run in this editing session. Ignore CI/Actions.
+
+## Continuation — For Each nested GoSub total Variant subtype
+
+- Test commit: `647e479284627d5f9234d1138179f50317d44df2`.
+- `TestForEachResumeNextInsideNestedGoSubPreservesAllReturnFrames` calculates `total = total + item / divisor`. VBA `/` produces a floating-point result; after Resume Next changes divisor to 1, the remaining values sum to 5. The observed Variant is Double (kind 11), so calling `Int64()` fails with `VBA Variant subtype mismatch` even though the numeric result is correct. The test now uses `Float64()` for `total`; all Long counters continue using `Int64()`.
+- Current `main` `TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion` already has `wantCInt` expectations 0/2/2/4 separately from final selected values 3/2/2/3. The user's reported preflight `want 3` indicates a stale local test revision; sync local main before rerunning.
+- Focused command:
+  `go test ./internal/interpreter -run '^(TestForEachResumeNextInsideNestedGoSubPreservesAllReturnFrames|TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion)$' -count=1 -v -timeout 60s`
+- Then run adjacent nested GoSub/For Each Resume Next, Return-frame, and full local suite. Ignore CI/Actions.
+- No local Go tests were run in this editing session; runtime continuation behavior is not yet verified.
