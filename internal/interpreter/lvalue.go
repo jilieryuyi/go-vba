@@ -54,6 +54,18 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 				return c.moduleMemberCell(module, node.Name)
 			}
 		}
+		// A Host Property Get can return a UDT value. Resolve its concrete
+		// receiver cell before evaluating it as an Object; otherwise a chain
+		// such as root.Child.Record.Items can incorrectly fail at Object().
+		if receiverCell, cellErr := c.resolveLValue(node.Receiver); cellErr == nil {
+			receiverValue, valueErr := receiverCell.currentValue()
+			if valueErr != nil {
+				return nil, valueErr
+			}
+			if receiverValue.Kind() == runtime.UserDefinedKind {
+				return c.udtFieldCell(receiverCell, node.Name)
+			}
+		}
 		if parent, parentErr := c.resolveUDTFieldParent(node.Receiver); parentErr == nil {
 			return c.udtFieldCell(parent, node.Name)
 		} else if !errors.Is(parentErr, ErrNotUDTFieldTarget) {
