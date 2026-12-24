@@ -1,3 +1,24 @@
+## 2026-12-25 — Investigate recursive Class retention rollback and Host UDT-array ByRef write-back
+
+- [x] Confirmed the reported regression tests are present on current `main`: `TestCloneOwnedObjectReferencesForRollsBackPartialArrayRetention`, `TestHostMemberUDTArrayNestedFieldByRefAliasChain`, and `TestHostMemberMultidimensionalUDTArrayNestedFieldByRefAliasChain`.
+- [x] Read the full recursive-retention regression. Its contract is precise: the owner must end at closed/zero outstanding after the later disposed leaf rejects retention, while the first Class must remain alive with exactly its original caller reference (false/1). The caller reference is then explicitly released and must dispose the Class.
+- [x] Read both Host UDT-array alias regressions. They intentionally evaluate two separate source l-values (therefore two Child and Record getter calls), but both ByRef arguments alias the same nested array element; all mutations must produce value 6 and only one committed Host Record setter call. The multidimensional test covers non-default lower bounds.
+- [x] Confirmed current remote `main` head at inspection: `97954bdb15ac4f1bcca37ba21cd03456babe74a2`. Existing tests remain grouped in their current module files; no test file was added.
+- [ ] Trace recursive retention acquisition/rollback to identify why rollback consumes the caller's Class reference. Preserve ownership provenance: only release leases successfully acquired by this recursive retain attempt; do not compensate by retaining again or suppressing disposal.
+- [ ] Trace the Host-member/UDT-array ByRef proxy chain and commit boundary. Coalesce aliases by their shared root Host l-value identity so nested writes are staged and the Host setter runs once after successful parameter copy-back; preserve two independent getter evaluations and error propagation.
+- [ ] Implement the two fixes independently and extend the existing tests in the same two files only if an uncovered edge case requires it.
+- [ ] Run the three focused tests on the user's synchronized Windows checkout, then the related interpreter package tests. Only after focused success, run `go test ./... -json -timeout=300s`; ignore all CI results. The assistant has not executed the Go tests locally, so no test is marked passing.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Recursive Class retain rollback ownership accounting | Reproduced by supplied assertion; implementation trace pending | 35% |
+| Host UDT-array nested ByRef alias write-back | Reproduced by supplied setter count; implementation trace pending | 35% |
+| Multidimensional UDT-array alias coverage | Existing regression confirmed; fix pending | 35% |
+| Focused interpreter verification | Awaiting local Windows execution | 0% |
+| Full local Go test suite | Blocked on focused fixes; CI explicitly excluded | 0% |
+
+---
+
 ## 2026-12-24 — Check rejected-stage claim/release race against owner idempotence
 
 - [x] Inspected `AutomationOwnedValue.Close` in `internal/runtime/automation_owned_value.go`. It returns without releasing again when `closed && cleanup == nil && len(pendingCleanup) == 0`; therefore a second method-level Close call alone does not explain a second underlying Release count.
