@@ -14859,3 +14859,53 @@ func TestSnapshotHostArgumentTransactionsRejectsTypedNilCoordinatorAndHandle(t *
 		})
 	}
 }
+
+type typedNilHostArgumentTransactionCoordinator struct {
+	*atomicHostTransactionCoordinator
+	transaction *atomicHostTransaction
+}
+
+func (c *typedNilHostArgumentTransactionCoordinator) Begin(context.Context, string, []runtime.HostArgumentTransactionLocation) (runtime.HostArgumentTransaction, error) {
+	c.beginCalls++
+	return c.transaction, nil
+}
+
+func TestBeginHostArgumentTransactionRejectsTypedNilTransaction(t *testing.T) {
+	base := &atomicHostTransactionCoordinator{}
+	var typedNil *atomicHostTransaction
+	coordinator := &typedNilHostArgumentTransactionCoordinator{
+		atomicHostTransactionCoordinator: base,
+		transaction: typedNil,
+	}
+	descriptors := map[int]runtime.HostArgumentTransactionDescriptor{
+		0: {
+			Coordinator:    coordinator,
+			CoordinatorID:  coordinator.Identity(),
+			DomainIdentity: "workbook-1",
+			Location: runtime.HostArgumentTransactionLocation{
+				Identity: "cell-A1",
+				Handle:   "handle-A1",
+			},
+		},
+	}
+
+	scope, err := beginHostArgumentTransaction(
+		NewEvaluationContext(semantic.ModuleOptions{}),
+		context.Background(),
+		descriptors,
+		nil,
+	)
+	if scope != nil {
+		t.Fatal("transaction scope is non-nil for a typed-nil transaction")
+	}
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("begin error = %v, want ErrUnsupportedArgument", err)
+	}
+	if coordinator.beginCalls != 1 {
+		t.Fatalf("Begin calls = %d, want exactly one", coordinator.beginCalls)
+	}
+	if base.rollbackCalls != 0 || base.closeCalls != 0 {
+		t.Fatalf("cleanup callbacks for a nil transaction = Rollback %d, Close %d; want neither", base.rollbackCalls, base.closeCalls)
+	}
+}
+
