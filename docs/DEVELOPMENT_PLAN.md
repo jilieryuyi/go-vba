@@ -6550,3 +6550,25 @@ Implementation commits: 7624635e87b9f0664d4ae90872084b28b1cac5c6, dcbec5a04aa2a6
 | Adjacent lease regressions and full local suite | Pending | 0% |
 
 Test-fixture commit: ce684cd35b9132c723061ec70cf5351a61370d26. GitHub source editing does not execute Go tests; no test pass is claimed. CI/Actions ignored.
+
+
+## 2026-12-25 — Resolve Variant arrays in sequential UDT stream layouts
+
+- [x] Traced TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPreservesDestination to BuildVBAUDTStreamLayout rejecting every Variant array before the existing stream codec could use its established dynamic-array Variant element decoder.
+- [x] Updated the resolver: Variant arrays without explicit dimensions are represented as dynamic arrays with ElementKind EmptyKind (per-element Variant descriptors); explicitly dimensioned Variant arrays are represented as fixed Variant arrays with parsed declaration bounds.
+- [x] Reused the existing integration regression in get_put_file_test.go; no new test file or duplicate fixture added. The existing codec already supports dynamic Variant array elements through EmptyKind defaults and descriptor-based element decoding.
+- [x] Audited the reported Binary Loc branch against current main: binary_file_io.go already publishes start+n for io.ErrNoProgress after positive partial progress. Its exact Git blob SHA a3c612a1a7266e755ba9466a50cddf290f6e6717 matches the prior fix commit 0b24f50f36471d78db8ca1cb6fc7b2b8730646e1. The reported Loc=1 is therefore inconsistent with the current checked-in implementation; do not duplicate or weaken the existing fix. Verify the test checkout and fresh test binary before treating it as a new defect.
+- [ ] Run TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPreservesDestination (Binary and Random, both malformed element cases) locally.
+- [ ] Run TestBinaryAndRandomGetPreservePartialReadStateOnZeroProgress on the exact current main HEAD; capture git rev-parse HEAD and confirm the compiled source blob before any further change.
+- [ ] Run adjacent UDT stream Variant-array tests and Binary/Random partial-read, EOF, and no-progress tests; then focused interpreter package and full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Variant array resolver root cause | Complete | 100% |
+| Dynamic and fixed Variant array layout resolution | Committed on main | 100% |
+| Existing UDT malformed-element regression reuse | Complete | 100% |
+| Binary partial no-progress Loc audit | Existing fix verified by exact source blob | 100% diagnosis |
+| Focused runtime test execution | Awaiting local run | 0% |
+| Adjacent and full local Go tests | Pending | 0% |
+
+Implementation commit: bba11317e7d3399015cfcc65e4e18a9a1debd346. Existing Binary Loc fix: 0b24f50f36471d78db8ca1cb6fc7b2b8730646e1. GitHub source editing does not execute Go tests; no test pass is claimed. CI/Actions ignored.
