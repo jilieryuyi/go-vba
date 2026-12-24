@@ -1757,3 +1757,11 @@
 - [x] Changed the payload case to call `decodeSingleWALSnapshotJSON` directly on the payload bytes with trailing JSON. This tests the decoder's single-document contract at the correct boundary.
 - [x] Kept the envelope trailing-data test as an end-to-end WAL open test; no production code or new test file changed.
 - [ ] Run focused trailing-payload/envelope tests and adjacent strict snapshot JSON tests, then full local suite. Ignore CI/Actions. GitHub editing does not execute Go tests; no pass is claimed.
+
+
+## 2026-12-25 — Make rejected-cleanup zero value safe
+
+- [x] Diagnosed zero-value bug: `RetryCleanup` treated a nil transaction handle as an already discharged cleanup obligation, although only a successful prior Close establishes that state.
+- [x] Added explicit `cleanupComplete` state. Successful direct/owner cleanup marks it; repeated retries remain idempotent. Missing handle without completion now returns an error wrapping `ErrInvalidHostArgumentTransaction`.
+- [x] Applied the same missing-handle distinction to ownership transfer and owner-triggered retry paths so zero-value state cannot silently report successful cleanup.
+- [ ] Run focused zero-value, retry-after-success, transfer, and owner callback tests; then the broader transaction cleanup tests and full local suite. Ignore CI/Actions. GitHub editing does not execute Go tests; no pass is claimed.
