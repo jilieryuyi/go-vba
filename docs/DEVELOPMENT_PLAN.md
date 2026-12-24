@@ -5545,3 +5545,13 @@ Code commit: `11736b7c3653d49e9846356ef8049c2e0c211106`.
 - [x] Extended the traversal-local l-value cache with a stable-storage-identity-to-cell map. Host member and registered indexed external-property proxy constructors now reuse the same cell when the same storage identity is reconstructed through multiple receiver-classification paths in one ByRef source traversal.
 - [x] Passed the traversal cache through all relevant MemberExpression and CallExpression l-value paths. Each independent ByRef source occurrence still creates a fresh cache, preserving the contract of one initial getter per explicit source occurrence.
 - [ ] Validate getter counts, writeback, failed Put/Resume Next and context reuse. Run focused tests before any broader suite. This session cannot execute Go tests.
+
+
+## 2026-12-25 — Preserve ownership while caching UDT/array proxy reads
+
+- [x] Re-examined the unchanged getter-count failures after traversal-local proxy deduplication. The snapshot implementation explicitly declined to cache any Variant for which `runtime.HasOwnedObjectReferences` was true. The failing Host Record and indexed Property Get values are nested UDT/array graphs, so they continued to invoke their getters on each read even when the proxy cell was reused.
+- [x] Snapshot reads now retain an Environment-owned clone of owned UDT/array graphs and return a fresh AddRef-backed clone to each consumer. Borrowed/scalar graphs retain the existing lightweight clone path.
+- [x] Successful writes publish separately retained owned snapshots to each captured alias. Rejected writes restore the previous retained snapshot without transferring or duplicating its ownership.
+- [x] Capture Environment identity is stored per proxy snapshot. Nested procedure execution cannot accidentally register a long-lived ByRef snapshot under a callee Environment that closes before the original l-value.
+- [x] Refactored persistent l-value snapshot retention to accept the exact captured Environment while preserving dispatch-lease, panic, and pending-cleanup behavior.
+- [ ] Verify getter counts, independent alias ownership, rejected Put/Resume Next, Environment teardown, and full local suite. This session cannot execute Go tests.
