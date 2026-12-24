@@ -1088,3 +1088,11 @@
 - No further source change justified by static review. Tests remain grouped in the two existing module Optional files.
 - Focused Go tests, interpreter package, and full suite remain unexecuted in this session; require local Go execution. Do not claim pass based on inspection. CI/Actions excluded.
 - Current main HEAD before this documentation update: `ffdc3ec41f2353f851fecfd10f993c8d5d5d47b9`.
+
+
+## 2026-12-25 — Outstanding verification queue reconciliation
+
+- Cross-checked the repository-root development plan and identified the current local-validation blockers: Runtime Close/Retry + re-entrant LIFO, Windows nested VARIANT cleanup, property-put `puArgErr`, marshaled-interface cleanup order, failed-Unmarshal lease consumption, and the recently corrected Optional argument tests.
+- No new local failure output was supplied and no Go runtime is available in this GitHub editing session; therefore no speculative code change and no test-pass claim.
+- Next action is local focused Runtime/COM regression execution (Windows/amd64 for Windows-specific cases), then Runtime package and full suite. CI/Actions ignored.
+- Reviewed main HEAD: `6d23cc8e93efe24e76dad7d73e26709d435bbfc6`.
