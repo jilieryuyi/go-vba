@@ -3658,3 +3658,20 @@ Verification: the failing lookup occurred before any array-field resolution beca
 | Adjacent setter signature validation tests | Pending local execution | 0% |
 
 **Verification:** reviewed the changed validation branch and confirmed ParamArray is rejected before Optional/default checks. The focused test's expected sentinel and diagnostic now match the production validation path. Go tests were not executed in this remote GitHub-edit workflow; CI results are intentionally ignored.
+
+
+## 2026-12-24 — Make public Host Commit panic report unknown publication outcome
+
+- [x] Traced `TestExternalHostAdapterSessionCommitPanicReportsUnknownOutcomeWithoutRollback`: the public transaction adapter already wrapped Commit panics with `ErrHostArgumentCommitOutcomeUnknown` and marked the commit terminal, but `publicHostCallbackError.Error()` exposed only the panic text and omitted the required human-readable unknown-outcome diagnostic.
+- [x] Added an explicit `commit outcome is unknown` suffix only for Commit callback panics; retained the original panic detail and sentinel in the unwrap chain.
+- [x] Preserved terminal commit-attempt behavior: no automatic Rollback after a panic, and Close still runs for resource cleanup. Reused `host_argument_public_test.go`; no new test file.
+- [ ] Run the focused public Host adapter regression and adjacent Commit error/panic, Rollback prohibition, and Close cleanup tests locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Trace diagnostic versus sentinel mismatch | Complete | 100% |
+| Add explicit unknown-outcome panic diagnostic | Committed on main; awaiting focused test | 100% |
+| Focused Commit panic regression | Pending local execution | 0% |
+| Adjacent transaction terminal-outcome tests | Pending local execution | 0% |
+
+**Verification:** re-fetched the implementation and confirmed the message suffix is conditional on `name == "Commit"`; the wrapped `ErrHostArgumentCommitOutcomeUnknown` and adapter state transition remain unchanged. Go tests were not executed in this remote GitHub-edit workflow; CI results are intentionally ignored.
