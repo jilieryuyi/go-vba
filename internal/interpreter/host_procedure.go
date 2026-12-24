@@ -1341,7 +1341,7 @@ func snapshotHostArgumentLocations(parameters []*ast.Parameter, supplied []HostC
 	for inputIndex, parameterIndex := range positions {
 		if parameterIndex < 0 || parameterIndex >= len(parameters) ||
 			parameters[parameterIndex] == nil || parameters[parameterIndex].Passing != ast.ByRef ||
-			inputIndex >= len(supplied) || supplied[inputIndex].Reference == nil ||
+			inputIndex >= len(supplied) ||
 			supplied[inputIndex].Value.Kind() == runtime.MissingKind {
 			continue
 		}
