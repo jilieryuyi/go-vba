@@ -5121,6 +5121,31 @@ func TestVBAPrintWidthWrapsSpacingAndTab(t *testing.T) {
 	}
 }
 
+func TestVBAPrintSpcPreservesSpacesAcrossWidthWrap(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	if err := ctx.OpenFileNumber(44, "spc-width-wrap.txt", VBAFileOutput, VBAFileWrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.SetFileWidthNumber(44, 4); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.WriteLineFileNumber(44, "abc", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.WritePrintSpacesFileNumber(44, 2); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.WriteLineFileNumber(44, "q", false); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := string(fs.files["spc-width-wrap.txt"].data), "abc \r\n q"; got != want {
+		t.Fatalf("Spc crossing Width boundary = %q, want %q", got, want)
+	}
+	if err := ctx.CloseAllFiles(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 
 // TestVBAWidthExactBoundaryDoesNotEmitDuplicateRecordTerminator verifies
 // that automatic Width # wrapping satisfies Print's implicit line ending.
