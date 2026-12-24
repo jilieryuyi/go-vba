@@ -1346,9 +1346,9 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 	}
 	// A ByRef indexed property is one captured storage location. Its Get
 	// supplies the initial value once; subsequent reads in the callee must see
-	// that snapshot rather than repeatedly invoking external code. Cache only
-	// borrowed value graphs here: owned Automation graphs must retain their
-	// per-read ownership contract.
+	// that snapshot rather than repeatedly invoking external code. Owned
+	// Automation graphs are retained by the capture Environment and cloned
+	// for each read so every consumer keeps an independent ownership lease.
 	if snapshot == nil { snapshot = &externalPropertyReadSnapshot{} }
 	read := func() (runtime.Variant, error) {
 		revision := uint64(0)
@@ -1381,7 +1381,7 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 			if snapshotGroup != nil {
 				return snapshotGroup.publish(value, committedRevision, sharedRevision)
 			}
-			retained, retainErr := c.retainProxyReadSnapshotValue(value)
+			retained, retainErr := c.retainProxyReadSnapshotValue(snapshotOwner, value)
 			if retainErr != nil {
 				return retainErr
 			}
