@@ -2,6 +2,7 @@
 
 - [x] Re-fetch the reported files from remote `main`. The current `internal/interpreter/gosub_test.go` already declares `wantCInt int64` in `TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion`; the reported undefined-field compile error is therefore stale/local-source divergence, not a defect in current remote `main`. No unnecessary edit was made.
 - [x] Correct the fork/join cleanup DAG fixture to match the registry contract: `AddCleanupDependency(dependent, prerequisite)` means the dependent must be cleaned first. The leaf is now dependent on each branch, and each branch is dependent on the root, so the root is correctly blocked until both branches complete.
+- [x] Reconcile the DAG retry schedule with independent branch eligibility: after the leaf completes, both branches are unblocked in the same pass and must both be attempted before the root. Updated the expected release counts and queue lengths to model the actual diamond rather than serializing independent branches.
 - [x] Correct `TestRetryPendingCloneCleanupContinuesAfterEarlierHandleFailure` fixture accounting: the later-registered handle now fails during initial Clone rollback but succeeds on its first adapter retry; the earlier handle remains the single failed pending handle. This matches the test's expected reverse-registration retry order and pending count.
 - [x] Trace `TestStageArrayPartialNestedCloneRollbackCompletesBeforeHostClose`: the clone failure performs one rollback Release attempt, the first adapter Close performs one retry, and the second adapter Close performs the next retry. The fixture had configured four failures, which necessarily made the second Close fail; set the failure budget to two so it models exactly the two intended failures before successful retry. Keep Host Close boundary and ownership assertions unchanged.
 - [ ] Run the three focused Host regressions and GoSub selector test on the synchronized local `main` checkout.
@@ -16,7 +17,7 @@
 | Focused local verification | Not run in this GitHub editing session | 0% |
 | Full local Go suite | Not run in this GitHub editing session | 0% |
 
-Code commits: `45e9e366a30050996be9f441dbd8499faf2af5c3` (DAG and pending-handle fixtures), `a2f6866e496cd386cca436900a30771dac5d70d7` (nested rollback retry budget). No Go tests were executed in this GitHub editing session; no test pass is claimed. CI ignored.
+Code commits: `45e9e366a30050996be9f441dbd8499faf2af5c3` (initial DAG and pending-handle fixture corrections), `a2f6866e496cd386cca436900a30771dac5d70d7` (nested rollback retry budget), `aded64861d8ea171ec95d0012e2c8e0a2d578d1e` (parallel branch retry schedule). No Go tests were executed in this GitHub editing session; no test pass is claimed. CI ignored.
 
 ---
 
