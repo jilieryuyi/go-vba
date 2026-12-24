@@ -2935,3 +2935,13 @@ This entry records a source-level control-flow trace, not a test pass or a compl
 - [ ] Re-run both GoSub reset reproductions plus the plain/named Resume companions locally. No local Go execution is available in this remote GitHub editing session; CI ignored.
 
 This correction supersedes the tentative nested-frame state-loss explanation in the preceding entry. It records verified source structure, not a completed fix or test pass.
+
+
+## 2026-12-25 — Isolate On Error GoTo -1 inside a single-line If
+
+- [x] Add `TestOnErrorGoToMinusOneInsideSingleLineIfRetainsResumeCursor` to the existing `internal/interpreter/gosub_test.go` file. It isolates the nested-If reset/Resume handoff without any GoSub stack, so the result distinguishes a generic nested-frame issue from GoSub return-frame corruption.
+- [x] The regression asserts the original Err.Number, exactly one handler visit, execution after the fault, procedure completion, and no leaked handler/recovery/execution-frame state.
+- [ ] Run this focused test locally first. If it fails with error 20, fix the shared nested-If recovery handoff before revisiting GoSub stack behavior. If it passes, compare its recovery state with the two GoSub reset reproductions to isolate GoSub-specific corruption.
+- [ ] Run the existing plain Resume retry, named Resume, single-GoSub, and nested-GoSub reset tests after the focused regression. Local execution remains pending; CI ignored.
+
+This is a diagnostic regression addition, not a claim that the failing behavior is fixed.
