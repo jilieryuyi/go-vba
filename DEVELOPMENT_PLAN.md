@@ -3793,3 +3793,19 @@ Implementation commit: `e7a5299901f9d1a70ab4dee064040a914c6ba35d`.
 | Verify all midpoint CInt expectations and selected label index | Complete | 100% |
 | Isolate execution-frame PC transition / Return restoration | Pending | 0% |
 | Revalidate 32767 and run focused/full tests | Pending | 0% |
+
+## 2026-12-25 — Align UDT StageArray fixture declaration
+
+- [x] Traced `TestPublicHostTransactionAdapterStageArrayRetainsNativeReferencesInsideUDTFields`: the reported Type mismatch occurs while populating the source array, before the StageArray adapter or native-reference snapshot path is reached.
+- [x] Corrected the fixture so `ArrayWithBounds` declares the same `Record` UDT shape that is assigned to its element; `ArrayArgumentMetadata.ElementDefault` now uses that same UDT declaration. This keeps source value and metadata declarations consistent and preserves the nested native-object lease assertion.
+- [ ] Run the focused UDT StageArray test on the synchronized latest `main` checkout, then run the neighboring StageArray native-reference and metadata-default tests.
+- [ ] Run the Host transaction adapter test group and the full local Go suite after focused tests. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify pre-StageArray UDT array declaration mismatch | Complete | 100% |
+| Align source array and metadata UDT declarations in existing test | Committed on main | 100% |
+| Focused UDT/native-reference verification | Pending local run | 0% |
+| Host transaction adapter and full-suite verification | Pending local run | 0% |
+
+The supplied failure log is timestamped before the current fixture correction. The correction is source-reviewed but not runtime-verified in this GitHub editing session; no Go test pass is claimed.
