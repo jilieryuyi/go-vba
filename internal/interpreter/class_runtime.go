@@ -2807,13 +2807,29 @@ func (o *classInstance) bindHostMemberArguments(procedure *ast.ProcedureDeclarat
 		inputPositions[i] = -1
 	}
 	paramArrayIndex := -1
+	isPropertySetter := procedure.Kind == ast.PropertyLetProcedure || procedure.Kind == ast.PropertySetProcedure
+	if isPropertySetter {
+		// Property Let/Set index parameters may be Optional even though the
+		// final assigned-value parameter remains required. Validate those two
+		// parts independently instead of applying ordinary procedure ordering
+		// rules to the combined declaration.
+		if _, _, err := validatePropertySetterSignature(procedure); err != nil {
+			return nil, nil, err
+		}
+	} else {
+		_, validatedParamArrayIndex, err := validateProcedureParameters(parameters, true)
+		if err != nil {
+			return nil, nil, err
+		}
+		paramArrayIndex = validatedParamArrayIndex
+	}
 	required := 0
 	for i, parameter := range parameters {
 		if parameter == nil {
 			return nil, nil, fmt.Errorf("%w: nil class member parameter", ErrUnsupportedArgument)
 		}
 		if parameter.ParamArray {
-			if paramArrayIndex >= 0 || i != len(parameters)-1 || parameter.Optional || parameter.Passing != ast.ByVal || !isVariantParameter(parameter) {
+			if isPropertySetter || paramArrayIndex >= 0 || i != len(parameters)-1 || parameter.Optional || parameter.Passing != ast.ByVal || !isVariantParameter(parameter) {
 				return nil, nil, fmt.Errorf("%w: ParamArray must be the final ByVal Variant parameter", ErrUnsupportedArgument)
 			}
 			paramArrayIndex = i
