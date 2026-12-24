@@ -1501,3 +1501,11 @@
 - The multi-target Erase failure (46 clones, 40 releases) leaves exactly six references. Commit bdbd4dc adds the remaining object IDs to the existing failure message, so the next current-source run will reveal which graphs remain.
 - Static review confirms executeErase has deferred cleanup for both the original snapshots in plans and staged cleared values in pending. Do not change this cleanup path until the remaining IDs identify whether the Host values or the detached snapshots account for the six references.
 - No production code change; no Go tests or CI were run in this step.
+
+
+## 2026-12-25 — Multi-target Erase cleanup-stage accounting
+
+- Commit 8d6bfc3 adds per-ID snapshots at three boundaries in the existing multi-target object-bearing transaction test: after Execute, after context Close, and after final Host property release. This distinguishes transaction/context-owned references from the Host's final property graphs without speculative runtime changes.
+- Static review of the current Host fixture confirms its setter clones the incoming graph, closes the old property graph, then publishes the clone. Both B's initial setter and compensation setter report committed errors after publication; compensation subsequently restores A. The next focused run must show which IDs remain at each cleanup boundary.
+- The nested tests currently defer injected ID-specific failures until after construction-time source graph cleanup. The earlier temporary-child Release errors are therefore likely from a different local source revision; compare against current main before changing those fixtures.
+- No runtime code change; no Go tests or CI were run.
