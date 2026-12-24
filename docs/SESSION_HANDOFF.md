@@ -668,3 +668,15 @@ Next actions:
 - In `resolveLValue`'s indexed-member branch, resolve and inspect the receiver cell before recursive UDT-parent classification. This directly handles Host Property Get receivers returning UDT values.
 - Verify:
   `go test ./internal/interpreter -run '^(TestHostMemberMultidimensionalUDTArrayNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext)$' -count=1 -v -timeout 30s`
+
+
+## Continuation — 2026-12-25 current main Host UDT / indexed ByRef
+
+- Start from `main` HEAD `b124501b606d71453de4397d01ce0d2c15694c1b`; do not create a branch.
+- Latest static review covered `internal/interpreter/lvalue.go` and `internal/interpreter/external_registry.go`. Host-returned UDT receivers are probed as l-values before Object conversion. Indexed external Property Get identity is calculated before retained index clones are created, and interface-view wrappers are canonicalized for stable receiver identity.
+- Cache reads/publication are guarded by proxy generation and shared revision. Setter attempts invalidate before dispatch; successful writes publish against the post-dispatch revision. Owned Automation graphs are intentionally not cached.
+- Run next:
+  `go test ./internal/interpreter -run '^(TestHostMemberMultidimensionalUDTArrayNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext)$' -count=1 -v -timeout 30s`
+- Then run adjacent external property identity, shared snapshot revision, re-entrant cache publication, interface-view, and UDT array alias tests, followed by the full local suite.
+- All related tests stay in existing interpreter test files. No new test file was added.
+- This session did not execute Go tests. Do not claim a pass until local output is supplied. Ignore CI/Actions results.
