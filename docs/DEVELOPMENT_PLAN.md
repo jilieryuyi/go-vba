@@ -4082,3 +4082,19 @@ Verification: the failing lookup occurred before any array-field resolution beca
 | Focused/race/full test execution | Pending local Go/Windows environment | 0% |
 
 **Verification:** remote source inspection confirms `WaitForClose` now waits while a close-requested scope has active leases, coordinates with the final-lease close pass, and returns that pass's immutable result without initiating an unintended second retry. The regression asserts one failed deferred attempt, observable error, and a successful explicit retry. No Go tests were executed in this session.
+
+
+## 2026-12-24 — Reconcile stale ParamArray validation failure report
+
+- [x] Compare the reported failure diagnostic with the current `main` implementation and the existing regression fixture.
+- [x] Confirm `Library.Validate` invokes `validatePropertyAccessorFamilies` before generic member-parameter validation, and that the final setter-value check explicitly rejects `value.IsParamArray` with the stable diagnostic `final value parameter must be input-only and required`.
+- [x] Confirm the current `internal/typelib/model.go` does not contain the reported legacy diagnostic `cannot use its final ParamArray parameter ... as the assigned value slot`; do not change correct production validation to preserve that stale message.
+- [ ] Re-run `go test ./internal/typelib -run '^TestLibraryValidateRejectsMalformedPropertyAccessorDescriptors/Property_Let_final_value_is_a_ParamArray$' -count=1` from a worktree synchronized to the current `main` HEAD.
+- [ ] If the synchronized test still reports the legacy diagnostic, trace the actual executable/source revision before changing validation.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Compare failing output with current main source | Complete; static inspection | 100% |
+| Reconcile test output against synchronized checkout | Pending focused local execution | 0% |
+
+**Verification:** current `main` HEAD is `0b0d71eca5cbf9d26023c1cc488dedd898ba07c5`. In `internal/typelib/model.go`, the accessor-family validation runs before generic member checks and explicitly rejects a final ParamArray value slot using the expected diagnostic. The reported legacy diagnostic is absent from the current file. No Go test execution was available through the connected GitHub repository interface; CI results are ignored as requested.
