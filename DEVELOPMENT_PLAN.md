@@ -2064,3 +2064,22 @@ No Go tests were executed in this source-audit session.
 | Runtime package and full local suite | Pending | 0% |
 
 Test commit: `c38becb3fa0eac597893175eba6427fdd7f4dd6e`.
+
+
+## 2026-12-25 — Interface-view named Property Let/Set regressions
+
+- [x] Fixed Host named invocation validation for Property Let/Set: validate the full setter with `validatePropertySetterSignature`, which treats the final required value as distinct from Optional index parameters. Ordinary methods retain `validateProcedureParameters` and ParamArray behavior.
+- [x] Fixed interface Host write-back metadata: implementation-private parameter names are translated for binding, but returned `HostCallArgument` entries now restore the caller's public interface names and original order.
+- [x] Routed source-level class-interface Property Let/Set assignment through `classInterfaceView.assignPropertyWithArguments` before generic registered-external dispatch for both scalar and indexed member assignments. This preserves the static interface contract and assignment kind.
+- [x] Changes address the three supplied failures in `TestInterfaceViewSupportsNamedHostPropertyLetArguments`, `TestHostObjectNamedPropertySetThroughInterfaceView`, and `TestInterfaceViewPropertySetThroughVBAAssignmentSyntax`. Existing regressions remain in `internal/interpreter/interface_view_test.go`; no new test file.
+- [ ] Run those three tests with `-count=1 -v`, then the adjacent interface-view tests, `go test ./internal/interpreter -count=1`, and the full local suite. This GitHub editing session cannot execute Go; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Optional index + required setter value validation | Implemented; local verification pending | 95% |
+| Interface Host write-back name preservation | Implemented; local verification pending | 95% |
+| Source-level interface Set dispatch ordering | Implemented; local verification pending | 90% |
+| Focused interface-view verification | Pending | 0% |
+| Interpreter package and full local suite | Pending | 0% |
+
+Relevant commits: `cacea172`, `85bc3ab`, `3ecc64a`, `1db56ba`.
