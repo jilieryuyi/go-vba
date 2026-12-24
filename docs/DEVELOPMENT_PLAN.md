@@ -4980,3 +4980,9 @@ The supplied failure log matches an earlier source/test revision, not the curren
 | Previous TypeLib / Invoke regressions | Prior fixes remain committed; local verification pending | Pending |
 | Interpreter package | Pending local run | 0% |
 | Full local Go suite | Latest report 375 failures and outer timeout; pending rerun after fixture correction | 0% |
+
+## 2026-12-25 follow-up — Strengthen Property Set matrix input
+
+- [x] Re-audited the corrected Property Let/Set matrix against existing `property_test.go` patterns. Property Set is consistently exercised with a real class-instance object (`Set holder.Child = child`), while `Nothing` is used in separate cleanup/replacement scenarios.
+- [x] Tightened `TestProcedureExitSignalKindMatrix` to register a small source class and pass a real instance to `Set item.Value = source`; this keeps the test on the normal object-assignment dispatch path and avoids conflating Exit-target validation with null-object binding behavior. Commit: `a19ced0e4cd7c383bca05eba594017bf58640cec`.
+- [ ] Run the focused matrix locally, then interpreter package and full suite. No test execution is available in this GitHub editing session; CI remains ignored.
