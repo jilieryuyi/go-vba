@@ -660,3 +660,9 @@ Correction commit: `50656f2bd675049fd83bd17a7cec50064000a8e0`.
 
 Code commit: `f8fd30d2d43357fa134ed7904fc245b3542f0385`.
 Test commit: `360ba15171076c47f0469756d3fb917a15989a5f`.
+
+
+- [x] Follow-up static review caught an overly broad test edit that had changed the setup block in `TestAutomationOwnedReferenceCommitRejectsInFlightStageBatch` and left the target Rollback test's barrier on the old gate. Restored the unrelated test's original gate and moved the barrier setup to the target test's candidate gate; the target now uses independent snapshot/candidate gates throughout.
+- [ ] Re-run focused tests after this correction; no execution is available in this environment.
+
+Gate correction commit: `ae735befc3632a5f494d661c243098bad2ef00e1`.
