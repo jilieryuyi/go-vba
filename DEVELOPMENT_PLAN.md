@@ -2784,3 +2784,20 @@ Implementation/test commit: `9eefd0a85a951d3d202691a1276adfbd13c6275e`. This is 
 | Interpreter package and full local suite | Awaiting focused local test results | 0% |
 
 This entry records source inspection only. Existing runtime tests were read but not executed here. CI ignored.
+
+
+## 2026-12-25 — Preserve true snapshot reads across nested rollback
+
+- [x] Added `TestMemoryHostTransactionRollbackToSavepointRetainsSnapshotReadConflict` to the existing transaction-model test file.
+- [x] The regression reads a snapshot value inside a nested savepoint, rolls the savepoint back, then performs an external write. Commit must still detect the stale snapshot read and must not overwrite the external value.
+- [x] This complements the discarded-write regression: rollback removes write-only dependencies introduced by discarded staged writes, but it must not erase a real snapshot read that occurred before rollback.
+- [ ] Run both savepoint conflict regressions and the focused transaction-model tests locally; no Go tests were executed in this remote GitHub editing session. CI ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Savepoint-aware transaction conflict tracking | Active staged writes and durable snapshot reads now have separate colocated regressions; local execution pending | 98% |
+| Enum declaration identity failure reproduction | Requires fresh latest-main local output; strict checks retained | 0% |
+| Identity-less Host array alias map | Source change committed; local execution pending | 95% |
+| Interpreter package and full local suite | Awaiting focused local test results | 0% |
+
+Test commit: `3bcf7c2be5acb9054b1cb1880645ed7f64bf5d9d`. This adds regression coverage only; no local Go tests were executed here. CI ignored.
