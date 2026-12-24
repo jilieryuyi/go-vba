@@ -5187,5 +5187,6 @@ No production-code change or test pass is claimed in this triage entry.
 Commits on `main`:
 - `fa00af70f002d9cd3b0720de60c5d6a7b7ac397d` — `fix(interpreter): return uninitialized loop error after GoTo tail`
 - `2ffdc2815adc99e6f9f4ea23d191390daff1f30d` — `test(interpreter): assert retained static token retry ownership`
+- `074c8b03070a417e91726741d9ec383534e1eb0d` — `test(interpreter): verify retry token is discharged`
 
 No local Go test pass is claimed.
