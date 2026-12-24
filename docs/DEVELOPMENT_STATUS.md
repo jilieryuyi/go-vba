@@ -1443,3 +1443,21 @@
 - Existing `TestMutuallyOwnedClassInstancesCanDisposeWithoutRecursiveReentry` creates two instances, assigns one field reference in each direction, and asserts exactly one reference per instance before disposal. Adding a permanent initial reference to each new instance would make those counts two and break the existing lifecycle contract.
 - Therefore no runtime change was made for this mismatch. The test needs to model a caller-owned reference explicitly, or the public New/Evaluate root-lease contract must be redesigned consistently (including ReleaseObject and cycle cleanup). A clone rollback must continue to release all references it acquired.
 - Host UDT setter duplicate remains open. Required design is call-scoped alias staging and one commit after source-language procedure execution, not a global setter suppression.
+
+
+## 2026-12-25 — Interpreter caller-side Variant ownership handoff audit
+
+- `context.go`: UDT defaults are recursively constructed as structural values; array-field and UDT constructors at this boundary do not independently acquire native object-reference leases.
+- `arrays.go`: assignment RHS temporaries use `releaseAssignmentTemporary`; ReDim/Erase snapshots and staged values use `closeTransactionSnapshot`; failed releases are retained for context Close retry.
+- Procedure invocation: owned ByVal argument graphs are released after activation cloning; ByRef cells remain borrowed; source ByRef alias snapshots use a dedicated owner token and reverse-order teardown.
+- No confirmed caller-side ownership defect was found in these paths; no production change or new test file was made.
+- Open next item: trace duplicate Host Record setter calls in the existing mixed Host/UDT/array ByRef alias regressions. The key question is whether independently resolved source l-values share the same stable storage identity and therefore one source alias stage.
+- Static review only. No Go compile/tests executed; no pass claimed. CI/Actions ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| UDT default constructor ownership | Audited | 100% |
+| Assignment / ReDim / Erase temporary cleanup | Audited | 100% |
+| Procedure argument ownership handoff | Audited | 100% |
+| Host UDT alias grouping / single setter | Pending | 0% |
+| Focused and full local Go tests | Not run | 0% |
