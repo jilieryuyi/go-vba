@@ -442,6 +442,7 @@ type hostArrayObjectReferenceState struct {
 	failReleaseOnce   bool
 	failReleaseIDs    map[string]bool
 	failedReleaseIDs  map[string]bool
+	activeIDs         map[string]int
 	releaseAttempts   int
 }
 
@@ -454,6 +455,10 @@ type hostArrayObjectReference struct {
 func (o *hostArrayObjectReference) CloneAutomationObjectReference() (runtime.Object, error) {
 	o.state.active++
 	o.state.clones++
+	if o.state.activeIDs == nil {
+		o.state.activeIDs = make(map[string]int)
+	}
+	o.state.activeIDs[o.id]++
 	return &hostArrayObjectReference{state: o.state, id: o.id}, nil
 }
 
@@ -472,6 +477,10 @@ func (o *hostArrayObjectReference) Close() error {
 	}
 	o.closed = true
 	o.state.active--
+	o.state.activeIDs[o.id]--
+	if o.state.activeIDs[o.id] == 0 {
+		delete(o.state.activeIDs, o.id)
+	}
 	o.state.releases++
 	return nil
 }
@@ -660,7 +669,7 @@ func TestHostArrayReplacementRetriesEveryFailedObjectLeafIndependently(t *testin
 		}
 	}
 	if host.state.active != 0 {
-		t.Fatalf("active object references after retry and teardown = %d, want 0", host.state.active)
+		t.Fatalf("active object references after retry and teardown = %d, want 0; remaining IDs = %v", host.state.active, host.state.activeIDs)
 	}
 	if host.state.clones != host.state.releases {
 		t.Fatalf("clone/release mismatch = %d/%d", host.state.clones, host.state.releases)
