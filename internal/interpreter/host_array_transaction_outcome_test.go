@@ -640,6 +640,17 @@ func TestHostArrayReplacementRetainsOldObjectGraphWhenReleaseFails(t *testing.T)
 
 func TestHostArrayReplacementRetriesEveryFailedObjectLeafIndependently(t *testing.T) {
 	host := newObjectBearingOutcomeHostArrays(t)
+	assertActiveIDs := func(stage string, want map[string]int) {
+		t.Helper()
+		if len(host.state.activeIDs) != len(want) {
+			t.Fatalf("%s active IDs = %v, want %v", stage, host.state.activeIDs, want)
+		}
+		for id, count := range want {
+			if got := host.state.activeIDs[id]; got != count {
+				t.Fatalf("%s active ID %q count = %d, want %d (all IDs: %v)", stage, id, got, count, host.state.activeIDs)
+			}
+		}
+	}
 	host.state.failReleaseIDs = map[string]bool{"a-1": true, "a-default": true}
 	host.state.failedReleaseIDs = make(map[string]bool)
 	replacement, err := runtime.ArrayWithBounds(
@@ -659,12 +670,19 @@ func TestHostArrayReplacementRetriesEveryFailedObjectLeafIndependently(t *testin
 	if host.state.active == 0 {
 		t.Fatal("failed object-reference leaves were not retained for retry")
 	}
+	assertActiveIDs("after first failed replacement", map[string]int{
+		"a-1": 1, "a-default": 1,
+		"b-0": 1, "b-1": 1, "b-default": 1,
+	})
 	// The second replacement retries the two failed leaves while already
 	// released siblings remain closed and are never released a second time.
 	committed, writeErr = host.LetMemberWithOutcome("A", replacement)
 	if !committed || writeErr != nil {
 		t.Fatalf("replacement retry outcome = (%v, %v), want committed", committed, writeErr)
 	}
+	assertActiveIDs("after successful replacement retry", map[string]int{
+		"b-0": 1, "b-1": 1, "b-default": 1,
+	})
 	for name, value := range host.values {
 		if err := runtime.CloseOwnedObjectReferences(value); err != nil {
 			t.Fatalf("close Host value %s: %v", name, err)
