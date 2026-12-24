@@ -164,18 +164,6 @@ func (c *EvaluationContext) CleanupRegistrationErrors() []error {
 	return append([]error(nil), c.cleanupRegistrationErrors...)
 }
 
-// contextManagesEnvironment reports whether environment's cleanup
-// obligation is associated with this EvaluationContext. Read the owner under
-// the Environment lock because ownership may be established during teardown.
-func (c *EvaluationContext) contextManagesEnvironment(environment *Environment) bool {
-	if c == nil || environment == nil {
-		return false
-	}
-	environment.cleanupTokenMu.Lock()
-	defer environment.cleanupTokenMu.Unlock()
-	return environment.ownerContext == c
-}
-
 func (c *EvaluationContext) ensureEnvironmentCleanupToken(environment *Environment, owner string) (*CleanupDependencyToken, error) {
 	return c.resolveEnvironmentCleanupToken(environment, owner, true)
 }
