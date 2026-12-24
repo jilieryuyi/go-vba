@@ -217,7 +217,12 @@ func (c *EvaluationContext) GetFileBytes(number int, position *int64, count int)
 		return data, nil
 	}
 	if n, err := readFullVBAStream(file.stream, data); err != nil {
-		file.lastGetIncomplete = errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF)
+		// A non-EOF provider error does not establish a new physical EOF
+		// result. Preserve the previous EOF observation until a complete
+		// Get clears it or a short read reaches physical EOF.
+		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+			file.lastGetIncomplete = true
+		}
 		if n > 0 {
 			file.lastLoc = start + int64(n)
 		}
