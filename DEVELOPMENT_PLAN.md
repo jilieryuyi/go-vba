@@ -3017,3 +3017,20 @@ The supplied TestMemoryHostCoordinatorBeginsOneScopedTransactionForCanonicalLoca
 - [x] Assert continuation after the nested If and verify no handler, GoSub, call-stack, or execution-depth state leaks.
 - [ ] Run this new regression together with the corrected nested If/Select GoSub Return and plain Resume retry tests. GitHub source editing does not execute Go tests; all remain unverified until local output is supplied.
 - [ ] If this negative case fails, correct the inherited-depth ownership rule before changing GoSub stack sharing; if it passes but the positive Return tests fail, investigate the caller cursor synchronization/Return consumption path specifically.
+
+
+## 2026-12-25 — Correct On Branch Resume Next selector expectations
+
+- [x] Investigated the reported TestOnBranchSelectorConversionAndRangeErrorsAreResumable/GoSub/{Null,Nothing,Error}_selector failures against the exact test program and executeWithGoSubFrames error path.
+- [x] Confirmed runtime.CInt correctly raises VBA errors for Null (94), Nothing (91), and Error (13); out-of-range selectors raise the expected procedure-call/overflow errors.
+- [x] Confirmed the test installs On Error Resume Next, then places selected = 3 immediately after the failing On selector GoSub statement. Resume Next skips only the failed On Branch statement and continues with selected = 3. Therefore the observed Long value 3 is correct; expecting the initial value 0 was a test expectation defect, not a GoSub runtime defect.
+- [x] Updated the shared TestOnBranchSelectorConversionAndRangeErrorsAreResumable table in internal/interpreter/gosub_test.go: all invalid selector cases now explicitly expect selected == 3, with a comment documenting Resume Next statement-level behavior. GoTo and GoSub coverage remain together in the same test.
+- [ ] Run the focused On Branch conversion/range test locally for both GoTo and GoSub subtests. No Go test execution is available in this GitHub editing session.
+- [ ] Continue from the next deterministic local failure; do not infer that the reported 323 total failures are all caused by this selector expectation. Ignore CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose On Branch selector failures | Complete | 100% |
+| Correct invalid-selector Resume Next expectations | Committed on main | 100% |
+| Focused On Branch test verification | Awaiting local run | 0% |
+| Remaining reported interpreter failures | Awaiting fresh local output | 0% |
