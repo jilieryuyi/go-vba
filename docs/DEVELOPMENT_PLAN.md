@@ -4925,3 +4925,25 @@ The supplied failure log matches an earlier source/test revision, not the curren
 2. [ ] Execute `go test ./internal/semantic ./internal/interpreter -count=1` locally, followed by the full repository suite; ignore CI.
 
 **Progress:** regression added; local execution remains pending.
+
+
+## 2026-12-25 — Reconcile native event TypeLib self-reference and Invoke scope-lease regressions
+
+- [x] Recorded the latest local report: `go test ./... -json -timeout=300s` exceeded the outer 5m15s command window and reported 166 failing tests; the three retained failures are the multi-source native event TypeLib resolution test, ByRef synchronization during a concurrent scope Close, and native Invoke result cleanup after a panic. CI evidence is excluded.
+- [x] Confirmed the TypeLib failure in current source. Both `resolveInterfaceInheritanceWithProvider` and `ResolveCoClassInterfacesWithProvider` treated an explicitly qualified reference to the declaring library itself as an external dependency and incorrectly required that identity in `Library.References`.
+- [x] Fixed both provider resolution paths to return the already available owner snapshot when the requested identity equals `owner.Identity`. Commits: `e8989d69297d60fdfcd6a34cc5ee40f8d84d79eb` (source), `2bd97d747f7a842a634df02e4d378ab700daa63f` (regression test).
+- [x] Added one focused regression to the existing `internal/typelib/model_test.go` covering qualified local interface inheritance/member resolution and CoClass source-interface resolution. No new test file.
+- [x] Inspected the current Windows ByRef decode path: Invoke acquires an outer scope lease, and `syncByReferencesWithScopeLease(false)` plus the `VT_VARIANT` `readNative` path are intended to reuse it. The reported `begin native VARIANT decode scope use` error is not yet mapped to a confirmed call site; do not relax `BeginUse` globally because Close must reject new top-level leases.
+- [x] Inspected the panic regression and the native result cleanup registration. The reported four `VariantClear` calls are not explained by the single visible result registration in the current Invoke body; trace all scope-owned VARIANT registrations and the exact local revision before changing cleanup semantics.
+- [ ] Run the new TypeLib regression and `TestResolveNativeAutomationEventInterfacesResolvesMultipleSourcesAndInheritedMembers` on the user's Windows checkout at the updated main SHA.
+- [ ] Run `TestInvokeNativeAutomationDispatchHoldsScopeLeaseUntilSyscallReturns` alone with full verbose output; trace the precise nested `BeginUse` caller during ByRef decode. Preserve the outer-lease guarantee and Close's rejection of unrelated new uses.
+- [ ] Run `TestInvokeNativeAutomationDispatchReleasesScopeLeaseWhenInvokePanics` alone; identify each of the four cleanup registrations/callers and ensure the native result is cleared exactly once. Do not weaken the exact-once assertion.
+- [ ] After focused Windows tests pass, run the full local suite. The reported 166 failures and outer timeout remain unverified as a complete current-main run; do not infer that the TypeLib fix resolves the other failures. CI ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| TypeLib qualified self-reference resolution | Source fix and consolidated regression committed; local execution pending | 95% |
+| Invoke ByRef nested scope lease | Call path narrowed; exact failing nested lease acquisition not identified | 55% |
+| Invoke panic result cleanup exact-once | Visible result registration inspected; four-call source not yet identified | 45% |
+| Focused Windows regression suite | Pending user's local execution on updated main | 0% |
+| Full local Go test suite | Pending focused regressions; prior run timed out | 0% |
