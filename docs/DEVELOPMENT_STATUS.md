@@ -998,3 +998,11 @@
 - Existing Property Set tests in `property_test.go` confirm class-instance assignment is an established fixture pattern. No speculative code change made.
 - Required next evidence: local HEAD SHA, `git status --short`, and the current matrix source lines 2937–2983. The local checkout must be synchronized to `bacd2549d9051628ef9bd49f305149758dcdc250` before the focused matrix is rerun. If it reproduces there, investigate actual property dispatch from that exact source.
 - No Go test pass is claimed; CI ignored.
+
+ 
+## 2026-12-25 — Exact line-number cross-check
+
+- Re-fetched current `main` at `5f11d5daf47fbdcdf4df570eb7a78e4330cf3894`.
+- In the current `internal/interpreter/on_error_test.go`, line 2945 is the end of the Property Set branch's type-selection block, not an execution assertion. Property Let/Set assignment is at line 2974; `CheckExit` appears only in the non-property branch at lines 2977–2982.
+- Therefore the reported `on_error_test.go:2945` / `unknown CheckExit` output cannot correspond to the current committed file layout. No code was changed. Need the user's local HEAD, worktree status, and source excerpt before deciding whether a real runtime defect remains.
+- No Go test pass claimed; CI ignored.
