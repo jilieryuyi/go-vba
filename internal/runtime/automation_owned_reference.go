@@ -795,7 +795,7 @@ func BeginAutomationOwnedReferenceTransaction(cells ...*AutomationOwnedReference
 
 // Read returns a fresh independently owned copy of the staged value or
 // begin-time snapshot. The caller is responsible for closing that copy.
-func (tx *AutomationOwnedReferenceTransaction) Read(cell *AutomationOwnedReferenceCell) (AutomationValue, error) {
+func (tx *AutomationOwnedReferenceTransaction) Read(cell *AutomationOwnedReferenceCell) (snapshot AutomationValue, resultErr error) {
 	if tx == nil { return AutomationValue{}, fmt.Errorf("owned Automation transaction is nil") }
 	tx.mu.Lock()
 	if tx.closed {
@@ -819,6 +819,7 @@ func (tx *AutomationOwnedReferenceTransaction) Read(cell *AutomationOwnedReferen
 		tx.mu.Lock()
 		tx.activeOperations--
 		tx.mu.Unlock()
+		resultErr = errors.Join(resultErr, tx.retryCleanupAfterFinalOperation())
 	}()
 	snapshot, snapshotErr := owner.snapshotPinned(value)
 	if snapshotErr != nil {
@@ -835,9 +836,29 @@ func (tx *AutomationOwnedReferenceTransaction) Read(cell *AutomationOwnedReferen
 	return snapshot, snapshotErr
 }
 
+// retryCleanupAfterFinalOperation drains obligations that terminal cleanup
+// had to defer while Stage/StageBatch/Read operations were still active. The
+// final operation to leave is the first point at which those owners can be
+// retried without racing an admitted clone or snapshot pin.
+func (tx *AutomationOwnedReferenceTransaction) retryCleanupAfterFinalOperation() error {
+	if tx == nil {
+		return nil
+	}
+	tx.mu.Lock()
+	retry := tx.closed && tx.activeOperations == 0 &&
+		(tx.activeCleanupOperations == 0 || tx.activeTerminalCleanupOperations == 0) &&
+		(len(tx.pending) != 0 || len(tx.pendingImmediate) != 0 || len(tx.pendingCloneCleanup) != 0)
+	tx.mu.Unlock()
+	if !retry {
+		return nil
+	}
+	_, err := tx.RetryCleanupStatus()
+	return err
+}
+
 // Stage creates a private owned copy. Re-staging releases the previous staged
 // copy only after the replacement copy has been created successfully.
-func (tx *AutomationOwnedReferenceTransaction) Stage(cell *AutomationOwnedReferenceCell, value AutomationValue) error {
+func (tx *AutomationOwnedReferenceTransaction) Stage(cell *AutomationOwnedReferenceCell, value AutomationValue) (resultErr error) {
 	if tx == nil { return fmt.Errorf("owned Automation transaction is nil") }
 	tx.mu.Lock()
 	if tx.closed {
@@ -860,6 +881,7 @@ func (tx *AutomationOwnedReferenceTransaction) Stage(cell *AutomationOwnedRefere
 		tx.activeOperations--
 		tx.activeStages--
 		tx.mu.Unlock()
+		resultErr = errors.Join(resultErr, tx.retryCleanupAfterFinalOperation())
 	}()
 	// Reserve the cleanup sequence when the clone operation is admitted,
 	// before invoking provider code. Concurrent Clone callbacks may finish in
@@ -952,25 +974,28 @@ func (tx *AutomationOwnedReferenceTransaction) closeRejectedStage(owner *Automat
 			break
 		}
 	}
-	// A terminal Commit/Rollback cleanup pass drains pendingImmediate itself.
-	// Other serialized single-owner cleanups do not, so retain the immediate
-	// marker even while one of those callbacks is active. Its owner will drain
-	// the marker after the callback returns and releases cleanupMu.
-	terminalCleanupActive := tx.activeTerminalCleanupOperations != 0
-	if !immediate && !terminalCleanupActive {
+	// A terminal cleanup pass may be executing a provider Release callback
+	// without holding cleanupMu. Reentrant Stage must leave its rejected owner
+	// in pending, but not pendingImmediate: the active pass drains that mirror
+	// after callbacks and would otherwise consume the new obligation itself.
+	// pendingImmediate remains reserved for reentrancy under cleanupMu, where
+	// a later pass must promote it after the serialized callback returns.
+	cleanupPassActive := tx.activeCleanupOperations != 0
+	if !immediate && !cleanupPassActive {
 		tx.pendingImmediate = append(tx.pendingImmediate, owner)
 	}
 	tx.mu.Unlock()
 
-	if terminalCleanupActive {
+	if cleanupPassActive {
 		return cause
 	}
 	if !tx.cleanupMu.TryLock() {
-		// A serialized single-owner cleanup currently owns cleanupMu. It will
-		// drain this visible immediate obligation after its callback returns;
-		// re-entrant Stage must never block here.
+		// The active cleanup pass owns the serialization boundary. It will
+		// promote this visible pendingImmediate entry after its current
+		// provider callback returns; re-entrant Stage must never block here.
 		return cause
 	}
+	defer tx.cleanupMu.Unlock()
 
 	tx.mu.Lock()
 	// A concurrent RetryCleanup pass does not take cleanupMu; it may have
@@ -978,7 +1003,6 @@ func (tx *AutomationOwnedReferenceTransaction) closeRejectedStage(owner *Automat
 	// single-owner lock. In that case the retry pass already owns the Release.
 	if _, inFlight := tx.inFlightOwners[owner]; inFlight {
 		tx.mu.Unlock()
-		tx.cleanupMu.Unlock()
 		return cause
 	}
 	// Otherwise remove the optimistic queue entry and claim it in-flight
@@ -1014,29 +1038,7 @@ func (tx *AutomationOwnedReferenceTransaction) closeRejectedStage(owner *Automat
 		delete(tx.pendingOrder, owner)
 	}
 	tx.mu.Unlock()
-	tx.cleanupMu.Unlock()
-	var retryErr error
-	if closeErr == nil {
-		retryErr = tx.retryPendingImmediateAfterSerializedCleanup()
-	}
-	return errors.Join(cause, closeErr, retryErr)
-}
-
-// retryPendingImmediateAfterSerializedCleanup drains obligations queued by
-// concurrent or reentrant rejected Stage calls after a serialized Release
-// callback has returned. Terminal cleanup passes own their own immediate drain.
-func (tx *AutomationOwnedReferenceTransaction) retryPendingImmediateAfterSerializedCleanup() error {
-	if tx == nil {
-		return nil
-	}
-	tx.mu.Lock()
-	retry := tx.activeTerminalCleanupOperations == 0 && len(tx.pendingImmediate) != 0
-	tx.mu.Unlock()
-	if !retry {
-		return nil
-	}
-	_, err := tx.RetryCleanupStatus()
-	return err
+	return errors.Join(cause, closeErr)
 }
 
 // closeOneOwned reserves the owner's cleanup sequence before invoking its
@@ -1059,6 +1061,8 @@ func (tx *AutomationOwnedReferenceTransaction) closeOneOwned(owner *AutomationOw
 		tx.mu.Unlock()
 		return nil
 	}
+	defer tx.cleanupMu.Unlock()
+
 	tx.mu.Lock()
 	tx.assignPendingOrderLocked(owner)
 	tx.mu.Unlock()
@@ -1075,10 +1079,6 @@ func (tx *AutomationOwnedReferenceTransaction) closeOneOwned(owner *AutomationOw
 		delete(tx.pendingOrder, owner)
 	}
 	tx.mu.Unlock()
-	tx.cleanupMu.Unlock()
-	if err == nil {
-		err = tx.retryPendingImmediateAfterSerializedCleanup()
-	}
 	return err
 }
 
@@ -1198,7 +1198,7 @@ func (tx *AutomationOwnedReferenceTransaction) mergePendingLocked(owners []*Auto
 // check leaves every prior staged value untouched. Repeated aliases must be
 // represented by one map entry; a cell can only have one final ByRef value.
 // Even an empty batch observes the transaction's terminal state.
-func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*AutomationOwnedReferenceCell]AutomationValue) error {
+func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*AutomationOwnedReferenceCell]AutomationValue) (resultErr error) {
 	if tx == nil { return fmt.Errorf("owned Automation transaction is nil") }
 	if len(values) == 0 {
 		tx.mu.Lock()
@@ -1224,6 +1224,7 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 		tx.activeStages--
 		tx.activeStageBatches--
 		tx.mu.Unlock()
+		resultErr = errors.Join(resultErr, tx.retryCleanupAfterFinalOperation())
 	}()
 
 	cells := make([]*AutomationOwnedReferenceCell, 0, len(values))
