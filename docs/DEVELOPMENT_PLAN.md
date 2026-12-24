@@ -5504,3 +5504,13 @@ Code commit: `11736b7c3653d49e9846356ef8049c2e0c211106`.
 - [x] Updated both ordinary member and indexed-member l-value paths to retain the already-resolved receiver Variant and use it for Object dispatch. UDT receivers still resolve directly to their field/array storage cells; only unresolved/non-l-value expressions use the previous fallback classification/evaluation path.
 - [ ] Verify exact Child/Get counts in all three focused tests and confirm existing object member and indexed property behavior remains unchanged.
 - This is a defensive follow-up based on static control-flow review, not a claimed test result.
+
+
+## 2026-12-25 — Memoize nested ByRef l-value traversal
+
+- [x] Latest supplied focused failures show Host `Child` getter reads at 4/2 and 6/2, while indexed Property Get remained 1/2. This indicates nested member boundaries were repeatedly resolving the same indexed-call receiver AST during a single ByRef argument capture.
+- [x] Added a traversal-local AST-expression-to-cell cache shared by recursive `resolveLValue` and `resolveUDTFieldParent` calls. Each top-level ByRef expression gets a fresh cache, so two distinct source occurrences remain distinct captures; repeated visits to the same nested AST node reuse its resolved cell.
+- [x] Kept cache lifetime local to one root resolution; no persistent cache is retained across statements or independent source occurrences.
+- [ ] Re-run the three focused regressions. Expected checks remain Child=2, indexed Get=2 for the two-occurrence tests, Put counts unchanged, and no Resume Next state leak.
+- [ ] Run adjacent UDT field, indexed property, object member, interface-view, and proxy revision tests before the full local suite.
+- This fix is committed but unverified; this session cannot execute Go tests.
