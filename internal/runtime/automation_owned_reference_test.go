@@ -2097,12 +2097,12 @@ func TestAutomationOwnedReferenceCommitRejectsInFlightStageBatch(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	candidateGate.mu.Lock()
-	candidateGate.block = true
-	candidateGate.started = make(chan struct{})
-	candidateGate.release = make(chan struct{})
-	started, release := candidateGate.started, candidateGate.release
-	candidateGate.mu.Unlock()
+	gate.mu.Lock()
+	gate.block = true
+	gate.started = make(chan struct{})
+	gate.release = make(chan struct{})
+	started, release := gate.started, gate.release
+	gate.mu.Unlock()
 
 	batchDone := make(chan error, 1)
 	go func() {
@@ -6764,7 +6764,6 @@ func (o *rollbackStageCloneObject) Close() error {
 }
 
 func TestAutomationOwnedReferenceRollbackRejectsInFlightStageAndReleasesCandidate(t *testing.T) {
-	gate := &rollbackStageCloneGate{}
 	snapshotGate := &rollbackStageCloneGate{}
 	candidateGate := &rollbackStageCloneGate{}
 	cell, err := NewAutomationOwnedReferenceCell("com/rollback-stage-race", AutomationValue{
@@ -6774,12 +6773,12 @@ func TestAutomationOwnedReferenceRollbackRejectsInFlightStageAndReleasesCandidat
 	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
 	if err != nil { t.Fatal(err) }
 
-	gate.mu.Lock()
-	gate.block = true
-	gate.started = make(chan struct{})
-	gate.release = make(chan struct{})
-	started, release := gate.started, gate.release
-	gate.mu.Unlock()
+	candidateGate.mu.Lock()
+	candidateGate.block = true
+	candidateGate.started = make(chan struct{})
+	candidateGate.release = make(chan struct{})
+	started, release := candidateGate.started, candidateGate.release
+	candidateGate.mu.Unlock()
 
 	stageDone := make(chan error, 1)
 	go func() {
