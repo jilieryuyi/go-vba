@@ -179,8 +179,17 @@ type publicHostArgumentTransactionReferenceAdapter struct {
 	descriptorErr error
 }
 
+// runtimeHostArgumentTransactionReferenceWithIdentity is the complete
+// base method set that must survive composition of optional transaction
+// capabilities. Embedding runtime.ArgumentReference here would hide the
+// descriptor and canonical identity methods of the wrapped adapter.
+type runtimeHostArgumentTransactionReferenceWithIdentity interface {
+	runtime.HostArgumentTransactionReference
+	runtime.ArgumentReferenceIdentity
+}
+
 type publicHostArgumentTransactionLeaseAdapter struct {
-	runtime.ArgumentReference
+	runtimeHostArgumentTransactionReferenceWithIdentity
 	lease HostArgumentLease
 }
 
@@ -189,7 +198,7 @@ func (r *publicHostArgumentTransactionLeaseAdapter) AcquireArgumentLease() (func
 }
 
 type publicHostArgumentTransactionVersionedAdapter struct {
-	runtime.ArgumentReference
+	runtimeHostArgumentTransactionReferenceWithIdentity
 	versioned VersionedHostArgumentReference
 }
 
@@ -207,7 +216,7 @@ func (r *publicHostArgumentTransactionVersionedAdapter) CompareAndWrite(expected
 }
 
 type publicHostArgumentDescriptorIdentityAdapter struct {
-	runtime.ArgumentReference
+	runtimeHostArgumentTransactionReferenceWithIdentity
 	identity HostArgumentTransactionIdentity
 }
 
@@ -1560,19 +1569,20 @@ func adaptPublicHostArgumentReference(reference HostArgumentReference) (adapted 
 	// capability remains visible after other public adapter wrappers.
 	if transactionReference, ok := reference.(HostArgumentTransactionReference); ok {
 		base := &publicHostArgumentTransactionReferenceAdapter{ArgumentReference: adapted, reference: transactionReference}
-		// Compose each optional capability independently. Each wrapper embeds
-		// the interface rather than the concrete transaction adapter so every
-		// previously composed capability remains in the promoted method set.
-		adapted = base
+		// Preserve the descriptor and canonical identity in the embedded
+		// method set while composing lease/version/transaction-identity
+		// capabilities. Embedding runtime.ArgumentReference would mask them.
+		var composed runtimeHostArgumentTransactionReferenceWithIdentity = base
 		if lease, ok := reference.(HostArgumentLease); ok {
-			adapted = &publicHostArgumentTransactionLeaseAdapter{ArgumentReference: adapted, lease: lease}
+			composed = &publicHostArgumentTransactionLeaseAdapter{runtimeHostArgumentTransactionReferenceWithIdentity: composed, lease: lease}
 		}
 		if versioned, ok := reference.(VersionedHostArgumentReference); ok {
-			adapted = &publicHostArgumentTransactionVersionedAdapter{ArgumentReference: adapted, versioned: versioned}
+			composed = &publicHostArgumentTransactionVersionedAdapter{runtimeHostArgumentTransactionReferenceWithIdentity: composed, versioned: versioned}
 		}
 		if transactionIdentity, ok := reference.(HostArgumentTransactionIdentity); ok {
-			adapted = &publicHostArgumentDescriptorIdentityAdapter{ArgumentReference: adapted, identity: transactionIdentity}
+			composed = &publicHostArgumentDescriptorIdentityAdapter{runtimeHostArgumentTransactionReferenceWithIdentity: composed, identity: transactionIdentity}
 		}
+		adapted = composed
 	}
 
 	return adapted, nil
