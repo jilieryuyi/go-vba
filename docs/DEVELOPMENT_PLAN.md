@@ -1,3 +1,21 @@
+## 2026-12-25 — Align StageArray native metadata-default fixture with array declaration
+
+- [x] Traced `TestPublicHostTransactionAdapterStageArrayRetainsNativeMetadataDefault`: its source array declared `Nothing()` as the element default while the supplied `HostArrayArgumentMetadata.ElementDefault` was `ObjectValue(owner)`. The adapter correctly rejects this inconsistent declaration before reaching the native metadata lease callback.
+- [x] Corrected the fixture in the existing `host_argument_test.go`: declare the array with an Object element default, then set its sole element to `Nothing()`. This preserves an Object-typed array declaration while ensuring the native object is present only in metadata, so the test still isolates metadata-default retention.
+- [ ] Run the reported test locally, then adjacent StageArray metadata validation and native-reference ownership/release tests. Runtime verification is pending; no test pass is claimed.
+- [ ] If the focused test passes, run the Host transaction adapter test group and then the full local Go suite. Ignore CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Root-cause diagnosis | Source declaration and metadata default mismatch confirmed | 100% |
+| Native metadata-default regression fixture | Corrected in existing Host argument test file | 100% code / 0% runtime verification |
+| Focused StageArray regression tests | Not run in this editing session | 0% |
+| Full local Go suite | Pending focused results | 0% |
+
+Test fixture commit: `8c5d73be2d55ca3135dd91a4e1488a6784b8b801`. No production behavior or validation was weakened. CI/Actions ignored.
+
+---
+
 
 ## 2026-12-25 — Align the single-GoSub For Each division assertion
 
