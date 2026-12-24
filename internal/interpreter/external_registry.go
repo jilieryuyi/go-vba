@@ -1194,7 +1194,17 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 		previous, hadPrevious, generation := snapshot.invalidate()
 		writeRevision := uint64(0)
 		if sharedRevision != nil { writeRevision = sharedRevision.Load() }
-		cacheSuccessfulWrite := func() { snapshot.store(value, writeRevision, generation, sharedRevision) }
+		cacheSuccessfulWrite := func() {
+			// The setter dispatch may publish a newer shared proxy revision
+			// while committing the Host write. Cache against the post-dispatch
+			// revision; using writeRevision here makes the freshly committed
+			// value immediately stale and causes an unnecessary extra Property Get.
+			committedRevision := writeRevision
+			if sharedRevision != nil {
+				committedRevision = sharedRevision.Load()
+			}
+			snapshot.store(value, committedRevision, generation, sharedRevision)
+		}
 		restoreRejectedWrite := func(err error) {
 			if err != nil && !errors.Is(err, errAssignmentCommitted) {
 				snapshot.restoreAfterRejectedWrite(previous, hadPrevious, generation, writeRevision, sharedRevision)

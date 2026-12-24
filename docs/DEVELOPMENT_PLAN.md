@@ -5442,3 +5442,9 @@ Code commit: `11736b7c3653d49e9846356ef8049c2e0c211106`.
 - [x] Resolve a Host member expression that returns a UDT as a valid parent for subsequent UDT field/array l-values (for example `root.Child.Record.Items(1, -1)`).
 - [x] Scope shared indexed external Property Get snapshots to one top-level VBA execution: recursive ByRef forwarding reuses the snapshot, but a later Execute call clears it and reads current Host storage.
 - [ ] Verify multidimensional Host/UDT array aliasing, indexed Property Get aliasing, and Resume Next context reuse locally.
+
+## 2026-12-25 — Host UDT indexed receiver and post-write snapshot revision
+
+- [x] In indexed-member l-value resolution, recognize a receiver l-value whose current value is a UDT before attempting Object dispatch. This covers Host Property Get receivers such as `root.Child.Record.Items(1, -1)`.
+- [x] Publish successful indexed Property Put snapshots against the shared proxy revision observed after setter dispatch. A dispatch-side revision advance must not make the just-committed cached value stale.
+- [ ] Verify the multidimensional Host UDT array alias chain and indexed Property Get ByRef alias/Resume Next counts and values locally.

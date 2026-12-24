@@ -1230,3 +1230,9 @@
 - Fixed UDT-parent resolution for mixed Host/UDT chains. When recursive parent lookup reaches a Host member boundary, the complete member l-value is now resolved and inspected; a Host-returned UDT can therefore own a following array field.
 - Shared indexed external Property Get snapshots are now cleared at the beginning of each top-level Execute stream. Recursive procedure frames retain one shared snapshot, but a subsequent independent Execute call cannot reuse an earlier UDT snapshot after Host storage changes.
 - No new test file. Go tests were not executed in this session; verify the three reported regressions locally.
+
+## 2026-12-25 — Host UDT indexed receiver and post-write snapshot revision
+
+- Indexed l-value resolution now probes the receiver as a storage cell after UDT-parent lookup declines it. If the receiver cell contains a UDT, the indexed member is resolved as a UDT array field rather than attempting Object conversion.
+- Successful indexed external Property Put now caches the committed value against the latest shared proxy revision after dispatch. This avoids invalidating a fresh snapshot when the setter's own dispatch advances that revision.
+- The three reported regressions remain unverified locally; no Go test was run in this session.
