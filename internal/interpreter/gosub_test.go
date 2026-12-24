@@ -3733,6 +3733,79 @@ func TestReturnFromSelectCaseGoSubTargetRestoresCallerContinuation(t *testing.T)
 
 // A Return nested in an If body must bubble to the procedure frame before
 // error 3 is raised; the nested frame must not consume or reinterpret it.
+
+func TestReturnFromSelectCaseOnGoSubTargetRestoresCallerContinuation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Name: "SelectCaseOnGoSubReturn", Declarations: []ast.Declaration{
+		procedure("RunWorker", ast.SubProcedure, nil, nil,
+			"On 1 GoSub Worker\n"+
+				"afterGoSub = afterGoSub + 1\n"+
+				"GoTo Finished\n"+
+				"Worker:\n"+
+				"Select Case 1\n"+
+				"Case 1\n"+
+				"  beforeReturn = beforeReturn + 1\n"+
+				"  Return\n"+
+				"  afterReturnTail = afterReturnTail + 1\n"+
+				"Case Else\n"+
+				"  elseTail = elseTail + 1\n"+
+				"End Select\n"+
+				"afterSelect = afterSelect + 1\n"+
+				"Return\n"+
+				"Finished:\n"+
+				"completed = completed + 1"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	for name, value := range map[string]runtime.Variant{
+		"afterGoSub": runtime.Long(0),
+		"beforeReturn": runtime.Long(0),
+		"afterReturnTail": runtime.Long(0),
+		"elseTail": runtime.Long(0),
+		"afterSelect": runtime.Long(0),
+		"completed": runtime.Long(0),
+		"callerContinued": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	if err := ctx.Execute(parseStatementsForContext("RunWorker\ncallerContinued = 1")); err != nil {
+		t.Fatalf("Return from Select Case On...GoSub target: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"afterGoSub": 1,
+		"beforeReturn": 1,
+		"afterReturnTail": 0,
+		"elseTail": 0,
+		"afterSelect": 0,
+		"completed": 1,
+		"callerContinued": 1,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if len(ctx.callStack) != 0 || ctx.callDepth != 0 || ctx.executeDepth != 0 {
+		t.Fatalf("procedure frame leaked: callStack=%#v callDepth=%d executeDepth=%d",
+			ctx.callStack, ctx.callDepth, ctx.executeDepth)
+	}
+	if len(ctx.resumeState.goSubFrames) != 0 || ctx.resumeState.loopContinuation != nil {
+		t.Fatalf("GoSub/loop continuation leaked: %+v", ctx.resumeState)
+	}
+	if ctx.activeGoSubCursor != nil || ctx.procedureGoSubScope != nil {
+		t.Fatalf("On...GoSub state leaked: cursor=%v scope=%v", ctx.activeGoSubCursor != nil, ctx.procedureGoSubScope != nil)
+	}
+}
+
+
+// A Return nested in an If body must bubble to the procedure frame before
+// error 3 is raised; the nested frame must not consume or reinterpret it.
 func TestReturnWithoutGoSubInsideNestedIfRaisesError3AndResumesNext(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{
