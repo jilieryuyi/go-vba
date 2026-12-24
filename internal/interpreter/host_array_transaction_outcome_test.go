@@ -775,7 +775,7 @@ func TestHostArrayReplacementRetriesNestedUDTArrayObjectLeaves(t *testing.T) {
 		t.Fatalf("close replacement Host value: %v", err)
 	}
 	if state.active != 0 {
-		t.Fatalf("active nested object references after retry and teardown = %d, want 0", state.active)
+		t.Fatalf("active nested object references after retry and teardown = %d, want 0; remaining IDs = %v", state.active, state.activeIDs)
 	}
 	if state.clones != state.releases {
 		t.Fatalf("nested clone/release mismatch = %d/%d", state.clones, state.releases)
@@ -854,7 +854,7 @@ func TestHostUDTReplacementRetriesNestedArrayObjectLeaves(t *testing.T) {
 		t.Fatalf("close replacement Host property: %v", err)
 	}
 	if state.active != 0 {
-		t.Fatalf("active UDT object references after retry and teardown = %d, want 0", state.active)
+		t.Fatalf("active UDT object references after retry and teardown = %d, want 0; remaining IDs = %v", state.active, state.activeIDs)
 	}
 	if state.clones != state.releases {
 		t.Fatalf("UDT clone/release mismatch = %d/%d", state.clones, state.releases)
