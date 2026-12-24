@@ -1,6 +1,6 @@
 ## Continuation — 2026-12-25 source ByRef alias owned-graph staging
 
-- Current remote `main` HEAD after plan/status/handoff update: `62cc5ad4755617f13418ac1ab2b01857b886b80c`.
+- The plan/status update was committed at `62cc5ad4755617f13418ac1ab2b01857b886b80c`; this handoff-only update follows it directly on `main`. Re-read the branch head before the next code change.
 - Implementation commit: `3a573b6e77dabd9dabea700177d0d26962e7b93f`; regression commit: `a4c70eb29b2b5a662e45efcdf366436944b18402`.
 - `sourceByRefAliasStage` in `internal/interpreter/context.go` now owns snapshots/writes through a dedicated `ObjectReferenceOwnerToken`, retires replaced values, commits once through the first source l-value, and releases stage-owned values after commit. Clone rollback and failed Release are handed to the existing Context retry queues.
 - Added `TestSourceByRefAliasStageRetainsNestedUDTObjectGraph` to the existing `internal/interpreter/host_udt_array_byref_chain_test.go`; no new test file.
