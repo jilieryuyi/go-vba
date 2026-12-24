@@ -1049,3 +1049,6 @@
 - Kept the correction in the existing `internal/interpreter/on_error_test.go`; no new test file or production-code change.
 - Commit: `07d59df1e4ed25a2072ffc455d610711172a051b` (`test: invoke Property Get exit matrix through instance`). Development plan updated in the follow-up documentation commit.
 - Go tests were not executable in this GitHub source-editing session. The focused matrix test and full suite remain unverified; CI results are ignored.
+
+
+- Follow-up source review caught that the initial mechanical edit did not retain the class registration/instance setup in the Property Get branch. Replaced the entire matrix function with a complete, internally consistent fixture: register class module, register source class for Set, instantiate object, declare `item`, then evaluate the Get member or execute Let/Set assignment. Follow-up commit: `bc1d2e4298ef0e110ee31809f19e9b287731ff75`. This supersedes the incomplete intermediate edit; tests remain unrun.
