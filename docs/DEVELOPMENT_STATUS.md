@@ -1609,3 +1609,9 @@
 - Added preflight assertions to the existing GoSub midpoint test. They verify the parser produced `GoSub First, Second` and the evaluated selector converts to Integer 2 before the full statement stream executes. The next local run will distinguish expression/AST problems from GoSub dispatch/Return problems.
 - The two supplied 32767 failures are from an older test expectation: the current `main` test is named `maximum Integer selector 32767 exceeds the On Branch range` and expects error 5, consistent with the 0..255 range. Re-run current main before treating those as live failures.
 - No production runtime change was made because the failure has not yet been isolated. No Go tests were run in this GitHub-only session. Ignore CI/Actions.
+## 2026-12-25 — Direct On GoSub dispatch signal assertion
+
+- Follow-up diagnostic commit `8e3fd4a700565071ef2fe6a7f312646385ed0a48` extends the existing midpoint test: after independently checking `Evaluate` + `runtime.CInt`, it calls `ExecuteStatement(branch)` and asserts the returned control-flow signal is `goSubSignal` targeting `Second`.
+- This isolates three boundaries: expression/coercion, OnBranch statement dispatch, and execution-frame transfer/Return. The diagnostic invocation only evaluates the branch and obtains the signal; it does not execute the target body or mutate selector state.
+- Next run the focused test. A failed signal assertion points to statement dispatch; a passed signal assertion with the original fall-through points into `executeWithGoSubFrames` target selection or Return/caller restoration.
+- No runtime code changed and no Go test was executed in this GitHub-only session.
