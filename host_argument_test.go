@@ -2685,11 +2685,11 @@ func TestStageCleanupRetriesForkJoinDependencyDAGAcrossFailures(t *testing.T) {
 		tokens[i] = token
 	}
 	for _, branch := range []int{1, 2} {
-		if err := registry.AddCleanupDependency(tokens[0], tokens[branch]); err != nil {
-			t.Fatalf("link root to branch %d: %v", branch, err)
+		if err := registry.AddCleanupDependency(tokens[branch], tokens[0]); err != nil {
+			t.Fatalf("link branch %d before root: %v", branch, err)
 		}
-		if err := registry.AddCleanupDependency(tokens[branch], tokens[3]); err != nil {
-			t.Fatalf("link branch %d to leaf: %v", branch, err)
+		if err := registry.AddCleanupDependency(tokens[3], tokens[branch]); err != nil {
+			t.Fatalf("link leaf before branch %d: %v", branch, err)
 		}
 	}
 	adapter := &publicHostArgumentTransactionAdapter{
@@ -3346,7 +3346,9 @@ func TestRetryPendingCloneCleanupContinuesAfterEarlierHandleFailure(t *testing.T
 	// second adapter Close then succeeds. Ignore setup calls when asserting the
 	// adapter's reverse-registration retry order.
 	first := &orderedRetryLease{id: "first", failuresRemaining: 2, calls: &calls}
-	second := &orderedRetryLease{id: "second", failuresRemaining: 2, calls: &calls}
+	// The second handle fails only during Clone rollback; its first adapter
+	// retry succeeds, leaving the earlier-registered first handle pending.
+	second := &orderedRetryLease{id: "second", failuresRemaining: 1, calls: &calls}
 
 	firstErr := makePendingCloneCleanupForTest(t, &orderedRetryOwner{lease: first})
 	secondErr := makePendingCloneCleanupForTest(t, &orderedRetryOwner{lease: second})
