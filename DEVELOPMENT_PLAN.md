@@ -1,3 +1,26 @@
+## 2026-12-25 — Crash-recovery Release failure joins the shared marker-removal issue
+
+- [x] Trace `TestFileMutationBatchRecoveryLeaseCrashRequiresVerifiedCleanup`: the child process exits with a deliberately retained marker; the parent verifies stale ownership, removes the stale marker, acquires a replacement lease, then fails in the replacement lease's `Release`.
+- [x] Correlate the failure with the stale-cleanup/epoch-survival and concurrent-Release tests: all three reach `fileHostArgumentTransactionMutationBatchRecoveryLease.Release` and report the same `remove recovery lease: read <hash>.recovery-lock: Access is denied` error.
+- [x] Confirm this is not evidence of a crash marker being incorrectly auto-reclaimed: the explicit verified cleanup and replacement acquisition proceed before the reported failure.
+- [x] Reinspect current Windows marker remover: it first opens the marker for read/identity validation, then opens a DELETE-only handle, compares file identity, and deletes by handle. Current source reports native relative-open errors with an NTSTATUS-bearing message; the user's error text still does not match that current source.
+- [ ] Reconcile the local test checkout/source revision and `GOOS/GOARCH`. Do not infer that remote `main` is the source used by the failing local command.
+- [ ] After reconciliation, instrument or isolate the first denied operation in the active implementation (marker read-open vs read syscall vs delete-handle open), preserving marker content and identity validation.
+- [ ] Implement a narrow fix only after identifying the denied operation; rerun the three failing tests plus crash, stale-cleanup, concurrent-release, and sequential-release coverage.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Trace crash recovery test sequence | Completed | 100% |
+| Correlate all three Release failures | Completed | 100% |
+| Confirm verified stale cleanup succeeds before failure | Completed | 100% |
+| Local checkout/platform reconciliation | Pending | 0% |
+| Identify exact denied operation in active build | Pending | 0% |
+| Narrow fix and local verification | Pending | 0% |
+
+No implementation change is justified until the local source and build target are known. This session has no local Windows runtime, so no Go tests were run. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Concurrent Release reproduces the same access-denied signature
 
 - [x] Correlate `TestFileMutationBatchRecoveryLeaseConcurrentReleaseIsIdempotent` with the stale-cleanup/epoch-survival failure: both fail while releasing a published recovery marker, with the same `remove recovery lease: read <name>.recovery-lock: Access is denied` signature.
