@@ -1,3 +1,18 @@
+## 2026-12-25 — Indexed property alias identity and nested object graph fixture
+
+- Updated `internal/interpreter/external_registry.go`: `externalPropertyReferenceKey` now records an explicit `indexed` bit derived from the bound getter's non-LCID/non-retval parameters. For unbound proxies, supplied arguments indicate indexed use.
+- Updated `internal/interpreter/context.go`: `indexedExternalPropertyAliasWriteThrough` now relies on explicit metadata rather than comparing formatted argument-slice strings. This covers optional indexed properties with omitted index arguments and avoids coupling semantics to Go formatting.
+- Updated the existing `internal/interpreter/host_udt_array_byref_chain_test.go` ownership regression to declare its Class reference field as Variant. A class module name is not a supported statically typed UDT field declaration in this interpreter; Variant is intentionally opaque in UDT identity-graph validation and supports the test's owned object graph.
+- No new test files. Static review only; no local compile/tests run. CI/Actions ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Explicit indexed-property identity | Implemented | 100% |
+| Indexed Property Put write-through | Implementation updated; runtime verification pending | 90% |
+| UDT object graph test fixture | Corrected; runtime verification pending | 90% |
+| Focused tests | Not run | 0% |
+| Full suite | Not run | 0% |
+
 ## 2026-12-25 — Coordinator Identity panic diagnostic consistency
 
 - Updated `internal/interpreter/host_procedure_transaction.go`: both error and non-error panic recovery branches now emit the same `Host transaction Coordinator.Identity panicked` context.

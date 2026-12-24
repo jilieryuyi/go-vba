@@ -1,3 +1,25 @@
+## 2026-12-25 — Indexed property alias identity and nested object graph fixture
+
+- [x] Replaced the fragile "non-empty formatted index argument list" heuristic with explicit `externalPropertyReferenceKey.indexed` metadata.
+- [x] Derive indexed status from the bound Property Get signature (excluding LCID/retval parameters), or from supplied arguments for unbound indexed/default-member proxies. Optional indexed properties are classified correctly even when every index argument is omitted.
+- [x] Nested UDT/array field identity traversal now stops alias-stage coalescing at an explicitly indexed external Property Get root, preserving per-assignment Property Put behavior through recursive ByRef forwarding.
+- [x] Corrected `TestSourceByRefAliasStageRetainsNestedUDTObjectGraph` to use a Variant UDT field for its owned Class reference. The previous class-typed UDT field declaration was unsupported by the interpreter's UDT field type resolver and failed before exercising alias-stage ownership.
+- [ ] Run the two indexed Property Put regressions and nested object graph ownership regression locally.
+- [ ] Run Host Member UDT/array single-writeback regressions and the full local Go suite. Ignore CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Indexed external Property identity classification | Explicit signature-derived indexed flag implemented | 95% |
+| Indexed Property Put per-assignment write-through | Alias coalescing bypass corrected; integration verification pending | 90% |
+| Nested UDT object graph ownership regression | Test fixture now uses supported Variant field; runtime verification pending | 90% |
+| Ordinary Host Member UDT/array single write-back | Existing coalesced path unchanged; regression verification pending | 90% |
+| Focused interpreter tests | Not run in this GitHub-only session | 0% |
+| Full local Go suite | Not run | 0% |
+
+Implementation commit: `d3f988ff208aecdd1e8102600aa409b7ea83d81c`.
+
+---
+
 ## 2026-12-25 — Coordinator Identity panic diagnostic consistency
 
 - [x] Normalized both error-valued and non-error-valued panic recovery branches to the same `Host transaction Coordinator.Identity panicked` diagnostic.

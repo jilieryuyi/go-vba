@@ -1,3 +1,15 @@
+## Continuation — 2026-12-25 indexed Property Put follow-up
+
+- Latest implementation commit: `d3f988ff208aecdd1e8102600aa409b7ea83d81c`.
+- Indexed alias grouping no longer depends on a formatted argument string being non-empty. `externalPropertyReferenceKey.indexed` is derived from the bound Property Get signature, excluding LCID and retval parameters; it is also set for unbound proxies with supplied index arguments. The alias-root walk uses this explicit bit.
+- The ownership regression's UDT field is now Variant, because statically naming a registered Class module as a UDT field type was rejected by the UDT type resolver before the ownership behavior ran. The test still initializes the Variant field with `Set source.Child = New SourceByRefAliasOwnedObject`, then checks object survival through ByRef staging and disposal at Context.Close.
+- No local Go test or compile was run in this GitHub-only editing session. Do not claim these changes pass.
+- Next focused command:
+  `go test ./internal/interpreter -run '^(TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext|TestSourceByRefAliasStageRetainsNestedUDTObjectGraph|TestHostMemberUDTArrayNestedFieldByRefAliasChain|TestHostMemberMultidimensionalUDTArrayNestedFieldByRefAliasChain|TestSnapshotHostArgumentTransactionsPreservesCoordinatorIdentityPanicCause)$' -count=1 -v -timeout 30s`
+- Confirm indexed Property Put counts are 2 and 3 cumulative respectively; confirm the rejected first Put is not retried and Resume Next continues; confirm Host Member UDT tests still commit once; confirm the Variant-held Class object survives alias-stage teardown and is disposed by Context.Close. If indexed puts still undercount, inspect ByRef frame cell identity propagation and external snapshot-group write callbacks. Ignore CI/Actions.
+
+---
+
 ## Continuation — 2026-12-25 latest main
 
 - Latest implementation commit before this handoff update: `9e40d81d5734b105e23d19702fd029dc6ef36dcf`.
