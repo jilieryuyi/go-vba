@@ -1808,8 +1808,29 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 	passGenerationEpoch := tx.cleanupPassGeneration
 	// Assign order to any legacy/directly seeded pending entries before
 	// detaching the batch. Normal enqueue paths assign it at acquisition time.
-	ownerSequences := make(map[*AutomationOwnedValue]uint64, len(tx.pending))
-	for _, owner := range tx.pending {
+	// pendingImmediate normally mirrors entries in pending, but keep it as an
+	// independent admission source as well: lifecycle observers and reentrant
+	// paths may publish an immediate owner before ordinary queue publication.
+	pending := tx.pending
+	tx.pending = nil
+	pendingSet := make(map[*AutomationOwnedValue]struct{}, len(pending))
+	for _, owner := range pending {
+		if owner != nil {
+			pendingSet[owner] = struct{}{}
+		}
+	}
+	for _, owner := range tx.pendingImmediate {
+		if owner == nil {
+			continue
+		}
+		if _, exists := pendingSet[owner]; !exists {
+			pending = append(pending, owner)
+			pendingSet[owner] = struct{}{}
+		}
+	}
+	tx.pendingImmediate = nil
+	ownerSequences := make(map[*AutomationOwnedValue]uint64, len(pending))
+	for _, owner := range pending {
 		tx.assignPendingOrderLocked(owner)
 		if owner != nil {
 			ownerSequences[owner] = tx.pendingOrder[owner]
@@ -1818,13 +1839,6 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 	for _, cloneErr := range tx.pendingCloneCleanup {
 		tx.assignCloneCleanupOrderLocked(cloneErr)
 	}
-	pending := tx.pending
-	tx.pending = nil
-	// pendingImmediate mirrors owners already present in pending. Once this
-	// pass detaches that batch, those owners are ordinary in-flight items;
-	// clear the priority mirror so drainImmediate cannot close them twice.
-	// New reentrant admissions during callbacks will populate it again.
-	tx.pendingImmediate = nil
 	if tx.inFlightOwners == nil {
 		tx.inFlightOwners = make(map[*AutomationOwnedValue]struct{}, len(pending))
 	}
