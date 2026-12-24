@@ -132,6 +132,20 @@ func TestHostProcedureRejectsParamArrayReferenceBeforeAdapterCallbacks(t *testin
 	if len(events) != 0 {
 		t.Fatalf("adapter callbacks ran during ParamArray preflight: %#v", events)
 	}
+
+	// A typed-nil interface is still a supplied Host reference. It must be
+	// rejected by the same preflight without dereferencing the nil pointer.
+	var typedNilReference *leaseAwareHostReference
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments(
+		"HostParamArrayReferencePreflight", "Accept",
+		[]HostCallArgument{{Value: runtime.Long(7), Reference: typedNilReference}},
+	)
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("typed-nil reference error = %v, want ErrUnsupportedArgument", err)
+	}
+	if len(events) != 0 {
+		t.Fatalf("adapter callbacks ran for typed-nil ParamArray reference: %#v", events)
+	}
 }
 
 func TestHostProcedurePreflightsAllArgumentsBeforeSamplingAnyByRefIdentity(t *testing.T) {
