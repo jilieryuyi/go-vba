@@ -201,6 +201,11 @@ func dirAttributesMatch(entry VBAFileEntry, requested int32) bool {
 	if attributes&vbVolumeAttr != 0 {
 		return false
 	}
+	// Macintosh vbAlias is a selector for alias entries, not an additive
+	// attribute that should leave ordinary files in the result set.
+	if requested&vbAliasAttr != 0 && attributes&vbAliasAttr == 0 {
+		return false
+	}
 	// Ordinary files (including archive-marked files) are always eligible.
 	// Special attributes add entries to that normal-file set.
 	if attributes&vbReadOnlyAttr != 0 && requested&vbReadOnlyAttr == 0 {
