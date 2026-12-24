@@ -118,7 +118,7 @@ func interpreterErrorNumber(err error) (int, bool) {
 		return 28, true // Out of stack space.
 	case errors.Is(err, ErrUnknownProcedure):
 		return 35, true // Sub or Function not defined.
-	case errors.Is(err, runtime.ErrForLoopNotInitialized):
+	case errors.Is(err, ErrForLoopNotInitialized), errors.Is(err, runtime.ErrForLoopNotInitialized):
 		return 92, true // For loop not initialized.
 	case errors.Is(err, ErrPathNotFound):
 		return 76, true // Path not found.
