@@ -6356,3 +6356,23 @@ Commits: `c1b91d39b97f6005768248cb40e7dfa791cedc77`, `9f8529a79584ce2f7260289913
 | Full local Go suite | Pending focused tests | 0% |
 
 Commits: `ec146b653ff54d1d70a9f929cba161786d9350f0`, `5b99a3773c45b617b9c3f2282565a9bd584a4714`. No Go test pass is claimed. CI ignored.
+
+
+## 2026-12-25 — Make atomic recovery lease handoff failure explicit
+
+- [x] Traced the reported successor `ErrHostArgumentTransactionMutationBatchRecoveryOwned` to the predecessor recovery's lease marker not being removed before the next acquisition. The marker's PID/hostname and epoch 1 match the first recovery in the supplied test.
+- [x] Connected this failure to the immediately preceding Windows cleanup-access fix: marker removal opens the recovery-lock with `DELETE` and reads its bytes from that same handle. The earlier access mask omitted `FILE_READ_DATA`; that mask was corrected in commit `ec146b6`. The supplied failing run predates that correction, so this report does not justify weakening ownership checks or automatically reclaiming a marker.
+- [x] Strengthened the existing `TestAtomicHostCommitBeforeReceiptPublicationRecoversAcrossLeaseHandoff` in `host_argument_test.go`: immediately after the expected cancellation, it now asserts that the epoch-1 recovery marker is absent before attempting successor acquisition. This prevents `errors.Is(context.Canceled)` from hiding a joined lease-release failure.
+- [ ] Re-run this exact test on Windows; confirm first recovery returns cancellation with no remaining marker and successor obtains epoch 2.
+- [ ] Re-run `TestApplyingReceiptRecoversAfterReopenWhenHostEffectNeverStarted` and Windows recovery marker read/remove tests to verify the shared access-mask correction.
+- [ ] Run Linux equivalents and the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Successor-owned marker diagnosis | Confirmed by marker identity and epoch 1 | 100% |
+| Windows cleanup read-access correction | Implemented in prior commit `ec146b6`; runtime verification pending | 100% code |
+| Atomic handoff regression assertion | Added to existing test in `host_argument_test.go` | 100% code |
+| Focused Windows/Linux verification | Not run in this GitHub editing session | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+Commit: `797bbe7391c63610382e56001c559f483bad8ade`. No Go test pass is claimed. CI ignored.
