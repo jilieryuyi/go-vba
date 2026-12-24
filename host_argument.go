@@ -1443,7 +1443,15 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingDependentStageCleanup
 
 type publicHostArgumentLeaseAdapter struct {
 	runtime.ArgumentReference
-	lease HostArgumentLease
+	lease    HostArgumentLease
+	identity HostArgumentReferenceIdentity
+}
+
+func (r *publicHostArgumentLeaseAdapter) ArgumentReferenceIdentity() string {
+	if r.identity == nil {
+		return ""
+	}
+	return r.identity.ArgumentReferenceIdentity()
 }
 
 func (r *publicHostArgumentLeaseAdapter) AcquireArgumentLease() (func() error, error) {
@@ -1534,7 +1542,15 @@ func adaptPublicHostArgumentReference(reference HostArgumentReference) (adapted 
 		adapted = &publicVersionedHostArgumentAdapter{ArgumentReference: adapted, versioned: versioned}
 	}
 	if lease, ok := reference.(HostArgumentLease); ok {
-		adapted = &publicHostArgumentLeaseAdapter{ArgumentReference: adapted, lease: lease}
+		var identity HostArgumentReferenceIdentity
+		if identified, ok := reference.(HostArgumentReferenceIdentity); ok {
+			identity = identified
+		}
+		adapted = &publicHostArgumentLeaseAdapter{
+			ArgumentReference: adapted,
+			lease: lease,
+			identity: identity,
+		}
 	}
 	// Keep the transaction descriptor wrapper outermost so its optional
 	// capability remains visible after other public adapter wrappers.
