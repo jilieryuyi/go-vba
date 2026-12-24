@@ -3368,3 +3368,18 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Correct Property Let fixture execution scope | Committed on `main` (0dbd1d70) | 100% |
 | Focused Property Get regression | Pending local execution | 0% |
 | Adjacent function-return and interpreter verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Preserve retryable class registry contention through Implements validation
+
+- [x] Traced the reported error chain: cross-project Implements validation returns the compatibility sentinel `ErrInvalidInterfaceImplementation`, while a nested registry contention diagnostic can be formatted into the error string and lose `errors.Is(..., ErrClassRegistryBusy)`.
+- [x] Updated the class registration transaction failure path to retain the original compatibility error and join `ErrClassRegistryBusy` when its diagnostic is present but its sentinel was lost. Rollback still occurs before returning, so a failed attempt does not publish the implementation.
+- [ ] Run `go test ./internal/interpreter -run '^TestCrossProjectClassRegistrationBusyErrorIsRetryable$' -count=1 -v -timeout 10s`.
+- [ ] Run adjacent cross-project Implements registration, dependency rollback, and interface validation tests, then the interpreter suite.
+- [ ] Follow-up hardening: replace diagnostic-string recovery with direct error wrapping at the precise cross-project lock acquisition boundary if that call path is located during local debugging.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Preserve retryable busy sentinel at registration transaction boundary | Committed on `main` (799e94c2) | 100% |
+| Focused busy/retry regression | Pending local execution | 0% |
+| Adjacent Implements and interpreter verification | Pending local execution | 0% |
