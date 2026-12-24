@@ -6301,3 +6301,18 @@ Latest plan-only follow-up is based on `f025f7aa38f8fb9689b1f0243b8f91447ea3f832
 | Runtime verification of For Each Resume Next regressions | Awaiting local focused run | 0% |
 
 ---
+
+## 2026-12-25 — Re-audit GoSub continuation frame ownership
+
+- [x] Traced `executeWithGoSubFramesMode` from frame creation through GoSub, Return, procedure-exit, and defer-time cursor synchronization.
+- [x] Confirmed ordinary nested execution bubbles an inherited Return when `executeDepth > 1` and the frame has not pushed its own GoSub address; only the explicit recovery entry opts into consuming inherited frames.
+- [x] Cross-checked existing isolation, nested-loop cursor, panic-retention, single-/nested-GoSub For Each, and On...GoSub midpoint regressions. The source assertions now consistently distinguish Double division results from Long counters.
+- [x] No concrete production defect or further test-only mismatch was established by this static pass; no speculative code change made.
+- [ ] Await current-main local focused test output before altering execution semantics. No Go tests were run in this editing session. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| GoSub inherited-frame ownership audit | Static review complete | 100% |
+| Current-main focused runtime verification | Awaiting local output | 0% |
+
+---
