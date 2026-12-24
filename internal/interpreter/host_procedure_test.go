@@ -7695,9 +7695,26 @@ func TestSnapshotHostArgumentLocationsSamplesEachByRefIdentityOnce(t *testing.T)
 
 func TestSnapshotHostArgumentLocationsRejectsNilByRefReference(t *testing.T) {
 	parameters := []*ast.Parameter{{Name: "value", Passing: ast.ByRef}}
-	_, _, _, err := snapshotHostArgumentLocations(parameters, []HostCallArgument{{Value: runtime.Empty()}}, []int{0})
-	if !errors.Is(err, ErrUnsupportedArgument) {
-		t.Fatalf("error = %v, want ErrUnsupportedArgument", err)
+	var typedNil *snapshotIdentityReference
+
+	tests := []struct {
+		name      string
+		reference runtime.ArgumentReference
+	}{
+		{name: "nil interface"},
+		{name: "typed nil pointer", reference: typedNil},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			_, _, _, err := snapshotHostArgumentLocations(
+				parameters,
+				[]HostCallArgument{{Value: runtime.Empty(), Reference: test.reference}},
+				[]int{0},
+			)
+			if !errors.Is(err, ErrUnsupportedArgument) {
+				t.Fatalf("error = %v, want ErrUnsupportedArgument", err)
+			}
+		})
 	}
 }
 
