@@ -4362,3 +4362,24 @@ The supplied failure log matches an earlier source/test revision, not the curren
 | Adjacent and full local verification | Pending focused Windows execution | 0% |
 
 **Verification boundary:** GitHub source and commit comparison only. No Go tests were executed. The container reports Linux/amd64; cloning GitHub from the container failed because DNS/network access is unavailable. No CI results were used.
+
+
+## 2026-12-24 — Audit deferred AutomationResourceScope cleanup observability
+
+- [x] Traced BeginUse, reentrant Close, final lease release, scope close-attempt publication, and WaitForClose on current main.
+- [x] Confirmed final lease release starts the deferred Close pass; WaitForClose waits for that pass and returns its immutable cleanup error rather than silently treating the deferred request as complete.
+- [x] Confirmed existing portable regressions cover deferred cleanup failure/retry, waiting through both lease and active cleanup, and resource registration during an active lease.
+- [x] Confirmed the SAFEARRAY builder holds one construction lease across recursive descriptor creation, temporary registration, PutElement, and clear; nested construction uses a child scope to avoid transferring resources out of a leased parent.
+- [ ] Execute the existing portable AutomationResourceScope lease/WaitForClose regressions under go test and -race on a checked-out local worktree.
+- [ ] Execute the Windows SAFEARRAY regressions on Windows/amd64; source inspection alone cannot validate native callback behavior or prove the reported local failures.
+- [ ] Do not change the lease/cleanup implementation unless a local reproduction identifies a concrete defect.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Static audit of lease and deferred-close hand-off | Complete | 100% |
+| Verify existing portable regression coverage | Complete; tests found, not executed | 100% |
+| Portable lease/WaitForClose execution and race check | Pending local Go worktree | 0% |
+| Windows SAFEARRAY native regression execution | Pending Windows/amd64 host | 0% |
+| Production change | No defect established; unchanged | 0% |
+
+**Verification boundary:** current-main source and test bodies were inspected remotely. No Go tests or race tests were executed. CI results are excluded.
