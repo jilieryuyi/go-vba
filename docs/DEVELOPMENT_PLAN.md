@@ -3835,3 +3835,21 @@ Verification: the failing lookup occurred before any array-field resolution beca
 | Windows SAFEARRAY concurrency verification | Pending local execution | 0% |
 
 **Verification:** reviewed both read-pin acquisition sites (Len and Element) and confirmed they initialize a shared drain channel for the first reader; the final reader closes it. Close/Transfer reserve the descriptor before waiting, so no new read can race into the gap. Go tests were not executed in this remote editing workflow; CI results are intentionally ignored.
+
+
+## 2026-12-24 — Preserve SAFEARRAY reentrant Close semantics while serializing external Close
+
+- [x] Cross-checked the existing `automation_safearray_reentrant_close_windows_test.go` and found that unconditional Close waiting would deadlock when COM re-enters Close on the same thread that is executing Element.
+- [x] Pin Len and Element readers to their current OS thread and track active read counts by Windows thread ID.
+- [x] Make Close detect same-thread re-entry, return `ErrAutomationResourceCleanupInProgress` immediately, and let the final reader perform deferred destruction; independent callers continue to wait for readers to drain.
+- [x] Make TransferToVariant reject same-thread re-entry rather than waiting on its own active read.
+- [x] Reuse the existing reentrant Close tests; no additional test file.
+- [ ] Execute the reentrant Close, Close/Element, Transfer/Element, and nested cleanup tests on Windows. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Distinguish reentrant reader from external closer | Committed on main; awaiting tests | 100% |
+| Defer destruction until final reentrant reader exits | Committed on main; awaiting tests | 100% |
+| Windows regression verification | Pending local execution | 0% |
+
+**Verification:** source inspection confirms both Len and Element register/unregister their reader thread while pinned, and the existing reentrant test exercises the same-thread Close path. Go tests were not executed; CI results are intentionally ignored.
