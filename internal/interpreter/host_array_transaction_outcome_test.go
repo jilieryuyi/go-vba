@@ -694,7 +694,10 @@ func TestCurrentOwnedHostArrayReadRetriesSourceReleaseFailure(t *testing.T) {
 	// Variant cleanup queue because this transient member proxy is not stored
 	// in Environment.values and its private variable queue is not a teardown
 	// owner.
-	host.state.failReleaseOnce = true
+	// Target the leaf that previously remained active after teardown so
+	// the regression is deterministic and its retry count is attributable.
+	host.state.failReleaseIDs = map[string]bool{"a-1": true}
+	host.state.failedReleaseIDs = make(map[string]bool)
 	err := ctx.Execute(parseStatementsForContext("Erase obj.A"))
 	if !errors.Is(err, errHostArrayObjectReleaseOnce) {
 		t.Fatalf("Erase error = %v, want transient source-read Release failure", err)
@@ -735,6 +738,12 @@ func TestCurrentOwnedHostArrayReadRetriesSourceReleaseFailure(t *testing.T) {
 	}
 	if got := len(ctx.pendingVariantCleanup); got != 0 {
 		t.Fatalf("pending Context Variant cleanup entries after Close = %d, want 0", got)
+	}
+	if !host.state.failedReleaseIDs["a-1"] {
+		t.Fatal("the targeted a-1 Release failure was not exercised")
+	}
+	if got := host.state.releaseAttemptsByID["a-1"]; got < 2 {
+		t.Fatalf("a-1 Release attempts after Context.Close = %d, want at least the failed attempt and its retry", got)
 	}
 	for name, value := range host.values {
 		if err := runtime.CloseOwnedObjectReferences(value); err != nil {
