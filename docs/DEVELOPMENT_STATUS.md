@@ -1,3 +1,11 @@
+## 2026-12-25 — Terminal callback panic follow-up
+
+- Reported test: `TestPublicHostTransactionTerminalCallbacksContainPanics` (Commit, Rollback, Close).
+- Current `main` routes all three operations through `callPublicHostTransactionResult`, which calls the hardened `safePublicHostPanicMessage`. That helper invokes Stringer under a recover boundary and replaces fmt's internally recovered panic diagnostic with the stable fallback. No additional production change is warranted based on this report.
+- Commit's `ErrHostArgumentCommitOutcomeUnknown` marker is intentional and remains preserved.
+- The supplied output shows the old `%!v(PANIC=...)` behavior; rerun against current main to establish whether the test checkout includes the formatter fix.
+- Local Go test execution unavailable; CI/Actions ignored.
+
 ## 2026-12-25 — Host data callback panic containment
 
 - Failure: `TestPublicHostTransactionDataCallbacksContainPanics`.
