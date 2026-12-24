@@ -698,3 +698,5 @@ Next actions:
 - Commit `75c580e14cda13d4ad0a48464ed695a1f2015a44` updates both ordinary and indexed member l-value paths to reuse the already-read non-UDT receiver Variant for Object dispatch. This prevents an unnecessary second Host receiver evaluation introduced by the UDT-first probe.
 - Re-run the three focused tests in `host_udt_array_byref_chain_test.go` and pay special attention to `root.reads["child"]` and indexed Property Get counts. Also run adjacent object member, indexed property, UDT field and array alias tests.
 - No tests were executed in this session; this follow-up is not verified.
+
+- Compile-scope cleanup: commit `65a829eededdd4dd458c758024c00f1f1ad88a34` explicitly declares the local error variable in both receiver-dispatch branches after changing fallback evaluation to assignment. Still requires local Go compilation and tests.
