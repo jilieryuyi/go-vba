@@ -1615,3 +1615,9 @@
 - This isolates three boundaries: expression/coercion, OnBranch statement dispatch, and execution-frame transfer/Return. The diagnostic invocation only evaluates the branch and obtains the signal; it does not execute the target body or mutate selector state.
 - Next run the focused test. A failed signal assertion points to statement dispatch; a passed signal assertion with the original fall-through points into `executeWithGoSubFrames` target selection or Return/caller restoration.
 - No runtime code changed and no Go test was executed in this GitHub-only session.
+
+## 2026-12-25 — On GoSub label-index diagnostic
+
+- Commit `2a78883d787028eee08eed8e0d2750ce5d8937ef` strengthens the existing midpoint test: every test expression now asserts its exact `CInt` result. For 2.5, the test also builds an `executionFrame`, runs `indexLabels`, and verifies the `Second` map entry points to the actual `Second:` label statement before asserting `ExecuteStatement` emits `goSubSignal` for that label.
+- This separates numeric conversion, procedure label indexing, statement dispatch, and the remaining execution loop/Return path. No production code changed.
+- Go tests were not run in this GitHub-only session; execute the focused test on the synchronized main checkout before changing runtime behavior. Ignore CI/Actions.
