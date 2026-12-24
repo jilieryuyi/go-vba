@@ -12,7 +12,7 @@
 Progress: 6/8 completed (75%).
 
 Production commits: `cc20ae7f30b0e9765cf55f3a174cf0f9a46489f8` (immediate queue drain), `da98888ea5eb3822d496bb5a57a353f2fe00a681` (stale scope close error).
-Verification: latest checked remote `main` HEAD is `0e91cd66c7aee47959983f91b022b72c4cafcba8`. Both production fixes and the expanded diagnostic runner are present on this branch. Source and tests were fetched from remote `main`; no Go tests have been run in this GitHub-edit workflow, so no test pass is claimed.
+Verification: latest checked remote `main` HEAD is `1876eee74dfcd85ce5db44c7c76926d19de4fef2`. Both production fixes and the expanded diagnostic runner are present on this branch. Source and tests were fetched from remote `main`; no Go tests have been run in this GitHub-edit workflow, so no test pass is claimed.
 
 ---
 
