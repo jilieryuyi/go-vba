@@ -1457,3 +1457,29 @@ func TestMemoryHostReleasedSavepointHandleCannotBeReused(t *testing.T) {
 		t.Fatalf("outer rollback value = %d, want 1", got)
 	}
 }
+
+
+func TestMemoryHostTransactionRollbackToSavepointRetainsSnapshotReadConflict(t *testing.T) {
+	store := newMemoryHostTransactionStore(map[string]int{"value": 1})
+	tx := store.begin()
+	savepoint, err := tx.savepoint()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := tx.read("value"); err != nil || got != 1 {
+		t.Fatalf("snapshot read = %d, %v; want 1, nil", got, err)
+	}
+	if err := tx.rollbackTo(savepoint); err != nil {
+		t.Fatal(err)
+	}
+
+	// Savepoint rollback discards nested writes, but it cannot erase a
+	// snapshot read that already influenced the transaction's decisions.
+	store.externalWrite("value", 3)
+	if err := tx.commit(); err == nil {
+		t.Fatal("savepoint rollback discarded a real snapshot-read conflict")
+	}
+	if got := store.readAll()["value"]; got != 3 {
+		t.Fatalf("conflicted transaction overwrote external value: got %d, want 3", got)
+	}
+}
