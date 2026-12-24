@@ -2292,3 +2292,21 @@ Test commit: `3d6986a666696ae84c77e0d35e05fd84dc3d9b77`. This follow-up corrects
 | Interpreter package and full local suite | Pending local execution | 0% |
 
 Test commit: `f842cd8567e7e51374e0dbd53dbd8fcc99afbb0e`. No runtime pass is claimed.
+
+
+## 2026-12-25 — Close temporary object-bearing Host snapshot source arrays
+
+- [x] Continued the ownership audit beyond the three reported tests and found another fixture leak in `newObjectBearingOutcomeHostArrays` in `host_array_transaction_outcome_test.go`.
+- [x] The helper populated each temporary `initial` array with two `SetArrayAt` calls. Each call retains an independently owned object reference. It then cloned the array into the Host-owned `values` map but never closed the source `initial` array.
+- [x] Closed each temporary source array immediately after `CloneOwnedObjectReferences`, joining clone and source-close errors. The Host-owned clone remains the value stored in the fixture.
+- [x] This removes two leaked element leases per property (four total for A and B); the array default is also cloned into the Host-owned copy and is handled by that copy's teardown.
+- [ ] Execute `TestMultiTargetHostArrayTransactionsReleaseObjectSnapshotsAfterCommittedCompensationErrors` and the three previously reported regressions locally. Runtime verification remains blocked by the missing checkout/network DNS issue.
+- [ ] Run the interpreter package and full suite after focused tests. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Temporary object-bearing source-array ownership audit | Concrete fixture leak found and fixed | 100% |
+| Focused Go execution | Not run; local checkout unavailable | 0% |
+| Interpreter package and full local suite | Pending | 0% |
+
+Test commit: `d1bde8363510aed34398e8eb16bf16568012b128`. This is a test-fixture ownership correction; no runtime pass is claimed.
