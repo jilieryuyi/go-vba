@@ -5945,3 +5945,27 @@ Code commit: `11736b7c3653d49e9846356ef8049c2e0c211106`.
 - [ ] Reconcile `TestCloneOwnedObjectReferencesForRollsBackPartialArrayRetention` with the established Class reference model before changing runtime behavior. `newClassInstance` currently creates an instance with `references == 0`; `New`/Resolve returns the raw object Variant. Existing `TestMutuallyOwnedClassInstancesCanDisposeWithoutRecursiveReentry` asserts that two newly created instances each have exactly one reference after each owns the other's field (there is no additional counted root lease). Therefore initializing every new Class to one reference would break the established cycle accounting. The new rollback test's expected `references == 1` requires an explicit caller-owned lease or a deliberate redesign of root ownership; do not mask it by skipping rollback or leaking the transaction's AddRef.
 - [ ] Decide whether public `Evaluate(New ...)` should return a counted caller lease. If so, introduce an explicit root lease and update `ReleaseObject`/cycle teardown consistently; otherwise correct the regression fixture to retain the caller's reference before testing rollback (do not change tests without authorization).
 - [ ] Continue the independent ByRef alias writeback investigation. A call-scoped staging group must merge writes from parameter aliases sharing Host storage identity, preserve each source occurrence's initial read semantics, and issue one final parent setter only after successful procedure completion. Define error/Resume Next and rollback behavior before implementing.
+
+
+## 2026-12-25 — Nested GoSub Return continuation: reconcile before runtime changes
+
+- [x] Confirmed the latest remote `main` baseline is `f025f7aa38f8fb9689b1f0243b8f91447ea3f832`; the latest change adds the negative nested-If Return-without-GoSub/error-3 boundary regression.
+- [x] Re-read `TestReturnFromNestedIfGoSubTargetRestoresCallerContinuation` in `internal/interpreter/gosub_test.go`. Its fixture now uses a standalone `Return` statement followed by a separate tail statement; this avoids relying on a colon-separated Return statement whose parsing/dispatch could confound the control-flow regression.
+- [x] Re-traced `executeWithGoSubFrames` in `internal/interpreter/context.go`: each nested execution records its inherited GoSub depth; a Return that only sees inherited frames bubbles outward; the owning frame then restores the saved statement slice, label map, and caller PC. Procedure-level GoSub labels remain resolved against `procedureGoSubScope`.
+- [x] Confirmed the adjacent no-GoSub nested Return regression is present and asserts VBA error 3, Resume Next continuation, and no leaked execution/handler state.
+- [x] No production change made: the available evidence does not yet isolate a defect in the shared GoSub cursor. Changing Return bubbling before executing the corrected fixture risks regressing nested GoSub, Select Case, and no-GoSub error-3 behavior.
+- [ ] Run the focused GoSub/Return boundary group on the synchronized local `main` checkout:
+  `go test ./internal/interpreter -run '^(TestReturnFromNestedIfGoSubTargetRestoresCallerContinuation|TestReturnFromSelectCaseGoSubTargetRestoresCallerContinuation|TestReturnWithoutGoSubInsideNestedIfRaisesError3AndResumesNext|TestOnErrorGoToMinusOneInsideGoSubRetainsHandlerAndReturnAddress|TestOnErrorGoToMinusOneInsideNestedGoSubPreservesReturnFrames|TestOnErrorGoToMinusOneInsideSingleLineIfInGoSubHandlerPreservesReturnAddress)$' -count=1 -v`.
+- [ ] If the focused group fails, capture the exact assertion and trace the cursor state at nested Execute entry/exit, GoSub push, Return bubble, and owning-frame restore. Make the smallest production fix in `context.go` and add/adjust the regression in the existing `gosub_test.go`; do not create another test file.
+- [ ] Run adjacent GoSub, computed On GoSub, nested If/Select, and Resume tests; then run `go test ./...` locally and triage the next deterministic failure. Ignore CI/Actions entirely.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Correct nested If Return fixture | Committed on main | 100% |
+| Nested Return-without-GoSub error-3 boundary coverage | Committed on main | 100% |
+| Static GoSub cursor/continuation ownership review | Reviewed; no isolated production defect established | 100% |
+| Focused GoSub/Return local verification | Not run in this GitHub editing session | 0% |
+| Adjacent interpreter regression group | Blocked on focused verification | 0% |
+| Full local Go suite | Blocked on focused verification | 0% |
+
+Latest plan-only follow-up is based on `f025f7aa38f8fb9689b1f0243b8f91447ea3f832`. No Go test or compilation pass is claimed. The prior user-reported full-suite timeout/failure remains unverified against this corrected main snapshot. CI/Actions results are ignored.
