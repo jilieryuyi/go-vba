@@ -1,3 +1,23 @@
+## 2026-12-25 — Public Host lease acquisition panic identity
+
+- [x] Traced the public panic key mismatch to the public adapter boundary: internal lease keys are namespaced (`identity:<Host identity>`) while the public API regression expects the Host-supplied identity (`z:second`). Kept internal registry keying, sorting, and alias de-duplication unchanged; translate the key only when the acquisition-panic wrapper crosses the public Session boundary.
+- [x] Hardened `publicHostArgumentLeaseAdapter.ArgumentReferenceIdentity` to preserve an identity exposed by its embedded adapter if the explicit capability field is absent, preventing lease capability composition from masking identity.
+- [x] Split the public regression assertions so key representation and `errors.Is` preservation are diagnosed independently. Original panic and earlier cleanup failure remain in the error chain.
+- [ ] Run `go test -count=1 -run='^TestPublicSessionExposesLeaseAcquisitionPanicAndEarlierCleanupFailure$' -v -parallel=1 -timeout=1m0s .`.
+- [ ] Run adjacent public lease acquisition error/panic, identity capability panic, and interpreter lease panic cleanup tests.
+- [ ] Run broader package tests. CI/Actions ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Public identity propagation | Patched | 100% code |
+| Public panic key translation | Patched | 100% code |
+| Error-chain assertion clarity | Updated | 100% code |
+| Focused and adjacent verification | Not run in this GitHub editing session | 0% |
+
+Implementation commit: `f58961c1a38b0fab67f937eb42e9a9b821b60e2b`. Test commit: `206f32668a1be8623004dcc51e372d22e1fa99e1`. No local Go tests executed; CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Host data callback panic containment
 ### Follow-up report — terminal callback panic regression
 
