@@ -1352,29 +1352,39 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 		revision := uint64(0)
 		if sharedRevision != nil { revision = sharedRevision.Load() }
 		cachedValue, cached, generation := snapshot.load(revision)
-		if cached { return cachedValue, nil }
+		if cached {
+			return c.cloneProxyReadSnapshotValue(cachedValue)
+		}
 		value, _, err := c.invokeBoundExternalMember(object, getBound, supplied)
-		if err == nil { snapshot.store(value, revision, generation, sharedRevision) }
+		if err == nil {
+			retained, retainErr := c.retainProxyReadSnapshotValue(value)
+			if retainErr != nil {
+				return runtime.Variant{}, errors.Join(retainErr, c.closeTemporaryVariants([]runtime.Variant{value}))
+			}
+			snapshot.store(retained, revision, generation, sharedRevision)
+		}
 		return value, err
 	}
 	write := func(value runtime.Variant, kind ast.AssignmentKind) error {
 		previous, hadPrevious, generation := snapshot.invalidate()
 		writeRevision := uint64(0)
 		if sharedRevision != nil { writeRevision = sharedRevision.Load() }
-		cacheSuccessfulWrite := func() {
-			// The setter dispatch may publish a newer shared proxy revision
-			// while committing the Host write. Cache against the post-dispatch
-			// revision; using writeRevision here makes the freshly committed
-			// value immediately stale and causes an unnecessary extra Property Get.
+		cacheSuccessfulWrite := func() error {
+			// Cache against the post-dispatch revision: setter dispatch may
+			// advance the shared counter while committing the Host write.
 			committedRevision := writeRevision
 			if sharedRevision != nil {
 				committedRevision = sharedRevision.Load()
 			}
 			if snapshotGroup != nil {
-				snapshotGroup.publish(value, committedRevision, sharedRevision)
-			} else {
-				snapshot.store(value, committedRevision, generation, sharedRevision)
+				return snapshotGroup.publish(value, committedRevision, sharedRevision)
 			}
+			retained, retainErr := c.retainProxyReadSnapshotValue(value)
+			if retainErr != nil {
+				return retainErr
+			}
+			snapshot.store(retained, committedRevision, generation, sharedRevision)
+			return nil
 		}
 		restoreRejectedWrite := func(err error) {
 			if err != nil && !errors.Is(err, errAssignmentCommitted) {
@@ -1391,7 +1401,11 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 		if arguments == nil {
 			handled, err := c.assignRegisteredExternalMember(object, memberName, value, kind)
 			if !handled && err == nil { return fmt.Errorf("%w: external property %s has no matching setter", ErrUnsupportedMember, memberName) }
-			if handled && (err == nil || errors.Is(err, errAssignmentCommitted)) { cacheSuccessfulWrite() } else { restoreRejectedWrite(err) }
+			if handled && (err == nil || errors.Is(err, errAssignmentCommitted)) {
+				if cacheErr := cacheSuccessfulWrite(); cacheErr != nil {
+					if err == nil { err = markAssignmentCommitted(cacheErr) } else { err = errors.Join(err, cacheErr) }
+				}
+			} else { restoreRejectedWrite(err) }
 			return err
 		}
 		expected := typelib.InvokePropertyPut
