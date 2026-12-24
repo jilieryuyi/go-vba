@@ -1486,3 +1486,10 @@
 - Runtime source cross-check: `SetArrayAt` publishes an independently cloned element graph; array teardown walks elements in reverse and then the default; UDT teardown writes mutated child fields back to the field map. Failed leaves should remain retryable.
 - The 4-reference leak remains unresolved until a fresh run against current `main` identifies the retained IDs. Do not infer a runtime fix from the stale output.
 - Local clone was attempted but failed because this runtime cannot resolve `github.com`. No Go compile/tests or CI were run.
+
+
+## 2026-12-25 — Stage-by-stage Host array lease accounting
+
+- Commit `216ecbd` adds exact active-ID expectations to the existing independent failed-leaf regression after the first failed replacement and after retry. This distinguishes an incorrect first cleanup pass from a retry or final teardown leak.
+- Static fixture accounting predicts: after first failure, only `a-1`, `a-default`, and the three untouched `b` leases remain; after retry, only the three `b` leases remain; final teardown should reach zero. This is a source-level expectation, not a test result.
+- No runtime change made. Need a fresh focused local run to establish which transition, if any, differs. Local execution remains blocked by GitHub DNS resolution; no Go tests or CI were run.
