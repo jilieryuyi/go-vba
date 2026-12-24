@@ -502,10 +502,30 @@ func (v *variable) currentOwnedValue() (runtime.Variant, error) {
 	if err != nil {
 		return runtime.Variant{}, err
 	}
-	owned, err := cloneEnvironmentOwnedObjectReferences(v.ownerEnvironment, value)
-	if err != nil {
-		v.retainPendingCloneCleanup(err)
-		return runtime.Variant{}, err
+	owned, cloneErr := cloneEnvironmentOwnedObjectReferences(v.ownerEnvironment, value)
+	if cloneErr != nil {
+		v.retainPendingCloneCleanup(cloneErr)
+	}
+	// Proxy reads may already return an independently owned graph (for
+	// example, a Host Property Get result). currentOwnedValue adds a second,
+	// caller-owned snapshot; release the read result after that clone so the
+	// transaction does not leak one reference per object leaf.
+	var sourceCloseErr error
+	if runtime.HasOwnedObjectReferences(value) {
+		sourceCloseErr = closeOwnedObjectReferencesSafely(value)
+		if sourceCloseErr != nil {
+			v.pendingObjectCleanup = append(v.pendingObjectCleanup, value)
+		}
+	}
+	if cloneErr != nil || sourceCloseErr != nil {
+		var ownedCloseErr error
+		if cloneErr == nil {
+			ownedCloseErr = closeOwnedObjectReferencesSafely(owned)
+			if ownedCloseErr != nil {
+				v.pendingObjectCleanup = append(v.pendingObjectCleanup, owned)
+			}
+		}
+		return runtime.Variant{}, errors.Join(cloneErr, sourceCloseErr, ownedCloseErr)
 	}
 	return owned, nil
 }
