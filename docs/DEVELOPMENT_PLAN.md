@@ -6922,3 +6922,20 @@ Commit: `a32c8f065a37a9ed33a07f27a20d0e1ca8bd091a`. GitHub source editing does n
 | Adjacent and full local Go tests | Pending focused verification | 0% |
 
 **Verification boundary:** the current source and commit chronology were checked through GitHub. No local Go test was executed; the current test outcome remains unverified. CI/Actions ignored.
+
+
+## 2026-12-25 — Keep ReadArray snapshot mutation within the array element type
+
+- [x] Traced `TestPublicHostTransactionAdapterReadArrayPreservesOrdinaryHostObjectIdentity`: the fixture creates an Object array containing an ordinary Host object, then attempted to replace that element with `Long(99)`. The resulting VBA type-mismatch error is correct array type enforcement, not a ReadArray ownership or snapshot-isolation failure.
+- [x] Changed the mutation probe to replace the returned snapshot element with a second ordinary Host object. The source array must continue to reference the original object, and neither ordinary Host object may receive an unexpected `Close` call.
+- [ ] Run the focused ReadArray identity regression and adjacent Host array transaction tests on synchronized main.
+- [ ] Run the complete local Go test suite after focused regressions. Ignore CI/Actions; no local Go tests were run during this source update.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| ReadArray ordinary Host object identity | Existing identity assertion retained | 100% code / runtime verification pending |
+| Snapshot mutation isolation | Uses a valid Object-to-Object replacement | 100% code / runtime verification pending |
+| Focused Host array tests | Not run in this editing session | 0% |
+| Full local Go suite | Pending focused results | 0% |
+
+Test-only commit: pending. No test pass is claimed.
