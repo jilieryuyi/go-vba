@@ -1,3 +1,20 @@
+## Current task: reconcile three reported Automation Owned Reference lifecycle failures on synchronized main
+
+- [x] Re-fetch the three exact Runtime regression tests and current production implementation from `main`.
+- [x] Verify reentrant retry tracks `cleanupPassGeneration` and refuses completion after an overlapping retry pass.
+- [x] Verify `AutomationOwnedValue.Replace` rejects an active snapshot and retains a failed rejected-candidate cleanup scope without replacing the current value.
+- [x] Verify `snapshotPinned` retains nested clone rollback cleanup on the source owner when Begin cannot return a transaction.
+- [x] Extend the existing `diagnose-owned-reference.ps1` runner to execute all three reported tests independently and in a shared process; preserve its synchronized-clean-main gate and complete local logs.
+- [ ] Obtain the local diagnostic log from the exact Windows checkout that produced the 190-failure report. Current remote source contains the expected guards, while the supplied observed failures contradict those paths.
+- [ ] If a regression reproduces on the script's exact HEAD, trace the failing state transition and make a narrowly scoped production fix; keep tests in the existing Runtime test files.
+- [ ] Run the focused Runtime group and then local `go test ./... -json -timeout=300s`. Ignore all CI results.
+
+Progress: 5/8 completed (62.5%).
+
+Verification: latest checked remote `main` HEAD is `ccb7841b19d4e8833ebeececc2d2fde95c24bf26`. The diagnostic runner includes all three tests and is committed. No Go tests have been run in this remote GitHub-edit workflow; no test pass is claimed.
+
+---
+
 ## Current task: explicit UDT array-field lvalue test resolved a module variable in the root scope
 
 - [x] Trace the reported `unknown VBA variable: record` to `TestExplicitIndexExpressionResolvesUDTArrayFieldLValue`.
