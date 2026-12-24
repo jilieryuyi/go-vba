@@ -6971,3 +6971,20 @@ Test-only commit: `55fd5d49f8a5b8a7cab4fa87111d479d92d2ee46`. No test pass is cl
 | Focused and full local verification | Not run in this session | 0% |
 
 Test commit: `b9793e7804298212515e44ff99747931ec1a0eca`.
+
+
+## 2026-12-25 — Align Host Close panic retry regression with callback error format
+
+- [x] Diagnosed `TestPublicHostTransactionAdapterRetriesHostCloseAfterErrorOrPanic`: the panic path correctly recovers the Host callback panic, but the assertion expected the obsolete phrase `Host transaction Close callback panicked`.
+- [x] Updated the existing regression to assert the current shared wrapper format, `Host transaction Close panicked`, matching `callPublicHostTransactionResult`. Kept the production panic recovery and retry behavior unchanged; the error-mode subtest remains unchanged.
+- [ ] Run `go test -count=1 -run '^TestPublicHostTransactionAdapterRetriesHostCloseAfterErrorOrPanic$' -v -parallel=1 -timeout=1m .` locally.
+- [ ] Run adjacent public Host transaction Close retry/panic regressions, then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reconcile panic wrapper's stable message with test expectation | Complete | 100% |
+| Correct existing Host Close retry assertion | Committed on main; runtime verification pending | 100% code |
+| Focused Close retry regression | Pending local execution | 0% |
+| Adjacent and full local Go tests | Pending focused verification | 0% |
+
+**Verification boundary:** GitHub source update and read-back only; no Go tests were executed in this editing session. No test pass is claimed. CI/Actions ignored.
