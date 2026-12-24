@@ -947,3 +947,9 @@ Important newly verified contract conflict:
 - The GoSub cursor is independently copied/synchronized by `goSubFrameCursor`; do not infer a Resume-state pointer loss from GoSub cursor cloning.
 - No production fix is justified by static inspection alone. If local error 20 persists, capture the exact test output and inspect state at two points: immediately before the nested On Error GoTo -1 statement, and immediately before the outer Resume statement. Determine whether `wasHandlingError` was false or whether `resumePending` changed between those points.
 - Local tests remain unexecuted in this GitHub-only session; ignore CI/Actions.
+## Continuation — nested On Error GoTo -1 plain Resume retry companion
+
+- Regression commit: `0cf68cb7c2516f514d8f1788a5d650d427927411` adds `TestOnErrorGoToMinusOneInsideSingleLineIfRetainsRetryCursor` to `internal/interpreter/gosub_test.go`.
+- Scenario: fault inside a multiline If body; handler changes the branch condition so retry will skip it; nested single-line If executes `On Error GoTo -1`; plain `Resume` must preserve and consume the original retry continuation and continue the procedure exactly once.
+- Next focused command: `go test ./internal/interpreter -run '^(TestOnErrorGoToMinusOneInsideSingleLineIfRetainsRetryCursor|TestOnErrorGoToMinusOneInsideSingleLineIfRetainsResumeCursor)$' -count=1 -v -timeout 30s`.
+- Then run nearby On Error GoTo -1 / plain Resume / Resume Next tests, interpreter package, and full `go test ./...`. No local tests were executed here; do not claim this test passes. Ignore CI/Actions.
