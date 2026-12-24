@@ -1,5 +1,19 @@
 # Development Plan
 
+## Current task: Private cross-module Enum access test used the Public default
+
+- [x] Trace `TestEvaluateQualifiedEnumMemberRejectsPrivateCrossModuleAccess`: its Enum declaration omitted the access modifier.
+- [x] Verify `semantic.EffectiveAccess` explicitly defaults Enum declarations to Public, so the fixture did not represent a private Enum.
+- [x] Set `Access: ast.PrivateAccess` on the test declaration so the test exercises the intended cross-module visibility boundary.
+- [x] Keep the correction in `internal/interpreter/context_test.go`; no production visibility change and no new test file.
+- [ ] Run the focused test and adjacent qualified/unqualified Enum visibility tests locally. Ignore CI results.
+
+Progress: 4/5 completed (80%).
+
+Verification: the evaluator's qualified Enum lookup already filters non-public declarations in another module. The failing fixture had actually declared a Public Enum because omission defaults to Public. Tests have not been executed in this remote GitHub-edit workflow.
+
+---
+
 ## Current task: Expression operator test expects Double for integral Long arithmetic
 
 - [x] Trace `TestEvaluateExpressionOperatorsAndLiterals`: both `&H10 + 1` and `-3 + 5` evaluate to integral Long Variants.
