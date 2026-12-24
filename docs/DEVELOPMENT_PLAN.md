@@ -6069,3 +6069,17 @@ Latest plan-only follow-up is based on `f025f7aa38f8fb9689b1f0243b8f91447ea3f832
 |---|---|---:|
 | Reconcile Null/Nothing/Error selector expected-value report | Current main verified; local checkout synchronization required | 100% |
 | Re-run full suite against current main | Awaiting local run | 0% |
+
+
+## 2026-12-25 — Cover named Resume across nested On...GoSub frames
+
+- [x] Added `TestResumeLabelRestoresNestedOnGoSubReturnFrames` as the `On 1 GoSub` counterpart to the existing nested-GoSub named-Resume regression.
+- [x] The outer return frame is created by `On 1 GoSub`; an inner ordinary `GoSub` faults, the handler executes `Resume Recovery`, and `Return` from the recovery label must unwind the preserved nested frames exactly once.
+- [x] Asserted caller continuation, skipped fault tail, handler state, saved Resume continuations, procedure frames, active GoSub cursor, and procedure GoSub scope cleanup.
+- [x] Kept the test in `internal/interpreter/gosub_test.go`; no production code or new test file was added.
+- [ ] Run the direct and On...GoSub named-Resume tests locally, then the focused GoSub Return/Resume group. Tests have not been executed in this editing environment. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Named Resume with nested On...GoSub return frames regression | Committed on main; unverified | 100% |
+| Focused named-Resume/GoSub state tests | Awaiting local run | 0% |
