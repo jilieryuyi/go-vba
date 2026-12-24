@@ -43,3 +43,14 @@ Verification: source inspection confirms the previous fixture supplied additiona
 Progress: 4/4 completed (100%).
 
 Verification: the production RmDir/ChDir code already maps `fs.ErrNotExist` from Stat to `ErrPathNotFound`. The prior fixture's embedded `testFileSystem.Stat` returned a plain error, violating the provider contract and preventing classification. The mutation fixture now supports an explicit Stat error and the two missing-directory cases supply `fs.ErrNotExist`. Go tests were not executed in this remote-edit workflow. CI results are intentionally ignored as requested.
+
+## Current task: Nested UDT multidimensional array field ByRef forwarding
+
+- [x] Trace nested UDT field proxy construction and ByRef refresh/validation paths.
+- [x] Preserve a nested UDT field's declared type and identity from its runtime field value when lexical type lookup is temporarily unavailable, but only when the declared field type matches that UDT name (Variant/Object fields remain unaffected).
+- [x] Keep the regression coverage in the existing `internal/interpreter/udt_test.go` test `TestDistinctNestedUDTMultidimensionalArrayFieldsRemainSeparateByRef`.
+- [x] Review the focused proxy metadata change and ensure array-element and nested-field storage identities remain distinct.
+
+Progress: 4/4 completed (100%).
+
+Verification: source inspection confirms the failing call resolves a nested field proxy through an array-element proxy; the field proxy now retains the nested UDT's runtime declaration identity when lexical lookup is unavailable, allowing ByRef declaration validation and forwarding to preserve the original storage contract. Go tests were not executed in this remote-edit workflow. CI results are intentionally ignored as requested.
