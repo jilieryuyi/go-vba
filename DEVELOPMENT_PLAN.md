@@ -14,7 +14,7 @@
 | Focused file-I/O verification | Not run in this GitHub editing session | 0% |
 | Full local Go suite | Not run in this GitHub editing session | 0% |
 
-Code commits: `31141f2f14e881a5c742dfe22143b61644af7daf` (Random Put error mapping), `46e0ee0c499d133eaccbc97bf4bd6dfe74a9527e` (Random Seek Loc initialization), `5eb2ebb872a14d800aea2de44c024b7f0406b0be` (reconcile non-EOF provider error EOF regression). No Go tests were executed in this GitHub editing session; no test pass is claimed. CI ignored.
+Code commits: `31141f2f14e881a5c742dfe22143b61644af7daf` (Random Put error mapping), `46e0ee0c499d133eaccbc97bf4bd6dfe74a9527e` (Random Seek Loc initialization), `5eb2ebb872a14d800aea2de44c024b7f0406b0be` (reconcile non-EOF provider error EOF regression), `39c3b62be0d6283628f7c4884d114e5731fab4e7` (document Random Loc initialization semantics). No Go tests were executed in this GitHub editing session; no test pass is claimed. CI ignored.
 
 ---
 
