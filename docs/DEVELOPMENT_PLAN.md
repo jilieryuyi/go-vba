@@ -3992,3 +3992,20 @@ Verification: the failing lookup occurred before any array-field resolution beca
 | Windows regression execution | Pending updated Windows checkout | 0% |
 
 **Verification:** source inspection confirms both late-cleanup call sites wait for `WaitForClose` and require `CleanupComplete`. The new regression test is colocated with the existing native SAFEARRAY tests. No Go test execution was available in this session.
+
+
+## 2026-12-24 — Serialize SAFEARRAY Close with ownership transfer
+
+- [x] Give `TransferToVariant` a completion channel while it reserves the descriptor, so concurrent independent `Close` callers wait for transfer completion instead of receiving a false in-progress result.
+- [x] Signal and clear the transfer completion channel on all exit paths: same-thread read rejection, transfer-state recheck failure, Disown failure, and successful ownership transfer.
+- [x] Add `TestNativeAutomationSafeArrayCloseWaitsForTransferToVariant` to the existing Windows SAFEARRAY test file. It holds a native read open, starts a transfer, then verifies Close waits until the descriptor has been transferred.
+- [ ] Execute the new transfer/Close race test and the existing SAFEARRAY close regressions on Windows, including repeated runs.
+- [ ] Execute `go test ./internal/interpreter` against the same latest main checkout.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| TransferToVariant completion signaling | Committed on main; Windows execution pending | 100% |
+| Concurrent Close during SAFEARRAY transfer regression test | Added to existing test file; execution pending | 100% |
+| Windows race/regression execution | Pending Windows checkout | 0% |
+
+**Verification:** remote source inspection confirms `closeDone` is created when transfer reserves the descriptor and closed/nil'd on every explicit return path. The regression test is colocated in `automation_safearray_windows_test.go`. No Go test execution was available in this session.
