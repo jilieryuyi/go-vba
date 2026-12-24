@@ -1088,3 +1088,11 @@ Important newly verified contract conflict:
 - Root cause: partial `CloneOwnedObjectReferences` failure immediately runs its own rollback. `completionRaceStageOwner{failFirst:true}` failed there, not during Adapter.Close; the first Close retry therefore succeeded and returned nil, contrary to the test's intended scenario.
 - Fixture now uses `failCalls: 2`: first failure during initial clone rollback, second during first Adapter.Close retry; expected Release calls are 2 after first Close and 3 after second Close. Independent dependent-stage Release remains exactly once; dependent snapshot remains blocked until Clone Rollback succeeds; underlying Host Close occurs once only after convergence.
 - Production Close/drain implementation was inspected and left unchanged. Run the focused test and adjacent HostAdapter cleanup regressions locally; no test pass is claimed. Ignore CI/Actions.
+
+
+## Continuation — Clone token retry with reentrant dependent registration
+
+- Commit `9cc0289fa40ed1b80b10ff2d43b16f68a5eb8c70` updates the existing test in `host_argument_test.go`.
+- The helper `makePendingCloneCleanupForTest` requires the immediate rollback Release to fail. The old callback registered the dependent Stage obligation and returned nil on that first call, so no pending cleanup handle was produced.
+- The fixture now injects a failure on callback call 1 (initial clone rollback), then registers the dependent Stage cleanup against the Clone Rollback token on callback call 2 (Adapter.Close retry). This exercises the intended reentrant in-flight token completion block. Production implementation left unchanged.
+- Run the focused test and adjacent HostAdapter reentrant cleanup / dependency completion regressions locally. No Go tests were run here; no pass is claimed. Ignore CI/Actions.
