@@ -3886,3 +3886,18 @@ Verification: the failing lookup occurred before any array-field resolution beca
 | Repeated/race execution | Pending local Windows environment | 0% |
 
 **Verification:** the test uses the existing callback injection points and mutex-protected counters. Source was reviewed for concurrent callback safety; no Go test execution is claimed.
+
+
+## 2026-12-24 — Cover SAFEARRAY Close reservation against concurrent transfer
+
+- [x] Added a regression test in the existing `automation_safearray_windows_test.go` that blocks the native destroy callback after Close has reserved the descriptor.
+- [x] While Close is in the destroy phase, assert Pointer hides the descriptor and TransferToVariant is rejected without returning ownership.
+- [x] Release destruction and assert the scope's later Close does not destroy the descriptor a second time.
+- [ ] Run the targeted Windows test repeatedly and under the race detector where supported. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Close-reservation vs Transfer regression | Committed on main; awaiting Windows execution | 100% |
+| Race/repeated execution | Pending local Windows environment | 0% |
+
+**Verification:** the callback gate makes the Close-wins ordering deterministic and the test checks both transfer rejection and exactly-once destruction. Go tests were not executed.
