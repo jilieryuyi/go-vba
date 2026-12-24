@@ -2448,3 +2448,19 @@ Static review only; no Go compilation or tests were executed. No runtime pass is
 | Multi-target Erase six-reference leak | Exact IDs now included in failure output | 45% |
 | Runtime snapshot cleanup fix | Pending ID-level evidence | 0% |
 | Focused/full local Go verification | Not run here | 0% |
+
+
+## 2026-12-25 — Multi-target Erase cleanup-stage accounting
+
+- [x] Re-read the current main test and implementation. The six-lease assertion is in the object-bearing Erase subtest; its Host adapter clones every incoming value and replaces each property only after releasing its previous owned graph.
+- [x] Added cleanup-stage snapshots to the existing test: active object IDs immediately after Execute, after EvaluationContext.Close, and after closing the two final Host properties. The final failure now prints all three stages, making it possible to tell whether leases are transaction/context cleanup or Host property ownership. Added a small map-copy helper to prevent later mutations from changing earlier snapshots.
+- [ ] Run the focused test against this exact main revision and use the first stage where the IDs stop balancing to choose the fix.
+- [ ] Confirm the two nested-array tests against the same revision. Their current source closes construction-time child arrays before enabling ID-specific failure injection; the earlier reported construction-close failures remain inconsistent with this source snapshot.
+- [ ] No runtime code changed; no Go tests executed in this environment.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Erase leak stage localization | Three-stage per-ID diagnostics committed | 65% |
+| Runtime ownership correction | Waiting for stage-specific evidence | 0% |
+| Nested UDT/array regressions | Current-source rerun needed | 80% |
+| Local Go verification | Not run here | 0% |
