@@ -7020,3 +7020,12 @@ Test commit: `b9793e7804298212515e44ff99747931ec1a0eca`.
 | Focused and full local Go tests | Pending local execution | 0% |
 
 **Verification boundary:** source change and GitHub read-back only; no Go tests were executed in this editing session. No test pass is claimed. CI/Actions ignored.
+
+## 2026-12-25 — Reconcile the pre-update StageArray callback-panic lease log
+
+- [x] Compared the supplied `TestPublicHostTransactionAdapterStageArrayReleasesSnapshotsAfterCallbackPanic` log (started at 06:07:51 +08:00) with the current `main` test source. The log reports the older expected release count `4/2`, while the current assertion expects `4/3` after the recovered callback panic.
+- [x] Confirmed the current StageArray implementation independently clones both the array snapshot and metadata default, invokes the callback through panic recovery, then releases the metadata-default lease and array snapshot. The current test's expected `4/3` reflects the observed release count in the supplied old run; that run does not establish a failure against the current assertion.
+- [ ] Re-run the focused callback-panic regression on synchronized `main`; do not change production cleanup behavior based solely on this pre-update log.
+- [ ] After the focused test, run adjacent StageArray snapshot cleanup/panic regressions and the full local Go suite. Ignore CI/Actions.
+
+**Verification boundary:** the current test and production source were inspected through GitHub. No Go test was executed in this session; runtime behavior on current `main` remains unverified.
