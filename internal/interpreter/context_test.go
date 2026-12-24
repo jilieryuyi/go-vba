@@ -13612,7 +13612,7 @@ func TestEvaluateQualifiedEnumMemberRejectsPrivateCrossModuleAccess(t *testing.T
 		Name: "PrivateEnumOwner",
 		Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
-			&ast.EnumDeclaration{Name: "SecretMode", Members: []*ast.EnumMember{{Name: "Hidden"}}},
+			&ast.EnumDeclaration{Access: ast.PrivateAccess, Name: "SecretMode", Members: []*ast.EnumMember{{Name: "Hidden"}}},
 		},
 	}
 	if err := ctx.RegisterModule(owner); err != nil {
