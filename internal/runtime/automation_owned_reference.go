@@ -851,7 +851,11 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupAfterFinalOperation()
 	if !retry {
 		return nil
 	}
-	_, err := tx.retryCleanupStatus(true)
+	// Final-operation handoff drains ordinary queued owners, but must not
+	// cross the explicit retry boundary for a partial Clone whose first
+	// rollback attempt already failed. Commit/Rollback's own terminal cleanup
+	// path decides when deferred clone scopes become eligible.
+	_, err := tx.retryCleanupStatus(false)
 	return err
 }
 
