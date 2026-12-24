@@ -6671,17 +6671,28 @@ func TestAutomationOwnedReferenceRejectedStageDoesNotReleaseAfterConcurrentRetry
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := candidate.Close(); err != nil {
-		t.Fatalf("initial candidate cleanup: %v", err)
+	tx.mu.Lock()
+	tx.mergePendingLocked([]*AutomationOwnedValue{candidate})
+	tx.mu.Unlock()
+	if _, err := tx.RetryCleanupStatus(); err != nil {
+		t.Fatalf("initial transaction cleanup pass: %v", err)
 	}
+	candidateGate.mu.Lock()
+	releasesAfterRetry := candidateGate.releases
+	candidateGate.mu.Unlock()
+	if releasesAfterRetry != 1 {
+		t.Fatalf("candidate Release count after initial retry = %d, want 1", releasesAfterRetry)
+	}
+	// Model a rejected-stage claimant that was delayed until after the retry
+	// pass detached, released, and removed the owner's in-flight marker.
 	if err := tx.closeRejectedStage(candidate, fmt.Errorf("simulated late rejected-stage claimant")); err != nil {
 		t.Fatalf("late rejected-stage cleanup: %v", err)
 	}
 	candidateGate.mu.Lock()
 	releases := candidateGate.releases
 	candidateGate.mu.Unlock()
-	if releases != 1 {
-		t.Fatalf("candidate Release count after late claimant = %d, want 1", releases)
+	if releases != releasesAfterRetry {
+		t.Fatalf("candidate Release count after late claimant = %d, want unchanged at %d", releases, releasesAfterRetry)
 	}
 	tx.mu.Lock()
 	pending, immediate := len(tx.pending), len(tx.pendingImmediate)
