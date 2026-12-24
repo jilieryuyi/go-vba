@@ -2221,7 +2221,7 @@ No production code was changed in this checkpoint: the live source already conta
 - [x] Asserted that the typed-nil ParamArray reference returns `ErrUnsupportedArgument` and that the adapter event log remains empty. The original non-nil reference case remains intact.
 - [x] Kept the regression adjacent to the existing ParamArray/ByVal/typed-nil Host preflight tests; no new test file and no production change.
 - [x] Static source review confirms the ParamArray branch rejects any non-nil interface reference before the typed-nil ByRef branch or any identity/transaction/lease/read callback. A typed-nil pointer in the interface therefore follows the early ParamArray rejection.
-- [ ] Run `go test ./internal/interpreter -run '^TestHostProcedureRejectsParamArrayReferenceBeforeAdapterCallbacks$' -count=1 -v`.
+- [ ] Run `go test ./internal/interpreter -run '^TestHostProcedureRejectsParamArrayReferenceBeforeAdapterCallbacks
 - [ ] Run adjacent Host preflight tests, then `go test ./internal/interpreter -count=1`.
 - [ ] Run `go test ./... -json -timeout=300s` locally after focused/package verification. Ignore CI/Actions entirely.
 
@@ -2230,7 +2230,20 @@ No production code was changed in this checkpoint: the live source already conta
 | Existing ParamArray non-nil reference regression | Present | 100% |
 | Typed-nil ParamArray reference regression | Added; static review complete | 100% |
 | Production preflight ordering audit | Complete; no production change justified | 100% |
-| Focused local Go execution | Pending; unavailable in this GitHub editing session | 0% |
+| Focused local Go execution | Pending; Go toolchain exists but checkout is unavailable and outbound GitHub network resolution failed | 0% |
+| Interpreter package and full local suite | Pending local execution | 0% |
+
+Test commit: `e5343d69e2760b75249131824acd9a96d41abea0`. No test pass is claimed; CI/Actions ignored.
+ -count=1 -v` after obtaining a local checkout of the updated main branch. Go is installed in the current shell, but `git clone` failed because `github.com` could not be resolved.
+- [ ] Run adjacent Host preflight tests, then `go test ./internal/interpreter -count=1`.
+- [ ] Run `go test ./... -json -timeout=300s` locally after focused/package verification. Ignore CI/Actions entirely.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Existing ParamArray non-nil reference regression | Present | 100% |
+| Typed-nil ParamArray reference regression | Added; static review complete | 100% |
+| Production preflight ordering audit | Complete; no production change justified | 100% |
+| Focused local Go execution | Pending; Go toolchain exists but checkout is unavailable and outbound GitHub network resolution failed | 0% |
 | Interpreter package and full local suite | Pending local execution | 0% |
 
 Test commit: `e5343d69e2760b75249131824acd9a96d41abea0`. No test pass is claimed; CI/Actions ignored.
