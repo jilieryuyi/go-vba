@@ -1,3 +1,11 @@
+## 2026-12-25 — Preserve EOF observations across non-EOF provider failures
+
+- `internal/interpreter/binary_file_io.go`: Random Get now updates `lastGetIncomplete` only for physical EOF/UnexpectedEOF; a different provider error leaves the previous EOF observation unchanged. Successful complete Random Get clears it (commit `3e1ae7139bee27a5ce313760ca093db8388311da`).
+- The same transition is now used by Binary Get, keeping Binary and Random behavior consistent (commit `1d225e0be0b939450a2c8efb9f81d8e2f01af779`).
+- `internal/interpreter/get_put_file_test.go`: restored the reported prior-EOF preservation assertion; aligned and renamed the adjacent Binary/Random provider-error test to verify that non-EOF errors preserve the prior EOF observation (commits `d2536944965582bb42fea1f190d603ed240271f3`, `17f6a2e990bac18c5f950ac0717fcca870d51600`, `b596a05399da51ddf279bf1bbe2fa674d97ab9cd`).
+- Rechecked current main: Random stream-layout UDT overflow is wrapped with `ErrBadRecordLength` and mapped to VBA error 59; successful initial Random Seek initializes Loc from the selected record. These fixes remain in place.
+- No Go tests were run in this GitHub editing session. Focused and full local verification remain pending; CI/Actions ignored.
+
 ## 2026-12-25 — Random/Binary file I/O regression triage
 
 - `internal/interpreter/binary_file_io.go`: successful Random Seek now initializes `lastLoc` from the selected record only when no completed Random record has established Loc yet. Subsequent Seeks preserve the last completed record; failed Seek paths remain unchanged (commit `46e0ee0c499d133eaccbc97bf4bd6dfe74a9527e`).
