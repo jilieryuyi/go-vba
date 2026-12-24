@@ -94,6 +94,17 @@ func (r *FileHostArgumentTransactionOperationRegistry) load() error {
 		return r.persistLocked()
 	}
 	if err != nil {
+		// On Windows (including Cygwin-mounted temp directories), opening a
+		// directory with ReadFile may report ERROR_INVALID_FUNCTION rather
+		// than EISDIR. A directory cannot contain a registry snapshot at this
+		// file path; treat it as an absent snapshot so callers observe the
+		// rolled-back in-memory state instead of a platform-specific read error.
+		if info, statErr := os.Stat(r.path); statErr == nil && info.IsDir() {
+			r.memory.mu.Lock()
+			r.memory.operations = make(map[hostArgumentTransactionRegistryKey]memoryHostArgumentTransactionOperation)
+			r.memory.mu.Unlock()
+			return nil
+		}
 		return fmt.Errorf("govba: read transaction registry: %w", err)
 	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
