@@ -31135,21 +31135,26 @@ func TestFileTransactionStagingStorePreservesCancellationAndLeaseReleaseErrors(t
 	if err != nil {
 		t.Fatal(err)
 	}
-	originalMarker, err := os.ReadFile(marker)
-	if err != nil {
-		t.Fatal(err)
-	}
 	if err := lease.release(); err != nil {
 		t.Fatal(err)
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	var ownedMarker []byte
 	store.crashHook = func(boundary string) {
 		if boundary != hostArgumentTransactionStagingAfterTempCreate {
 			return
 		}
 		cancel()
+		// Save acquires a fresh lease after the setup lease above was released.
+		// Restore this Save generation's marker below, not the earlier token.
+		var readErr error
+		ownedMarker, readErr = os.ReadFile(marker)
+		if readErr != nil {
+			t.Errorf("read owned lease marker in fault hook: %v", readErr)
+			return
+		}
 		if err := os.WriteFile(marker, []byte("foreign marker"), 0600); err != nil {
 			t.Errorf("replace lease marker in fault hook: %v", err)
 		}
@@ -31164,7 +31169,10 @@ func TestFileTransactionStagingStorePreservesCancellationAndLeaseReleaseErrors(t
 
 	// Restore the owned marker so the zero-reference lease entry can retry
 	// cleanup on the next acquire instead of leaving the test's root locked.
-	if err := os.WriteFile(marker, originalMarker, 0600); err != nil {
+	if len(ownedMarker) == 0 {
+		t.Fatal("fault hook did not capture the Save lease marker")
+	}
+	if err := os.WriteFile(marker, ownedMarker, 0600); err != nil {
 		t.Fatal(err)
 	}
 	store.crashHook = nil
