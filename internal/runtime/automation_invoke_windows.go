@@ -120,7 +120,7 @@ func invokeNativeAutomationDispatch(dispatch uintptr, call AutomationInvokeCall,
 	runtime.KeepAlive(dispatch)
 	runtime.KeepAlive(scope)
 	if report != nil { report.Invoke = parameters.InvokeStatus() }
-	byRefErr := parameters.SyncByReferences()
+	byRefErr := parameters.syncByReferencesWithScopeLease(false)
 	if report != nil { report.ByRef = parameters.ByRefStatus() }
 	fillErr := completeNativeEXCEPINFOForHRESULT(uint32(hr), &exception)
 	if int32(uint32(hr)) < 0 {
