@@ -263,6 +263,7 @@ func sameParameterContract(left, right *ast.Parameter) bool {
 		left.Optional != right.Optional ||
 		left.ParamArray != right.ParamArray ||
 		left.IsArray != right.IsArray ||
+		left.ArrayRank != right.ArrayRank ||
 		len(left.Dimensions) != len(right.Dimensions) {
 		return false
 	}
