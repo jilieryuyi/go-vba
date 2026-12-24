@@ -903,3 +903,13 @@ Important newly verified contract conflict:
 - If `GoSub/Null_selector` still fails, capture the complete assertion output (got/want and any error) plus `git rev-parse HEAD`. Then inspect cursor/Resume Next state specifically; do not alter the already-correct `selected == 3` expectation without evidence.
 - After the focused test passes, run adjacent GoSub Return / Resume / selector tests, then `go test ./...` locally. Ignore CI/Actions entirely. This GitHub editing session cannot execute Go tests; no test pass is claimed.
 - Keep all related tests in `internal/interpreter/gosub_test.go`; do not create a separate test file.
+
+
+## Continuation — GoSub source audit follow-up
+
+- Latest source cleanup commit: `e7a5299901f9d1a70ab4dee064040a914c6ba35d` removes a duplicated explanatory comment in `internal/interpreter/gosub_test.go`; no behavior changed.
+- Plan/status commits: `b16e6ff3` and `7128d799`.
+- Static review reconfirmed invalid On Branch selector errors are followed by the `selected = 3` sentinel under Resume Next; GoTo and GoSub cases share one table-driven test. Nested If and Select Case Return cases remain in the same test file.
+- Do not make speculative runtime changes. The next meaningful verification requires local output from the latest main checkout. Run:
+  `go test ./internal/interpreter -run 'TestOnBranchSelectorConversionAndRangeErrorsAreResumable|TestReturnFromNestedIfGoSubTargetRestoresCallerContinuation|TestReturnFromNestedIfOnGoSubTargetRestoresCallerContinuation|TestReturnFromSelectCaseGoSubTargetRestoresCallerContinuation|TestReturnFromSelectCaseOnGoSubTargetRestoresCallerContinuation|TestReturnWithoutGoSubInsideNestedIfRaisesError3AndResumesNext|TestOnErrorGoToMinusOneInsideGoSubAllowsPlainResumeRetry' -count=1 -v -timeout 90s`
+- Then run the broader interpreter package and full `go test ./...` locally. CI/Actions are not evidence and must be ignored. No local tests were executed in this GitHub editing session.
