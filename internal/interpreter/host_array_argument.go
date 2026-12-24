@@ -122,12 +122,16 @@ func (c *EvaluationContext) snapshotHostArrayArgumentMetadata(requests []hostArr
 		// Prefer the invocation-wide identity snapshot sampled before Lease
 		// acquisition. The fallback preserves compatibility for internal
 		// callers that invoke this helper without a supplied snapshot.
+		byRefIdentitySampled := false
 		if len(sampledIdentities) > 0 && sampledIdentities[0] != nil {
-			if sampled, exists := sampledIdentities[0][request.inputIndex]; exists && sampled != "" {
-				identityByInput[request.inputIndex] = sampled
+			if sampled, exists := sampledIdentities[0][request.inputIndex]; exists {
+				byRefIdentitySampled = true
+				if sampled != "" {
+					identityByInput[request.inputIndex] = sampled
+				}
 			}
 		}
-		if _, exists := identityByInput[request.inputIndex]; !exists {
+		if !byRefIdentitySampled {
 			byRefIdentity, identityErr := sampleHostArgumentIdentity(request.reference)
 			if identityErr != nil {
 				return nil, nil, fmt.Errorf("sample Host ByRef identity for %s: %w", request.parameter.Name, identityErr)
