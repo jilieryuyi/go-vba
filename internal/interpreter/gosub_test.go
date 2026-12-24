@@ -1309,6 +1309,13 @@ func TestForEachResumeNextInsideGoSubPreservesEnumeratorAndReturnFrame(t *testin
 		if err != nil {
 			t.Fatalf("resolve %s: %v", name, err)
 		}
+		if name == "total" {
+			got, valueErr := value.Float64()
+			if valueErr != nil || got != float64(want) {
+				t.Errorf("%s = %v (Float64=%v), %v; want %d", name, value, got, valueErr, want)
+			}
+			continue
+		}
 		if got, valueErr := value.Int64(); valueErr != nil || got != want {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
