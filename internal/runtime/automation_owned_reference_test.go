@@ -6648,6 +6648,55 @@ func TestAutomationOwnedReferenceCommitRetainsInflightPartialCloneCleanup(t *tes
 }
 
 // Source: automation_owned_reference_rollback_stage_race_test.go
+// A RetryCleanup pass can finish after a rejected owner is published but
+// before closeRejectedStage claims it under cleanupMu. The late claimant must
+// recognize the already-discharged owner after its in-flight marker disappears.
+func TestAutomationOwnedReferenceRejectedStageDoesNotReleaseAfterConcurrentRetry(t *testing.T) {
+	cellGate := &rollbackStageCloneGate{}
+	cell, err := NewAutomationOwnedReferenceCell("com/rejected-stage-retry-race/cell", AutomationValue{
+		VARTYPE: AutomationVTUnknown, Value: &rollbackStageCloneObject{gate: cellGate},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	candidateGate := &rollbackStageCloneGate{}
+	candidate, err := NewAutomationOwnedValue(AutomationValue{
+		VARTYPE: AutomationVTUnknown, Value: &rollbackStageCloneObject{gate: candidateGate},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := candidate.Close(); err != nil {
+		t.Fatalf("initial candidate cleanup: %v", err)
+	}
+	if err := tx.closeRejectedStage(candidate, fmt.Errorf("simulated late rejected-stage claimant")); err != nil {
+		t.Fatalf("late rejected-stage cleanup: %v", err)
+	}
+	candidateGate.mu.Lock()
+	releases := candidateGate.releases
+	candidateGate.mu.Unlock()
+	if releases != 1 {
+		t.Fatalf("candidate Release count after late claimant = %d, want 1", releases)
+	}
+	tx.mu.Lock()
+	pending, immediate := len(tx.pending), len(tx.pendingImmediate)
+	tx.mu.Unlock()
+	if pending != 0 || immediate != 0 {
+		t.Fatalf("completed candidate remained queued: pending=%d immediate=%d", pending, immediate)
+	}
+	if err := tx.Rollback(); err != nil {
+		t.Fatalf("Rollback: %v", err)
+	}
+	if err := cell.Close(); err != nil {
+		t.Fatalf("cell Close: %v", err)
+	}
+}
+
 type rollbackStageCloneGate struct {
 	mu sync.Mutex
 	block bool
