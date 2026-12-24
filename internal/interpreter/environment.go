@@ -535,7 +535,18 @@ func (v *variable) currentOwnedValue() (runtime.Variant, error) {
 	}
 	owned, cloneErr := cloneEnvironmentOwnedObjectReferences(v.ownerEnvironment, value)
 	if cloneErr != nil {
-		v.retainPendingCloneCleanup(cloneErr)
+		// A transient Host member proxy is not necessarily registered with its
+		// Environment, so a failed partial-clone rollback must be owned by the
+		// EvaluationContext just like a failed source Release below. The context
+		// helper deduplicates in-flight handles and registers the dependency token.
+		if v.proxyContext != nil {
+			var pending *runtime.PendingObjectReferenceCleanup
+			if errors.As(cloneErr, &pending) && pending != nil {
+				v.proxyContext.retainPendingCloneCleanup(pending)
+			}
+		} else {
+			v.retainPendingCloneCleanup(cloneErr)
+		}
 	}
 	// Proxy reads may already return an independently owned graph (for
 	// example, a Host Property Get result). currentOwnedValue adds a second,
