@@ -638,3 +638,13 @@ Commits:
 - [x] Strengthened the existing StageBatch overlap regression to verify, immediately before Rollback, that the clone obligation is still queued and all peer cleanup / StageBatch / operation counters have quiesced.
 - [ ] Run the focused regressions against this exact main revision. These preconditions distinguish queue-admission/lifetime failures from failures inside the terminal retry path.
 - No production retry behavior was changed because the available evidence does not yet identify a safe production-code correction. Tests were not run here; no pass is claimed. CI remains excluded.
+
+
+## Test instrumentation placement correction (2026-12-24)
+
+- [x] Static review found the previous pre-Commit state assertion had matched an earlier generic `commitErr := tx.Commit()` in an unrelated regression, rather than the intended in-flight partial-Clone test.
+- [x] Removed that misplaced assertion and inserted it after the partial-Clone test's expected initial Release count, immediately before its terminal Commit.
+- [x] Kept the StageBatch pre-Rollback assertion in its intended concurrent-cleanup regression.
+- [ ] Run the focused tests to verify the corrected instrumentation and determine the remaining production behavior. No Go tests were run here; no pass is claimed. CI remains excluded.
+
+Correction commit: `50656f2bd675049fd83bd17a7cec50064000a8e0`.
