@@ -7463,6 +7463,15 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 	if cursor == nil {
 		cursor = &goSubFrameCursor{}
 	}
+	// Borrowed external Property Get snapshots are shared only within one
+	// top-level VBA execution. Recursive calls in that execution must see the
+	// same captured ByRef location, while a later Execute call must re-read Host
+	// storage rather than inheriting a prior invocation's cached UDT snapshot.
+	if c.executeDepth == 0 && c.callDepth == 0 {
+		c.proxyRevisionMu.Lock()
+		clear(c.proxyReadSnapshots)
+		c.proxyRevisionMu.Unlock()
+	}
 	frame := newExecutionFrame(statements, cursor.frames, &c.resumeState)
 	c.executeDepth++
 	isProcedureLevel := c.executeDepth == 1

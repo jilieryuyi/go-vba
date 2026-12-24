@@ -1224,3 +1224,9 @@
 - Context teardown clears the snapshot registry alongside proxy revisions. No new test file; Go tests were not executed in this session.
 
 - Follow-up scope clarification: repeated indexed Property Get calls are now addressed structurally by a context-shared snapshot registry, but local execution is still required. The two interface object-return failures remain open; current evidence shows the test bodies explicitly use Set, so the next investigation must trace the runtime assignment kind reaching the Property Get return slot rather than altering the tests again.
+
+## 2026-12-25 — Host-returned UDT array paths and snapshot scope
+
+- Fixed UDT-parent resolution for mixed Host/UDT chains. When recursive parent lookup reaches a Host member boundary, the complete member l-value is now resolved and inspected; a Host-returned UDT can therefore own a following array field.
+- Shared indexed external Property Get snapshots are now cleared at the beginning of each top-level Execute stream. Recursive procedure frames retain one shared snapshot, but a subsequent independent Execute call cannot reuse an earlier UDT snapshot after Host storage changes.
+- No new test file. Go tests were not executed in this session; verify the three reported regressions locally.

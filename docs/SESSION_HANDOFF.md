@@ -647,3 +647,10 @@ Next actions:
 
 - Remaining open item: `TestHostObjectNamedPropertySetThroughInterfaceView` and `TestInterfaceViewPropertySetThroughVBAAssignmentSyntax` still report Let validation on the object-valued Property Get return slot even though the implementation getter bodies explicitly use `Set`. Trace the assignment kind from the parsed Property Get body through the active procedure frame/return slot. Do not weaken Let/Set validation or further rewrite the test bodies without identifying where Set becomes Let.
 - Indexed external Get count fix now uses shared snapshots across reconstructed proxies; verify locally before further cache changes.
+
+## Continuation — Host UDT array receiver and snapshot lifetime
+
+- Latest fixes: `resolveUDTFieldParent` now recognizes a UDT returned by a Host member by resolving the complete member l-value when recursive parent lookup reaches a non-UDT Host receiver. This targets `root.Child.Record.Items(1, -1)`.
+- Context-shared external Property Get snapshots are cleared only at the beginning of a new top-level Execute stream, not on recursive procedure-body execution. This preserves alias sharing across recursive ByRef forwarding but forces fresh Host reads on a later independent Execute call.
+- Verify:
+  `go test ./internal/interpreter -run '^(TestHostMemberMultidimensionalUDTArrayNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext)$' -count=1 -v -timeout 30s`

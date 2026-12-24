@@ -5436,3 +5436,9 @@ Code commit: `11736b7c3653d49e9846356ef8049c2e0c211106`.
 - [x] Restore the previous snapshot after an uncommitted setter rejection; committed failures remain invalidated. Owned Automation graphs remain uncached.
 - [x] Release the context-scoped snapshot registry during successful teardown.
 - [ ] Verify indexed UDT ByRef retry and proxy revision regressions locally.
+
+## 2026-12-25 — Host-returned UDT array paths and snapshot scope
+
+- [x] Resolve a Host member expression that returns a UDT as a valid parent for subsequent UDT field/array l-values (for example `root.Child.Record.Items(1, -1)`).
+- [x] Scope shared indexed external Property Get snapshots to one top-level VBA execution: recursive ByRef forwarding reuses the snapshot, but a later Execute call clears it and reads current Host storage.
+- [ ] Verify multidimensional Host/UDT array aliasing, indexed Property Get aliasing, and Resume Next context reuse locally.

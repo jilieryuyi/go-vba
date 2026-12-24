@@ -1258,10 +1258,28 @@ func (c *EvaluationContext) resolveUDTFieldParent(expression ast.Expression) (*v
 			return c.udtFieldCell(parent, node.Name)
 		}
 		parent, err := c.resolveUDTFieldParent(node.Receiver)
-		if err != nil {
+		if err == nil {
+			return c.udtFieldCell(parent, node.Name)
+		}
+		if !errors.Is(err, ErrNotUDTFieldTarget) {
 			return nil, err
 		}
-		return c.udtFieldCell(parent, node.Name)
+		// A Host member can itself return a UDT (root.Child.Record). Resolve
+		// that complete member expression as a location before deciding whether
+		// it is a UDT field parent. Recursing only into node.Receiver misses this
+		// boundary when the Host object precedes the UDT in the chain.
+		cell, cellErr := c.resolveLValue(node)
+		if cellErr != nil {
+			return nil, cellErr
+		}
+		value, valueErr := cell.currentValue()
+		if valueErr != nil {
+			return nil, valueErr
+		}
+		if value.Kind() != runtime.UserDefinedKind {
+			return nil, ErrNotUDTFieldTarget
+		}
+		return cell, nil
 	case *ast.CallExpression, *ast.IndexExpression:
 		// Array elements can themselves be UDT values. Resolve the indexed
 		// expression to its storage cell before deciding whether a following
