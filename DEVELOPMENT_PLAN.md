@@ -2681,3 +2681,23 @@ Commit: `fdece62b7f0fa542924c240e2648c9339f5f309d`. No production behavior chang
 - [ ] Run focused metadata/alias tests and the full Go suite locally; this GitHub-only editing session did not execute Go tests.
 
 Commits: `c5aedfc3b65ff9e2d53731550858a42dec8d63dd` (production fallback), `d81068aea4b02979cbfb589ef3978b2604c36b89` (regression test). CI results remain out of scope.
+
+
+## 2026-12-25 — Reconcile latest Host array metadata identity failures with main
+
+- [x] Re-read `internal/interpreter/host_array_argument.go` on the current `main`: a missing invocation-wide array-storage identity entry falls back to exactly one adapter sample; a present empty sample is preserved and rejected for adapters that opt into `ArrayArgumentReferenceIdentity`.
+- [x] Confirmed identity-less adapters do not enter the identity cache and therefore each receive their own metadata callback; empty ByRef identity samples are omitted from the alias map without being sampled twice.
+- [x] Re-read `TestValidateHostArrayArgumentMetadataChecksEnumDeclarationIdentity` in the existing `internal/interpreter/host_array_argument_test.go`: its matching default carries the same Enum name and declaration identity, while foreign-default, foreign-declaration, and missing-identity cases are rejected. No duplicate test file or speculative production change is warranted from the earlier stale-fixture report.
+- [x] Confirmed the missing-storage-snapshot fallback regression is colocated in `host_array_argument_test.go`; no new test file was added.
+- [ ] Run the focused metadata/alias regressions against the exact current `main` checkout and provide the complete local output before changing production behavior further.
+- [ ] After focused tests pass, run the relevant interpreter package tests and then the full local Go suite; triage the next reproducible failure. Ignore CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Partial invocation identity snapshot fallback | Production fallback and same-file regression are committed; static source audit complete | 100% |
+| Enum declaration identity fixture | Matching Enum default identity and negative cases are present on main | 100% |
+| Identity-less alias/cache behavior | Empty identity omission and non-caching regression are present on main | 100% |
+| Exact-revision focused verification | Awaiting local test execution/output | 0% |
+| Full local Go suite | Awaiting focused verification | 0% |
+
+Remote source audit HEAD: `42d5110a9e6be6df23535b82a49b868c97bcd8f9`. Relevant implementation: `internal/interpreter/host_array_argument.go`; relevant tests remain in `internal/interpreter/host_array_argument_test.go`. No Go tests were executed in this GitHub source-edit session, so no test pass is claimed. CI ignored.
