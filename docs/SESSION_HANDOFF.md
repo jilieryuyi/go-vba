@@ -922,3 +922,12 @@ Important newly verified contract conflict:
 - Static trace: `newExecutionFrame` stores the same `*resumeExecutionState` pointer passed by `executeWithGoSubFrames`; If dispatch calls `c.Execute(branch.Body)`. `OnErrorReset` should observe `handlerActive` and set `resumePending`. Resume accepts either active or pending state. No code change justified by source alone.
 - Next action requires the full local failing output on synchronized main. Capture the state immediately before On Error GoTo -1 and immediately before Resume (or add narrowly scoped temporary diagnostics) to determine whether `handlerActive` was already false or `resumePending` was lost after nested Execute.
 - Then fix only the proven state transition, keep regression in `gosub_test.go`, run GoSub reset + plain/named Resume companions and interpreter suite locally. Ignore CI/Actions. No local tests executed in this GitHub-only session.
+
+## Continuation — On GoSub selector and 0..255 range regression
+
+- Fix commit on main: 26c15097 updates internal/interpreter/gosub_test.go only. Plan update: 2c17d4c5.
+- TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion previously assigned selected = 3 in the caller immediately after the GoSub statement. Since Return resumes at that exact caller continuation, the test erased the selected target value before asserting it. The test now sets the fall-through sentinel before On GoSub, target labels overwrite it with 1/2, and afterGoSub separately proves the caller resumes.
+- TestOnBranchSelectorConversionAndRangeErrorsAreResumable now expects error 5 for selector 32767, consistent with the explicit 0..255 range check and the existing 256 case. Selector 32768 remains conversion overflow error 6.
+- No production behavior changed. Next run on synchronized main:
+  go test ./internal/interpreter -run '^(TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion|TestOnBranchSelectorConversionAndRangeErrorsAreResumable)$' -count=1 -v -timeout 30s
+- Then run adjacent selector conversion / GoSub Return / Resume Next tests, interpreter package, and go test ./.... No local tests were run in this session. Ignore CI/Actions.
