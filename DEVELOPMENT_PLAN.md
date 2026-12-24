@@ -3827,3 +3827,21 @@ The supplied failure log is timestamped before the current fixture correction. T
 | Host transaction adapter and full-suite verification | Pending | 0% |
 
 This is a stale pre-revision failure report, not evidence of a current-main regression. Source inspection only; no local Go test pass is claimed.
+
+
+## 2026-12-25 — Fix leaked StageArray metadata-default clone
+
+- [x] Investigated `TestPublicHostTransactionAdapterStageArrayUsesCallbackScopedNativeLeases`: the callback-scoped snapshot cleanup correctly released the metadata default and array snapshots, but the metadata conversion path first cloned `converted.ElementDefault` and then overwrote that clone with `stagedDefault`. The overwritten clone retained a native reference with no owner to release it, explaining the observed extra release/retain imbalance.
+- [x] Added `hostArrayMetadataFromRuntimeWithDefault` to copy declaration fields and bounds while accepting the caller-owned default value; retained the existing cloning behavior of `hostArrayMetadataFromRuntime` for other callers.
+- [x] Updated public Host `StageArray` to pass its independently retained callback-scoped `stagedDefault` directly, avoiding the unnecessary abandoned clone.
+- [ ] Run the focused callback-scoped lease test locally, then the retry/panic/UDT StageArray tests.
+- [ ] Run the Host transaction adapter test group and full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify abandoned metadata-default clone | Complete | 100% |
+| Avoid extra clone at StageArray callback boundary | Committed on main | 100% |
+| Focused and adjacent StageArray runtime verification | Pending local run | 0% |
+| Host transaction adapter and full-suite verification | Pending local run | 0% |
+
+The supplied failure is timestamped before this fix. Source-level ownership accounting identifies the leaked clone; this editing session has no successful local Go test run, so runtime verification remains pending.
