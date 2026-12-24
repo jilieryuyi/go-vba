@@ -1292,8 +1292,9 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingCloneCleanup() error 
 			remaining = append(remaining, handle)
 			remainingTokens = append(remainingTokens, token)
 			result = errors.Join(result, completionErr)
+		} else {
+			progressed = true
 		}
-		progressed = true
 	}
 	if blocked && !progressed {
 		result = errors.Join(result, interpreter.ErrCleanupDependencyBlocked)
@@ -1358,8 +1359,9 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingStageCleanup() error 
 			remaining = append(remaining, value)
 			remainingTokens = append(remainingTokens, token)
 			result = errors.Join(result, completionErr)
+		} else {
+			progressed = true
 		}
-		progressed = true
 	}
 	if blocked && !progressed {
 		result = errors.Join(result, interpreter.ErrCleanupDependencyBlocked)
@@ -1421,8 +1423,9 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingDependentStageCleanup
 			remaining = append(remaining, value)
 			remainingTokens = append(remainingTokens, token)
 			result = errors.Join(result, completionErr)
+		} else {
+			progressed = true
 		}
-		progressed = true
 	}
 	if blocked && !progressed {
 		result = errors.Join(result, interpreter.ErrCleanupDependencyBlocked)
