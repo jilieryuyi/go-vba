@@ -20,10 +20,14 @@ func (c *EvaluationContext) validateHostArrayArgumentMetadata(parameter *ast.Par
 	// An unallocated dynamic array has no bounds yet, so its current rank
 	// cannot be inferred from Bounds. Its parameter declaration still
 	// establishes the rank that a later ReDim must provide.
-	if len(metadata.Bounds) > 0 && len(parameter.Dimensions) > 0 && len(metadata.Bounds) != len(parameter.Dimensions) {
-		return fmt.Errorf("%w: Host array %s has rank %d, parameter requires rank %d", ErrUnsupportedArgument, parameter.Name, len(metadata.Bounds), len(parameter.Dimensions))
+	declaredRank := parameter.ArrayRank
+	if declaredRank == 0 {
+		declaredRank = len(parameter.Dimensions)
 	}
-	if len(parameter.Dimensions) == 0 && metadata.Fixed {
+	if len(metadata.Bounds) > 0 && declaredRank > 0 && len(metadata.Bounds) != declaredRank {
+		return fmt.Errorf("%w: Host array %s has rank %d, parameter requires rank %d", ErrUnsupportedArgument, parameter.Name, len(metadata.Bounds), declaredRank)
+	}
+	if declaredRank == 0 && len(parameter.Dimensions) == 0 && metadata.Fixed {
 		return fmt.Errorf("%w: Host fixed array %s cannot bind to an unbounded VBA array parameter", ErrUnsupportedArgument, parameter.Name)
 	}
 	if parameter.Type == nil || isVariantParameter(parameter) {
