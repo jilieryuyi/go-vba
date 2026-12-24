@@ -486,16 +486,40 @@ func (s *AutomationResourceScope) WaitForClose() error {
 	if s == nil {
 		return nil
 	}
-	s.mu.Lock()
-	attempt := s.closeAttempt
-	if s.closing && attempt != nil {
+	for {
+		s.mu.Lock()
+		attempt := s.closeAttempt
+		if s.closing && attempt != nil {
+			s.mu.Unlock()
+			<-attempt.done
+			return attempt.err
+		}
+		if s.closed && s.activeUses > 0 {
+			// Close may have recorded a deferred request without starting a
+			// cleanup attempt. Wait for the final lease to leave, then observe
+			// (or start) the deferred cleanup pass instead of returning a
+			// stale nil closeErr.
+			if s.useCond == nil {
+				s.useCond = sync.NewCond(&s.mu)
+			}
+			s.useCond.Wait()
+			s.mu.Unlock()
+			continue
+		}
+		shouldClose := s.closed && s.activeUses == 0 && len(s.resources) > 0
+		err := s.closeErr
 		s.mu.Unlock()
-		<-attempt.done
-		return attempt.err
+		if shouldClose {
+			// The final lease release normally starts this pass itself. Calling
+			// Close here also closes the small wake-up race in which this waiter
+			// resumes before the release callback invokes Close.
+			if closeErr := s.Close(); closeErr != nil {
+				return closeErr
+			}
+			continue
+		}
+		return err
 	}
-	err := s.closeErr
-	s.mu.Unlock()
-	return err
 }
 
 // AutomationResourceCleanupPanicError preserves the value passed to panic
