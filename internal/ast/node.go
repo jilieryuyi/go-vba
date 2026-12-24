@@ -142,6 +142,9 @@ type Parameter struct {
 	Optional   bool
 	ParamArray bool
 	IsArray    bool
+	// ArrayRank is the explicitly declared rank in a parameter suffix such as
+	// values(,) (rank 2). Zero means an unqualified dynamic array suffix ().
+	ArrayRank  int
 	Default    Expression
 	Dimensions []*ArrayBound
 }
