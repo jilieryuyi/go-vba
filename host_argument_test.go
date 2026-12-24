@@ -3381,9 +3381,9 @@ func TestReadArrayMetadataDefaultCloneFailureBlocksEarlierSnapshotCleanup(t *tes
 	if err := runtimebridge.CloseOwnedObjectReferences(element); err != nil { t.Fatalf("close temporary nested element: %v", err) }
 	metadataDefault := makeNestedOwnedUDT(owner)
 	metadata := HostArrayArgumentMetadata{
-		ElementDefault: Value{inner: metadataDefault},
-		Bounds: []ArrayBound{{Lower: 0, Upper: 0}},
-			ElementTypeIdentity: "module.OuterRecord",
+		ElementDefault:      Value{inner: metadataDefault},
+		Bounds:              []ArrayBound{{Lower: 0, Upper: 0}},
+		ElementTypeIdentity: "module.OuterRecord",
 	}
 	tx := &partialNestedStageArrayTransaction{
 		bridgeTestTransaction: &bridgeTestTransaction{},
