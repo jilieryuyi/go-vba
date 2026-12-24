@@ -211,13 +211,15 @@ func BuildNativeAutomationSafeArray(value AutomationValue, scope *AutomationReso
 	// Close must not begin cleanup between their allocation and registration.
 	releaseUse, err := scope.BeginUse()
 	if err != nil {
-		// A fully closed scope still accepts late ownership registration:
-		// Own immediately runs the cleanup callback and retains it for a
-		// later Close retry if that cleanup fails. Do not take this path
-		// while a close pass is active, because that pass owns its snapshot.
+		// Wait until any close pass has finished. Late registration is safe
+		// only when the scope has no outstanding cleanup obligations.
+		waitErr := scope.WaitForClose()
 		status := scope.Status()
-		if !status.CloseRequested || status.Closing {
-			return nil, fmt.Errorf("begin SAFEARRAY construction scope use: %w", err)
+		if waitErr != nil || !status.CleanupComplete {
+			return nil, errors.Join(
+				fmt.Errorf("begin SAFEARRAY construction scope use: %w", err),
+				waitErr,
+			)
 		}
 		releaseUse = func() {}
 	}
@@ -550,12 +552,16 @@ func (array *NativeAutomationSafeArray) elementWithScope(flatIndex int, scope *A
 		var err error
 		releaseScopeUse, err = scope.BeginUse()
 		if err != nil {
-			// A fully closed scope still accepts late ownership registration:
-			// Own immediately clears the copied VARIANT. Do not bypass a scope
-			// while its Close pass is active, because that pass owns its snapshot.
+			// Wait out an in-flight close pass before deciding whether a late
+			// element cleanup can be registered safely. A scope with retained
+			// failed resources is not a fully closed scope.
+			waitErr := scope.WaitForClose()
 			status := scope.Status()
-			if !status.CloseRequested || status.Closing {
-				return AutomationValue{}, fmt.Errorf("begin SAFEARRAY element scope use: %w", err)
+			if waitErr != nil || !status.CleanupComplete {
+				return AutomationValue{}, errors.Join(
+					fmt.Errorf("begin SAFEARRAY element scope use: %w", err),
+					waitErr,
+				)
 			}
 			releaseScopeUse = func() {}
 		}
