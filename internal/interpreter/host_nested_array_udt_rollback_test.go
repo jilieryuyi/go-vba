@@ -155,8 +155,18 @@ func TestHostNestedArrayUDTPartialCloneRollbackRetriesMultipleFailedLeaves(t *te
 	if !errors.Is(invokeErr, errNestedArrayUDTReleaseOnce) {
 		t.Fatalf("Host invocation error = %v, want joined rollback Release failures", invokeErr)
 	}
-	if len(ctx.pendingCloneCleanup) != 2 {
-		t.Fatalf("pending clone cleanup handles = %d, want both failed leaves", len(ctx.pendingCloneCleanup))
+	pendingCloneReferences := 0
+	for _, entry := range ctx.pendingCloneCleanup {
+		if entry.cleanup == nil {
+			continue
+		}
+		pending, _, complete := entry.cleanup.Status()
+		if !complete {
+			pendingCloneReferences += pending
+		}
+	}
+	if len(ctx.pendingCloneCleanup) != 1 || pendingCloneReferences != 2 {
+		t.Fatalf("pending clone cleanup = %d handle(s), %d failed leaf reference(s); want one transaction handle containing both failed leaves", len(ctx.pendingCloneCleanup), pendingCloneReferences)
 	}
 	if got, want := fmt.Sprint(state.releaseEvents), "[B B A B B A]"; got != want {
 		t.Fatalf("initial rollback Release order = %s, want %s", got, want)
