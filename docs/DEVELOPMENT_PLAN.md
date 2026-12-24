@@ -1,3 +1,27 @@
+## 2026-12-25 — Reuse existing stage machinery for source-level ByRef alias groups
+
+- [x] Inspected `hostProcedureStage` end to end. It already provides an owned original/current snapshot, serialized assignment, retry-aware clone cleanup, alias-cell publication through `publishStagedAliasGroup`, and deterministic teardown of retired values.
+- [x] Confirmed that this stage is currently constructed only by `invokePublicProcedureWithHostArgumentsContext`; ordinary source calls still bind `argument.cell` directly in `invokeProcedureDeclarationWithParent`.
+- [x] Identified the narrow integration seam: after all source arguments have been evaluated and validated, group only repeated comparable `argument.cell.storageIdentity()` values; preserve each original `argument.value` and its independent evaluation/Getter effects; create one invocation-owned stage per repeated identity; bind per-parameter proxy cells that delegate reads/writes to that shared stage.
+- [x] Nested source calls can compose naturally if staged proxy cells preserve the original `storageIdentity()`: an inner invocation stages against the outer proxy, commits once to that proxy, and leaves the outer invocation responsible for the single final write to the original Host location.
+- [x] Determined that stage commit must be installed only after all parameter binding succeeds and before activation teardown. It must run on normal return and VBA procedure exits, and its error must join the invocation result without suppressing an existing procedure error/panic.
+- [ ] Implement source-stage proxies without transferring or double-closing `argument.value` ownership. The source call's existing `releaseBoundArgumentValues` owns those snapshots; the stage must retain its own independent graph and release it through its owner token.
+- [ ] Commit the stage exactly once through one representative original source cell, selecting Let/Set consistently with the final Variant kind. Preserve committed-assignment errors and ensure failed commit is not retried by a second alias.
+- [ ] Keep the optimization limited to repeated stable identities. Do not merge distinct source occurrences or change their argument evaluation/Getter count; do not group non-comparable identities.
+- [ ] Add regression coverage to existing `host_udt_array_byref_chain_test.go`: one setter after multiple nested writes, alias visibility, nested forwarding across two source invocations, failure/Resume Next at caller boundary, and object-reference graph cleanup on both successful and failed stage commits.
+- [ ] Run the focused interpreter tests and then `go test ./... -json -timeout=300s` locally. No tests were executed in this GitHub editing session.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Existing Host procedure stage reuse analysis | Stage lifecycle and alias publication APIs traced | 100% |
+| Source-level repeated-identity grouping seam | Confirmed after source argument evaluation and before frame binding | 100% |
+| Nested invocation composition | Design traced through preserved storage identity | 80% |
+| Ownership-safe source stage construction/teardown | Independent clone and source snapshot ownership still to implement | 40% |
+| Single representative write-back and error propagation | Commit boundary identified; implementation pending | 35% |
+| Focused/full local verification | Not run in GitHub editing session | 0% |
+
+---
+
 ## 2026-12-25 — Define invocation-scoped source l-value write-back boundary
 
 - [x] Re-read the current Host UDT-array ByRef alias regressions and the complete procedure activation binding path. Each explicit source argument is resolved independently; `invokeProcedureDeclarationWithParent` binds each ByRef parameter directly to its captured `argument.cell`.
