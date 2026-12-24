@@ -827,13 +827,14 @@
 - [x] Reconciled the latest reported Runtime failure, `TestInvokeNativeAutomationDispatchResolvesPropertyPutValuePUArgErr`, with the current-main diagnostic formatter.
 - [x] Corrected `FormatAutomationArgumentError` so the implicit Property Put value slot is not mislabeled as an ordinary named formal parameter (for example, `Value`). The property value remains described by its dedicated PropertyValue context; ordinary named arguments retain their parameter names.
 - [x] Source fix is committed on `main`: `166938d0bf7007571eae4d8a8b3aef0feff6e7fc`.
+- [x] Updated the existing formatter regression to assert that the implicit `Value` name is omitted; added adjacent coverage proving ordinary named-parameter diagnostics still retain their name.
 - [ ] Run the focused property-value/PUArgErr regression on the synchronized local checkout and inspect the complete assertion output if it still fails.
 - [ ] Run adjacent native Automation argument-formatting and Property Put/PutRef dispatch tests; keep additions in the existing Runtime dispatch test file.
 - [ ] Only after focused tests pass, continue the full local Go suite. CI results are ignored.
 
 | Work item | Status | Progress |
 |---|---|---:|
-| Property Put implicit value-slot diagnostic | Implemented on main | 95% |
+| Property Put implicit value-slot diagnostic | Implemented on main; colocated regression expectation aligned | 98% |
 | Focused PUArgErr regression | Awaiting local execution | 0% |
 | Adjacent Automation dispatch regressions | Pending focused regression | 0% |
 | Full local Go suite | Pending focused verification | 0% |
