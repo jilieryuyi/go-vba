@@ -609,6 +609,42 @@ func TestMultiTargetHostArrayTransactionsReleaseObjectSnapshotsAfterCommittedCom
 
 
 
+func TestCurrentOwnedHostArrayReadRetriesSourceReleaseFailure(t *testing.T) {
+	host := newObjectBearingOutcomeHostArrays(t)
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+
+	// ReadMember returns an owned object graph. currentOwnedValue must close
+	// that source after taking its independent transaction snapshot. A failed
+	// source Release must be retained by the variable and retried by Close.
+	host.state.failReleaseOnce = true
+	err := ctx.Execute(parseStatementsForContext("Erase obj.A"))
+	if !errors.Is(err, errHostArrayObjectReleaseOnce) {
+		t.Fatalf("Erase error = %v, want transient source-read Release failure", err)
+	}
+	if got := host.writes["a"]; got != 0 {
+		t.Fatalf("Host writes after failed source cleanup = %d, want no commit", got)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("context Close should retry failed source-read Release: %v", err)
+	}
+	for name, value := range host.values {
+		if err := runtime.CloseOwnedObjectReferences(value); err != nil {
+			t.Fatalf("close Host property %s: %v", name, err)
+		}
+	}
+	if host.state.active != 0 {
+		t.Fatalf("active object references after retry and Host teardown = %d (IDs=%v)", host.state.active, host.state.activeIDs)
+	}
+	if host.state.clones != host.state.releases {
+		t.Fatalf("object reference clone/release mismatch: clones=%d releases=%d", host.state.clones, host.state.releases)
+	}
+}
+
+
+
 func TestHostArrayReplacementRetainsOldObjectGraphWhenReleaseFails(t *testing.T) {
 	host := newObjectBearingOutcomeHostArrays(t)
 	// Inject a transient Release failure while the Host is replacing property A.
