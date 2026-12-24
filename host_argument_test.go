@@ -6342,12 +6342,12 @@ func TestPublicHostTransactionAdapterStageReleasesNativeSnapshotAfterCallbackFai
 			}
 			adapter := &publicHostArgumentTransactionAdapter{transaction: underlying}
 
-			err := adapter.Stage(context.Background(), location, source)
-			if err == nil {
+			stageErr := adapter.Stage(context.Background(), location, source)
+			if stageErr == nil {
 				t.Fatal("Stage error = nil, want callback failure")
 			}
-			if mode == "error" && !errors.Is(err, callbackErr) {
-				t.Fatalf("Stage error = %v, want injected callback error", err)
+			if mode == "error" && !errors.Is(stageErr, callbackErr) {
+				t.Fatalf("Stage error = %v, want injected callback error", stageErr)
 			}
 			if underlying.retainsDuringCallback != 2 {
 				t.Fatalf("native Retain calls during callback = %d, want 2", underlying.retainsDuringCallback)
