@@ -360,6 +360,28 @@ func (owned *AutomationOwnedValue) RetryPendingCleanup() error {
 	return result
 }
 
+// automationOwnedCleanupError removes only the transient in-progress marker
+// from a scope-close result. An independently closing resource remains retained
+// by its scope and is still visible through cleanupPendingStatus; it is not a
+// failed Release and must not abort a reentrant cleanup callback that is
+// responsible for allowing that independent Release to finish.
+func automationOwnedCleanupError(err error) error {
+	if err == nil {
+		return nil
+	}
+	if joined, ok := err.(interface{ Unwrap() []error }); ok {
+		var result error
+		for _, cause := range joined.Unwrap() {
+			result = errors.Join(result, automationOwnedCleanupError(cause))
+		}
+		return result
+	}
+	if errors.Is(err, ErrAutomationResourceCleanupInProgress) {
+		return nil
+	}
+	return err
+}
+
 // Close releases the value's owned references. If a release fails, the value
 // remains attached so a subsequent Close can retry the outstanding cleanup.
 func (owned *AutomationOwnedValue) Close() error {
@@ -406,7 +428,7 @@ func (owned *AutomationOwnedValue) Close() error {
 	failed := make([]*AutomationResourceScope, 0)
 	for i := len(scopes)-1; i >= 0; i-- {
 		if err := scopes[i].Close(); err != nil {
-			result = errors.Join(result, err)
+			result = errors.Join(result, automationOwnedCleanupError(err))
 			failed = append(failed, scopes[i])
 		}
 	}
