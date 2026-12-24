@@ -2423,6 +2423,35 @@ func TestStageSnapshotTokenCompletionBlockRetainsRetryQueueEntry(t *testing.T) {
 	}
 }
 
+type completionRaceCloneOwner struct {
+	onRetry func()
+	calls int
+	closed bool
+}
+
+type completionRaceCloneLease struct {
+	owner *completionRaceCloneOwner
+}
+
+func (owner *completionRaceCloneOwner) RetainObjectReference() (runtimebridge.ObjectReferenceLease, error) {
+	return &completionRaceCloneLease{owner: owner}, nil
+}
+
+func (lease *completionRaceCloneLease) Close() error {
+	if lease.owner.closed {
+		return nil
+	}
+	lease.owner.calls++
+	if lease.owner.calls == 1 {
+		return errors.New("injected initial clone rollback release failure")
+	}
+	if lease.owner.onRetry != nil {
+		lease.owner.onRetry()
+	}
+	lease.owner.closed = true
+	return nil
+}
+
 func TestCleanupCompletionBlockDoesNotMaskSiblingProgress(t *testing.T) {
 	for _, queue := range []string{"clone", "stage", "dependent-stage"} {
 		t.Run(queue, func(t *testing.T) {
@@ -2441,33 +2470,34 @@ func TestCleanupCompletionBlockDoesNotMaskSiblingProgress(t *testing.T) {
 			if err != nil {
 				t.Fatalf("register blocker: %v", err)
 			}
-			raceOwner := &completionRaceStageOwner{
-				onClose: func() {
+			raceOwner := &completionRaceCloneOwner{
+				onRetry: func() {
 					if err := registry.AddCleanupDependency(blocker, token); err != nil {
 						panic(err)
 					}
 				},
 			}
-			adapter := &publicHostArgumentTransactionAdapter{cleanupDependencies: registry}
-
-			if queue == "clone" {
+			makePending := func(owner runtimebridge.ObjectReferenceOwner) *runtimebridge.PendingObjectReferenceCleanup {
 				source := runtimebridge.Array([]runtimebridge.Variant{
-					runtimebridge.ObjectValue(raceOwner),
+					runtimebridge.ObjectValue(owner),
 					runtimebridge.ObjectValue(&failingObjectReferenceOwner{}),
 				})
 				_, cloneErr := runtimebridge.CloneOwnedObjectReferences(source)
 				if cloneErr == nil {
-					t.Fatal("prepare re-entrant clone rollback: expected Retain failure")
+					t.Fatal("prepare pending clone cleanup: expected nested Retain failure")
 				}
 				var pending *runtimebridge.PendingObjectReferenceCleanup
 				if !errors.As(cloneErr, &pending) || pending == nil {
 					t.Fatalf("clone error = %v, want pending cleanup handle", cloneErr)
 				}
-				independent, err := runtimebridge.CloneOwnedObjectReferences(runtimebridge.ObjectValue(&completionRaceStageOwner{}))
-				if err != nil {
-					t.Fatalf("clone independent cleanup: %v", err)
-				}
-				adapter.pendingCloneCleanup = []*runtimebridge.PendingObjectReferenceCleanup{pending, mustPendingCloneCleanup(t, independent)}
+				return pending
+			}
+			raceHandle := makePending(raceOwner)
+			independentHandle := makePending(&partialCloneFailureOwner{failAt: 2, releaseFailures: 1})
+			adapter := &publicHostArgumentTransactionAdapter{cleanupDependencies: registry}
+
+			if queue == "clone" {
+				adapter.pendingCloneCleanup = []*runtimebridge.PendingObjectReferenceCleanup{raceHandle, independentHandle}
 				adapter.pendingCloneCleanupTokens = []*interpreter.CleanupDependencyToken{token, nil}
 				err = adapter.retryPendingCloneCleanup()
 				if err != nil {
@@ -2491,6 +2521,8 @@ func TestCleanupCompletionBlockDoesNotMaskSiblingProgress(t *testing.T) {
 				if err != nil {
 					t.Fatalf("clone independent snapshot: %v", err)
 				}
+				// The independent snapshot is visited first; the re-entrant
+				// callback then adds a blocker immediately before token completion.
 				if queue == "stage" {
 					adapter.pendingStageCleanup = []runtimebridge.Variant{raceSnapshot, independentSnapshot}
 					adapter.pendingStageCleanupTokens = []*interpreter.CleanupDependencyToken{token, nil}
@@ -2529,14 +2561,6 @@ func TestCleanupCompletionBlockDoesNotMaskSiblingProgress(t *testing.T) {
 			}
 		})
 	}
-}
-
-func mustPendingCloneCleanup(t *testing.T, value runtimebridge.Variant) *runtime.PendingObjectReferenceCleanup {
-	t.Helper()
-	if err := runtimebridge.CloseOwnedObjectReferences(value); err != nil {
-		t.Fatalf("close independent clone snapshot: %v", err)
-	}
-	return nil
 }
 
 type completionRaceFailRetainOwner struct{}
