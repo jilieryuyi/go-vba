@@ -4898,3 +4898,13 @@ The supplied failure log matches an earlier source/test revision, not the curren
 5. [ ] Run adjacent Invoke and full Runtime tests, then the full local Go suite; ignore CI.
 
 **Progress:** nested lease fix committed; Windows execution remains pending.
+
+## 2026-12-25 — Interpreter catalog and test-fixture follow-up
+
+1. [x] Compare interpreter built-in registration with the semantic catalog; add `MacID`, `CVErr`, and `FileAttr` to the catalog.
+2. [x] Correct the Split binary-compare test data so a lowercase delimiter is absent when asserting no case-sensitive match.
+3. [x] Correct the Error protocol test source to contain a real newline rather than a literal backslash-n sequence.
+4. [ ] Run the three focused interpreter tests with `-count=1`.
+5. [ ] Run the remaining interpreter package tests, then the full local Go suite; ignore CI.
+
+**Progress:** source and fixture changes committed; local execution remains pending.
