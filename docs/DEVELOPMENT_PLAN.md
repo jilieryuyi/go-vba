@@ -6716,3 +6716,21 @@ Commit: `a32c8f065a37a9ed33a07f27a20d0e1ca8bd091a`. GitHub source editing does n
 | Full local Go suite | Pending focused verification | 0% |
 
 **Verification boundary:** current-main source and existing regression were inspected. GitHub source editing does not execute Go tests; no test pass is claimed. CI/Actions ignored.
+
+## 2026-12-25 — Make recovery-gate cancellation waiter regression deterministic
+
+- [x] Reconciled `TestMutationBatchRecoveryLeaseCancellationWhileWaitingForGateDoesNotLeakWaiter`: a successful lease does not retain the short-lived operation gate; it retains ownership through the marker. The previous test therefore allowed the contender to acquire the free gate and correctly observe the owner's marker, returning `ErrHostArgumentTransactionMutationBatchRecoveryOwned`.
+- [x] Explicitly acquire and hold the operation gate in the existing test before starting the contender. The observed `Done()` signal now occurs while the local gate semaphore is unavailable, making cancellation unambiguously exercise the queued-waiter branch.
+- [x] Keep the regression in `host_argument_test.go`; no new test file and no production semantic changes.
+- [ ] Run `TestMutationBatchRecoveryLeaseCancellationWhileWaitingForGateDoesNotLeakWaiter` locally and confirm cancellation returns promptly.
+- [ ] Run adjacent gate cancellation, lease marker ownership, post-publication cancellation, and Release retry tests; then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose mismatch between lease-marker ownership and short-lived gate lifetime | Complete | 100% |
+| Make queued-gate cancellation setup deterministic | Committed on main; runtime verification pending | 100% |
+| Verify canceled waiter drops registry reference and semaphore participation | Pending local execution | 0% |
+| Adjacent lease lifecycle regressions | Pending local execution | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+**Verification boundary:** the existing test was updated on main and source re-fetch is pending. No Go tests were executed. CI/Actions ignored.
