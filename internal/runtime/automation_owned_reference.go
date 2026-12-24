@@ -1711,7 +1711,7 @@ func (tx *AutomationOwnedReferenceTransaction) closeOwners(owners []*AutomationO
 	// older staged owner. Do not synchronously close that displaced owner
 	// while any cleanup callback is active: queue it for the next explicit
 	// retry, preserving the outer operation's isolation boundary.
-	if tx.activeCleanupOperations != 0 || tx.activeStageBatches > 1 || tx.activeStages != 0 {
+	if tx.activeCleanupOperations != 0 || tx.activeStageBatches > 1 || (tx.closed && tx.activeStages != 0) {
 		// A nested StageBatch can run from a Release callback while the outer
 		// StageBatch is still closing its displaced owners. Keep the nested
 		// batch's displaced owners behind the outer batch even if that callback
