@@ -1671,45 +1671,80 @@ func (tx *AutomationOwnedReferenceTransaction) closeOwnersIsolated(owners []*Aut
 	}
 	tx.mu.Lock()
 	tx.reserveCleanupOrderLocked(owners)
-	ownerSet := make(map[*AutomationOwnedValue]struct{}, len(owners))
+	if tx.inFlightOwners == nil {
+		tx.inFlightOwners = make(map[*AutomationOwnedValue]struct{}, len(owners))
+	}
+	// Claim each owner by identity before invoking provider code. Isolated
+	// batches bypass the shared retry queue, but they must still share its
+	// in-flight ownership boundary: another isolated caller or retry pass
+	// must never invoke Release for the same owner concurrently.
+	claimed := make([]*AutomationOwnedValue, 0, len(owners))
+	seen := make(map[*AutomationOwnedValue]struct{}, len(owners))
 	sequences := make(map[*AutomationOwnedValue]uint64, len(owners))
 	for _, owner := range owners {
 		if owner == nil {
 			continue
 		}
-		ownerSet[owner] = struct{}{}
-		sequences[owner] = tx.pendingOrder[owner]
-	}
-	remaining := tx.pending[:0]
-	for _, owner := range tx.pending {
-		if _, selected := ownerSet[owner]; !selected {
-			remaining = append(remaining, owner)
+		if _, duplicate := seen[owner]; duplicate {
+			continue
 		}
+		seen[owner] = struct{}{}
+		sequences[owner] = tx.pendingOrder[owner]
+		if _, inFlight := tx.inFlightOwners[owner]; inFlight {
+			continue
+		}
+		if owner.isClosedAndClean() {
+			delete(tx.pendingOrder, owner)
+			continue
+		}
+		tx.inFlightOwners[owner] = struct{}{}
+		claimed = append(claimed, owner)
 	}
-	tx.pending = remaining
+	// Remove only this batch's queue mirrors. If an owner was already in
+	// flight, its current claimant remains responsible for restoring it on
+	// failure; leaving a duplicate queue entry could trigger a second Release.
+	if len(seen) != 0 {
+		remaining := tx.pending[:0]
+		for _, owner := range tx.pending {
+			if _, selected := seen[owner]; !selected {
+				remaining = append(remaining, owner)
+			}
+		}
+		tx.pending = remaining
+		immediateRemaining := tx.pendingImmediate[:0]
+		for _, owner := range tx.pendingImmediate {
+			if _, selected := seen[owner]; !selected {
+				immediateRemaining = append(immediateRemaining, owner)
+			}
+		}
+		tx.pendingImmediate = immediateRemaining
+	}
+	if len(claimed) == 0 {
+		tx.mu.Unlock()
+		return nil
+	}
 	tx.activeCleanupOperations++
 	tx.activeTerminalCleanupOperations++
 	tx.mu.Unlock()
 
-	ordered := append([]*AutomationOwnedValue(nil), owners...)
-	sort.SliceStable(ordered, func(i, j int) bool {
-		return sequences[ordered[i]] > sequences[ordered[j]]
+	sort.SliceStable(claimed, func(i, j int) bool {
+		return sequences[claimed[i]] > sequences[claimed[j]]
 	})
 	var cleanupErr error
-	failed := make([]*AutomationOwnedValue, 0, len(ordered))
-	for _, owner := range ordered {
-		if owner == nil {
-			continue
+	for _, owner := range claimed {
+		closeErr := owner.Close()
+		stillPending := owner.cleanupPendingStatus()
+		tx.mu.Lock()
+		delete(tx.inFlightOwners, owner)
+		if closeErr != nil || stillPending {
+			tx.mergePendingLocked([]*AutomationOwnedValue{owner})
+		} else {
+			delete(tx.pendingOrder, owner)
 		}
-		if err := owner.Close(); err != nil {
-			cleanupErr = errors.Join(cleanupErr, err)
-			failed = append(failed, owner)
-		} else if owner.cleanupPendingStatus() {
-			failed = append(failed, owner)
-		}
+		tx.mu.Unlock()
+		cleanupErr = errors.Join(cleanupErr, closeErr)
 	}
 	tx.mu.Lock()
-	tx.mergePendingLocked(failed)
 	tx.activeTerminalCleanupOperations--
 	tx.activeCleanupOperations--
 	tx.mu.Unlock()
