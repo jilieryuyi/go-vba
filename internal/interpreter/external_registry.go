@@ -1184,12 +1184,12 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 	read := func() (runtime.Variant, error) {
 		revision := uint64(0)
 		if sharedRevision != nil { revision = sharedRevision.Load() }
-		if value, ok, generation := snapshot.load(revision); ok { return value, nil } else {
-			value, _, err := c.invokeBoundExternalMember(object, getBound, supplied)
-			if err == nil { snapshot.store(value, revision, generation, sharedRevision) }
-			return value, err
-		}
-
+		cachedValue, cached, generation := snapshot.load(revision)
+		if cached { return cachedValue, nil }
+		value, _, err := c.invokeBoundExternalMember(object, getBound, supplied)
+		if err == nil { snapshot.store(value, revision, generation, sharedRevision) }
+		return value, err
+	}
 	write := func(value runtime.Variant, kind ast.AssignmentKind) error {
 		previous, hadPrevious, generation := snapshot.invalidate()
 		writeRevision := uint64(0)
