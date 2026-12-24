@@ -3096,9 +3096,21 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		}
 		return !parameter.IsArray && len(parameter.Dimensions) == 0
 	}
-	_, paramArrayIndex, signatureErr := validateProcedureParameters(parameters, true)
-	if signatureErr != nil {
-		return runtime.Variant{}, updated, signatureErr
+	paramArrayIndex := -1
+	if procedure.Kind == ast.PropertyLetProcedure || procedure.Kind == ast.PropertySetProcedure {
+		// A Property Let/Set's final required value parameter is not an
+		// ordinary positional parameter: it may legally follow Optional
+		// index parameters. Validate the setter as a whole using the shared
+		// setter-signature validator, then bind all named Host arguments
+		// against that validated signature.
+		if _, _, signatureErr := validatePropertySetterSignature(procedure); signatureErr != nil {
+			return runtime.Variant{}, updated, signatureErr
+		}
+	} else {
+		_, paramArrayIndex, signatureErr = validateProcedureParameters(parameters, true)
+		if signatureErr != nil {
+			return runtime.Variant{}, updated, signatureErr
+		}
 	}
 	fixedCount := len(parameters)
 	if paramArrayIndex >= 0 {
