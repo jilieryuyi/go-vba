@@ -534,4 +534,4 @@ No local Go tests were executed here, so neither targeted change is marked verif
 | Run all three supplied regressions plus new late-claimant regression | Not run; local Go execution unavailable in this session | 0% |
 | Runtime package and full Go suite | Not run | 0% |
 
-Latest inspected `main` HEAD after these changes: `e2be8c6e7a46d48e30f7be25aad2825476d4048f`. CI is intentionally ignored. Do not mark the regressions verified until executed locally against this exact HEAD. Next: run the four focused tests individually with `-count=1 -v`, then run the runtime package; retain full output for any remaining failures.
+Implementation and regression-test changes are committed through `e2be8c6e7a46d48e30f7be25aad2825476d4048f`; this plan-status update is committed separately afterward. CI is intentionally ignored. Do not mark the regressions verified until executed locally against this exact HEAD. Next: run the four focused tests individually with `-count=1 -v`, then run the runtime package; retain full output for any remaining failures.
