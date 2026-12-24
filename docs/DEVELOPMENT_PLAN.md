@@ -1,3 +1,20 @@
+## 2026-12-24 — Check rejected-stage claim/release race against owner idempotence
+
+- [x] Inspected `AutomationOwnedValue.Close` in `internal/runtime/automation_owned_value.go`. It returns without releasing again when `closed && cleanup == nil && len(pendingCleanup) == 0`; therefore a second method-level Close call alone does not explain a second underlying Release count.
+- [x] Found a narrow TOCTOU window in `closeRejectedStage`: after publishing an owner to `pending`, it later checks only whether the owner is currently in `inFlightOwners`. A concurrent RetryCleanup pass could detach and finish that owner between publication and this check, so the direct path can reach `owner.Close()` after the pass has already claimed it. Owner.Close's idempotence should suppress a second successful Release, but the interleaving remains worth reproducing because failed/pending scope state can make a subsequent Close meaningful.
+- [x] Reviewed RetryCleanup's in-flight registration and clearing. Detached owners are marked under `tx.mu`; immediate callback-enqueued owners are separately deduplicated within each drain batch. No additional confirmed duplicate Release source was established.
+- [ ] Do not patch the TOCTOU window without a regression that demonstrates the underlying Release is repeated; a naive permanent "already claimed" marker could strand legitimate retry work after a failed pass.
+- [ ] Need exact local SHA and full focused output from the user's working tree to determine whether the reported count reproduces against current main (currently `7a3ed10c79f80d6e6ee8851941b9e2fcb53fa9fa`).
+- [ ] Partial-Clone retry-boundary fix still awaits focused local verification. Rollback reentrancy report still needs exact local source/output; current-main fixture intentionally injects one transient Release error and expects explicit retry.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Partial Clone extra Release before explicit retry | Fix committed; local focused verification pending | 85% |
+| Concurrent StageBatch duplicate Release | Narrow claim race identified; duplicate underlying Release not yet proven | 55% |
+| Rollback Release callback reentrancy | Exact local revision and complete output required | 35% |
+| Focused Windows regression suite | Awaiting exact-SHA execution | 0% |
+| Full local Go test suite | Pending focused verification | 0% |
+
 ## 2026-12-24 — Trace concurrent rejected-candidate cleanup on current main
 
 - [x] Confirmed current `main` is at `eac5cb418bfa7e316f6df42dfc1b9309c1f6a9fe`; the runtime source includes the partial-Clone retry-boundary fix from `9646cb9`. Current runtime source blob: `4b09d6fc0485d1477c28b0006b6e042264da86ca`; current test source blob: `70b70c1c72427d92764a40747ed1c622d275a49e`.
