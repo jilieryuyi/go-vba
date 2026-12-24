@@ -5223,3 +5223,24 @@ Current verified `main` HEAD at time of this entry: `04e327fc6e7d4c91f1dfbe730c0
 - [ ] After focused tests, run the interpreter package and full `go test ./... -json -timeout=300s`; record exact local results. CI remains excluded.
 
 No production change was made in this follow-up because the supplied failures match superseded source lines and assertions. Reapplying the same fix would duplicate existing changes and would not address the version mismatch.
+
+
+## 2026-12-25 — Reconcile Module Static cleanup-token retry failure against current main
+
+- [x] Re-synchronized repository metadata: default branch is `main`; reviewed HEAD `87b96197c173dbdffe3baf0744eca6e6fddc55a1` (parent `6f3c8cfeca917ca6a77fc3ba741f453fcc3bebdc`). The latest HEAD change is documentation-only; the relevant interpreter implementation/test are inherited from its parent.
+- [x] Inspected the current `TestModuleStaticResetRetainsEnvironmentDependencyTokenAcrossRetry` in the existing `internal/interpreter/module_static_test.go`. It now asserts the intended ownership transfer: after the first failed tracked Environment close, the same token belongs to `cleanupOwnerEnvironmentRetry`; after retry, both retry-owner and initial-owner pending counts are zero, the Environment token attachment is cleared, and the Static registry entry is removed.
+- [x] Cross-checked the shared lifecycle contract in `internal/interpreter/environment_close_test.go`: `TestTrackedEnvironmentCleanupTransfersSameTokenToRetryOwnerAfterReleaseFailure` independently asserts token identity/owner transfer, one retained dependency during failure, and complete discharge after successful retry.
+- [x] Confirmed the related regressions remain grouped in existing interpreter test files; no new test file is warranted.
+- [x] Compared this current assertion with the older reported expectation that counted the token under the initial Environment owner. That expectation is stale after the already-implemented retry-owner transfer; do not revert the ownership contract or change production code to satisfy the superseded assertion.
+- [ ] Run `TestModuleStaticResetRetainsEnvironmentDependencyTokenAcrossRetry` and `TestTrackedEnvironmentCleanupTransfersSameTokenToRetryOwnerAfterReleaseFailure` against the exact current local `main` SHA. If the user's checkout still reports the old assertion, first record `git rev-parse HEAD` and `git status --short`; preserve local changes before synchronizing.
+- [ ] After the two focused tests pass, run the interpreter package, then the full local `go test ./... -json -timeout=300s`; capture actual local output. CI is intentionally excluded.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Current-main/source and test reconciliation | Complete | 100% |
+| Cleanup token transfer contract review | Complete | 100% |
+| Focused Static + Environment retry tests | Awaiting local execution | 0% |
+| Interpreter package verification | Blocked on focused tests | 0% |
+| Full local Go suite | Blocked on package verification | 0% |
+
+No production code was changed in this reconciliation: current main already contains the retry-owner assertion and corresponding implementation contract. No local Go test was executed from this GitHub editing session; no test pass is claimed. CI results are ignored.
