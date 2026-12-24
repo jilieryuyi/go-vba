@@ -6633,3 +6633,6 @@ Test-fixture commit: 73057b541445fc644c8c6a9d4e06816d82f0d96d. GitHub source edi
 | Adjacent and full local Go regression | Pending | 0% |
 
 Test-fixture commit: 9cc0289fa40ed1b80b10ff2d43b16f68a5eb8c70. GitHub source editing does not execute Go tests; no test pass is claimed. CI/Actions ignored.
+
+
+- Assertion follow-up: after moving registration to the Adapter.Close retry, the callback is invoked twice total (initial rollback failure + retry that registers the dependent obligation). The test now expects 2 calls after first Close and still 2 after convergence, proving the successful native Release is not repeated when token completion is dependency-blocked. Assertion correction committed as `af9f60f0342a3f48c5315e2589fb0872e675f937`.
