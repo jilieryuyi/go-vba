@@ -2120,7 +2120,7 @@ func TestExitSubInsideDoAndNestedWithRestoresProcedureFrame(t *testing.T) {
 	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
 		t.Errorf("With stacks leaked after Exit Sub: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }
 
 
