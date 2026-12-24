@@ -620,3 +620,16 @@
 | Correct repeated-failure fixture for Clone Rollback | Committed on `main` | 100% |
 | Focused cross-queue retry regression | Pending local execution | 0% |
 | Adjacent cleanup tests | Pending local execution | 0% |
+
+
+## 2026-12-24 — DateFromOADate lower-bound rounding
+
+- Root cause: the smallest representable serial above the open lower OA limit `-657435` has a negative fractional component whose rounded millisecond count reaches one full day. The generic carry advanced the date to 0100-01-02, although the boundary contract expects rounding to the first supported civil millisecond.
+- Updated `internal/runtime/date.go`: serials within half a millisecond of the open lower bound now resolve to 0100-01-01 00:00:00 UTC before the generic negative-fraction day carry.
+- Committed directly to `main`: `9dd5d3e8b0b0696091ebde2a50a72478be17e95f`.
+- Local Go tests have not been executed; no pass is claimed. CI results are ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Lower OA boundary conversion fix | Committed on `main` | 100% |
+| Focused and neighboring date conversion tests | Pending local execution | 0% |
