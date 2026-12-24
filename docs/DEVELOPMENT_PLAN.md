@@ -3800,3 +3800,19 @@ Verification: the failing lookup occurred before any array-field resolution beca
 | Fix failed nested SAFEARRAY cleanup retention/retry | Under investigation | 0% |
 
 **Verification:** fetched the committed `main` version and confirmed the package declaration is present and the complete file is restored. No Go tests were run in this remote editing workflow; CI results are intentionally ignored.
+
+
+## 2026-12-24 — Retry failed nested SAFEARRAY cleanup during construction failure
+
+- [x] Matched `TestBuildNativeAutomationSafeArrayRetainsFailedNestedScopeCleanup` to the recursive-build error path: the failed child scope was only registered with the parent, so no initial destroy attempt occurred.
+- [x] Reused `retainFailedNestedSafeArrayScope` to attempt child-scope cleanup immediately and retain the child scope in the parent only when cleanup fails.
+- [x] Reused the existing regression in `internal/runtime/automation_safearray_windows_test.go`; no new test file.
+- [ ] Run the focused Windows SAFEARRAY cleanup test and adjacent nested construction/ownership-order tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Immediate cleanup attempt for failed nested construction | Committed on main; awaiting Go tests | 100% |
+| Preserve retryable child cleanup in parent scope | Uses existing helper; committed on main | 100% |
+| Focused SAFEARRAY cleanup tests | Pending local execution | 0% |
+
+**Verification:** source review confirms the first cleanup attempt occurs before returning the nested build error; if it fails, the helper registers the still-owned child scope with the parent, preserving the existing retry path. Go tests were not executed; CI results are intentionally ignored.
