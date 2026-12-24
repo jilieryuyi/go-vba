@@ -1,3 +1,25 @@
+## 2026-12-25 — Cross-process resumed-owner test: successor release still denied
+
+- [x] Inspect `TestFencingRejectsResumedOldProcessAtHostWriteBoundary`: the parent waits for the child process to exit before the deferred successor `Release`, so the failure is not explained by the child still running concurrently at the final release.
+- [x] Confirm the child deliberately ignores its stale lease `Release` error after publishing its result; the parent then verifies the child exited and that the Host record retains the successor token, epoch, and state.
+- [x] Trace the successor's `Release` path: it holds the per-operation recovery gate, reads and validates the current marker, then calls the Windows identity-bound remover.
+- [ ] Identify the exact Windows operation producing `read <lease>.recovery-lock: Access is denied`. The preceding read/delete-handle split did not resolve this test, so the earlier diagnosis is insufficient. Do not weaken marker identity checks or replace handle-relative deletion with pathname deletion.
+- [ ] Reconcile the user's failing local checkout with current `main` and capture the full wrapped error / native operation. Need local `git rev-parse HEAD`, `go env GOOS GOARCH`, and ideally rerun this test against current `main`.
+- [ ] Implement a correction only after locating the exact denied operation; rerun the cross-process and atomic handoff tests, then adjacent Windows recovery-lease tests and the full local suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Cross-process child/parent release ordering inspection | Completed | 100% |
+| Identify exact denied Windows syscall / handle operation | Pending | 20% |
+| Local checkout reconciliation | Pending | 0% |
+| Safe Windows release correction | Pending | 0% |
+| Focused cross-process and handoff verification | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+The prior read/delete-handle change is committed, but this test demonstrates it is not yet sufficient. No new code change is claimed for this failure; Go tests were not run in the GitHub editing session. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Windows recovery lease cleanup access denial during fenced-owner handoff
 
 - [x] Inspect `TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary`: epoch-1 release correctly detects that its marker was replaced by epoch 2 and refuses to remove the successor's marker. This stale-owner refusal is required fencing behavior, not the defect.
