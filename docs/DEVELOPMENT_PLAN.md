@@ -4834,3 +4834,17 @@ The supplied failure log matches an earlier source/test revision, not the curren
 6. [ ] Run the full local Go suite after focused verification; ignore CI results.
 
 **Progress:** implementation committed as `166938d0bf7007571eae4d8a8b3aef0feff6e7fc`; the existing Runtime formatter test was aligned and ordinary named-argument coverage was added in `7a3d1ba5a2ea3a523ad7b6d65ec92dcf60d11585` and `7a6c2a8af8031d3dcb79840769a778ef097f90a0`. Status/plan records were updated in `9effa26fb6b15662853d4369e176268d4bd9ef1e`, `e619132057d67b70fdcd1ba826818ead358ac305`, and `36e6f4fe96954791430c0adfd4cc830aa677094e`. Source and test expectations are reconciled; focused execution remains pending (0% verification).
+
+## 2026-12-25 — Marshaled COM lease cleanup retry ordering
+
+**Goal:** ensure failed temporary AddRef Release, marshal-data rollback, and IStream Release remain independently retryable without duplicate eager Release attempts.
+
+1. [x] Compare the reported formatter failure against current `main`; source and colocated test already suppress `Value` for `PropertyValue=true`.
+2. [x] Compare the failed-unmarshal fixture against current `main`; it already carries IID_IDispatch, so the reported consumed-state failure indicates an older checkout or test binary.
+3. [x] Remove the implicit second Release attempt after a failed temporary AddRef Release; retain that exact obligation in its own cleanup scope.
+4. [x] Coordinate retained cleanup scopes so explicit retry attempts temporary Release first, then retries marshal-data release and stream Release in the lease's own state machine.
+5. [ ] Run the three reported Windows tests against the exact latest `main` commit with test cache cleared.
+6. [ ] Run adjacent marshaled-interface success/failure, Close, and retry tests.
+7. [ ] Run the full local Go suite after focused tests pass; ignore CI results.
+
+**Progress:** implementation and static source review complete; Windows test execution remains pending. No test pass is claimed.
