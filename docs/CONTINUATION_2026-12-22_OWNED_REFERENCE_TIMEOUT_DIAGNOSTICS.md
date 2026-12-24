@@ -245,3 +245,27 @@ Progress (source changes committed; no Go execution available here):
 | Focused tests and full local suite | Not run in this environment | 0% |
 
 Required validation on the user's checkout: synchronize to the latest main SHA, run each of the three tests individually with `-count=1 -v`, then run all three together, and only then run `go test ./... -count=1`. The previously reported 190 failures remain unverified against these new commits. Ignore CI results.
+
+
+## Snapshot-finalization consistency follow-up — 2026-12-24
+
+A further static review found the same in-progress-scope retention pattern in `AutomationOwnedValue.finishSnapshot` that was corrected in `Close`. When the final snapshot pin triggers owner cleanup while a resource is independently closing, retaining a scope whose only error is `ErrAutomationResourceCleanupInProgress` can leave a stale `pendingCleanup` entry after the resource detaches.
+
+Commit `ea2a9b3f59f08cb67bb1a307707f60571617b37d` applies the same error filtering in `finishSnapshot`: preserve substantive cleanup errors and their scopes, but do not retain a scope solely for an independently in-flight Release. This is a consistency hardening change; no new test file was added.
+
+Latest source status:
+- Three reported regression paths have corresponding code changes on main (`fb1b22f`, `69d3be0`).
+- Snapshot finalization now uses the same in-progress handoff rule (`ea2a9b3`).
+- Existing grouped regression tests remain unchanged.
+- No Go test/build/gofmt run is available in this session. An attempted local clone failed because the environment cannot resolve github.com. Treat all code fixes as unverified until tested against the exact latest main SHA.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| StageBatch reentrant displaced-owner isolation | Implemented; focused test pending | 95% |
+| Replace close-before-enqueue pending-scope handoff | Implemented; focused test pending | 95% |
+| Reentrant retry LifecycleStatus marker | Implemented; focused test pending | 95% |
+| Snapshot-finalization in-progress cleanup consistency | Implemented; no dedicated regression yet | 90% |
+| Focused Runtime tests | Not run | 0% |
+| Full local Go suite | Not run | 0% |
+
+Next validation remains: run the three existing named tests individually and together, then run the full local suite. If the Replace test passes but a related snapshot-pin test fails, add the case to the existing grouped Runtime test file rather than creating another file. CI remains excluded.
