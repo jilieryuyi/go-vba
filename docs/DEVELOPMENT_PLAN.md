@@ -4469,3 +4469,23 @@ The supplied failure log matches an earlier source/test revision, not the curren
 | Full local verification | Pending focused tests | 0% |
 
 **Verification boundary:** changes were committed to current main and re-fetched. No Go tests or race tests were executed in this session.
+
+
+## 2026-12-24 — Preserve blocking Close semantics while publishing closing state
+
+- [x] Reconciled deferred-close visibility with the established `TestAutomationResourceScopeCloseWaitsForEveryLease` contract: `Close` now publishes `closed`/`closing` and its close-attempt record before waiting for active leases, then performs cleanup after the final lease release wakes the owning call.
+- [x] `WaitForClose` can observe the in-flight close attempt while the scope is still draining leases; concurrent/reentrant `Close` calls do not start a second cleanup pass.
+- [x] Empty scopes complete and signal the same close-attempt record after leases drain, rather than leaving waiters without a completion signal.
+- [x] Corrected `BeginUse`, `Close`, and `TransferTo` comments to match the implemented lease and sealed-source semantics.
+- [ ] Run `TestAutomationResourceScopeCloseWaitsForEveryLease`, `TestAutomationResourceScopeWaitForCloseWaitsForLeaseAndCleanup`, `TestAutomationResourceScopeCloseRequestCompletesAfterEmptyScopeLease`, `TestAutomationResourceScopeOwnDuringActiveUseIsDeferredToClose`, and transfer regressions locally.
+- [ ] Run Windows SAFEARRAY decode lease regression and full local suite. No tests executed in this session; ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Publish closing state before lease wait | Implemented | 100% |
+| Preserve blocking Close contract | Implemented | 100% |
+| Publish attempt for WaitForClose during lease drain | Implemented | 100% |
+| Empty-scope completion signal | Implemented | 100% |
+| Local focused and full-suite execution | Pending | 0% |
+
+**Verification boundary:** source and plan changes were committed to current main and re-fetched. Test execution remains pending on the user's local worktree; Windows coverage requires Windows/amd64.
