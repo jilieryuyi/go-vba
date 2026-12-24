@@ -4848,3 +4848,9 @@ The supplied failure log matches an earlier source/test revision, not the curren
 7. [ ] Run the full local Go suite after focused tests pass; ignore CI results.
 
 **Progress:** implementation and static source review complete; Windows test execution remains pending. No test pass is claimed.
+
+### Follow-up regression details
+
+- [x] Change the initial-attempt expectation from the previous eager-retry count `2/1/0` to the required `1/1/0`.
+- [x] Assert the exact callback order across initial cleanup and explicit retry: `temporary Release → CoReleaseMarshalData → temporary Release retry → CoReleaseMarshalData retry → IStream Release`.
+- [ ] Execute the focused Windows test and adjacent marshaled-interface tests on the synchronized latest `main`.
