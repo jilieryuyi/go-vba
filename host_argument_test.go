@@ -6290,7 +6290,10 @@ func (t *nativeLeaseObservingScalarStageTransaction) Stage(_ context.Context, _ 
 func TestPublicHostTransactionAdapterStageRetainsNativeObjectForCallbackOnly(t *testing.T) {
 	location := runtimebridge.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
 	owner := &bridgeNativeReferenceOwner{}
-	source := runtimebridge.ObjectValue(owner)
+	source, err := runtimebridge.CloneOwnedObjectReferences(runtimebridge.ObjectValue(owner))
+	if err != nil {
+		t.Fatalf("create owned scalar source: %v", err)
+	}
 	if owner.retains != 1 {
 		t.Fatalf("source Retain calls = %d, want 1", owner.retains)
 	}
@@ -6327,7 +6330,10 @@ func TestPublicHostTransactionAdapterStageReleasesNativeSnapshotAfterCallbackFai
 		t.Run(mode, func(t *testing.T) {
 			location := runtimebridge.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
 			owner := &bridgeNativeReferenceOwner{}
-			source := runtimebridge.ObjectValue(owner)
+			source, err := runtimebridge.CloneOwnedObjectReferences(runtimebridge.ObjectValue(owner))
+			if err != nil {
+				t.Fatalf("create owned scalar source: %v", err)
+			}
 			underlying := &nativeLeaseObservingScalarStageTransaction{
 				bridgeTestTransaction: &bridgeTestTransaction{},
 				owner: owner,
