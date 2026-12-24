@@ -952,7 +952,8 @@ func (c *memoryHostTransactionCoordinator) beginForLocations(locations []memoryT
 	c.store.mu.RUnlock()
 	c.beginCalls++
 	return &memoryHostTransaction{
-		store: c.store, snapshot: snapshot, snapshotVersions: snapshotVersions, staged: make(map[string]int),
+		store: c.store, snapshot: snapshot, snapshotVersions: snapshotVersions,
+		readSet: make(map[string]struct{}), staged: make(map[string]int),
 		savepoints: make(map[int]map[string]int),
 		savepointStack: make([]int, 0),
 	}, keys, nil
