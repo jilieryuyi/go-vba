@@ -2874,3 +2874,9 @@ Test refinement commits: `387ea1d97d7e309d7cfebc50a7e1c7af63a33147`, `61d0d98d75
 - [ ] Run all three GoSub/On Error GoTo -1 cases locally, plus the Resume label and Resume-without-active-error tests. No local Go execution is available in this remote-editing session; CI ignored.
 
 GoSub Resume coverage commits: `1fa5badb1d805e4041565bd56a9e6ad034dcd68d`, `387ea1d97d7e309d7cfebc50a7e1c7af63a33147`, `61d0d98d75d8c6b18820378a0ab1e18e8c37dc8f`, `40b7477a56bc2e20f5467e7d1961edde6f860861`.
+
+
+- [x] Extended the nested-GoSub regression's terminal-state assertion to check `resumePending == false` too; the outer and nested GoSub cases now both detect a leaked post-reset Resume permission.
+- [ ] Execute the focused suite from a local checkout before treating the new plain/named Resume cases as passing.
+
+Latest test assertion commit: `7c39d1b8088a7be23b6331cfb74fb1df3669c45a`. Remote source inspection only; no Go tests executed.
