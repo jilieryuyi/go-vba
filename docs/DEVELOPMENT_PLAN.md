@@ -5165,3 +5165,27 @@ The execution workspace still has no repository checkout and outbound GitHub acc
 | Full local Go suite | Await focused verification; latest reported run timed out | 0% |
 
 No production-code change or test pass is claimed in this triage entry.
+
+## 2026-12-25 — Follow-up fixes for Static cleanup-token accounting and GoTo error 92
+
+- [x] Confirmed the Static retry token was not lost: `closeTrackedEnvironmentAs` deliberately transfers the same pending token from `cleanupOwnerEnvironment` to `cleanupOwnerEnvironmentRetry` after a failed `Environment.Close`. The existing dedicated lifecycle regression `TestTrackedEnvironmentCleanupTransfersSameTokenToRetryOwnerAfterReleaseFailure` asserts this contract. The new Module Static test incorrectly counted only the initial owner, so it reported zero despite the token remaining attached and pending.
+- [x] Corrected the assertion in the existing `internal/interpreter/module_static_test.go` test to require exactly one `cleanupOwnerEnvironmentRetry` token and verify the retained token's owner. No test file was added and no lifecycle invariant was weakened.
+- [x] Fixed `internal/interpreter/context.go` GoTo handling: after locating and executing the target tail inside an uninitialized For/For Each body, return `ErrForLoopNotInitialized` immediately. Previously the code assigned this error to a local variable, then fell through to the generic missing-label branch and replaced the correct VBA error 92 with `label not found`.
+- [x] Kept the For and For Each regression cases together in `internal/interpreter/nested_loop_control_test.go`; the existing tests already assert target-tail execution, skipped initializer behavior, With receiver cleanup, and error 92.
+- [ ] Run the two GoTo regressions and the Module Static retry regression locally; then run the full focused interpreter package.
+- [ ] Run `go test ./... -json -timeout=300s` after focused tests pass. Ignore all CI results.
+- [ ] Review the resulting local test output and update this plan with exact pass/failure counts.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Static Environment token retention | Token was retained; corrected owner-specific assertion to match the documented retry-owner transfer contract | 100% code/test correction |
+| GoTo into uninitialized For / For Each | Correct runtime error is now returned after executing the target tail | 100% code correction |
+| Focused regression verification | Not run in this workspace; repository is not checked out locally | 0% |
+| Interpreter package verification | Await focused tests | 0% |
+| Full local Go suite | Await package tests; CI ignored | 0% |
+
+Commits on `main`:
+- `fa00af70f002d9cd3b0720de60c5d6a7b7ac397d` — `fix(interpreter): return uninitialized loop error after GoTo tail`
+- `2ffdc2815adc99e6f9f4ea23d191390daff1f30d` — `test(interpreter): assert retained static token retry ownership`
+
+No local Go test pass is claimed.
