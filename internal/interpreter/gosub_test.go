@@ -3446,13 +3446,16 @@ func TestOnBranchSelectorConversionAndRangeErrorsAreResumable(t *testing.T) {
 		wantErr    int64
 		wantSelect int64
 	}{
+		// On Error Resume Next skips the failed On...GoTo/GoSub statement,
+		// then executes the following selected = 3 sentinel. Invalid selectors
+		// therefore leave selected at 3 rather than 0.
 		{name: "Empty coerces to zero and falls through", value: runtime.Empty(), wantSelect: 3},
-		{name: "negative selector", value: runtime.Long(-1), wantErr: 5},
-		{name: "selector above 255", value: runtime.Long(256), wantErr: 5},
-		{name: "Integer conversion overflow", value: runtime.Long(32768), wantErr: 6},
-		{name: "Null selector", value: runtime.Null(), wantErr: 94},
-		{name: "Nothing selector", value: runtime.Nothing(), wantErr: 91},
-		{name: "Error selector raises type mismatch", value: runtime.ErrorValue(700), wantErr: 13},
+		{name: "negative selector", value: runtime.Long(-1), wantErr: 5, wantSelect: 3},
+		{name: "selector above 255", value: runtime.Long(256), wantErr: 5, wantSelect: 3},
+		{name: "Integer conversion overflow", value: runtime.Long(32768), wantErr: 6, wantSelect: 3},
+		{name: "Null selector", value: runtime.Null(), wantErr: 94, wantSelect: 3},
+		{name: "Nothing selector", value: runtime.Nothing(), wantErr: 91, wantSelect: 3},
+		{name: "Error selector raises type mismatch", value: runtime.ErrorValue(700), wantErr: 13, wantSelect: 3},
 	}
 	for _, branch := range []struct {
 		name   string
