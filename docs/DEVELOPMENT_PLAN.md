@@ -1,3 +1,24 @@
+## 2026-12-24 — Reconcile three Owned Reference lifecycle failures against current main
+
+- [x] Re-fetched the three exact regression tests and their production paths from remote `main`; retained all tests in the existing `internal/runtime/automation_owned_reference_test.go` and `internal/runtime/automation_resources_test.go` files.
+- [x] Verified the current `AutomationOwnedValue.Replace` implementation rejects replacement while `activeSnapshots > 0`, closes only the rejected candidate, and retains failed candidate cleanup in `pendingCleanup`; it does not replace or close the current value on that branch.
+- [x] Verified `AutomationOwnedValue.snapshotPinned` recognizes `AutomationCloneError.Cleanup` after a failed nested clone and retains that rollback scope on the still-active source owner. The Begin failure path only adds the source owner to the cell's detached-pending list if the cell owner changed or the cell closed.
+- [x] Verified transaction retry passes increment `cleanupPassGeneration`, capture the pass epoch, and include epoch equality plus active-operation/queue checks before reporting completion. A nested reentrant retry therefore makes the outer pass incomplete.
+- [ ] Do not change production semantics based only on the supplied failure excerpt: all three expected guards/retention mechanisms are present in the current remote source, so the report may have been produced from a different local checkout or stale test executable/source snapshot. Obtain the tested checkout's `git rev-parse HEAD`, `git status --short`, and `git rev-parse origin/main` from the exact shell that ran Go.
+- [ ] After confirming the checkout is clean and equals `origin/main`, run these three tests individually with `-count=1` and preserve the complete output:
+  - `go test ./internal/runtime -run '^TestAutomationOwnedReferenceLifecycleStatusRetainsReentrantRetryIncompleteState$' -count=1 -v -timeout 30s`
+  - `go test ./internal/runtime -run '^TestAutomationOwnedValueRetriesRejectedReplacementWithoutClosingCurrentValue$' -count=1 -v -timeout 30s`
+  - `go test ./internal/runtime -run '^TestAutomationOwnedReferenceBeginRetainsNestedCloneRollbackFailure$' -count=1 -v -timeout 30s`
+- [ ] If any isolated test still fails on the exact current SHA, capture the full test source and relevant owner/transaction state at the assertion before editing; then add the regression beside its existing module tests. No CI results are used.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reconcile reentrant retry completion against current source | Source path verified; local reproduction pending | 90% |
+| Reconcile rejected Replace while snapshot pinned | Rejection/retention path verified; local reproduction pending | 90% |
+| Reconcile Begin nested clone rollback retention | Source-owner retention path verified; local reproduction pending | 90% |
+| Confirm tested local SHA and worktree | Awaiting user-run checkout diagnostics | 0% |
+| Isolated verification of three regressions | Not run in this GitHub-only environment | 0% |
+
 ## 2026-12-24 — Identify transferred SAFEARRAY VARIANTs by payload, not address
 
 - [x] Traced unexpected VariantClear callbacks to scalar temporaries cleared during recursive SAFEARRAY construction, before argument-buffer cleanup begins.
