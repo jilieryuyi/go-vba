@@ -3853,3 +3853,5 @@ Verification: the failing lookup occurred before any array-field resolution beca
 | Windows regression verification | Pending local execution | 0% |
 
 **Verification:** source inspection confirms both Len and Element register/unregister their reader thread while pinned, and the existing reentrant test exercises the same-thread Close path. Go tests were not executed; CI results are intentionally ignored.
+
+- [x] Follow-up source review found the first reentrancy patch had registered the Len reader but not the Element reader in the per-thread map; added the missing Element registration before native calls. Both reader entry points now have matching thread pins and the shared release path removes them.
