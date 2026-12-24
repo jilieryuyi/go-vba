@@ -630,3 +630,11 @@ Commits:
 - Static review confirms the intended terminal path in `closeOwners`: once the transaction is closed and active Stage operations have quiesced, eligible pending partial-Clone cleanup is allowed through to `retryCleanupStatus(true)`. The StageBatch path similarly retains clone scopes when a retry pass overlaps another cleanup callback.
 - [ ] Obtain a focused run against exact latest main and inspect the Commit / Rollback state snapshots before changing retry scheduling again. Avoid speculative production changes that could reintroduce duplicate Release attempts.
 - Go tests were not run here; no pass is claimed. CI remains excluded.
+
+
+## Runtime follow-up — assert terminal retry preconditions (2026-12-24)
+
+- [x] Strengthened the existing Commit partial-Clone regression to verify, immediately before Commit, that exactly one clone cleanup obligation remains queued and no cleanup, Stage, or operation is active.
+- [x] Strengthened the existing StageBatch overlap regression to verify, immediately before Rollback, that the clone obligation is still queued and all peer cleanup / StageBatch / operation counters have quiesced.
+- [ ] Run the focused regressions against this exact main revision. These preconditions distinguish queue-admission/lifetime failures from failures inside the terminal retry path.
+- No production retry behavior was changed because the available evidence does not yet identify a safe production-code correction. Tests were not run here; no pass is claimed. CI remains excluded.
