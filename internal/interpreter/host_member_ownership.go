@@ -145,8 +145,11 @@ func (c *EvaluationContext) invokeHostMemberSetter(
 // resolved owns these snapshots; closing a callee activation that merely
 // borrows the l-value must not release them. Failed releases remain registered
 // with that owner environment for a later Close retry.
-func (c *EvaluationContext) cloneEnvironmentOwnedObjectReferences(value runtime.Variant) (clone runtime.Variant, err error) {
-	owner := c.Variables
+func (c *EvaluationContext) cloneEnvironmentOwnedObjectReferences(value runtime.Variant) (runtime.Variant, error) {
+	return c.cloneEnvironmentOwnedObjectReferencesFor(c.Variables, value)
+}
+
+func (c *EvaluationContext) cloneEnvironmentOwnedObjectReferencesFor(owner *Environment, value runtime.Variant) (clone runtime.Variant, err error) {
 	if owner == nil {
 		return c.cloneOwnedObjectReferences(value)
 	}
@@ -170,7 +173,10 @@ func (c *EvaluationContext) cloneEnvironmentOwnedObjectReferences(value runtime.
 }
 
 func (c *EvaluationContext) retainLValueVariantSnapshots(values []runtime.Variant) ([]runtime.Variant, error) {
-	owner := c.Variables
+	return c.retainLValueVariantSnapshotsForEnvironment(c.Variables, values)
+}
+
+func (c *EvaluationContext) retainLValueVariantSnapshotsForEnvironment(owner *Environment, values []runtime.Variant) ([]runtime.Variant, error) {
 	if owner != nil {
 		// Keep the Environment alive from the first owner-aware AddRef through
 		// publication of the matching cleanup records. Close uses TryLock, so a
@@ -196,7 +202,7 @@ func (c *EvaluationContext) retainLValueVariantSnapshots(values []runtime.Varian
 		var clone runtime.Variant
 		var err error
 		if owner != nil {
-			clone, err = c.cloneEnvironmentOwnedObjectReferences(value)
+			clone, err = c.cloneEnvironmentOwnedObjectReferencesFor(owner, value)
 		} else {
 			clone, err = c.cloneOwnedObjectReferences(value)
 		}
