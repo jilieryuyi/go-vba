@@ -3726,3 +3726,20 @@ Verification: the failing lookup occurred before any array-field resolution beca
 | Focused Host ByRef and adjacent parser tests | Pending local execution | 0% |
 
 **Verification:** reviewed the dispatch condition and regression fixture against the reported source. Go tests were not executed in this remote GitHub-edit workflow; CI results are intentionally ignored.
+
+
+## 2026-12-24 — Preserve explicit Host array identity callbacks for transaction references
+
+- [x] Traced `TestExternalSessionContainsArrayStorageIdentityPanicBeforeTransaction` to the public array-reference adaptation branch used when a reference exposes a transaction descriptor.
+- [x] Confirmed that this branch replaced `ArrayStorageIdentity()` with the transaction descriptor identity unconditionally, silently bypassing the caller's explicitly implemented `HostArrayArgumentReferenceIdentity` callback.
+- [x] Updated the transaction array adapter to forward `ArrayStorageIdentity()` whenever the original reference implements the explicit array identity capability; references without that capability continue using the transaction descriptor's canonical identity.
+- [x] Kept identity sampling in the interpreter's existing panic-contained preflight phase, before transaction Begin and all adapter callbacks. Reused the existing regression in `host_argument_public_test.go`; no new test file.
+- [ ] Run the focused panic-before-transaction regression and adjacent valid/invalid array identity plus transaction descriptor tests locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose transaction adapter bypass of explicit array identity | Complete | 100% |
+| Forward explicit array identity while retaining descriptor fallback | Committed on main; awaiting Go tests | 100% |
+| Focused panic containment and adjacent array identity tests | Pending local execution | 0% |
+
+**Verification:** reviewed both adaptation branches and confirmed the explicit identity callback now reaches `sampleHostArrayStorageIdentity`, whose existing recovery converts callback panics to `HostArgumentCapabilityPanicError`. Go tests were not executed in this remote GitHub-edit workflow; CI results are intentionally ignored.
