@@ -5920,10 +5920,12 @@ type retainingNativeStageTransaction struct {
 }
 
 func (transaction *retainingNativeStageTransaction) StageArray(_ context.Context, _ HostArgumentLocation, value Value, _ HostArrayArgumentMetadata) error {
-	transaction.retainsDuringCallback = transaction.owner.retains
 	staged, err := runtimebridge.CloneOwnedObjectReferences(value.inner)
 	if err != nil { return err }
 	transaction.staged = staged
+	// Observe after acquiring the transaction-owned lease: at this point the
+	// source, callback snapshot, and independently retained stage are all live.
+	transaction.retainsDuringCallback = transaction.owner.retains
 	return nil
 }
 
