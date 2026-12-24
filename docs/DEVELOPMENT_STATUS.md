@@ -1590,3 +1590,10 @@
 - Therefore 32767 must expect error 5 even though it fits the VBA Integer storage range. The corrected test keeps 32768 as Integer conversion overflow error 6, 256 as selector-range error 5, and 255 as a valid selector that falls through when there are fewer destinations.
 - The GoSub midpoint regression now tests target selection independently from caller continuation: target labels set selected, and afterGoSub tracks the Return continuation.
 - No production change is warranted by these two reported assertions. The remaining work is execution on the exact current main checkout; this GitHub editing session did not run Go tests. Ignore CI/Actions.
+## 2026-12-25 — Complete nested Resume state ownership trace
+
+- Confirmed `newExecutionFrame` stores the supplied `*resumeExecutionState` pointer without cloning it. `executeWithGoSubFrames` passes `&c.resumeState`, and single-line If dispatch calls `c.Execute(branch.Body)`, so the nested body and enclosing procedure share the same recovery-state object.
+- Confirmed `On Error GoTo -1` captures `handlerActive` before clearing it, sets `resumePending` from that captured value, and preserves the configured error handler. The Resume dispatcher accepts either `handlerActive` or `resumePending` and clears the pending permission only after accepting Resume.
+- GoSub cursor state is a separate concern: it is copied through `goSubFrameCursor` and synchronized at statement-dispatch boundaries. Do not conflate that cursor with the shared Resume-state pointer.
+- This proves the expected ownership path statically, but does not explain the historical error 20. No speculative production edit was made. The exact local failure output (or narrowly scoped diagnostics immediately before On Error GoTo -1 and Resume) is still required to identify which transition loses the pending state.
+- No Go tests executed in this GitHub-only session; verification remains pending. CI/Actions ignored.
