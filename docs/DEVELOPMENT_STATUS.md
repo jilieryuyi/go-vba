@@ -1283,3 +1283,11 @@
 - Added a follow-up to `lvalue.go`: once a non-UDT receiver l-value has been read, ordinary and indexed member dispatch now reuse that Variant instead of recursively resolving/evaluating the same Host receiver again.
 - This avoids duplicate observable Host Property Get calls while preserving the UDT storage-cell fast path.
 - Focused tests have still not been run; getter counts and all related behavior remain unverified locally.
+
+
+## 2026-12-25 — Nested ByRef traversal cache follow-up
+
+- Latest supplied local output still reports 360 full-suite failures / timeout; visible focused failures: Host Child getter reads 4 or 6 instead of 2, and indexed Property Get 1 instead of 2.
+- Diagnosis: resolving a deep member chain recursively revisited the same nested indexed-call receiver AST at multiple field boundaries. A receiver Variant reuse patch alone could not prevent repeated nested l-value resolution.
+- Commit `38dd4da67fa158897726c8cc51d34594886552a3` introduces a per-root-resolution AST-to-cell memo shared by recursive l-value and UDT-parent classification. Each explicit ByRef argument gets its own fresh cache; independent source occurrences are not merged.
+- No tests were added or weakened. Focused tests and full suite remain unverified pending local execution.
