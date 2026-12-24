@@ -6866,3 +6866,22 @@ Commit: `a32c8f065a37a9ed33a07f27a20d0e1ca8bd091a`. GitHub source editing does n
 | Full local Go suite | Pending focused result | 0% |
 
 **Verification boundary:** current `main` source and colocated regression were read back from GitHub. No local Go tests were executed here; no pass is claimed. CI/Actions ignored.
+
+
+## 2026-12-25 — Preserve all optional capabilities in public transaction-reference composition
+
+- [x] Diagnosed `TestPublicHostTransactionAdapterComposesAllOptionalCapabilities`: transaction descriptor, canonical identity, lease, versioned access, and transaction identity were wrapped in sequence, but each wrapper embedded only `runtime.ArgumentReference`. That base interface promoted only Read/Write, masking previously composed descriptor/identity methods. The final wrapper therefore failed the first transaction-descriptor assertion.
+- [x] Added a narrow composed base interface embedding both `runtime.HostArgumentTransactionReference` and `runtime.ArgumentReferenceIdentity`. Transaction lease, versioned, and transaction-identity wrappers now embed this complete base method set, preserving descriptor and canonical identity through every composition layer.
+- [x] Reused the existing all-capabilities and single-capability tests in `host_argument_test.go`; no new test file and no duplicated test cases.
+- [ ] Run `go test -count=1 -run '^(TestPublicHostTransactionAdapterComposesAllOptionalCapabilities|TestPublicHostTransactionAdapterPreservesSingleOptionalCapabilities)$' -v -parallel=1 -timeout=1m .` on synchronized local main.
+- [ ] Run adjacent public Host transaction descriptor/identity/lease/versioned adapter tests, then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify optional-capability method-set masking | Complete | 100% |
+| Preserve transaction descriptor and canonical identity across wrapper composition | Committed on main | 100% code |
+| Focused all-capabilities and single-capability tests | Pending local execution | 0% |
+| Adjacent transaction adapter regressions | Pending local execution | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+**Verification boundary:** production source was committed to `main` and read back with the existing regression. Go tests were not executed in this editing session; no test pass is claimed. CI/Actions ignored.
