@@ -6807,3 +6807,22 @@ Commit: `a32c8f065a37a9ed33a07f27a20d0e1ca8bd091a`. GitHub source editing does n
 | Full local Go suite | Pending focused verification | 0% |
 
 **Verification boundary:** production source was updated on main. GitHub source editing does not execute Go tests; no test pass is claimed. CI/Actions ignored.
+
+
+## 2026-12-25 — Preserve zero-argument public Host property reads
+
+- [x] Diagnosed `TestPublicHostAdapterSupportsOptionalNamedArgumentPropertyReads`: `testPublicHostObject` implements the optional parameterized getter for `Item`, but correctly rejects unsupported getter names. The adapter incorrectly routed a zero-argument `Value` property read through that optional method instead of the stable `ReadMember` contract.
+- [x] Changed `publicHostAdapter.ReadMemberWithNamedArguments` to use `ReadMember` whenever no getter arguments are supplied. The optional `HostMemberReaderWithNamedArguments` capability is now invoked only for argument-bearing property reads; unsupported parameterized reads still return `ErrHostMemberNamedArgumentsUnsupported`.
+- [x] Reused the existing regressions in `govba_test.go`; no new test file and no changes to the public HostObject compatibility contract.
+- [ ] Run `TestPublicHostAdapterSupportsOptionalNamedArgumentPropertyReads`, `TestPublicHostAdapterParameterizedGetterPreservesByRefReference`, and `TestPublicHostAdapterRejectsNamedGetterArgumentsWithoutCapability` locally.
+- [ ] Run adjacent public Host adapter member-read/invocation tests, then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify optional getter capability incorrectly intercepting plain property reads | Complete | 100% |
+| Route zero-argument reads through stable ReadMember contract | Committed on main; runtime verification pending | 100% |
+| Focused optional-getter compatibility regressions | Pending local execution | 0% |
+| Adjacent public Host adapter regressions | Pending local execution | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+**Verification boundary:** production source was updated on main. GitHub source editing does not execute Go tests; no test pass is claimed. CI/Actions ignored.
