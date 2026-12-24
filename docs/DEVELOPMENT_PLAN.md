@@ -5044,3 +5044,24 @@ The supplied failure log matches an earlier source/test revision, not the curren
 | Full local Go suite | Awaiting focused regressions | 0% |
 
 **Commits:** `2c7dc2d17274d2e38a9bab747bd65f0d1780aef0` (test fixtures). No test execution was available in this GitHub editing session; no pass is claimed. CI ignored.
+
+## 2026-12-25 — Preserve UDT identity through the StageArray test adapter
+
+- [x] Re-audited the previous fixture-only correction and found the actual remaining identity loss: `metadataToRuntimeForStageTest` copied `ElementDefault` and `Bounds` but omitted `ElementTypeIdentity`. Thus the three previously corrected Host fixtures still arrived at runtime validation with an empty identity.
+- [x] Updated the shared test conversion helper to copy `metadata.ElementTypeIdentity`, fixing the root cause for all tests that use this helper without weakening production validation.
+- [x] Added the explicit `module.OuterRecord` identity to the additional direct-runtime StageArray panic/rollback fixture and the Host ReadArray metadata-default rollback fixture, whose UDT defaults also carry that declaration identity.
+- [x] Kept all changes in the existing `host_argument_test.go`; no additional test file.
+- [ ] Run the three reported tests and the related StageArray/ReadArray nested-UDT cleanup regressions locally with `-count=1 -v`.
+- [ ] Run the Host argument focused group, then the package and full local Go suite. Ignore all CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify identity loss in shared test conversion helper | Confirmed | 100% |
+| Preserve identity across Host-to-runtime test conversion | Committed | 100% |
+| Align adjacent nested UDT rollback fixtures | Committed | 100% |
+| Focused local regression execution | Awaiting local run | 0% |
+| Full local Go suite | Pending focused tests | 0% |
+
+**Correction to the preceding entry:** production Host adapter conversion preserves the runtime metadata field; the lossy conversion was the test-only `metadataToRuntimeForStageTest` helper. The earlier fixture identity additions alone were insufficient until this helper was corrected.
+
+**Commit:** `f0fcf4c3d825bc3e1fb833720bbcd01a120c4dc4`. No Go tests were executed in this GitHub editing session; no pass is claimed. CI ignored.
