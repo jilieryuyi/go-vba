@@ -1096,3 +1096,5 @@ Important newly verified contract conflict:
 - The helper `makePendingCloneCleanupForTest` requires the immediate rollback Release to fail. The old callback registered the dependent Stage obligation and returned nil on that first call, so no pending cleanup handle was produced.
 - The fixture now injects a failure on callback call 1 (initial clone rollback), then registers the dependent Stage cleanup against the Clone Rollback token on callback call 2 (Adapter.Close retry). This exercises the intended reentrant in-flight token completion block. Production implementation left unchanged.
 - Run the focused test and adjacent HostAdapter reentrant cleanup / dependency completion regressions locally. No Go tests were run here; no pass is claimed. Ignore CI/Actions.
+
+- Assertion follow-up commit `af9f60f0342a3f48c5315e2589fb0872e675f937` updates expected callback count to 2 after the first Close and after convergence: one failed initial rollback call, then one successful retry that registers the dependent Stage obligation; subsequent token-completion retry must not repeat Release.
