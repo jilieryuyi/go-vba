@@ -3429,3 +3429,17 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Diagnose lower-bound fractional-day carry | Complete | 100% |
 | Implement lower-bound rounding rule | Committed on `main` (9dd5d3e8) | 100% |
 | Focused boundary and adjacent conversion tests | Pending local execution | 0% |
+
+
+## 2026-12-24 — Delayed recovery worker test: verify Windows gate source revision
+
+- [x] Traced TestDelayedRecoveryWorkerCannotPublishAfterSuccessorConflict to the shared file-backed recovery lease gate opener.
+- [x] Compared the reported diagnostic label 'NtCreateFile relative recovery gate open-if' with current main: current source uses exclusive FILE_CREATE followed by FILE_OPEN on name collision, and emits the label 'NtCreateFile relative recovery gate'. The supplied error is from the pre-fallback implementation already replaced by commit 3bddaeef, with access rights further narrowed by 516d01d8.
+- [ ] On the Windows test host, sync current origin/main, verify git rev-parse HEAD, run go clean -testcache and rebuild this exact test.
+- [ ] If the rebuilt test still fails, capture the new diagnostic (which must identify FILE_CREATE or fallback FILE_OPEN, not open-if) and exact HEAD before changing native syscall behavior.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Trace delayed-worker test to shared gate opener | Complete | 100% |
+| Reconcile reported open-if diagnostic with current main | Complete; stale source signature | 100% |
+| Exact-current-source Windows rebuild and focused test | Awaiting target-host execution | 0% |
