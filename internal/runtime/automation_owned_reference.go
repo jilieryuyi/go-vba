@@ -928,7 +928,15 @@ func (tx *AutomationOwnedReferenceTransaction) Stage(cell *AutomationOwnedRefere
 	tx.assignPendingOrderSequenceLocked(next, sequence)
 	if tx.closed {
 		tx.mu.Unlock()
-		return tx.closeRejectedStage(next, fmt.Errorf("owned Automation transaction is closed"))
+		// This Stage was admitted before Rollback/Commit won the terminal
+		// transition. Its candidate is a fresh, private owner, so release it
+		// as one isolated obligation instead of publishing it through the
+		// reentrant rejected-Stage queue. The latter may already be mirrored
+		// by an active retry pass and can otherwise claim the same candidate.
+		return errors.Join(
+			fmt.Errorf("owned Automation transaction is closed"),
+			tx.closeOwnersIsolated([]*AutomationOwnedValue{next}),
+		)
 	}
 	if _, ok := tx.snapshots[cell]; !ok {
 		tx.mu.Unlock()
@@ -1357,11 +1365,14 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 	if tx.closed {
 		owners := ownedValueMapValues(cells, next)
 		tx.mu.Unlock()
-		var cleanupErr error
-		for _, owner := range owners {
-			cleanupErr = errors.Join(cleanupErr, tx.closeRejectedStage(owner, nil))
-		}
-		return errors.Join(fmt.Errorf("owned Automation transaction is closed"), cleanupErr)
+		// These candidates belong to a StageBatch admitted before the
+		// terminal transition. Close the batch once, in reverse acquisition
+		// order, without routing each member through the reentrant immediate
+		// queue (which is reserved for Stage calls admitted after closure).
+		return errors.Join(
+			fmt.Errorf("owned Automation transaction is closed"),
+			tx.closeOwnersIsolated(owners),
+		)
 	}
 	for _, cell := range cells {
 		if _, ok := tx.snapshots[cell]; !ok {
@@ -1972,12 +1983,17 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 	// still active can repeat its Release before the StageBatch that admitted
 	// it has returned. Leave clone scopes queued for the next non-overlapping
 	// pass, while still allowing this pass to drain independent owners.
-	if overlappedCleanupPass {
+	//
+	// A final-operation handoff is also not an explicit retry boundary for a
+	// failed partial Clone. It may drain ordinary owner cleanup, but it must
+	// leave every clone scope queued; otherwise Rollback racing an admitted
+	// StageBatch can add an extra Release after that batch's own retry attempt.
+	if overlappedCleanupPass || !allowDeferredCloneRetry {
 		cloneCleanup = nil
 	} else {
 		tx.pendingCloneCleanup = nil
 	}
-	if !allowDeferredCloneRetry && len(cloneCleanup) != 0 {
+	if allowDeferredCloneRetry && len(cloneCleanup) != 0 {
 		ready := make([]*AutomationCloneError, 0, len(cloneCleanup))
 		deferred := make([]*AutomationCloneError, 0, len(cloneCleanup))
 		for _, cloneErr := range cloneCleanup {
