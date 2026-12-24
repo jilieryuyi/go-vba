@@ -4,10 +4,12 @@
 - [x] Fix retry batch detachment so `pendingImmediate` entries are merged into the ordinary batch, deduplicated, and assigned acquisition order instead of being cleared without cleanup.
 - [x] Fix an emptied, previously failed resource scope so subsequent `Close` calls return drained status rather than replaying a stale `ErrAutomationResourceCleanupInProgress`; preserve the immutable prior close-attempt result for existing waiters.
 - [x] Extend the existing `diagnose-owned-reference.ps1` runner with the two new regressions; no new test files.
+- [x] Add a focused resource-scope regression proving a second `Close` succeeds after an independently closing resource detaches, while `WaitForClose` preserves the first attempt result.
+- [x] Add that resource-scope regression to the existing diagnostic runner.
 - [ ] Run all focused owned-reference diagnostics locally on the synchronized Windows checkout, then run `go test ./... -json -timeout=300s`. Ignore CI results.
 - [ ] Inspect any remaining failures and continue fixing the earliest deterministic root cause.
 
-Progress: 4/6 completed (66.7%).
+Progress: 6/8 completed (75%).
 
 Production commits: `cc20ae7f30b0e9765cf55f3a174cf0f9a46489f8` (immediate queue drain), `da98888ea5eb3822d496bb5a57a353f2fe00a681` (stale scope close error).
 Verification: latest checked remote `main` HEAD is `0e91cd66c7aee47959983f91b022b72c4cafcba8`. Both production fixes and the expanded diagnostic runner are present on this branch. Source and tests were fetched from remote `main`; no Go tests have been run in this GitHub-edit workflow, so no test pass is claimed.
