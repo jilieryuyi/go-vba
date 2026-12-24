@@ -68,6 +68,8 @@ type NativeAutomationSafeArray struct {
 	activeReads   int
 	readDrain     chan struct{}
 	closeWait     bool
+	closeDone     chan struct{}
+	closeThreadID uint32
 	resource      *AutomationResource
 	closeMu       sync.Mutex
 	cleanupMu       sync.Mutex
@@ -187,12 +189,11 @@ func nativeSafeArrayBounds(portable []ArrayBound) ([]nativeSAFEARRAYBOUND, error
 // ownership transfer fails. If native cleanup also fails, the parent scope
 // keeps the child scope reachable so its outstanding cleanup can be retried.
 func retainFailedNestedSafeArrayScope(parent, nested *AutomationResourceScope, cause error) error {
-	closeErr := nested.Close()
-	if closeErr == nil {
-		return cause
-	}
+	// Keep the child scope as an obligation of the parent construction
+	// transaction. The parent registered its descriptor first, so the
+	// resource scope's LIFO cleanup closes the child before the parent.
 	_, retainErr := parent.Own(nested.Close)
-	return errors.Join(cause, closeErr, retainErr)
+	return errors.Join(cause, retainErr)
 }
 
 func BuildNativeAutomationSafeArray(value AutomationValue, scope *AutomationResourceScope) (*NativeAutomationSafeArray, error) {
@@ -564,7 +565,14 @@ func (array *NativeAutomationSafeArray) elementWithScope(flatIndex int, scope *A
 		var err error
 		releaseScopeUse, err = scope.BeginUse()
 		if err != nil {
-			return AutomationValue{}, fmt.Errorf("begin SAFEARRAY element scope use: %w", err)
+			// A fully closed scope still accepts late ownership registration:
+			// Own immediately clears the copied VARIANT. Do not bypass a scope
+			// while its Close pass is active, because that pass owns its snapshot.
+			status := scope.Status()
+			if !status.CloseRequested || status.Closing {
+				return AutomationValue{}, fmt.Errorf("begin SAFEARRAY element scope use: %w", err)
+			}
+			releaseScopeUse = func() {}
 		}
 		defer releaseScopeUse()
 	}
@@ -700,35 +708,50 @@ func (array *NativeAutomationSafeArray) Close() error {
 	if array == nil {
 		return nil
 	}
-	array.closeMu.Lock()
-	if array.closed || array.pointer == 0 {
+	threadID := nativeAutomationCurrentThreadID()
+	for {
+		array.closeMu.Lock()
+		if array.closed || array.pointer == 0 {
+			array.closeMu.Unlock()
+			return array.retryVariantCleanups()
+		}
+		if array.closing {
+			if array.closeThreadID == threadID {
+				array.closeMu.Unlock()
+				return ErrAutomationResourceCleanupInProgress
+			}
+			done := array.closeDone
+			array.closeMu.Unlock()
+			if done == nil {
+				return ErrAutomationResourceCleanupInProgress
+			}
+			<-done
+			// The preceding attempt may have failed and retained ownership.
+			// Re-enter Close to retry it rather than reporting false success.
+			continue
+		}
+		array.closing = true
+		array.closeWait = true
+		array.closeThreadID = threadID
+		array.closeDone = make(chan struct{})
+		if array.activeReads > 0 && array.readThreads[threadID] > 0 {
+			// A COM callback re-entered Close on the thread that owns the active
+			// Element read. Defer destruction to releaseRead to avoid deadlock.
+			array.closeWait = false
+			array.closeMu.Unlock()
+			return ErrAutomationResourceCleanupInProgress
+		}
+		pointer := array.pointer
+		var drained <-chan struct{}
+		if array.activeReads > 0 {
+			drained = array.readDrain
+		}
 		array.closeMu.Unlock()
-		return array.retryVariantCleanups()
+		if drained != nil {
+			<-drained
+		}
+		return array.finishClose(pointer)
 	}
-	if array.closing {
-		array.closeMu.Unlock()
-		return ErrAutomationResourceCleanupInProgress
-	}
-	array.closing = true
-	array.closeWait = true
-	if array.activeReads > 0 && array.readThreads[nativeAutomationCurrentThreadID()] > 0 {
-		// A COM callback re-entered Close on the thread that owns the active
-		// Element read. Waiting here would deadlock that read; defer destruction
-		// to releaseRead and report the pending cleanup to the callback.
-		array.closeWait = false
-		array.closeMu.Unlock()
-		return ErrAutomationResourceCleanupInProgress
-	}
-	pointer := array.pointer
-	var drained <-chan struct{}
-	if array.activeReads > 0 {
-		drained = array.readDrain
-	}
-	array.closeMu.Unlock()
-	if drained != nil {
-		<-drained
-	}
-	return array.finishClose(pointer)
 }
 
 // finishClose performs all potentially reentrant native cleanup without
@@ -765,6 +788,11 @@ func (array *NativeAutomationSafeArray) finishClose(pointer uintptr) error {
 	}
 	array.closing = false
 	array.closeWait = false
+	array.closeThreadID = 0
+	if array.closeDone != nil {
+		close(array.closeDone)
+		array.closeDone = nil
+	}
 	array.closeMu.Unlock()
 	return destroyErr
 }
