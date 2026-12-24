@@ -1291,3 +1291,11 @@
 - Diagnosis: resolving a deep member chain recursively revisited the same nested indexed-call receiver AST at multiple field boundaries. A receiver Variant reuse patch alone could not prevent repeated nested l-value resolution.
 - Commit `38dd4da67fa158897726c8cc51d34594886552a3` introduces a per-root-resolution AST-to-cell memo shared by recursive l-value and UDT-parent classification. Each explicit ByRef argument gets its own fresh cache; independent source occurrences are not merged.
 - No tests were added or weakened. Focused tests and full suite remain unverified pending local execution.
+
+
+## 2026-12-25 — Snapshot reuse within a ByRef traversal
+
+- Follow-up analysis: AST-to-cell memoization alone did not stop repeated getter calls because proxy `currentValue()` performs a live read on every call.
+- Commits `b5469e9`, `f7f30ee`, `92341bd`, `c6bd2aa`, and `2e44afe` add a per-root-resolution cell snapshot cache and make ByRef argument binding capture its value within that same traversal. Indexed UDT field/array proxies also use the cache while resolving.
+- Cache lifetime ends before the cell is retained by the callee; later reads and writeback remain live. Each explicit ByRef source occurrence receives an independent cache.
+- Focused tests, compilation, and the full suite remain unverified; do not mark this fix as passing until the user's local run confirms it.
