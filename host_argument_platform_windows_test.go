@@ -1866,3 +1866,52 @@ func TestWindowsWALSnapshotTempHandleDeleteFailureCanRetryWithDeleteAccess(t *te
 	}
 }
 
+
+
+func TestWindowsRecoveryLeaseCleanupHandleCanReadAndDeleteMarker(t *testing.T) {
+	root := t.TempDir()
+	identity, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const name = "cleanup.recovery-lock"
+	want := []byte("recovery lease marker")
+	if err := os.WriteFile(filepath.Join(root, name), want, 0600); err != nil {
+		t.Fatal(err)
+	}
+	dir, err := openHostArgumentTransactionStoreDirectory(root, identity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := openHostArgumentTransactionStoreEntryForCleanupAt(dir, name)
+	if err != nil {
+		_ = dir.Close()
+		t.Fatalf("open cleanup handle: %v", err)
+	}
+	got, readErr := io.ReadAll(file)
+	if readErr != nil {
+		_ = file.Close()
+		_ = dir.Close()
+		t.Fatalf("read through cleanup handle: %v", readErr)
+	}
+	if !bytes.Equal(got, want) {
+		_ = file.Close()
+		_ = dir.Close()
+		t.Fatalf("cleanup handle read %q, want %q", got, want)
+	}
+	if err := unlinkHostArgumentTransactionStoreEntryAt(file); err != nil {
+		_ = file.Close()
+		_ = dir.Close()
+		t.Fatalf("unlink through cleanup handle: %v", err)
+	}
+	if err := file.Close(); err != nil {
+		_ = dir.Close()
+		t.Fatalf("close cleanup handle: %v", err)
+	}
+	if err := dir.Close(); err != nil {
+		t.Fatalf("close directory handle: %v", err)
+	}
+	if _, err := os.Lstat(filepath.Join(root, name)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("marker still exists after cleanup: %v", err)
+	}
+}
