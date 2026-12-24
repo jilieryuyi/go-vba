@@ -2864,3 +2864,13 @@ Regression commit: `1fa5badb1d805e4041565bd56a9e6ad034dcd68d`. Test-only change;
 - [x] Reconciled the transaction log location: in the latest `main`, `TestMemoryHostTransactionUnrelatedLocationWriteDoesNotCauseConflict` starts at line 1091, not the reported line 1057. That is concrete evidence the supplied failure came from a different checkout/revision. Re-run against the current commit before changing the per-location validator.
 
 Test refinement commits: `387ea1d97d7e309d7cfebc50a7e1c7af63a33147`, `61d0d98d75d8c6b18820378a0ab1e18e8c37dc8f`. No local Go tests executed. CI ignored.
+
+
+### Named Resume coverage after On Error GoTo -1
+
+- [x] Added `TestOnErrorGoToMinusOneInsideGoSubAllowsResumeLabel` in the existing `gosub_test.go` file.
+- [x] Covers the third Resume form: `Resume <label>` after clearing the active error with `On Error GoTo -1`. It verifies the faulting statement is skipped, the target inside the GoSub executes, and the saved Return address restores the caller.
+- [x] Asserts that handler state, `resumePending`, saved GoSub frames, and continuation slices are all empty after successful completion.
+- [ ] Run all three GoSub/On Error GoTo -1 cases locally, plus the Resume label and Resume-without-active-error tests. No local Go execution is available in this remote-editing session; CI ignored.
+
+GoSub Resume coverage commits: `1fa5badb1d805e4041565bd56a9e6ad034dcd68d`, `387ea1d97d7e309d7cfebc50a7e1c7af63a33147`, `61d0d98d75d8c6b18820378a0ab1e18e8c37dc8f`, `40b7477a56bc2e20f5467e7d1961edde6f860861`.
