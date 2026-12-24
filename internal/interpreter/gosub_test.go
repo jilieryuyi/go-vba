@@ -5442,6 +5442,7 @@ func TestOnErrorGoToMinusOneInsideSingleLineIfRetainsRetryCursor(t *testing.T) {
 			ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
 }
+
 func TestOnErrorGoToMinusOneInsideSingleLineIfRetainsResumeCursor(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	for name := range map[string]bool{
