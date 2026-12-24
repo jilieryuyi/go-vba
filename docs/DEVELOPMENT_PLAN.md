@@ -4098,3 +4098,24 @@ Verification: the failing lookup occurred before any array-field resolution beca
 | Reconcile test output against synchronized checkout | Pending focused local execution | 0% |
 
 **Verification:** current `main` HEAD is `0b0d71eca5cbf9d26023c1cc488dedd898ba07c5`. In `internal/typelib/model.go`, the accessor-family validation runs before generic member checks and explicitly rejects a final ParamArray value slot using the expected diagnostic. The reported legacy diagnostic is absent from the current file. No Go test execution was available through the connected GitHub repository interface; CI results are ignored as requested.
+
+
+## 2026-12-24 — Repair Print/Tab overflow and file-mode test fixtures
+
+- [x] Trace the reported PositionPrintFileNumber panic to an allocation-size overflow in strings.Repeat / strings.Builder.Grow, despite the requested count fitting the platform int.
+- [x] Reject Spc/Tab padding counts above the Builder-safe half-MaxInt limit with runtime.ErrOverflow before allocating or mutating file output.
+- [x] Fix the incompatible-file-mode regression fixture: seed the in-memory file required by VBAFileInput so the test reaches sequential Print mode validation rather than failing during Open.
+- [x] Update the Windows nested SAFEARRAY cleanup regression to exercise the current direct parent-scope registration mechanism, removing its reference to the deleted retainFailedNestedSafeArrayScope helper.
+- [ ] Re-run the three reported interpreter tests and the Windows nested SAFEARRAY cleanup test on a Windows Go environment.
+- [ ] Reconcile TestVBAPrintWidthWrapsSpacingAndTab against the VBA Width/Spc/Tab semantics and fix either implementation or expectation only after confirming the intended column model.
+- [ ] Run focused interpreter/runtime package tests, then the full suite with an adequate timeout. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Prevent Spc/Tab Builder allocation panic | Implemented on main; execution pending | 100% |
+| Input-mode test fixture | Corrected on main; execution pending | 100% |
+| Nested SAFEARRAY test helper removal | Corrected on main; Windows execution pending | 100% |
+| Width/Spc/Tab spacing mismatch | Root cause under investigation | 25% |
+| Focused and full-suite verification | Pending local Go/Windows execution | 0% |
+
+**Verification:** source-level edits only. The current GitHub editing interface does not execute Go tests. The reported full-suite timeout is not treated as a CI result or as evidence that all 79 cases share one cause.
