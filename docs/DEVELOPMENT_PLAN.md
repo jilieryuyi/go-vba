@@ -6655,3 +6655,19 @@ Test-fixture commit: 9cc0289fa40ed1b80b10ff2d43b16f68a5eb8c70. GitHub source edi
 | Adjacent and full local Go regression | Pending | 0% |
 
 Test-fixture commit: 28962104b8cffc08cdfa9167f1f2a26daeb6b455. GitHub source editing does not execute Go tests; no test pass is claimed. CI/Actions ignored.
+
+
+## 2026-12-25 — Harden transaction recovery callback diagnostics
+
+- [x] Fixed `safePublicHostPanicMessage`: `fmt.Sprint` internally swallows `fmt.Stringer.String` panics and emits `%!v(PANIC=...)`; invoke `String()` inside the existing recovery boundary so hostile formatter panics map to the stable fallback diagnostic.
+- [x] Fixed `HostArgumentTransactionOperationRequest.Lookup` and `Resolve` callback-error classification: returned lookup/recovery errors now join `ErrInvalidHostArgumentTransaction` with the original error, preserving both `errors.Is` classification and the original unwrap cause while formatting through the safe helper.
+- [x] Existing `host_argument_test.go` hostile diagnostic test covers panic Stringer, hostile error formatter, and cause/classification assertions. No new test file.
+- [ ] Run `TestHostArgumentTransactionRecoveryCallbacksContainHostileDiagnostics` locally, then adjacent recovery/status lookup hostile callback tests and package/full Go tests. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Panic Stringer safe formatting | Committed on main | 100% |
+| Recovery callback error classification and cause preservation | Committed on main | 100% |
+| Focused and regression test execution | Awaiting local run | 0% |
+
+Commits: `1b7463c49200fcc2b7ecf0f006605871efd2ab31`, `b4fe33ed52fbc0fc9f370ada07735f2e07231dd4`. GitHub source editing does not execute Go tests; no test pass is claimed.
