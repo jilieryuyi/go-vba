@@ -6795,6 +6795,18 @@ func TestAutomationOwnedReferenceIsolatedCleanupClaimsOwnerOnlyOnce(t *testing.T
 	if err := tx.closeOwnersIsolated([]*AutomationOwnedValue{owner}); err != nil {
 		t.Fatalf("overlapping isolated cleanup: %v", err)
 	}
+	// Also simulate a reentrant publication into the ordinary queues while
+	// the isolated claimant owns Release. A retry pass must leave that identity
+	// attached to its current claimant rather than starting a second Close.
+	tx.mu.Lock()
+	tx.pending = append(tx.pending, owner)
+	tx.pendingImmediate = append(tx.pendingImmediate, owner)
+	tx.mu.Unlock()
+	if complete, err := tx.RetryCleanupStatus(); err != nil {
+		t.Fatalf("overlapping RetryCleanupStatus: %v", err)
+	} else if complete {
+		t.Fatal("RetryCleanupStatus reported complete while isolated Release was active")
+	}
 	gate.mu.Lock()
 	releasesWhileBlocked := gate.releases
 	gate.mu.Unlock()
