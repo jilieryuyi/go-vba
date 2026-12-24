@@ -1724,9 +1724,15 @@ func TestDirEmptyPathResetsEnumerationCursor(t *testing.T) {
 
 func TestDirRequiresPathnameBeforeStartingOrResumingEnumeration(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	ctx.SetFileSystem(&testFileSystem{entries: map[string]VBAFileInfo{
-		"alpha.txt": {Size: 1},
-	}})
+	ctx.SetFileSystem(&dirAttributeTestFileSystem{
+		testFileSystem: &testFileSystem{entries: map[string]VBAFileInfo{
+			"alpha.txt": {Size: 1},
+		}},
+		// testFileSystem.ReadDir intentionally returns a shared multi-entry
+		// fixture. Override it here so this cursor-exhaustion test has exactly
+		// one matching entry and does not depend on unrelated fixture files.
+		entries: []VBAFileEntry{{Name: "alpha.txt", Attributes: vbArchiveAttr}},
+	})
 
 	if _, err := ctx.Evaluate(parseExpressionForContext(`Dir()`)); err == nil {
 		t.Fatal("Dir without an initial pathname must fail")
