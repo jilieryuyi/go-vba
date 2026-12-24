@@ -259,8 +259,8 @@ func (r *MemoryHostArgumentTransactionOperationRegistry) CompareAndTransitionWit
 	if !ok { return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionOperationNotFound }
 	current := currentRecord.resolution
 	if current.Fingerprint != requestFingerprint { return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionFingerprintMismatch }
-	if current.State != expected { return current, ErrHostArgumentTransactionStateConflict }
 	if fencingEpoch != current.RecoveryFencingEpoch { return current, ErrHostArgumentTransactionMutationReceiptStaleEpoch }
+	if current.State != expected { return current, ErrHostArgumentTransactionStateConflict }
 	if current.State == HostArgumentTransactionResolutionCommitDecided { current.CommitDecisionRecorded = true }
 	if next == HostArgumentTransactionResolutionCommitDecided || next == HostArgumentTransactionResolutionCommitted { current.CommitDecisionRecorded = true }
 	if current.State != next { current.State = next }
@@ -284,8 +284,8 @@ func (r *MemoryHostArgumentTransactionOperationRegistry) ResolveUnknownHostArgum
 	record, ok := r.operations[key]; if !ok { return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionOperationNotFound }
 	current := record.resolution
 	if current.Fingerprint != requestFingerprint { return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionFingerprintMismatch }
-	if current.State != HostArgumentTransactionResolutionUnknown { return current, ErrHostArgumentTransactionStateConflict }
 	if fencingEpoch != current.RecoveryFencingEpoch { return current, ErrHostArgumentTransactionMutationReceiptStaleEpoch }
+	if current.State != HostArgumentTransactionResolutionUnknown { return current, ErrHostArgumentTransactionStateConflict }
 	if current.CommitDecisionRecorded { return current, fmt.Errorf("%w: operation has an irreversible commit decision", ErrInvalidHostArgumentTransactionState) }
 	if current.AbortEvidenceAuthority != "" || current.AbortEvidenceReference != "" { return current, ErrHostArgumentTransactionStateConflict }
 	current.State = HostArgumentTransactionResolutionAborted
