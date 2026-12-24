@@ -7779,6 +7779,7 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 		clear(c.proxyReadSnapshots)
 		c.proxyRevisionMu.Unlock()
 	}
+	inheritedGoSubDepth := len(cursor.frames)
 	frame := newExecutionFrame(statements, cursor.frames, &c.resumeState)
 	c.executeDepth++
 	isProcedureLevel := c.executeDepth == 1
@@ -7915,6 +7916,13 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 		}
 		var returnFromGoSub *returnSignal
 		if errors.As(err, &returnFromGoSub) {
+			// A nested branch/structured body may execute Return while its
+			// caller owns the suspended GoSub address. Bubble that transfer to
+			// the frame that entered this body; only Return addresses pushed by
+			// this frame itself may be consumed here.
+			if c.executeDepth > 1 && len(frame.goSubReturnStack) <= inheritedGoSubDepth {
+				return err
+			}
 			if len(frame.goSubReturnStack) == 0 {
 				// Return without a matching GoSub is VBA runtime error 3. Keep
 				// it in the ordinary error path so the active On Error handler
