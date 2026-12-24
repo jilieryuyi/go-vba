@@ -479,3 +479,31 @@ Latest test-diagnostic commit: `ae7218a746fb3ed5bec8439444487df01ab3face`. No pr
 
 Latest production fix: `4a1744a689d218bfcbb61785413cc32fdd824f9b`. Latest runtime test diagnostics remain in `internal/runtime/automation_owned_reference_test.go`. Continue to ignore CI results.
 - Tightened the concurrent Rollback/StageBatch regression fixture: after the first rejected candidate enters its blocked Release callback, the gate is disabled for any later attempt. A duplicate Release now reaches the explicit call-count assertion instead of panicking because the fixture closes the same start channel twice. Test-only change; no expected cleanup count was relaxed.
+
+
+## Runtime follow-up — atomic partial-Clone retry admission (2026-12-24)
+
+The latest supplied focused failures identify three independent outcomes. Two now have targeted changes on `main`; the concurrent StageBatch candidate over-release remains open and must not be hidden by changing its expected count.
+
+### Changes on main
+
+- [x] In `StageBatch`, publish the ordinary partial-Clone `deferFirstRetry` marker under `tx.mu` in the same critical section as cleanup-queue admission. Previously the marker was set only after unlocking; a concurrent Rollback could observe the unmarked scope and run its incidental terminal drain before StageBatch reached its intended explicit retry.
+- [x] Preserve the existing two-attempt pre-return contract for ordinary partial Clone cleanup: the Clone operation's first rollback attempt is followed by StageBatch's explicit retry; terminal incidental cleanup must defer rather than make a third attempt.
+- [x] Correct `TestAutomationOwnedReferenceTransactionRollbackReleaseCanReenter` fixture ownership: after Begin creates the transaction snapshot clone, clear `failFirst` on the still-live original cell owner. The transient failure belongs only to the snapshot clone under test; Rollback does not release the original cell owner, which is closed separately at test end.
+- [x] Keep all regression tests in `internal/runtime/automation_owned_reference_test.go`; no new test files.
+
+### Current plan status
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Partial Clone retry racing terminal Rollback drain | Atomic retry-boundary publication committed; focused test still needs local execution | 90% |
+| Rollback Release reentrancy fixture | Failure injection isolated to snapshot clone; focused test still needs local execution | 90% |
+| Concurrent StageBatch rejected-candidate duplicate Release | Still open; trace why first candidate reaches Release twice before changing production ownership/queue logic | 60% |
+| Re-run three supplied focused regressions individually and together | Not run in this GitHub-only session | 0% |
+| Runtime package and full local Go suite | Not run; requires synchronized executable checkout | 0% |
+
+Commits on `main`:
+- `891059e3c718fb57cdcd0d11f4564923f69468b2` — `fix(runtime): publish partial clone retry boundary atomically`
+- `11e27beedc06e698dd897d6578ee634561e2a782` — `test(runtime): isolate rollback retry failure to snapshot clone`
+
+No local Go tests were executed here, so neither targeted change is marked verified. CI results are intentionally ignored. Next step is to run the three named tests against the resulting exact `main` HEAD with `-count=1 -v`; for the still-failing StageBatch case, retain the full diagnostic output and inspect per-owner identity/in-flight transitions. Do not weaken release-count assertions.
