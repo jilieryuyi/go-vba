@@ -3439,10 +3439,21 @@ func TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion(t *testing.T) {
 			if err != nil {
 				t.Fatalf("CInt selector %s (%v): %v", test.expression, selectorValue, err)
 			}
-			if got, valueErr := selectorInteger.Int64(); valueErr != nil || got != int64(test.want) && test.expression == "2.5" {
-				t.Fatalf("selector %s evaluated as %v then CInt=%v, %v; upper even midpoint must be 2", test.expression, selectorValue, selectorInteger, valueErr)
+			if got, valueErr := selectorInteger.Int64(); valueErr != nil || got != test.want {
+				t.Fatalf("selector %s evaluated as %v then CInt=%v, %v; want %d", test.expression, selectorValue, selectorInteger, valueErr, test.want)
 			}
 			if test.expression == "2.5" {
+				frame := newExecutionFrame(program, nil, &ctx.resumeState)
+				if err := frame.indexLabels(); err != nil {
+					t.Fatalf("index On...GoSub labels: %v", err)
+				}
+				target, ok := frame.labels[statementLabelKey("Second")]
+				if !ok || target >= len(frame.statements) {
+					t.Fatalf("indexed Second label at %d (found=%t); want a valid procedure statement index", target, ok)
+				}
+				if label, ok := frame.statements[target].(*ast.LabelStatement); !ok || statementLabelKey(label.Name) != statementLabelKey("Second") {
+					t.Fatalf("indexed Second target = %#v; want Second label", frame.statements[target])
+				}
 				dispatchErr := ctx.ExecuteStatement(branch)
 				var signal *goSubSignal
 				if !errors.As(dispatchErr, &signal) || signal == nil || statementLabelKey(signal.label) != statementLabelKey("Second") {
