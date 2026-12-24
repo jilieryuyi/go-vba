@@ -40,6 +40,11 @@ func (l *Library) resolveInterfaceInheritanceWithProvider(ctx context.Context, p
 	}
 	libraries[l.Identity.Key()] = l
 	load := func(owner *Library, identity Identity) (*Library, error) {
+		// A qualified reference to a type in the declaring library is local,
+		// not an external dependency that must appear in References.
+		if owner != nil && owner.Identity.Key() == identity.Key() {
+			return owner, nil
+		}
 		for _, declared := range owner.References {
 			if declared.Key() == identity.Key() {
 				if cached := libraries[identity.Key()]; cached != nil {
@@ -410,6 +415,11 @@ func (l *Library) ResolveCoClassInterfacesWithProvider(ctx context.Context, prov
 
 	libraries := map[string]*Library{l.Identity.Key(): l}
 	load := func(owner *Library, identity Identity) (*Library, error) {
+		// Explicitly qualified self-references resolve against the already
+		// available declaring snapshot and are never external References.
+		if owner != nil && owner.Identity.Key() == identity.Key() {
+			return owner, nil
+		}
 		declared := false
 		for _, reference := range owner.References {
 			if reference.Key() == identity.Key() {
