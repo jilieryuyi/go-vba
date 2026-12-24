@@ -3408,12 +3408,16 @@ func TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-			if err := ctx.DeclareVariable("selected", runtime.Long(0)); err != nil {
-				t.Fatal(err)
+			for name, value := range map[string]runtime.Variant{
+				"selected": runtime.Long(3), "afterGoSub": runtime.Long(0),
+			} {
+				if err := ctx.DeclareVariable(name, value); err != nil {
+					t.Fatalf("declare %s: %v", name, err)
+				}
 			}
 			program := parseStatementsForContext(
 				"On " + test.expression + " GoSub First, Second\n" +
-					"selected = 3\n" +
+					"afterGoSub = afterGoSub + 1\n" +
 					"GoTo Finished\n" +
 					"First:\nselected = 1\nReturn\n" +
 					"Second:\nselected = 2\nReturn\n" +
@@ -3428,6 +3432,11 @@ func TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion(t *testing.T) {
 			}
 			if got, valueErr := value.Int64(); valueErr != nil || got != test.want {
 				t.Fatalf("selected = %v, %v; want %d", value, valueErr, test.want)
+			}
+			if after, err := ctx.Variables.Get("afterGoSub"); err != nil {
+				t.Fatalf("read afterGoSub: %v", err)
+			} else if got, valueErr := after.Int64(); valueErr != nil || got != 1 {
+				t.Fatalf("afterGoSub = %v, %v; want 1 (caller continuation)", after, valueErr)
 			}
 			if ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
 				t.Fatalf("execution frames leaked: executeDepth=%d callStack=%d", ctx.executeDepth, len(ctx.callStack))
@@ -3454,7 +3463,7 @@ func TestOnBranchSelectorConversionAndRangeErrorsAreResumable(t *testing.T) {
 		// therefore leave selected at 3 rather than 0.
 		{name: "Empty coerces to zero and falls through", value: runtime.Empty(), wantSelect: 3},
 		{name: "maximum selector 255 is in range but past label list", value: runtime.Long(255), wantSelect: 3},
-		{name: "maximum Integer selector 32767 is in range but past label list", value: runtime.Long(32767), wantSelect: 3},
+		{name: "maximum Integer selector 32767 exceeds the On Branch range", value: runtime.Long(32767), wantErr: 5, wantSelect: 3},
 		{name: "negative selector", value: runtime.Long(-1), wantErr: 5, wantSelect: 3},
 		{name: "selector above 255", value: runtime.Long(256), wantErr: 5, wantSelect: 3},
 		{name: "Integer conversion overflow", value: runtime.Long(32768), wantErr: 6, wantSelect: 3},
