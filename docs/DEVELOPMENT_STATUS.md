@@ -1,6 +1,7 @@
 ## 2026-12-25 — Host cleanup regression triage
 
 - `host_argument_test.go`: corrected the fork/join dependency fixture direction and the partial pending-clone retry fixture accounting (commit `45e9e366a30050996be9f441dbd8499faf2af5c3`).
+- Follow-up static review found the diamond's two branches are independent: after the leaf completes, both branches are eligible in the same retry pass. Updated the expected release-call matrix and pending queue counts accordingly (commit `aded64861d8ea171ec95d0012e2c8e0a2d578d1e`).
 - `internal/interpreter/gosub_test.go`: current remote `main` already contains the `wantCInt int64` field used by the selector midpoint-to-even test; the reported compile error indicates the local checkout is behind or differs from remote `main`.
 - `TestStageArrayPartialNestedCloneRollbackCompletesBeforeHostClose`: traced the fixture's one-shot release budget and changed `releaseFailures` from 4 to 2, matching the initial rollback failure plus first adapter Close retry failure; second Close is expected to succeed.
 - Verification: no Go tests run in this remote GitHub editing session. CI/Actions ignored; no test pass claimed.
