@@ -973,3 +973,10 @@ Important newly verified contract conflict:
 - Commit `2a78883d787028eee08eed8e0d2750ce5d8937ef` makes all midpoint preflight conversions assert their exact expected values. For 2.5 it additionally calls `newExecutionFrame` / `indexLabels` and checks that `Second` resolves to the `Second:` AST statement, then verifies the dispatch signal targets `Second`.
 - Run `go test ./internal/interpreter -run '^TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion$' -count=1 -v -timeout 30s`.
 - If conversion, label indexing, and signal checks pass while final `selected` remains 3, focus on `executeWithGoSubFrames` PC advancement and Return stack restoration. No Go tests run here and no runtime code changed. Ignore CI/Actions.
+
+## Follow-up — isolate On GoSub dispatch preflight
+
+- Test-only commit isolates selector evaluation and direct dispatch probing in a separate EvaluationContext, leaving the context used by the full GoSub/Return execution untouched.
+- The existing midpoint test file remains the only test location; no new file and no production runtime change.
+- Next: run `go test ./internal/interpreter -run '^TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion$' -count=1 -v -timeout 30s` on synchronized local main.
+- If the failure persists, inspect the runtime transitions at GoSub signal reception, label transfer, Return pop, and caller continuation. No test pass is claimed. Ignore CI/Actions.
