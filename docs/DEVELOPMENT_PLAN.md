@@ -3515,3 +3515,19 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Reconcile diagnostic label and native disposition with current main | Complete | 100% |
 | Windows exact-HEAD clean rebuild and focused regression | Pending target-host execution | 0% |
 | Adjacent Windows gate and receipt guard tests | Pending target-host execution | 0% |
+
+
+## 2026-12-24 — Epoch-guarded receipt test fixture contract mismatch
+
+- [x] Located the failing valid epoch-5 Save in TestEpochGuardedReceiptStoreRejectsObsoleteOperationEpoch.
+- [x] Identified that staticMutationReceiptLeaseValidator implemented only ValidateActiveRecoveryLease, while production receipt publication intentionally requires HostArgumentTransactionMutationReceiptPublicationGuard.
+- [x] Kept production fencing strict; did not add a preflight fallback that could permit stale-owner publication across lease handoff.
+- [x] Extended the existing static test validator in host_argument_test.go with the publication-guard method, validating token/epoch and invoking the callback only after successful validation.
+- [x] Preserved TestEpochGuardedReceiptStoreRejectsPreflightOnlyLeaseValidator as explicit coverage that preflight-only validators remain rejected; no new test file.
+- [ ] Run focused and adjacent receipt epoch-guard tests locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose missing publication-guard implementation in test double | Complete | 100% |
+| Update existing test helper and preserve negative regression | Committed on main | 100% |
+| Focused and adjacent Go test execution | Pending local execution | 0% |
