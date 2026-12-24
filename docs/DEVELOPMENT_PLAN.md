@@ -1,4 +1,20 @@
 
+## 2026-12-25 — Align the single-GoSub For Each division assertion
+
+- [x] Scanned the adjacent `gosub_test.go` For Each/Resume Next regressions after fixing the nested-GoSub case.
+- [x] Found the same subtype mismatch in `TestForEachResumeNextInsideGoSubPreservesEnumeratorAndReturnFrame`: `total = total + item / divisor` yields a Double Variant, but the test asserted it with `Int64()`.
+- [x] Updated only the `total` assertion to use `Float64()`; all Long counters and error-number assertions remain on `Int64()`.
+- [ ] Run both single- and nested-GoSub For Each Resume Next tests, then the focused GoSub continuation group on local main. No Go tests were run in this editing session.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Single-GoSub For Each division result assertion | Code/test edit committed; runtime verification pending | 100% |
+| Focused local GoSub/For Each verification | Awaiting user run | 0% |
+
+Test commit: `8ef9857263388ac29c34fb18a46a41d6597748d1`. Ignore CI/Actions.
+
+---
+
 ## 2026-12-25 — Interpret latest local GoSub regression report
 
 - [x] Re-read the supplied `TestForEachResumeNextInsideNestedGoSubPreservesAllReturnFrames` failure: the only emitted assertion is `total`; the outer/inner visit counts, both GoSub tails, caller continuation count, handler count, enumerator acquisition count, continuation cleanup, and procedure-frame cleanup emitted no failures in that run. This supports that the reported failure is the result subtype assertion, not evidence of lost GoSub return frames.
