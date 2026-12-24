@@ -863,3 +863,10 @@
 | Full local Go suite | Pending focused verification | 0% |
 
 **Required local verification:** `git fetch origin; git checkout main; git pull --ff-only origin main; git rev-parse HEAD; go clean -testcache`, then run the three named tests with `-count=1 -v`. Capture the exact HEAD if either stale-checkpoint assertion persists.
+
+### Follow-up: explicit retry boundary regression assertion
+
+- Updated `TestNativeAutomationMarshalFailureRetriesMarshalDataBeforeStreamRelease` to assert the intended first-pass counts are exactly `1/1/0` (temporary Release / CoReleaseMarshalData / stream Release), rather than the old eager-retry expectation `2/1/0`.
+- Added an event-order assertion in the same existing test: initial temporary Release, initial marshal-data cleanup, then on explicit retry temporary Release, marshal-data cleanup, and stream Release.
+- Test commits: `91e719331baa4f012ca436afd631ceef39952d37` and `13b6f83453e2c09fbae1485ec4abeb946ac1f876`.
+- This aligns the regression with the lifecycle contract; Windows execution remains pending and no pass is claimed.
