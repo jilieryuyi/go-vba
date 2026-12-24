@@ -5286,3 +5286,22 @@ Current main HEAD when this entry was prepared: `382e810387c1174c7fbf37152976ad8
 | Interpreter package and full-suite execution | Pending focused run | 0% |
 
 The previous entry's recorded pre-documentation HEAD was `382e810387c1174c7fbf37152976ad8642fa0a5a`; the subsequent assertion-message cleanup commit is `ffdc3ec41f2353f851fecfd10f993c8d5d5d47b9`. Current main HEAD before this plan/status update: `ffdc3ec41f2353f851fecfd10f993c8d5d5d47b9`. No CI/Actions results were inspected or used.
+
+
+## 2026-12-25 — Reconcile outstanding main-branch verification queue
+
+- [x] Re-read the repository-root `DEVELOPMENT_PLAN.md` rather than treating the Optional-only addendum as the entire project queue. The latest root-plan entries identify higher-priority unverified Runtime work: Close/Retry queue handoff and re-entrant LIFO ordering; nested VARIANT outer-lease cleanup on Windows/amd64; property-put `puArgErr` diagnostics; marshaled-interface rollback ordering; and failed-Unmarshal lease consumption.
+- [x] Confirmed these are explicitly marked implementation/test-fixture work complete but local verification pending in the root plan. No new failure report or local test output was supplied in this turn, so no speculative production edit was made.
+- [x] Kept the Optional argument follow-up separate: its three test corrections remain committed and statically verified; its focused test execution is still pending.
+- [ ] Next local validation should prioritize the focused Runtime concurrency/COM regressions recorded in the root plan, run Windows-only cases on Windows/amd64, then run the Runtime package and full local suite. Record only local results; ignore CI/Actions.
+
+| Queue item | Current state | Progress |
+|---|---|---:|
+| Close/Retry active-drain handoff and re-entrant LIFO | Implementation in root plan; local verification pending | 95% |
+| Nested VARIANT outer-lease cleanup | Test synchronization/assertions strengthened; Windows verification pending | 80% |
+| Property-put `puArgErr` diagnostic | Correction committed; Windows verification pending | 95% |
+| Marshaled-interface rollback ordering | Test accounting corrected; Windows verification pending | 90% |
+| Failed-Unmarshal lease consumption | Fixture proves COM call inputs; Windows verification pending | 95% |
+| Optional argument regressions | Test corrections committed; focused verification pending | 80% |
+
+No Go tests were executed in this session. This entry records queue reconciliation only, not a test pass. Current main HEAD at review: `6d23cc8e93efe24e76dad7d73e26709d435bbfc6`.
