@@ -160,7 +160,7 @@ func (a *HostArgumentTransactionAtomicMutationAdapter) ObserveMutation(ctx conte
 		return HostArgumentTransactionStateCondition{}, err
 	}
 	if err := request.Validate(); err != nil {
-		return HostArgumentTransactionStateCondition{}, err
+		return HostArgumentTransactionStateCondition{}, fmt.Errorf("%w: invalid operation request: %w", ErrInvalidHostArgumentTransaction, err)
 	}
 	if err := validateReconciliationMutation(mutation); err != nil {
 		return HostArgumentTransactionStateCondition{}, err
@@ -178,7 +178,7 @@ func (a *HostArgumentTransactionAtomicMutationAdapter) ApplyMutationWithLease(ct
     if err := ctx.Err(); err != nil { return err }
     fence := HostArgumentTransactionMutationFence{OwnershipToken: token, FencingEpoch: epoch}
     if err := fence.Validate(); err != nil { return err }
-    if err := request.Validate(); err != nil { return err }
+    if err := request.Validate(); err != nil { return fmt.Errorf("%w: invalid operation request: %w", ErrInvalidHostArgumentTransaction, err) }
     if err := validateReconciliationMutation(mutation); err != nil { return err }
     idempotencyKey, err := HostArgumentTransactionMutationIdempotencyKey(request, mutation)
     if err != nil { return err }
