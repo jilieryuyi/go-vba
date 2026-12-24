@@ -755,3 +755,5 @@ Next actions:
 - Re-run focused tests:
   `go test ./internal/interpreter -run '^(TestHostMemberMultidimensionalUDTArrayNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext)$' -count=1 -v -timeout 30s`
 - Verify Host Record=2, Child=2, indexed Get=2, normal Put=2, failed Put=1, and context reuse Child/Get=4/4. Also verify nested UDT/array values, Resume Next continuation, independent clone ownership, and Environment Close cleanup diagnostics. No tests were run in this session; ignore CI/Actions.
+
+- Follow-up review: every snapshot now stores its exact capture Environment (rather than inheriting only the first group's Environment); group publish/rebase use insertion order; indexed Property Put reports post-commit snapshot retention failures instead of dropping them. Commits: `1218bf6`, `a1db78f`, `ba8c6b1`.
