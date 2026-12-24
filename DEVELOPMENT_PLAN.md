@@ -1,3 +1,19 @@
+## Current task: repair immediate owned-reference cleanup loss and stale closed-scope obligations
+
+- [x] Reproduce the reported assertion paths by tracing the exact tests and current queue/close implementations on `main`.
+- [x] Fix retry batch detachment so `pendingImmediate` entries are merged into the ordinary batch, deduplicated, and assigned acquisition order instead of being cleared without cleanup.
+- [x] Fix an emptied, previously failed resource scope so subsequent `Close` calls return drained status rather than replaying a stale `ErrAutomationResourceCleanupInProgress`; preserve the immutable prior close-attempt result for existing waiters.
+- [x] Extend the existing `diagnose-owned-reference.ps1` runner with the two new regressions; no new test files.
+- [ ] Run all focused owned-reference diagnostics locally on the synchronized Windows checkout, then run `go test ./... -json -timeout=300s`. Ignore CI results.
+- [ ] Inspect any remaining failures and continue fixing the earliest deterministic root cause.
+
+Progress: 4/6 completed (66.7%).
+
+Production commits: `cc20ae7f30b0e9765cf55f3a174cf0f9a46489f8` (immediate queue drain), `da98888ea5eb3822d496bb5a57a353f2fe00a681` (stale scope close error).
+Verification: source and tests were fetched from remote `main`; no Go tests have been run in this GitHub-edit workflow, so no test pass is claimed.
+
+---
+
 ## Current task: reconcile three reported Automation Owned Reference lifecycle failures on synchronized main
 
 - [x] Re-fetch the three exact Runtime regression tests and current production implementation from `main`.
