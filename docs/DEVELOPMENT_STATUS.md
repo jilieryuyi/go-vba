@@ -1299,3 +1299,11 @@
 - Commits `b5469e9`, `f7f30ee`, `92341bd`, `c6bd2aa`, and `2e44afe` add a per-root-resolution cell snapshot cache and make ByRef argument binding capture its value within that same traversal. Indexed UDT field/array proxies also use the cache while resolving.
 - Cache lifetime ends before the cell is retained by the callee; later reads and writeback remain live. Each explicit ByRef source occurrence receives an independent cache.
 - Focused tests, compilation, and the full suite remain unverified; do not mark this fix as passing until the user's local run confirms it.
+
+
+## 2026-12-25 — Host ByRef snapshot-group follow-up
+
+- Latest user test output: Host Record getter 27 instead of 2; indexed external Property Get 3 instead of 2; after context reuse Child/Get totals 4/5 instead of 4/4.
+- Diagnosis: nested UDT-field proxies retained the traversal cache after it was deactivated, so their parent Host member proxy performed a live read for every nested field access. Separately, independent captures correctly had separate initial Property Get snapshots, but a write invalidated sibling snapshots through the shared revision and caused one additional Get.
+- Commits `67209ca`, `df44640`, `e92c6dc`, `ec88c6a`, and `3272445` introduce context-owned snapshot groups, publish committed values across alias captures, rebase snapshots after rejected writes, and add snapshot caching to Host member ByRef cells.
+- Context teardown clears the new snapshot-group registry. Existing tests/assertions were not modified. Compilation and focused/full local tests remain unverified.
