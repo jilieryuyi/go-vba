@@ -171,6 +171,9 @@ func TestHostNestedArrayUDTPartialCloneRollbackRetriesMultipleFailedLeaves(t *te
 	if got, want := fmt.Sprint(state.releaseEvents), "[B B A B B A]"; got != want {
 		t.Fatalf("initial rollback Release order = %s, want %s", got, want)
 	}
+	if len(state.releaseFailedIDs) != 2 || !state.releaseFailedIDs["A"] || !state.releaseFailedIDs["B"] {
+		t.Fatalf("independently failed rollback leaves = %v, want exactly A and B", state.releaseFailedIDs)
+	}
 
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("context Close retry: %v", err)
