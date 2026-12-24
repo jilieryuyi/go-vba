@@ -3795,9 +3795,9 @@ Verification: the failing lookup occurred before any array-field resolution beca
 |---|---|---:|
 | Restore truncated `class_runtime.go` | Committed on main | 100% |
 | Verify root/interpreter package compilation | Pending local execution | 0% |
-| Fix SAFEARRAY Close/Element concurrent serialization | Under investigation | 0% |
-| Fix SAFEARRAY Element/Transfer concurrent serialization | Under investigation | 0% |
-| Fix failed nested SAFEARRAY cleanup retention/retry | Under investigation | 0% |
+| Fix SAFEARRAY Close/Element concurrent serialization | Committed on main; awaiting tests | 100% |
+| Fix SAFEARRAY Element/Transfer concurrent serialization | Committed on main; awaiting tests | 100% |
+| Fix failed nested SAFEARRAY cleanup retention/retry | Committed on main; awaiting tests | 100% |
 
 **Verification:** fetched the committed `main` version and confirmed the package declaration is present and the complete file is restored. No Go tests were run in this remote editing workflow; CI results are intentionally ignored.
 
