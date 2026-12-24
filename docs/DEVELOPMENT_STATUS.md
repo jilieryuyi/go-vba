@@ -1105,3 +1105,11 @@
 - Updated the three cases in existing `host_argument_test.go` to capture pre-StageArray baselines and assert the callback/persistent Host/source cleanup deltas. Production implementation unchanged; no source-level leak established by the supplied output.
 - Commit: `11736b7c3653d49e9846356ef8049c2e0c211106`.
 - Focused Go tests and full suite remain unexecuted in this session. Do not claim pass. CI/Actions ignored.
+
+
+## 2026-12-25 — Follow-up source audit: Close/Retry and Windows COM regressions
+
+- Re-read the current cell Close/retry gate handoff and the adjacent concurrency regressions. The tests cover non-blocking Close during an active Release callback, reentrant LIFO drain order, and terminal retry boundaries.
+- Re-read the Windows-only nested VARIANT lease, property-put puArgErr, marshal-data cleanup ordering, and failed-Unmarshal lease-consumption tests. Static inspection confirms the tests reach their intended paths; Windows/amd64 execution is still required.
+- No new failure report or concrete invariant violation was available, so no speculative production changes were made.
+- Local Go tests were not executed in this session. Run focused cell tests, Runtime package/full suite locally, and the listed COM tests on Windows/amd64. CI/Actions are excluded; no pass claimed.
