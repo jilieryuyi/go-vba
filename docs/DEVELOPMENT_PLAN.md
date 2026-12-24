@@ -1,3 +1,18 @@
+## 2026-12-25 — Indexed property root detection decoupled from TypeLib type name
+
+- [x] Removed the redundant `typeName != ""` requirement from indexed-root detection. The explicit `indexed` bit is authoritative; a bound indexed Property Get must retain write-through semantics even when a provider supplies an empty TypeLib type-name string.
+- [ ] Re-run the indexed Property Put and ordinary Host Member alias regressions locally; this is a defensive identity-classification correction, not a verified test fix.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Indexed-root detection | Uses explicit indexed metadata only | 100% |
+| Indexed Property Put behavior | Awaiting focused runtime verification | 90% |
+| Focused interpreter tests | Not run in this session | 0% |
+| Full Go suite | Not run | 0% |
+
+Implementation commit: pending.
+---
+
 ## 2026-12-25 — Indexed property alias identity and nested object graph fixture
 
 - [x] Replaced the fragile "non-empty formatted index argument list" heuristic with explicit `externalPropertyReferenceKey.indexed` metadata.

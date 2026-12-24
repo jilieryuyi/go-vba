@@ -1,3 +1,11 @@
+## Continuation — indexed Property Get identity classification
+
+- Current main before this change: `94268a72fab6d58efc0801c31efd2ac2d5207595`.
+- The explicit indexed marker is now the sole criterion when the alias-root walk reaches an `externalPropertyReferenceKey`. Do not couple indexed dispatch semantics to a non-empty TypeLib type name.
+- Local verification remains outstanding. Run:
+  `go test ./internal/interpreter -run '^(TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext|TestSourceByRefAliasStageRetainsNestedUDTObjectGraph|TestHostMemberUDTArrayNestedFieldByRefAliasChain|TestHostMemberMultidimensionalUDTArrayNestedFieldByRefAliasChain)$' -count=1 -v -timeout 30s`
+- No local Go test/compile was run here. Ignore CI/Actions.
+
 ## Continuation — 2026-12-25 indexed Property Put follow-up
 
 - Latest implementation commit: `d3f988ff208aecdd1e8102600aa409b7ea83d81c`.

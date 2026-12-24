@@ -1,3 +1,8 @@
+## 2026-12-25 — Indexed property root detection
+
+- Updated `indexedExternalPropertyAliasWriteThrough` to trust the explicit `externalPropertyReferenceKey.indexed` flag without additionally requiring `typeName` to be non-empty. The semantic classification is independent of whether the TypeLib provider populated a display/type name.
+- Static review only; no local Go compile/tests run. CI/Actions ignored.
+
 ## 2026-12-25 — Indexed property alias identity and nested object graph fixture
 
 - Updated `internal/interpreter/external_registry.go`: `externalPropertyReferenceKey` now records an explicit `indexed` bit derived from the bound getter's non-LCID/non-retval parameters. For unbound proxies, supplied arguments indicate indexed use.

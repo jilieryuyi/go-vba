@@ -3625,7 +3625,7 @@ func indexedExternalPropertyAliasWriteThrough(cell *variable) bool {
 		case variableStoragePath:
 			identity = current.parent
 		case externalPropertyReferenceKey:
-			return current.typeName != "" && current.indexed
+			return current.indexed
 		default:
 			return false
 		}
