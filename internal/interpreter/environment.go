@@ -501,15 +501,33 @@ func (v *variable) currentOwnedValue() (runtime.Variant, error) {
 	if v == nil {
 		return runtime.Variant{}, ErrUnknownVariable
 	}
-	// Keep the owning Environment alive across the read, clone, and source
-	// Release. A Host Release callback can re-enter Environment.Close; without
-	// this outer lease, Close could finish between currentValue returning and
-	// the failed source Release being registered for retry.
+	// Keep both lifecycle owners alive across the read, clone, and cleanup
+	// registration. Host member l-value proxy cells are not necessarily stored
+	// in Environment.values, so their private variable cleanup queue is not
+	// guaranteed to be visited by Environment.Close. Transfer failed temporary
+	// graph cleanup to the EvaluationContext queue when one owns the proxy;
+	// ordinary cells retain it locally.
+	releaseContext, err := v.acquireContextOperationLease()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	defer releaseContext()
 	releaseOwner, err := v.acquireOwnerLease()
 	if err != nil {
 		return runtime.Variant{}, err
 	}
 	defer releaseOwner()
+
+	retainFailedCleanup := func(pending runtime.Variant) {
+		if v.proxyContext != nil {
+			v.proxyContext.pendingVariantCleanup = append(
+				v.proxyContext.pendingVariantCleanup,
+				v.proxyContext.trackVariantCleanup(pending),
+			)
+			return
+		}
+		v.pendingObjectCleanup = append(v.pendingObjectCleanup, pending)
+	}
 
 	value, err := v.currentValue()
 	if err != nil {
@@ -527,7 +545,7 @@ func (v *variable) currentOwnedValue() (runtime.Variant, error) {
 	if runtime.HasOwnedObjectReferences(value) {
 		sourceCloseErr = closeOwnedObjectReferencesSafely(value)
 		if sourceCloseErr != nil {
-			v.pendingObjectCleanup = append(v.pendingObjectCleanup, value)
+			retainFailedCleanup(value)
 		}
 	}
 	if cloneErr != nil || sourceCloseErr != nil {
@@ -535,14 +553,13 @@ func (v *variable) currentOwnedValue() (runtime.Variant, error) {
 		if cloneErr == nil {
 			ownedCloseErr = closeOwnedObjectReferencesSafely(owned)
 			if ownedCloseErr != nil {
-				v.pendingObjectCleanup = append(v.pendingObjectCleanup, owned)
+				retainFailedCleanup(owned)
 			}
 		}
 		return runtime.Variant{}, errors.Join(cloneErr, sourceCloseErr, ownedCloseErr)
 	}
 	return owned, nil
 }
-
 // prepareAssignment performs the deterministic, side-effect-free portion of
 // VBA assignment validation and coercion. Proxy writes and object ownership
 // changes remain in assignValue so callers can preflight a value without
