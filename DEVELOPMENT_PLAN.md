@@ -2999,3 +2999,12 @@ The supplied TestMemoryHostCoordinatorBeginsOneScopedTransactionForCanonicalLoca
 - [x] Simplify the plain Resume retry fixture's handler adjustment to the idempotent assignment `attempts = 2`. This avoids making the retry test depend on a separate single-line If condition while preserving the intended sequence: retry the first faulting statement, skip error 754 after the handler adjustment, then raise 755.
 - [ ] Re-run the focused nested If/Select Return and plain Resume retry tests locally. These fixture corrections have not been executed in this GitHub editing session.
 - [ ] If the corrected Return tests still fail, trace cursor propagation with the actual nested Return statement; do not assume the previous failure proves a production cursor defect.
+
+
+## 2026-12-25 — Reconcile GoSub failures with the corrected test revision
+
+- [x] Confirm the latest main test source contains a standalone `Return` statement in both the nested If and Select Case bodies; the nested-If tail assignment is now a separate following statement.
+- [x] Confirm the plain Resume handler now sets `attempts = 2` before issuing the first plain `Resume`, without depending on a conditional assignment.
+- [x] Re-inspect the execution path: `If` and `Select Case` bodies execute through nested `Execute`; the active GoSub cursor is borrowed only during statement dispatch, and nested Return signals are intended to bubble to the frame that owns the pushed return address.
+- [ ] The reported 329-failure run predates commit `acf598c9`; it does not verify the corrected fixtures. Re-run the focused tests from the latest main before changing the production cursor logic. In particular, distinguish a genuine Select Case cursor regression from the now-corrected test input, and distinguish a Resume replay defect from the prior conditional test setup.
+- [ ] No production-code change is made in this reconciliation step: without a test run against the corrected source, changing the shared cursor or Return bubbling conditions would risk breaking valid nested GoSub and no-GoSub error-3 behavior.
