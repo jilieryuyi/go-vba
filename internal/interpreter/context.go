@@ -7698,9 +7698,9 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 						findStatefulBranchTarget(frame.statements, resume.label)
 					if !resumeStatefulTargetFound {
 						// Procedure labels may be nested in If/Select or other
-						// lexical statement blocks. Static preflight validates
-						// those targets too, so Resume Label resolves them
-						// through the same block-tail transfer used by GoTo.
+						// lexical statement blocks. Resolve active Resume targets
+						// through the same block-tail transfer used by GoTo; this
+						// lookup is deliberately deferred until an error is active.
 						resumeLabelTarget, resumeNestedTargetTail, resumeNestedTargetFound =
 							nestedBranchTarget(frame.statements, resume.label)
 					}
