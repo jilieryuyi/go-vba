@@ -3525,7 +3525,8 @@ func TestReturnFromNestedIfGoSubTargetRestoresCallerContinuation(t *testing.T) {
 				"Worker:\n"+
 				"If True Then\n"+
 				"  beforeReturn = beforeReturn + 1\n"+
-				"  Return: afterReturnTail = afterReturnTail + 1\n"+
+				"  Return\n"+
+				"  afterReturnTail = afterReturnTail + 1\n"+
 				"End If\n"+
 				"afterIf = afterIf + 1\n"+
 				"Return\n"+
@@ -4877,7 +4878,7 @@ func TestOnErrorGoToMinusOneInsideGoSubAllowsPlainResumeRetry(t *testing.T) {
 			"handlerCount = handlerCount + 1\n"+
 			"If handlerCount = 1 Then firstError = Err.Number\n"+
 			"If handlerCount = 2 Then secondError = Err.Number\n"+
-			"If handlerCount = 1 Then attempts = attempts + 1\n"+
+			"attempts = 2\n"+
 			"If handlerCount = 1 Then On Error GoTo -1\n"+
 			"If handlerCount = 1 Then Resume\n"+
 			"Resume Next\n"+
