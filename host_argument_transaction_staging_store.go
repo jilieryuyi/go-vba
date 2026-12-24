@@ -21,7 +21,7 @@ var (
 	ErrHostArgumentTransactionStagingCorrupt = errors.New("govba: transaction staging payload is corrupt")
 )
 
-const hostArgumentTransactionStagingVersion uint32 = 1
+const hostArgumentTransactionStagingVersion uint32 = 2
 
 // HostArgumentTransactionStagingStore durably binds opaque staged bytes to an
 // exact operation request. Implementations must make identical Save calls
