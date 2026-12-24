@@ -213,7 +213,6 @@ func (tx *memoryHostTransaction) stage(key string, value int) error {
 	if _, exists := tx.snapshot[key]; !exists {
 		return errors.New("unknown transaction location")
 	}
-	tx.readSet[key] = struct{}{}
 	tx.staged[key] = value
 	return nil
 }
@@ -232,12 +231,30 @@ func (tx *memoryHostTransaction) commit() error {
 		tx.state = memoryHostTransactionCommitFailed
 		return tx.store.failCommit
 	}
-	for key := range tx.readSet {
+	validateVersion := func(key string) error {
 		version := tx.snapshotVersions[key]
 		if tx.store.locationVersions[key] != version {
+			return errors.New("transaction snapshot conflict: " + key)
+		}
+		return nil
+	}
+	for key := range tx.readSet {
+		if err := validateVersion(key); err != nil {
 			tx.closed = true
 			tx.state = memoryHostTransactionCommitFailed
-			return errors.New("transaction snapshot conflict: " + key)
+			return err
+		}
+	}
+	// The active staged overlay is the write set. Do not retain write
+	// conflicts from writes that were discarded by a nested savepoint rollback.
+	for key := range tx.staged {
+		if _, alreadyRead := tx.readSet[key]; alreadyRead {
+			continue
+		}
+		if err := validateVersion(key); err != nil {
+			tx.closed = true
+			tx.state = memoryHostTransactionCommitFailed
+			return err
 		}
 	}
 	for key, value := range tx.staged {
@@ -1045,6 +1062,31 @@ func TestMemoryHostCoordinatorRejectsForeignCoordinatorAndBeginFailure(t *testin
 	}
 }
 
+
+func TestMemoryHostTransactionRollbackToSavepointDropsDiscardedWriteConflict(t *testing.T) {
+	store := newMemoryHostTransactionStore(map[string]int{"value": 1})
+	tx := store.begin()
+	savepoint, err := tx.savepoint()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.stage("value", 2); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.rollbackTo(savepoint); err != nil {
+		t.Fatal(err)
+	}
+
+	// A write discarded by savepoint rollback is no longer in the active
+	// write set and must not make a later external update conflict.
+	store.externalWrite("value", 3)
+	if err := tx.commit(); err != nil {
+		t.Fatalf("discarded staged write caused a false conflict: %v", err)
+	}
+	if got := store.readAll()["value"]; got != 3 {
+		t.Fatalf("value after committing without the rolled-back write = %d, want 3", got)
+	}
+}
 
 func TestMemoryHostTransactionUnrelatedLocationWriteDoesNotCauseConflict(t *testing.T) {
 	store := newMemoryHostTransactionStore(map[string]int{
