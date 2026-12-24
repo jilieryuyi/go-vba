@@ -4566,3 +4566,27 @@ The supplied failure log matches an earlier source/test revision, not the curren
 | Neighboring tests and full local suite | Pending focused tests | 0% |
 
 **Verification boundary:** only GitHub main source and tests were inspected; no test command was executed in this session. CI results are intentionally excluded.
+
+
+
+## 2026-12-24 — Triage the latest 190-failure owned-reference report
+
+- [x] Record the local full-suite result: `go test ./... -json -timeout=300s` exceeded 5m15s and exited 1; 190 failures were reported, with the latest three retained by the report. CI remains excluded.
+- [x] Reconcile the three retained tests with current-main test sources in `internal/runtime/automation_owned_reference_test.go` and `internal/runtime/automation_resources_test.go`.
+- [x] Fix the confirmed reentrant cleanup-status defect: a cleanup pass now captures a pass-generation epoch, and every retry pass advances it. An outer pass therefore cannot report complete after a nested/concurrent retry began during its callback, even if that nested pass drained the newly queued work.
+- [x] Keep the existing regression test in `automation_owned_reference_test.go`; no new test file was added.
+- [ ] Run focused regression: `go test ./internal/runtime -run '^TestAutomationOwnedReferenceLifecycleStatusRetainsReentrantRetryIncompleteState$' -count=1 -v`.
+- [ ] Diagnose `TestAutomationOwnedValueRetriesRejectedReplacementWithoutClosingCurrentValue`: the current `Replace` implementation transfers replacement ownership when the current resource set can be disowned; determine why the originating checkout expects rejection before changing this contract.
+- [ ] Diagnose `TestAutomationOwnedReferenceBeginRetainsNestedCloneRollbackFailure`: current `snapshotPinned` retains nested clone cleanup on the still-active source owner, and `cell.RetryCleanup` explicitly drains that active owner's pending cleanup. Reconcile the assertion expecting `cell.pending` to contain an owner with this ownership model before modifying it.
+- [ ] Obtain originating local branch, HEAD, and dirty-state metadata; then run the two remaining focused tests and the full suite with complete output. Ignore CI.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Record latest 190-failure test report | Complete | 100% |
+| Fix reentrant cleanup pass completion accounting | Implemented on main; focused test pending | 75% |
+| Diagnose rejected OwnedValue replacement expectation | Source/test contract mismatch under investigation | 25% |
+| Diagnose Begin nested-clone rollback retention expectation | Source/test ownership path under investigation | 25% |
+| Focused regression execution | Pending local Go execution | 0% |
+| Full local suite | Pending focused verification | 0% |
+
+**Verification boundary:** the change was inspected after commit but no Go test was executed in this session. The local failure output is user-provided; no CI result is used.
