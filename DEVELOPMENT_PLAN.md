@@ -2764,3 +2764,23 @@ This audit is against the current `main` file contents. It is a source audit onl
 | Interpreter package and full local suite | Awaiting focused verification | 0% |
 
 Implementation/test commit: `9eefd0a85a951d3d202691a1276adfbd13c6275e`. This is a source-level correction and regression addition; no local Go tests were executed in this remote GitHub editing session. CI ignored.
+
+
+## 2026-12-25 — Follow-up audit of Enum metadata propagation
+
+- [x] Traced Enum declaration identity resolution in `declaredEnumType`: it derives the identity from the owning module and project identity rather than the currently active module name alone.
+- [x] Traced declared Enum array initialization: the element default is annotated with `WithEnumType(enumType, enumIdentity)`, cloned into the variable cell, and the declaration identity is stored separately.
+- [x] Confirmed the runtime Variant clone is a value copy that preserves the Enum name/identity fields; existing runtime regressions cover clone preservation and Enum array element defaults.
+- [x] Confirmed current Host array validation has two distinct strict checks: metadata-level `ElementTypeIdentity`, and the element default's own Enum annotation. The earlier supplied failure text does not exactly match the current validator's diagnostic strings.
+- [ ] Fresh latest-main local output is still required to determine whether the old Enum failure reproduces and, if so, which of the two identity checks fails. Do not weaken either check based on stale output.
+- [ ] Run focused tests and broader suites locally; no local Go test execution is available in this remote editing session. CI ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Enum declaration identity propagation source audit | Declaration resolution, array initialization, Variant clone, and Host validation paths traced | 80% |
+| Enum failure reproduction/root-cause confirmation | Requires fresh latest-main local test output | 0% |
+| Transaction savepoint-aware conflict model | Source implementation and colocated rollback regression committed; local tests pending | 95% |
+| Host identity-less alias map | Source implementation committed; local tests pending | 95% |
+| Interpreter package and full local suite | Awaiting focused local test results | 0% |
+
+This entry records source inspection only. Existing runtime tests were read but not executed here. CI ignored.
