@@ -931,3 +931,11 @@ Important newly verified contract conflict:
 - No production behavior changed. Next run on synchronized main:
   go test ./internal/interpreter -run '^(TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion|TestOnBranchSelectorConversionAndRangeErrorsAreResumable)$' -count=1 -v -timeout 30s
 - Then run adjacent selector conversion / GoSub Return / Resume Next tests, interpreter package, and go test ./.... No local tests were run in this session. Ignore CI/Actions.
+## Continuation — verified On Branch selector boundary
+
+- Latest plan verification commit: 40350018.
+- Authoritative behavior: Microsoft Learn On...GoSub/On...GoTo reference and MS-VBAL §5.4.2.13 / §5.4.2.16 specify an Integer-coerced selector with valid range 0..255. Values greater than 255 or negative raise error 5; zero or a positive value larger than the destination count falls through.
+- Keep 32767 expected error 5 despite being within Integer storage range. Keep 32768 expected conversion overflow error 6; 256 error 5; 255 in-range and past a two-label list falls through.
+- Latest gosub_test.go already separates On GoSub target selection from caller continuation using selected plus afterGoSub.
+- Next command on synchronized main: go test ./internal/interpreter -run '^(TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion|TestOnBranchSelectorConversionAndRangeErrorsAreResumable)$' -count=1 -v -timeout 30s
+- Then run adjacent GoSub Return / Resume Next regressions, interpreter package, and go test ./.... No local tests have been executed in this GitHub-only session. Ignore CI/Actions.
