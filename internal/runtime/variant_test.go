@@ -1732,6 +1732,36 @@ func TestEqualUDTDeclarationShapeChecksFieldsRecursively(t *testing.T) {
 	}
 }
 
+func TestEqualUDTDeclarationShapeAcceptsPopulatedObjectFields(t *testing.T) {
+	declaration := UserDefinedValueWithIdentity("OuterRecord", "module.OuterRecord", map[string]Variant{
+		"Nested": UserDefinedValueWithIdentity("InnerRecord", "module.InnerRecord", map[string]Variant{
+			"Reference": Nothing(),
+			"References": func() Variant {
+					value, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, Nothing())
+					if err != nil {
+						t.Fatal(err)
+					}
+					return value
+				}(),
+		}),
+	})
+	populated := UserDefinedValueWithIdentity("OuterRecord", "module.OuterRecord", map[string]Variant{
+		"Nested": UserDefinedValueWithIdentity("InnerRecord", "module.InnerRecord", map[string]Variant{
+			"Reference": ObjectValue(&struct{}{}),
+			"References": func() Variant {
+					value, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, Nothing())
+					if err != nil {
+						t.Fatal(err)
+					}
+					return value
+				}(),
+		}),
+	})
+	if !EqualUDTDeclarationShape(declaration, populated) {
+		t.Fatal("populated Object field was rejected as a different UDT declaration shape")
+	}
+}
+
 func TestEqualUDTDeclarationShapeRecursesThroughArrayFields(t *testing.T) {
 	expectedChild := UserDefinedValueWithIdentity("Child", "project.child", map[string]Variant{"Value": Long(0)})
 	actualChild := UserDefinedValueWithIdentity("Child", "project.child", map[string]Variant{"Value": Long(99)})
