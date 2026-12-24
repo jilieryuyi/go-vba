@@ -67,15 +67,15 @@ type NativeAutomationSafeArray struct {
 	closing       bool
 	activeReads   int
 	readDrain     chan struct{}
-	closeWait     bool
+	closeWait              bool
 	closeDone              chan struct{}
 	closeCallbackThreadID uint32
 	resource               *AutomationResource
-	closeMu       sync.Mutex
-	cleanupMu       sync.Mutex
-	cleanupRetrying bool
-	pendingScopes   []*AutomationResourceScope
-	readThreads     map[uint32]int
+	closeMu                sync.Mutex
+	cleanupMu              sync.Mutex
+	cleanupRetrying        bool
+	pendingScopes          []*AutomationResourceScope
+	readThreads            map[uint32]int
 }
 
 func clearTemporaryNativeVariant(value *nativeVARIANTARGLayout, label string) error {
@@ -705,7 +705,7 @@ func (array *NativeAutomationSafeArray) Close() error {
 			return array.retryVariantCleanups()
 		}
 		if array.closing {
-			if array.closeCallbackThreadID == threadID {
+			if array.closeCallbackThreadID == threadID || array.readThreads[threadID] > 0 {
 				array.closeMu.Unlock()
 				return ErrAutomationResourceCleanupInProgress
 			}
