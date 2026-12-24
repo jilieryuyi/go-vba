@@ -766,7 +766,7 @@
 ## 2026-12-24 — Follow-up rollback and cross-cell cleanup fixes
 
 - Deferred partial-Clone scopes are no longer retried merely because Rollback happens after all Stage operations have already completed. A terminal retry at final quiescence is authorized only when Rollback observed an already-retained clone cleanup while another admitted Stage operation was active.
-- Transaction retry detachment now skips owners currently claimed by isolated cleanup; successful isolated cleanup also removes any queue mirrors republished reentrantly during its callback.
+- Transaction retry detachment now skips owners currently claimed by isolated cleanup; successful isolated cleanup also removes any queue mirrors republished reentrantly during its callback. The existing isolated-cleanup regression now overlaps RetryCleanupStatus with a republished in-flight owner.
 - Cell Close now detaches and drains retained owner/scope cleanup along with the published owner, restoring failed or reentrantly queued obligations after callbacks return.
 - The three reported failures are addressed in code, but Go tests have not been run in this GitHub editing session. No passing result is claimed; CI outcomes remain ignored.
 
