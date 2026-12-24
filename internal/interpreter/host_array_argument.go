@@ -123,7 +123,7 @@ func (c *EvaluationContext) snapshotHostArrayArgumentMetadata(requests []hostArr
 		// acquisition. The fallback preserves compatibility for internal
 		// callers that invoke this helper without a supplied snapshot.
 		if len(sampledIdentities) > 0 && sampledIdentities[0] != nil {
-			if sampled, exists := sampledIdentities[0][request.inputIndex]; exists {
+			if sampled, exists := sampledIdentities[0][request.inputIndex]; exists && sampled != "" {
 				identityByInput[request.inputIndex] = sampled
 			}
 		}
@@ -132,7 +132,12 @@ func (c *EvaluationContext) snapshotHostArrayArgumentMetadata(requests []hostArr
 			if identityErr != nil {
 				return nil, nil, fmt.Errorf("sample Host ByRef identity for %s: %w", request.parameter.Name, identityErr)
 			}
-			identityByInput[request.inputIndex] = byRefIdentity
+			// An empty identity is absence of alias information, not an
+			// alias key. Keep it out of the returned map so callers cannot
+			// mistake an identity-less reference for a grouped location.
+			if byRefIdentity != "" {
+				identityByInput[request.inputIndex] = byRefIdentity
+			}
 		}
 		if identified, ok := request.reference.(runtime.ArrayArgumentReferenceIdentity); ok {
 			if len(sampledIdentities) > 1 && sampledIdentities[1] != nil {
