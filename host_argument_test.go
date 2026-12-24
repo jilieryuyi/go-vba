@@ -17251,7 +17251,7 @@ func TestMutationRecoveryUpgradesApplyingReceiptToNewOwnerEpoch(t *testing.T) {
 	}
 	if err := AdvanceHostArgumentTransactionMutationReceipt(ctx, store, request, initial); err != nil { t.Fatal(err) }
 	host := &batchMutationTestAdapter{states: map[uint64]HostArgumentTransactionStateCondition{1: *mutation.ExpectedBefore}}
-	adapter := hostArgumentTransactionFencedMutationAdapter{adapter: host, fence: HostArgumentTransactionMutationFence{FencingEpoch: 2}}
+	adapter := hostArgumentTransactionFencedMutationAdapter{adapter: host, fence: HostArgumentTransactionMutationFence{OwnershipToken: "new-owner-token", FencingEpoch: 2}}
 	got, err := ReconcileHostArgumentTransactionMutation(ctx, store, request, mutation, adapter)
 	if err != nil { t.Fatal(err) }
 	if got.State != HostArgumentTransactionMutationReceiptApplied || got.RecoveryFencingEpoch != 2 {
@@ -17259,6 +17259,9 @@ func TestMutationRecoveryUpgradesApplyingReceiptToNewOwnerEpoch(t *testing.T) {
 	}
 	if len(host.leaseEpochs) != 1 || host.leaseEpochs[0] != 2 {
 		t.Fatalf("Host received epochs=%v; want [2]", host.leaseEpochs)
+	}
+	if len(host.leaseTokens) != 1 || host.leaseTokens[0] != "new-owner-token" {
+		t.Fatalf("Host received owner tokens=%v; want [new-owner-token]", host.leaseTokens)
 	}
 	persisted, err := store.Load(ctx, request, 1)
 	if err != nil { t.Fatal(err) }
