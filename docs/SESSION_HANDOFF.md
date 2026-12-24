@@ -537,3 +537,14 @@ Next actions:
 - Commits: diagnostic runner update and development-plan update are recorded on `main`; see current branch history.
 - Next: in the exact Windows checkout run `git pull --ff-only origin main` then `./diagnose-owned-reference.ps1`. Supply printed HEAD and full `go-vba-build/owned-reference-diagnostic.log`. Do not run another full-suite attempt until focused results are understood.
 - No Go tests were run in this GitHub-only environment. CI ignored; no pass claimed.
+
+
+## Continuation — 2026-12-24 revalidation on latest main
+
+- Rechecked branch HEAD at `e3264c50ff0b66da6990ac49b2bf0b81f9ad4005` and fetched the exact three test bodies plus current `automation_owned_value.go` and `automation_owned_reference.go`.
+- The reentrant retry test's expected incomplete state is supported by the nested pass incrementing `cleanupPassGeneration`, and the outer pass requiring both no overlap and an unchanged pass epoch.
+- The rejected replacement test's expected behavior is supported by `Replace` checking `activeSnapshots > 0` before disowning or swapping the current value, then retaining failed candidate cleanup in `pendingCleanup`.
+- The Begin rollback test's expected behavior is supported by `snapshotPinned` retaining `AutomationCloneError.Cleanup` on the source owner when its nested rollback fails and source snapshot cleanup itself succeeds.
+- These static paths still do not explain the user's reported failures. No speculative production edits made. The diagnostic script and all three test names remain present on `main`.
+- The root plan's verification SHA was refreshed. Next step remains the diagnostic run from the exact Windows checkout, including HEAD/origin HEAD/worktree state and full log. If those tests pass independently but fail in the shared run, investigate cross-test shared state; if they fail independently, use the full trace and exact source SHA to locate the divergence.
+- No Go tests executed in this GitHub-only environment; no pass claimed. CI ignored.
