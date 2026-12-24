@@ -1,3 +1,11 @@
+## 2026-12-25 — Referenced-project literal argument passing
+
+- Failure: `TestPublicSessionInvokesReferencedProjectProcedure`.
+- Root cause: `ViaSource` calls `Lib.Math.Twice(21)`; the callee declared `Twice(value As Long)`, which defaults to ByRef. A literal is not an assignable ByRef argument, so the runtime correctly rejected it.
+- Changed the test fixture to `Twice(ByVal value As Long)`; project-qualified call behavior and ByRef validation are unchanged.
+- Test commit: `a72195073d6f6ae4b2587d7b5f75eb5fbde9cc50`.
+- Focused and adjacent tests pending. No local Go tests executed; CI/Actions ignored.
+
 ## 2026-12-25 — Versioned Host array ReDim Preserve fixture
 
 - Failure: `TestPublicSessionInvokesProcedureWithVersionedHostArrayByRef`.
