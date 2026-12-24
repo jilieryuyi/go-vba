@@ -6988,3 +6988,19 @@ Test commit: `b9793e7804298212515e44ff99747931ec1a0eca`.
 | Adjacent and full local Go tests | Pending focused verification | 0% |
 
 **Verification boundary:** GitHub source update and read-back only; no Go tests were executed in this editing session. No test pass is claimed. CI/Actions ignored.
+
+
+## 2026-12-25 — Correct scalar Stage cleanup test source ownership
+
+- [x] Diagnosed `TestPublicHostTransactionAdapterRetriesScalarStageSnapshotCleanupBeforeHostClose`: `runtimebridge.ObjectValue(owner)` creates a borrowed wrapper and does not call `RetainObjectReference`, while the test incorrectly treated it as an owned Host source lease.
+- [x] Changed the fixture to obtain the source through `runtimebridge.CloneOwnedObjectReferences`. This explicitly creates the Host-owned source lease; the adapter's Stage snapshot then acquires a separate lease, preserving the intended cleanup retry assertions and production behavior.
+- [ ] Run `go test -count=1 -run '^TestPublicHostTransactionAdapterRetriesScalarStageSnapshotCleanupBeforeHostClose$' -v -parallel=1 -timeout=1m .` locally.
+- [ ] Run adjacent scalar Stage snapshot cleanup and Host Close retry regressions, then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Correct scalar Stage source ownership fixture | Committed on main; runtime verification pending | 100% code |
+| Focused scalar Stage cleanup regression | Pending local execution | 0% |
+| Adjacent and full local Go tests | Pending focused verification | 0% |
+
+**Verification boundary:** GitHub source update and read-back only; no Go tests were executed in this editing session. No test pass is claimed. CI/Actions ignored.
