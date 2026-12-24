@@ -1,13 +1,15 @@
-## Current task: Exit Sub / Do / nested With test expects an uninstalled caller handler
+## Current task: explicit UDT array-field lvalue test resolved a module variable in the root scope
 
-- [x] Inspect the failing assertion and the procedure body in `TestExitSubInsideDoAndNestedWithRestoresProcedureFrame`.
-- [x] Confirm the test invokes `LeaveSub` without executing `On Error Resume Next` or installing an error label in the caller.
-- [x] Replace the generic Resume-Next restoration assertion with `assertProcedureFrameRestoredWithoutHandler`, preserving the test's frame, environment, and With-stack cleanup checks.
-- [ ] Run the focused test and adjacent Exit Sub / Do / nested With procedure tests locally. Ignore CI results.
+- [x] Trace the reported `unknown VBA variable: record` to `TestExplicitIndexExpressionResolvesUDTArrayFieldLValue`.
+- [x] Confirm `RegisterModule` gives the module its own variable environment; the test attempted `ctx.resolveLValue` while `ctx.Variables` still referenced the empty root environment.
+- [x] Move the direct lvalue-resolution portion into the registered module's scope and explicitly declare its local `record As Record` value there; remove the unused module-level variable declaration from the fixture.
+- [ ] Run the focused test and adjacent explicit-index / nested UDT array-field lvalue tests locally. Ignore CI results.
 
 Progress: 3/4 completed (75%).
 
-Verification: the observed state `ResumeNext=false, ErrorLabel="", HandlerActive=false` is exactly the expected caller state when no handler was installed. The failure was caused by using a helper that explicitly requires Resume Next to be true; this correction aligns the assertion with the scenario and does not change production behavior. Go tests have not been executed in this remote GitHub-edit workflow.
+Verification: this is a test-scope mismatch, not evidence that explicit index resolution fails. The test now resolves the target in the same module environment that owns the UDT declarations. Go tests have not been executed in this remote GitHub-edit workflow.
+
+---
 
 ---
 
