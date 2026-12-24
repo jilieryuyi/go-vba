@@ -361,6 +361,43 @@ func TestSnapshotHostArrayArgumentMetadataUsesPreSampledStorageIdentities(t *tes
 	}
 }
 
+func TestSnapshotHostArrayArgumentMetadataFallsBackForMissingStorageIdentitySnapshot(t *testing.T) {
+	reference := &preSampledHostArrayIdentityReference{
+		countingHostArrayReference: &countingHostArrayReference{
+			byRefIdentity: "storage-A",
+			arrayIdentity: "storage-A",
+			metadata: runtime.ArrayArgumentMetadata{
+				ElementDefault: runtime.Long(0),
+				Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}},
+			},
+		},
+	}
+	_, identities, err := (&EvaluationContext{}).snapshotHostArrayArgumentMetadata(
+		[]hostArrayMetadataRequest{{
+			inputIndex: 0,
+			parameter: hostVariantArrayParameter("values"),
+			reference: reference,
+		}},
+		map[int]string{0: "storage-A"},
+		map[int]string{},
+	)
+	if err != nil {
+		t.Fatalf("snapshot Host array with missing storage identity sample: %v", err)
+	}
+	if reference.byRefIdentityCalls != 0 {
+		t.Fatalf("ByRef identity callback calls = %d, want 0 for pre-sampled identity", reference.byRefIdentityCalls)
+	}
+	if reference.arrayIdentityCalls != 1 {
+		t.Fatalf("array identity callback calls = %d, want 1 fallback sample", reference.arrayIdentityCalls)
+	}
+	if reference.metadataCalls != 1 {
+		t.Fatalf("metadata callback calls = %d, want 1", reference.metadataCalls)
+	}
+	if identities[0] != "storage-A" {
+		t.Fatalf("returned ByRef identities = %#v, want storage-A", identities)
+	}
+}
+
 func TestSnapshotHostArrayArgumentMetadataSamplesSharedStorageOnce(t *testing.T) {
 	ctx := &EvaluationContext{}
 	metadata := runtime.ArrayArgumentMetadata{
