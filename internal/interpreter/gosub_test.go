@@ -3423,6 +3423,25 @@ func TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion(t *testing.T) {
 					"Second:\nselected = 2\nReturn\n" +
 					"Finished:",
 			)
+			// Separate selector parsing/coercion from GoSub control transfer.
+			// If this preflight passes but selected remains at its fall-through
+			// sentinel, the defect is in GoSub dispatch/return handling.
+			branch, ok := program[0].(*ast.OnBranchStatement)
+			if !ok || !branch.GoSub || len(branch.Labels) != 2 ||
+				branch.Labels[0] != "First" || branch.Labels[1] != "Second" {
+				t.Fatalf("parsed On...GoSub = %#v; want GoSub First, Second", program[0])
+			}
+			selectorValue, err := ctx.Evaluate(branch.Expression)
+			if err != nil {
+				t.Fatalf("evaluate selector %s: %v", test.expression, err)
+			}
+			selectorInteger, err := runtime.CInt(selectorValue)
+			if err != nil {
+				t.Fatalf("CInt selector %s (%v): %v", test.expression, selectorValue, err)
+			}
+			if got, valueErr := selectorInteger.Int64(); valueErr != nil || got != int64(test.want) && test.expression == "2.5" {
+				t.Fatalf("selector %s evaluated as %v then CInt=%v, %v; upper even midpoint must be 2", test.expression, selectorValue, selectorInteger, valueErr)
+			}
 			if err := ctx.Execute(program); err != nil {
 				t.Fatalf("execute On...GoSub with selector %s: %v", test.expression, err)
 			}
