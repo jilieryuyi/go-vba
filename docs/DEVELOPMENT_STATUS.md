@@ -1517,3 +1517,7 @@
 - Commit e3e9184 updates currentOwnedValue to release the source graph after snapshotting. Failed source cleanup is queued in pendingObjectCleanup; if the cloned snapshot cannot be returned, that snapshot is also closed or queued. Clone rollback cleanup remains retained.
 - This is a production ownership fix supported by the exact clone/release arithmetic and the currentValue proxy-read contract. The existing multi-target regression now reports active IDs at Execute, context Close, and final Host property teardown.
 - No local Go tests were run in this environment; the fix remains unverified until the focused regression and nested retry tests run on this exact main revision.
+
+
+- Added TestCurrentOwnedHostArrayReadRetriesSourceReleaseFailure in the existing host_array_transaction_outcome_test.go. It covers the error path introduced by the ownership fix: a failed Release of the already-owned proxy read result is queued on the variable, Erase is prevented from committing, and Environment/Context teardown retries the outstanding release.
+- The test checks final active references and clone/release balance after Host properties are closed. This is a regression assertion only; it has not been executed locally in this environment.
