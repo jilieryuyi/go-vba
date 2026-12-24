@@ -1011,6 +1011,8 @@ func (layout VBAUDTStreamLayout) EncodeRandomWithCodec(values map[string]runtime
 			}
 		} else if field.DynamicArray && field.ElementNested != nil {
 			part, err = encodeVBAUDTStreamDynamicNestedArrayWithCodec(value, field, codec)
+		} else if field.DynamicArray && field.ElementKind == runtime.EmptyKind {
+			part, err = encodeVBAUDTStreamDynamicVariantArrayWithCodec(value, field, codec)
 		} else if field.DynamicArray {
 			if value.Kind() != runtime.ArrayKind {
 				err = fmt.Errorf("got %s, want Array", value.Kind())
@@ -1080,6 +1082,8 @@ func (layout VBAUDTStreamLayout) DecodeRandomWithCodec(data []byte, codec VBAFil
 			if layoutErr != nil { err = layoutErr } else if len(remaining) < fixed.Fields[0].Size { err = fmt.Errorf("short fixed array: got %d bytes, need %d", len(remaining), fixed.Fields[0].Size) } else { value, err = decodeVBAUDTFixedArrayWithCodec(remaining[:fixed.Fields[0].Size], fixed.Fields[0], streamFieldCodec(field.Encoding, codec)); consumed = fixed.Fields[0].Size }
 		} else if field.DynamicArray && field.ElementNested != nil {
 			value, consumed, err = decodeVBAUDTStreamDynamicNestedArrayWithCodec(remaining, field, codec)
+		} else if field.DynamicArray && field.ElementKind == runtime.EmptyKind {
+			value, consumed, err = decodeVBAUDTStreamDynamicVariantArrayWithCodec(remaining, field, codec)
 		} else if field.DynamicArray {
 			var defaultValue runtime.Variant
 			defaultValue, err = vbaUDTStreamArrayDefault(field.ElementKind)
@@ -1224,6 +1228,86 @@ func decodeVBAUDTStreamFixedVariantArrayWithCodec(data []byte, field VBAUDTStrea
 	if err != nil { return runtime.Variant{}, 0, err }
 	for i, value := range values {
 		if err := array.SetArrayAt(fixedArrayIndices(i, bounds), value); err != nil { return runtime.Variant{}, 0, err }
+	}
+	return array, offset, nil
+}
+
+// encodeVBAUDTStreamDynamicVariantArray serializes a dynamic Variant array.
+// The array descriptor carries rank, element counts, and lower bounds; each
+// element then carries its own Variant descriptor and payload.
+func encodeVBAUDTStreamDynamicVariantArray(value runtime.Variant, field VBAUDTStreamField) ([]byte, error) {
+	return encodeVBAUDTStreamDynamicVariantArrayWithCodec(value, field, VBAASCIIFileTextCodec{})
+}
+
+func encodeVBAUDTStreamDynamicVariantArrayWithCodec(value runtime.Variant, field VBAUDTStreamField, codec VBAFileTextCodec) ([]byte, error) {
+	if value.Kind() != runtime.ArrayKind || !value.IsArrayAllocated() {
+		return nil, fmt.Errorf("dynamic Variant array requires an allocated Array value")
+	}
+	bounds, err := value.ArrayBounds()
+	if err != nil { return nil, err }
+	bounds, err = validateVBAUDTStreamArrayBounds(bounds)
+	if err != nil { return nil, err }
+	elements, err := value.Elements()
+	if err != nil { return nil, err }
+	descriptor := make([]byte, 2+8*len(bounds))
+	binary.LittleEndian.PutUint16(descriptor[:2], uint16(len(bounds)))
+	for i, bound := range bounds {
+		count := uint64(bound.Upper-bound.Lower) + 1
+		offset := 2+i*8
+		binary.LittleEndian.PutUint32(descriptor[offset:offset+4], uint32(count))
+		binary.LittleEndian.PutUint32(descriptor[offset+4:offset+8], uint32(int32(bound.Lower)))
+	}
+	out := descriptor
+	for i, element := range elements {
+		part, encodeErr := encodeVBAFileVariantWithCodec(element, true, codec)
+		if encodeErr != nil { return nil, fmt.Errorf("array element %d: %w", i, encodeErr) }
+		out = append(out, part...)
+	}
+	return out, nil
+}
+
+// decodeVBAUDTStreamDynamicVariantArray decodes a dynamic Variant array whose
+// elements are individually typed by their on-stream Variant descriptors.
+func decodeVBAUDTStreamDynamicVariantArray(data []byte, field VBAUDTStreamField) (runtime.Variant, int, error) {
+	return decodeVBAUDTStreamDynamicVariantArrayWithCodec(data, field, VBAASCIIFileTextCodec{})
+}
+
+func decodeVBAUDTStreamDynamicVariantArrayWithCodec(data []byte, field VBAUDTStreamField, codec VBAFileTextCodec) (runtime.Variant, int, error) {
+	if len(data) < 2 { return runtime.Variant{}, 0, fmt.Errorf("short dynamic Variant array descriptor") }
+	rank := int(binary.LittleEndian.Uint16(data[:2]))
+	if rank < 1 || rank > 60 { return runtime.Variant{}, 0, fmt.Errorf("invalid dynamic Variant array rank %d", rank) }
+	descriptorSize := 2+8*rank
+	if len(data) < descriptorSize { return runtime.Variant{}, 0, fmt.Errorf("short dynamic Variant array descriptor: got %d bytes, need %d", len(data), descriptorSize) }
+	bounds := make([]runtime.ArrayBound, rank)
+	for i := 0; i < rank; i++ {
+		pos := 2+i*8
+		count := uint64(binary.LittleEndian.Uint32(data[pos:pos+4]))
+		lower := int64(int32(binary.LittleEndian.Uint32(data[pos+4:pos+8])))
+		if count == 0 { return runtime.Variant{}, 0, fmt.Errorf("invalid dynamic Variant array dimension %d size %d", i+1, count) }
+		upper := lower+int64(count)-1
+		if upper > math.MaxInt32 { return runtime.Variant{}, 0, fmt.Errorf("dynamic Variant array dimension %d upper bound overflows VBA Long", i+1) }
+		bounds[i] = runtime.ArrayBound{Lower: lower, Upper: upper}
+	}
+	bounds, err := validateVBAUDTStreamArrayBounds(bounds)
+	if err != nil { return runtime.Variant{}, 0, err }
+	count := 1
+	for _, bound := range bounds { count *= int(bound.Upper-bound.Lower+1) }
+	if count > (len(data)-descriptorSize)/2 {
+		return runtime.Variant{}, 0, fmt.Errorf("dynamic Variant array payload too short for %d element descriptors", count)
+	}
+	values := make([]runtime.Variant, 0, count)
+	offset := descriptorSize
+	for i := 0; i < count; i++ {
+		value, consumed, decodeErr := decodeVBAFileVariantWithCodec(runtime.Empty(), data[offset:], true, codec)
+		if decodeErr != nil { return runtime.Variant{}, 0, fmt.Errorf("array element %d: %w", i, decodeErr) }
+		if consumed < 2 || consumed > len(data)-offset { return runtime.Variant{}, 0, fmt.Errorf("array element %d has invalid consumed length %d", i, consumed) }
+		values = append(values, value)
+		offset += consumed
+	}
+	array, err := runtime.ArrayWithBounds(bounds, runtime.Empty())
+	if err != nil { return runtime.Variant{}, 0, err }
+	for i, value := range values {
+		if err := array.SetArrayAt(fixedArrayIndices(i, bounds), value); err != nil { return runtime.Variant{}, 0, fmt.Errorf("array element %d: %w", i, err) }
 	}
 	return array, offset, nil
 }
