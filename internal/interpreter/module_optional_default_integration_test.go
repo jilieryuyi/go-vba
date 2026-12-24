@@ -265,7 +265,7 @@ func TestMissingPlaceholderEvaluatesOptionalDefaultInsteadOfForcingMissing(t *te
 		t.Fatalf("OptionalVariantDefault() = %v (%v), want default 99", value, convErr)
 	}
 
-	value, err = ctx.Evaluate(parseExpressionForContext("OptionalVariantMissing(,)"))
+	value, err = ctx.Evaluate(parseExpressionForContext("OptionalVariantMissing()"))
 	if err != nil {
 		t.Fatalf("evaluate omitted Optional Variant without default: %v", err)
 	}
