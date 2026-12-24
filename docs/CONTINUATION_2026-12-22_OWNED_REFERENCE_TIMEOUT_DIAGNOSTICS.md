@@ -309,3 +309,25 @@ Commits:
 | Full local Go suite | Not run in this environment | 0% |
 
 Validation must run the new RetryPendingCleanup test, the Snapshot final-pin test, and the three previously reported regressions individually and together, then the full local suite. No CI result is used.
+
+
+## New Runtime report — 2026-12-24: Rollback callback count, reentrant Commit, and StageBatch ordering
+
+The latest supplied local report (187 failures, full-suite timeout) identifies three Runtime assertions:
+
+1. `TestAutomationOwnedReferenceTransactionRollbackReleaseCanReenter` reports two callback observations after Rollback, while its intended count is one. Static inspection shows the test itself calls `AutomationOwnedByRefValue` before the transaction; that validation creates and closes a temporary snapshot and invokes the same shared callback. The test did not reset its callback counter after validation, so the assertion mixed setup activity with the Rollback attempt. The existing test now resets the observation counter immediately after successful ByRef validation; the injected first Release failure is still enabled only afterward. This is a test-baseline correction, not a production cleanup change.
+2. `TestAutomationOwnedReferenceTransactionReentrantStageReleaseFailureIsRetryable` reports that Commit does not finish after the callback's release gate opens. Source inspection confirms the rejected reentrant Stage should publish its candidate as pending and return without waiting while a cleanup pass is active. The supplied excerpt does not include the goroutine dump needed to identify where Commit or the callback is actually blocked; no synchronization change is justified from the assertion alone.
+3. `TestAutomationOwnedReferenceTransactionStageBatchCleanupCallbackCanReenterStageBatch` reports `[initial-b outer-b outer-a initial-a]` rather than `[initial-b initial-a outer-b outer-a]`. The intended behavior is to finish the already-detached outer cleanup batch before draining owners displaced by the nested StageBatch. The current `closeOwners` path attempts to queue displaced owners while another cleanup pass is active, but the reported interleaving does not match that source-level expectation. The exact checkout and complete focused trace are needed before changing queue admission or drain ordering.
+
+Commit:
+- `da82c8b6` — reset the Rollback test's callback counter after the temporary ByRef validation snapshot has been closed.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Rollback callback-count assertion baseline | Corrected in existing grouped test; not run | 95% |
+| Reentrant Stage during Commit timeout | Source path inspected; blocked frame unavailable | 55% |
+| StageBatch nested cleanup ordering | Expected queue boundary identified; observed interleaving unresolved | 60% |
+| Focused Runtime tests | Not run in this environment | 0% |
+| Full local Go suite | Not run in this environment | 0% |
+
+Before changing the two unresolved production paths, capture `git rev-parse HEAD` from the failing checkout and run the two named tests individually with `-count=1 -v`. For the Commit timeout, include the complete timeout goroutine dump. The full-suite summary says 187 failures, but only these three are available; do not infer the other 184. Continue to ignore CI results.
