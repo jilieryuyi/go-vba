@@ -28,18 +28,40 @@ func verifyHostArgumentTransactionStoreRoot(path string, opened os.FileInfo) err
 	return nil
 }
 
+// verifyHostArgumentTransactionStoreRootHandle compares the configured path
+// with a still-open directory handle. Keeping the handle alive prevents a
+// filesystem from recycling the original directory identity after rename or
+// removal, which can make a stale FileInfo snapshot match a replacement.
+func verifyHostArgumentTransactionStoreRootHandle(path string, handle *os.File) error {
+	if path == "" || handle == nil {
+		return fmt.Errorf("%w: store root identity handle is unavailable", ErrHostArgumentTransactionStoreRootUnavailable)
+	}
+	opened, err := handle.Stat()
+	if err != nil {
+		return fmt.Errorf("%w: inspect pinned store root %q: %w", ErrHostArgumentTransactionStoreRootUnavailable, path, err)
+	}
+	current, err := os.Stat(path)
+	if err != nil {
+		return fmt.Errorf("%w: inspect store root %q: %w", ErrHostArgumentTransactionStoreRootUnavailable, path, err)
+	}
+	if !opened.IsDir() || !current.IsDir() || !os.SameFile(opened, current) {
+		return fmt.Errorf("%w: store root %q no longer names the directory opened by this store", ErrHostArgumentTransactionStoreRootReplaced, path)
+	}
+	return nil
+}
+
 func (s *FileHostArgumentTransactionMutationReceiptStore) VerifyRootIdentity() error {
 	if s == nil {
 		return fmt.Errorf("%w: receipt store is required", ErrInvalidHostArgumentTransaction)
 	}
-	return verifyHostArgumentTransactionStoreRoot(s.root, s.rootIdentity)
+	return verifyHostArgumentTransactionStoreRootHandle(s.root, s.rootHandle)
 }
 
 func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) VerifyRootIdentity() error {
 	if s == nil {
 		return fmt.Errorf("%w: recovery lease store is required", ErrInvalidHostArgumentTransaction)
 	}
-	return verifyHostArgumentTransactionStoreRoot(s.root, s.rootIdentity)
+	return verifyHostArgumentTransactionStoreRootHandle(s.root, s.rootHandle)
 }
 
 func (s *FileHostArgumentTransactionMutationBatchManifestStore) VerifyRootIdentity() error {
