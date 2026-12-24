@@ -1,3 +1,22 @@
+## 2026-12-25 — Reconcile stale StageArray metadata-default failure report
+
+- [x] Compared the supplied failure timestamp (`2026-12-25T06:07:52+08:00`) with the corrective test-fixture commit `8c5d73be2d55ca3135dd91a4e1488a6784b8b801`, created at `2026-12-24T23:32:41Z` (`2026-12-25T07:32:41+08:00`). The reported run predates the correction by about 1 hour 25 minutes and therefore does not test the current `main` fixture.
+- [x] Verified current `main` changes the array declaration default to `ObjectValue(owner)` while setting the sole element to `Nothing()`; metadata also declares `ObjectValue(owner)`. This aligns the declaration compared by `ArrayArgumentMetadata.ValidateValue` without weakening validation.
+- [x] Traced `StageArray`: validation occurs before snapshot cloning and before the Host callback. The original failure is therefore explained by the old `Nothing()` array declaration paired with an Object metadata default.
+- [ ] Obtain a fresh local run of `go test -count=1 -run=^TestPublicHostTransactionAdapterStageArrayRetainsNativeMetadataDefault$ -v -parallel=1 -timeout=1m0s .` against the current `main` commit. The current environment cannot clone the repository or execute its Go tests; no pass is claimed.
+- [ ] After the fresh focused result, run adjacent StageArray declaration-validation and native-reference ownership/release tests, then the Host transaction adapter group. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Failure/report chronology | Confirmed stale report predates fixture correction | 100% |
+| StageArray fixture declaration consistency | Corrected in `host_argument_test.go` | 100% code / runtime verification pending |
+| Fresh focused local test | Awaiting execution on synchronized main | 0% |
+| Adjacent and full local Go tests | Pending focused result | 0% |
+
+No additional production or test changes in this follow-up. The earlier supplementary note under `docs/DEVELOPMENT_PLAN.md` is not the repository's root development plan; this entry records the authoritative status in `DEVELOPMENT_PLAN.md`. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Lease validator regression is blocked by initial owner cleanup
 
 - [x] Inspect `TestFileRecoveryLeaseValidatorRejectsReleasedOrReplacedOwner` on current `main`.
