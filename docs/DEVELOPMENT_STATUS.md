@@ -1,3 +1,9 @@
+## 2026-12-25 — Concurrent Host transaction Close retry fixture
+
+- `host_argument_test.go`: repaired `TestPublicHostTransactionConcurrentCloseRejectsAllContenders`. Its Host Close callback previously closed `entered` on every invocation, but the test intentionally invokes the callback again after the first attempt fails. The second close of the same channel caused the reported panic. The fixture now blocks/fails only its first callback invocation and succeeds on retry, preserving the two-call assertion.
+- No production code change was required; Close retry state already resets after the first callback error.
+- Test commit and plan update are recorded in repository history. No local Go tests were executed in this GitHub editing session; focused and full-suite verification remain pending. CI/Actions ignored.
+
 ## 2026-12-25 — Host cleanup retry sibling-progress correction
 
 - `host_argument.go`: corrected all three Host cleanup retry queues (Clone Rollback, Stage snapshot, dependent Stage snapshot). A re-entrant dependency added immediately before token completion remains queued, but no longer forces `ErrCleanupDependencyBlocked` when another independent obligation completed successfully in the same pass. If no obligation completes, the blocked sentinel is still returned; genuine Release and ownership-transfer errors remain visible.
