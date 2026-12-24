@@ -1783,3 +1783,10 @@
 - [x] Updated clone, Stage, and dependent-Stage cleanup schedulers to report `ErrCleanupDependencyBlocked` whenever any prerequisite remains blocked, regardless of progress on independent tasks. Successful independent cleanup remains committed and is not repeated.
 - [x] Production fix in `host_argument.go`; existing tests retained, no new test file.
 - [ ] Run the focused scheduler test and neighboring dependency-order, independent-progress, retry, and Host Close barrier tests; then full local suite. Ignore CI/Actions. GitHub editing does not execute Go tests; no pass is claimed.
+
+
+## 2026-12-25 — Correct lease-backed recovery test fixture state transition
+
+- [x] Diagnosed `TestLeaseBackedRecoveryPublishesHostEpochWhenAllReceiptsAlreadyApplied`: its explicit fenced adapter fixture recorded Apply calls but did not mutate its observed Host state. The executor correctly re-observed `ExpectedBefore` after a successful Apply and rejected the inconsistent outcome.
+- [x] Updated only this test's fixture setup so its successful Apply callback changes the observed state to `ExpectedAfter`. This preserves production conflict detection and allows the second recovery to exercise the already-Applied receipt path.
+- [ ] Run this focused test, adjacent lease-backed recovery/receipt reconciliation tests, and the full local suite. Ignore CI/Actions. Tests not executed through GitHub editing; no pass is claimed.
