@@ -1703,7 +1703,10 @@ func (lease *crossQueueCloneRegistrationLease) Close() error {
 	}
 	lease.owner.closed = true
 	lease.owner.adapter.retainPendingStageCleanup(lease.owner.stage)
-	return nil
+	// Force CloneOwnedObjectReferences to return a retry handle after the
+	// re-entrant Stage cleanup registration. The retry is idempotent because
+	// this lease has already transferred its cleanup obligation.
+	return errors.New("injected clone rollback release failure after Stage registration")
 }
 
 type crossQueueStageRegistrationOwner struct {
@@ -1843,7 +1846,7 @@ func (tx *metadataReleaseRetryStageArrayTransaction) Close() error {
 func TestStageArrayMetadataDefaultReleaseFailureRetriesBeforeHostClose(t *testing.T) {
 	owner := &partialCloneFailureOwner{}
 	bounds := []runtimebridge.ArrayBound{{Lower: 0, Upper: 0}}
-	source, err := runtimebridge.ArrayWithBounds(bounds, runtimebridge.Nothing())
+	source, err := runtimebridge.ArrayWithBounds(bounds, runtimebridge.ObjectValue(owner))
 	if err != nil {
 		t.Fatalf("construct source array: %v", err)
 	}
@@ -1874,8 +1877,8 @@ func TestStageArrayMetadataDefaultReleaseFailureRetriesBeforeHostClose(t *testin
 	if tx.closeCalls != 0 {
 		t.Fatalf("Host Close calls before metadata cleanup retry = %d, want 0", tx.closeCalls)
 	}
-	if owner.releases != 1 {
-		t.Fatalf("successful callback snapshot releases = %d, want array snapshot's 1", owner.releases)
+	if owner.releases != 2 {
+		t.Fatalf("successful callback snapshot releases = %d, want array snapshot's default and element releases (2)", owner.releases)
 	}
 
 	if err := adapter.Close(); err != nil {
@@ -1887,8 +1890,8 @@ func TestStageArrayMetadataDefaultReleaseFailureRetriesBeforeHostClose(t *testin
 	if tx.closeCalls != 1 {
 		t.Fatalf("Host Close calls after successful cleanup = %d, want 1", tx.closeCalls)
 	}
-	if owner.releases != 2 {
-		t.Fatalf("callback snapshot releases after retry = %d, want 2", owner.releases)
+	if owner.releases != 3 {
+		t.Fatalf("callback snapshot releases after retry = %d, want 3", owner.releases)
 	}
 	if err := runtimebridge.CloseOwnedObjectReferences(source); err != nil {
 		t.Fatalf("close caller-owned source array: %v", err)
