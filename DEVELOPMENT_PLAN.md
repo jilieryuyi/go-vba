@@ -2417,3 +2417,18 @@ Static review only; no Go compilation or tests were executed. No runtime pass is
 | Nested per-ID teardown diagnostics | Added to existing test file | 100% |
 | Independent-leaf 4-reference leak | Still open; requires fresh failure IDs | 25% |
 | Focused/full local Go verification | Blocked by unavailable GitHub network in local runtime | 0% |
+
+
+## 2026-12-25 — Stage-by-stage Host array lease accounting
+
+- [x] Extended the independent failed-leaf regression with exact active-ID assertions immediately after the first failed replacement and after the successful retry. Expected states are explicit: first failure retains `a-1`, `a-default`, and the untouched `b` graph; after retry only the `b` graph remains. This localizes any discrepancy before final teardown. Commit: `216ecbd`.
+- [x] Static ownership count for the fixture: each Host array should own three cloned leaves (default plus two elements); the construction source's two SetArrayAt-owned element leaves are closed after the Host clone is made. Replacing A first releases its successful sibling and retains exactly the two injected failures; retry releases those two; teardown then releases B's three leaves.
+- [ ] Execute the focused regression against current `main` to validate those expected intermediate states and obtain any concrete failing IDs. The local runtime previously could not resolve GitHub, so no test result is available.
+- [ ] Only change runtime ownership code if the new intermediate assertion contradicts the statically expected ownership transitions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Stage-by-stage active-ID assertions | Added to existing test | 100% |
+| Independent failed-leaf leak | Root cause still unconfirmed; next run now localizes the failing stage | 40% |
+| Runtime ownership fix | Not justified until fresh failure identifies a violated transition | 0% |
+| Focused/full local Go verification | Blocked by unavailable local GitHub network | 0% |
