@@ -1000,3 +1000,15 @@ Important newly verified contract conflict:
 - The error-92 boundary test's handler was reached; the only reported failed assertion was `errNumber`. The test previously read `Err.Number` after explicit `Resume Next`, which clears the active error state.
 - Updated the existing test: the GoTo handler captures `Err.Number` before `Resume Next`; the `On Error Resume Next` case still captures it after the skipped fault because no explicit Resume statement executes.
 - Runtime error-92 dispatch was not changed. Focused and full local tests remain unrun in this GitHub-only session.
+
+
+## Continuation — unify shared loop Resume replay ownership
+
+- Latest implementation commit: `1079894e72f16cc59eb06700b1d4f09b1c9dcb71`.
+- Rechecked the prior fix: For Each already routes its saved Resume tail through `resumeLoopStatementTail` and `executeGoSubContinuationFrames`.
+- Found the parallel helper `executeResumableLoopBody` still used ordinary `executeWithGoSubFrames` for deferred replay. Updated only that deferred replay call to `executeGoSubContinuationFrames`, matching the explicit ownership rule. Initial body execution remains ordinary and isolated.
+- Existing tests stay in `internal/interpreter/gosub_test.go`.
+- Next local test command:
+  `go test ./internal/interpreter -run '^(TestResumeNextInsideGoSubNestedInForEachPreservesEnumerator|TestResumeNextInsideNestedGoSubFramesInForEach|TestResumeNextInsideGoSubNestedInForPreservesBothContinuations|TestResumeNextInsideGoSubNestedInDoWhilePreservesBothContinuations|TestResumeNextInsideGoSubNestedInMixedLoopsPreservesBothLoops|TestProcedureGoSubForBoundaryErrorUsesOnErrorHandler|TestUnrelatedExecuteCannotConsumeSuspendedGoSubFrames|TestNestedLoopContinuationsShareUpdatedGoSubCursor)$' -count=1 -v -timeout 90s`
+- Then run adjacent GoSub/Return/Resume tests and `go test ./... -timeout=300s`. Ignore CI/Actions.
+- No local Go tests were run in this session; all code changes remain unverified by execution.
