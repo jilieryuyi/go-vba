@@ -8473,11 +8473,17 @@ func TestAutomationOwnedReferenceTransactionRollbackReleaseCanReenter(t *testing
 	case <-time.After(2 * time.Second):
 		t.Fatal("Rollback deadlocked when Release callback re-entered transaction")
 	}
-	if callbackCalls != 1 { t.Fatalf("Release callback calls after Rollback = %d, want 1", callbackCalls) }
+	if callbackCalls != 1 { t.Fatalf("Release callback calls after Rollback = %d, want 1 (snapshot clone Release calls = %d)", callbackCalls, snapshotClone.closeCalls) }
+	if snapshotClone.closeCalls != 1 {
+		t.Fatalf("snapshot clone Release attempts after Rollback = %d, want 1", snapshotClone.closeCalls)
+	}
 	if err := tx.RetryCleanup(); err != nil {
 		t.Fatalf("RetryCleanup: %v (snapshot clone Release calls = %d, callback calls = %d)", err, snapshotClone.closeCalls, callbackCalls)
 	}
-	if callbackCalls != 2 { t.Fatalf("Release callback calls after retry = %d, want 2", callbackCalls) }
+	if callbackCalls != 2 { t.Fatalf("Release callback calls after retry = %d, want 2 (snapshot clone Release calls = %d)", callbackCalls, snapshotClone.closeCalls) }
+	if snapshotClone.closeCalls != 2 {
+		t.Fatalf("snapshot clone Release attempts after retry = %d, want 2", snapshotClone.closeCalls)
+	}
 	if err := cell.Close(); err != nil { t.Fatal(err) }
 }
 
