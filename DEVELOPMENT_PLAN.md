@@ -2383,3 +2383,18 @@ Audit-only follow-up to `2851ff2a7901d8dc244f5094d134d13945ff7847`; no productio
 | Focused and full local Go verification | Blocked; no synchronized local Go execution environment in this session | 0% |
 
 Static review only; no Go compilation or tests were executed. No runtime pass is claimed. CI/Actions ignored.
+
+
+## 2026-12-25 — Host array replacement failed-Release regressions
+
+- [x] Reproduced the reported fixture ordering from source: nested array-of-UDT and UDT-with-array tests enabled ID-based Release faults before construction-time source arrays were closed. Their setup cleanup therefore consumed the intended one-shot failures before Host replacement began.
+- [x] Updated the two existing cases in `internal/interpreter/host_array_transaction_outcome_test.go` to enable fault injection only after construction-time source ownership has been released and the Host-owned clone has been created. Kept all coverage in the existing module test file.
+- [ ] Diagnose the remaining `TestHostArrayReplacementRetriesEveryFailedObjectLeafIndependently` leak (4 active references after retry and teardown). The current source review confirms leaf close state is retryable after an error, but the remote-only review cannot establish which four IDs remain active. Add ID-level diagnostics or inspect with local execution before changing runtime cleanup behavior.
+- [ ] Run the three focused tests and then `go test ./internal/interpreter`; run full `go test ./...` locally when available. Ignore CI/Actions entirely.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Nested UDT-array fixture fault timing | Corrected in test source; execution pending | 80% |
+| UDT nested-array fixture fault timing | Corrected in test source; execution pending | 80% |
+| Independent failed-leaf teardown leak (4 references) | Open; runtime root cause not yet established | 20% |
+| Focused and full local Go verification | Not run in this session | 0% |
