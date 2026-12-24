@@ -967,3 +967,9 @@ Important newly verified contract conflict:
 - Run `go test ./internal/interpreter -run '^TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion$' -count=1 -v -timeout 30s`.
 - If the signal assertion fails, debug OnBranch dispatch. If it passes while full execution still leaves `selected=3`, debug `executeWithGoSubFrames` (label lookup, `frame.pc`, target stream, Return restore).
 - No Go tests run here; no runtime changes. Current-main 32767 expects error 5, while the user-provided failure log is an older expectation. Ignore CI/Actions.
+
+## Follow-up — verify On GoSub label indexing
+
+- Commit `2a78883d787028eee08eed8e0d2750ce5d8937ef` makes all midpoint preflight conversions assert their exact expected values. For 2.5 it additionally calls `newExecutionFrame` / `indexLabels` and checks that `Second` resolves to the `Second:` AST statement, then verifies the dispatch signal targets `Second`.
+- Run `go test ./internal/interpreter -run '^TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion$' -count=1 -v -timeout 30s`.
+- If conversion, label indexing, and signal checks pass while final `selected` remains 3, focus on `executeWithGoSubFrames` PC advancement and Return stack restoration. No Go tests run here and no runtime code changed. Ignore CI/Actions.
