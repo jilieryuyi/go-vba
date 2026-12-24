@@ -5524,3 +5524,14 @@ Code commit: `11736b7c3653d49e9846356ef8049c2e0c211106`.
 - [x] Threaded the same cache through UDT-field and array-element proxy construction; writeback callbacks run after traversal with the cache inactive and continue reading current storage.
 - [ ] Verify the three focused tests: Child getter 2, indexed Property Get 2 across two source occurrences, and unchanged Put/Resume Next behavior.
 - [ ] Run adjacent l-value / indexed property / UDT array / alias-revision tests, then the full local suite. No local Go test execution has occurred in this session.
+
+
+## 2026-12-25 — Keep Host ByRef snapshots coherent across aliases
+
+- [x] Latest focused output moved the Host getter regression to `Record=27`, while indexed Property Get was `3` for two explicit captures and context reuse ended at `Get=5` instead of `4`.
+- [x] Added context-scoped snapshot groups keyed by stable Host storage identity. Each explicit capture still owns a distinct initial-read snapshot; successful writes publish the committed value to all sibling captures so alias reads do not trigger an extra getter.
+- [x] Rebase sibling snapshots after rejected writes because the proxy revision advances before the Host setter callback; this preserves prior values when the Host rejects a Put.
+- [x] Added persistent borrowed-value snapshots to Host member ByRef cells, including propagation after successful Let/Set and revision rebase after rejection. Nested UDT field proxies now read through the captured Host Record snapshot instead of repeatedly calling its getter.
+- [x] Release snapshot groups with the EvaluationContext during teardown.
+- [ ] Verify all three focused regressions, especially Record=2, indexed Get=2 per invocation, Child=2 per invocation, Put counts and unchanged value after rejected Put.
+- [ ] Run adjacent Host property, UDT array, proxy revision, reentrant setter, and interface-view tests, then full local suite. This session cannot execute Go tests.
