@@ -1153,17 +1153,17 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 			return cachedValue.Clone(), nil
 		}
 		cached = false
+		readEpoch := cacheEpoch
 		value, _, err := c.invokeBoundExternalMember(object, getBound, supplied)
 		if err == nil && !runtime.HasOwnedObjectReferences(value) {
 			cachedValue = value.Clone()
-			cachedEpoch = cacheEpoch
+			cachedEpoch = readEpoch
 			cachedRevision = revision
+			cached = cacheEpoch == readEpoch
 			if sharedRevision != nil {
-				// A re-entrant write may have advanced the shared revision while
-				// the getter was executing. Do not publish a stale read as current.
-				cached = sharedRevision.Load() == revision
-			} else {
-				cached = true
+				// A re-entrant or sibling write may have advanced the revision
+				// while the getter was executing. Do not publish a stale read.
+				cached = cached && sharedRevision.Load() == revision
 			}
 		}
 		return value, err
