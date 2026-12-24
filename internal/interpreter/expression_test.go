@@ -55,8 +55,8 @@ func TestEvaluateExpressionOperatorsAndLiterals(t *testing.T) {
 		{`"A" & "B"`, runtime.StringKind, 0, "AB", false},
 		{"Not False", runtime.BooleanKind, 0, "", true},
 		{"True And False", runtime.BooleanKind, 0, "", false},
-		{"&H10 + 1", runtime.DoubleKind, 17, "", false},
-		{"-3 + 5", runtime.DoubleKind, 2, "", false},
+		{"&H10 + 1", runtime.LongKind, 17, "", false},
+		{"-3 + 5", runtime.LongKind, 2, "", false},
 	}
 	for _, tc := range cases {
 		got := evalSource(t, tc.source, nil, semantic.ModuleOptions{})
@@ -78,6 +78,11 @@ func TestEvaluateExpressionOperatorsAndLiterals(t *testing.T) {
 		case runtime.DoubleKind:
 			value, err := got.Float64()
 			if err != nil || value != tc.number {
+				t.Errorf("%s = %v (%v), want %v", tc.source, value, err, tc.number)
+			}
+		case runtime.LongKind:
+			value, err := got.Int64()
+			if err != nil || float64(value) != tc.number {
 				t.Errorf("%s = %v (%v), want %v", tc.source, value, err, tc.number)
 			}
 		}
