@@ -1,3 +1,25 @@
+## 2026-12-25 — Fix Host adapter reentrant-cleanup regression fixture
+
+- [x] Traced the reported `clone array element 1: retain object reference: injected later Retain failure` to `makePendingCloneCleanupForTest`. The helper intentionally requires `CloneOwnedObjectReferences` to return a `PendingObjectReferenceCleanup`, which only happens when rollback Release itself fails.
+- [x] Found the fixture mismatch in `TestHostAdapterCloseDefersCleanupRegisteredByReleaseCallback` and both `stage` / `dependent-stage` subtests: their callback lease returned nil during the helper's initial rollback, so no retryable cleanup handle existed. The test then failed during setup before it could exercise Adapter.Close.
+- [x] Corrected the fixtures to fail the first Release (clone rollback), then register the new cleanup obligation from the second Release (the Adapter.Close retry). This now exercises the intended reentrant-registration window after Close has detached its current batch.
+- [x] Updated the clone callback count expectation to two (initial failed rollback plus Adapter.Close retry), and retained the existing second-Close assertions to verify no extra callback and eventual Host Close.
+- [x] Kept all tests in the existing root `host_argument_test.go`; no new files added. Production cleanup code was not changed because the reported failure was a regression-fixture precondition error, not evidence of a runtime cleanup defect.
+- [ ] Run the three focused tests locally:
+  - `go test . -run '^TestHostAdapterCloseDefersCleanupRegisteredByReleaseCallback$' -count=1`
+  - `go test . -run '^TestHostAdapterCloseDefersStageCleanupRegisteredByReleaseCallback$' -count=1`
+- [ ] Run adjacent cleanup-ledger / cross-queue tests in root package, then `go test ./... -json -timeout=300s`. Ignore CI results. This GitHub edit session cannot execute Go tests; no pass is claimed.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reentrant Clone Rollback cleanup registration fixture | Corrected first-Release failure / second-Release registration sequence; focused verification pending | 90% |
+| Stage and dependent-Stage reentrant registration fixtures | Corrected both subtests; focused verification pending | 90% |
+| Runtime Clone rollback / Adapter cleanup implementation | No production change; static trace found no implementation defect in this failure | 90% |
+| Focused root package tests | Awaiting local execution | 0% |
+| Full local Go test suite | Pending focused verification | 0% |
+
+---
+
 ## 2026-12-25 — Correct recursive-retention rollback test ownership setup
 
 - [x] Re-checked `newClassInstanceDefinition`: `Evaluate(New ...)` returns `runtime.ObjectValue(instance)` without acquiring a counted Class reference. This matches the existing reference model and avoids introducing a permanent root lease that would break mutual-reference cycle counts.
