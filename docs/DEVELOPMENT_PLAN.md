@@ -6012,3 +6012,18 @@ Latest plan-only follow-up is based on `f025f7aa38f8fb9689b1f0243b8f91447ea3f832
 |---|---|---:|
 | Successful On...GoSub return-state cleanup assertion | Committed on main; unverified | 100% |
 | Focused On Branch/GoSub test execution | Awaiting local run | 0% |
+
+
+## 2026-12-25 — Cover On Branch upper selector boundaries
+
+- [x] Added cases for selector 255 (inclusive On...GoTo/GoSub range maximum) and 32767 (inclusive VBA Integer maximum). Both must convert successfully and fall through because the test statement has only two destinations.
+- [x] Existing neighboring cases retain distinct expectations: 256 raises error 5, while 32768 raises Integer overflow error 6. This isolates the selector-range boundary from the CInt conversion boundary.
+- [x] Added cases to the existing gosub_test.go table, shared by GoTo and GoSub; no production code or new test file was changed.
+- [ ] Run the focused selector test locally; all new assertions are committed but unverified.
+- [ ] Continue adjacent GoSub/Resume regression testing from the next local result. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| 255/256 selector range boundary coverage | Committed on main; unverified | 100% |
+| 32767/32768 Integer conversion boundary coverage | Committed on main; unverified | 100% |
+| Focused selector test execution | Awaiting local run | 0% |
