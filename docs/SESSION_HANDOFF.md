@@ -517,3 +517,13 @@ Next actions:
 - Failure: `TestByValUDTParameterNestedFieldMutationDoesNotWriteBack` reported `SnapshotLeaf` as an unsupported declaration during writeback of `SnapshotContainer.Payload`.
 - The prior change cached a nested declaration when the field proxy was created, but a proxy created while the owning module's lexical frame is suspended can have no cached declaration. Updated `convertUDTFieldValueWithDeclaration` to retry `lookupUserType` in the writeback frame before falling through to intrinsic conversion. Captured declarations remain preferred.
 - Focused and adjacent local Go tests remain pending; no pass claimed. CI ignored.
+
+
+## Continuation — 2026-12-24 three Owned Reference lifecycle failures
+
+- Latest user report shows 190 full-suite failures and these three Runtime assertions: reentrant cleanup pass reported complete, replacement succeeded while a snapshot was pinned, and Begin rollback failure retained zero source-owner scopes.
+- Re-fetched current remote `main` and inspected exact tests and production code. Current source already contains the expected mechanisms: transaction retry pass epoch comparison (`cleanupPassGeneration`), `Replace` rejection when `activeSnapshots > 0` with rejected-only cleanup, and `snapshotPinned` retention of nested clone rollback scopes on the still-active source owner.
+- These are contradictory observations against the fetched source state; do not add another speculative retry or ownership change. The earlier handoff already documented repeated reports that did not match current remote `main`. The tested local checkout SHA/worktree must be reconciled first.
+- Updated `docs/DEVELOPMENT_PLAN.md` with this evidence and three isolated commands. No production code or test files changed in this continuation.
+- Next required evidence from the exact shell that ran Go: `git rev-parse HEAD`, `git rev-parse origin/main`, `git status --short`; then run each of the three isolated tests with `-count=1` and attach complete output. If all three pass individually, rerun the focused group to detect cross-test state leakage before the full suite.
+- No Go tests were executed in this GitHub-only environment. No pass is claimed. CI ignored; keep tests grouped in the existing Runtime test files.
