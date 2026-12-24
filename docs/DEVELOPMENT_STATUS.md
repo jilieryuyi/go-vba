@@ -1797,3 +1797,10 @@
 - [x] Diagnosed `TestMemoryHostArgumentTransactionRegistryFencingEpochHandoffRejectsOldOwner`: the old owner's abort request targeted an operation already in `CommitDecided`; the fenced abort path checked the state first and returned a generic state conflict before checking that the supplied epoch was stale.
 - [x] Reordered validation in the in-memory registry's fenced transition and fenced abort methods: after identity/fingerprint validation, compare the supplied epoch to the durable current epoch before reporting operation-state conflicts. This ensures a superseded owner consistently receives `ErrHostArgumentTransactionMutationReceiptStaleEpoch` and cannot infer or affect a newer owner's state through a different error path.
 - [ ] Run the focused handoff test plus fenced transition/abort, state conflict, and memory-vs-file registry parity tests; then full local suite. Ignore CI/Actions. No local Go test execution was performed.
+
+
+## 2026-12-25 — Lease token binding after epoch publication
+
+- [x] Diagnosed `TestMutationBatchRecoveryCoordinatorUsesLeaseStore`: the test adapter's epoch-only publication advanced its accepted epoch but left the accepted owner token unset; its subsequent same-epoch fenced mutation only bound tokens on strictly newer epochs, so the test incorrectly reported an empty accepted token.
+- [x] Corrected the test adapter fixture to bind the first non-empty owner token when the supplied epoch equals the already-published epoch and no token has yet been bound. A different token at the same epoch remains rejected; older epochs remain rejected. Production coordinator/lease behavior was not changed.
+- [ ] Run the focused lease-store integration test and adjacent lease handoff/token replacement tests, then full local suite. Ignore CI/Actions. No local Go test execution was performed.
