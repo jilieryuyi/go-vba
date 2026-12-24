@@ -2610,3 +2610,25 @@ Diagnostic enhancement commit: `c3acbd602f3abafa964971094324275b4357aad8`. No ru
 | Focused/full local verification | Not run in this editing session | 0% |
 
 Diagnostic commit: `113a162fd49ab7099a98c66ced221abbc511d5fe`. No runtime behavior or test expectation was changed; no Go test pass is claimed.
+
+
+## 2026-12-25 — Host array Enum metadata and identity-less alias regressions
+
+- [x] Fixed the matching Enum metadata fixture: its `ElementDefault` now carries the same Enum name/declaration identity as `ElementTypeIdentity`. The old fixture described a plain Long default, which is correctly rejected by the current metadata contract.
+- [x] Changed metadata snapshotting so an empty ByRef identity is omitted from the returned alias-identity map. A pre-sampled empty identity is still treated as sampled, avoiding a second adapter callback; non-empty identities retain existing alias behavior.
+- [x] Kept the identity-less regression in the existing `host_array_argument_test.go`; no new test file.
+- [ ] Re-run both focused metadata tests and the full suite locally against the exact latest main revision.
+
+### Partial-clone regression report
+
+The reported failure text is emitted by `Array.SetArrayAt` while retaining the second fixture element, before `currentOwnedValue` is called. In the current main source, `failCloneIDs["second"] = true` is assigned only after both `SetArrayAt` calls (test lines 642–650). Therefore the supplied failure log was produced from a different/older test-file revision, or a local working tree that does not contain the fixture-order correction. Do not change the runtime clone/rollback path based on this pre-injection failure; first synchronize to this commit and rerun the focused test. The intended assertion then exercises the partial clone rollback and Context cleanup queue.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Enum array declaration metadata | Fixture now matches enforced Enum identity contract | 100% |
+| Identity-less alias metadata | Empty identity omitted without resampling pre-sampled identity | 100% |
+| Partial-clone rollback | Main fixture order is correct; supplied local failure is revision-mismatched | 90% |
+| Source Release cleanup | Stage diagnostics committed; runtime change still awaits stage-specific reproduction | 100% diagnostics |
+| Focused/full local verification | Not run in this editing session | 0% |
+
+Commits: `7fa6bf7d47995622a20a365057dc6aafe652c89d` (alias map), `c78e0ec76b217b30a88ca15892093a7603aa2b13` (Enum fixture), and `20cc97eb1c57bbf2f48cb0632125aacfed1bf328` (preserve sampled-empty callback result). No Go tests were executed here; no test pass is claimed.
