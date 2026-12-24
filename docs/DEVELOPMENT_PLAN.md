@@ -4218,3 +4218,18 @@ The supplied failure log matches an earlier source/test revision, not the curren
 | Print spacing/positioning runtime verification | Pending Go test execution | 0% |
 
 **Verification:** current implementation's no-Width path was inspected to confirm MaxInt64 reaches the allocation guard. No Go tests were executed; CI results are excluded.
+
+
+## 2026-12-24 — Verify Spc Width modulo precedes allocation guard
+
+- [x] Add `TestWritePrintSpacesFileNumberAppliesWidthModuloBeforeAllocationLimit` to the existing `builtin_file_io_test.go`.
+- [x] Use `Spc(MaxInt64)` with `Width 80`; the modulo result is 47 spaces, which must succeed without attempting an enormous allocation.
+- [x] Assert emitted bytes and the resulting output column both equal 47.
+- [ ] Execute this regression together with the no-Width overflow rejection test and the focused interpreter file-I/O suite.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Width-limited huge Spc modulo regression | Added to existing test file; execution pending | 100% |
+| No-Width Spc overflow rejection and mutation safety | Existing regression retained; execution pending | 100% |
+
+**Verification:** arithmetic and current modulo-before-guard control flow were inspected. No Go tests were executed; CI results are excluded.
