@@ -3675,3 +3675,20 @@ Verification: the failing lookup occurred before any array-field resolution beca
 | Adjacent transaction terminal-outcome tests | Pending local execution | 0% |
 
 **Verification:** re-fetched the implementation and confirmed the message suffix is conditional on `name == "Commit"`; the wrapped `ErrHostArgumentCommitOutcomeUnknown` and adapter state transition remain unchanged. Go tests were not executed in this remote GitHub-edit workflow; CI results are intentionally ignored.
+
+
+## 2026-12-24 — Derive unknown-commit diagnostic from wrapped outcome sentinel
+
+- [x] Revisited the repeated `TestExternalHostAdapterSessionCommitPanicReportsUnknownOutcomeWithoutRollback` failure. The first repair placed wording in the panic-construction path, but that is too narrow: callers can observe a `publicHostCallbackError` through other wrapping/construction paths, leaving the displayed message without the diagnostic even though its cause carries `ErrHostArgumentCommitOutcomeUnknown`.
+- [x] Centralized the human-readable diagnostic in `publicHostCallbackError.Error()`: whenever its unwrap chain contains `ErrHostArgumentCommitOutcomeUnknown`, the rendered message now includes `commit outcome is unknown` (without duplicating an existing phrase). Removed the narrow panic-site suffix so there is one source of truth.
+- [x] Kept `errors.Is` behavior and transaction terminal-state handling unchanged; this is presentation derived from the semantic sentinel, not a change to rollback/publication behavior. Reused `host_argument_public_test.go`; no new test file.
+- [ ] Run the focused repeated regression and adjacent public Host transaction unknown-outcome/error-formatting tests locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify why panic-site-only diagnostic was insufficient | Complete | 100% |
+| Render diagnostic from wrapped outcome sentinel | Committed on main; awaiting focused test | 100% |
+| Focused repeated Commit panic regression | Pending local execution | 0% |
+| Adjacent unknown-outcome formatting and lifecycle tests | Pending local execution | 0% |
+
+**Verification:** re-fetched `host_argument.go` after commit and confirmed `publicHostCallbackError.Error()` derives the phrase from `errors.Is(e.cause, ErrHostArgumentCommitOutcomeUnknown)`; the panic constructor no longer owns a separate wording special case. Go tests were not executed in this remote GitHub-edit workflow; CI results are intentionally ignored.
