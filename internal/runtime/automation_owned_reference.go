@@ -1248,6 +1248,50 @@ func (tx *AutomationOwnedReferenceTransaction) assignPendingOrderLocked(owner *A
 	tx.assignPendingOrderSequenceLocked(owner, 0)
 }
 
+// prunePendingOrderLocked removes sequence records whose owner is no longer
+// retained by the transaction. Successful isolated cleanup and overlapping
+// retry passes can both discharge an owner without leaving it in the shared
+// pending slice; keep the ordering ledger aligned with the actual ownership
+// sets rather than treating an empty queue as proof that every sequence was
+// consumed. tx.mu must be held.
+func (tx *AutomationOwnedReferenceTransaction) prunePendingOrderLocked() {
+	if len(tx.pendingOrder) == 0 {
+		return
+	}
+	live := make(map[*AutomationOwnedValue]struct{},
+		len(tx.pending)+len(tx.pendingImmediate)+len(tx.inFlightOwners)+len(tx.staged)+len(tx.snapshots))
+	for _, owner := range tx.pending {
+		if owner != nil {
+			live[owner] = struct{}{}
+		}
+	}
+	for _, owner := range tx.pendingImmediate {
+		if owner != nil {
+			live[owner] = struct{}{}
+		}
+	}
+	for owner := range tx.inFlightOwners {
+		if owner != nil {
+			live[owner] = struct{}{}
+		}
+	}
+	for _, owner := range tx.staged {
+		if owner != nil {
+			live[owner] = struct{}{}
+		}
+	}
+	for _, snapshot := range tx.snapshots {
+		if snapshot.owner != nil {
+			live[snapshot.owner] = struct{}{}
+		}
+	}
+	for owner := range tx.pendingOrder {
+		if _, retained := live[owner]; !retained {
+			delete(tx.pendingOrder, owner)
+		}
+	}
+}
+
 // mergePendingLocked adds obligations once and restores their acquisition
 // order. tx.mu must be held. Release callbacks are never invoked here.
 func (tx *AutomationOwnedReferenceTransaction) mergePendingLocked(owners []*AutomationOwnedValue) {
@@ -2266,6 +2310,9 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 		}
 	}
 	tx.mergePendingLocked(failed)
+	// Keep the sequence ledger consistent with all transaction ownership
+	// sets after detached and isolated batches have completed.
+	tx.prunePendingOrderLocked()
 	for _, cloneErr := range cloneCleanup {
 		if cloneErr == nil { continue }
 		remainsPending := false
