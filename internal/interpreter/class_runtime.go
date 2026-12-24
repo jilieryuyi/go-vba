@@ -3107,10 +3107,11 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 			return runtime.Variant{}, updated, signatureErr
 		}
 	} else {
-		_, paramArrayIndex, signatureErr = validateProcedureParameters(parameters, true)
+		_, validatedParamArrayIndex, signatureErr := validateProcedureParameters(parameters, true)
 		if signatureErr != nil {
 			return runtime.Variant{}, updated, signatureErr
 		}
+		paramArrayIndex = validatedParamArrayIndex
 	}
 	fixedCount := len(parameters)
 	if paramArrayIndex >= 0 {
