@@ -695,7 +695,8 @@ func EqualUDTDeclarationShape(expected, actual Variant) bool {
 			// an instantiated value may hold a non-nil Object. They describe the
 			// same field declaration; do not confuse the current reference value
 			// with the field's declared storage type.
-			if expectedField.Kind() == NothingKind && actualField.Kind() == ObjectKind {
+			if (expectedField.Kind() == NothingKind && actualField.Kind() == ObjectKind) ||
+				(expectedField.Kind() == ObjectKind && actualField.Kind() == NothingKind) {
 				continue
 			}
 			if !EqualUDTDeclarationShape(expectedField, actualField) {
