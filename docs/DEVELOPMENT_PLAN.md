@@ -4290,3 +4290,24 @@ The supplied failure log matches an earlier source/test revision, not the curren
 | Full-suite timeout and omitted failures | Requires a fresh full report after focused tests | 0% |
 
 **Verification:** current `main` implementation and test bodies were fetched and inspected. No Go tests were executed in this session. The reported full-suite run exceeded its timeout; CI results remain excluded.
+
+
+## 2026-12-24 — Triage the latest full-suite SAFEARRAY timeout report
+
+- [x] Record the supplied local result: `go test ./... -json -timeout=300s` exceeded the execution window (reported after 5m15s); the summary reports 203 failed cases but retains only the latest three, including `TestBuildNativeAutomationSafeArrayClosedScopeRetriesLateVariantCleanupOnce`.
+- [x] Confirm the current `main` plan already tracks the Windows late-cleanup regression family and explicitly marks focused Windows execution as pending; the current checked-in late-cleanup file contains the related deferred-close/retry regression.
+- [x] Keep the 203-case summary as a symptom report only: the truncated output does not establish that all failures share one cause, and a full-suite timeout is not a substitute for focused reproduction.
+- [ ] Reconcile the reported test name against the exact current `main` test symbol and inspect its complete failure output/stack before changing production behavior.
+- [ ] Run the exact regression and neighboring ResourceScope/SAFEARRAY late-registration, BeginUse/Close, VariantClear retry, and destroy-retry tests on Windows/amd64; capture the first deterministic failure.
+- [ ] Fix only the demonstrated lifecycle defect, reuse the existing runtime Windows test file, and run focused plus adjacent tests before updating completion status.
+- [ ] After focused Windows tests pass, rerun the full suite locally with a suitable timeout and retain the complete failure output if it still fails. Ignore all CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Record latest full-suite timeout and retained failure symbol | Recorded | 100% |
+| Establish whether the reported symbol matches current `main` | Pending exact-symbol verification | 25% |
+| Reproduce and diagnose Windows SAFEARRAY close/retry failure | Pending Windows execution and full failure output | 0% |
+| Production fix and colocated regression, if warranted | Not started; do not change without reproduction | 0% |
+| Focused, adjacent, and full local verification | Pending Windows Go environment | 0% |
+
+**Verification boundary:** the current implementation and related existing late-cleanup tests were inspected remotely. No Go tests were executed in this session. The supplied run timed out and retained only three of 203 reported failures; no conclusion is drawn about the omitted failures. CI results are excluded.
