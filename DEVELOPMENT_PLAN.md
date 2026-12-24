@@ -1,3 +1,25 @@
+## 2026-12-25 — Binary/Random Get non-EOF provider failure state
+
+- [x] Make Binary and Random EOF reflect the most recent Get attempt: a non-EOF provider error clears stale incomplete-Get state, while `io.EOF` / `io.ErrUnexpectedEOF` continues to mark a physical short read.
+- [x] Keep Binary `Loc` at the last completed Get after arbitrary provider errors, even when the provider consumed a prefix before returning the error. Preserve the existing partial-position behavior for physical EOF reads.
+- [x] Update the non-EOF provider regression to cover a physical-EOF Get followed by a non-EOF provider failure; the latter must clear EOF without publishing a new Binary Loc. Keep the separate regression for preserving Loc after a failed Get following a completed read.
+- [ ] Run the focused Binary/Random Get EOF and Loc regressions, then the full Go suite on synchronized local main.
+- [ ] Triage subsequent deterministic failures. Ignore CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Latest-Get EOF state | Non-EOF provider errors clear stale incomplete state in both modes | 100% |
+| Binary Loc commit boundary | Non-EOF partial reads no longer publish a new Loc; physical EOF partial position remains supported | 100% |
+| Regression coverage | Updated non-EOF EOF-state test; retained completed-Loc regression | 100% |
+| Focused Go verification | Not run in this GitHub editing session | 0% |
+| Full Go suite | Not run in this GitHub editing session | 0% |
+
+Code commit: `5e92b035a9ef14f76ddb36e221e6232ca54da6b7`. Regression commit: `3edf51bf21e7db50c041c4dc5aefbdf7f4ac3a13`.
+
+No Go tests were executed in this GitHub editing session. The changes are statically reviewed but remain unverified; no test pass is claimed. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Re-entrant cleanup completion blockers with sibling progress
 
 - [x] Fix Clone Rollback, Stage snapshot, and dependent Stage snapshot retry queues so a dependency added re-entrantly during Release is treated as blocked work rather than immediately appended as an unconditional error. The idempotent cleanup handle and dependency token remain queued, ownership is returned from the in-flight owner, and the blocked condition is reported only if the pass completes no other obligation.
