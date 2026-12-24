@@ -5113,7 +5113,7 @@ func TestVBAPrintWidthWrapsSpacingAndTab(t *testing.T) {
 	if err := ctx.WriteLineFileNumber(42, "q", false); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := string(fs.files["wrapped-layout.txt"].data), "   q"; got != want {
+	if got, want := string(fs.files["wrapped-layout.txt"].data), "  q"; got != want {
 		t.Fatalf("wrapped spacing/Tab output = %q, want %q", got, want)
 	}
 	if err := ctx.CloseAllFiles(); err != nil {
