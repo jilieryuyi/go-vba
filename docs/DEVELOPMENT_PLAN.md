@@ -5025,3 +5025,22 @@ The supplied failure log matches an earlier source/test revision, not the curren
 - [ ] Run the full matrix, adjacent property-accessor/Exit tests, then the interpreter package and full local suite. Ignore all CI results.
 
 **Progress:** remote fixture/source review complete; runtime reproduction and diagnosis remain pending (3/5 verification milestones complete). The latest user report names `Property_Get_accepts_Exit_Property` but does not include its assertion/error detail, so no further runtime change is justified yet. No Go test pass is claimed; CI ignored.
+
+## 2026-12-25 — Fix nested UDT Host StageArray metadata fixtures
+
+- [x] Recorded the latest user-provided local run: full `go test ./... -json -timeout=300s` reported 367 failures; the three retained failures all stop in `StageArray` metadata validation because the UDT default identity is `module.OuterRecord` while `ElementTypeIdentity` is empty. CI results are ignored.
+- [x] Traced the validation contract in `internal/runtime/array_reference.go`: when an array's UDT `ElementDefault` carries a declaration identity, `ArrayArgumentMetadata.ElementTypeIdentity` must match it. The Host adapter preserves this field in both conversion directions; it does not infer or silently invent declaration identity.
+- [x] Corrected the public and runtime metadata fixtures for the three reported regressions to explicitly set `ElementTypeIdentity: "module.OuterRecord"`.
+- [x] Applied the same metadata correction to the other three consolidated nested-UDT StageArray/ReadArray cleanup tests in `host_argument_test.go`, so those tests reach the ownership/rollback behavior they are intended to exercise. No new test file; no production validation weakening.
+- [ ] Run the three reported tests plus the related partial-clone rollback and metadata-default cleanup tests locally with `-count=1 -v`.
+- [ ] Run the focused Host argument test group, then the package and full local Go suite; ignore CI.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify UDT metadata mismatch | Confirmed against runtime validation and adapter conversion | 100% |
+| Repair three reported StageArray fixtures | Committed with explicit declaration identity | 100% |
+| Align related nested UDT cleanup fixtures | Committed in the same existing test file | 100% |
+| Focused local regressions | Awaiting user/local execution | 0% |
+| Full local Go suite | Awaiting focused regressions | 0% |
+
+**Commits:** `2c7dc2d17274d2e38a9bab747bd65f0d1780aef0` (test fixtures). No test execution was available in this GitHub editing session; no pass is claimed. CI ignored.
