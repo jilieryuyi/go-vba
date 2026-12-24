@@ -1483,3 +1483,33 @@ func TestMemoryHostTransactionRollbackToSavepointRetainsSnapshotReadConflict(t *
 		t.Fatalf("conflicted transaction overwrote external value: got %d, want 3", got)
 	}
 }
+
+
+func TestMemoryHostTransactionRollbackToSavepointDropsReadYourWritesDependency(t *testing.T) {
+	store := newMemoryHostTransactionStore(map[string]int{"value": 1})
+	tx := store.begin()
+	savepoint, err := tx.savepoint()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.stage("value", 2); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := tx.read("value"); err != nil || got != 2 {
+		t.Fatalf("read-your-writes value = %d, %v; want 2, nil", got, err)
+	}
+	if err := tx.rollbackTo(savepoint); err != nil {
+		t.Fatal(err)
+	}
+
+	// Reading the staged overlay is not a read of the original snapshot.
+	// Once that write is rolled back, neither a write nor a read dependency
+	// remains for this key.
+	store.externalWrite("value", 3)
+	if err := tx.commit(); err != nil {
+		t.Fatalf("rolled-back read-your-writes overlay caused a false conflict: %v", err)
+	}
+	if got := store.readAll()["value"]; got != 3 {
+		t.Fatalf("value after committing without the rolled-back overlay = %d, want 3", got)
+	}
+}
