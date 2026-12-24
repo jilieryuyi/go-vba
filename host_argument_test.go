@@ -782,8 +782,8 @@ func TestPublicHostTransactionAdapterStageArrayRetriesBothSnapshotsBeforeHostClo
 	if stageErr == nil || !errors.Is(stageErr, callbackErr) {
 		t.Fatalf("StageArray error = %v, want callback error", stageErr)
 	}
-	if owner.retains != 4 || owner.releases != 0 {
-		t.Fatalf("native retain/release after callback = %d/%d, want 4/0 after two injected failures", owner.retains, owner.releases)
+	if owner.retains != 4 || owner.releases != 1 {
+		t.Fatalf("native retain/release after callback = %d/%d, want 4/1: both injected failures must remain retryable while an independent sibling release may complete", owner.retains, owner.releases)
 	}
 	if tx.closeCalls != 0 {
 		t.Fatalf("Host Close calls before cleanup retry = %d, want 0", tx.closeCalls)
@@ -816,8 +816,8 @@ func TestPublicHostTransactionAdapterStageArrayReleasesSnapshotsAfterCallbackPan
 	if err == nil || !strings.Contains(err.Error(), "injected array Stage panic") {
 		t.Fatalf("StageArray error = %v, want callback panic", err)
 	}
-	if owner.retains != 4 || owner.releases != 2 {
-		t.Fatalf("native retain/release after panic = %d/%d, want 4/2", owner.retains, owner.releases)
+	if owner.retains != 4 || owner.releases != 3 {
+		t.Fatalf("native retain/release after panic = %d/%d, want 4/3 after the panic is recovered and independent sibling leases are released", owner.retains, owner.releases)
 	}
 	if err := adapter.Close(); err != nil {
 		t.Fatalf("Close after callback panic: %v", err)
@@ -1620,7 +1620,9 @@ func TestPublicHostTransactionAdapterRetriesStageCleanupAfterReleasePanic(t *tes
 func TestPublicHostTransactionAdapterRetriesCloneRollbackAfterReleasePanic(t *testing.T) {
 	rollbackOwner := &partialCloneFailureOwner{
 		failAt:        2,
-		releasePanics: 1,
+		// The initial clone rollback consumes the first panic. Keep a second
+		// panic queued so the adapter's deferred Retry path is exercised too.
+		releasePanics: 2,
 	}
 	rollbackSource := runtimebridge.UserDefinedValueWithIdentity("RollbackRecord", "module.RollbackRecord", map[string]runtimebridge.Variant{
 		"AReference": runtimebridge.ObjectValue(rollbackOwner),
