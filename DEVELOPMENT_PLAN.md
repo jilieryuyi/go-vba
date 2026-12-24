@@ -2346,3 +2346,20 @@ Audit-only follow-up to `2851ff2a7901d8dc244f5094d134d13945ff7847`; no productio
 | Variant array/UDT ownership implementation audit | Complete; no confirmed production defect found | 100% |
 | Runtime ownership regression execution | Not run; checkout unavailable | 0% |
 | Caller-side constructor/coercion ownership audit | Pending | 0% |
+
+
+## 2026-12-25 — Runtime constructor/coercion ownership handoff audit
+
+- [x] Audited `ArrayWithLowerBound`, `ArrayWithBounds`, `UnallocatedArrayWithDefault`, `UserDefinedValueWithIdentity`, `coerceDeclaredValue`, `SetField`, and the `ReDim Preserve` path.
+- [x] Confirmed constructors and ordinary `Variant.Clone` perform defensive structural copies, not native object-reference acquisition. Their copies intentionally do not inherit the source object's lease/ownership metadata; callers that need independently owned native references must cross the explicit `CloneOwnedObjectReferences` boundary.
+- [x] Confirmed `coerceDeclaredValue` produces structural intermediate values only. UDT field and array element coercion completes before the mutating setter acquires the new owned graph, so coercion failure does not strand partially acquired object leases.
+- [x] Confirmed `ReDim Preserve` clones the declared default and each preserved element into the new array's independent ownership graph. If initialization or preserve fails, the partial result is closed and any failed leaves are queued on the source array's durable cleanup state.
+- [x] No additional production defect established. No runtime code changed in this pass.
+- [ ] Continue the caller-side audit at interpreter construction/assignment call sites, especially temporary object-bearing Variants passed into the structural constructors. Runtime execution remains blocked until a local checkout is available.
+- [ ] Run focused runtime/interpreter tests and the full suite after the audit; no test pass is claimed.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Runtime constructor and coercion ownership audit | Complete; no confirmed defect | 100% |
+| Interpreter caller-side ownership handoff audit | Pending | 0% |
+| Focused and full local Go execution | Blocked; not run | 0% |
