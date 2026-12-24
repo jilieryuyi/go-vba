@@ -1143,3 +1143,10 @@ Important newly verified contract conflict:
 - Failure: `TestHostArgumentTransactionRegistryWALRefreshDetectsSnapshotReplacementWithSameSizeAndModTime` fails at its own setup assertion, `snapshot replacement unexpectedly retained the original file identity`, before invoking `Entries()` or testing refresh behavior.
 - Change commit: `d3d04e2a0c96d485f324f5c8fd4a2dcf3f7e4dc0`. The test now skips with a precise reason when `os.SameFile(originalInfo, replacementInfo)` remains true after the rename-based replacement. On filesystems exposing distinct identity, all existing same-size/same-modtime and refresh assertions still execute.
 - Production refresh code is unchanged. No new test file. Run focused and adjacent refresh tests locally, then the full Go suite; ignore CI/Actions. Test status remains unverified through GitHub editing.
+
+
+## Continuation — literal Unicode-escape text is a distinct JSON key
+
+- Failure: `TestHostArgumentTransactionRegistryWALRejectsDuplicateSnapshotJSONKeys/literal_unicode_escape_text_in_nested_field` expected rejection, but its JSON spelling uses a doubled backslash. A JSON decoder correctly decodes that once to literal `\\u004c...` text, not to the key `Last_sequence`/ `last_sequence`; therefore it is a unique key, not a duplicate or case-insensitive alias.
+- Commit `6b12d2531a89d7adea4c3a0852ccad9a39004f80` removes that case from the negative table and adds it to the existing positive unique nested-key test. The actual single-escaped Unicode alias test remains in the negative table. No production change and no new test file.
+- Run focused duplicate/unique tests and strict snapshot JSON tests, then full local Go suite. Ignore CI/Actions. No test execution through GitHub editing; status unverified.
