@@ -1,3 +1,19 @@
+## 2026-12-25 — Correct partial-Begin Close panic fixture semantics
+
+- [x] Traced `TestRecoverableBeginOperationRetainsPartialHandleWhenClosePanics` to its transaction double. The test asserted that the underlying transaction's Close counter advances on the initial attempt and again on the context cleanup retry, but reused `panicOnceCloseHostTransaction`, whose first Close panics *before* delegating. That fixture could never satisfy the asserted 1-then-2 underlying Close counts.
+- [x] Added a dedicated `closeThenPanicHostArgumentTransaction` for this case. It delegates Close first and then panics once, so the test now exercises the intended difficult case: a Close side effect may have happened even though the call panicked, and the retained cleanup callback must still be retryable.
+- [ ] Verify the focused test and full Go suite locally. No tests were run in this GitHub editing session.
+- [ ] Continue the two source-level UDT-array ByRef alias failures. They remain a production behavior issue: separate source argument proxies for the same nested Host l-value still cause duplicate immediate write-back. Do not weaken the one-write assertion or change the expected two Getter evaluations.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Partial Begin Close panic fixture | Corrected delegate-before-panic semantics | 100% |
+| Partial Begin cleanup production path | Existing retryable cleanup path retained; verification pending | 85% |
+| Source-level nested UDT-array ByRef alias staging | Duplicate Host Setter still reproducible from supplied test report; implementation pending | 40% |
+| Focused/full local verification | Not run in GitHub editing session | 0% |
+
+---
+
 ## 2026-12-25 — Reuse existing stage machinery for source-level ByRef alias groups
 
 - [x] Inspected `hostProcedureStage` end to end. It already provides an owned original/current snapshot, serialized assignment, retry-aware clone cleanup, alias-cell publication through `publishStagedAliasGroup`, and deterministic teardown of retired values.
