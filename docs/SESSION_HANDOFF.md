@@ -1,3 +1,15 @@
+## Continuation — 2026-12-25 latest main
+
+- Latest implementation commit before this handoff update: `9e40d81d5734b105e23d19702fd029dc6ef36dcf`.
+- `9e40d81d5734b105e23d19702fd029dc6ef36dcf` normalizes the non-error panic recovery branch to the same `Host transaction Coordinator.Identity panicked` text as the error-valued branch, and adds `TestSampleHostTransactionCoordinatorIdentityContextualizesNonErrorPanic` in the existing `host_procedure_test.go`.
+- Prior indexed Property Put correction remains in `5bf7cc81dc45d2bb93cf788da4a8eb6f07c6ecbc`: indexed external property root paths bypass generic alias-stage coalescing; ordinary Host Member UDT/array paths remain coalesced.
+- Static review only. No local Go compile/test execution. Do not claim the latest indexed Property Put tests pass until the user's local focused run confirms.
+- Next local command:
+  `go test ./internal/interpreter -run '^(TestSampleHostTransactionCoordinatorIdentityContextualizesNonErrorPanic|TestSnapshotHostArgumentTransactionsPreservesCoordinatorIdentityPanicCause|TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext|TestHostMemberUDTArrayNestedFieldByRefAliasChain|TestHostMemberMultidimensionalUDTArrayNestedFieldByRefAliasChain)$' -count=1 -v -timeout 30s`
+- If indexed Property Put tests still undercount, trace actual `referenceIdentity` chain and the captured cells used at each recursive ByRef frame; do not weaken expected setter counts. Ignore CI/Actions.
+
+---
+
 ## Continuation — 2026-12-25 Coordinator panic / indexed Property Put
 
 - Current remote `main` before docs update: `5bf7cc81dc45d2bb93cf788da4a8eb6f07c6ecbc`.

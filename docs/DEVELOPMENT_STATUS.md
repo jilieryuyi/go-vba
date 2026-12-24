@@ -1,3 +1,17 @@
+## 2026-12-25 — Coordinator Identity panic diagnostic consistency
+
+- Updated `internal/interpreter/host_procedure_transaction.go`: both error and non-error panic recovery branches now emit the same `Host transaction Coordinator.Identity panicked` context.
+- Added `TestSampleHostTransactionCoordinatorIdentityContextualizesNonErrorPanic` to the existing `internal/interpreter/host_procedure_test.go`; the existing error-cause preservation test remains unchanged.
+- Static review only; no Go compilation or tests executed in this GitHub-only session. CI/Actions ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Coordinator panic diagnostic | Both branches normalized; non-error regression added | 100% |
+| Indexed Property Put write-through | Implemented; runtime verification pending | 85% |
+| Host Member UDT/array single write-back | Existing path retained; runtime verification pending | 90% |
+| Focused tests | Not run | 0% |
+| Full suite | Not run | 0% |
+
 ## 2026-12-25 — Coordinator panic context and indexed Property Put alias semantics
 
 - Updated `internal/interpreter/host_procedure_transaction.go`: coordinator identity panic errors now use the exact contextual phrase `Host transaction Coordinator.Identity panicked` and preserve the panic cause with `%w`.

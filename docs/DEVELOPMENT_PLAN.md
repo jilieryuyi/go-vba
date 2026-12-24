@@ -1,3 +1,22 @@
+## 2026-12-25 — Coordinator Identity panic diagnostic consistency
+
+- [x] Normalized both error-valued and non-error-valued panic recovery branches to the same `Host transaction Coordinator.Identity panicked` diagnostic.
+- [x] Added a focused regression test for non-error panic payloads beside the existing panic-cause preservation test in `internal/interpreter/host_procedure_test.go`.
+- [ ] Run the two Coordinator.Identity panic tests and the indexed Property Put / Host Member alias regressions locally.
+- [ ] Run adjacent interpreter ByRef and external-property tests, then the full local Go suite. Ignore CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Coordinator.Identity panic diagnostic consistency | Both recovery branches normalized; non-error regression added | 100% |
+| Indexed external Property Put alias write-through | Implementation committed; integration verification pending | 85% |
+| Ordinary Host Member UDT/array single write-back | Existing coalesced path preserved; integration verification pending | 90% |
+| Focused interpreter tests | Not run in this GitHub-only session | 0% |
+| Full local Go suite | Not run | 0% |
+
+Implementation commit: `9e40d81d5734b105e23d19702fd029dc6ef36dcf`.
+
+---
+
 ## 2026-12-25 — Coordinator panic context and indexed Property Put alias semantics
 
 - [x] Corrected the coordinator panic wrapper to report the required `Host transaction Coordinator.Identity panicked` context while preserving the original panic error through `%w`.
