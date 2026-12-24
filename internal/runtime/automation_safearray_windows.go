@@ -708,6 +708,10 @@ func (array *NativeAutomationSafeArray) Close() error {
 	if array == nil {
 		return nil
 	}
+	// Keep the close owner on a stable OS thread so a COM callback that
+	// re-enters Close can be distinguished from an independent caller.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	threadID := nativeAutomationCurrentThreadID()
 	for {
 		array.closeMu.Lock()
