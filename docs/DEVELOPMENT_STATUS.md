@@ -1693,3 +1693,10 @@
 - Commit: `9cc0289fa40ed1b80b10ff2d43b16f68a5eb8c70`. Focused and adjacent local Go tests remain pending; no tests were run in this GitHub-only session. Ignore CI/Actions.
 
 - Follow-up assertion correction in commit `af9f60f0342a3f48c5315e2589fb0872e675f937`: callback count is 2 after first Close (initial rollback attempt plus Close retry) and remains 2 after convergence, ensuring no duplicate Release after dependency-blocked completion.
+
+
+## 2026-12-25 — Concurrent HostAdapter Close test fixture timeout
+
+- Fixed `TestHostAdapterConcurrentCloseIsRejectedDuringCleanup`: the fixture blocked in the initial synchronous clone rollback inside `makePendingCloneCleanupForTest`, before Adapter.Close started.
+- The lease now fails its first Release to produce a pending cleanup handle, then blocks on its second Release when Adapter.Close retries. Assertions expect two lease calls while the callback is blocked and after completion. Production code unchanged.
+- Commit: `28962104b8cffc08cdfa9167f1f2a26daeb6b455`. Focused and adjacent local tests remain pending; no tests run through GitHub source editing. Ignore CI/Actions.
