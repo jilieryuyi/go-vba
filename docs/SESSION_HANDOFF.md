@@ -548,3 +548,13 @@ Next actions:
 - These static paths still do not explain the user's reported failures. No speculative production edits made. The diagnostic script and all three test names remain present on `main`.
 - The root plan's verification SHA was refreshed. Next step remains the diagnostic run from the exact Windows checkout, including HEAD/origin HEAD/worktree state and full log. If those tests pass independently but fail in the shared run, investigate cross-test shared state; if they fail independently, use the full trace and exact source SHA to locate the divergence.
 - No Go tests executed in this GitHub-only environment; no pass claimed. CI ignored.
+
+
+## Continuation — 2026-12-24 immediate cleanup queue and owner-close handoff regressions
+
+- New user report identified three failures: closed owner retained one pending cleanup scope; immediate reentrant cleanup callback ran zero times in two tests.
+- Root cause A: `retryCleanupStatus` detached `tx.pending` and then cleared `tx.pendingImmediate`, assuming the latter only mirrored the former. The immediate queue is also an admission source in its own right. Directly seeded/reentrant immediate owners could therefore be dropped. The retry pass now merges both queues and deduplicates owners before assigning order and marking in-flight.
+- Root cause B: a resource directly closed while its scope was closing could finish and detach after the scope pass had returned `ErrAutomationResourceCleanupInProgress`. The now-empty scope retained that stale `closeErr`; later owner cleanup retried the empty scope and treated the stale error as a live obligation. Subsequent `Close` on an empty, lease-free scope now clears the stale current error and returns nil, while the immutable `closeAttempt.err` remains unchanged for existing waiters.
+- Production commits: `cc20ae7f30b0e9765cf55f3a174cf0f9a46489f8` and `da98888ea5eb3822d496bb5a57a353f2fe00a681`.
+- Extended the existing `diagnose-owned-reference.ps1` test list with `TestAutomationOwnedValueReplaceRetainsCleanupWhenOwnerClosesBeforeEnqueue` and `TestAutomationOwnedReferenceLifecycleStatusIncludesImmediateReentrantCleanup`; the existing reentrant retry test is already included. No new test files.
+- Next: pull current `main`, run `./diagnose-owned-reference.ps1`, then send the full log. No Go tests executed in this GitHub-only workflow; no pass claimed. CI ignored.
