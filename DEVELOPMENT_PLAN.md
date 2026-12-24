@@ -2529,3 +2529,23 @@ Static review only; no Go compilation or tests were executed. No runtime pass is
 - [x] Corrected the fixture used by TestMultiTargetHostArrayTransactionsReportCommittedCompensationErrorAndContinue: its initial array sentinel was 23 while the shared restoration assertion requires 17. The fixture now initializes 17, so the test checks compensation rather than failing on inconsistent setup data.
 - [ ] Investigate the remaining six-reference leak reported by the object-bearing ReDim/Erase transaction tests. The current test on main records per-ID ownership snapshots after Execute, after Context.Close, and after Host property teardown; obtain output from this exact revision before changing proxy snapshot lifetime or cleanup ownership.
 - [ ] Verify all focused tests locally on current main; no local Go test was run in this environment.
+
+
+## 2026-12-25 — Triage of owned Host-array read regressions
+
+- [x] Reconcile the identity-less metadata failure against the current source: `identitylessCountingHostArrayReference` implements only `ArrayArgumentReference` and deliberately does not implement `ArrayArgumentReferenceIdentity`. The current `snapshotHostArrayArgumentMetadata` only enforces non-empty matching identities for the opt-in identity interface, so this current-main test should take the uncached path. The reported failure therefore does not match the checked-in source behavior; do not weaken the opt-in identity contract based on this output.
+- [x] Fix the partial-clone regression fixture in the existing `host_array_transaction_outcome_test.go`: defer `failCloneIDs["second"]` until after both `SetArrayAt` calls complete. Previously the injected Clone failure was consumed while the test was constructing its source array, before `currentOwnedValue` was exercised. No new test file added.
+- [x] Reconcile the reported pre-Close count assertion with current main: the checked-in `TestCurrentOwnedHostArrayReadRetriesSourceReleaseFailure` has no `active object references before Context.Close = 10, want 7` assertion; it checks the six Host-owned object IDs after `Context.Close`. Treat the supplied diagnostic as coming from a different local source revision until the exact local diff is synchronized.
+- [ ] Run the identity-less metadata test and the partial-clone rollback test against the exact current-main commit; verify the former samples metadata once per wrapper and the latter fails only during the intended snapshot clone.
+- [ ] Run the source-Release retry regression against the exact current-main commit. If it still fails, capture the per-ID counts after Execute, after Context.Close, and after Host property teardown before changing ownership semantics.
+- [ ] Re-run the focused multi-target compensation tests, then the full local Go suite. Ignore CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identity-less metadata regression | Current-main implementation and fixture are consistent; reported output is source-version mismatch pending local sync | 70% |
+| Partial-clone rollback fixture | Failure injection moved after source array construction | 90% |
+| Source-Release per-ID accounting | Current-main post-Close assertions retained; stale pre-Close diagnostic requires exact-revision rerun | 65% |
+| Focused local verification | Not run in this editing session | 0% |
+| Full local Go suite | Not run in this editing session | 0% |
+
+Test-fixture correction commit: `b3c607fb0d154fc19eff01e128ff32a82186a057`. No production runtime change was made in this triage. No Go test pass is claimed.
