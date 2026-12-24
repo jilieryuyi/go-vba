@@ -63,7 +63,7 @@ func (l *HostArgumentTransactionRegistryStatusLookup) LookupHostArgumentTransact
 		resolution = HostArgumentTransactionResolution{}
 		return resolution, &publicHostCallbackError{
 			message: "govba: operation registry lookup failed: " + safePublicHostErrorMessage(err),
-			cause: err,
+			cause: errors.Join(ErrInvalidHostArgumentTransaction, err),
 		}
 	}
 	if err := validateHostArgumentTransactionResolution(domainIdentity, operationID, requestFingerprint, resolution); err != nil {
