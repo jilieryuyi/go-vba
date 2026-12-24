@@ -5029,3 +5029,45 @@ func TestDisownAutomationResourcesReverseOrderDoesNotDeadlock(t *testing.T) {
 	}
 	if err := scope.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestAutomationResourceScopeRetryAfterIndependentCloseDrainsStaleError(t *testing.T) {
+	started := make(chan struct{})
+	finish := make(chan struct{})
+	directDone := make(chan error, 1)
+	var scope AutomationResourceScope
+	resource, err := scope.Own(func() error {
+		close(started)
+		<-finish
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() { directDone <- resource.Close() }()
+	select {
+	case <-started:
+	case <-time.After(time.Second):
+		t.Fatal("independent resource cleanup did not start")
+	}
+
+	firstCloseErr := scope.Close()
+	if !errors.Is(firstCloseErr, ErrAutomationResourceCleanupInProgress) {
+		t.Fatalf("first scope Close = %v, want cleanup-in-progress", firstCloseErr)
+	}
+	close(finish)
+	if err := <-directDone; err != nil {
+		t.Fatalf("independent resource Close: %v", err)
+	}
+
+	if err := scope.Close(); err != nil {
+		t.Fatalf("second scope Close after resource detached: %v", err)
+	}
+	if err := scope.WaitForClose(); !errors.Is(err, firstCloseErr) {
+		t.Fatalf("WaitForClose = %v, want immutable first-attempt result %v", err, firstCloseErr)
+	}
+	status := scope.Status()
+	if !status.CleanupComplete || status.PendingResources != 0 || status.OwnedResources != 0 {
+		t.Fatalf("final scope status = %+v, want fully drained", status)
+	}
+}
