@@ -4833,4 +4833,4 @@ The supplied failure log matches an earlier source/test revision, not the curren
 5. [ ] Run adjacent native Automation dispatch tests covering named arguments, Property Put/PutRef, and raw `rgvarg` index mapping.
 6. [ ] Run the full local Go suite after focused verification; ignore CI results.
 
-**Progress:** implementation committed as `166938d0bf7007571eae4d8a8b3aef0feff6e7fc`; documentation/status follow-up committed as `9effa26fb6b15662853d4369e176268d4bd9ef1e`. Source inspection complete; focused execution remains pending (0% verification).
+**Progress:** implementation committed as `166938d0bf7007571eae4d8a8b3aef0feff6e7fc`; the existing Runtime formatter test was aligned and ordinary named-argument coverage was added in `7a3d1ba5a2ea3a523ad7b6d65ec92dcf60d11585` and `7a6c2a8af8031d3dcb79840769a778ef097f90a0`. Status/plan records were updated in `9effa26fb6b15662853d4369e176268d4bd9ef1e`, `e619132057d67b70fdcd1ba826818ead358ac305`, and `36e6f4fe96954791430c0adfd4cc830aa677094e`. Source and test expectations are reconciled; focused execution remains pending (0% verification).
