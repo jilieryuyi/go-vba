@@ -2922,3 +2922,16 @@ Host transaction constructor fix commit: `e606fdb4c4b50dd5e9d397c5f16d809af20140
 | Interpreter package and full local suite | Awaiting focused local verification | 0% |
 
 This entry records a source-level control-flow trace, not a test pass or a completed GoSub fix. No CI result used.
+
+
+
+## 2026-12-25 — Correct the nested GoSub reset state-trace hypothesis
+
+- [x] Inspect `execution_frame.go`: `newExecutionFrame` stores a pointer to the context's shared `resumeExecutionState`; nested `Execute` calls therefore do not lose `resumePending` merely by crossing an If execution-frame boundary.
+- [x] Inspect the parser: `On Error GoTo -1` is parsed as `ast.OnErrorReset`, not as handler disable.
+- [x] Inspect the exact regressions: the reset statement is the body of a single-line `If`; `Resume Next` executes in the procedure-level statement stream after that nested If returns.
+- [ ] Continue tracing why `handlerActive` is not true when the reset statement is dispatched (or whether a prior handler/continuation transition clears it). The previous entry's suggestion that the nested frame itself drops the state is withdrawn.
+- [ ] Trace the error-handler dispatch and GoSub stream swap as one timeline; add a focused colocated assertion only after the state transition is identified.
+- [ ] Re-run both GoSub reset reproductions plus the plain/named Resume companions locally. No local Go execution is available in this remote GitHub editing session; CI ignored.
+
+This correction supersedes the tentative nested-frame state-loss explanation in the preceding entry. It records verified source structure, not a completed fix or test pass.
