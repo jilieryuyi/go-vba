@@ -369,6 +369,11 @@ func (array *NativeAutomationSafeArray) TransferToVariant() (uintptr, error) {
 	if array == nil {
 		return 0, fmt.Errorf("SAFEARRAY is nil or closed")
 	}
+	// VariantClear may invoke arbitrary COM code. Keep the transfer owner on
+	// one OS thread so a callback that re-enters Close is recognized.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+
 	array.closeMu.Lock()
 	if array.closed || array.closing {
 		array.closeMu.Unlock()
@@ -405,8 +410,28 @@ func (array *NativeAutomationSafeArray) TransferToVariant() (uintptr, error) {
 	if drained != nil {
 		<-drained
 	}
+
+	// Element may have retained failed temporary-VARIANT cleanup while its
+	// read pin was active. Drain those obligations before detaching the
+	// descriptor; otherwise the wrapper could be abandoned with live native
+	// references that VariantClear cannot reach.
 	array.closeMu.Lock()
-	defer array.closeMu.Unlock()
+	array.closeCallbackThreadID = nativeAutomationCurrentThreadID()
+	array.closeMu.Unlock()
+	cleanupErr := array.retryVariantCleanups()
+
+	array.closeMu.Lock()
+	array.closeCallbackThreadID = 0
+	if cleanupErr != nil {
+		array.closing = false
+		array.closeWait = false
+		if array.closeDone != nil {
+			close(array.closeDone)
+			array.closeDone = nil
+		}
+		array.closeMu.Unlock()
+		return 0, cleanupErr
+	}
 	if array.closed || array.pointer == 0 {
 		array.closing = false
 		array.closeWait = false
@@ -414,6 +439,7 @@ func (array *NativeAutomationSafeArray) TransferToVariant() (uintptr, error) {
 			close(array.closeDone)
 			array.closeDone = nil
 		}
+		array.closeMu.Unlock()
 		return 0, fmt.Errorf("SAFEARRAY is nil, closed, closing, or in use")
 	}
 	if err := array.resource.Disown(); err != nil {
@@ -423,6 +449,7 @@ func (array *NativeAutomationSafeArray) TransferToVariant() (uintptr, error) {
 			close(array.closeDone)
 			array.closeDone = nil
 		}
+		array.closeMu.Unlock()
 		return 0, err
 	}
 	pointer := array.pointer
@@ -434,6 +461,7 @@ func (array *NativeAutomationSafeArray) TransferToVariant() (uintptr, error) {
 		close(array.closeDone)
 		array.closeDone = nil
 	}
+	array.closeMu.Unlock()
 	return pointer, nil
 }
 
