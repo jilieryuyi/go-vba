@@ -5190,3 +5190,24 @@ Commits on `main`:
 - `074c8b03070a417e91726741d9ec383534e1eb0d` — `test(interpreter): verify retry token is discharged`
 
 No local Go test pass is claimed.
+
+## 2026-12-25 — Reconcile prior triage with verified source contracts
+
+This entry supersedes the unresolved diagnosis and status table in the earlier “Triage Module Static Environment token and nested GoTo regressions” section.
+
+- [x] Re-verified `main` HEAD: `04e327fc6e7d4c91f1dfbe730c03dff6cc06501f`.
+- [x] Re-read `TestTrackedEnvironmentCleanupTransfersSameTokenToRetryOwnerAfterReleaseFailure` in `internal/interpreter/environment_close_test.go`. It proves that failed tracked Close transfers the existing pending token to `cleanupOwnerEnvironmentRetry`, and successful retry clears the attachment and registry entry.
+- [x] Re-read the complete Module Static regression and corrected both sides of the lifecycle assertion: after the first failed reset the retry owner has one token; after successful retry both the retry owner and original owner have zero. This replaces the earlier stale plan text that still described the token as owned by the initial Environment owner.
+- [x] Re-read `executeWithGoSubFrames` and confirmed its deferred frame/scope unwind runs when the target tail returns an error. The GoTo fix returns `ErrForLoopNotInitialized` after the target tail has executed, allowing the nested execution frame to unwind normally instead of falling through to the generic missing-label error.
+- [x] Verified the two existing GoTo regression tests remain adjacent in `internal/interpreter/nested_loop_control_test.go`; no new test file was introduced.
+- [ ] Execute the three focused tests and package/full-suite tests in a real local checkout. The current tool workspace contains no `go-vba` checkout, and repository-file API access cannot execute Go tests. Do not substitute CI results.
+
+| Work item | Source-level status | Local test status |
+|---|---|---|
+| Module Static Environment retry token | Assertion now follows the verified retry-owner transfer and discharge lifecycle | Not run |
+| GoTo into uninitialized For | Handler returns error 92 after executing the target tail | Not run |
+| GoTo into uninitialized For Each + With | Same handler path; existing test checks receiver cleanup and error 92 | Not run |
+| Interpreter package | No source-level test result available | Not run |
+| Full repository | No source-level test result available | Not run |
+
+Current verified `main` HEAD at time of this entry: `04e327fc6e7d4c91f1dfbe730c03dff6cc06501f`. No CI run was used as evidence.
