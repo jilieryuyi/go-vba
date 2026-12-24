@@ -1222,3 +1222,5 @@
 - Added a context-scoped cache keyed by stable external receiver/member/index identity. This addresses the prior gap where independently reconstructed ByRef proxies had separate closure-local snapshots despite sharing revision counters.
 - Successful writes publish the new borrowed value. Rejected writes restore the captured snapshot only when the error is not marked committed and no re-entrant/sibling revision superseded the write; committed failures stay invalidated. Owned Automation graphs are never cached.
 - Context teardown clears the snapshot registry alongside proxy revisions. No new test file; Go tests were not executed in this session.
+
+- Follow-up scope clarification: repeated indexed Property Get calls are now addressed structurally by a context-shared snapshot registry, but local execution is still required. The two interface object-return failures remain open; current evidence shows the test bodies explicitly use Set, so the next investigation must trace the runtime assignment kind reaching the Property Get return slot rather than altering the tests again.

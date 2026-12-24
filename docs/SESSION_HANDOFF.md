@@ -644,3 +644,6 @@ Next actions:
 - Failed uncommitted setters restore the prior snapshot at the updated proxy revision; successful setters publish their assigned value; committed failures remain invalidated. Re-entrant/sibling revision checks prevent stale publication. Owned object graphs are excluded.
 - Local verification remains required:
   `go test ./internal/interpreter -run '^(TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext|TestHostObjectNamedPropertySetThroughInterfaceView|TestInterfaceViewPropertySetThroughVBAAssignmentSyntax)$' -count=1 -v -timeout 30s`
+
+- Remaining open item: `TestHostObjectNamedPropertySetThroughInterfaceView` and `TestInterfaceViewPropertySetThroughVBAAssignmentSyntax` still report Let validation on the object-valued Property Get return slot even though the implementation getter bodies explicitly use `Set`. Trace the assignment kind from the parsed Property Get body through the active procedure frame/return slot. Do not weaken Let/Set validation or further rewrite the test bodies without identifying where Set becomes Let.
+- Indexed external Get count fix now uses shared snapshots across reconstructed proxies; verify locally before further cache changes.
