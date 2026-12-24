@@ -9405,7 +9405,7 @@ func TestHostParamArrayRejectsReferenceBeforeHostCallbacks(t *testing.T) {
 		Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
 			procedure("Consume", ast.SubProcedure, []*ast.Parameter{
-				{Name: "items", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true},
+				{Name: "items", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true, IsArray: true},
 			}, nil, ""),
 		},
 	}
@@ -10211,10 +10211,21 @@ func TestSnapshotHostArgumentTransactionsPreservesCoordinatorIdentityPanicCause(
 		atomicHostTransactionCoordinator: &atomicHostTransactionCoordinator{},
 		panicErr: panicCause,
 	}
-	reference := &atomicHostTransactionReference{
+	base := &atomicHostTransactionReference{
 		coordinator: coordinator,
 		domain: "workbook-1",
 		location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "handle-A1"},
+	}
+	// Keep descriptor sampling independent from Coordinator.Identity so that
+	// the identity callback's panic is reported by its own capability boundary.
+	reference := &fixedHostTransactionDescriptorReference{
+		atomicHostTransactionReference: base,
+		descriptor: runtime.HostArgumentTransactionDescriptor{
+			Coordinator: coordinator,
+			CoordinatorID: "atomic-host-coordinator",
+			DomainIdentity: "workbook-1",
+			Location: base.location,
+		},
 	}
 	parameters := []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef}}
 	supplied := []HostCallArgument{{Value: runtime.Empty(), Reference: reference}}
