@@ -3954,3 +3954,23 @@ Verification: the failing lookup occurred before any array-field resolution beca
 | Local Windows execution | Environment unavailable | 0% |
 
 **Verification:** remote source review confirms all four reported failure paths now have corresponding code changes. The existing tests remain in `internal/runtime/automation_safearray_windows_test.go`; no test files were added. The interpreter helper is placed in the existing `context_lifecycle.go`. No Go tests were executed in this remote-edit workflow.
+
+
+## 2026-12-24 — Follow-up: make SAFEARRAY scope ownership and Close waiting explicit
+
+- [x] Register each nested SAFEARRAY child scope with the parent scope **before** recursive allocation. Failure paths now leave the nested descriptor owned by the parent transaction; reverse-registration cleanup releases the child before the outer descriptor.
+- [x] Distinguish actual cleanup-callback reentrancy from an independent concurrent Close caller. Independent callers wait on the active close attempt; reentrant callbacks and a reader attempting to wait on its own read pin receive the in-progress sentinel to avoid deadlock.
+- [x] Signal Close waiters on both successful cleanup and temporary-VARIANT cleanup failure, allowing a waiting caller to retry a retained descriptor instead of hanging or receiving a spurious in-progress result.
+- [x] Place `contextManagesEnvironment` alongside the `EvaluationContext` definition in `context.go`, so the ownership query is compiled with its receiver's type and remains protected by `Environment.cleanupTokenMu`.
+- [ ] Run the three reported Windows regressions and `go test ./internal/interpreter` against the latest `main` checkout. The supplied compile error references the previous placement in `context_lifecycle.go`; it must be rechecked after updating the working tree.
+- [ ] Run the concurrent Close regression repeatedly and under the race detector on Windows.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Parent-owned nested SAFEARRAY construction scope | Committed on main; Windows execution pending | 100% |
+| Concurrent Close wait/reentrancy handling | Committed on main; Windows execution pending | 100% |
+| Close waiter notification on cleanup failure | Committed on main; Windows execution pending | 100% |
+| EvaluationContext environment ownership helper placement | Committed on main; compile verification pending | 100% |
+| Windows regression execution | Pending updated Windows checkout | 0% |
+
+**Verification:** remote source inspection confirms the child scope is registered before nested allocation, the Close path signals waiters on both completion and retryable cleanup failure, and `contextManagesEnvironment` is now a method in `context.go`. No local Go test execution was possible in this session.
