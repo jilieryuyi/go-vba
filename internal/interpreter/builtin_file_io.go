@@ -666,17 +666,10 @@ func (c *EvaluationContext) WritePrintSpacesFileNumber(number int, count int64) 
 	if count < 0 {
 		return runtime.ErrInvalidProcedureCall
 	}
-	// strings.Repeat grows its Builder with spare capacity. Reject counts
-	// above half the maximum int before allocation so a representable int
-	// cannot overflow the builder's capacity calculation and panic.
-	maxRepeatCount := int64(int(^uint(0)>>1) / 2)
-	if count > maxRepeatCount {
-		return runtime.ErrOverflow
-	}
 	// MS-VBAL §5.4.5.8 applies Spc's modulo rule before considering
-	// whether the requested spaces cross the current line boundary. This is
-	// intentionally different from writing count literal space characters.
+	// whether the requested spaces cross the current line boundary.
 	spaces := count
+	wrap := false
 	if file.lineWidth > 0 {
 		width := int64(file.lineWidth)
 		if spaces > width {
@@ -684,10 +677,20 @@ func (c *EvaluationContext) WritePrintSpacesFileNumber(number int, count int64) 
 		}
 		remaining := width - int64(file.lineColumn)
 		if spaces > remaining {
-			if err := c.WriteLineFileNumber(number, "", true); err != nil {
-				return err
-			}
+			wrap = true
 			spaces -= remaining
+		}
+	}
+	// strings.Repeat / strings.Builder must be given a size comfortably
+	// below MaxInt: the runtime may reject near-MaxInt allocations even
+	// though the count itself is representable as an int.
+	maxRepeatCount := int64(int(^uint(0)>>1) / 2)
+	if spaces > maxRepeatCount {
+		return runtime.ErrOverflow
+	}
+	if wrap {
+		if err := c.WriteLineFileNumber(number, "", true); err != nil {
+			return err
 		}
 	}
 	return c.WriteLineFileNumber(number, strings.Repeat(" ", int(spaces)), false)
@@ -714,25 +717,23 @@ func (c *EvaluationContext) PositionPrintFileNumber(number int, column int64) er
 			column = width
 		}
 	}
-	maxInt := int64(int(^uint(0) >> 1))
-	// Tab may later materialize the gap with strings.Repeat. Its Builder
-	// requires headroom for growth even when the requested count fits int.
-	maxRepeatCount := maxInt / 2
-	if column-1 > maxRepeatCount+int64(file.lineColumn) {
+	targetColumn := column - 1
+	spaces := targetColumn - int64(file.lineColumn)
+	wrap := spaces <= 0
+	if wrap {
+		spaces = targetColumn
+	}
+	maxRepeatCount := int64(int(^uint(0)>>1) / 2)
+	if spaces > maxRepeatCount {
 		return runtime.ErrOverflow
 	}
-	target := int(column - 1)
-	if target <= file.lineColumn {
+	if wrap {
 		if err := c.WriteLineFileNumber(number, "", true); err != nil {
 			return err
 		}
-		file = c.openFile(number, "Print")
-		if file == nil {
-			return ErrBadFileNumber
-		}
 	}
-	if target > file.lineColumn {
-		return c.WritePrintSpacesFileNumber(number, int64(target-file.lineColumn))
+	if spaces > 0 {
+		return c.WritePrintSpacesFileNumber(number, spaces)
 	}
 	return nil
 }
