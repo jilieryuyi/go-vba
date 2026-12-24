@@ -1,6 +1,7 @@
 package govba
 
 import (
+	"errors"
 	"fmt"
 	"io"
 )
@@ -46,7 +47,18 @@ func (w *HostArgumentTransactionRegistryWAL) CompactCheckpoint() (uint64, error)
 			return writeAtomicWALSnapshotRelativeToWAL(w.directory, w.path, w.file, snapshotPath, data)
 		}
 	}
-	if err := publishSnapshot(w.path+".snapshot", encoded); err != nil { return 0, err }
+	if err := publishSnapshot(w.path+".snapshot", encoded); err != nil {
+		// Publication can fail after rename (for example, directory Sync).
+		// The WAL has not been truncated, so this live handle must retain its
+		// complete in-memory history. Remember the visible disk generation to
+		// prevent Entries/Append from replacing that history with the compact
+		// snapshot; a newly opened handle will still recover from the snapshot.
+		if stateErr := w.rememberDiskState(); stateErr != nil {
+			w.poisoned = true
+			return 0, errors.Join(err, fmt.Errorf("govba: remember WAL after compact snapshot publication failure: %w", stateErr))
+		}
+		return 0, err
+	}
 
 	truncateFile := w.truncateFile
 	if truncateFile == nil { truncateFile = w.file.Truncate }
