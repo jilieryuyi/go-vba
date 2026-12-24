@@ -955,3 +955,16 @@
 
 - Added a semantic-package regression that checks the function-name catalog case-insensitively for duplicate entries. This protects the catalog from redundant function entries while allowing intentional cross-category names such as `Date` and `String`.
 - The test is committed but has not been executed in this environment; local Go verification remains pending and CI is ignored.
+
+
+## 2026-12-25 — Native event TypeLib self-reference fix and Invoke regressions
+
+- Latest user report: full local `go test ./... -json -timeout=300s` did not complete within the outer 5m15s window and reported 166 failures. The retained failures are:
+  - `TestResolveNativeAutomationEventInterfacesResolvesMultipleSourcesAndInheritedMembers`: a qualified reference to the declaring TypeLib was incorrectly rejected as undeclared.
+  - `TestInvokeNativeAutomationDispatchHoldsScopeLeaseUntilSyscallReturns`: ByRef VT_VARIANT decode attempted a new scope lease after Close had been requested, despite the outer Invoke lease.
+  - `TestInvokeNativeAutomationDispatchReleasesScopeLeaseWhenInvokePanics`: the test observed four `VariantClear` calls instead of one.
+- Fixed the confirmed TypeLib defect in `internal/typelib/provider.go` by recognizing `identity == owner.Identity` in both interface-inheritance and CoClass resolution loaders. Source commit: `e8989d69297d60fdfcd6a34cc5ee40f8d84d79eb`.
+- Added the consolidated regression in `internal/typelib/model_test.go`. Test commit: `2bd97d747f7a842a634df02e4d378ab700daa63f`.
+- Current main after these changes: `2bd97d747f7a842a634df02e4d378ab700daa63f`.
+- The two Invoke failures remain open. Static inspection confirms the outer lease and explicit lease-reuse parameters, but the reported nested lease attempt and four cleanup calls have not been mapped to their exact call sites. No speculative runtime change was made.
+- No local Go test execution is available from this GitHub editing session. The new regression and all three reported Windows tests must be executed locally against the updated SHA. Do not mark them passed. CI ignored.
