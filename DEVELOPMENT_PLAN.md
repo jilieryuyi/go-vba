@@ -579,3 +579,14 @@ Commits:
 | Full Go test suite | Not run | 0% |
 
 Latest code HEAD before this plan update: `f68ffc399cd5945ab98b3976322c630e24f304dc`. GitHub checkout from this execution environment is unavailable because DNS resolution for github.com fails; no Go test is claimed. Sync this exact main HEAD and run the three named tests individually with `-count=1 -v`. Keep CI results excluded.
+
+
+## Runtime follow-up — make Rollback reentrant retry failure diagnostic (2026-12-24)
+
+- [x] Strengthened `TestAutomationOwnedReferenceTransactionRollbackReleaseCanReenter` with explicit snapshot-clone Release-attempt assertions: exactly one attempt after Rollback and exactly two after the explicit retry. Failure messages now include both callback and Release counts.
+- [x] Kept the test in the existing `internal/runtime/automation_owned_reference_test.go`.
+- [ ] Re-run this test from the exact latest main HEAD. The previously supplied output reports only `transient Release failure` at line 8418, while current main places this test at line 8431 and its retry failure diagnostic includes both counters. That mismatch prevents safely attributing the report to the current source revision.
+- [ ] Re-run the Commit and StageBatch partial-Clone regressions after the terminal-quiescence changes.
+- [ ] Run runtime package tests and then `go test ./...` only after focused regressions pass. Do not use CI results.
+
+Latest test commit: `009df4fc7787ed47fbdb7872c1c91eeb48565312`. No Go tests were run in this session; test status remains unverified.
