@@ -4947,3 +4947,20 @@ The supplied failure log matches an earlier source/test revision, not the curren
 | Invoke panic result cleanup exact-once | Visible result registration inspected; four-call source not yet identified | 45% |
 | Focused Windows regression suite | Pending user's local execution on updated main | 0% |
 | Full local Go test suite | Pending focused regressions; prior run timed out | 0% |
+
+### 2026-12-25 follow-up — Re-audit against current main
+
+- [x] Re-read the current main implementation and prior committed lease work rather than duplicating it. NativeAutomationByRefArgument.readNative routes VT_VARIANT through automationValueFromNativeVariantWithScopeLease(..., false) and VT_ARRAY|VT_VARIANT through automationValueFromNativeSafeArrayWithScopeLease(..., false); standalone Sync still owns its lease, and Invoke retains its enclosing lease. This is already committed as 107c49ef85754ce91c3825cb28105fc357f2a673.
+- [x] Confirmed the Invoke regression test uses a plain in-memory caller reference and directly replaces the native VT_VARIANT cell with VT_I4; its writeback callback does not itself perform native VARIANT decoding. The prior error text therefore cannot be attributed to the currently visible readNative nested decode path.
+- [ ] Re-run the exact ByRef close-race test against current main SHA 288494b3a584c2befb82cbca6fad10abe4cdb0d1 with -count=1 -v. If it still fails, capture the full error chain and confirm the local checkout SHA before changing any lease behavior. The previous report alone is insufficient to justify another change to this already-correct-looking path.
+- [x] Enumerated the expected panic-path cleanup registrations in current invokeNativeAutomationDispatch: argument buffer cleanup, ByRef transaction cleanup, result VARIANT cleanup, and EXCEPINFO cleanup. For the empty-argument panic fixture, only the result cleanup should call variantClearCall; the empty buffer has no elements, transaction cleanup is empty, and EXCEPINFO has no BSTRs.
+- [ ] Add temporary test-local diagnostics (pointer and VARTYPE per variantClearCall) or obtain equivalent verbose local output for TestInvokeNativeAutomationDispatchReleasesScopeLeaseWhenInvokePanics. The aggregate count of four does not identify which additional VARIANTs are being cleared; do not add a speculative extra defer or weaken exact-once semantics.
+- [ ] Execute the new TypeLib regression and the two Invoke regressions on the exact current SHA, then run adjacent Windows Runtime tests and the full local suite. CI ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| TypeLib qualified self-reference | Fix and regression committed; local execution pending | 95% |
+| Invoke ByRef lease reuse | Existing committed fix re-audited; current-main reproduction pending | 85% implemented |
+| Invoke panic exact-once cleanup | Expected resource registrations enumerated; source of extra three calls unknown | 50% |
+| Focused Windows regressions | Awaiting exact-HEAD local run | 0% |
+| Full local Go suite | Awaiting focused verification | 0% |
