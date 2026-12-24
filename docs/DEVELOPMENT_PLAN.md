@@ -3709,3 +3709,20 @@ Verification: the failing lookup occurred before any array-field resolution beca
 | Adjacent panic identity and transaction cleanup tests | Pending local execution | 0% |
 
 **Verification:** reviewed the shared panic-construction path and confirmed it now emits `Host transaction <operation> panicked: ...` while retaining the recovered error as the cause. Go tests were not executed in this remote GitHub-edit workflow; CI results are intentionally ignored.
+
+
+## 2026-12-24 — Parse Property Get Name result assignments
+
+- [x] Traced `TestExternalSessionByRefWritesBackNestedObjectBearingVariant` to statement dispatch: every statement beginning with `Name` was routed to the file-rename parser, even when the source was the valid property result assignment `Name = expression`.
+- [x] Changed the dispatch so `Name = value` follows ordinary assignment parsing while the `Name oldPath As newPath` file-rename form retains its dedicated parser.
+- [x] Extended the existing `internal/parser/parser_test.go` Property Get regression to cover both the ordinary result assignment and a property literally named `Name`; no new test file.
+- [ ] Run the focused external-session ByRef regression and parser Property Get / Name file-rename tests locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose reserved statement dispatch collision | Complete | 100% |
+| Correct Name assignment versus file-rename dispatch | Committed on main; awaiting Go tests | 100% |
+| Add Property Get Name parser regression | Committed on main; awaiting Go tests | 100% |
+| Focused Host ByRef and adjacent parser tests | Pending local execution | 0% |
+
+**Verification:** reviewed the dispatch condition and regression fixture against the reported source. Go tests were not executed in this remote GitHub-edit workflow; CI results are intentionally ignored.
