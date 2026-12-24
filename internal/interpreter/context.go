@@ -3451,6 +3451,120 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	return c.invokeProcedureDeclarationWithParent(procedure, moduleState, arguments, c.activeProjectFrame)
 }
 
+// sourceByRefAliasStage coalesces repeated source-level ByRef references to
+// one comparable storage identity. It deliberately owns only a value snapshot:
+// groups containing owned Automation references are left on the existing path
+// until they can be cloned into an invocation-scoped reference owner.
+type sourceByRefAliasStage struct {
+	mu        sync.Mutex
+	original  *variable
+	value     runtime.Variant
+	cells     []*variable
+	dirty     bool
+	committed bool
+}
+
+func (s *sourceByRefAliasStage) read() (runtime.Variant, error) {
+	if s == nil {
+		return runtime.Variant{}, ErrUnknownVariable
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.value.Clone(), nil
+}
+
+func (s *sourceByRefAliasStage) write(writer *variable, value runtime.Variant, kind ast.AssignmentKind) error {
+	if s == nil {
+		return ErrUnknownVariable
+	}
+	prepared, err := writer.prepareAssignment(value, kind)
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next := prepared.Clone()
+	if err := publishStagedAliasGroup(s.cells, writer, next); err != nil {
+		return err
+	}
+	s.value = next
+	s.dirty = true
+	return nil
+}
+
+func (s *sourceByRefAliasStage) commit() error {
+	if s == nil {
+		return nil
+	}
+	s.mu.Lock()
+	if s.committed || !s.dirty {
+		s.committed = true
+		s.mu.Unlock()
+		return nil
+	}
+	s.committed = true
+	value := s.value.Clone()
+	original := s.original
+	s.mu.Unlock()
+	kind := ast.LetAssignment
+	if value.Kind() == runtime.ObjectKind || value.Kind() == runtime.NothingKind {
+		kind = ast.SetAssignment
+	}
+	if original == nil {
+		return ErrUnknownVariable
+	}
+	return original.assignValue(value, kind)
+}
+
+func sourceByRefAliasProxies(arguments []procedureArgument) (map[int]*variable, []*sourceByRefAliasStage) {
+	groups := make(map[any][]int)
+	for index, argument := range arguments {
+		if argument.forcedByVal || argument.missing || argument.cell == nil ||
+			!isComparableStorageIdentity(argument.cell.storageIdentity()) {
+			continue
+		}
+		identity := argument.cell.storageIdentity()
+		groups[identity] = append(groups[identity], index)
+	}
+	proxies := make(map[int]*variable)
+	stages := make([]*sourceByRefAliasStage, 0)
+	for _, indexes := range groups {
+		if len(indexes) < 2 {
+			continue
+		}
+		// Every argument expression remains independently evaluated and its
+		// captured value remains available for declaration validation. The
+		// stage starts from the first capture, matching the first occurrence
+		// of this storage location in source argument order.
+		initial := arguments[indexes[0]].value
+		ownedReferences := runtime.HasOwnedObjectReferences(initial)
+		for _, index := range indexes[1:] {
+			ownedReferences = ownedReferences || runtime.HasOwnedObjectReferences(arguments[index].value)
+		}
+		if ownedReferences {
+			continue
+		}
+		stage := &sourceByRefAliasStage{
+			original: arguments[indexes[0]].cell,
+			value:    initial.Clone(),
+		}
+		for _, index := range indexes {
+			proxy := arguments[index].cell.stagedCopy()
+			proxy.readValue = stage.read
+			proxy.writeValue = func(value runtime.Variant, kind ast.AssignmentKind) error {
+				return stage.write(proxy, value, kind)
+			}
+			// Keep the exact comparable identity so a nested source call can
+			// form another stage over this proxy and forward its commit outward.
+			proxy.referenceIdentity = arguments[index].cell.storageIdentity()
+			proxies[index] = proxy
+			stage.cells = append(stage.cells, proxy)
+		}
+		stages = append(stages, stage)
+	}
+	return proxies, stages
+}
+
 func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.ProcedureDeclaration, moduleState *moduleRuntime, arguments []procedureArgument, parentFrame *projectExecutionFrame) (result runtime.Variant, resultErr error) {
 	if procedure == nil {
 		return runtime.Variant{}, ErrUnknownProcedure
@@ -3534,6 +3648,7 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 			resultErr = errors.Join(resultErr, closeErr)
 		}
 	}()
+	aliasProxies, sourceAliasStages := sourceByRefAliasProxies(arguments)
 	for i, parameter := range procedure.Parameters {
 		if parameter == nil {
 			return runtime.Variant{}, fmt.Errorf("%w: parameter %d of %s", ErrUnsupportedArgument, i+1, procedure.Name)
@@ -3802,7 +3917,11 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 					}
 				}
 			}
-			if err := frame.BindReference(parameter.Name, argument.cell); err != nil {
+			boundCell := argument.cell
+			if proxy := aliasProxies[i]; proxy != nil {
+				boundCell = proxy
+			}
+			if err := frame.BindReference(parameter.Name, boundCell); err != nil {
 				return runtime.Variant{}, err
 			}
 			// A proxy cell (array element, UDT field, class property) yields a
@@ -4086,6 +4205,18 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 	c.resumeState = resumeExecutionState{}
 	c.executeDepth = 0
 	c.callDepth++
+	// Register source-level alias commits only after every argument and the
+	// return slot have been validated and the activation is attached. This
+	// defer runs before frame teardown and also publishes accepted writes when
+	// the VBA body exits through a runtime error or a procedure Exit signal.
+	defer func() {
+		for _, stage := range sourceAliasStages {
+			if commitErr := stage.commit(); commitErr != nil {
+				resultErr = errors.Join(resultErr, fmt.Errorf("commit source ByRef alias group: %w", commitErr))
+			}
+		}
+	}()
+
 	// Keep the execution frame transactional. VBA runtime errors are returned
 	// normally, while an unexpected Go panic must still unwind every piece of
 	// interpreter state before it propagates to the host.
