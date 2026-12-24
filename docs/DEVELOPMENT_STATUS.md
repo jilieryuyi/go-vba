@@ -749,7 +749,7 @@
 
 ## 2026-12-24 — Isolated cleanup claim guard
 
-- `closeOwnersIsolated` now shares the `inFlightOwners` identity guard with ordinary cleanup passes. A concurrent isolated caller skips an owner already claimed by another cleanup operation, preventing concurrent Release calls for the same owner.
+- `closeOwnersIsolated`, the direct terminal batch-release branch, and `closeOneOwned` now share the `inFlightOwners` identity guard with ordinary cleanup passes. A concurrent caller skips an owner already claimed by another cleanup operation, preventing concurrent Release calls for the same owner.
 - Successful isolated cleanup removes its pending-order entry; failed or still-pending owners are restored to the ordinary queue. Queue mirrors are removed when an isolated caller takes ownership.
 - Added `TestAutomationOwnedReferenceIsolatedCleanupClaimsOwnerOnlyOnce` to the existing runtime test file; no new test file was created.
 - Go tests remain unexecuted in this editing session. The reported runtime failures are not marked as verified; CI remains ignored.
