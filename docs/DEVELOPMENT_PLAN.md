@@ -5067,3 +5067,12 @@ The supplied failure log matches an earlier source/test revision, not the curren
 **Commit:** `f0fcf4c3d825bc3e1fb833720bbcd01a120c4dc4`. No Go tests were executed in this GitHub editing session; no pass is claimed. CI ignored.
 
 - [x] Applied Go struct-literal field alignment to the updated metadata helper and fixtures; formatting-only follow-up commit: `54aa289f7b9a455e857ae94463c05c635e02293b`.
+
+## 2026-12-25 — Final audit of nested UDT metadata fixtures
+
+- [x] Re-scanned the consolidated Host argument tests for arrays whose element defaults are identity-bearing `OuterRecord` UDT values. The nested UDT StageArray/ReadArray cases now declare `module.OuterRecord`; the remaining identity-less metadata defaults belong to object/scalar/empty-array cases and are not UDT identity omissions.
+- [x] Corrected the ReadArray rollback fixture's struct-literal indentation after adding its explicit element identity.
+- [x] Rechecked the shared test conversion helper on `main`: it now forwards `ElementTypeIdentity` into `runtimebridge.ArrayArgumentMetadata`.
+- [ ] Execute the focused nested UDT StageArray/ReadArray tests locally, then the Host argument package and full suite. This editing session has GitHub repository access but no local Go execution; no test pass is claimed. CI ignored.
+
+**Commit:** `6f796ea800200fe43b5d454d3498d8175092b2a8`.
