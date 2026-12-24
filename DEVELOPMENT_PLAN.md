@@ -54,3 +54,15 @@ Verification: the production RmDir/ChDir code already maps `fs.ErrNotExist` from
 Progress: 4/4 completed (100%).
 
 Verification: source inspection confirms the failing call resolves a nested field proxy through an array-element proxy; the field proxy now retains the nested UDT's runtime declaration identity when lexical lookup is unavailable, allowing ByRef declaration validation and forwarding to preserve the original storage contract. Go tests were not executed in this remote-edit workflow. CI results are intentionally ignored as requested.
+
+
+## Current task: Duplicate nested UDT array-field ByRef aliases
+
+- [x] Trace the duplicate-alias forwarding path through nested UDT field writeback and the deferred declaration lookup fallback.
+- [x] Extend the existing nested UDT writeback fallback to recover a matching registered declaration for identity-bearing values and for identity-less host values only when the existing host-UDT compatibility rule proves the declaration unambiguous.
+- [x] Keep regression coverage in the existing `internal/interpreter/udt_test.go` test `TestDuplicateNestedUDTArrayFieldByRefAliasesSurviveForwarding`; no new test file.
+- [x] Review the fallback to ensure same-named declarations with different identities are not conflated.
+
+Progress: 4/4 completed (100%).
+
+Verification: source review confirms recovery is restricted to the field's declared type name and the exact registered module identity; identity-less values additionally require `acceptsIdentitylessHostUDT`, and ambiguous identities are rejected. Go tests were not executed in this remote-edit workflow. CI results are intentionally ignored as requested.
