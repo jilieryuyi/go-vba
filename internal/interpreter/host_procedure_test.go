@@ -9404,9 +9404,13 @@ func TestHostParamArrayRejectsReferenceBeforeHostCallbacks(t *testing.T) {
 		Name: "HostParamArrayReferenceRejected",
 		Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
-			procedure("Consume", ast.SubProcedure, []*ast.Parameter{
-				{Name: "items", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true, IsArray: true},
-			}, nil, ""),
+			&ast.ProcedureDeclaration{
+				Name: "Consume",
+				Kind: ast.SubProcedure,
+				Parameters: []*ast.Parameter{
+					{Name: "items", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true, IsArray: true},
+				},
+			},
 		},
 	}
 	if err := ctx.RegisterModule(module); err != nil {
@@ -10218,14 +10222,9 @@ func TestSnapshotHostArgumentTransactionsPreservesCoordinatorIdentityPanicCause(
 	}
 	// Keep descriptor sampling independent from Coordinator.Identity so that
 	// the identity callback's panic is reported by its own capability boundary.
-	reference := &fixedHostTransactionDescriptorReference{
-		atomicHostTransactionReference: base,
-		descriptor: runtime.HostArgumentTransactionDescriptor{
-			Coordinator: coordinator,
-			CoordinatorID: "atomic-host-coordinator",
-			DomainIdentity: "workbook-1",
-			Location: base.location,
-		},
+	reference := &coordinatorIdentityPanicReference{
+		coordinator: coordinator,
+		location: base.location,
 	}
 	parameters := []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef}}
 	supplied := []HostCallArgument{{Value: runtime.Empty(), Reference: reference}}
@@ -10238,6 +10237,35 @@ func TestSnapshotHostArgumentTransactionsPreservesCoordinatorIdentityPanicCause(
 	}
 }
 
+
+// coordinatorIdentityPanicReference provides a descriptor without invoking
+// Coordinator.Identity. Keeping it independent from the atomic reference fixture
+// makes the descriptor and identity panic boundaries unambiguous.
+type coordinatorIdentityPanicReference struct {
+	coordinator runtime.HostArgumentTransactionCoordinator
+	location runtime.HostArgumentTransactionLocation
+}
+
+func (r *coordinatorIdentityPanicReference) Read() (runtime.Variant, error) {
+	return runtime.Empty(), nil
+}
+
+func (r *coordinatorIdentityPanicReference) Write(runtime.Variant) error {
+	return nil
+}
+
+func (r *coordinatorIdentityPanicReference) ArgumentReferenceIdentity() string {
+	return r.location.Identity
+}
+
+func (r *coordinatorIdentityPanicReference) HostArgumentTransactionDescriptor() (runtime.HostArgumentTransactionDescriptor, error) {
+	return runtime.HostArgumentTransactionDescriptor{
+		Coordinator: r.coordinator,
+		CoordinatorID: "atomic-host-coordinator",
+		DomainIdentity: "workbook-1",
+		Location: r.location,
+	}, nil
+}
 
 type errorPanickingDescriptorReference struct {
 	*atomicHostTransactionReference

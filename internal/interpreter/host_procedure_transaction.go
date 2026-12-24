@@ -155,7 +155,7 @@ func snapshotHostArgumentTransactions(parameters []*ast.Parameter, supplied []Ho
 		}
 		reference := supplied[inputIndex].Reference
 		if isNilHostArgumentReference(reference) {
-			continue
+			return nil, fmt.Errorf("%w: ByRef argument %d has a nil Host reference", ErrUnsupportedArgument, inputIndex+1)
 		}
 		provider, ok := reference.(runtime.HostArgumentTransactionReference)
 		if !ok {
