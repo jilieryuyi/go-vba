@@ -4383,3 +4383,26 @@ The supplied failure log matches an earlier source/test revision, not the curren
 | Production change | No defect established; unchanged | 0% |
 
 **Verification boundary:** current-main source and test bodies were inspected remotely. No Go tests or race tests were executed. CI results are excluded.
+
+
+## 2026-12-24 — Audit native SAFEARRAY read pins and nested cleanup hand-off
+
+- [x] Traced BuildNativeAutomationSafeArray's construction lease, descriptor registration, nested child-scope registration, transfer into a temporary VARIANT, and PutElement/VariantClear ordering.
+- [x] Traced ElementWithScope's source-scope lease, native descriptor read pin, GetElement output cleanup registration, decode, and releaseRead hand-off.
+- [x] Confirmed reentrant Close from the active GetElement callback defers destruction to the final read release; independent Close callers wait for the active read/close attempt.
+- [x] Confirmed parent descriptor destruction is gated on retrying pending temporary VARIANT scopes, preventing destruction while a temporary still owns nested native references.
+- [x] Located existing regressions for concurrent SAFEARRAY reads/close, reentrant callback close, temporary VARIANT cleanup retry, and nested PutElement failure; no additional test file is warranted.
+- [ ] Run the existing Windows/amd64 SAFEARRAY and callback reentrancy tests on the originating local worktree. Static inspection cannot establish COM provider behavior or validate HRESULT/panic paths.
+- [ ] Reconcile the three previously reported failure messages against the exact local HEAD and complete test source before changing implementation.
+- [ ] If a current-main native test reproduces a defect, add the narrow regression to the existing SAFEARRAY Windows test file, fix the smallest production path, and rerun adjacent plus full local tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Construction lease and nested scope hand-off audit | Complete | 100% |
+| Element read pin and reentrant close audit | Complete | 100% |
+| Existing native regression coverage located | Complete; not executed | 100% |
+| Windows/amd64 execution | Blocked on local Windows worktree | 0% |
+| Reconcile original failure report with exact source revision | Pending exact local HEAD/source | 0% |
+| Production fix and local verification | Not started; no reproducible defect established here | 0% |
+
+**Verification boundary:** inspected current-main Windows-only source and existing test names remotely. No Go tests, Windows tests, or race tests were executed. CI results are excluded.
