@@ -3945,3 +3945,6 @@ No production or test change was needed: the current `main` already contains the
 | Adjacent Close cleanup and full-suite verification | Pending focused result | 0% |
 
 The change is source-reviewed, but this GitHub editing session cannot execute the repository's Go tests. No runtime pass is claimed. CI/Actions ignored.
+
+
+- [x] Follow-up cleanup: removed the obsolete global cleanup-registration version counter and corrected the `Close` comment to describe the actual queue-turn rule. Pending work is now determined by the authoritative three cleanup queues after all eligible queues have run, rather than a version change that cannot distinguish later queues from already-visited queues.
