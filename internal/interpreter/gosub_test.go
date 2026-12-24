@@ -4877,6 +4877,7 @@ func TestOnErrorGoToMinusOneInsideGoSubAllowsPlainResumeRetry(t *testing.T) {
 			"handlerCount = handlerCount + 1\n"+
 			"If handlerCount = 1 Then firstError = Err.Number\n"+
 			"If handlerCount = 2 Then secondError = Err.Number\n"+
+			"If handlerCount = 1 Then attempts = attempts + 1\n"+
 			"If handlerCount = 1 Then On Error GoTo -1\n"+
 			"If handlerCount = 1 Then Resume\n"+
 			"Resume Next\n"+
