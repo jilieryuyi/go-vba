@@ -6752,3 +6752,21 @@ Commit: `a32c8f065a37a9ed33a07f27a20d0e1ca8bd091a`. GitHub source editing does n
 | Full local Go suite | Pending focused verification | 0% |
 
 **Verification boundary:** production fence validation remains unchanged. Test fixture and plan updates are committed to main; no Go test execution or pass is claimed. CI/Actions ignored.
+
+## 2026-12-25 — Explicitly clean crashed WAL writer lease in Prepared-reservation recovery test
+
+- [x] Diagnosed `TestPreparedReservationCrashFailsClosed`: the helper process intentionally exits via `os.Exit(93)`, bypassing WAL `Close` and leaving its writer-lock marker behind. The parent then reopened the WAL without performing the explicit stale-lease cleanup required by the fail-closed writer-lease contract.
+- [x] After `cmd.Run`/successful process wait confirms the child has exited with the expected code, the parent now calls `RemoveVerifiedStaleHostArgumentTransactionWALWriterLease` with an explicit verification record before reopening the WAL.
+- [x] Kept production behavior fail-closed; no automatic PID-based stale-marker reclamation and no new test file.
+- [ ] Run `TestPreparedReservationCrashFailsClosed` locally, including the child crash and parent reopen path.
+- [ ] Run adjacent WAL writer-lease stale cleanup, writer exclusion, process-crash recovery, and Prepared-state recovery regressions; then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify crash helper's intentionally abandoned writer marker | Complete | 100% |
+| Add explicit verified stale-marker cleanup after child exit | Committed on main; runtime verification pending | 100% |
+| Focused Prepared-reservation crash recovery test | Pending local execution | 0% |
+| Adjacent WAL lease/recovery regressions | Pending local execution | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+**Verification boundary:** this is a test-harness lifecycle correction. The production writer lease remains fail-closed. Changes are committed to main; no Go test execution or pass is claimed. CI/Actions ignored.
