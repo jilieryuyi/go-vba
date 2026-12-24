@@ -352,3 +352,23 @@ Reconciled the latest Runtime follow-up against the exact current `main` source 
 | Run the full local Go suite | Blocked on an executable synchronized checkout | 0% |
 
 The execution environment has Go installed, but cloning the repository failed because `github.com` DNS resolution is unavailable. GitHub Actions/CI results are intentionally excluded. Next step on the synchronized Windows checkout: record `git rev-parse HEAD`, run the three tests individually with `-count=1 -v`, and if the Commit test times out, capture the complete goroutine dump before changing production synchronization. Keep all Runtime regressions in the existing grouped Runtime test files; add no new test file for this follow-up.
+
+
+## Runtime follow-up — overlapping clone cleanup and transaction reentrancy (2026-12-24)
+
+New local test evidence supersedes the earlier source-only completion claims for the three affected regressions. Reopened all three items; do not treat prior assertions as verified until the synchronized checkout passes focused tests.
+
+- [x] Fix overlapping cleanup retry admission for partial Clone rollback scopes: `retryCleanupStatus` now leaves `pendingCloneCleanup` attached to the transaction when another cleanup pass is active, while still allowing independently owned value cleanup to make progress. The clone rollback is retried by the next non-overlapping pass, avoiding a second Release attempt before the admitting StageBatch returns.
+- [x] Keep the change in the existing `internal/runtime/automation_owned_reference.go`; no new test file.
+- [ ] Reconcile `TestAutomationOwnedReferenceTransactionRollbackReleaseCanReenter`: local result reports two callback invocations during Rollback, although the grouped test expects one initial failed Release and one explicit later retry. Trace the exact owner/resource callback count on the synchronized checkout before changing the assertion or production cleanup behavior.
+- [ ] Diagnose `TestAutomationOwnedReferenceTransactionReentrantStageReleaseFailureIsRetryable`: Commit still does not return after the blocked callback is released. The current source path queues a rejected late Stage while cleanup is active, but the supplied failure contains no goroutine dump; capture all goroutines and identify the blocked lock/wait before altering synchronization.
+- [ ] Run all three focused tests individually and together, then the Runtime package and full local suite. CI results remain excluded.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Defer clone rollback retry during overlapping cleanup | Implemented on main; focused test not yet executable here | 85% |
+| Explain duplicate Rollback Release callback | Open; requires local callback/owner trace | 35% |
+| Find Commit reentrant Stage wait cycle | Open; requires full goroutine dump | 40% |
+| Focused and package verification | Blocked: no executable synchronized checkout in this GitHub-only session | 0% |
+
+Verification performed here: fetched the updated source from `main` and confirmed the overlap guard is present. No Go test or CI result is claimed. Latest main HEAD at plan update: `8a79384287b88fa47258fc17230505865bb8a8ef`. Next action is to sync this exact HEAD locally and run the three named tests with `-count=1 -v`; preserve goroutine dumps on the Commit timeout. Keep additional regressions beside the existing tests in `internal/runtime/automation_owned_reference_test.go`.
