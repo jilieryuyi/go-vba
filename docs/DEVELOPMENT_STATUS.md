@@ -1259,3 +1259,20 @@
 | Cache revision / re-entrant publication safety | Implemented; static review complete | 95% |
 | Focused and adjacent interpreter tests | Awaiting local execution | 0% |
 | Full local Go suite | Pending focused tests | 0% |
+
+
+## 2026-12-25 — Latest local regression report and fixes
+
+- Supplied local `go test ./... -json -timeout=300s` run timed out after 5m15s and reported 360 failures; the three visible latest failures were in `host_udt_array_byref_chain_test.go`.
+- Fixed the Host UDT member receiver path by checking receiver l-value storage before Object conversion in ordinary member resolution.
+- Fixed indexed external Property Get snapshot over-sharing: snapshots now belong to individual captured ByRef occurrences, while shared revision tracking continues to invalidate stale sibling captures. This matches the test contract: distinct explicit source occurrences each perform one initial Get, and nested forwarding of each captured reference reuses its own snapshot.
+- Changes committed directly to `main`; no new test files and no test expectation changes.
+- Focused tests have not been rerun after these fixes in this GitHub editing session. Treat implementation as pending verification, not passing.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Host UDT member receiver l-value resolution | Fix committed; unverified | 90% |
+| Indexed Property Get per-capture snapshot | Fix committed; unverified | 90% |
+| Shared revision invalidation | Retained; unverified against regressions | 90% |
+| Focused three-test regression group | Awaiting local rerun | 0% |
+| Full local test suite | Pending focused tests | 0% |
