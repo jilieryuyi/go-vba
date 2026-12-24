@@ -1707,3 +1707,10 @@
 - `safePublicHostPanicMessage` now directly invokes `fmt.Stringer.String()` under its recover boundary; `fmt.Sprint` had converted Stringer panics into `%!v(PANIC=...)`, preventing the expected stable fallback.
 - Transaction status lookup and recovery callback errors now retain `ErrInvalidHostArgumentTransaction` classification while preserving the original error in the unwrap chain (`errors.Join`). Existing hostile-diagnostics test reused.
 - Commits: `1b7463c49200fcc2b7ecf0f006605871efd2ab31` and `b4fe33ed52fbc0fc9f370ada07735f2e07231dd4`. Local tests pending; no pass claimed. Ignore CI/Actions.
+
+
+## 2026-12-25 — Registry lookup hostile diagnostics
+
+- The registry lookup panic branch already calls the hardened `safePublicHostPanicMessage`; the reported Stringer panic is addressed by the preceding shared helper fix.
+- Fixed returned registry errors to join `ErrInvalidHostArgumentTransaction` and the original error, preserving classification and cause inspection. Existing hostile-diagnostics test reused.
+- Commit: `a32c8f065a37a9ed33a07f27a20d0e1ca8bd091a`. Local test execution pending; no pass claimed. Ignore CI/Actions.
