@@ -1,3 +1,22 @@
+## 2026-12-25 — Correct error-92 handler assertion timing
+
+- [x] Confirmed the failing boundary test's handler was reached (the reported failure list contains only `errNumber`; `handlerCount` and the other assertions passed).
+- [x] The test read `Err.Number` after executing explicit `Resume Next`, which clears the active error state in the interpreter. Capture `Err.Number` inside the GoTo handler before `Resume Next`; retain the post-resume capture only for the `On Error Resume Next` case where no explicit handler runs.
+- [x] Kept the correction in the existing `internal/interpreter/gosub_test.go`.
+- [ ] Verify the two recovery-tail GoSub tests, the ordinary nested-execution isolation tests, and the error-92 boundary handler test locally.
+- [ ] Run adjacent GoSub/Return/Resume regressions and the full local Go suite. Ignore CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Error-92 boundary dispatch | Handler behavior already matched; test observed Err.Number after Resume Next | 100% diagnosis |
+| Err.Number assertion timing | Updated to capture before explicit Resume Next | 100% code / 0% runtime verification |
+| Focused regression suite | Not run | 0% |
+| Full local Go suite | Pending | 0% |
+
+Test-only commit: `37a5dd24fd4f1cdbe8d3fa99109efc2c70cf9593`. The runtime error-92 path was not changed. No test pass is claimed.
+
+---
+
 ## 2026-12-25 — Resume Next must consume inherited GoSub frames in recovery tails
 
 - [x] Reproduce the relevant control-flow ownership from the reported failures by tracing the two For Each regressions through `processElement`, `resumeLoopStatementTail`, and `executeWithGoSubFrames`.
