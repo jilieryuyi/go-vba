@@ -612,6 +612,13 @@ func (a *publicHostAdapter) ReadMemberWithNamedArguments(name string, arguments 
 			publicArgs[i].Reference = publicArgumentReference(argument.Reference)
 		}
 	}
+	// Zero-argument property reads remain on the stable ReadMember path.
+	// The optional capability is only needed when the caller supplies getter
+	// arguments; invoking it for a plain property can reject unrelated members.
+	if len(arguments) == 0 {
+		value, err := a.object.ReadMember(name)
+		return value.inner.Clone(), nil, err
+	}
 	if reader, ok := a.object.(HostMemberReaderWithNamedArguments); ok {
 		value, updated, err := reader.ReadMemberWithNamedArguments(name, publicArgs)
 		internal := make([]runtime.NamedArgument, len(updated))
@@ -621,11 +628,7 @@ func (a *publicHostAdapter) ReadMemberWithNamedArguments(name string, arguments 
 		}
 		return value.inner.Clone(), internal, err
 	}
-	if len(arguments) != 0 {
-		return runtime.Variant{}, nil, fmt.Errorf("%w: member %q received %d getter arguments", ErrHostMemberNamedArgumentsUnsupported, name, len(arguments))
-	}
-	value, err := a.object.ReadMember(name)
-	return value.inner.Clone(), nil, err
+	return runtime.Variant{}, nil, fmt.Errorf("%w: member %q received %d getter arguments", ErrHostMemberNamedArgumentsUnsupported, name, len(arguments))
 }
 
 func (a *publicHostAdapter) LetMember(name string, value runtime.Variant) error {
