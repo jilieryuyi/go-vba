@@ -1080,3 +1080,11 @@ Important newly verified contract conflict:
 - Re-traced `executeWithGoSubFramesMode`: ordinary nested frames bubble inherited `Return` signals when they have not pushed their own GoSub address; `executeGoSubContinuationFrames` explicitly opts into consuming inherited frames for a suspended recovery tail. The frame cursor is synchronized back on defer, including error/panic unwinding.
 - Cross-checked existing tests for unrelated Execute isolation, nested-loop cursor sharing, panic retention, both For Each Resume Next cases, and On...GoSub midpoint dispatch. The two For Each `total` assertions now use `Float64()`; other division-result checks in this test file were already typed correctly.
 - No production edit is justified by static evidence alone. Please run the focused tests against current main (HEAD before this note: `fb71da6d1c63997e1abcc405b2d44ee5e677d7a7`) and send the complete focused output if anything fails. No Go tests were run in this editing session. Ignore CI/Actions.
+
+
+## Continuation — HostAdapter independent dependent-stage drain during Clone Rollback failure
+
+- Commit `73057b541445fc644c8c6a9d4e06816d82f0d96d` corrects the existing regression fixture in `host_argument_test.go`.
+- Root cause: partial `CloneOwnedObjectReferences` failure immediately runs its own rollback. `completionRaceStageOwner{failFirst:true}` failed there, not during Adapter.Close; the first Close retry therefore succeeded and returned nil, contrary to the test's intended scenario.
+- Fixture now uses `failCalls: 2`: first failure during initial clone rollback, second during first Adapter.Close retry; expected Release calls are 2 after first Close and 3 after second Close. Independent dependent-stage Release remains exactly once; dependent snapshot remains blocked until Clone Rollback succeeds; underlying Host Close occurs once only after convergence.
+- Production Close/drain implementation was inspected and left unchanged. Run the focused test and adjacent HostAdapter cleanup regressions locally; no test pass is claimed. Ignore CI/Actions.
