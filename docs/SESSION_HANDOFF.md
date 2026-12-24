@@ -1053,3 +1053,9 @@ Important newly verified contract conflict:
   `go test ./internal/interpreter -run '^(TestForEachResumeNextInsideNestedGoSubPreservesAllReturnFrames|TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion)$' -count=1 -v -timeout 60s`
 - Then run adjacent nested GoSub/For Each Resume Next, Return-frame, and full local suite. Ignore CI/Actions.
 - No local Go tests were run in this editing session; runtime continuation behavior is not yet verified.
+
+## Follow-up — interpret the reported nested GoSub test failure
+
+- The supplied `TestForEachResumeNextInsideNestedGoSubPreservesAllReturnFrames` output contains only the `total` assertion failure. Its expected outer/inner visits, both nested GoSub tails, after-call count, handler count, one-time enumerator creation, continuation cleanup, and procedure-frame cleanup did not report failures. This points to the `/` result's Double subtype assertion, not a demonstrated GoSub return-frame loss.
+- The supplied midpoint diagnostic says `want 3` at the CInt preflight, but current main's `wantCInt` for 0.5 is 0. This is a stale-checkout signal; verify `git rev-parse HEAD` after pulling `d7a0f5c` or newer before diagnosing runtime coercion.
+- No further runtime changes are justified without a synchronized focused run. Continue with the focused command in the preceding handoff section; no local tests were run here.
