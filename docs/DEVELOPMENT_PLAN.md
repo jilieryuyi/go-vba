@@ -3974,3 +3974,21 @@ Verification: the failing lookup occurred before any array-field resolution beca
 | Windows regression execution | Pending updated Windows checkout | 0% |
 
 **Verification:** remote source inspection confirms the child scope is registered before nested allocation, the Close path signals waiters on both completion and retryable cleanup failure, and `contextManagesEnvironment` is now a method in `context.go`. No local Go test execution was possible in this session.
+
+
+## 2026-12-24 — Synchronize SAFEARRAY late cleanup with scope completion
+
+- [x] When SAFEARRAY element/build scope lease acquisition fails, wait for any active scope close pass and inspect its final status before permitting late cleanup registration.
+- [x] Permit the late-cleanup path only when the scope reports `CleanupComplete`; reject scopes that retain failed resources or still have active uses.
+- [x] Add a regression test in the existing `automation_safearray_windows_test.go` file proving that an element read does not enter native SAFEARRAY APIs while the supplied scope retains a failed cleanup obligation.
+- [ ] Re-run the closed-scope element cleanup, concurrent Close, nested Put failure, and pending-scope regression tests on Windows.
+- [ ] Re-run `go test ./internal/interpreter` on the latest main checkout.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Synchronize element/build late cleanup with scope close completion | Committed on main; Windows execution pending | 100% |
+| Reject element reads while scope cleanup obligations remain | Committed on main; Windows execution pending | 100% |
+| Regression coverage for pending scope cleanup | Added to existing runtime test file; execution pending | 100% |
+| Windows regression execution | Pending updated Windows checkout | 0% |
+
+**Verification:** source inspection confirms both late-cleanup call sites wait for `WaitForClose` and require `CleanupComplete`. The new regression test is colocated with the existing native SAFEARRAY tests. No Go test execution was available in this session.
