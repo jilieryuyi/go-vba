@@ -1242,3 +1242,20 @@
 - Moved receiver-cell probing ahead of recursive UDT-parent classification in indexed member l-value resolution. This prioritizes the concrete storage location and avoids misclassifying Host Property Get UDT receivers as VBA Objects.
 - Fixed shared indexed-property identity derivation to occur before retaining private object-reference clones of index arguments. Previously each reconstructed ByRef proxy could key its snapshot on a newly retained clone, splitting one logical property location and producing an extra Get.
 - Local Go tests were not run in this session; verify the three targeted regressions.
+
+
+## 2026-12-25 — Current main Host UDT / indexed ByRef status
+
+- Current `main` HEAD: `b124501b606d71453de4397d01ce0d2c15694c1b`.
+- Latest source review confirms Host-returned UDT receivers are resolved as storage locations before Object dispatch, and indexed external Property Get proxies derive shared identity from the logical receiver/member/index tuple before retaining private index clones.
+- Shared snapshot reads/writes remain revision- and generation-guarded; owned Automation graphs are excluded from borrowed-value caching.
+- Related regressions remain consolidated in existing interpreter test files. No new test file was created.
+- Focused tests, adjacent interpreter tests, and the full local Go suite have not been executed in this session. CI/Actions are ignored and are not used as verification evidence.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Host UDT multidimensional ByRef alias path | Implemented; local verification pending | 95% |
+| Indexed external Property Get shared identity | Implemented; static review complete | 95% |
+| Cache revision / re-entrant publication safety | Implemented; static review complete | 95% |
+| Focused and adjacent interpreter tests | Awaiting local execution | 0% |
+| Full local Go suite | Pending focused tests | 0% |
