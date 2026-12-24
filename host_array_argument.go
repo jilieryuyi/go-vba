@@ -89,6 +89,7 @@ type publicHostArrayArgumentAdapter struct {
 type publicHostArrayTransactionReferenceAdapter struct {
 	runtime.ArrayArgumentReference
 	descriptor *publicHostArgumentTransactionReferenceAdapter
+	identity   HostArrayArgumentReferenceIdentity
 }
 
 type publicHostArrayTransactionLeaseReferenceAdapter struct {
@@ -101,6 +102,13 @@ func (r *publicHostArrayTransactionReferenceAdapter) ArgumentReferenceIdentity()
 }
 
 func (r *publicHostArrayTransactionReferenceAdapter) ArrayStorageIdentity() string {
+	// A transaction descriptor supplies the canonical transaction location,
+	// but must not suppress an explicitly advertised array-storage identity
+	// callback. The interpreter samples this callback during preflight and
+	// contains panics before opening the transaction.
+	if r.identity != nil {
+		return r.identity.ArrayStorageIdentity()
+	}
 	return r.descriptor.ArgumentReferenceIdentity()
 }
 
