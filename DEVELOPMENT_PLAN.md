@@ -1,3 +1,26 @@
+## 2026-12-25 — Duplicate directory-sync retry regression confirms failure precedes injected sync
+
+- [x] Inspect `TestFileMutationBatchRecoveryLeaseReleaseRetriesDirectorySyncFailure` on current `main`: it injects a one-shot directory sync error, expects the first Release to remove the marker before returning that error, then expects a retry to sync the absent marker exactly once.
+- [x] Compare the supplied failure with the prior `...ReleaseRetriesAfterDirectorySyncFailure` report: both fail on the first Release with the same `govba: remove recovery lease: read <hash>.recovery-lock: Access is denied` error instead of the injected sync error.
+- [x] Confirm the test never reaches its sync callback on this run; it therefore provides another reproduction of the shared pre-removal marker-read/removal failure, not a failure of the post-unlink directory-sync retry contract.
+- [x] Recheck current Windows remover: remote `main` uses a read-only handle for content/identity validation and a separate DELETE-only handle for unlink, with identity comparison. The supplied legacy `read <name>` error still cannot be reconciled with the fetched Release and platform helper error context.
+- [ ] Obtain local checkout SHA, dirty state, GOOS/GOARCH, and the exact local Release/read/remove implementations. Multiple independent tests continue to report an error format absent from current remote `main`; no speculative remote production edit is justified.
+- [ ] Identify the exact operation returning Access Denied in the user's active build before changing code; retain all marker/root/file identity protections.
+- [ ] After diagnosis, fix the shared platform path once and keep related regression tests in `host_argument_test.go`; rerun both directory-sync retry variants and the full recovery-lease regression set locally. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Trace duplicate test's unlink-then-sync expectations | Completed | 100% |
+| Confirm actual failure precedes injected sync callback | Completed | 100% |
+| Correlate with earlier directory-sync retry failure | Completed | 100% |
+| Reconcile local checkout with remote `main` | Pending user-local diagnostics | 0% |
+| Identify denied operation in active build | Pending | 0% |
+| Shared fix and focused/full local verification | Blocked on diagnostics | 0% |
+
+No production code was changed. The supplied run does not exercise the injected sync-failure branch, and its error signature remains inconsistent with the current remote source. No Go tests were executed in this GitHub editing session. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Gate-open retry reaches the same pre-removal marker-read failure
 
 - [x] Trace `TestFileMutationBatchRecoveryLeaseReleaseRetriesAfterGateOpenFailure`: the test temporarily replaces the operation gate file with a directory, expects Release to reject that gate, restores the original gate file, and retries the same lease.
