@@ -5900,7 +5900,10 @@ func TestEOFForOutputModeIsAlwaysTrue(t *testing.T) {
 }
 
 func TestEOFRejectsNegativeProviderSize(t *testing.T) {
-	ctx, _ := newFileIOContext()
+	ctx, fs := newFileIOContext()
+	// Input mode requires the provider to expose an existing file. Seed the
+	// stream before opening so this test reaches the negative Size validation.
+	fs.files["negative-size.txt"] = &memoryVBAStream{}
 	if err := ctx.OpenFileNumber(78, "negative-size.txt", VBAFileInput, VBAFileRead); err != nil {
 		t.Fatal(err)
 	}
