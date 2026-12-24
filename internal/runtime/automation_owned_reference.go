@@ -1991,29 +1991,51 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 	tx.cleanupPassGeneration++
 	passGeneration := tx.cleanupGeneration
 	passGenerationEpoch := tx.cleanupPassGeneration
-	// Assign order to any legacy/directly seeded pending entries before
-	// detaching the batch. Normal enqueue paths assign it at acquisition time.
-	// pendingImmediate normally mirrors entries in pending, but keep it as an
-	// independent admission source as well: lifecycle observers and reentrant
-	// paths may publish an immediate owner before ordinary queue publication.
-	pending := tx.pending
-	tx.pending = nil
-	pendingSet := make(map[*AutomationOwnedValue]struct{}, len(pending))
-	for _, owner := range pending {
-		if owner != nil {
-			pendingSet[owner] = struct{}{}
+	// Assign order to legacy/directly seeded pending entries before
+	// detaching. An isolated close may own an entry that was re-published by a
+	// reentrant callback; never detach that identity into a second Release
+	// batch. Keep its queue mirrors for the current claimant's failure path.
+	if tx.inFlightOwners == nil {
+		tx.inFlightOwners = make(map[*AutomationOwnedValue]struct{})
+	}
+	pending := make([]*AutomationOwnedValue, 0, len(tx.pending)+len(tx.pendingImmediate))
+	retainedInFlight := make([]*AutomationOwnedValue, 0)
+	retainedImmediate := make([]*AutomationOwnedValue, 0)
+	pendingSet := make(map[*AutomationOwnedValue]struct{}, len(tx.pending)+len(tx.pendingImmediate))
+	for _, owner := range tx.pending {
+		if owner == nil {
+			continue
 		}
+		if _, exists := pendingSet[owner]; exists {
+			continue
+		}
+		pendingSet[owner] = struct{}{}
+		if _, inFlight := tx.inFlightOwners[owner]; inFlight {
+			retainedInFlight = append(retainedInFlight, owner)
+			continue
+		}
+		pending = append(pending, owner)
 	}
 	for _, owner := range tx.pendingImmediate {
 		if owner == nil {
 			continue
 		}
-		if _, exists := pendingSet[owner]; !exists {
-			pending = append(pending, owner)
-			pendingSet[owner] = struct{}{}
+		if _, exists := pendingSet[owner]; exists {
+			if _, inFlight := tx.inFlightOwners[owner]; inFlight {
+				retainedImmediate = append(retainedImmediate, owner)
+			}
+			continue
 		}
+		pendingSet[owner] = struct{}{}
+		if _, inFlight := tx.inFlightOwners[owner]; inFlight {
+			retainedInFlight = append(retainedInFlight, owner)
+			retainedImmediate = append(retainedImmediate, owner)
+			continue
+		}
+		pending = append(pending, owner)
 	}
-	tx.pendingImmediate = nil
+	tx.pending = retainedInFlight
+	tx.pendingImmediate = retainedImmediate
 	ownerSequences := make(map[*AutomationOwnedValue]uint64, len(pending))
 	for _, owner := range pending {
 		tx.assignPendingOrderLocked(owner)
