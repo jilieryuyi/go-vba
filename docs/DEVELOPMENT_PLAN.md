@@ -4854,3 +4854,16 @@ The supplied failure log matches an earlier source/test revision, not the curren
 - [x] Change the initial-attempt expectation from the previous eager-retry count `2/1/0` to the required `1/1/0`.
 - [x] Assert the exact callback order across initial cleanup and explicit retry: `temporary Release → CoReleaseMarshalData → temporary Release retry → CoReleaseMarshalData retry → IStream Release`.
 - [ ] Execute the focused Windows test and adjacent marshaled-interface tests on the synchronized latest `main`.
+
+## 2026-12-25 — Compound marshal-failure cleanup retention
+
+**Goal:** a failed marshal operation must not lose either the temporary AddRef or unexpected IStream Release obligation when both compensating releases fail.
+
+1. [x] Trace the failed-HRESULT branch and identify that `errors.Join` did not provide one aggregate retry handle for both cleanup scopes.
+2. [x] Compose the temporary-reference and unexpected-stream cleanup scopes into one `NativeAutomationReferenceCleanupError`.
+3. [x] Preserve retry order: temporary AddRef Release first, unexpected stream Release second.
+4. [x] Add a compound-failure regression to the existing marshaled-interface Windows test file; assert both initial attempts, both explicit retries, order, and terminal scope status.
+5. [ ] Execute the new regression and the existing failed-HRESULT / marshal-data retry tests on Windows with `-count=1`.
+6. [ ] Execute all adjacent marshaled-interface tests, then the full local Go suite; ignore CI.
+
+**Progress:** source and regression committed; Windows execution remains pending (0% verified).
