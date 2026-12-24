@@ -1428,18 +1428,17 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 			deferCloneRetry := false
 			if errors.As(err, &cloneErr) && cloneErr != nil && cloneErr.Cleanup != nil {
 				tx.mu.Lock()
-				// Publish the ordinary partial-Clone retry boundary atomically
-				// with queue admission. Rollback may start between admission and
-				// StageBatch's explicit retry; without this early marker its
-				// incidental terminal drain can consume the same scope first.
-				deferCloneRetry = cloneErr.deferFirstRetry || cloneErr.cleanupPanicked()
-				if !deferCloneRetry {
-					cloneErr.deferFirstRetry = true
-				}
+				// CloneOwnedAutomationValue has already made the initial rollback
+				// attempt before returning this error. Keep every retained scope
+				// behind the caller's explicit RetryCleanup boundary, regardless
+				// of whether that first attempt returned an error or panicked.
+				// Retrying only panic-classified scopes here can run a second
+				// Clone Release before this batch releases its earlier candidate
+				// owners, and can consume one of several independent panic
+				// obligations during the initial StageBatch return.
+				deferCloneRetry = true
+				cloneErr.deferFirstRetry = true
 				tx.enqueueCloneCleanupWithOrderLocked(cloneErr, sequence)
-				// Enqueue may promote a cleanup panic to deferred retry. Read
-				// the final decision only after that normalization is complete.
-				deferCloneRetry = deferCloneRetry || cloneErr.deferFirstRetry && cloneErr.cleanupPanicked()
 				tx.mu.Unlock()
 			}
 			owners := ownedValueMapValues(cells, next)
