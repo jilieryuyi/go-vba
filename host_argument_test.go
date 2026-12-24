@@ -15319,6 +15319,19 @@ func TestMutationBatchRecoveryLeaseCancellationWhileWaitingForGateDoesNotLeakWai
 		t.Fatal(err)
 	}
 
+	// A lease marker does not keep the short-lived operation gate locked.
+	// Hold the gate explicitly so the contender is deterministically queued
+	// inside acquireHostArgumentTransactionMutationBatchRecoveryGateWithOpener.
+	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGateAtRoot(
+		context.Background(), store.root, store.rootIdentity, filepath.Base(store.gatePath(request)),
+	)
+	if err != nil {
+		if releaseErr := owner.Release(); releaseErr != nil {
+			t.Fatalf("release original owner after gate setup failure: %v", releaseErr)
+		}
+		t.Fatal(err)
+	}
+
 	ctx := &observedDoneContext{
 		Context: context.Background(),
 		done: make(chan struct{}),
@@ -15330,10 +15343,15 @@ func TestMutationBatchRecoveryLeaseCancellationWhileWaitingForGateDoesNotLeakWai
 		result <- acquireErr
 	}()
 
+	// Done is observed by the gate wait's select only after the local
+	// semaphore is unavailable, so cancellation cannot race with a free gate.
 	<-ctx.entered
 	close(ctx.done)
 	if err := <-result; !errors.Is(err, context.Canceled) {
 		t.Fatalf("queued Acquire error=%v; want context.Canceled", err)
+	}
+	if err := gate.Close(); err != nil {
+		t.Fatalf("release held operation gate: %v", err)
 	}
 	if err := owner.Release(); err != nil {
 		t.Fatalf("release original owner: %v", err)
@@ -15349,8 +15367,6 @@ func TestMutationBatchRecoveryLeaseCancellationWhileWaitingForGateDoesNotLeakWai
 		t.Fatalf("Release after canceled waiter: %v", err)
 	}
 }
-
-
 func TestFileMutationBatchRecoveryFencingEpochRejectsExhaustedCounter(t *testing.T) {
 	root := t.TempDir()
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
