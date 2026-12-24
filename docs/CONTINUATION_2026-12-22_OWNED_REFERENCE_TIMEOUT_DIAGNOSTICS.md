@@ -161,3 +161,25 @@ The latest supplied local report names three failures on the user's checkout:
 ### Verification boundary and next action
 
 The supplied assertions are treated as local test evidence, but no Go execution is available in this GitHub-only editing session. Do not infer a test pass from source inspection or CI. On the Windows checkout that produced the report, synchronize to the exact `main` SHA above and run the three tests individually with `-count=1 -v`, capturing the complete output and checkout SHA. Then run the three tests together in one process. Use the first isolated failure's exact state to implement the narrowest fix; keep all regression coverage in `internal/runtime/automation_owned_reference_test.go` and `internal/runtime/automation_owned_value_test.go` (or the existing grouped file already containing the Replace test). Ignore CI results.
+
+
+## Implementation update — 2026-12-24 (main)
+
+Production changes committed at `e8d57e14ae1e6b3f567ddc22356a7024d952bfc4`:
+
+1. The two StageBatch validation-rejection paths (cell outside transaction and declared VARTYPE mismatch) now use `closeOwnersIsolated`. This keeps cleanup of rejected candidates isolated from older queued staged owners, including owners displaced by callback re-entry.
+2. Added transaction-level `cleanupRetryDeferred`. A retry started while another cleanup pass is active sets this marker. `LifecycleStatus` remains incomplete after the overlapping passes drain their queues; a subsequent non-overlapping pass clears the marker only when it proves quiescence.
+
+Plan status after this commit:
+
+| Work item | Status | Progress |
+|---|---|---:|
+| StageBatch reentrant rejected-candidate cleanup isolation | Implemented; focused test not executed | 90% |
+| Reentrant retry lifecycle status remains incomplete until a fresh pass | Implemented; focused test not executed | 90% |
+| Replace close-before-enqueue handoff | Still unresolved; do not mark complete | 60% |
+| Add/adjust grouped Runtime regressions | Existing three regression tests already cover the reported cases; no extra test files added | 80% |
+| Focused tests and full local suite | Not run; GitHub editing environment has no Go test execution | 0% |
+
+The Replace assertion remains the next implementation target. Its failing test has a concrete interleaving: the old resource is already closing; the rejected replacement's Release callback calls owner.Close, releases the old callback, and waits for it; the replacement cleanup then fails once. The current `retainPendingCleanup`/Close handoff is intended to request a follow-up drain, but the observed final owner still contains one pending scope despite two replacement Release attempts. Before changing this path, inspect `AutomationResourceScope.Close`'s concurrent-closing semantics and preserve the rule that a scope currently being closed is not treated as successfully discharged merely because a concurrent Close call returns nil.
+
+Verification: source edits were committed directly to `main`; no Go tests were run in this environment. Do not interpret the commit or CI status as a test pass.
