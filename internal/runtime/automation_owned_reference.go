@@ -1106,15 +1106,28 @@ func (tx *AutomationOwnedReferenceTransaction) closeOneOwned(owner *AutomationOw
 
 	tx.mu.Lock()
 	tx.assignPendingOrderLocked(owner)
-	tx.mu.Unlock()
-
-	tx.mu.Lock()
+	if tx.inFlightOwners == nil {
+		tx.inFlightOwners = make(map[*AutomationOwnedValue]struct{})
+	}
+	if _, inFlight := tx.inFlightOwners[owner]; inFlight {
+		tx.mu.Unlock()
+		return nil
+	}
+	if owner.isClosedAndClean() {
+		delete(tx.pendingOrder, owner)
+		tx.mu.Unlock()
+		return nil
+	}
+	tx.inFlightOwners[owner] = struct{}{}
 	tx.activeCleanupOperations++
 	tx.mu.Unlock()
+
 	err := owner.Close()
+	stillPending := owner.cleanupPendingStatus()
 	tx.mu.Lock()
 	tx.activeCleanupOperations--
-	if err != nil {
+	delete(tx.inFlightOwners, owner)
+	if err != nil || stillPending {
 		tx.mergePendingLocked([]*AutomationOwnedValue{owner})
 	} else {
 		delete(tx.pendingOrder, owner)
@@ -1789,7 +1802,11 @@ func (tx *AutomationOwnedReferenceTransaction) closeOwners(owners []*AutomationO
 		// quiescence boundary. Still release newly transferred owners now;
 		// leaving them behind the older queue would also suppress their callbacks.
 		ownerSet := make(map[*AutomationOwnedValue]struct{}, len(owners))
-		for _, owner := range owners { if owner != nil { ownerSet[owner] = struct{}{} } }
+		for _, owner := range owners {
+			if owner != nil {
+				ownerSet[owner] = struct{}{}
+			}
+		}
 		batch := make([]*AutomationOwnedValue, 0, len(owners))
 		remaining := tx.pending[:0]
 		for _, owner := range tx.pending {
@@ -1800,32 +1817,10 @@ func (tx *AutomationOwnedReferenceTransaction) closeOwners(owners []*AutomationO
 			}
 		}
 		tx.pending = remaining
-		if len(batch) == 0 {
-			tx.mu.Unlock()
-			return nil
-		}
-		sort.SliceStable(batch, func(i, j int) bool {
-			return tx.pendingOrder[batch[i]] > tx.pendingOrder[batch[j]]
-		})
-		tx.activeCleanupOperations++
-		tx.activeTerminalCleanupOperations++
 		tx.mu.Unlock()
-		var cleanupErr error
-		failed := make([]*AutomationOwnedValue, 0, len(batch))
-		for _, owner := range batch {
-			if err := owner.Close(); err != nil {
-				cleanupErr = errors.Join(cleanupErr, err)
-				failed = append(failed, owner)
-			} else if owner.cleanupPendingStatus() {
-				failed = append(failed, owner)
-			}
-		}
-		tx.mu.Lock()
-		tx.mergePendingLocked(failed)
-		tx.activeTerminalCleanupOperations--
-		tx.activeCleanupOperations--
-		tx.mu.Unlock()
-		return cleanupErr
+		// Route the selected batch through the same per-owner in-flight claim
+		// used by other isolated cleanup paths.
+		return tx.closeOwnersIsolated(batch)
 	}
 	tx.mu.Unlock()
 	_, err := tx.retryCleanupStatus(terminalCloneRetry)
