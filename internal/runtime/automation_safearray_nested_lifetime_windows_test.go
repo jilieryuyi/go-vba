@@ -191,19 +191,19 @@ func TestNativeAutomationSafeArrayNestedVariantClearFailureRetriesChildDestroy(t
 	if !errors.As(firstCloseErr, &panicErr) {
 		t.Fatalf("first scope Close error=%v, want NativeAutomationCallbackPanicError from nested SafeArrayDestroy", firstCloseErr)
 	}
-	if destroyCalls != 1 || clearCalls != 1 {
-		t.Fatalf("first cleanup calls: destroy=%d VariantClear=%d, want 1 each", destroyCalls, clearCalls)
+	if destroyCalls != 1 || clearCalls != 2 {
+		t.Fatalf("first cleanup calls: destroy=%d VariantClear=%d, want one nested destroy attempt and two temporary VARIANT clears", destroyCalls, clearCalls)
 	}
 	if err := scope.Close(); err != nil {
 		t.Fatalf("scope Close retry: %v", err)
 	}
-	if destroyCalls != 2 || clearCalls != 2 {
-		t.Fatalf("retry calls: destroy=%d VariantClear=%d, want 2 each", destroyCalls, clearCalls)
+	if destroyCalls != 2 || clearCalls != 3 {
+		t.Fatalf("retry calls: destroy=%d VariantClear=%d, want nested destroy retry and one additional VariantClear retry", destroyCalls, clearCalls)
 	}
 	if err := scope.Close(); err != nil {
 		t.Fatalf("idempotent scope Close: %v", err)
 	}
-	if destroyCalls != 2 || clearCalls != 2 {
+	if destroyCalls != 2 || clearCalls != 3 {
 		t.Fatalf("idempotent Close repeated cleanup: destroy=%d VariantClear=%d", destroyCalls, clearCalls)
 	}
 	if got := items[0].Value.([]AutomationValue)[0].Value; got != int32(123) {
