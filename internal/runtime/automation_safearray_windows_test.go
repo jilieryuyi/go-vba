@@ -2657,3 +2657,72 @@ func TestNativeAutomationSafeArrayCloseWaitsForEveryConcurrentElementReader(t *t
 		t.Fatalf("final state: pointer=%#x closed=%v activeReads=%d", array.pointer, array.closed, array.activeReads)
 	}
 }
+
+
+func TestNativeAutomationSafeArrayCloseReservationRejectsConcurrentTransfer(t *testing.T) {
+	oldDestroy := safeArrayDestroyCall
+	defer func() { safeArrayDestroyCall = oldDestroy }()
+
+	const pointer = uintptr(0x995500)
+	enteredDestroy := make(chan struct{})
+	releaseDestroy := make(chan struct{})
+	var destroyMu sync.Mutex
+	destroyCalls := 0
+	safeArrayDestroyCall = func(got uintptr) uintptr {
+		if got != pointer {
+			t.Errorf("SafeArrayDestroy pointer=%#x, want %#x", got, pointer)
+		}
+		destroyMu.Lock()
+		destroyCalls++
+		destroyMu.Unlock()
+		close(enteredDestroy)
+		<-releaseDestroy
+		return 0
+	}
+
+	var scope AutomationResourceScope
+	array := &NativeAutomationSafeArray{pointer: pointer}
+	resource, err := scope.Own(array.Close)
+	if err != nil {
+		t.Fatalf("register SAFEARRAY cleanup: %v", err)
+	}
+	array.resource = resource
+
+	closeDone := make(chan error, 1)
+	go func() { closeDone <- array.Close() }()
+	<-enteredDestroy
+
+	if got := array.Pointer(); got != 0 {
+		t.Fatalf("Pointer while Close owns reservation=%#x, want zero", got)
+	}
+	transferred, transferErr := array.TransferToVariant()
+	if transferErr == nil {
+		t.Fatalf("TransferToVariant succeeded during reserved Close: %#x", transferred)
+	}
+	if transferred != 0 {
+		t.Fatalf("rejected transfer returned pointer %#x, want zero", transferred)
+	}
+	destroyMu.Lock()
+	callsDuringReservation := destroyCalls
+	destroyMu.Unlock()
+	if callsDuringReservation != 1 {
+		t.Fatalf("SafeArrayDestroy calls during reservation=%d, want one", callsDuringReservation)
+	}
+
+	close(releaseDestroy)
+	if err := <-closeDone; err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope Close: %v", err)
+	}
+	destroyMu.Lock()
+	finalDestroyCalls := destroyCalls
+	destroyMu.Unlock()
+	if finalDestroyCalls != 1 {
+		t.Fatalf("SafeArrayDestroy calls=%d, want exactly one", finalDestroyCalls)
+	}
+	if array.pointer != 0 || !array.closed || array.closing {
+		t.Fatalf("final state: pointer=%#x closed=%v closing=%v", array.pointer, array.closed, array.closing)
+	}
+}
