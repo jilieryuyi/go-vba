@@ -1,3 +1,13 @@
+## Continuation — 2026-12-25 StageArray hostile error fixture
+
+- Failure: `TestPublicHostTransactionDataCallbacksContainHostileErrors/StageArray` failed `errors.Is(err, sentinel)`.
+- Root cause: the test passed a zero-value Variant and empty metadata. StageArray's legitimate pre-callback validation returned first; the hostile callback was never called. Read/Stage/ReadArray test inputs did reach their callbacks.
+- Test-only fix in `host_argument_test.go`: construct a valid one-element Long array with matching Long element default and bounds, and pass a valid location to StageArray. No production behavior weakened.
+- Commit: `c36c374061791ea2ef4a7d3dbe6f7a2a25be65ac`; plan/status commits are immediately after it.
+- Run focused test: `go test -count=1 -run='^TestPublicHostTransactionDataCallbacksContainHostileErrors$' -v -parallel=1 -timeout=1m0s .`. Then adjacent hostile error/panic and StageArray ownership/cleanup tests. No local Go tests executed; CI/Actions ignored.
+
+---
+
 ## Continuation — 2026-12-25 UDT dynamic Variant-array stream decoding
 
 - Reported failure: `TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPreservesDestination` at `internal/interpreter/get_put_file_test.go`.
