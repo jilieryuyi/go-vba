@@ -722,7 +722,7 @@ func (tx *nativeLeaseObservingArrayStageTransaction) Close() error {
 func newNativeArrayStageFixture(t *testing.T, owner *retryScalarStageNativeOwner) (runtimebridge.Variant, HostArrayArgumentMetadata, *nativeLeaseObservingArrayStageTransaction, *publicHostArgumentTransactionAdapter) {
 	t.Helper()
 	bounds := []runtimebridge.ArrayBound{{Lower: 0, Upper: 0}}
-	array, err := runtimebridge.ArrayWithBounds(bounds, runtimebridge.Nothing())
+	array, err := runtimebridge.ArrayWithBounds(bounds, runtimebridge.ObjectValue(owner))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1152,15 +1152,25 @@ func (tx *commitFailureNestedArrayHostTransaction) Commit(context.Context) error
 
 func (tx *commitFailureNestedArrayHostTransaction) Close() error {
 	tx.closeCalls++
+	var result error
+	// A failed release in one retained snapshot must not prevent cleanup of
+	// the independent metadata snapshot. Each successfully closed graph is
+	// cleared immediately; only the graph with pending leases is retried.
 	if tx.storedArray.Kind() != runtimebridge.NothingKind {
-		if err := runtimebridge.CloseOwnedObjectReferences(tx.storedArray); err != nil { return err }
-		tx.storedArray = runtimebridge.Nothing()
+		if err := runtimebridge.CloseOwnedObjectReferences(tx.storedArray); err != nil {
+			result = errors.Join(result, err)
+		} else {
+			tx.storedArray = runtimebridge.Nothing()
+		}
 	}
 	if tx.storedDefault.Kind() != runtimebridge.NothingKind {
-		if err := runtimebridge.CloseOwnedObjectReferences(tx.storedDefault); err != nil { return err }
-		tx.storedDefault = runtimebridge.Nothing()
+		if err := runtimebridge.CloseOwnedObjectReferences(tx.storedDefault); err != nil {
+			result = errors.Join(result, err)
+		} else {
+			tx.storedDefault = runtimebridge.Nothing()
+		}
 	}
-	return nil
+	return result
 }
 
 func TestStageArrayCommitFailureRetriesHostOwnedNestedGraphReleaseBeforeCloseCompletes(t *testing.T) {
