@@ -633,3 +633,26 @@
 |---|---|---:|
 | Lower OA boundary conversion fix | Committed on `main` | 100% |
 | Focused and neighboring date conversion tests | Pending local execution | 0% |
+
+
+## 2026-12-24 — Delayed recovery worker recovery-gate diagnostic cross-check
+
+- TestDelayedRecoveryWorkerCannotPublishAfterSuccessorConflict uses the same shared Windows recovery lease gate opener as the previously diagnosed lease-handoff tests.
+- The supplied error says 'NtCreateFile relative recovery gate open-if'. That literal operation label exists in the pre-fallback implementation, not current main. Current source in host_argument_transaction_mutation_batch_recovery_gate_open_windows.go attempts FILE_CREATE and retries with FILE_OPEN only on STATUS_OBJECT_NAME_COLLISION; its native operation label omits open-if. The access mask was subsequently narrowed in 516d01d808a3a3adca29b425f1666f75f63a8e75.
+- No additional runtime change was made: the supplied trace cannot demonstrate a failure in the current implementation. This is a source revision / stale test binary mismatch until reproduced against current source.
+- Required target-host command after syncing the latest main:
+  ```powershell
+  git fetch origin
+  git checkout main
+  git pull --ff-only origin main
+  git rev-parse HEAD
+  go clean -testcache
+  go test . -run '^TestDelayedRecoveryWorkerCannotPublishAfterSuccessorConflict$' -count=1 -v -timeout 15s
+  ```
+- If it still fails, capture git status --short, exact HEAD, go env GOMOD GOOS GOARCH, and the updated NTSTATUS operation label. Do not run git clean -fdx unless all untracked files are disposable.
+- No Go tests were executed here; no pass is claimed. CI results remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Cross-check supplied diagnostic against current Windows implementation | Complete | 100% |
+| Rebuild exact current main and run focused Windows test | Awaiting target-host execution | 0% |
