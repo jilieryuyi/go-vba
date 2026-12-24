@@ -1541,7 +1541,7 @@ func TestVBAErrorFunctionProtocolCases(t *testing.T) {
 	if err := ctx.DeclareVariable("result", runtime.Double(0)); err != nil {
 		t.Fatal(err)
 	}
-	if err := ctx.Execute(parseStatementsForContext("On Error Resume Next\\nresult = 1 / 0")); err != nil {
+	if err := ctx.Execute(parseStatementsForContext("On Error Resume Next\nresult = 1 / 0")); err != nil {
 		t.Fatalf("record runtime error: %v", err)
 	}
 	for _, expression := range []string{"Error()", "Error$()", "Err.Description"} {
