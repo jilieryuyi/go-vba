@@ -2217,33 +2217,38 @@ No production code was changed in this checkpoint: the live source already conta
 
 ## 2026-12-25 — Typed-nil ParamArray reference preflight coverage
 
-- [x] Extended the existing `TestHostProcedureRejectsParamArrayReferenceBeforeAdapterCallbacks` in `internal/interpreter/host_procedure_test.go` with a second invocation whose `Reference` contains a typed-nil `*leaseAwareHostReference`.
-- [x] Asserted that the typed-nil ParamArray reference returns `ErrUnsupportedArgument` and that the adapter event log remains empty. The original non-nil reference case remains intact.
-- [x] Kept the regression adjacent to the existing ParamArray/ByVal/typed-nil Host preflight tests; no new test file and no production change.
-- [x] Static source review confirms the ParamArray branch rejects any non-nil interface reference before the typed-nil ByRef branch or any identity/transaction/lease/read callback. A typed-nil pointer in the interface therefore follows the early ParamArray rejection.
-- [ ] Run `go test ./internal/interpreter -run '^TestHostProcedureRejectsParamArrayReferenceBeforeAdapterCallbacks
-- [ ] Run adjacent Host preflight tests, then `go test ./internal/interpreter -count=1`.
-- [ ] Run `go test ./... -json -timeout=300s` locally after focused/package verification. Ignore CI/Actions entirely.
+- [x] Extended the existing `TestHostProcedureRejectsParamArrayReferenceBeforeAdapterCallbacks` in `internal/interpreter/host_procedure_test.go` with a typed-nil `*leaseAwareHostReference`.
+- [x] Asserted `ErrUnsupportedArgument` and no adapter callbacks for both ordinary and typed-nil references.
+- [x] Kept coverage in the existing consolidated test file; no production change and no new test file.
+- [ ] Run focused and full local Go tests after obtaining a local checkout. Go is installed, but GitHub DNS resolution failed in the prior editing session.
+- [ ] Ignore CI/Actions.
 
 | Work item | Status | Progress |
 |---|---|---:|
-| Existing ParamArray non-nil reference regression | Present | 100% |
-| Typed-nil ParamArray reference regression | Added; static review complete | 100% |
-| Production preflight ordering audit | Complete; no production change justified | 100% |
-| Focused local Go execution | Pending; Go toolchain exists but checkout is unavailable and outbound GitHub network resolution failed | 0% |
+| ParamArray ordinary and typed-nil regression coverage | Added; static review complete | 100% |
+| Focused local Go execution | Pending local execution | 0% |
 | Interpreter package and full local suite | Pending local execution | 0% |
 
-Test commit: `e5343d69e2760b75249131824acd9a96d41abea0`. No test pass is claimed; CI/Actions ignored.
- -count=1 -v` after obtaining a local checkout of the updated main branch. Go is installed in the current shell, but `git clone` failed because `github.com` could not be resolved.
-- [ ] Run adjacent Host preflight tests, then `go test ./internal/interpreter -count=1`.
-- [ ] Run `go test ./... -json -timeout=300s` locally after focused/package verification. Ignore CI/Actions entirely.
+Test commit: `e5343d69e2760b75249131824acd9a96d41abea0`. No test pass is claimed.
+
+## 2026-12-25 — Nested Host array/UDT replacement ownership regressions
+
+- [x] Reconciled the three user-reported failures in `host_array_transaction_outcome_test.go` and `host_nested_array_udt_rollback_test.go`.
+- [x] In `TestHostArrayReplacementRetriesNestedUDTArrayObjectLeaves`, explicitly closed the temporary element node after `SetArrayAt` retained its independent clone, then closed the source array after creating the Host-owned clone.
+- [x] In `TestHostUDTReplacementRetriesNestedArrayObjectLeaves`, closed the source UDT graph after creating the Host-owned clone. This ensures the test measures the Host-owned replacement graph rather than also counting construction-time source references.
+- [x] In `TestHostNestedArrayUDTPartialCloneRollbackRetriesMultipleFailedLeaves`, changed the assertion to count pending leaf references across transaction cleanup handles. One clone transaction intentionally groups multiple failed leaves into one `PendingObjectReferenceCleanup`; the assertion now expects one handle containing two outstanding references.
+- [x] Reused the existing two test files; no new test files and no production-code changes.
+- [x] Static review confirms the cleanup call sites and `PendingObjectReferenceCleanup.Status` semantics match the revised assertions.
+- [ ] Run the three reported tests with `-count=1 -v`.
+- [ ] Run the related Host array/UDT transaction test group and `go test ./internal/interpreter -count=1`.
+- [ ] Run `go test ./... -json -timeout=300s` locally after focused/package verification. CI/Actions results are ignored.
 
 | Work item | Status | Progress |
 |---|---|---:|
-| Existing ParamArray non-nil reference regression | Present | 100% |
-| Typed-nil ParamArray reference regression | Added; static review complete | 100% |
-| Production preflight ordering audit | Complete; no production change justified | 100% |
-| Focused local Go execution | Pending; Go toolchain exists but checkout is unavailable and outbound GitHub network resolution failed | 0% |
+| Source graph cleanup in nested array-of-UDT fixture | Corrected; static review complete | 100% |
+| Source graph cleanup in UDT-with-array fixture | Corrected; static review complete | 100% |
+| Multi-leaf pending cleanup assertion semantics | Corrected; static review complete | 100% |
+| Focused local Go execution | Pending; no local checkout/network access in this session | 0% |
 | Interpreter package and full local suite | Pending local execution | 0% |
 
-Test commit: `e5343d69e2760b75249131824acd9a96d41abea0`. No test pass is claimed; CI/Actions ignored.
+Test commits: `77b2195b5486b7b08cefb9fdebf83c7b4786c8c8`, `eaa1318fe08e12d675389e1ecd7ba756c7854b2f`. These are test corrections based on ownership/API semantics; no runtime pass is claimed. CI/Actions ignored.
