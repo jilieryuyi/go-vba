@@ -3481,3 +3481,19 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 |---|---|---:|
 | Align nil receiver test with documented read semantics | Committed on main | 100% |
 | Target-host verification | Awaiting execution | 0% |
+
+
+## 2026-12-24 — Environment child registration versus parent Close contention
+
+- [x] Traced the failure to the parent's dispatch read lock held briefly by NewChildEnvironmentChecked while it registers the child; Close intentionally uses TryLock to avoid reentrant Host-callback deadlocks.
+- [x] Confirmed ErrEnvironmentClosing is a transient, valid result if Close attempts its TryLock before the child constructor releases that read lease, even though the child is subsequently returned as successfully registered.
+- [x] Updated the existing TestEnvironmentChildCreationRacesWithParentClose in internal/interpreter/context_test.go to retry Close after both goroutines join when the initial result is ErrEnvironmentClosing, then assert ErrEnvironmentCleanupPending for the durable registered-child state.
+- [x] Preserved production lock semantics and consolidated regression coverage in context_test.go; no new test file.
+- [ ] Run the focused race test repeatedly and the interpreter package tests on a Go-capable checkout. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose TryLock contention versus registered-child cleanup | Complete | 100% |
+| Stabilize the existing race regression test | Committed on main | 100% |
+| Focused repeated race test | Pending local execution | 0% |
+| Interpreter package verification | Pending local execution | 0% |
