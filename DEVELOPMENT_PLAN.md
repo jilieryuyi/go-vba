@@ -2363,3 +2363,23 @@ Audit-only follow-up to `2851ff2a7901d8dc244f5094d134d13945ff7847`; no productio
 | Runtime constructor and coercion ownership audit | Complete; no confirmed defect | 100% |
 | Interpreter caller-side ownership handoff audit | Pending | 0% |
 | Focused and full local Go execution | Blocked; not run | 0% |
+
+
+## 2026-12-25 — Interpreter caller-side Variant ownership handoff audit
+
+- [x] Rechecked the UDT default-construction path in `internal/interpreter/context.go`: field defaults are produced recursively by `variableDefaultForType`; fixed/unallocated array fields are structural wrappers; the completed UDT is built with `UserDefinedValueWithIdentity`. These default-construction sites do not independently acquire native object-reference leases.
+- [x] Rechecked assignment and array transaction cleanup in `internal/interpreter/arrays.go`: assignment RHS temporaries are released through `releaseAssignmentTemporary`; ReDim/Erase snapshots and staged values are closed through `closeTransactionSnapshot`; failed releases are retained for context Close retry.
+- [x] Rechecked procedure argument handoff: ByVal evaluated owned graphs are released by `releaseBoundArgumentValues` after activation cloning; ByRef cells are borrowed and intentionally skipped. Source ByRef alias stages own their cloned snapshots under a dedicated owner token and release retired/current values in reverse order.
+- [x] No unclosed object-bearing temporary or missing owner-transfer boundary was established in these inspected call paths. No production change or new test file was justified by this static audit.
+- [ ] Continue the open Host UDT/array ByRef alias investigation: determine why the two explicit source aliases can still cause more than one Host Record setter call, and verify that the alias grouping key is stable across independently resolved nested l-values. Add any regression to the existing `internal/interpreter/host_udt_array_byref_chain_test.go`.
+- [ ] Execute focused Host UDT/array ByRef tests, interpreter package tests, and the full local Go suite when a synchronized local checkout is available. CI/Actions are ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| UDT default constructor caller ownership audit | Complete; no independent lease acquisition found | 100% |
+| Assignment / ReDim / Erase temporary cleanup audit | Complete; failed cleanup remains retryable | 100% |
+| Procedure ByVal / ByRef ownership handoff audit | Complete; ByVal release and ByRef borrowing paths confirmed | 100% |
+| Host UDT/array alias grouping and single setter root cause | Pending; source-level investigation required | 0% |
+| Focused and full local Go verification | Blocked; no synchronized local Go execution environment in this session | 0% |
+
+Static review only; no Go compilation or tests were executed. No runtime pass is claimed. CI/Actions ignored.
