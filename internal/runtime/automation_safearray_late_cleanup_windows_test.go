@@ -114,8 +114,7 @@ func TestBuildNativeAutomationSafeArrayClosedScopeDoesNotRetryFailedDestroyImmed
 }
 
 
-func TestFailedNestedSafeArrayTransferRetainsChildScopeForCleanupRetry(t *testing.T) {
-	transferErr := errors.New("injected nested SAFEARRAY transfer failure")
+func TestNestedSafeArrayChildScopeCleanupRetriesThroughParent(t *testing.T) {
 	cleanupErr := errors.New("injected nested SAFEARRAY destroy failure")
 	child := &AutomationResourceScope{}
 	parent := &AutomationResourceScope{}
@@ -138,10 +137,6 @@ func TestFailedNestedSafeArrayTransferRetainsChildScopeForCleanupRetry(t *testin
 	closeErr := child.Close()
 	if closeErr == nil || !errors.Is(closeErr, cleanupErr) {
 		t.Fatalf("child scope Close error = %v, want nested cleanup failure", closeErr)
-	}
-	gotErr := errors.Join(transferErr, closeErr)
-	if !errors.Is(gotErr, transferErr) || !errors.Is(gotErr, cleanupErr) {
-		t.Fatalf("transfer cleanup error = %v, want transfer and cleanup causes", gotErr)
 	}
 	if cleanupCalls != 1 {
 		t.Fatalf("nested cleanup calls before parent retry = %d, want 1", cleanupCalls)
