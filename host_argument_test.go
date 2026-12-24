@@ -2820,6 +2820,9 @@ func TestCrossQueueCloneRollbackPrerequisiteBlocksDependentStageUntilRetry(t *te
 	if err := adapter.retryPendingCloneCleanup(); err == nil || !strings.Contains(err.Error(), "injected initial clone rollback release failure") {
 		t.Fatalf("first Clone Rollback retry = %v, want injected failure", err)
 	}
+	if cloneOwner.calls != 2 {
+		t.Fatalf("Clone Rollback Release calls after failed explicit retry = %d, want 2", cloneOwner.calls)
+	}
 	if cloneToken.Owner() != hostCleanupOwnerClone || len(adapter.pendingCloneCleanup) != 1 {
 		t.Fatalf("failed Clone Rollback ownership/queue = %q/%d", cloneToken.Owner(), len(adapter.pendingCloneCleanup))
 	}
