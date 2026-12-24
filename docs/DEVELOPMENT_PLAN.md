@@ -5324,3 +5324,10 @@ No Go tests were executed in this session. This entry records queue reconciliati
 | Host argument package/full-suite verification | Pending focused run | 0% |
 
 Code commit: `11736b7c3653d49e9846356ef8049c2e0c211106`.
+
+
+## 2026-12-25 — StageBatch partial-Clone retry assertion correction
+
+- [x] Reconciled the existing StageBatch regression with the current explicit retry contract: the initial Clone rollback attempt occurs inside CloneOwnedAutomationValue; StageBatch independently releases earlier successful candidate owners and retains the failed Clone scope without retrying it again before returning.
+- [x] Renamed and updated the same-file test to assert one partial rollback attempt before return, one queued Clone scope, and the second attempt only after explicit RetryCleanup.
+- [ ] Run the focused regression and adjacent StageBatch panic/concurrency tests locally, then Runtime package and full local suite. No Go tests ran in this session; CI/Actions excluded.
