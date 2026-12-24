@@ -3157,3 +3157,16 @@ Implementation commit: `e7a5299901f9d1a70ab4dee064040a914c6ba35d`.
 | Isolate execution-frame target transfer / Return behavior | Pending | 0% |
 | Revalidate current-main 32767 range expectation | Pending | 0% |
 | Focused and full local verification | Pending | 0% |
+
+## 2026-12-25 — Verify On GoSub label indexing before frame transfer
+
+- [x] Strengthened the midpoint test so every listed midpoint checks its exact `CInt` result, not only the 2.5 case.
+- [x] For the upper-even midpoint, build an execution frame from the parsed procedure and assert its label index resolves `Second` to the actual `Second:` statement before checking the emitted GoSub signal.
+- [ ] Run the focused midpoint regression. If conversion, label indexing, and signal assertions pass but the end-to-end result still falls through, isolate the frame loop's PC transition and Return restoration.
+- [ ] Re-run the current-main 32767 range case, adjacent selector tests, interpreter package, and full suite locally. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Verify all midpoint CInt expectations and selected label index | Complete | 100% |
+| Isolate execution-frame PC transition / Return restoration | Pending | 0% |
+| Revalidate 32767 and run focused/full tests | Pending | 0% |
