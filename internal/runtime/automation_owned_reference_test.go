@@ -9902,7 +9902,17 @@ func TestAutomationOwnedReferenceLifecycleStatusIncludesImmediateReentrantCleanu
 		t.Fatalf("RetryCleanup: %v", err)
 	}
 	if releases != 1 {
-		t.Fatalf("immediate cleanup Release calls = %d, want 1", releases)
+		tx.mu.Lock()
+		pending, immediate := len(tx.pending), len(tx.pendingImmediate)
+		activeCleanup, activeTerminal := tx.activeCleanupOperations, tx.activeTerminalCleanupOperations
+		inFlight := len(tx.inFlightOwners)
+		tx.mu.Unlock()
+		owner.mu.Lock()
+		ownerClosed, ownerClosing := owner.closed, owner.closing
+		ownerPending := len(owner.pendingCleanup)
+		ownerCleanup := owner.cleanup != nil
+		owner.mu.Unlock()
+		t.Fatalf("immediate cleanup Release calls = %d, want 1 (tx pending=%d immediate=%d activeCleanup=%d activeTerminal=%d inFlight=%d; owner closed=%v closing=%v pendingCleanup=%d cleanup=%v; scope=%+v)", releases, pending, immediate, activeCleanup, activeTerminal, inFlight, ownerClosed, ownerClosing, ownerPending, ownerCleanup, scope.Status())
 	}
 	state, complete = tx.LifecycleStatus()
 	if state != AutomationOwnedReferenceTransactionRolledBack || !complete {
