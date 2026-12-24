@@ -6278,17 +6278,41 @@ func TestAutomationOwnedReferenceRollbackDuringConcurrentStageBatches(t *testing
 	releasesBBeforeCandidates := gateB.releases
 	gateB.mu.Unlock()
 
+	// Hold the first rejected candidate inside Release so the second
+	// StageBatch deterministically queues its rejected owner behind an active
+	// single-owner cleanup. The first cleanup must drain that immediate work
+	// after its callback returns; otherwise both owners remain in transaction
+	// residue despite both StageBatch calls having returned.
+	gateA.mu.Lock()
+	gateA.closeBlock = true
+	gateA.closeStarted = make(chan struct{})
+	gateA.closeRelease = make(chan struct{})
+	closeStartedA, closeReleaseA := gateA.closeStarted, gateA.closeRelease
+	gateA.mu.Unlock()
+
 	close(releaseA)
+	select {
+	case <-closeStartedA:
+	case <-time.After(2 * time.Second):
+		t.Fatal("first rejected candidate did not enter Release")
+	}
 	close(releaseB)
-	for label, done := range map[string]<-chan error{"first": batchA, "second": batchB} {
-		select {
-		case err := <-done:
-			if err == nil {
-				t.Fatalf("%s StageBatch succeeded after transaction Rollback", label)
-			}
-		case <-time.After(2 * time.Second):
-			t.Fatalf("%s StageBatch did not finish after Rollback", label)
+	select {
+	case err := <-batchB:
+		if err == nil {
+			t.Fatal("second StageBatch succeeded after transaction Rollback")
 		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("second StageBatch did not finish while first Release was blocked")
+	}
+	close(closeReleaseA)
+	select {
+	case err := <-batchA:
+		if err == nil {
+			t.Fatal("first StageBatch succeeded after transaction Rollback")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("first StageBatch did not finish after its Release callback returned")
 	}
 
 	gateA.mu.Lock()
@@ -6622,6 +6646,9 @@ type rollbackStageCloneGate struct {
 	block bool
 	started chan struct{}
 	release chan struct{}
+	closeBlock bool
+	closeStarted chan struct{}
+	closeRelease chan struct{}
 	releases int
 }
 
@@ -6643,7 +6670,12 @@ func (o *rollbackStageCloneObject) CloneAutomationObjectReference() (Object, err
 func (o *rollbackStageCloneObject) Close() error {
 	o.gate.mu.Lock()
 	o.gate.releases++
+	block, started, release := o.gate.closeBlock, o.gate.closeStarted, o.gate.closeRelease
 	o.gate.mu.Unlock()
+	if block {
+		close(started)
+		<-release
+	}
 	return nil
 }
 
