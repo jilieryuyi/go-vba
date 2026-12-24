@@ -3609,3 +3609,18 @@ Verification: identity-bearing layout registration still requires a real registe
 | Focused and adjacent local tests | Pending | 0% |
 
 Verification: the test now satisfies its own `Option Explicit` contract and can reach the control-flow behavior it intends to test. Go tests were not executed in this remote GitHub-edit workflow.
+
+
+## 2026-12-24 — Correct caller error-mode expectation in nested Exit Sub test
+
+- [x] Confirmed `TestExitSubInsideDoAndNestedWithRestoresProcedureFrame` never installs a caller error handler.
+- [x] Replaced `assertProcedureFrameRestored` (which requires Resume Next) with `assertProcedureFrameRestoredWithoutHandler`.
+- [ ] Run the focused regression and adjacent Exit Sub / Do / nested With tests locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Verify caller's configured error mode | Complete | 100% |
+| Correct the test's restoration assertion | Committed on `main`; awaiting focused test | 100% |
+| Focused and adjacent local tests | Pending | 0% |
+
+Verification: the reported all-false/empty error state is the correct restored state for this caller. The test assertion, not the procedure-frame restoration behavior, was inconsistent with the setup. Go tests were not executed in this remote GitHub-edit workflow.
