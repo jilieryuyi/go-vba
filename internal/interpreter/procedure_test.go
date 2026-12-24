@@ -2024,6 +2024,7 @@ func TestExitFunctionInsideForEachAndNestedWithRestoresProcedureFrame(t *testing
 	module := &ast.Module{Name: "ExitFunctionNestedScopes", Declarations: []ast.Declaration{
 		procedure("LeaveFunction", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
 			"LeaveFunction = 99\n"+
+				"Dim item As Long\n"+
 				"For Each item In items\n"+
 				"  With outerObject\n"+
 				"    .Value = .Value + item\n"+
