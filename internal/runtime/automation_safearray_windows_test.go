@@ -2530,6 +2530,61 @@ func TestBuildNativeAutomationSafeArrayRetriesFailedUnknownVariantClear(t *testi
 }
 
 
+func TestNativeAutomationSafeArrayTransferRetriesPendingVariantCleanup(t *testing.T) {
+	const pointer = uintptr(0xabc3f0)
+	var ownerScope AutomationResourceScope
+	array := &NativeAutomationSafeArray{pointer: pointer}
+	resource, err := ownerScope.Own(array.Close)
+	if err != nil {
+		t.Fatalf("register SAFEARRAY owner: %v", err)
+	}
+	array.resource = resource
+
+	cleanupFailure := errors.New("pending element VariantClear failed")
+	cleanupCalls := 0
+	var pendingScope AutomationResourceScope
+	if _, err := pendingScope.Own(func() error {
+		cleanupCalls++
+		if cleanupCalls == 1 {
+			return cleanupFailure
+		}
+		if closeErr := array.Close(); !errors.Is(closeErr, ErrAutomationResourceCleanupInProgress) {
+			return fmt.Errorf("reentrant Close error=%v, want cleanup-in-progress", closeErr)
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("register pending temporary cleanup: %v", err)
+	}
+	array.retainVariantCleanup(&pendingScope)
+
+	if transferred, err := array.TransferToVariant(); !errors.Is(err, cleanupFailure) || transferred != 0 {
+		t.Fatalf("first TransferToVariant=(%#x, %v), want cleanup failure and no transfer", transferred, err)
+	}
+	if got := array.Pointer(); got != pointer {
+		t.Fatalf("pointer after failed cleanup=%#x, want %#x", got, pointer)
+	}
+	if cleanupCalls != 1 {
+		t.Fatalf("cleanup calls after failed transfer=%d, want 1", cleanupCalls)
+	}
+
+	transferred, err := array.TransferToVariant()
+	if err != nil || transferred != pointer {
+		t.Fatalf("retry TransferToVariant=(%#x, %v), want (%#x, nil)", transferred, err, pointer)
+	}
+	if cleanupCalls != 2 {
+		t.Fatalf("cleanup calls after successful transfer=%d, want 2", cleanupCalls)
+	}
+	if got := array.Pointer(); got != 0 {
+		t.Fatalf("wrapper pointer after transfer=%#x, want 0", got)
+	}
+	if err := ownerScope.Close(); err != nil {
+		t.Fatalf("owner scope Close after transfer: %v", err)
+	}
+	if err := array.Close(); err != nil {
+		t.Fatalf("wrapper Close after transfer: %v", err)
+	}
+}
+
 func TestNativeAutomationSafeArrayTransferHandsOffDestructionToVariantClear(t *testing.T) {
 	oldCreate, oldDestroy, oldClear := safeArrayCreateCall, safeArrayDestroyCall, variantClearCall
 	defer func() {
