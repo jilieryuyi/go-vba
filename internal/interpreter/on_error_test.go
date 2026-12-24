@@ -2933,13 +2933,41 @@ func TestProcedureExitSignalKindMatrix(t *testing.T) {
 			if test.procedureKind == ast.FunctionProcedure || test.procedureKind == ast.PropertyGetProcedure {
 				returnType = &ast.TypeReference{Name: "Long"}
 			}
-			module := &ast.Module{Name: "ExitSignalMatrix", Declarations: []ast.Declaration{
-				procedure("CheckExit", test.procedureKind, nil, returnType, test.statement),
-			}}
-			if err := ctx.RegisterModule(module); err != nil {
-				t.Fatalf("register module: %v", err)
+			var err error
+			if test.procedureKind == ast.PropertyLetProcedure || test.procedureKind == ast.PropertySetProcedure {
+				// Property Let/Set accessors are invoked by assigning the property,
+				// not by calling the accessor name as an ordinary procedure.
+				valueType := &ast.TypeReference{Name: "Long"}
+				invocation := "item.Value = 1"
+				if test.procedureKind == ast.PropertySetProcedure {
+					valueType = &ast.TypeReference{Name: "Object", IsObject: true}
+					invocation = "Set item.Value = Nothing"
+				}
+				module := &ast.Module{Name: "ExitSignalMatrix", Kind: ast.ClassModule, Declarations: []ast.Declaration{
+					procedure("Value", test.procedureKind, []*ast.Parameter{{
+						Name: "value", Type: valueType, Passing: ast.ByVal,
+					}}, nil, test.statement),
+				}}
+				if err = ctx.RegisterClassModule(module); err != nil {
+					t.Fatalf("register class module: %v", err)
+				}
+				instance, createErr := ctx.Evaluate(parseExpressionForContext("New ExitSignalMatrix"))
+				if createErr != nil {
+					t.Fatalf("create class instance: %v", createErr)
+				}
+				if err = ctx.DeclareVariable("item", instance); err != nil {
+					t.Fatalf("declare class instance: %v", err)
+				}
+				err = ctx.Execute(parseStatementsForContext(invocation))
+			} else {
+				module := &ast.Module{Name: "ExitSignalMatrix", Declarations: []ast.Declaration{
+					procedure("CheckExit", test.procedureKind, nil, returnType, test.statement),
+				}}
+				if err = ctx.RegisterModule(module); err != nil {
+					t.Fatalf("register module: %v", err)
+				}
+				err = ctx.Execute(parseStatementsForContext("CheckExit"))
 			}
-			err := ctx.Execute(parseStatementsForContext("CheckExit"))
 			if test.wantError {
 				if !errors.Is(err, ErrInvalidExitTarget) {
 					t.Fatalf("execution error = %v, want ErrInvalidExitTarget", err)
