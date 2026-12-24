@@ -5608,9 +5608,12 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 		if int64(len(data)) > file.recordLen {
 			return fmt.Errorf("Put: %w: value width %d exceeds Random record length %d", ErrBadRecordLength, len(data), file.recordLen)
 		}
-		buffer := make([]byte, int(file.recordLen))
-		copy(buffer, data)
-		return c.PutFileRecord(number, record, buffer)
+		// PutFileRecord deliberately accepts a short serialized payload:
+		// it writes only that prefix and leaves any pre-existing bytes in
+		// the rest of the fixed-length record untouched. Padding here would
+		// overwrite the record suffix with zeroes before the stream layer
+		// has a chance to preserve it.
+		return c.PutFileRecord(number, record, data)
 	}
 	return c.PutFileBytes(number, position, data)
 }
