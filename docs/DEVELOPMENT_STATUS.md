@@ -591,3 +591,17 @@
 | Retain ErrClassRegistryBusy across failed class registration | Committed on `main` | 100% |
 | Focused retry regression | Pending local execution | 0% |
 | Adjacent registration and interpreter tests | Pending local execution | 0% |
+
+
+## 2026-12-24 — Cross-project panic unwind error-mode regression
+
+- The reported assertions used `assertProcedureFrameRestored`, which requires `ResumeNext=true`, but the test had not configured Resume Next in either EvaluationContext. Both contexts therefore correctly started with the default `false` state.
+- Updated `TestCrossProjectPanicUnwindsEveryFrameAndPreservesStaticStorage` to execute `On Error Resume Next` in caller and target before the panic and retry. This makes the test exercise restoration of a non-default state instead of comparing against an uninitialized default.
+- Committed directly to `main`: `dd13983c5a1144c446dc82c82a6634e662f46bf7`.
+- No interpreter behavior change was warranted by this failure. Local Go tests have not been executed; no pass is claimed. CI results are ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Correct panic-unwind test fixture | Committed on `main` | 100% |
+| Focused regression execution | Pending local execution | 0% |
+| Adjacent project execution tests | Pending local execution | 0% |
