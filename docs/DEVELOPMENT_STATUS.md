@@ -1327,3 +1327,11 @@
 - No test source or expected count was changed. Compilation and local tests remain unverified.
 
 - Follow-up commits `1218bf6`, `a1db78f`, `ba8c6b1` capture Environment ownership per snapshot, keep alias publication/rebase order deterministic, and preserve errors from indexed snapshot publication after a committed Put.
+
+
+## 2026-12-25 — New local test regressions
+
+- User-reported full suite: timed out after 5m15s; 357 failures. Visible failures are `TestCloneOwnedObjectReferencesForRollsBackPartialArrayRetention` (first Class disposed after recursive retain failure) and two Host UDT array ByRef alias tests (Record setter invoked twice instead of once).
+- Static review: runtime `CloneOwnedObjectReferencesFor` tracks successful object leaves in `objectReferenceTransaction` and rolls back in reverse acquisition order. The first-class disposal symptom still needs tracing across the caller's original reference lease and `classInstance.RetainObjectReferenceFor`; no rollback behavior was changed speculatively.
+- Static review: source-language procedure binding uses `frame.BindReference(parameter.Name, argument.cell)`; nested UDT field writes call `parent.assignValue`, reaching the Host setter for each assignment. The two explicit alias captures have separate cells, and the existing Host Automation transaction coordinator is not used by this normal VBA procedure call.
+- No test source or assertions changed. No Go compilation/tests run in this session. Both issues remain open.
