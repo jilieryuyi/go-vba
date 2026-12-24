@@ -1562,3 +1562,18 @@
 | Test comment cleanup | Complete | 100% |
 | Focused GoSub regression tests | Pending local execution | 0% |
 | Full local Go suite | Pending | 0% |
+
+
+## 2026-12-25 — Nested If On Error GoTo -1 state-handoff audit
+
+- Re-read `TestOnErrorGoToMinusOneInsideSingleLineIfRetainsResumeCursor` in the existing `gosub_test.go`. The handler executes `On Error GoTo -1` from a selected If body, then reaches `Resume Next` in the outer handler stream.
+- `newExecutionFrame` stores the passed `*resumeExecutionState` pointer, and nested If dispatch uses `c.Execute(branch.Body)`. Both frames therefore share the same procedure recovery state. `OnErrorReset` should see `handlerActive` and set `resumePending`; Resume accepts either state and consumes the pending flag on acceptance.
+- Static inspection does not establish why the reported local run produced error 20; no speculative runtime change was made. Need exact synchronized-main output to distinguish a false `handlerActive` at reset time from a lost `resumePending` after nested Execute.
+- No Go tests executed in this GitHub-only session. CI/Actions ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Nested If recovery-state source trace | Complete | 100% |
+| Reported error 20 root cause | Runtime trace needed | 60% |
+| Runtime fix | Not justified | 0% |
+| Local verification | Pending | 0% |
