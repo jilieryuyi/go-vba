@@ -422,5 +422,12 @@ func (c *EvaluationContext) SeekFileRecord(number int, record int64) (int64, err
 	if err := seekVBAStreamStart(file.stream, offset); err != nil {
 		return 0, fmt.Errorf("Seek: %w", err)
 	}
+	// Loc reports the last completed Random record. Before any record has
+	// completed, expose the selected initial record as the logical position;
+	// later successful Gets/Puts replace it, while subsequent Seeks do not
+	// overwrite an already established last-record value.
+	if file.lastLoc == 0 {
+		file.lastLoc = record
+	}
 	return record, nil
 }
