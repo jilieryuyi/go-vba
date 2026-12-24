@@ -55,7 +55,9 @@ $tests = @(
     'TestAutomationOwnedReferenceLifecycleStatusRetainsReentrantRetryIncompleteState',
     'TestAutomationOwnedValueRetriesRejectedReplacementWithoutClosingCurrentValue',
     'TestAutomationOwnedReferenceBeginRetainsNestedCloneRollbackFailure',
-    'TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases'
+    'TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases',
+    'TestAutomationOwnedValueReplaceRetainsCleanupWhenOwnerClosesBeforeEnqueue',
+    'TestAutomationOwnedReferenceLifecycleStatusIncludesImmediateReentrantCleanup'
 )
 $failed = @()
 foreach ($testName in $tests) {
