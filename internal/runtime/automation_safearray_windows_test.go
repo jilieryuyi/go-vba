@@ -1384,8 +1384,11 @@ func TestBuildNativeAutomationSafeArrayCleansUpWhenNestedPutFails(t *testing.T) 
 	if createCalls != 2 || putCalls != 1 || clearCalls != 1 {
 		t.Fatalf("before scope cleanup: create=%d put=%d clear=%d, want 2, 1, 1", createCalls, putCalls, clearCalls)
 	}
-	if len(destroyed) != 0 {
-		t.Fatalf("descriptors destroyed before scope cleanup: %v", destroyed)
+	// The nested builder closes its child scope immediately on recursive
+	// PutElement failure. The parent still owns the outer descriptor and
+	// releases it only when the caller closes the parent scope.
+	if !reflect.DeepEqual(destroyed, []uintptr{0x5200}) {
+		t.Fatalf("descriptors destroyed before parent scope cleanup: %v, want nested descriptor only", destroyed)
 	}
 	if err := scope.Close(); err != nil {
 		t.Fatalf("scope.Close: %v", err)
