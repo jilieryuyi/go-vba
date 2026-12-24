@@ -847,13 +847,48 @@ func hostMemberCell(context *EvaluationContext, object runtime.Object, name stri
 		return nil, fmt.Errorf("%w: member %s cannot be used ByRef", ErrUnsupportedMember, name)
 	}
 	identity := externalPropertyReferenceIdentity(object, nil, name, nil)
+	sharedRevision := context.sharedProxyRevision(identity)
+	snapshot := &externalPropertyReadSnapshot{}
+	snapshotGroup := context.registerProxyReadSnapshot(identity, snapshot)
 	cell := &variable{
 		name: name,
 		referenceIdentity: identity,
 		readValue: func() (runtime.Variant, error) {
-			return reader.ReadMember(name)
+			revision := uint64(0)
+			if sharedRevision != nil {
+				revision = sharedRevision.Load()
+			}
+			if cached, ok, _ := snapshot.load(revision); ok {
+				return cached, nil
+			}
+			value, err := reader.ReadMember(name)
+			if err == nil {
+				_, _, generation := snapshot.load(revision)
+				snapshot.store(value, revision, generation, sharedRevision)
+			}
+			return value, err
 		},
-		writeValue: func(value runtime.Variant, kind ast.AssignmentKind) error {
+		writeValue: func(value runtime.Variant, kind ast.AssignmentKind) (resultErr error) {
+			defer func() {
+				if resultErr == nil || errors.Is(resultErr, errAssignmentCommitted) {
+					revision := uint64(0)
+					if sharedRevision != nil {
+						revision = sharedRevision.Load()
+					}
+					if snapshotGroup != nil {
+						snapshotGroup.publish(value, revision, sharedRevision)
+					} else {
+						_, _, generation := snapshot.load(revision)
+						snapshot.store(value, revision, generation, sharedRevision)
+					}
+				} else if snapshotGroup != nil {
+					revision := uint64(0)
+					if sharedRevision != nil {
+						revision = sharedRevision.Load()
+					}
+					snapshotGroup.rebase(revision, sharedRevision)
+				}
+			}()
 			if kind == ast.SetAssignment {
 				if canSetWithOutcome {
 					return context.invokeHostMemberSetter([]runtime.Variant{value}, func(arguments []runtime.Variant) error {
