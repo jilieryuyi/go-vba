@@ -919,3 +919,11 @@
 | Property Put diagnostic discrepancy | Current main test/source agree; local checkout/cache verification needed | 100% source |
 | Focused Windows regression execution | Awaiting local execution | 0% |
 | Full local Go suite | Pending focused verification | 0% |
+
+### Follow-up: nested native decode also reuses the Invoke lease
+
+- Reviewing the strengthened VT_VARIANT ByRef test exposed a second lease acquisition below the synchronization entry point: `NativeAutomationByRefArgument.readNative` delegated VARIANT and SAFEARRAY decoding to public scoped wrappers, each of which tried to call `BeginUse` again.
+- Changed those two nested decode calls to `automationValueFromNativeVariantWithScopeLease(..., false)` and `automationValueFromNativeSafeArrayWithScopeLease(..., false)`. This is safe because every `readNative` caller is already protected by either standalone `NativeAutomationByRefArgument.Sync`, standalone `SyncByReferences`, or the enclosing Invoke lease.
+- Production fix: `107c49ef85754ce91c3825cb28105fc357f2a673`. The strengthened close-race regression from `1bf06cb` exercises the VARIANT decode path.
+- Tests remain unexecuted in this editing environment; no pass is claimed.
+
