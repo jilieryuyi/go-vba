@@ -5549,6 +5549,13 @@ func TestAutomationOwnedValueFinishSnapshotDoesNotRetainInFlightResourceScope(t 
 	started := make(chan struct{})
 	release := make(chan struct{})
 	done := make(chan error, 1)
+	defer func() {
+		select {
+		case <-release:
+		default:
+			close(release)
+		}
+	}()
 	scope := &AutomationResourceScope{}
 	resource, err := scope.Own(func() error {
 		close(started)
@@ -5559,8 +5566,8 @@ func TestAutomationOwnedValueFinishSnapshotDoesNotRetainInFlightResourceScope(t 
 		t.Fatalf("Own resource: %v", err)
 	}
 	owner := &AutomationOwnedValue{
-		value: AutomationValue{VARTYPE: AutomationVTI4, Value: int32(7)},
-		cleanup: scope,
+		value:     AutomationValue{VARTYPE: AutomationVTI4, Value: int32(7)},
+		cleanup:  scope,
 		resources: []*AutomationResource{resource},
 	}
 	if _, err := owner.beginSnapshot(); err != nil {
