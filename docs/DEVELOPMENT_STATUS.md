@@ -1584,3 +1584,9 @@
 - In the shared GoTo/GoSub selector table, 32767 now expects error 5 because it exceeds the explicit 0..255 On Branch selector range; 256 already tests the same range rejection. 32768 remains the Integer conversion-overflow case (error 6).
 - No production code changed: the reported selected = 3 was caused by the test overwriting its own result after Return; the reported error 5 matches the current upper-bound check.
 - Local Go tests were not executed in this GitHub-only session. Focused verification remains pending. Ignore CI/Actions.
+## 2026-12-25 — Verify On Branch selector upper bound against VBA reference
+
+- Verified the 0..255 On...GoTo/On...GoSub selector rule against Microsoft Learn and the MS-VBAL runtime semantics: negative and greater-than-255 values are invalid (error 5); zero and positive values greater than the destination count fall through only when still within 0..255.
+- Therefore 32767 must expect error 5 even though it fits the VBA Integer storage range. The corrected test keeps 32768 as Integer conversion overflow error 6, 256 as selector-range error 5, and 255 as a valid selector that falls through when there are fewer destinations.
+- The GoSub midpoint regression now tests target selection independently from caller continuation: target labels set selected, and afterGoSub tracks the Return continuation.
+- No production change is warranted by these two reported assertions. The remaining work is execution on the exact current main checkout; this GitHub editing session did not run Go tests. Ignore CI/Actions.
