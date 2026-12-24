@@ -7900,7 +7900,7 @@ func TestAutomationOwnedReferenceStageBatchQueuesCloneCleanupDuringAnotherCleanu
 }
 
 // Source: automation_owned_reference_stage_batch_mixed_failure_order_test.go
-func TestAutomationOwnedReferenceStageBatchCloneFailureUsesUnifiedLIFOCleanup(t *testing.T) {
+func TestAutomationOwnedReferenceStageBatchCloneFailureDefersPartialRollbackRetry(t *testing.T) {
 	state := &partialAutomationCloneRetryState{calls: make(map[string]int)}
 	earlierClone := &partialAutomationCloneRetryObject{name: "EarlierStageCandidate", state: state}
 	partialClone := &partialAutomationCloneRetryObject{
@@ -7954,19 +7954,33 @@ func TestAutomationOwnedReferenceStageBatchCloneFailureUsesUnifiedLIFOCleanup(t 
 		t.Fatalf("StageBatch error %v does not preserve partial clone cleanup failure", err)
 	}
 
-	// The partial clone is acquired after the earlier successful candidate.
-	// Its first Close attempt happens inside CloneOwnedAutomationValue; the
-	// transaction's unified drain must retry that scope before releasing the
-	// earlier candidate owner.
-	want := []string{"PartialStageCandidate", "PartialStageCandidate", "EarlierStageCandidate"}
-	if !reflect.DeepEqual(state.order, want) {
-		t.Fatalf("cleanup order = %v, want %v", state.order, want)
+	// CloneOwnedAutomationValue already attempted the partial Clone rollback.
+	// StageBatch must not retry that same failed scope before returning. It
+	// independently releases earlier successful candidates, leaving the
+	// retained partial scope for the caller's explicit RetryCleanup boundary.
+	wantInitialOrder := []string{"PartialStageCandidate", "EarlierStageCandidate"}
+	if !reflect.DeepEqual(state.order, wantInitialOrder) {
+		t.Fatalf("cleanup order after StageBatch = %v, want %v", state.order, wantInitialOrder)
+	}
+	if state.calls["PartialStageCandidate"] != 1 || state.calls["EarlierStageCandidate"] != 1 {
+		t.Fatalf("cleanup calls after StageBatch = %#v, want partial=1 earlier=1", state.calls)
+	}
+	if len(tx.pending) != 0 || len(tx.pendingCloneCleanup) != 1 {
+		t.Fatalf("pending owners=%d clone scopes=%d, want 0 owners and 1 deferred clone scope", len(tx.pending), len(tx.pendingCloneCleanup))
+	}
+
+	if err := tx.RetryCleanup(); err != nil {
+		t.Fatalf("explicit RetryCleanup for partial clone rollback: %v", err)
+	}
+	wantFinalOrder := []string{"PartialStageCandidate", "EarlierStageCandidate", "PartialStageCandidate"}
+	if !reflect.DeepEqual(state.order, wantFinalOrder) {
+		t.Fatalf("cleanup order after explicit retry = %v, want %v", state.order, wantFinalOrder)
 	}
 	if state.calls["PartialStageCandidate"] != 2 || state.calls["EarlierStageCandidate"] != 1 {
-		t.Fatalf("cleanup calls = %#v, want partial=2 earlier=1", state.calls)
+		t.Fatalf("final cleanup calls = %#v, want partial=2 earlier=1", state.calls)
 	}
 	if len(tx.pending) != 0 || len(tx.pendingCloneCleanup) != 0 {
-		t.Fatalf("pending owners=%d clone scopes=%d, want both empty after immediate retry", len(tx.pending), len(tx.pendingCloneCleanup))
+		t.Fatalf("pending owners=%d clone scopes=%d, want both empty after explicit retry", len(tx.pending), len(tx.pendingCloneCleanup))
 	}
 	if err := tx.Rollback(); err != nil {
 		t.Fatalf("Rollback after failed StageBatch: %v", err)
@@ -7978,8 +7992,6 @@ func TestAutomationOwnedReferenceStageBatchCloneFailureUsesUnifiedLIFOCleanup(t 
 		t.Fatal(err)
 	}
 }
-
-// Source: automation_owned_reference_stage_cleanup_order_test.go
 func TestAutomationOwnedReferenceRejectedStageReservesOrderBeforeRelease(t *testing.T) {
 	aEntered := make(chan struct{})
 	releaseA := make(chan struct{})
