@@ -2670,3 +2670,14 @@ Commit: `e7d570c4c5a83ba765c1b2391b51ae8a08b2a4bf`. No production behavior chang
 - [ ] Run the focused metadata and alias tests locally, then the complete Go suite. Tests were not executed by this GitHub-only editing session.
 
 Commit: `fdece62b7f0fa542924c240e2648c9339f5f309d`. No production behavior changed.
+
+
+## 2026-12-25 — Handle incomplete invocation-wide array identity snapshots
+
+- [x] Static call-path review confirmed normal procedure invocation passes the ByRef and array-storage identity snapshots into metadata preflight.
+- [x] Found an asymmetry: a missing ByRef snapshot entry fell back to sampling, but a missing array-storage snapshot entry was treated as an empty identity and rejected. A supplied but partial snapshot should behave like an absent entry; an explicitly sampled empty value must still be rejected for an adapter that opts into array-storage identity.
+- [x] Updated `snapshotHostArrayArgumentMetadata` to distinguish a present empty sample from a missing entry and to sample only when the requested index is absent.
+- [x] Added `TestSnapshotHostArrayArgumentMetadataFallsBackForMissingStorageIdentitySnapshot` in the existing `host_array_argument_test.go`, asserting the pre-sampled ByRef callback is not repeated while the missing array-storage identity is sampled once.
+- [ ] Run focused metadata/alias tests and the full Go suite locally; this GitHub-only editing session did not execute Go tests.
+
+Commits: `c5aedfc3b65ff9e2d53731550858a42dec8d63dd` (production fallback), `d81068aea4b02979cbfb589ef3978b2604c36b89` (regression test). CI results remain out of scope.
