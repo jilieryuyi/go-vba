@@ -685,3 +685,21 @@ Gate correction commit: `ae735befc3632a5f494d661c243098bad2ef00e1`.
 | Rollback Release reentrancy | Await corrected focused run on exact main SHA | 60% |
 | Focused Runtime regressions | Awaiting Windows execution | 0% |
 | Full local Go suite | Pending focused verification | 0% |
+
+
+## 2026-12-24 — Audit rollback reentrancy and concurrent StageBatch coverage
+
+- [x] Re-read `TestAutomationOwnedReferenceRollbackRetainsReentrantRejectedStageCleanup`: it explicitly verifies the Release callback can re-enter Stage after Rollback, that the rejected candidate is retained, and that explicit retry drains obligations in reverse acquisition order (`[N O]`).
+- [x] Re-read `TestAutomationOwnedReferenceTransactionRollbackReleaseCanReenter`: it verifies callback re-entry through Read does not deadlock, preserves the first Release failure, and performs exactly one subsequent explicit retry.
+- [x] Re-read `TestAutomationOwnedReferenceRollbackDuringConcurrentStageBatches`: separate gates distinguish snapshot Release from each rejected candidate; both batches must finish, each candidate is released once, and all transaction queues/order maps are empty.
+- [x] Re-read the production cleanup paths used by these regressions: terminal cleanup callbacks run outside `tx.mu`; rejected candidates are published before serialization; the retry pass uses in-flight identity claims and a shared acquisition order for owners and partial Clone scopes.
+- [ ] Execute the three focused regressions with `-count=1 -v` on the Windows checkout at the exact current main SHA; then run the broader Runtime package tests. Static review is not a substitute for execution.
+- [ ] If focused tests pass, run the full local suite. Ignore CI outcomes as requested.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Partial-Clone explicit retry boundary | Fix committed; focused runtime verification pending | 90% |
+| Concurrent StageBatch rollback accounting | Regression and production paths statically reviewed; execution pending | 85% |
+| Rollback Release callback reentrancy | Existing regressions cover Read and rejected Stage re-entry; execution pending | 85% |
+| Focused Runtime verification | Awaiting Windows execution | 0% |
+| Full local Go suite | Pending focused verification | 0% |
