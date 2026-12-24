@@ -17,7 +17,7 @@
 | Focused local verification | Not run in this GitHub editing session | 0% |
 | Full local Go suite | Not run in this GitHub editing session | 0% |
 
-Code commits: `45e9e366a30050996be9f441dbd8499faf2af5c3` (initial DAG and pending-handle fixture corrections), `a2f6866e496cd386cca436900a30771dac5d70d7` (nested rollback retry budget), `aded64861d8ea171ec95d0012e2c8e0a2d578d1e` (parallel branch retry schedule). No Go tests were executed in this GitHub editing session; no test pass is claimed. CI ignored.
+Code commits: `45e9e366a30050996be9f441dbd8499faf2af5c3` (initial DAG and pending-handle fixture corrections), `a2f6866e496cd386cca436900a30771dac5d70d7` (nested rollback retry budget), `aded64861d8ea171ec95d0012e2c8e0a2d578d1e` (parallel branch retry schedule), `3c16b9af61ce42a94561722c6919c0ecbff26133` (formatting cleanup). No Go tests were executed in this GitHub editing session; no test pass is claimed. CI ignored.
 
 ---
 
