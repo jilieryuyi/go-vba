@@ -4907,3 +4907,61 @@ func TestOnErrorGoToMinusOneInsideGoSubAllowsPlainResumeRetry(t *testing.T) {
 			ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
 }
+
+
+// A named Resume after On Error GoTo -1 must consume the preserved recovery
+// cursor without dropping the GoSub Return address captured at the fault.
+func TestOnErrorGoToMinusOneInsideGoSubAllowsResumeLabel(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name := range map[string]bool{
+		"attempts": true, "handlerRuns": true, "errorNumber": true,
+		"skipped": true, "workerTail": true, "afterGoSub": true,
+	} {
+		if err := ctx.DeclareVariable(name, runtime.Long(0)); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Failed\n"+
+			"GoSub Worker\n"+
+			"afterGoSub = afterGoSub + 1\n"+
+			"GoTo Finished\n"+
+			"Worker:\n"+
+			"attempts = attempts + 1\n"+
+			"Err.Raise 756, \"gosub.reset.label\", \"named resume error\"\n"+
+			"skipped = skipped + 1\n"+
+			"RecoveryTarget:\n"+
+			"workerTail = workerTail + 1\n"+
+			"Return\n"+
+			"Failed:\n"+
+			"handlerRuns = handlerRuns + 1\n"+
+			"errorNumber = Err.Number\n"+
+			"On Error GoTo -1\n"+
+			"Resume RecoveryTarget\n"+
+			"Finished:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("GoTo -1 followed by named Resume inside GoSub handler: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"attempts": 1, "handlerRuns": 1, "errorNumber": 756,
+		"skipped": 0, "workerTail": 1, "afterGoSub": 1,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v (%v); want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.resumeState.handlerActive || ctx.resumeState.resumePending ||
+		len(ctx.resumeState.goSubFrames) != 0 || len(ctx.resumeState.continuation) != 0 ||
+		len(ctx.resumeState.retryContinuation) != 0 {
+		t.Fatalf("error/GoSub recovery state leaked: %+v", ctx.resumeState)
+	}
+	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("execution frame leaked: executeDepth=%d callDepth=%d callStack=%#v",
+			ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+}
