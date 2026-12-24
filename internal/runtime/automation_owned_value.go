@@ -525,6 +525,22 @@ func (owned *AutomationOwnedValue) cleanupPendingStatus() bool {
 	return pending
 }
 
+// isClosedAndClean reports whether a prior cleanup path has completely
+// discharged this owner's resources. It is used when a queued cleanup claimant
+// loses a race with RetryCleanup and reaches its claim point after that pass has
+// already removed the in-flight marker.
+func (owned *AutomationOwnedValue) isClosedAndClean() bool {
+	if owned == nil {
+		return true
+	}
+	owned.mu.Lock()
+	clean := owned.closed && !owned.closing && !owned.closeRequested &&
+		!owned.cleanupPending && owned.activeSnapshots == 0 &&
+		owned.cleanup == nil && len(owned.pendingCleanup) == 0
+	owned.mu.Unlock()
+	return clean
+}
+
 // retainSnapshotCleanup releases a failed conversion snapshot without
 // discarding cleanup obligations when native Release itself fails.
 func (owned *AutomationOwnedValue) retainSnapshotCleanup(snapshot AutomationValue) error {
