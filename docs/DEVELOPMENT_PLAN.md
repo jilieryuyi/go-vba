@@ -3532,3 +3532,17 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Update existing test helper and preserve negative regression | Committed on main | 100% |
 | Focused and adjacent Go test execution | Pending local execution | 0% |
 NaN
+
+## 2026-12-24 — Correct LastDllError preservation test setup
+
+- [x] Located the ordering issue in TestErrRaiseAndNumberAssignmentPreserveLastDllError: RecordLastDllError ran before On Error Resume Next.
+- [x] Confirmed On Error statements clear public Err state, including LastDllError; existing reset regressions explicitly preserve that contract.
+- [x] Reordered the existing test: configure Resume Next, record the native error, then execute Err.Raise and Err.Number assignment.
+- [x] Kept the fix in internal/interpreter/err_object_test.go; no production change and no new test file.
+- [ ] Run the focused preservation test and adjacent LastDllError / On Error reset tests locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose test setup ordering | Complete | 100% |
+| Correct test setup while preserving reset semantics | Committed on main | 100% |
+| Focused and adjacent interpreter tests | Pending local execution | 0% |
