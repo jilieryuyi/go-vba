@@ -673,7 +673,6 @@ func TestHostArrayReplacementRetriesEveryFailedObjectLeafIndependently(t *testin
 
 func TestHostArrayReplacementRetriesNestedUDTArrayObjectLeaves(t *testing.T) {
 	state := &hostArrayObjectReferenceState{
-		failReleaseIDs:   map[string]bool{"default-direct": true, "element-child-1": true},
 		failedReleaseIDs: make(map[string]bool),
 	}
 	makeNode := func(directID, childPrefix string) runtime.Variant {
@@ -730,6 +729,9 @@ func TestHostArrayReplacementRetriesNestedUDTArrayObjectLeaves(t *testing.T) {
 	if err := runtime.CloseOwnedObjectReferences(initial); err != nil {
 		t.Fatalf("close source nested Host array: %v", err)
 	}
+	// Inject failures only after all construction-time source leases have been
+	// released. The replacement transaction must own the first failing retry.
+	state.failReleaseIDs = map[string]bool{"default-direct": true, "element-child-1": true}
 	host := &objectBearingOutcomeHostArrays{
 		values: map[string]runtime.Variant{"a": owned},
 		writes: make(map[string]int),
@@ -778,7 +780,6 @@ func TestHostArrayReplacementRetriesNestedUDTArrayObjectLeaves(t *testing.T) {
 // array-of-UDT regression above so both graph traversal directions are covered.
 func TestHostUDTReplacementRetriesNestedArrayObjectLeaves(t *testing.T) {
 	state := &hostArrayObjectReferenceState{
-		failReleaseIDs:   map[string]bool{"udt-direct": true, "udt-child-1": true},
 		failedReleaseIDs: make(map[string]bool),
 	}
 	children, err := runtime.ArrayWithBounds(
@@ -812,6 +813,8 @@ func TestHostUDTReplacementRetriesNestedArrayObjectLeaves(t *testing.T) {
 	if err := runtime.CloseOwnedObjectReferences(initial); err != nil {
 		t.Fatalf("close source UDT Host property: %v", err)
 	}
+	// Keep fixture setup independent from the injected transaction failure.
+	state.failReleaseIDs = map[string]bool{"udt-direct": true, "udt-child-1": true}
 	host := &objectBearingOutcomeHostArrays{
 		values: map[string]runtime.Variant{"a": owned},
 		writes: make(map[string]int),
