@@ -264,14 +264,17 @@ func safePublicHostPanicMessage(value any) (message string) {
 			message = "Host callback panic value formatter panicked"
 		}
 	}()
-	// fmt's formatting machinery recovers Stringer panics internally and
-	// returns a diagnostic such as %!v(PANIC=...). Call String directly so
-	// the recovery boundary below can replace hostile formatter output with
-	// our stable, non-host-controlled diagnostic.
+	// fmt recovers panics raised by String methods internally and emits a
+	// diagnostic (%!v(PANIC=...)) instead of propagating the panic to this
+	// function. Never expose that formatter-controlled diagnostic.
 	if stringer, ok := value.(fmt.Stringer); ok {
 		return stringer.String()
 	}
-	return fmt.Sprint(value)
+	formatted := fmt.Sprint(value)
+	if strings.Contains(formatted, "%!v(PANIC=") || strings.Contains(formatted, "%!s(PANIC=") {
+		return "Host callback panic value formatter panicked"
+	}
+	return formatted
 }
 
 func wrapPublicHostCallbackError(name string, err error) error {
