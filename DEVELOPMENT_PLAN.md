@@ -3131,3 +3131,17 @@ Implementation commit: `e7a5299901f9d1a70ab4dee064040a914c6ba35d`.
 | Add plain Resume retry companion for nested On Error GoTo -1 | Complete | 100% |
 | Focused nested Resume and Resume Next execution | Pending | 0% |
 | Interpreter and full-suite execution | Pending | 0% |
+## 2026-12-25 — Diagnose reported On GoSub upper-midpoint fall-through
+
+- [x] Reproduced the reported source-level shape by inspecting the current `OnBranchStatement` dispatch: it calls `runtime.CInt`, checks the 0..255 range, and emits a GoSub signal for the selected label. The runtime conversion implementation uses exact rational ties-to-even rounding.
+- [x] Added preflight assertions to `TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion` to independently verify the parsed AST is `GoSub First, Second` and that evaluating `2.5` then applying `runtime.CInt` yields selector 2. This separates parser/evaluation/coercion from GoSub dispatch.
+- [ ] Run the focused midpoint test on the exact current main commit. If preflight passes but the selected target remains the fall-through sentinel, trace GoSub signal/Return frame transitions; if preflight fails, fix expression parsing/evaluation/coercion first.
+- [ ] Re-run the 32767 range test from current main. The supplied log's test name and `want 0` expectation are stale relative to current main, which expects error 5 for 32767.
+- [ ] Run adjacent selector tests, interpreter package, and full `go test ./...`; ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Isolate On GoSub AST and CInt selector before execution | Complete | 100% |
+| Locate upper-midpoint GoSub dispatch/return failure | Pending | 0% |
+| Verify 32767 against current main test | Pending | 0% |
+| Focused and full local verification | Pending | 0% |
