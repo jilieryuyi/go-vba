@@ -76,6 +76,7 @@ func (m HostArgumentTransactionMutationBatchManifest) Verify(request HostArgumen
 type FileHostArgumentTransactionMutationBatchManifestStore struct {
 	root string
 	rootIdentity os.FileInfo
+	rootHandle *os.File
 	publishLink func(oldPath, newPath string) error
 	syncDirectory func(root string) error
 }
@@ -91,7 +92,21 @@ func OpenFileHostArgumentTransactionMutationBatchManifestStore(root string) (*Fi
 	rootInfo, err := os.Stat(absolute)
 	if err != nil { return nil, fmt.Errorf("govba: inspect mutation batch manifest directory after open: %w", err) }
 	if !rootInfo.IsDir() { return nil, fmt.Errorf("govba: mutation batch manifest path %q is not a directory", absolute) }
-	return &FileHostArgumentTransactionMutationBatchManifestStore{root:absolute, rootIdentity:rootInfo}, nil
+	// Pin the original directory identity. A FileInfo snapshot alone does not
+	// keep the underlying file ID alive; after RemoveAll + Mkdir, some
+	// filesystems may recycle that ID and SameFile can accept the replacement.
+	rootHandle, err := os.Open(absolute)
+	if err != nil { return nil, fmt.Errorf("govba: pin mutation batch manifest directory: %w", err) }
+	handleInfo, err := rootHandle.Stat()
+	if err != nil {
+		_ = rootHandle.Close()
+		return nil, fmt.Errorf("govba: inspect pinned mutation batch manifest directory: %w", err)
+	}
+	if !handleInfo.IsDir() || !os.SameFile(rootInfo, handleInfo) {
+		_ = rootHandle.Close()
+		return nil, fmt.Errorf("%w: mutation batch manifest directory changed while opening", ErrHostArgumentTransactionStoreRootReplaced)
+	}
+	return &FileHostArgumentTransactionMutationBatchManifestStore{root:absolute, rootIdentity:handleInfo, rootHandle:rootHandle}, nil
 }
 
 // HostArgumentTransactionMutationBatchManifestDurability reports
@@ -120,13 +135,7 @@ func (s *FileHostArgumentTransactionMutationBatchManifestStore) DurabilityCapabi
 func (s *FileHostArgumentTransactionMutationBatchManifestStore) path(request HostArgumentTransactionOperationRequest) (string,error) {
 	if s == nil || s.root == "" { return "", fmt.Errorf("%w: manifest store is required", ErrInvalidHostArgumentTransaction) }
 	if err := request.Validate(); err != nil { return "",err }
-	info, err := os.Stat(s.root)
-	if err != nil {
-		return "", fmt.Errorf("%w: inspect mutation batch manifest directory %q: %w", ErrHostArgumentTransactionStoreRootUnavailable, s.root, err)
-	}
-	if !info.IsDir() || (s.rootIdentity != nil && !os.SameFile(s.rootIdentity, info)) {
-		return "", fmt.Errorf("%w: mutation batch manifest directory %q no longer identifies the directory opened by this store", ErrHostArgumentTransactionStoreRootReplaced, s.root)
-	}
+	if err := s.validateRootIdentity(); err != nil { return "", err }
 	key := sha256.Sum256([]byte(request.DomainIdentity + "\x00" + string(request.OperationID)))
 	return filepath.Join(s.root, hex.EncodeToString(key[:])+".manifest"),nil
 }
@@ -183,9 +192,14 @@ func (s *FileHostArgumentTransactionMutationBatchManifestStore) syncRootContext(
 
 func (s *FileHostArgumentTransactionMutationBatchManifestStore) validateRootIdentity() error {
 	if s == nil || s.root == "" { return fmt.Errorf("%w: manifest store is required", ErrInvalidHostArgumentTransaction) }
-	info, err := os.Stat(s.root)
+	if s.rootHandle == nil {
+		return fmt.Errorf("%w: mutation batch manifest directory identity handle is unavailable", ErrHostArgumentTransactionStoreRootUnavailable)
+	}
+	pinned, err := s.rootHandle.Stat()
+	if err != nil { return fmt.Errorf("%w: inspect pinned mutation batch manifest directory: %w", ErrHostArgumentTransactionStoreRootUnavailable, err) }
+	current, err := os.Stat(s.root)
 	if err != nil { return fmt.Errorf("%w: inspect mutation batch manifest directory %q: %w", ErrHostArgumentTransactionStoreRootUnavailable, s.root, err) }
-	if !info.IsDir() || (s.rootIdentity != nil && !os.SameFile(s.rootIdentity, info)) {
+	if !pinned.IsDir() || !current.IsDir() || !os.SameFile(pinned, current) {
 		return fmt.Errorf("%w: mutation batch manifest directory %q no longer identifies the directory opened by this store", ErrHostArgumentTransactionStoreRootReplaced, s.root)
 	}
 	return nil
