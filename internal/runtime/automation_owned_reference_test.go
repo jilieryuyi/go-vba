@@ -4,12 +4,22 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	goruntime "runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 )
+
+
+// automationOwnedReferenceGoroutineDump captures all goroutines for timeout
+// diagnostics in reentrant cleanup regressions.
+func automationOwnedReferenceGoroutineDump() []byte {
+	buf := make([]byte, 1<<20)
+	n := goruntime.Stack(buf, true)
+	return buf[:n]
+}
 
 // Source: automation_owned_reference_active_owner_reentrant_close_test.go
 var errActiveOwnerRetryCloneFailure = errors.New("injected nested clone failure")
@@ -8995,7 +9005,7 @@ func TestAutomationOwnedReferenceTransactionReentrantStageReleaseFailureIsRetrya
 			t.Fatalf("Commit: %v", err)
 		}
 	case <-time.After(2 * time.Second):
-		t.Fatal("Commit did not finish after callback release")
+		t.Fatalf("Commit did not finish after callback release; goroutine dump:\n%s", automationOwnedReferenceGoroutineDump())
 	}
 	if err := <-stageResult; err == nil {
 		t.Fatal("Stage after Commit unexpectedly succeeded")
