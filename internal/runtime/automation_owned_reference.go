@@ -1373,7 +1373,13 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 				// Release those candidates now without draining the deferred clone
 				// scope; otherwise one panic strands unrelated batch ownership
 				// until the caller happens to retry cleanup.
-				cleanupErr := tx.closeOwners(owners)
+				// The partial Clone has already performed its first rollback
+				// attempt (and may have panicked). Do not route this batch
+				// through closeOwners: its terminal drain is allowed to retry
+				// panic-classified clone scopes. Release only the successfully
+				// cloned candidate owners here; the clone scope remains queued
+				// for the caller's explicit RetryCleanup.
+				cleanupErr := tx.closeOwnersIsolated(owners)
 				return errors.Join(stageErr, cleanupErr)
 			}
 			// Provider-returned partial clones retain the established immediate
