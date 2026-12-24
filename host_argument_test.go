@@ -2423,6 +2423,122 @@ func TestStageSnapshotTokenCompletionBlockRetainsRetryQueueEntry(t *testing.T) {
 	}
 }
 
+func TestCleanupCompletionBlockDoesNotMaskSiblingProgress(t *testing.T) {
+	for _, queue := range []string{"clone", "stage", "dependent-stage"} {
+		t.Run(queue, func(t *testing.T) {
+			registry := interpreter.NewCleanupDependencyRegistry()
+			ownerName := hostCleanupOwnerStage
+			if queue == "clone" {
+				ownerName = hostCleanupOwnerClone
+			} else if queue == "dependent-stage" {
+				ownerName = hostCleanupOwnerDependentStage
+			}
+			token, err := registry.Register(ownerName)
+			if err != nil {
+				t.Fatalf("register re-entrant token: %v", err)
+			}
+			blocker, err := registry.Register("test.sibling-progress-blocker")
+			if err != nil {
+				t.Fatalf("register blocker: %v", err)
+			}
+			raceOwner := &completionRaceStageOwner{
+				onClose: func() {
+					if err := registry.AddCleanupDependency(blocker, token); err != nil {
+						panic(err)
+					}
+				},
+			}
+			adapter := &publicHostArgumentTransactionAdapter{cleanupDependencies: registry}
+
+			if queue == "clone" {
+				source := runtimebridge.Array([]runtimebridge.Variant{
+					runtimebridge.ObjectValue(raceOwner),
+					runtimebridge.ObjectValue(&failingObjectReferenceOwner{}),
+				})
+				_, cloneErr := runtimebridge.CloneOwnedObjectReferences(source)
+				if cloneErr == nil {
+					t.Fatal("prepare re-entrant clone rollback: expected Retain failure")
+				}
+				var pending *runtimebridge.PendingObjectReferenceCleanup
+				if !errors.As(cloneErr, &pending) || pending == nil {
+					t.Fatalf("clone error = %v, want pending cleanup handle", cloneErr)
+				}
+				independent, err := runtimebridge.CloneOwnedObjectReferences(runtimebridge.ObjectValue(&completionRaceStageOwner{}))
+				if err != nil {
+					t.Fatalf("clone independent cleanup: %v", err)
+				}
+				adapter.pendingCloneCleanup = []*runtimebridge.PendingObjectReferenceCleanup{pending, mustPendingCloneCleanup(t, independent)}
+				adapter.pendingCloneCleanupTokens = []*interpreter.CleanupDependencyToken{token, nil}
+				err = adapter.retryPendingCloneCleanup()
+				if err != nil {
+					t.Fatalf("clone cleanup pass with sibling progress = %v, want nil", err)
+				}
+				if len(adapter.pendingCloneCleanup) != 1 || token.Owner() != hostCleanupOwnerClone {
+					t.Fatalf("clone retry state: queue=%d token owner=%q, want 1 and %q", len(adapter.pendingCloneCleanup), token.Owner(), hostCleanupOwnerClone)
+				}
+				if !blocker.Complete() {
+					t.Fatal("complete clone blocker")
+				}
+				if err := adapter.retryPendingCloneCleanup(); err != nil {
+					t.Fatalf("clone retry after blocker completion: %v", err)
+				}
+			} else {
+				raceSnapshot, err := runtimebridge.CloneOwnedObjectReferences(runtimebridge.ObjectValue(raceOwner))
+				if err != nil {
+					t.Fatalf("clone re-entrant snapshot: %v", err)
+				}
+				independentSnapshot, err := runtimebridge.CloneOwnedObjectReferences(runtimebridge.ObjectValue(&completionRaceStageOwner{}))
+				if err != nil {
+					t.Fatalf("clone independent snapshot: %v", err)
+				}
+				if queue == "stage" {
+					adapter.pendingStageCleanup = []runtimebridge.Variant{raceSnapshot, independentSnapshot}
+					adapter.pendingStageCleanupTokens = []*interpreter.CleanupDependencyToken{token, nil}
+					err = adapter.retryPendingStageCleanup()
+				} else {
+					adapter.pendingDependentStageCleanup = []runtimebridge.Variant{raceSnapshot, independentSnapshot}
+					adapter.pendingDependentStageCleanupTokens = []*interpreter.CleanupDependencyToken{token, nil}
+					err = adapter.retryPendingDependentStageCleanup()
+				}
+				if err != nil {
+					t.Fatalf("%s cleanup pass with sibling progress = %v, want nil", queue, err)
+				}
+				if token.Owner() != ownerName {
+					t.Fatalf("%s token owner after blocked completion = %q, want %q", queue, token.Owner(), ownerName)
+				}
+				if queue == "stage" && len(adapter.pendingStageCleanup) != 1 {
+					t.Fatalf("Stage queue after sibling progress = %d, want 1", len(adapter.pendingStageCleanup))
+				}
+				if queue == "dependent-stage" && len(adapter.pendingDependentStageCleanup) != 1 {
+					t.Fatalf("dependent Stage queue after sibling progress = %d, want 1", len(adapter.pendingDependentStageCleanup))
+				}
+				if !blocker.Complete() {
+					t.Fatal("complete Stage blocker")
+				}
+				if queue == "stage" {
+					err = adapter.retryPendingStageCleanup()
+				} else {
+					err = adapter.retryPendingDependentStageCleanup()
+				}
+				if err != nil {
+					t.Fatalf("%s retry after blocker completion: %v", queue, err)
+				}
+			}
+			if registry.Pending() != 0 {
+				t.Fatalf("pending cleanup dependencies after %s drain = %d, want 0", queue, registry.Pending())
+			}
+		})
+	}
+}
+
+func mustPendingCloneCleanup(t *testing.T, value runtimebridge.Variant) *runtime.PendingObjectReferenceCleanup {
+	t.Helper()
+	if err := runtimebridge.CloseOwnedObjectReferences(value); err != nil {
+		t.Fatalf("close independent clone snapshot: %v", err)
+	}
+	return nil
+}
+
 type completionRaceFailRetainOwner struct{}
 
 func (completionRaceFailRetainOwner) RetainObjectReference() (runtimebridge.ObjectReferenceLease, error) {
