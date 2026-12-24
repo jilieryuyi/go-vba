@@ -185,9 +185,8 @@ func nativeSafeArrayBounds(portable []ArrayBound) ([]nativeSAFEARRAYBOUND, error
 
 // BuildNativeAutomationSafeArray creates and populates a native SAFEARRAY.
 // Element values are copied by SafeArrayPutElement; the array owns its copies.
-// retainFailedNestedSafeArrayScope closes a nested construction scope after
-// ownership transfer fails. If native cleanup also fails, the parent scope
-// keeps the child scope reachable so its outstanding cleanup can be retried.
+// Nested construction scopes are registered with the parent before allocation,
+// so every failure path remains covered by the parent's cleanup transaction.
 func BuildNativeAutomationSafeArray(value AutomationValue, scope *AutomationResourceScope) (*NativeAutomationSafeArray, error) {
 	if scope == nil {
 		return nil, fmt.Errorf("nil Automation resource scope")
