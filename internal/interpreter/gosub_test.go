@@ -3453,6 +3453,8 @@ func TestOnBranchSelectorConversionAndRangeErrorsAreResumable(t *testing.T) {
 		// then executes the following selected = 3 sentinel. Invalid selectors
 		// therefore leave selected at 3 rather than 0.
 		{name: "Empty coerces to zero and falls through", value: runtime.Empty(), wantSelect: 3},
+		{name: "maximum selector 255 is in range but past label list", value: runtime.Long(255), wantSelect: 3},
+		{name: "maximum Integer selector 32767 is in range but past label list", value: runtime.Long(32767), wantSelect: 3},
 		{name: "negative selector", value: runtime.Long(-1), wantErr: 5, wantSelect: 3},
 		{name: "selector above 255", value: runtime.Long(256), wantErr: 5, wantSelect: 3},
 		{name: "Integer conversion overflow", value: runtime.Long(32768), wantErr: 6, wantSelect: 3},
