@@ -1461,3 +1461,17 @@
 | Procedure argument ownership handoff | Audited | 100% |
 | Host UDT alias grouping / single setter | Pending | 0% |
 | Focused and full local Go tests | Not run | 0% |
+
+
+## 2026-12-25 — Host array replacement failed-Release regressions
+
+- Commit `0b173be` updates the two nested ownership tests in the existing `host_array_transaction_outcome_test.go`: ID-based Release failures are now enabled after temporary construction-time arrays/UDTs have been closed and the Host-owned clone has been prepared. This prevents fixture setup from consuming the failure intended for the replacement transaction.
+- Remaining failure: `TestHostArrayReplacementRetriesEveryFailedObjectLeafIndependently` still needs ID-level diagnosis for the 4 active references after retry and teardown. Source review of `CloseOwnedObjectReferences` and per-leaf `objectReferenceCloseState` confirms a failed leaf remains retryable, but does not yet explain the observed count. Do not change runtime behavior without identifying the retained leaves.
+- No Go compile or tests executed locally in this session. CI/Actions are explicitly ignored; no test pass is claimed.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Nested UDT-array fixture fault timing | Source corrected; pending local run | 80% |
+| UDT nested-array fixture fault timing | Source corrected; pending local run | 80% |
+| 4-reference leak after independent retry | Investigating | 20% |
+| Focused and full local Go tests | Not run | 0% |
