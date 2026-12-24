@@ -4233,3 +4233,21 @@ The supplied failure log matches an earlier source/test revision, not the curren
 | No-Width Spc overflow rejection and mutation safety | Existing regression retained; execution pending | 100% |
 
 **Verification:** arithmetic and current modulo-before-guard control flow were inspected. No Go tests were executed; CI results are excluded.
+
+
+## 2026-12-24 — Assert Commit cleanup queue before LIFO drain
+
+- [x] Extend the existing `TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwners` in `automation_owned_reference_test.go`; no new test file.
+- [x] Assert the failed StageBatch leaves exactly one pending partial-Clone cleanup scope, with no pending owner or immediate-owner queue entries before Commit.
+- [x] Assert the staged owner and both begin-time snapshot owners remain transaction-private and have strictly older acquisition sequences than the partial-Clone scope in the expected order.
+- [x] Assert the successful earlier StageBatch peer was already released exactly once before Commit.
+- [ ] Execute the focused Commit cleanup-order regression and related runtime cleanup tests. Use the new precondition diagnostics to distinguish missing obligations from a drain-order defect if the expected event order still fails.
+- [ ] After runtime evidence identifies the omitted obligation or queue boundary, correct the shared Commit cleanup hand-off without weakening explicit-retry semantics.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Pre-Commit queue and acquisition-order diagnostics | Added to existing runtime test; execution pending | 100% |
+| Root cause of missing Commit cleanup events | Not yet established by executable evidence | 45% |
+| Shared Commit cleanup hand-off correction | Not changed pending diagnosis | 0% |
+
+**Verification:** inspected StageBatch sequence reservation, Begin snapshot ordering, Stage owner sequence assignment, Commit detachment, and shared cleanup queue code on current `main`. No Go tests were executed; CI results are excluded.
