@@ -1,3 +1,22 @@
+
+## 2026-12-25 — Trace synthesized GoSub error-92 boundary
+
+- [x] Confirmed `procedureGoSubStatefulTargetTail` inserts an `ast.ErrorStatement` with literal number 92 at each skipped For/For Each boundary.
+- [x] Confirmed `ExecuteStatement` handles that node by invoking `Err.Raise(92)`; `errObject.InvokeMember("Raise")` writes `errState.number = 92` before returning a `runtime.RuntimeError`.
+- [x] Confirmed the procedure execution frame subsequently applies `MapExecutionError` and `recordRuntimeErrorAt` before dispatching the configured `On Error GoTo` handler.
+- [x] The test currently captures `Err.Number` as the first Handler statement. The previously reported zero was from a run before this capture-order change, so it does not establish a current runtime defect.
+- [ ] Re-run the focused GoSub boundary and selector tests on latest main; inspect the newly printed `Int64` value if the Err.Number assertion still fails.
+- [ ] Only change runtime error propagation if the updated local run reproduces a non-92 value.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Error-92 boundary construction and Err.Raise path | Static trace complete | 100% code review / runtime verification pending |
+| Handler Err.Number capture and diagnostic | Updated | 100% code / runtime verification pending |
+| Focused and full local Go tests | Not run in this editing session | 0% |
+
+No production runtime code changed in this follow-up. CI/Actions ignored.
+
+---
 ## 2026-12-25 — Improve Err.Number failure diagnostics
 
 - [x] Rechecked the reported failure output: it prints the internal Variant struct, not the converted integer returned by `Int64()`. The displayed struct field `7` must not be interpreted as Err.Number.
