@@ -25640,19 +25640,12 @@ func TestHostArgumentTransactionRegistryWALRejectsTrailingSnapshotJSON(t *testin
 			t.Fatal(err)
 		}
 		payload = append(payload, []byte(" {}")...)
-		envelope, err := json.Marshal(hostArgumentTransactionRegistryWALSnapshotEnvelope{
-			Version: hostArgumentTransactionRegistryWALSnapshotVersion,
-			Checksum: crc32.ChecksumIEEE(payload),
-			Payload: payload,
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path+".snapshot", envelope, 0600); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := OpenHostArgumentTransactionRegistryWAL(path); err == nil {
-			t.Fatal("open accepted snapshot payload with trailing JSON")
+		// A valid outer JSON document cannot contain a RawMessage value with
+		// trailing top-level JSON: those bytes would make the envelope itself
+		// malformed. Exercise the payload decoder directly instead.
+		var decoded hostArgumentTransactionRegistryWALSnapshotPayload
+		if err := decodeSingleWALSnapshotJSON(payload, &decoded); err == nil {
+			t.Fatal("decoder accepted snapshot payload with trailing JSON")
 		}
 	})
 
