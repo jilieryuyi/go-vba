@@ -8957,10 +8957,10 @@ func TestRandomGetProviderReadFailureDoesNotMasqueradeAsEOF(t *testing.T) {
 			if loc, locErr := ctx.Loc(134); locErr != nil || loc != 1 {
 				t.Fatalf("Loc after provider failure = %d, %v; want prior complete record 1", loc, locErr)
 			}
-			// A non-EOF provider error says nothing about the physical end
-			// of the file, so it must preserve the previous Get EOF result.
-			if eof, eofErr := ctx.EOF(134); eofErr != nil || eof != priorEOF {
-				t.Fatalf("EOF after non-EOF provider failure = %v, %v; want preserved %v", eof, eofErr, priorEOF)
+			// EOF describes the latest Get attempt. A non-EOF provider
+			// failure must clear any stale incomplete-read result.
+			if eof, eofErr := ctx.EOF(134); eofErr != nil || eof {
+				t.Fatalf("EOF after non-EOF provider failure = %v, %v; want false (prior EOF %v)", eof, eofErr, priorEOF)
 			}
 
 			// Restore the provider and retry the same record. The failed read
