@@ -5535,3 +5535,5 @@ Code commit: `11736b7c3653d49e9846356ef8049c2e0c211106`.
 - [x] Release snapshot groups with the EvaluationContext during teardown.
 - [ ] Verify all three focused regressions, especially Record=2, indexed Get=2 per invocation, Child=2 per invocation, Put counts and unchanged value after rejected Put.
 - [ ] Run adjacent Host property, UDT array, proxy revision, reentrant setter, and interface-view tests, then full local suite. This session cannot execute Go tests.
+
+- [x] Follow-up: treat an assignment error marked as committed as a successful publication for snapshot purposes; a committed Host write must not leave sibling captures stale merely because cleanup/reporting returned an error. Commit: `09daba9`.
