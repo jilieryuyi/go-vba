@@ -12,20 +12,32 @@ import (
 )
 
 type lvalueResolutionCache struct {
-	cells map[ast.Expression]*variable
+	cells  map[ast.Expression]*variable
 	values map[*variable]runtime.Variant
 	active bool
 }
 
 func newLValueResolutionCache() *lvalueResolutionCache {
-	return &lvalueResolutionCache{cells: make(map[ast.Expression]*variable), values: make(map[*variable]runtime.Variant), active: true}
+	return &lvalueResolutionCache{
+		cells:  make(map[ast.Expression]*variable),
+		values: make(map[*variable]runtime.Variant),
+		active: true,
+	}
 }
 
 func currentLValueValue(cell *variable, cache *lvalueResolutionCache) (runtime.Variant, error) {
-	if cell == nil { return runtime.Variant{}, ErrUnknownVariable }
-	if cache != nil && cache.active { if value, ok := cache.values[cell]; ok { return value, nil } }
+	if cell == nil {
+		return runtime.Variant{}, ErrUnknownVariable
+	}
+	if cache != nil && cache.active {
+		if value, ok := cache.values[cell]; ok {
+			return value, nil
+		}
+	}
 	value, err := cell.currentValue()
-	if err == nil && cache != nil && cache.active { cache.values[cell] = value }
+	if err == nil && cache != nil && cache.active {
+		cache.values[cell] = value
+	}
 	return value, err
 }
 
@@ -42,7 +54,10 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 func (c *EvaluationContext) resolveLValueAndValue(expression ast.Expression) (*variable, runtime.Variant, error) {
 	cache := newLValueResolutionCache()
 	cell, err := c.resolveLValueCached(expression, cache)
-	if err != nil { cache.active = false; return nil, runtime.Variant{}, err }
+	if err != nil {
+		cache.active = false
+		return nil, runtime.Variant{}, err
+	}
 	value, err := currentLValueValue(cell, cache)
 	cache.active = false
 	return cell, value, err
@@ -154,7 +169,7 @@ func (c *EvaluationContext) resolveLValueCached(expression ast.Expression, cache
 					if fieldErr != nil {
 						return nil, fieldErr
 					}
-					return c.arrayElementCellFromBase(member.Name, field, node.Arguments)
+					return c.arrayElementCellFromBaseCached(member.Name, field, node.Arguments, cache)
 				}
 				object, objectErr := receiver.Object()
 				if objectErr != nil {
@@ -202,7 +217,7 @@ func (c *EvaluationContext) resolveLValueCached(expression ast.Expression, cache
 					if err != nil {
 						return nil, err
 					}
-					return c.arrayElementCellFromBase(member.Name, base, node.Arguments)
+					return c.arrayElementCellFromBaseCached(member.Name, base, node.Arguments, cache)
 				}
 			}
 			// Resolve a receiver l-value before recursively classifying its
@@ -221,7 +236,7 @@ func (c *EvaluationContext) resolveLValueCached(expression ast.Expression, cache
 					if fieldErr != nil {
 						return nil, fieldErr
 					}
-					return c.arrayElementCellFromBase(member.Name, field, node.Arguments)
+					return c.arrayElementCellFromBaseCached(member.Name, field, node.Arguments, cache)
 				}
 				// Preserve this receiver read instead of invoking a Host getter
 				// again while falling through to indexed Object dispatch.
@@ -233,7 +248,7 @@ func (c *EvaluationContext) resolveLValueCached(expression ast.Expression, cache
 					if err != nil {
 						return nil, err
 					}
-					return c.arrayElementCellFromBase(member.Name, field, node.Arguments)
+					return c.arrayElementCellFromBaseCached(member.Name, field, node.Arguments, cache)
 				} else if !errors.Is(parentErr, ErrNotUDTFieldTarget) {
 					return nil, parentErr
 				}
@@ -679,6 +694,10 @@ func (c *EvaluationContext) arrayElementCell(name string, arguments []*ast.Argum
 }
 
 func (c *EvaluationContext) arrayElementCellFromBase(name string, base *variable, arguments []*ast.Argument) (*variable, error) {
+	return c.arrayElementCellFromBaseCached(name, base, arguments, nil)
+}
+
+func (c *EvaluationContext) arrayElementCellFromBaseCached(name string, base *variable, arguments []*ast.Argument, cache *lvalueResolutionCache) (*variable, error) {
 	if base == nil {
 		return nil, ErrInvalidAssignment
 	}
@@ -692,7 +711,7 @@ func (c *EvaluationContext) arrayElementCellFromBase(name string, base *variable
 	var elementDefault runtime.Variant
 	if base.arrayDeclared {
 		elementDefault = base.arrayElementDefault.Clone()
-	} else if array, arrayErr := base.currentValue(); arrayErr == nil {
+	} else if array, arrayErr := currentLValueValue(base, cache); arrayErr == nil {
 		elementDefault, _ = array.ArrayElementDefault()
 	}
 	if elementDefault.Kind() != runtime.EmptyKind && elementDefault.Kind() != runtime.MissingKind && elementDefault.Kind() != runtime.NothingKind {
@@ -721,14 +740,14 @@ func (c *EvaluationContext) arrayElementCellFromBase(name string, base *variable
 		fixedStringLength: fixedElementLength,
 		refreshByRefValue: true,
 		readValue: func() (runtime.Variant, error) {
-			array, err := base.currentValue()
+			array, err := currentLValueValue(base, cache)
 			if err != nil {
 				return runtime.Variant{}, err
 			}
 			return array.ArrayAt(copied)
 		},
 		writeValue: func(value runtime.Variant, kind ast.AssignmentKind) (resultErr error) {
-			array, err := base.currentValue()
+			array, err := currentLValueValue(base, cache)
 			if err != nil {
 				return err
 			}
