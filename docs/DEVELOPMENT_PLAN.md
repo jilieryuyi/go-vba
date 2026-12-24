@@ -1,3 +1,27 @@
+## 2026-12-25 — Resume Next must consume inherited GoSub frames in recovery tails
+
+- [x] Reproduce the relevant control-flow ownership from the reported failures by tracing the two For Each regressions through `processElement`, `resumeLoopStatementTail`, and `executeWithGoSubFrames`.
+- [x] Identified the conflict: the recovery tail is explicitly seeded with the suspended GoSub cursor, but the generic nested-frame Return guard treats every seeded frame as parent-owned and bubbles Return before the recovery continuation can consume it.
+- [x] Added a dedicated `executeGoSubContinuationFrames` entry point. Ordinary `executeWithGoSubFrames` keeps the strict inherited-frame guard; only `resumeLoopStatementTail` uses the recovery entry point and may pop the GoSub frames explicitly supplied to its cursor.
+- [x] Kept all existing regression tests in `internal/interpreter/gosub_test.go`; no additional test file.
+- [ ] Run focused regressions for `TestResumeNextInsideGoSubNestedInForEachPreservesEnumerator` and `TestResumeNextInsideNestedGoSubFramesInForEach`.
+- [ ] Verify ordinary nested Execute still cannot consume suspended GoSub frames, including `TestUnrelatedExecuteCannotConsumeSuspendedGoSubFrames` and `TestNestedLoopContinuationsShareUpdatedGoSubCursor`.
+- [ ] Separately diagnose `TestProcedureGoSubForBoundaryErrorUsesOnErrorHandler/GoTo_handler_and_Resume_Next`: trace the generated error-92 boundary and determine whether the observed `Err.Number` expectation is captured before or after `Resume Next`; do not fold this issue into the return-stack fix.
+- [ ] Run adjacent GoSub/Return/Resume tests, then the full local Go suite. Ignore all CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Resume Next inherited GoSub frame diagnosis | Control-flow ownership conflict identified | 100% |
+| Recovery-only GoSub frame consumption | Implemented in `context.go` | 100% code / 0% runtime verification |
+| Existing nested Execute isolation | Generic path remains strict; focused regression pending | 90% |
+| For boundary error 92 / Err.Number behavior | Not yet diagnosed | 0% |
+| Focused GoSub/Resume tests | Not run in this GitHub editing session | 0% |
+| Full local Go suite | Pending focused results | 0% |
+
+Implementation commit: `7110b0b7cbfe7013bcdcda69cb281227187bc3fe`. No test pass is claimed. CI ignored.
+
+---
+
 ## 2026-12-25 — Isolate On GoSub dispatch preflight from execution
 
 - [x] Re-fetch current `main` and confirm the midpoint selector preflight, label index assertion, and direct `goSubSignal` target assertion are already present in the existing `internal/interpreter/gosub_test.go`.
