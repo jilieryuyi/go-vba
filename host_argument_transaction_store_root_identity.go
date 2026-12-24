@@ -68,12 +68,12 @@ func (s *FileHostArgumentTransactionMutationBatchManifestStore) VerifyRootIdenti
 	if s == nil {
 		return fmt.Errorf("%w: manifest store is required", ErrInvalidHostArgumentTransaction)
 	}
-	return verifyHostArgumentTransactionStoreRoot(s.root, s.rootIdentity)
+	return verifyHostArgumentTransactionStoreRootHandle(s.root, s.rootHandle)
 }
 
 func (s *FileHostArgumentTransactionCommitEvidenceStore) VerifyRootIdentity() error {
 	if s == nil {
 		return fmt.Errorf("%w: commit evidence store is required", ErrInvalidHostArgumentTransaction)
 	}
-	return verifyHostArgumentTransactionStoreRoot(s.root, s.rootIdentity)
+	return verifyHostArgumentTransactionStoreRootHandle(s.root, s.rootHandle)
 }
