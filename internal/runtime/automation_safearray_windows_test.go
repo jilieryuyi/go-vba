@@ -960,6 +960,89 @@ func TestNativeAutomationSafeArrayConcurrentCloseDestroysOnce(t *testing.T) {
 }
 
 
+func TestNativeAutomationSafeArrayLenSerializesAgainstClose(t *testing.T) {
+	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
+	oldDestroy := safeArrayDestroyCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
+		safeArrayDestroyCall = oldDestroy
+	}()
+
+	const pointer = uintptr(0x992100)
+	getDimStarted := make(chan struct{})
+	releaseGetDim := make(chan struct{})
+	safeArrayGetDimCall = func(got uintptr) (uintptr, uintptr) {
+		if got != pointer {
+			t.Errorf("SafeArrayGetDim pointer=%#x, want %#x", got, pointer)
+		}
+		close(getDimStarted)
+		<-releaseGetDim
+		return 1, 0
+	}
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
+		return 0
+	}
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
+		return 0
+	}
+
+	var destroyMu sync.Mutex
+	destroyCalls := 0
+	safeArrayDestroyCall = func(got uintptr) uintptr {
+		if got != pointer {
+			t.Errorf("SafeArrayDestroy pointer=%#x, want %#x", got, pointer)
+		}
+		destroyMu.Lock()
+		destroyCalls++
+		destroyMu.Unlock()
+		return 0
+	}
+
+	array := &NativeAutomationSafeArray{pointer: pointer}
+	lenDone := make(chan int, 1)
+	go func() { lenDone <- array.Len() }()
+	<-getDimStarted
+
+	closeDone := make(chan error, 1)
+	go func() { closeDone <- array.Close() }()
+
+	// Close must reserve the descriptor before waiting for the active Len.
+	deadline := time.Now().Add(2 * time.Second)
+	for array.Pointer() != 0 && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	if got := array.Pointer(); got != 0 {
+		close(releaseGetDim)
+		t.Fatalf("Pointer while Close drains Len=%#x, want zero", got)
+	}
+	destroyMu.Lock()
+	beforeRelease := destroyCalls
+	destroyMu.Unlock()
+	if beforeRelease != 0 {
+		close(releaseGetDim)
+		t.Fatalf("SafeArrayDestroy ran during active Len: calls=%d", beforeRelease)
+	}
+
+	close(releaseGetDim)
+	if got := <-lenDone; got != 1 {
+		t.Fatalf("Len=%d, want 1", got)
+	}
+	if err := <-closeDone; err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	destroyMu.Lock()
+	gotDestroyCalls := destroyCalls
+	destroyMu.Unlock()
+	if gotDestroyCalls != 1 {
+		t.Fatalf("SafeArrayDestroy calls=%d, want exactly one", gotDestroyCalls)
+	}
+	if array.Pointer() != 0 {
+		t.Fatalf("Pointer after Close=%#x, want zero", array.Pointer())
+	}
+}
+
 func TestNativeAutomationSafeArrayElementSerializesAgainstClose(t *testing.T) {
 	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
 	oldGet, oldClear, oldDestroy := safeArrayGetElementCall, variantClearCall, safeArrayDestroyCall
