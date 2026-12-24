@@ -1276,3 +1276,10 @@
 | Shared revision invalidation | Retained; unverified against regressions | 90% |
 | Focused three-test regression group | Awaiting local rerun | 0% |
 | Full local test suite | Pending focused tests | 0% |
+
+
+## 2026-12-25 — Avoid duplicate Host receiver evaluation
+
+- Added a follow-up to `lvalue.go`: once a non-UDT receiver l-value has been read, ordinary and indexed member dispatch now reuse that Variant instead of recursively resolving/evaluating the same Host receiver again.
+- This avoids duplicate observable Host Property Get calls while preserving the UDT storage-cell fast path.
+- Focused tests have still not been run; getter counts and all related behavior remain unverified locally.
