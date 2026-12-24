@@ -5143,3 +5143,25 @@ No Go tests were executed during this source-level repair; no test pass is claim
 - [ ] Re-run the three Host StageArray regressions and then `go test ./... -json -timeout=300s`.
 
 The execution workspace still has no repository checkout and outbound GitHub access is unavailable, so these tests remain unexecuted. This additional test is committed as coverage, not reported as passing.
+
+
+## 2026-12-25 — Triage Module Static Environment token and nested GoTo regressions
+
+- [x] Recorded the latest local test report: 358 failures in the full run (the command exceeded 5m15s); the three supplied failures are one Module Static Environment-token retry regression and two nested GoTo loop-boundary regressions. CI results remain explicitly excluded.
+- [x] Confirmed the reported tests already exist on `main` in their module-level test files: `internal/interpreter/module_static_test.go` and `internal/interpreter/nested_loop_control_test.go`. Keep follow-up cases in these files; do not create additional test files.
+- [x] Read the complete Module Static retry assertion. The first reset must return the injected Release failure while retaining both the Environment registry alias and exactly one pending `cleanupOwnerEnvironment` token; the second reset must close successfully, remove the alias, and discharge that token.
+- [x] Read the nested GoTo tests and the current procedure-level jump handler in `internal/interpreter/context.go`. The required semantics are to execute only the target tail (including the With receiver when applicable), avoid executing skipped pre-label statements, and raise `runtime.ErrForLoopNotInitialized` at the implicit Next boundary.
+- [x] Confirmed current `main` HEAD by recent commit history: `26052943a8219765cb252c720cb43f4ffaaa29c8`.
+- [ ] Trace Environment cleanup-token attach/detach and failed-Close retry paths in the current source to find why the failed Static reset leaves the token count at zero. Preserve one token per Environment across retries; do not mask the failure by changing the assertion.
+- [ ] Trace `findStatefulBranchTarget` / label indexing and the jump handler's frame ownership to explain why labels nested in For and For Each are not found in the failing local execution. Fix the shared control-flow path, not the two tests independently.
+- [ ] Add or strengthen only the smallest necessary regressions in the two existing test files. Keep the For and For Each cases adjacent as one control-flow test group.
+- [ ] Run the two failing tests individually, then the complete focused interpreter package tests, then `go test ./... -json -timeout=300s` on the user's local checkout. Do not infer a pass from CI or from source inspection.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Module Static Environment dependency token retention | Failure reproduced by user's report; token ownership path not yet fully traced | 25% |
+| GoTo into uninitialized For / For Each | Existing tests and intended error-92 boundary reviewed; target lookup defect not yet isolated | 30% |
+| Focused interpreter verification | Awaiting local execution; no tests run in this workspace | 0% |
+| Full local Go suite | Await focused verification; latest reported run timed out | 0% |
+
+No production-code change or test pass is claimed in this triage entry.
