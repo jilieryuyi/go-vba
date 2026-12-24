@@ -4964,3 +4964,19 @@ The supplied failure log matches an earlier source/test revision, not the curren
 | Invoke panic exact-once cleanup | Expected resource registrations enumerated; source of extra three calls unknown | 50% |
 | Focused Windows regressions | Awaiting exact-HEAD local run | 0% |
 | Full local Go suite | Awaiting focused verification | 0% |
+
+## 2026-12-25 — Property accessor Exit-signal matrix fixture correction
+
+- [x] Recorded the latest user-provided local run: `go test ./... -json -timeout=300s` exceeded the outer 5m15s window and reported 375 failures; the three retained failures are all subtests of `TestProcedureExitSignalKindMatrix` for Property Let/Set rejecting mismatched Exit targets. CI results are excluded.
+- [x] Traced the immediate failure to the test fixture, not the Exit-target runtime check: the matrix registered Property Let/Set declarations in a standard module and invoked `CheckExit` as an ordinary procedure. Property Let/Set are class property accessors and are dispatched through assignment; they are not callable by invoking the accessor name as a Sub.
+- [x] Updated the existing consolidated test in `internal/interpreter/on_error_test.go`: Property Let is now registered in a class module and triggered through `item.Value = 1`; Property Set is triggered through `Set item.Value = Nothing`. The mismatched `Exit Function`/`Exit Sub` statements remain unchanged, and the assertions still require `errors.Is(err, ErrInvalidExitTarget)`. No new test file.
+- [ ] Execute `go test ./internal/interpreter -run '^TestProcedureExitSignalKindMatrix$' -count=1 -v` locally. If the Property Set fixture needs a source object rather than `Nothing`, adjust only the fixture while preserving actual Property Set dispatch.
+- [ ] Run the interpreter package tests and then `go test ./... -json -timeout=300s` locally; compare current failure counts and newest failing tests. CI ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Property Let/Set Exit matrix fixture | Corrected and committed; focused execution pending | 95% |
+| Exit target runtime validation | No production change; validation pending through corrected setter dispatch | 90% source / 0% verification |
+| Previous TypeLib / Invoke regressions | Prior fixes remain committed; local verification pending | Pending |
+| Interpreter package | Pending local run | 0% |
+| Full local Go suite | Latest report 375 failures and outer timeout; pending rerun after fixture correction | 0% |
