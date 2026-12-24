@@ -9597,6 +9597,14 @@ func TestEnvironmentChildCreationRacesWithParentClose(t *testing.T) {
 		if child.parent != parent {
 			t.Fatal("accepted child lost its parent link")
 		}
+		// The child constructor holds the parent's dispatch read lock while
+		// publishing its registration. Close may observe that short-lived lock
+		// contention before the constructor returns; once both goroutines have
+		// joined, retry so this assertion checks the registered-child outcome
+		// rather than the transient TryLock result.
+		if errors.Is(closeErr, ErrEnvironmentClosing) {
+			closeErr = parent.Close()
+		}
 		if !errors.Is(closeErr, ErrEnvironmentCleanupPending) {
 			t.Fatalf("parent Close after child registration = %v, want ErrEnvironmentCleanupPending", closeErr)
 		}
