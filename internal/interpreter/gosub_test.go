@@ -3596,8 +3596,6 @@ func TestReturnFromNestedIfGoSubTargetRestoresCallerContinuation(t *testing.T) {
 }
 
 
-// A Return inside a selected Case body must unwind the Case block and restore
-// the GoSub caller, rather than falling through into later Case/body statements.
 // On...GoSub must preserve the same lexical-block Return unwinding and caller
 // continuation guarantees as a direct GoSub.
 func TestReturnFromNestedIfOnGoSubTargetRestoresCallerContinuation(t *testing.T) {
@@ -3664,6 +3662,8 @@ func TestReturnFromNestedIfOnGoSubTargetRestoresCallerContinuation(t *testing.T)
 	}
 }
 
+// A Return inside a selected Case body must unwind the Case block and restore
+// the GoSub caller, rather than falling through into later Case/body statements.
 func TestReturnFromSelectCaseGoSubTargetRestoresCallerContinuation(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{Name: "SelectCaseGoSubReturn", Declarations: []ast.Declaration{
