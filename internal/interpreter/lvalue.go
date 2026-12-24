@@ -207,7 +207,7 @@ func (c *EvaluationContext) resolveLValueCached(expression ast.Expression, cache
 					}
 					return nil, fmt.Errorf("%w: class member %s is not an indexed Property Get", ErrInvalidAssignment, member.Name)
 				}
-				if cell, handled, cellErr := c.registeredExternalPropertyCell(object, member.Name, node.Arguments); handled {
+				if cell, handled, cellErr := c.registeredExternalPropertyCell(object, member.Name, node.Arguments, cache); handled {
 					return cell, cellErr
 				}
 				if hasNamedIndexedArgument(node.Arguments) {
@@ -946,6 +946,9 @@ func hostMemberCell(context *EvaluationContext, object runtime.Object, name stri
 	}
 	cell = context.attachProxyRevision(cell)
 	if traversalCache != nil && traversalCache.active && isComparableStorageIdentity(identity) {
+		if traversalCache.proxies == nil {
+			traversalCache.proxies = make(map[any]*variable)
+		}
 		traversalCache.proxies[identity] = cell
 	}
 	return cell, nil
