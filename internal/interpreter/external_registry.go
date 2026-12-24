@@ -1331,7 +1331,7 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 		if arguments == nil {
 			handled, err := c.assignRegisteredExternalMember(object, memberName, value, kind)
 			if !handled && err == nil { return fmt.Errorf("%w: external property %s has no matching setter", ErrUnsupportedMember, memberName) }
-			if err == nil && handled { cacheSuccessfulWrite() } else { restoreRejectedWrite(err) }
+			if handled && (err == nil || errors.Is(err, errAssignmentCommitted)) { cacheSuccessfulWrite() } else { restoreRejectedWrite(err) }
 			return err
 		}
 		expected := typelib.InvokePropertyPut
@@ -1348,7 +1348,7 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 		setterArguments := append(indexArguments, semantic.ExternalArgument{Value: value.Clone()})
 		_, handled, err := c.invokeBoundExternalMember(object, bound, setterArguments)
 		if !handled && err == nil { err = fmt.Errorf("%w: external indexed property %s has no matching setter", ErrUnsupportedMember, memberName) }
-		if err == nil && handled { cacheSuccessfulWrite() } else { restoreRejectedWrite(err) }
+		if handled && (err == nil || errors.Is(err, errAssignmentCommitted)) { cacheSuccessfulWrite() } else { restoreRejectedWrite(err) }
 		return err
 	}
 	cell := c.attachProxyRevision(&variable{name: memberName, readValue: read, writeValue: write, referenceIdentity: referenceIdentity})
