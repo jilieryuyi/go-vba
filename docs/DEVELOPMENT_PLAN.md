@@ -3531,3 +3531,4 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Diagnose missing publication-guard implementation in test double | Complete | 100% |
 | Update existing test helper and preserve negative regression | Committed on main | 100% |
 | Focused and adjacent Go test execution | Pending local execution | 0% |
+NaN
