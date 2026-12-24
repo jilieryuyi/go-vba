@@ -1,3 +1,24 @@
+## 2026-12-25 — Preserve Host ByRef identity through lease adapters
+
+- [x] Reproduce the callback-order mismatch from `TestExternalSessionHoldsMultipleLeasesThroughWritebackAndReleasesInReverseOrder`: the public adapter wrapped the identity-capable reference in `publicHostArgumentLeaseAdapter`, whose embedded static interface was only `runtime.ArgumentReference`. That wrapper exposed `AcquireArgumentLease` but masked the promoted `ArgumentReferenceIdentity` method.
+- [x] Preserve the optional Host identity capability on the lease wrapper. The adapter now explicitly forwards `ArgumentReferenceIdentity` from the original public reference; references without identity continue to return an empty identity and retain per-argument uniqueness.
+- [x] Keep the existing public regression in `host_argument_public_test.go`; no additional test file was created. The regression asserts deterministic identity-sorted acquisition, input-order Read/Write, and reverse-order release.
+- [ ] Run `go test -count=1 -run=^TestExternalSessionHoldsMultipleLeasesThroughWritebackAndReleasesInReverseOrder$ -v -parallel=1 -timeout=1m .` on synchronized local main.
+- [ ] Run adjacent public Host lease acquisition-failure/retry tests, then the full local Go suite. Ignore CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identity capability propagation through public lease adapter | Implemented explicit identity forwarding | 100% |
+| Existing public callback-order regression | Already colocated in `host_argument_public_test.go`; local execution pending | 75% |
+| Adjacent lease cleanup regressions | Not run in this GitHub editing session | 0% |
+| Full local Go suite | Not run in this GitHub editing session | 0% |
+
+Implementation commit: `9b4512edf7d9360a5c99457af3cdf234e7cb2598`.
+
+No Go tests were executed in this GitHub editing session. The code path was statically traced; no test pass is claimed. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Random Put record suffix and implicit-position regressions
 
 - [x] Stop padding Random Put payloads with zeroes in the statement layer. Pass the serialized prefix to `PutFileRecord`, which preserves an existing record suffix and extends newly allocated record extents as needed.
