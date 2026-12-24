@@ -1024,3 +1024,13 @@ Important newly verified contract conflict:
   `go test ./internal/interpreter -run '^(TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion|TestProcedureGoSubForBoundaryErrorUsesOnErrorHandler)$' -count=1 -v -timeout 60s`
 - Then run adjacent GoSub/Return/Resume tests and the full local suite. Ignore CI/Actions.
 - No local Go tests were run in this editing session.
+
+## Continuation — expose actual Err.Number value in failure output
+
+- Latest diagnostic test commit: `188e7ad0ce1c56cc2ddf2120600a570f585cc6e1`.
+- The prior failure text printed the Variant struct but omitted the integer returned by `Int64()`. Do not interpret a field inside that struct as the VBA error number.
+- The GoSub boundary assertion now prints both the Variant and `Int64` numeric result. The GoTo handler already captures Err.Number before its first other statement.
+- No runtime mapping or error-state code changed because the latest report does not yet establish the actual integer value.
+- Re-run: `go test ./internal/interpreter -run '^(TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion|TestProcedureGoSubForBoundaryErrorUsesOnErrorHandler)$' -count=1 -v -timeout 60s`.
+- If it still fails, use the printed `Int64` value to choose between mapping propagation and Err-state clearing/recording. Then run adjacent GoSub/Return/Resume tests and the full local suite. Ignore CI/Actions.
+- No local Go tests were run in this editing session.
