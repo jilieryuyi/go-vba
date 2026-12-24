@@ -1113,3 +1113,11 @@
 - Re-read the Windows-only nested VARIANT lease, property-put puArgErr, marshal-data cleanup ordering, and failed-Unmarshal lease-consumption tests. Static inspection confirms the tests reach their intended paths; Windows/amd64 execution is still required.
 - No new failure report or concrete invariant violation was available, so no speculative production changes were made.
 - Local Go tests were not executed in this session. Run focused cell tests, Runtime package/full suite locally, and the listed COM tests on Windows/amd64. CI/Actions are excluded; no pass claimed.
+
+
+## 2026-12-25 — StageBatch partial-Clone and concurrent rollback audit
+
+- Re-read the StageBatch sequence reservation, active-operation handoff, partial-Clone retention, isolated candidate-owner cleanup, and explicit RetryCleanup boundary.
+- Reviewed existing same-file regressions for concurrent Rollback, whole-batch ordering, mixed owner/Clone cleanup failures, multiple cleanup panics, and overlapping cleanup passes. No new test file was added.
+- Static review did not establish a new invariant violation; no speculative production change was made.
+- Focused StageBatch tests, Runtime package tests, and the full local Go suite remain pending local execution. No tests ran in this session; CI/Actions excluded.
