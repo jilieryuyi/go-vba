@@ -733,7 +733,7 @@
 
 ## 2026-12-24 — Reported rollback regressions addressed
 
-- The in-flight Stage and StageBatch success paths that discover a terminal transaction now release their fresh candidate owners through isolated cleanup rather than the reentrant rejected-Stage queue. Calls newly admitted after closure still use the reentrant queue.
+- The in-flight Stage and StageBatch success paths that discover a terminal transaction now transfer their fresh candidate owners through `closeOwners` to the ordinary pending queue. The final-operation handoff drains them once after admitted operations quiesce; calls newly admitted after closure still use the reentrant queue.
 - The concurrent StageBatch regression now uses distinct gates for the original cell snapshots and the newly cloned candidates, so snapshot teardown deferred by active batches is not counted as a candidate double-release.
 - The final-operation handoff no longer detaches or retries partial-Clone rollback scopes. Only an explicit retry or an eligible terminal cleanup pass may advance those scopes.
 - No Go tests were executable in this GitHub editing session. These changes are committed but remain unverified locally; no passing status is claimed. CI outcomes remain ignored.
