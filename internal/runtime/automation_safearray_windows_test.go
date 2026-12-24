@@ -988,6 +988,90 @@ func TestNativeAutomationSafeArrayConcurrentCloseDestroysOnce(t *testing.T) {
 }
 
 
+func TestNativeAutomationSafeArrayCloseWaitsForTransferToVariant(t *testing.T) {
+	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
+	}()
+
+	const pointer = uintptr(0x992050)
+	getDimStarted := make(chan struct{})
+	releaseGetDim := make(chan struct{})
+	safeArrayGetDimCall = func(got uintptr) (uintptr, uintptr) {
+		if got != pointer {
+			t.Errorf("SafeArrayGetDim pointer=%#x, want %#x", got, pointer)
+		}
+		close(getDimStarted)
+		<-releaseGetDim
+		return 1, 0
+	}
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
+		return 0
+	}
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
+		return 0
+	}
+
+	var scope AutomationResourceScope
+	resource, err := scope.Own(func() error { return nil })
+	if err != nil {
+		t.Fatalf("register SAFEARRAY resource: %v", err)
+	}
+	array := &NativeAutomationSafeArray{pointer: pointer, resource: resource}
+
+	lenDone := make(chan int, 1)
+	go func() { lenDone <- array.Len() }()
+	<-getDimStarted
+
+	type transferResult struct {
+		pointer uintptr
+		err     error
+	}
+	transferDone := make(chan transferResult, 1)
+	go func() {
+		got, transferErr := array.TransferToVariant()
+		transferDone <- transferResult{pointer: got, err: transferErr}
+	}()
+
+	deadline := time.Now().Add(2 * time.Second)
+	for array.Pointer() != 0 && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	if got := array.Pointer(); got != 0 {
+		close(releaseGetDim)
+		t.Fatalf("Pointer during transfer=%#x, want reserved zero", got)
+	}
+
+	closeDone := make(chan error, 1)
+	go func() { closeDone <- array.Close() }()
+	select {
+	case closeErr := <-closeDone:
+		close(releaseGetDim)
+		t.Fatalf("Close returned before transfer completed: %v", closeErr)
+	case <-time.After(20 * time.Millisecond):
+	}
+
+	close(releaseGetDim)
+	if got := <-lenDone; got != 1 {
+		t.Fatalf("Len=%d, want 1", got)
+	}
+	transferred := <-transferDone
+	if transferred.err != nil || transferred.pointer != pointer {
+		t.Fatalf("TransferToVariant=(%#x, %v), want (%#x, nil)", transferred.pointer, transferred.err, pointer)
+	}
+	if closeErr := <-closeDone; closeErr != nil {
+		t.Fatalf("Close after transfer: %v", closeErr)
+	}
+	if array.Pointer() != 0 || !array.closed {
+		t.Fatalf("final array state pointer=%#x closed=%v, want transferred/closed", array.Pointer(), array.closed)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope.Close after transfer: %v", err)
+	}
+}
+
 func TestNativeAutomationSafeArrayLenSerializesAgainstClose(t *testing.T) {
 	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
 	oldDestroy := safeArrayDestroyCall
