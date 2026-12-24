@@ -1,3 +1,15 @@
+## Current task: reconcile Host ParamArray, recoverable fingerprint, and nil ByRef location regressions
+
+- [x] Trace ParamArray registration failure to the test fixture: the helper-generated declaration omitted the explicit array shape required by the ParamArray signature validator. Use a direct `ast.ProcedureDeclaration` with `IsArray: true` in the existing Host procedure test file.
+- [x] Trace the fingerprint assertion to the intentional immutable-operation contract: `beginHostArgumentTransaction` fingerprints a local operation snapshot before calling `BeginOperation`, leaving caller-owned input unchanged. Assert the fingerprint observed by the coordinator and assert the original operation remains unchanged.
+- [x] Re-fetch and verify the nil ByRef location fix on `main`: `snapshotHostArgumentLocations` now rejects nil/typed-nil references before sampling identity; retain the existing regression.
+- [ ] Run the three focused regressions and adjacent Host procedure tests locally; investigate any remaining source/test mismatch.
+- [ ] Run `go test ./...` locally after focused tests and triage the next deterministic failure. Ignore CI/Actions results.
+
+Progress: 3/5 completed (60%). Test fixture corrections are committed in `b5c88aa032382d1d033d3145e60ed4c03b7d2457`. The nil-reference production fix is already present in `8543449705909b14e3c617c8d4484fcb5d37be75`. No Go tests have been run in this GitHub editing session; no test pass is claimed. CI results are ignored.
+
+---
+
 ## Current task: correct Property Get invocation in the Exit signal matrix
 
 - [x] Reconcile the latest failure report with the exact current `main` source: Property Get cases incorrectly entered the ordinary procedure branch and attempted to call the nonexistent `CheckExit` identifier.
