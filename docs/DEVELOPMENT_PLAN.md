@@ -3443,3 +3443,17 @@ Current expected remote `main` HEAD: `5b62a1c71395d1b15eb366b46324cfafa37b435b`.
 | Trace delayed-worker test to shared gate opener | Complete | 100% |
 | Reconcile reported open-if diagnostic with current main | Complete; stale source signature | 100% |
 | Exact-current-source Windows rebuild and focused test | Awaiting target-host execution | 0% |
+
+
+## 2026-12-24 — Dictionary.Remove zero-length slice panic
+
+- [x] Traced TestDictionaryCompareModeAndItemAssignment to Dictionary.Remove clearing the vacated key slot through a zero-length slice after removing its only entry.
+- [x] Changed cleanup to reslice the retained backing array to capacity before zeroing the vacated slot; map deletion and ordered-key mutation semantics are unchanged.
+- [x] Extended the existing dictionary removal regression test to cover both removing the sole key (zero-length result) and removing the final key while another entry remains.
+- [ ] Run focused runtime dictionary tests and the runtime package suite on the target Go environment.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Fix Dictionary.Remove zero-length slice panic | Committed on main | 100% |
+| Add sole-key removal regression coverage | Committed on main | 100% |
+| Focused and package-level runtime verification | Awaiting target-host execution | 0% |
