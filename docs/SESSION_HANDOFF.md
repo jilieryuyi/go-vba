@@ -1,3 +1,12 @@
+## Continuation — terminal callback panic regression
+
+- `TestPublicHostTransactionTerminalCallbacksContainPanics` reports the same Stringer panic formatting issue. Current `main` has the common fix in `safePublicHostPanicMessage`; Commit/Rollback/Close all use `callPublicHostTransactionResult`, so they share that fix. No duplicate production patch made.
+- Commit's unknown-outcome sentinel is correct and must remain.
+- Re-run focused test on current main:
+  `go test -count=1 -run='^TestPublicHostTransactionTerminalCallbacksContainPanics$' -v -parallel=1 -timeout=1m0s .`
+  Then run terminal hostile errors and callback ownership/cleanup neighbors.
+- This session did not run Go tests. CI/Actions ignored.
+
 ## Continuation — 2026-12-25 Host data callback panic containment
 
 - Reported test: `TestPublicHostTransactionDataCallbacksContainPanics`.
