@@ -713,18 +713,22 @@ func TestCurrentOwnedHostArrayReadRetriesSourceReleaseFailure(t *testing.T) {
 	if ctx.pendingVariantCleanup[0].token == nil {
 		t.Fatal("pending source graph cleanup has no tracked dependency token")
 	}
+	// Preserve the per-ID ownership state before teardown so a later failure
+	// distinguishes source-read cleanup from Context.Close retry behavior.
+	beforeCloseActive := host.state.active
+	beforeCloseIDs := cloneObjectReferenceIDs(host.state.activeIDs)
 	// Do not assert an aggregate count before teardown: the proxy read cache
 	// owns a separate snapshot in addition to the failed temporary graph. The
 	// post-Close identity set below verifies that both context-owned graphs
 	// were released without touching any Host-owned property leaf.
 	if err := ctx.Close(); err != nil {
-		t.Fatalf("context Close should retry failed source-read Release: %v", err)
+		t.Fatalf("context Close should retry failed source-read Release: %v (before Close: active=%d IDs=%v)", err, beforeCloseActive, beforeCloseIDs)
 	}
 	// Context teardown owns only the transient Property Get result; the two
 	// Host property arrays remain alive until the explicit Host teardown below.
 	// Each array contains its default object plus two indexed objects.
 	if got, want := host.state.active, 6; got != want {
-		t.Fatalf("active object references after Context.Close = %d, want %d Host-owned references only (IDs=%v, pending Variant cleanup=%d, release attempts=%v)", got, want, host.state.activeIDs, len(ctx.pendingVariantCleanup), host.state.releaseAttemptsByID)
+		t.Fatalf("active object references after Context.Close = %d, want %d Host-owned references only (IDs=%v, pending Variant cleanup=%d, release attempts=%v; before Close: active=%d IDs=%v)", got, want, host.state.activeIDs, len(ctx.pendingVariantCleanup), host.state.releaseAttemptsByID, beforeCloseActive, beforeCloseIDs)
 	}
 	wantIDs := map[string]int{
 		"a-default": 1, "a-0": 1, "a-1": 1,
