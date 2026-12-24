@@ -6413,3 +6413,21 @@ Commit: `84a600464a874ec25d7571a64c9ac4ce000b1ce0`. No Go test pass is claimed. 
 | Focused tests and full local suite | Not run in this GitHub editing session | 0% |
 
 Commit: `c3d0f89aab3b7c71e0dda96c4b54d8e136a9fd6a`. No Go test pass is claimed. CI ignored.
+
+
+## 2026-12-25 — Reconcile stale lease-revocation test report
+
+- [x] Compared the supplied `TestAtomicMutationAdapterRejectsLeaseRevokedAfterObserveBeforeApply` failure timestamp (05:51:58 +08:00) with the Windows cleanup permission fix. The fix commit `ec146b6` was authored at 2026-12-25 05:53:40 +08:00 (UTC), i.e. after this test run. The reported `read ...recovery-lock: Access is denied` is therefore from the pre-fix implementation and does not demonstrate a regression in current `main`.
+- [x] Rechecked current `host_argument_transaction_store_directory_windows.go`: `openHostArgumentTransactionStoreEntryForCleanupAt` now requests `FILE_READ_DATA` together with DELETE/read-attributes/synchronize access, matching the marker-read-then-unlink cleanup path.
+- [x] Rechecked the existing test: it deliberately revokes the active lease during Observe and expects the coordinator to surface `ErrHostArgumentTransactionMutationReceiptStaleEpoch`; the lease cleanup error in this historical run masked that intended assertion. No ownership or stale-lease validation was weakened.
+- [ ] Re-run `TestAtomicMutationAdapterRejectsLeaseRevokedAfterObserveBeforeApply` on Windows against current `main`. Confirm the stale/revoked-lease sentinel is returned and cleanup completes.
+- [ ] Run the related Windows recovery-lease cleanup tests, Linux equivalents, and the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Report timestamp vs cleanup fix | Confirmed report predates fix | 100% |
+| Current Windows cleanup access audit | `FILE_READ_DATA` present | 100% code |
+| Lease-revocation behavior | Existing regression covers intended rejection; post-fix runtime verification pending | 100% code |
+| Focused and full Go tests | Not run in this GitHub editing session | 0% |
+
+No production or test code changed in this reconciliation. No Go test pass is claimed. CI ignored.
