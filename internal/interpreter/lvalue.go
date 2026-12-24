@@ -12,16 +12,18 @@ import (
 )
 
 type lvalueResolutionCache struct {
-	cells  map[ast.Expression]*variable
-	values map[*variable]runtime.Variant
-	active bool
+	cells   map[ast.Expression]*variable
+	values  map[*variable]runtime.Variant
+	proxies map[any]*variable
+	active  bool
 }
 
 func newLValueResolutionCache() *lvalueResolutionCache {
 	return &lvalueResolutionCache{
 		cells:  make(map[ast.Expression]*variable),
-		values: make(map[*variable]runtime.Variant),
-		active: true,
+		values:  make(map[*variable]runtime.Variant),
+		proxies: make(map[any]*variable),
+		active:  true,
 	}
 }
 
@@ -106,10 +108,10 @@ func (c *EvaluationContext) resolveLValueCached(expression ast.Expression, cache
 			if err != nil {
 				return nil, err
 			}
-			if cell, handled, cellErr := c.registeredExternalPropertyCell(object, node.Name, nil); handled {
+			if cell, handled, cellErr := c.registeredExternalPropertyCell(object, node.Name, nil, cache); handled {
 				return cell, cellErr
 			}
-			return hostMemberCell(c, object, node.Name)
+			return hostMemberCell(c, object, node.Name, cache)
 		}
 		if moduleIdentifier, ok := node.Receiver.(*ast.IdentifierExpression); ok {
 			if module := c.modules[normalizeIdentifier(moduleIdentifier.Name)]; module != nil {
