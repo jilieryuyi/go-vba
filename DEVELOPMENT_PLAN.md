@@ -394,3 +394,20 @@ Re-read the exact current `main` implementations and the three grouped regressio
 | Focused Runtime verification | Not run in this GitHub-only execution session | 0% |
 
 No test files were added or split. Keep regressions grouped in `internal/runtime/automation_owned_reference_test.go`. Next local run should execute the three exact test names separately with `-count=1 -v`; for the Commit timeout, send the complete goroutine dump (not only the testing failure frame). Do not use CI results as evidence.
+
+
+## Runtime follow-up — improve Commit hang diagnostics (2026-12-24)
+
+- [x] Keep the Commit reentrant-Stage regression in the existing `internal/runtime/automation_owned_reference_test.go` and include a full all-goroutine stack dump when its post-callback timeout fires. This converts the current generic timeout into actionable lock/wait evidence on the next local run.
+- [ ] Use the resulting dump to identify the blocked frame and make the smallest production synchronization fix.
+- [ ] Re-run the three named cleanup regressions individually and together; then run the Runtime package and full local suite.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Timeout diagnostic for reentrant Commit | Added to existing test; not locally executed | 80% |
+| Production fix for Commit hang | Open; awaiting stack evidence | 50% |
+| Rollback duplicate callback | Open; callback identity/count trace still required | 45% |
+| StageBatch clone overlap regression | Guard remains on main; local rerun still required | 65% |
+| Local Go verification | Not run in this GitHub-only session | 0% |
+
+The diagnostic imports the standard runtime package under the alias `goruntime` to avoid colliding with this package's name. It captures up to 1 MiB of all goroutine stacks only when the existing two-second Commit timeout occurs. No production behavior or test expectations were changed. CI remains excluded from verification.
