@@ -1993,24 +1993,6 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 	} else {
 		tx.pendingCloneCleanup = nil
 	}
-	if allowDeferredCloneRetry && len(cloneCleanup) != 0 {
-		ready := make([]*AutomationCloneError, 0, len(cloneCleanup))
-		deferred := make([]*AutomationCloneError, 0, len(cloneCleanup))
-		for _, cloneErr := range cloneCleanup {
-			if cloneErr != nil && cloneErr.deferFirstRetry && !cloneErr.cleanupPanicked() {
-				// A nested rollback that returned an ordinary error remains
-				// deferred to an explicit RetryCleanup call. A cleanup panic is
-				// different: a terminal Commit/Rollback drain is the first safe
-				// retry boundary after in-flight Stage operations have quiesced.
-				cloneErr.deferFirstRetry = false
-				deferred = append(deferred, cloneErr)
-				continue
-			}
-			ready = append(ready, cloneErr)
-		}
-		cloneCleanup = ready
-		tx.pendingCloneCleanup = deferred
-	}
 	if tx.inFlightCloneCleanup == nil {
 		tx.inFlightCloneCleanup = make(map[*AutomationCloneError]struct{}, len(cloneCleanup))
 	}
