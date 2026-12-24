@@ -435,6 +435,16 @@ func TestMultiTargetHostArrayTransactionsReportCommittedCompensationErrorAndCont
 
 var errHostArrayObjectReleaseOnce = errors.New("Host array object Release failed once")
 
+func cloneObjectReferenceIDs(ids map[string]int) map[string]int {
+	clone := make(map[string]int, len(ids))
+	for id, count := range ids {
+		if count != 0 {
+			clone[id] = count
+		}
+	}
+	return clone
+}
+
 type hostArrayObjectReferenceState struct {
 	active            int
 	clones            int
@@ -570,6 +580,7 @@ func TestMultiTargetHostArrayTransactionsReleaseObjectSnapshotsAfterCommittedCom
 				!strings.Contains(err.Error(), "compensation failed after publishing B") {
 				t.Fatalf("transaction error = %v, want commit and compensation errors", err)
 			}
+			stageIDs := []string{fmt.Sprintf("after Execute: active=%d IDs=%v", host.state.active, cloneObjectReferenceIDs(host.state.activeIDs))}
 			if got, want := host.writes["a"], 2; got != want {
 				t.Fatalf("A writes = %d, want commit plus compensation (%d)", got, want)
 			}
@@ -579,13 +590,15 @@ func TestMultiTargetHostArrayTransactionsReleaseObjectSnapshotsAfterCommittedCom
 			if err := ctx.Close(); err != nil {
 				t.Fatalf("context Close: %v", err)
 			}
+			stageIDs = append(stageIDs, fmt.Sprintf("after context Close: active=%d IDs=%v", host.state.active, cloneObjectReferenceIDs(host.state.activeIDs)))
 			for name, value := range host.values {
 				if err := runtime.CloseOwnedObjectReferences(value); err != nil {
 					t.Fatalf("close Host property %s: %v", name, err)
 				}
 			}
+			stageIDs = append(stageIDs, fmt.Sprintf("after Host property close: active=%d IDs=%v", host.state.active, cloneObjectReferenceIDs(host.state.activeIDs)))
 			if host.state.active != 0 {
-				t.Fatalf("object reference leases still active=%d (clones=%d releases=%d, remaining IDs=%v)", host.state.active, host.state.clones, host.state.releases, host.state.activeIDs)
+				t.Fatalf("object reference leases still active=%d (clones=%d releases=%d, remaining IDs=%v, stages=%v)", host.state.active, host.state.clones, host.state.releases, host.state.activeIDs, stageIDs)
 			}
 			if host.state.clones != host.state.releases {
 				t.Fatalf("object reference clone/release mismatch: clones=%d releases=%d", host.state.clones, host.state.releases)
