@@ -730,3 +730,5 @@ Next actions:
   `go test ./internal/interpreter -run '^(TestHostMemberMultidimensionalUDTArrayNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext)$' -count=1 -v -timeout 30s`
 - Expected: Child=2 and Record=2 for the two source occurrences; indexed Get=2 and Put=2 for the alias-chain test; failure case Get=2/Put=1, then cumulative Child/Get=4/4 after context reuse. Also verify stored UDT values, Resume Next continuation, and no execution-state leak.
 - If focused tests pass, run adjacent Host member/property, indexed external property, UDT array, proxy revision, reentrant setter, and interface-view tests before `go test ./...`. No tests were run in this session; ignore CI/Actions.
+
+- Commit `09daba9` handles committed-but-error setter outcomes as committed for snapshot publication, so alias captures do not perform a stale follow-up Get after a write that actually took effect.
