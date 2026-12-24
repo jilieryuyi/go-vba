@@ -585,7 +585,7 @@ func TestMultiTargetHostArrayTransactionsReleaseObjectSnapshotsAfterCommittedCom
 				}
 			}
 			if host.state.active != 0 {
-				t.Fatalf("object reference leases still active=%d (clones=%d releases=%d)", host.state.active, host.state.clones, host.state.releases)
+				t.Fatalf("object reference leases still active=%d (clones=%d releases=%d, remaining IDs=%v)", host.state.active, host.state.clones, host.state.releases, host.state.activeIDs)
 			}
 			if host.state.clones != host.state.releases {
 				t.Fatalf("object reference clone/release mismatch: clones=%d releases=%d", host.state.clones, host.state.releases)
