@@ -3546,3 +3546,18 @@ NaN
 | Diagnose test setup ordering | Complete | 100% |
 | Correct test setup while preserving reset semantics | Committed on main | 100% |
 | Focused and adjacent interpreter tests | Pending local execution | 0% |
+
+
+## 2026-12-24 — Correct expression arithmetic subtype expectations
+
+- [x] Traced both failures to stale Double expectations for integer-only expressions (&H10 + 1 and -3 + 5).
+- [x] Confirmed the runtime's integral arithmetic promotion returns Long for Long operands when the result fits; true division continues to return Double.
+- [x] Updated the existing expression operator table to expect Long and validate with Int64.
+- [x] Reused internal/interpreter/expression_test.go; no production change and no new test file.
+- [ ] Run focused and adjacent expression tests locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose stale numeric subtype expectations | Complete | 100% |
+| Correct existing expression regression | Committed on main | 100% |
+| Focused and adjacent interpreter expression tests | Pending local execution | 0% |
