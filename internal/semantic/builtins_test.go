@@ -1,6 +1,9 @@
 package semantic
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestRegisteredVBAIntrinsicsAreKnownToSemanticCatalog(t *testing.T) {
 	// These functions are registered by the interpreter today. They must also
@@ -24,5 +27,18 @@ func TestRegisteredVBAIntrinsicsAreKnownToSemanticCatalog(t *testing.T) {
 		if !IsVBABuiltin(string(mixed)) {
 			t.Errorf("%s should be recognized case-insensitively", string(mixed))
 		}
+	}
+}
+
+
+func TestVBABuiltinFunctionCatalogHasNoDuplicateNames(t *testing.T) {
+	seen := make(map[string]string, len(vbaBuiltinFunctions))
+	for _, name := range vbaBuiltinFunctions {
+		key := strings.ToLower(name)
+		if previous, exists := seen[key]; exists {
+			t.Errorf("VBA built-in function catalog contains duplicate name %q (already listed as %q)", name, previous)
+			continue
+		}
+		seen[key] = name
 	}
 }
