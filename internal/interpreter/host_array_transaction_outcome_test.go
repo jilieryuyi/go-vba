@@ -618,7 +618,10 @@ func TestCurrentOwnedHostArrayReadRetriesSourceReleaseFailure(t *testing.T) {
 
 	// ReadMember returns an owned object graph. currentOwnedValue must close
 	// that source after taking its independent transaction snapshot. A failed
-	// source Release must be retained by the variable and retried by Close.
+	// source Release must be transferred to the EvaluationContext's tracked
+	// Variant cleanup queue because this transient member proxy is not stored
+	// in Environment.values and its private variable queue is not a teardown
+	// owner.
 	host.state.failReleaseOnce = true
 	err := ctx.Execute(parseStatementsForContext("Erase obj.A"))
 	if !errors.Is(err, errHostArrayObjectReleaseOnce) {
@@ -626,6 +629,12 @@ func TestCurrentOwnedHostArrayReadRetriesSourceReleaseFailure(t *testing.T) {
 	}
 	if got := host.writes["a"]; got != 0 {
 		t.Fatalf("Host writes after failed source cleanup = %d, want no commit", got)
+	}
+	if got := len(ctx.pendingVariantCleanup); got != 1 {
+		t.Fatalf("pending context Variant cleanup entries = %d, want 1 retained source graph", got)
+	}
+	if ctx.pendingVariantCleanup[0].token == nil {
+		t.Fatal("pending source graph cleanup has no tracked dependency token")
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("context Close should retry failed source-read Release: %v", err)
