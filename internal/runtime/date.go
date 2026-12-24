@@ -21,6 +21,14 @@ func DateFromOADate(serial float64) (Variant, error) {
 		return Variant{}, conversionError(ErrNumberOverflow, "Overflow", ErrOverflow)
 	}
 
+	// The open lower OA bound is immediately before the first supported
+	// civil date. Values within half a millisecond of that bound round to
+	// the minimum civil millisecond, rather than carrying the negative
+	// fractional day into the following date.
+	if serial-oaMinSerial < 0.5/oaMillisecondsPerDay {
+		return Date(time.Date(100, time.January, 1, 0, 0, 0, 0, time.UTC)), nil
+	}
+
 	day := math.Trunc(serial)
 	fraction := math.Abs(serial - day)
 	milliseconds := int64(math.Round(fraction * oaMillisecondsPerDay))
