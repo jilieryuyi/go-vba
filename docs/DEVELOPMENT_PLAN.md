@@ -1,3 +1,23 @@
+## 2026-12-25 — Improve Err.Number failure diagnostics
+
+- [x] Rechecked the reported failure output: it prints the internal Variant struct, not the converted integer returned by `Int64()`. The displayed struct field `7` must not be interpreted as Err.Number.
+- [x] Updated the existing GoSub boundary test failure message to include the actual `Int64()` result (`got`) alongside the Variant and conversion error.
+- [x] Confirmed the current test captures `Err.Number` as the first statement in the GoTo handler; no runtime error mapping changes are justified until the actual numeric value is known.
+- [ ] Re-run the focused error-92 and midpoint tests on the latest main and provide the exact `Int64` result if the handler assertion still fails.
+- [ ] If the numeric value is not 92, trace the actual error source and `MapExecutionError` path; if it is 0, inspect error-state clearing/recording across handler transfer.
+- [ ] Run adjacent GoSub/Return/Resume regressions and then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Midpoint test expected-value separation | Corrected | 100% code / runtime verification pending |
+| Error-92 handler capture position | First handler statement | 100% code / runtime verification pending |
+| Error-92 failure diagnostics | Actual Int64 value now included | 100% code / runtime verification pending |
+| Runtime error-92 propagation | Not changed; awaiting numeric evidence | Diagnosis open |
+| Focused and full local Go tests | Not run in this editing session | 0% |
+
+Diagnostic commit: `188e7ad0ce1c56cc2ddf2120600a570f585cc6e1`. No test pass is claimed. CI ignored.
+
+---
 ## 2026-12-25 — Separate On GoSub selector coercion from branch outcome
 
 - [x] Reviewed the new midpoint failures. The test used one `want` value for two different observables: `CInt(selector)` and the final `selected` branch/sentinel value.
