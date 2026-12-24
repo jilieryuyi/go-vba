@@ -3731,9 +3731,6 @@ func TestReturnFromSelectCaseGoSubTargetRestoresCallerContinuation(t *testing.T)
 }
 
 
-// A Return nested in an If body must bubble to the procedure frame before
-// error 3 is raised; the nested frame must not consume or reinterpret it.
-
 func TestReturnFromSelectCaseOnGoSubTargetRestoresCallerContinuation(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{Name: "SelectCaseOnGoSubReturn", Declarations: []ast.Declaration{
@@ -3804,6 +3801,8 @@ func TestReturnFromSelectCaseOnGoSubTargetRestoresCallerContinuation(t *testing.
 }
 
 
+// A Return nested in an If body must bubble to the procedure frame before
+// error 3 is raised; the nested frame must not consume or reinterpret it.
 // A Return nested in an If body must bubble to the procedure frame before
 // error 3 is raised; the nested frame must not consume or reinterpret it.
 func TestReturnWithoutGoSubInsideNestedIfRaisesError3AndResumesNext(t *testing.T) {
