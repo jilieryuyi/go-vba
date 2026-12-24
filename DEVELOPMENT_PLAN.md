@@ -1,3 +1,23 @@
+## 2026-12-25 — Fenced mutation current-owner lease release failure
+
+- [x] Inspect `TestFencedMutationAppliesOnceForCurrentHostOwner` and the current `main` recovery-lease release path. The test acquires one file-backed owner, reconciles twice under the same fence, and releases through the deferred owner cleanup.
+- [x] Trace the current release sequence: acquire the operation gate, read and byte-compare the exact marker, remove it through `removeRecoveryEntryAtRoot`, then sync the lease directory. The Windows implementation opens the marker relative to the verified directory handle with DELETE access, validates its type/content, and unlinks by handle; it does not use the reported pathname-based `read <path>` operation in the removal step.
+- [ ] Reconcile the reported `govba: remove recovery lease: read <hash>.recovery-lock: Access is denied` against the exact local checkout SHA and GOOS. That error shape does not match the current `main` Windows removal helper, so do not weaken identity-bound deletion or replace it with an unsafe pathname removal based on an unreconciled result.
+- [ ] If reproduced on current `main`, add a focused Windows regression beside the existing recovery-lease tests and fix the specific access/share-mode or handle-lifetime defect while preserving marker identity checks and retry semantics.
+- [ ] Run the focused current-owner fencing test and adjacent stale-owner handoff/release tests locally. Then run the full local Go suite. Ignore CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Current-owner fencing test path inspection | Completed; repeated reconciliation and deferred Release path identified | 100% |
+| Windows marker removal path inspection | Completed; current code uses verified directory-relative DELETE handle and content verification | 100% |
+| Exact failing checkout reconciliation | Pending local HEAD/GOOS confirmation; failure text differs from current source path | 25% |
+| Focused recovery lease verification | Not run in this GitHub editing session | 0% |
+| Full local Go suite | Not run in this GitHub editing session | 0% |
+
+No code change is made for this report yet: the supplied error cannot currently be tied to the checked `main` implementation, and changing the deletion protocol without reproducing it risks weakening cross-process ownership safety. No Go tests were executed in this GitHub editing session. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Preserve Host ByRef identity through lease adapters
 
 - [x] Reproduce the callback-order mismatch from `TestExternalSessionHoldsMultipleLeasesThroughWritebackAndReleasesInReverseOrder`: the public adapter wrapped the identity-capable reference in `publicHostArgumentLeaseAdapter`, whose embedded static interface was only `runtime.ArgumentReference`. That wrapper exposed `AcquireArgumentLease` but masked the promoted `ArgumentReferenceIdentity` method.
