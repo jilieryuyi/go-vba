@@ -3,10 +3,1002 @@
 - [x] Reconcile the latest failure report with the exact current `main` source: Property Get cases incorrectly entered the ordinary procedure branch and attempted to call the nonexistent `CheckExit` identifier.
 - [x] Move Property Get into the class-module accessor fixture, alongside Property Let/Set, and invoke it by evaluating `item.Value`; retain assignment invocation for Let/Set.
 - [x] Keep accessor declarations and invocation in the existing `internal/interpreter/on_error_test.go` file; no new test file and no speculative production change.
-- [ ] Run `go test ./internal/interpreter -run '^TestProcedureExitSignalKindMatrix$' -count=1 -v` on the updated local `main` checkout.
+- [x] Assert that a successful Property Get followed by `Exit Property` still returns its initialized Long value (`0`), rather than checking only that no error occurred.
+- [ ] Run `go test ./internal/interpreter -run '^TestProcedureExitSignalKindMatrix The fixture correction is committed, but this GitHub source-editing session cannot execute Go tests or inspect the user's local worktree. No test pass is claimed.
+
+Latest fixture correction: `bc1d2e4298ef0e110ee31809f19e9b287731ff75` (complete class registration, instance creation, and property-read invocation). Property Get now uses a class instance and member read; Let/Set continue to use member assignment. Awaiting local focused-test output. CI ignored.
+
+---
+
+## Current task: distinguish remaining owner cleanup queue failures
+
+- [x] Re-check the current `pendingImmediate` admission, batch-detach, in-flight, and terminal-cleanup gates against the three reported failures.
+- [x] Expand the Replace close-window assertion to report `closing`, `closeRequested`, `cleanupPending`, snapshot count, retained cleanup presence, and callback counts.
+- [x] Expand both immediate cleanup assertions to report transaction queues/counters, in-flight owners, owner state, and Resource Scope status.
+- [ ] Run `diagnose-owned-reference.ps1` on the synchronized Windows `main` checkout and use the new failure state to identify the immediate cleanup gate or admission loss.
+- [ ] Run the focused Runtime group and then `go test ./... -json -timeout=300s`. Ignore CI results.
+
+Progress: 3/5 completed (60%).
+
+Latest diagnostic-only commit: `381ac9f8b9708d885957a039c71f9c0bcdad5909`. Latest checked remote `main` HEAD after documentation updates: `4a13e01b67c4e6779acb6bce53e6493e7672b9d0`. Static review has not established a second production root cause; no further speculative queue changes are made. No local Go tests were run and no pass is claimed. CI ignored.
+
+---
+
+## Current task: close-window cleanup admission and immediate retry diagnostics
+
+- [x] Reproduce the owner-close admission race from `TestAutomationOwnedValueReplaceRetainsCleanupWhenOwnerClosesBeforeEnqueue`: a cleanup scope can be appended after `Close` detached its batch but before that close finishes.
+- [x] Update `retainPendingCleanup` to set `closeRequested` when a closed owner is still closing, so the finishing close performs a follow-up drain.
+- [x] Enrich the immediate-cleanup regression failure message with transaction queue/in-flight counters, owner state, and scope status to identify why a queued immediate owner is not released.
+- [ ] Re-run the three reported tests independently and in one shared process on the exact synchronized Windows `main` checkout; investigate the immediate-only queue failure using the newly surfaced state.
+- [ ] Run the focused Runtime group and then `go test ./... -json -timeout=300s`. Ignore CI results.
+
+Progress: 3/5 completed (60%).
+
+Production fix: `774b8143e19ec66eb85c49c679899429c4074f3f` (`fix: retry cleanup admitted during owner close`). Diagnostic assertion update: `30ec130215137807f7ec838075eeb9d9791586f5`. Latest checked remote `main` HEAD is `0ccdcae9804439c073645473edb9c36bbe77b250`. No Go tests were run in this remote GitHub-edit workflow; no test pass is claimed.
+
+---
+
+## Current task: repair immediate owned-reference cleanup loss and stale closed-scope obligations
+
+- [x] Reproduce the reported assertion paths by tracing the exact tests and current queue/close implementations on `main`.
+- [x] Fix retry batch detachment so `pendingImmediate` entries are merged into the ordinary batch, deduplicated, and assigned acquisition order instead of being cleared without cleanup.
+- [x] Fix an emptied, previously failed resource scope so subsequent `Close` calls return drained status rather than replaying a stale `ErrAutomationResourceCleanupInProgress`; preserve the immutable prior close-attempt result for existing waiters.
+- [x] Extend the existing `diagnose-owned-reference.ps1` runner with the two new regressions; no new test files.
+- [x] Add a focused resource-scope regression proving a second `Close` succeeds after an independently closing resource detaches, while `WaitForClose` preserves the first attempt result.
+- [x] Add that resource-scope regression to the existing diagnostic runner.
+- [x] Add a regression proving an owner mirrored in both `pending` and `pendingImmediate` is released exactly once; include it in the focused diagnostic runner.
+- [ ] Run all focused owned-reference diagnostics locally on the synchronized Windows checkout, then run `go test ./... -json -timeout=300s`. Ignore CI results.
+- [ ] Inspect any remaining failures and continue fixing the earliest deterministic root cause.
+
+Progress: 7/9 completed (77.8%).
+
+Production commits: `cc20ae7f30b0e9765cf55f3a174cf0f9a46489f8` (immediate queue drain), `da98888ea5eb3822d496bb5a57a353f2fe00a681` (stale scope close error).
+Verification: latest checked remote `main` HEAD is `532a142d98a0738ad541bfe604268d6e7b2d95fa`. Both production fixes and the expanded diagnostic runner are present on this branch. Source and tests were fetched from remote `main`; no Go tests have been run in this GitHub-edit workflow, so no test pass is claimed.
+
+---
+
+## Current task: reconcile three reported Automation Owned Reference lifecycle failures on synchronized main
+
+- [x] Re-fetch the three exact Runtime regression tests and current production implementation from `main`.
+- [x] Verify reentrant retry tracks `cleanupPassGeneration` and refuses completion after an overlapping retry pass.
+- [x] Verify `AutomationOwnedValue.Replace` rejects an active snapshot and retains a failed rejected-candidate cleanup scope without replacing the current value.
+- [x] Verify `snapshotPinned` retains nested clone rollback cleanup on the source owner when Begin cannot return a transaction.
+- [x] Extend the existing `diagnose-owned-reference.ps1` runner to execute all three reported tests independently and in a shared process; preserve its synchronized-clean-main gate and complete local logs.
+- [ ] Obtain the local diagnostic log from the exact Windows checkout that produced the 190-failure report. Current remote source contains the expected guards, while the supplied observed failures contradict those paths.
+- [ ] If a regression reproduces on the script's exact HEAD, trace the failing state transition and make a narrowly scoped production fix; keep tests in the existing Runtime test files.
+- [ ] Run the focused Runtime group and then local `go test ./... -json -timeout=300s`. Ignore all CI results.
+
+Progress: 5/8 completed (62.5%).
+
+Verification: source revalidation was performed at `e3264c50ff0b66da6990ac49b2bf0b81f9ad4005`; subsequent commits `c4ba8ac9b573f21649e85258f49db4e2638dfe33` and `7d417b7d923ff600ad452ce25af779bfc5f47236` only update planning/handoff documentation. Re-fetched the three exact test bodies, `automation_owned_value.go`, and `automation_owned_reference.go`; all three expected guards are present. The diagnostic runner includes all three tests and is committed. No Go tests have been run in this remote GitHub-edit workflow; no test pass is claimed.
+
+---
+
+## Current task: explicit UDT array-field lvalue test resolved a module variable in the root scope
+
+- [x] Trace the reported `unknown VBA variable: record` to `TestExplicitIndexExpressionResolvesUDTArrayFieldLValue`.
+- [x] Confirm `RegisterModule` gives the module its own variable environment; the test attempted `ctx.resolveLValue` while `ctx.Variables` still referenced the empty root environment.
+- [x] Move the direct lvalue-resolution portion into the registered module's scope and explicitly declare its local `record As Record` value there; remove the unused module-level variable declaration from the fixture.
+- [ ] Run the focused test and adjacent explicit-index / nested UDT array-field lvalue tests locally. Ignore CI results.
+
+Progress: 3/4 completed (75%).
+
+Verification: this is a test-scope mismatch, not evidence that explicit index resolution fails. The test now resolves the target in the same module environment that owns the UDT declarations. Go tests have not been executed in this remote GitHub-edit workflow.
+
+---
+
+---
+
+## Current task: Exit Function / For Each nested With regression declares an undeclared iterator
+
+- [x] Trace the failure to `TestExitFunctionInsideForEachAndNestedWithRestoresProcedureFrame`: its Function body uses `For Each item` under `Option Explicit` without declaring the control variable.
+- [x] Compare the neighboring nested-With/For Each regression, which explicitly declares its iterator in the evaluation context; the procedure test must declare its iterator in the procedure's own scope.
+- [x] Add `Dim item As Long` to the existing Function body before the loop, preserving the nested With, Exit Function, result, object-mutation, and enumerator cleanup assertions.
+- [ ] Run the focused test and adjacent Exit Function / For Each / nested With procedure tests locally. Ignore CI results.
+
+Progress: 3/4 completed (75%).
+
+Verification: the error occurs when evaluating the loop body because the function's lexical environment has no `item` binding. This fixture enables `Option Explicit`, and the iterator was not declared in the function; adding a local declaration exercises the intended Exit Function frame-restoration behavior without weakening identifier validation. Go tests have not been executed in this remote GitHub-edit workflow.
+
+---
+
+# Development Plan
+
+## Current task: LSet byte-reinterpretation test uses an unregistered project declaration identity
+
+- [x] Trace `TestExecuteLSetUDTStatementReinterpretsBytes` to `RegisterVBAUDTLayout`: identity-bearing layouts must resolve to a UDT declaration registered in the current project.
+- [x] Confirm the test constructs host-provided UDT values directly and never registers a VBA module declaration; the synthetic `Project:Module:*` identities therefore cannot authorize identity-scoped layouts.
+- [x] Register the host-provided byte layouts by name while retaining explicit identities on source/destination runtime values.
+- [x] Keep the regression in the existing `internal/interpreter/context_test.go`; preserve the assertion that LSet retains the destination's identity.
+- [ ] Run the focused test and adjacent LSet UDT byte-layout tests locally. Ignore CI results.
+
+Progress: 4/5 completed (80%).
+
+Verification: production validation remains strict for identity-scoped layouts. The test now exercises the supported legacy Host-layout registration path, while its source and destination Variants retain distinct explicit runtime identities; the final assertion checks the destination identity is unchanged. Go tests have not been executed in this remote GitHub-edit workflow.
+
+---
+
+# Development Plan
+
+## Current task: Private cross-module Enum access test used the Public default
+
+- [x] Trace `TestEvaluateQualifiedEnumMemberRejectsPrivateCrossModuleAccess`: its Enum declaration omitted the access modifier.
+- [x] Verify `semantic.EffectiveAccess` explicitly defaults Enum declarations to Public, so the fixture did not represent a private Enum.
+- [x] Set `Access: ast.PrivateAccess` on the test declaration so the test exercises the intended cross-module visibility boundary.
+- [x] Keep the correction in `internal/interpreter/context_test.go`; no production visibility change and no new test file.
+- [ ] Run the focused test and adjacent qualified/unqualified Enum visibility tests locally. Ignore CI results.
+
+Progress: 4/5 completed (80%).
+
+Verification: the evaluator's qualified Enum lookup already filters non-public declarations in another module. The failing fixture had actually declared a Public Enum because omission defaults to Public. Tests have not been executed in this remote GitHub-edit workflow.
+
+---
+
+## Current task: Expression operator test expects Double for integral Long arithmetic
+
+- [x] Trace `TestEvaluateExpressionOperatorsAndLiterals`: both `&H10 + 1` and `-3 + 5` evaluate to integral Long Variants.
+- [x] Confirm the runtime arithmetic implementation preserves integral VBA subtypes and returns Long for Long operands when the result fits; division remains Double.
+- [x] Correct the two existing test cases to expect `runtime.LongKind` and assert their values with `Int64()`.
+- [x] Keep the regression in `internal/interpreter/expression_test.go`; no production change and no new test file.
+- [ ] Run the focused expression test and adjacent interpreter expression tests locally. Ignore CI results.
+
+Progress: 4/5 completed (80%).
+
+Verification: the failing expressions use integer literals (hexadecimal and decimal) and integral arithmetic; the runtime's integral arithmetic promotion intentionally retains Long. The previous Double expectations contradicted that contract. Tests have not been executed in this remote GitHub-edit workflow.
+
+---
+
+# Development Plan
+
+## Current task: Err.Raise / Err.Number test records LastDllError before handler setup
+
+- [x] Trace `TestErrRaiseAndNumberAssignmentPreserveLastDllError`: it recorded the native error before executing `On Error Resume Next`.
+- [x] Confirm the existing interpreter contract: executing an `On Error` statement clears public Err properties, including `LastDllError`; existing Err.Clear / On Error reset tests cover this behavior.
+- [x] Correct the test setup in `internal/interpreter/err_object_test.go`: configure Resume Next first, then record the simulated native DLL error, then execute `Err.Raise` and `Err.Number = 9`.
+- [x] Keep the change in the existing Err object test file; no production semantic change and no new test file.
+- [ ] Run the focused test and adjacent LastDllError / On Error reset tests in `internal/interpreter`. Ignore CI results.
+
+Progress: 4/5 completed (80%).
+
+Verification: the original setup necessarily cleared the value before the behavior under test began. The revised sequence isolates the intended assertion (Err.Raise and Err.Number assignment preserve the last DLL error) without weakening the documented reset behavior. Tests have not been executed in this remote GitHub-edit workflow.
+
+---
+
+# Development Plan
+
+## Current task: Err.Clear / Resume retry test expects the wrong Variant subtype
+
+- [x] Trace the failing assertion in `TestErrClearPreservesResumeRetryContinuation`: the retry produced numeric value 4, but the test called `Variant.Int64()` on the result.
+- [x] Confirm VBA `/` division of Variant operands produces a Double, even when the numeric result is integral; the observed value is a Double containing 4, not a failed retry or Empty result.
+- [x] Correct only the existing assertion in `internal/interpreter/on_error_test.go` to use `Float64()` for `quotient`; retain integer assertions for the other variables.
+- [x] Keep the regression in the existing `on_error_test.go`; no production behavior change and no new test file.
+- [ ] Run the focused test and adjacent Err.Clear / Resume retry tests in `internal/interpreter`. Ignore CI results.
+
+Progress: 4/5 completed (80%).
+
+Verification: source inspection confirms the interpreter's Variant subtype enumeration includes Double and `Variant.Float64()` is the appropriate accessor. The test's original `Int64()` check was invalid for a Variant division result. Tests have not been executed in this remote GitHub-edit workflow.
+
+---
+
+# Development Plan
+
+## Current task: Epoch-guarded receipt test fixture missing atomic publication contract
+
+- [x] Trace `TestEpochGuardedReceiptStoreRejectsObsoleteOperationEpoch` to its static test lease validator, which implemented only preflight validation.
+- [x] Confirm production behavior is intentional: guarded receipt Save rejects validators that do not implement `HostArgumentTransactionMutationReceiptPublicationGuard`; relaxing this requirement would reintroduce a lease-handoff TOCTOU race.
+- [x] Extend the existing static test validator in `host_argument_test.go` to implement `PublishReceiptWithActiveRecoveryLease`, validating the expected token/epoch and invoking the callback only after validation.
+- [x] Keep the change in the existing host argument test file; preserve the separate `TestEpochGuardedReceiptStoreRejectsPreflightOnlyLeaseValidator` regression.
+- [ ] Run `go test . -run '^TestEpochGuardedReceiptStoreRejectsObsoleteOperationEpoch$' -count=1` and adjacent receipt epoch-guard tests on a Go-capable checkout. Ignore CI results.
+
+Progress: 4/5 completed (80%).
+
+Verification: the failing assertion was reached on the valid epoch-5 save because its test double did not satisfy the strengthened atomic publication interface. The production guard correctly rejected it. The test double now models the required interface while preserving the stale high-water rejection check; the separate preflight-only regression continues to assert that a validator without the atomic interface cannot publish. Tests have not been executed in this remote GitHub-edit workflow.
+
+---
+
+# Development Plan
+
+## Current task: Epoch-guarded receipt store Windows recovery-gate open failure
+
+- [x] Locate the failure at the initial file-backed recovery lease store operation in `TestEpochGuardedReceiptStoreRejectsDelayedOwnerAfterHandoff`, before receipt epoch-guard behavior is exercised.
+- [x] Inspect the current `main` implementation in `host_argument_transaction_mutation_batch_recovery_gate_open_windows.go`: root-relative create-or-open uses exclusive `FILE_CREATE`, falling back to `FILE_OPEN` only on name collision; the current diagnostic label is `NtCreateFile relative recovery gate`.
+- [x] Compare the supplied diagnostic (`NtCreateFile relative recovery gate open-if`) with the current source and confirm the log was produced by a stale/different build, not by the current `main` implementation.
+- [ ] On the Windows test host, sync `origin/main`, record `git rev-parse HEAD`, run `go clean -testcache`, and rebuild the exact failing test.
+- [ ] If the rebuilt test still fails, capture the new diagnostic and exact HEAD; investigate the actual `FILE_CREATE` or fallback `FILE_OPEN` NTSTATUS without changing access rights speculatively.
+- [ ] Run adjacent Windows root-relative recovery-gate creation, identity, reparse-point rejection, and receipt epoch-guard tests. Ignore CI results.
+
+Progress: 3/6 completed (50%).
+
+Verification: current source inspection establishes that the supplied `open-if` diagnostic cannot originate from the checked-in current Windows opener: the call path uses `FILE_CREATE` followed by `FILE_OPEN` on `os.ErrExist`, and emits a different error label. No production or test code was changed because the failing binary/source revision has not been reconciled. Target-host execution is required to determine whether a current-source failure remains.
+
+---
+
+# Development Plan
+
+## Current task: Environment child registration versus parent Close contention
+
+- [x] Trace the race between `NewChildEnvironment` registration and `Environment.Close` through the parent dispatch lock.
+- [x] Confirm that `Close` intentionally uses `TryLock` to avoid deadlocking when a Host callback re-enters teardown; a transient `ErrEnvironmentClosing` is therefore a valid concurrent result while the child constructor still holds its read lease.
+- [x] Stabilize `TestEnvironmentChildCreationRacesWithParentClose` by retrying `Close` after the goroutines join when the first result is the transient `ErrEnvironmentClosing`, then assert the durable registered-child result `ErrEnvironmentCleanupPending`.
+- [x] Keep the regression in the existing `internal/interpreter/context_test.go`; no new test file and no production lock-semantic change.
+- [ ] Run the focused race test repeatedly and the interpreter package tests on a Go-capable checkout. CI results are intentionally ignored.
+
+Progress: 4/5 completed (80%).
+
+Verification: the test now distinguishes transient lock contention from the stable ownership-graph condition. The initial failed Close is retried only after child creation and parent Close goroutines have both returned; at that point a registered, still-open child must produce `ErrEnvironmentCleanupPending`. Tests have not been executed in this remote GitHub-edit workflow.
+
+---
+
+# Development Plan
+
+## Current task: Scripting.Dictionary.Remove backing-array cleanup
+
+- [x] Inspect the failing test and the current Dictionary implementation on `main`.
+- [x] Fix removal compaction by shifting entries in place, clearing the old final slot while it is in-bounds, and only then shortening the slice.
+- [x] Keep regression coverage in `internal/runtime/dictionary_test.go` alongside the existing Dictionary tests; the existing test covers removing the sole key and removing the final key after another entry.
+- [x] Review the updated implementation and regression coverage.
+
+Progress: 4/4 completed (100%).
+
+Verification: the reported panic path is eliminated by construction: the slot is addressed at index `len(d.keys)-1` before the slice is shortened, so no spare-capacity assumption is made. Tests were not executed in this remote-edit workflow. CI results are intentionally ignored as requested.
+
+## Current task: Dir Macintosh vbAlias filtering
+
+- [x] Inspect `startDir`, `dirAttributesMatch`, provider capability checks, and the existing Macintosh alias regression test.
+- [x] Correct `vbAlias` filtering so requesting it excludes ordinary non-alias entries while retaining alias entries.
+- [x] Extend the existing test in `internal/interpreter/builtin_filesystem_test.go` to verify enumeration ends after the alias; no new test file.
+- [x] Review the focused source and test changes.
+
+Progress: 4/4 completed (100%).
+
+Verification: source-level review confirms the alias selector rejects entries without `vbAliasAttr`; the regression test now checks both the first alias result and the absence of ordinary follow-up entries. Go tests were not executed in this remote-edit workflow. CI results are intentionally ignored as requested.
+
+## Current task: Dir enumeration exhaustion test fixture
+
+- [x] Trace the reported extra `file1.txt` result to the shared `testFileSystem.ReadDir` fixture, which returns many fixed entries regardless of its `entries` metadata map.
+- [x] Isolate `TestDirRequiresPathnameBeforeStartingOrResumingEnumeration` with the existing `dirAttributeTestFileSystem` wrapper, supplying exactly one directory entry.
+- [x] Keep the change in the existing `internal/interpreter/builtin_filesystem_test.go`; no new test file.
+- [x] Review the fixture and cursor assertions against the implementation.
+
+Progress: 4/4 completed (100%).
+
+Verification: source inspection confirms the previous fixture supplied additional matching names such as `file1.txt`, so the cursor correctly returned another match instead of exhaustion. The isolated fixture now contains only `alpha.txt`, matching the test's intended precondition. Go tests were not executed in this remote-edit workflow. CI results are intentionally ignored as requested.
+
+## Current task: Directory missing-path error fixture classification
+
+- [x] Trace the RmDir and ChDir failures through their Stat preflight and existing ErrPathNotFound mapping.
+- [x] Correct the test provider to return the documented `fs.ErrNotExist` sentinel for missing directory targets instead of an unclassified `errors.New("file not found")`.
+- [x] Preserve the existing assertions for both `errors.Is` classifications and VBA error 76.
+- [x] Review the focused fixture and regression test changes.
+
+Progress: 4/4 completed (100%).
+
+Verification: the production RmDir/ChDir code already maps `fs.ErrNotExist` from Stat to `ErrPathNotFound`. The prior fixture's embedded `testFileSystem.Stat` returned a plain error, violating the provider contract and preventing classification. The mutation fixture now supports an explicit Stat error and the two missing-directory cases supply `fs.ErrNotExist`. Go tests were not executed in this remote-edit workflow. CI results are intentionally ignored as requested.
+
+## Current task: Nested UDT multidimensional array field ByRef forwarding
+
+- [x] Trace nested UDT field proxy construction and ByRef refresh/validation paths.
+- [x] Preserve a nested UDT field's declared type and identity from its runtime field value when lexical type lookup is temporarily unavailable, but only when the declared field type matches that UDT name (Variant/Object fields remain unaffected).
+- [x] Keep the regression coverage in the existing `internal/interpreter/udt_test.go` test `TestDistinctNestedUDTMultidimensionalArrayFieldsRemainSeparateByRef`.
+- [x] Review the focused proxy metadata change and ensure array-element and nested-field storage identities remain distinct.
+
+Progress: 4/4 completed (100%).
+
+Verification: source inspection confirms the failing call resolves a nested field proxy through an array-element proxy; the field proxy now retains the nested UDT's runtime declaration identity when lexical lookup is unavailable, allowing ByRef declaration validation and forwarding to preserve the original storage contract. Go tests were not executed in this remote-edit workflow. CI results are intentionally ignored as requested.
+
+
+## Current task: Duplicate nested UDT array-field ByRef aliases
+
+- [x] Trace the duplicate-alias forwarding path through nested UDT field writeback and the deferred declaration lookup fallback.
+- [x] Extend the existing nested UDT writeback fallback to recover a matching registered declaration for identity-bearing values and for identity-less host values only when the existing host-UDT compatibility rule proves the declaration unambiguous.
+- [x] Keep regression coverage in the existing `internal/interpreter/udt_test.go` test `TestDuplicateNestedUDTArrayFieldByRefAliasesSurviveForwarding`; no new test file.
+- [x] Review the fallback to ensure same-named declarations with different identities are not conflated.
+
+Progress: 4/4 completed (100%).
+
+Verification: source review confirms recovery is restricted to the field's declared type name and the exact registered module identity; identity-less values additionally require `acceptsIdentitylessHostUDT`, and ambiguous identities are rejected. Go tests were not executed in this remote-edit workflow. CI results are intentionally ignored as requested.
+
+
+## Current task: Duplicate nested UDT field ByRef aliases
+
+- [x] Trace the failing scalar nested-field alias chain through UDT field proxy creation and deferred writeback.
+- [x] Recover a missing nested UDT declaration from the runtime field's exact registered module identity when lexical lookup cannot provide it; do not infer identity from a matching name alone.
+- [x] Keep regression coverage in the existing `internal/interpreter/udt_test.go` test `TestDuplicateNestedUDTFieldByRefAliasesSurviveForwarding`; no new test file.
+- [x] Review the declaration recovery path for same-named Private UDT isolation.
+
+Progress: 4/4 completed (100%).
+
+Verification: source review confirms the field proxy now captures the concrete declaration matching the nested runtime UDT's identity. If lookup is unavailable and no exact registered identity match exists, the declaration remains unresolved rather than selecting a same-named type. Go tests were not executed in this remote-edit workflow. CI results are intentionally ignored as requested.
+
+
+## Current task: Duplicate nested UDT multidimensional array-field ByRef aliases
+
+- [x] Trace the multidimensional array-element-to-UDT-field proxy path and identify why the receiver's field declaration was unavailable.
+- [x] Recover the receiver UDT declaration by matching the array element's runtime type identity to its registered module declaration before resolving the requested field.
+- [x] Keep regression coverage in the existing `internal/interpreter/udt_test.go` test `TestDuplicateNestedUDTMultidimensionalArrayFieldByRefAliasesSurviveForwarding`; no new test file.
+- [x] Review the recovery path to ensure same-named Private UDT declarations are selected only by exact identity.
+
+Progress: 4/4 completed (100%).
+
+Verification: source review confirms the field proxy previously queried only the active lexical UDT registry for the array element's receiver type. When that lookup was suspended, the field's declared type was never discovered. It now recovers the receiver declaration from the runtime UDT identity registered to its owning module, then resolves the field metadata. Go tests were not executed in this remote-edit workflow. CI results are intentionally ignored as requested.
+
+
+## Current task: EOF rejects negative provider size
+
+- [x] Trace the failure to the Input-mode file provider fixture rather than EOF size validation.
+- [x] Seed `negative-size.txt` in the existing in-memory filesystem before opening it in Input mode, so the test reaches the injected negative `Size()` result.
+- [x] Keep the regression test in the existing `internal/interpreter/builtin_file_io_test.go`; no new test file.
+- [x] Review that EOF and LOF still assert rejection of the negative provider size.
+
+Progress: 4/4 completed (100%).
+
+Verification: the shared `memoryIOFileSystem.OpenFile` intentionally rejects missing files in Input mode. The test previously attempted to open an unseeded path and failed before installing `invalidSizeVBAStream`; the fixture now creates the file first. Go tests were not executed in this remote-edit workflow. CI results are intentionally ignored as requested.
+
+
+## Current task: Enum array element assignment preserves destination project identity
+
+- [x] Trace the unknown-variable failure through the module variable visibility rules.
+- [x] Resolve the private `modes` array while its owning module is the active lexical scope in the regression test.
+- [x] Keep the regression coverage in the existing `internal/interpreter/enum_type_identity_test.go`; no new test file.
+- [x] Review that the test still assigns a foreign-project Enum value and verifies the destination array element retains the local Enum identity.
+
+Progress: 4/4 completed (100%).
+
+Verification: `modes` is a private module-level variable. After `ExecuteModule` returns, the context restores its prior module scope, so a direct external `resolveLValue("modes(0)")` correctly rejects the private name. The test now explicitly enters the owning module's lexical scope before resolving the private array element; production visibility rules remain unchanged. Go tests were not executed in this remote-edit workflow. CI results are intentionally ignored as requested.
+
+
+## Main-branch revalidation — 2026-12-24 (HEAD `a1abb6b19b0941a5542f8d9775478f8ac131d9ce`)
+
+Reconciled the latest Runtime follow-up against the exact current `main` source and grouped tests:
+
+- `TestAutomationOwnedReferenceTransactionRollbackReleaseCanReenter`: the callback counter is reset after `AutomationOwnedByRefValue` validation closes its temporary snapshot, so the Rollback assertion now counts only the transaction snapshot cleanup attempt; the injected transient failure is enabled after that reset. The explicit retry is expected to produce the second callback. This is a test-baseline correction, not a production change.
+- `TestAutomationOwnedReferenceTransactionStageBatchCleanupCallbackCanReenterStageBatch`: current `closeOwners` defers nested-batch displaced owners while `activeStageBatches > 1`; the grouped test asserts the outer batch's reverse-acquisition cleanup suffix before retry drains nested owners.
+- `TestAutomationOwnedReferenceTransactionReentrantStageReleaseFailureIsRetryable`: current code publishes a rejected post-terminal Stage into the pending queue and returns from the callback when a terminal cleanup pass is active. The supplied timeout excerpt still lacks a goroutine dump, so the exact blocked frame is not established. No speculative lock or queue change is made.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reconcile Rollback callback-count failure with current grouped test | Source/test correction present on main | 100% |
+| Reconcile nested StageBatch cleanup ordering with current implementation | Guard and grouped regression present on main | 100% |
+| Identify the blocked frame in reentrant Stage during Commit | Source path reviewed; requires exact local timeout stack | 55% |
+| Run the three focused Runtime tests individually and together | Blocked: repository checkout is not available in this execution environment; GitHub fetch is read-only for test execution | 0% |
+| Run the full local Go suite | Blocked on an executable synchronized checkout | 0% |
+
+The execution environment has Go installed, but cloning the repository failed because `github.com` DNS resolution is unavailable. GitHub Actions/CI results are intentionally excluded. Next step on the synchronized Windows checkout: record `git rev-parse HEAD`, run the three tests individually with `-count=1 -v`, and if the Commit test times out, capture the complete goroutine dump before changing production synchronization. Keep all Runtime regressions in the existing grouped Runtime test files; add no new test file for this follow-up.
+
+
+## Runtime follow-up — overlapping clone cleanup and transaction reentrancy (2026-12-24)
+
+New local test evidence supersedes the earlier source-only completion claims for the three affected regressions. Reopened all three items; do not treat prior assertions as verified until the synchronized checkout passes focused tests.
+
+- [x] Fix overlapping cleanup retry admission for partial Clone rollback scopes: `retryCleanupStatus` now leaves `pendingCloneCleanup` attached to the transaction when another cleanup pass is active, while still allowing independently owned value cleanup to make progress. The clone rollback is retried by the next non-overlapping pass, avoiding a second Release attempt before the admitting StageBatch returns.
+- [x] Keep the change in the existing `internal/runtime/automation_owned_reference.go`; no new test file.
+- [ ] Reconcile `TestAutomationOwnedReferenceTransactionRollbackReleaseCanReenter`: local result reports two callback invocations during Rollback, although the grouped test expects one initial failed Release and one explicit later retry. Trace the exact owner/resource callback count on the synchronized checkout before changing the assertion or production cleanup behavior.
+- [ ] Diagnose `TestAutomationOwnedReferenceTransactionReentrantStageReleaseFailureIsRetryable`: Commit still does not return after the blocked callback is released. The current source path queues a rejected late Stage while cleanup is active, but the supplied failure contains no goroutine dump; capture all goroutines and identify the blocked lock/wait before altering synchronization.
+- [ ] Run all three focused tests individually and together, then the Runtime package and full local suite. CI results remain excluded.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Defer clone rollback retry during overlapping cleanup | Implemented on main; focused test not yet executable here | 85% |
+| Explain duplicate Rollback Release callback | Open; requires local callback/owner trace | 35% |
+| Find Commit reentrant Stage wait cycle | Open; requires full goroutine dump | 40% |
+| Focused and package verification | Blocked: no executable synchronized checkout in this GitHub-only session | 0% |
+
+Verification performed here: fetched the updated source from `main` and confirmed the overlap guard is present. No Go test or CI result is claimed. Latest main HEAD at plan update: `8a79384287b88fa47258fc17230505865bb8a8ef`. Next action is to sync this exact HEAD locally and run the three named tests with `-count=1 -v`; preserve goroutine dumps on the Commit timeout. Keep additional regressions beside the existing tests in `internal/runtime/automation_owned_reference_test.go`.
+
+
+## Runtime follow-up — second-pass source trace (2026-12-24, based on local failures supplied after HEAD `ed3d3629bdbf9a0c41e03b34136ab248685c6961`)
+
+Re-read the exact current `main` implementations and the three grouped regressions. No new production change is safe to claim without executing the focused tests or obtaining a goroutine dump.
+
+### Findings
+
+- `TestAutomationOwnedReferenceTransactionStageBatchQueuesCloneCleanupDuringAnotherCleanupPass`: the previous overlap guard is present in `retryCleanupStatus`. It only defers transaction-queued clone scopes when the pass actually observes `activeCleanupOperations != 0`; the reported initial count alone does not establish whether the duplicate attempt occurs before enqueue, in an isolated close path, or during a later pass. Keep this item open until the test is rerun against the patch.
+- `TestAutomationOwnedReferenceTransactionRollbackReleaseCanReenter`: `Rollback` detaches both staged and snapshot owners and delegates cleanup to `closeOwners`. The callback is attached to the object and is inherited by its clones, so callback counts must be traced per clone/owner, not assumed to equal one callback per transaction owner. The supplied assertion specifically measures calls after Begin/Stage and still reports two; do not weaken it without identifying the second object/release path.
+- `TestAutomationOwnedReferenceTransactionReentrantStageReleaseFailureIsRetryable`: the test's blocked old-owner callback calls `tx.Stage` after Commit has marked the transaction closed. That path clones the late value and enters `closeRejectedStage`. During an active cleanup pass, `closeRejectedStage` is intended to publish the late owner to `pending` and return without synchronously retrying it. The timeout occurs after the callback is released, so the next diagnostic must capture all goroutine stacks to distinguish a blocked late Clone/Close callback from a queue/owner lock cycle.
+
+### Plan status
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Overlapping partial Clone cleanup retry | Patch present on main; supplied failing case not yet rerun against patch | 65% |
+| Rollback duplicate Release callback | Re-traced transaction detachment and clone callback propagation; second callback path unresolved | 45% |
+| Commit callback re-enters rejected Stage | Re-traced `Stage -> closeRejectedStage`; blocked frame unknown without goroutine dump | 50% |
+| Focused Runtime verification | Not run in this GitHub-only execution session | 0% |
+
+No test files were added or split. Keep regressions grouped in `internal/runtime/automation_owned_reference_test.go`. Next local run should execute the three exact test names separately with `-count=1 -v`; for the Commit timeout, send the complete goroutine dump (not only the testing failure frame). Do not use CI results as evidence.
+
+
+## Runtime follow-up — improve Commit hang diagnostics (2026-12-24)
+
+- [x] Keep the Commit reentrant-Stage regression in the existing `internal/runtime/automation_owned_reference_test.go` and include a full all-goroutine stack dump when its post-callback timeout fires. This converts the current generic timeout into actionable lock/wait evidence on the next local run.
+- [ ] Use the resulting dump to identify the blocked frame and make the smallest production synchronization fix.
+- [ ] Re-run the three named cleanup regressions individually and together; then run the Runtime package and full local suite.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Timeout diagnostic for reentrant Commit | Added to existing test; not locally executed | 80% |
+| Production fix for Commit hang | Open; awaiting stack evidence | 50% |
+| Rollback duplicate callback | Open; callback identity/count trace still required | 45% |
+| StageBatch clone overlap regression | Guard remains on main; local rerun still required | 65% |
+| Local Go verification | Not run in this GitHub-only session | 0% |
+
+The diagnostic imports the standard runtime package under the alias `goruntime` to avoid colliding with this package's name. It captures up to 1 MiB of all goroutine stacks only when the existing two-second Commit timeout occurs. No production behavior or test expectations were changed. CI remains excluded from verification.
+
+
+## Runtime follow-up — correct reentrant Commit regression callback (2026-12-24)
+
+The source trace found a deterministic test-harness deadlock in `TestAutomationOwnedReferenceTransactionReentrantStageReleaseFailureIsRetryable`: the test's provider callback is copied into both the original cell owner and its transaction snapshot clone. Both Releases invoke the same closure. The closure sent the result of `tx.Stage` into a one-element channel on every invocation; after the first send filled the channel, the second callback blocked forever. The existing `startOnce` guarded only the notification channel, not the reentrant Stage action.
+
+- [x] Add a separate `stageOnce` around the callback's Stage/send action. Preserve the callback on both clones and preserve the test's assertions; this allows both Release callbacks to complete while modeling one intended reentrant Stage attempt.
+- [x] Keep the all-goroutine dump on the timeout path as a fallback diagnostic.
+- [ ] Run this focused test locally with `-count=1 -v`, then run the other two cleanup regressions. No local execution is available in this session, so this is a source-level test-harness correction, not a verified pass.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reentrant Commit test's repeated callback send | Test-harness deadlock corrected on main; not locally run | 90% |
+| Commit production synchronization | No production deadlock demonstrated by this test path after correction; retain open pending local test | 65% |
+| Rollback duplicate Release callback | Open; requires owner/resource callback trace | 45% |
+| StageBatch Clone overlap | Existing guard remains; focused rerun required | 65% |
+| Local Go verification | Not run in this GitHub-only session | 0% |
+
+No production synchronization or expected callback counts were changed in this follow-up. The existing Runtime test file remains the home for these regressions; CI remains excluded.
+
+
+## Runtime follow-up — latest local failures and targeted diagnostics (2026-12-24)
+
+The latest supplied local run still reports three failures. The StageBatch case reports a second partial-clone cleanup attempt before the peer cleanup callback is released. The Rollback case reaches its explicit retry but that retry still returns the original transient Release error. The Commit case still times out; the supplied summary omits the goroutine dump that the current main test emits on that timeout, so the complete focused-test output is still needed before changing production synchronization.
+
+### Changes on main
+
+- [x] In `TestAutomationOwnedReferenceStageBatchQueuesCloneCleanupDuringAnotherCleanupPass`, assert that exactly one transaction cleanup operation is active at the moment the concurrent failed Clone is admitted. If the duplicate attempt persists, its failure now includes that admission count and the recorded cleanup order.
+- [x] In `TestAutomationOwnedReferenceTransactionRollbackReleaseCanReenter`, retain the transaction snapshot clone pointer and include its actual Release-attempt count plus callback count if the explicit retry fails.
+- [x] Keep the Commit timeout's all-goroutine stack dump. The latest user-provided summary contains only the first failure line; it does not establish whether the local checkout includes that diagnostic revision.
+
+### Current status
+
+| Work item | Status | Progress |
+|---|---|---:|
+| StageBatch duplicate partial Clone Release | Overlap guard is present; new assertion will verify the active-operation precondition and expose cleanup order | 70% |
+| Rollback transient Release retry | Retry failure remains unexplained; new diagnostic distinguishes resource retry count from callback count | 55% |
+| Reentrant Commit timeout | Still open; need full goroutine dump from exact current main | 50% |
+| Local focused verification | Not run in this GitHub-only session | 0% |
+
+Latest test-diagnostic commit: `ae7218a746fb3ed5bec8439444487df01ab3face`. No production behavior or expected cleanup counts were changed. Before the next source-level production patch, sync this commit and run the three focused tests individually with `-count=1 -v`; preserve the complete Commit timeout output. CI results remain excluded.
+
+### 2026-12-24 follow-up: verify diagnostic revision before further code changes
+
+- Re-checked the remote `main` branch: HEAD is `fb330fa37fba1d754e95f1ef9ada32520ffdc195`.
+- Confirmed the current `internal/runtime/automation_owned_reference_test.go` contains all three expected diagnostics: StageBatch admission/cleanup-order details, Rollback snapshot-clone Release/callback counters, and the Commit timeout all-goroutine dump.
+- The latest user-provided failure summary still contains only the pre-diagnostic error text. It therefore cannot establish the current failure mechanism and may have been produced from a checkout older than this HEAD or truncated before the diagnostic payload.
+- No production patch is justified from that abbreviated output. Next action remains syncing the exact HEAD and running the three focused tests individually with `-count=1 -v`; retain the complete output, especially the Commit stack dump. Do not change expected cleanup counts to make the tests pass.
+
+### 2026-12-24 follow-up: drain Rollback owners after active operations quiesce
+
+- Latest user failure in `TestAutomationOwnedReferenceRollbackDuringConcurrentStageBatches` reported `pending=2`, `ownerOrder=2`, and zero staged owners, snapshots, or clone-cleanup entries. This identifies the residue as the two detached transaction owners retained by Rollback while multiple StageBatch operations were still active; it is not evidence of duplicate candidate Release.
+- Updated `Stage`, `StageBatch`, and `Read` completion paths to check for terminal cleanup obligations when the final active operation exits. If the transaction is closed and no terminal cleanup pass is already active, the final operation starts a cleanup pass so deferred owners are not stranded indefinitely.
+- The automatic drain uses the internal non-explicit retry mode. Ordinary deferred partial-Clone rollback failures remain deferred for caller-driven `RetryCleanup`; cleanup panics can still be retried at the safe quiescence boundary.
+- The existing concurrent Rollback/StageBatch test already asserts that all queues and order maps are empty after both batches return. No cleanup-count expectation was weakened.
+- No local Go test execution is available in this GitHub-only session. The patch is committed but remains unverified until focused tests run against the current HEAD.
+
+### Current follow-up status
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Rollback during concurrent StageBatch leaves two owners pending | Final-active-operation drain implemented; focused verification pending | 85% |
+| Rollback transient Release retry | Latest report lacks the current snapshot-clone/callback counters; inspect full focused output before changing cleanup behavior | 55% |
+| Reentrant Commit callback timeout | Current main includes the `stageOnce` guard; supplied stack still shows a channel-send block from a test source line that does not match the current file. Re-run against exact HEAD before changing production code | 50% |
+| Local focused verification | Not run in this GitHub-only session | 0% |
+
+Latest production fix: `4a1744a689d218bfcbb61785413cc32fdd824f9b`. Latest runtime test diagnostics remain in `internal/runtime/automation_owned_reference_test.go`. Continue to ignore CI results.
+- Tightened the concurrent Rollback/StageBatch regression fixture: after the first rejected candidate enters its blocked Release callback, the gate is disabled for any later attempt. A duplicate Release now reaches the explicit call-count assertion instead of panicking because the fixture closes the same start channel twice. Test-only change; no expected cleanup count was relaxed.
+
+
+## Runtime follow-up — atomic partial-Clone retry admission (2026-12-24)
+
+The latest supplied focused failures identify three independent outcomes. Two now have targeted changes on `main`; the concurrent StageBatch candidate over-release remains open and must not be hidden by changing its expected count.
+
+### Changes on main
+
+- [x] In `StageBatch`, publish the ordinary partial-Clone `deferFirstRetry` marker under `tx.mu` in the same critical section as cleanup-queue admission. Previously the marker was set only after unlocking; a concurrent Rollback could observe the unmarked scope and run its incidental terminal drain before StageBatch reached its intended explicit retry.
+- [x] Preserve the existing two-attempt pre-return contract for ordinary partial Clone cleanup: the Clone operation's first rollback attempt is followed by StageBatch's explicit retry; terminal incidental cleanup must defer rather than make a third attempt.
+- [x] Correct `TestAutomationOwnedReferenceTransactionRollbackReleaseCanReenter` fixture ownership: after Begin creates the transaction snapshot clone, clear `failFirst` on the still-live original cell owner. The transient failure belongs only to the snapshot clone under test; Rollback does not release the original cell owner, which is closed separately at test end.
+- [x] Keep all regression tests in `internal/runtime/automation_owned_reference_test.go`; no new test files.
+
+### Current plan status
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Partial Clone retry racing terminal Rollback drain | Atomic retry-boundary publication committed; focused test still needs local execution | 90% |
+| Rollback Release reentrancy fixture | Failure injection isolated to snapshot clone; focused test still needs local execution | 90% |
+| Concurrent StageBatch rejected-candidate duplicate Release | Still open; trace why first candidate reaches Release twice before changing production ownership/queue logic | 60% |
+| Re-run three supplied focused regressions individually and together | Not run in this GitHub-only session | 0% |
+| Runtime package and full local Go suite | Not run; requires synchronized executable checkout | 0% |
+
+Commits on `main`:
+- `891059e3c718fb57cdcd0d11f4564923f69468b2` — `fix(runtime): publish partial clone retry boundary atomically`
+- `11e27beedc06e698dd897d6578ee634561e2a782` — `test(runtime): isolate rollback retry failure to snapshot clone`
+
+No local Go tests were executed here, so neither targeted change is marked verified. CI results are intentionally ignored. Next step is to run the three named tests against the resulting exact `main` HEAD with `-count=1 -v`; for the still-failing StageBatch case, retain the full diagnostic output and inspect per-owner identity/in-flight transitions. Do not weaken release-count assertions.
+
+
+## Runtime follow-up — rejected Stage cleanup claimant race (2026-12-24)
+
+### Root cause and changes
+
+- [x] Identified a second race in `closeRejectedStage`: it publishes an owner, then waits for `cleanupMu`. A concurrent `RetryCleanupStatus` can detach and fully release that owner, clear `inFlightOwners`, and finish before the original claimant reaches its in-flight check. The old code treated the now-absent in-flight marker as permission to call `Close` again.
+- [x] Added `AutomationOwnedValue.isClosedAndClean` to distinguish an owner whose previous cleanup has completely finished from one whose in-flight marker has merely disappeared.
+- [x] Make the late rejected-stage claimant discard stale queue mirrors/order and return without issuing a second Release when the owner is already closed and clean.
+- [x] Added a focused regression in the existing `internal/runtime/automation_owned_reference_test.go`; no new test file and no weakened Release-count assertion.
+
+### Commits on main
+
+- `963294dbd89c4306dad8a217ff034bc0bbd07309` — `fix(runtime): avoid duplicate rejected-stage release after retry`
+- `1d8b1f05b404bd0606773937aed96ed0a2590927` — `fix(runtime): expose completed owner cleanup state`
+- `e2be8c6e7a46d48e30f7be25aad2825476d4048f` — `test(runtime): cover late rejected-stage cleanup claimant`
+
+### Updated progress
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Concurrent StageBatch rejected-candidate duplicate Release | Root race addressed; original concurrent regression and new focused regression still need local execution | 90% |
+| Partial Clone retry racing terminal Rollback drain | Atomic retry-boundary publication committed; focused test still needs local execution | 90% |
+| Rollback Release reentrancy fixture | Failure injection isolated to snapshot clone; focused test still needs local execution | 90% |
+| Run all three supplied regressions plus new late-claimant regression | Not run; local Go execution unavailable in this session | 0% |
+| Runtime package and full Go suite | Not run | 0% |
+
+Implementation and regression-test changes are committed through `e2be8c6e7a46d48e30f7be25aad2825476d4048f`; this plan-status update is committed separately afterward. CI is intentionally ignored. Do not mark the regressions verified until executed locally against this exact HEAD. Next: run the four focused tests individually with `-count=1 -v`, then run the runtime package; retain full output for any remaining failures.
+
+
+## Runtime follow-up — strengthen delayed rejected-stage claimant regression (2026-12-24)
+
+- [x] Strengthened `TestAutomationOwnedReferenceRejectedStageDoesNotReleaseAfterConcurrentRetry`: the candidate is now admitted to the transaction cleanup queue and released by `RetryCleanupStatus`; only after that pass has completed does the test invoke the delayed `closeRejectedStage` claimant. The assertion compares the post-retry Release count before and after the late claimant, rather than pre-closing the owner directly.
+- [x] Kept the regression in `internal/runtime/automation_owned_reference_test.go`; no new test file.
+- [ ] Execute the strengthened regression and all three originally reported tests locally. Not run in this session.
+- [ ] If the original StageBatch concurrent regression still fails, instrument ownership transitions around `closeRejectedStage`, `inFlightOwners`, and the final-operation retry handoff before changing queue semantics.
+
+Latest code/test commit: `5fd4933d06af2ae712c6b2c198bf3a2517920ed7`. No Go test result is claimed. CI remains explicitly excluded from decision-making.
+
+
+## Runtime follow-up — terminal partial-Clone retry after Stage quiescence (2026-12-24)
+
+Latest supplied local failures reopened the cleanup work:
+
+- `TestAutomationOwnedReferenceCommitRetainsInflightPartialCloneCleanup`: Commit returned nil because the queued ordinary partial-Clone scope remained marked `deferFirstRetry`, so the terminal drain treated it as ineligible and skipped its retry.
+- `TestAutomationOwnedReferenceStageBatchQueuesCloneCleanupDuringAnotherCleanupPass`: Rollback observed the same deferred scope alongside terminal owners. The previous isolation branch closed only terminal owners and left the clone scope queued, producing one attempt instead of the expected terminal retry.
+- `TestAutomationOwnedReferenceTransactionRollbackReleaseCanReenter`: still reported a transient Release error. Current main's corresponding assertion includes snapshot-clone Release and callback counters; the supplied failure points to line 8418, whereas the current assertion is at line 8478. The local output therefore appears to come from a different/older source revision or omit the current diagnostic. Do not alter this fixture or its expected callback count until the exact current-HEAD output is available.
+
+### Changes committed on main
+
+- [x] Terminal Commit/Rollback cleanup now treats deferred partial-Clone scopes as eligible once no Stage operation remains active.
+- [x] When an active Stage operation overlaps terminal publication, defer its cleanup rather than retrying a partial clone while the provider Clone callback is still running.
+- [x] A cleanup pass that skipped clone scopes due to overlap now performs one terminal retry after the last overlapping pass exits, provided the transaction is terminal and no operations or terminal cleanup callbacks remain.
+- [x] Preserve ordinary Stage replacement behavior: the active-Stage guard applies only after the transaction has become terminal.
+- [x] Keep all regression tests in the existing `internal/runtime/automation_owned_reference_test.go`; no new test file.
+
+Commits:
+- `3ddcf64a12bfebd84657fcfadbf38afba6811f6b` — `fix(runtime): retry deferred clone cleanup at terminal quiescence`
+- `2ba993a8b06bfd3798ea36c519c097faf5adeb41` — `fix(runtime): preserve active stage cleanup behavior`
+- `f68ffc399cd5945ab98b3976322c630e24f304dc` — `docs(runtime): clarify terminal clone cleanup retry boundary`
+
+### Status
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Commit retries partial-Clone cleanup at terminal quiescence | Implemented; focused test not executed | 85% |
+| Rollback drains queued partial Clone after overlapping cleanup pass | Implemented; focused test not executed | 85% |
+| Rollback reentrant transient Release retry | Current-main test includes additional counters; exact failing output still needed | 50% |
+| Runtime focused tests | Not run; local checkout unavailable in this session | 0% |
+| Full Go test suite | Not run | 0% |
+
+Latest code HEAD before this plan update: `f68ffc399cd5945ab98b3976322c630e24f304dc`. GitHub checkout from this execution environment is unavailable because DNS resolution for github.com fails; no Go test is claimed. Sync this exact main HEAD and run the three named tests individually with `-count=1 -v`. Keep CI results excluded.
+
+
+## Runtime follow-up — make Rollback reentrant retry failure diagnostic (2026-12-24)
+
+- [x] Strengthened `TestAutomationOwnedReferenceTransactionRollbackReleaseCanReenter` with explicit snapshot-clone Release-attempt assertions: exactly one attempt after Rollback and exactly two after the explicit retry. Failure messages now include both callback and Release counts.
+- [x] Kept the test in the existing `internal/runtime/automation_owned_reference_test.go`.
+- [ ] Re-run this test from the exact latest main HEAD. The previously supplied output reports only `transient Release failure` at line 8418, while current main places this test at line 8431 and its retry failure diagnostic includes both counters. That mismatch prevents safely attributing the report to the current source revision.
+- [ ] Re-run the Commit and StageBatch partial-Clone regressions after the terminal-quiescence changes.
+- [ ] Run runtime package tests and then `go test ./...` only after focused regressions pass. Do not use CI results.
+
+Latest test commit: `009df4fc7787ed47fbdb7872c1c91eeb48565312`. No Go tests were run in this session; test status remains unverified.
+
+
+## Runtime follow-up — distinguish expected Rollback failure from unrelated errors (2026-12-24)
+
+- [x] The reentrant Rollback regression now verifies that the first Rollback error specifically contains the injected `transient Release failure`, rather than accepting any non-nil error.
+- [x] Failure diagnostics include snapshot-clone Release and callback counters; the explicit retry asserts the exact second Release attempt.
+- [x] Static source trace confirms the intended path: Rollback detaches the snapshot and staged owners, the first terminal cleanup pass retains the failed snapshot owner, and the explicit RetryCleanup pass re-enters the same owner after the first Release attempt has completed.
+- [ ] Execute the focused test on the exact latest main checkout to validate runtime behavior. This environment still has no local checkout and cannot resolve github.com for cloning; no test result is claimed.
+- [ ] Continue with the two terminal partial-Clone regressions once the reentrant test's exact output is available.
+
+Latest test commit: `73c8e09ea05ce275100f8bd240be71a6b7b76796`.
+
+
+## Runtime follow-up — correct delayed-claimant expectation and expose terminal retry state (2026-12-24)
+
+Latest user run still reports the two terminal partial-Clone regressions and a failure in the delayed rejected-stage claimant regression.
+
+- [x] Corrected `TestAutomationOwnedReferenceRejectedStageDoesNotReleaseAfterConcurrentRetry`: `closeRejectedStage` intentionally returns the original rejection cause even when another retry already discharged the owner. The regression now asserts that the original cause is preserved and separately verifies the Release count and empty queues. It no longer incorrectly treats the expected cause as a cleanup failure.
+- [x] Added state diagnostics to the Commit and StageBatch terminal-cleanup regressions. If the partial Clone retry is still skipped, the test now reports pending owner/clone counts, in-flight clone count, active cleanup/terminal cleanup/stage/operation counts, and the deferred-retry marker.
+- [x] Kept all changes in the existing `internal/runtime/automation_owned_reference_test.go`.
+- [ ] Run these focused tests from the latest main HEAD. The user's reported StageBatch assertion is at line 7686, while the current main assertion has moved after additional diagnostic changes; the supplied run predates the current diagnostic revision.
+- [ ] Use the newly emitted transaction-state snapshot to determine whether terminal cleanup is being skipped by an active-operation guard or whether the clone obligation is missing from the queue. Do not change production retry semantics without that evidence.
+- [ ] Re-run the runtime package tests and full `go test ./...` after the focused regressions pass. Ignore CI results.
+
+Commits:
+- `0f32f47aa38a02343225f0ac5f62a69387c6ac2b` — correct delayed claimant expectation and add terminal cleanup diagnostics.
+- `7d2260b655f54d6562f31a69f38ca5d5063d4606` — fix diagnostic counter assignment.
+- Tests were not executed in this environment; no pass is claimed.
+
+
+- Follow-up correction: `17af3839e77ec9acd96770def3a4a7b3a020f11e` fixes the in-flight clone diagnostic counter declaration. Latest test source is now syntactically normalized by inspection; compilation and test execution remain unverified.
+
+
+## Latest user test report reconciliation (2026-12-24)
+
+- The newly reported failures still show the old assertion locations: Commit line 6625, delayed rejected-stage line 6678, and StageBatch line 7686.
+- Current main `17af3839e77ec9acd96770def3a4a7b3a020f11e` has moved these assertions and includes the new state diagnostics / corrected delayed-claimant expectation. Therefore the supplied output does not contain the diagnostic state from the current test source and cannot identify the current production-state failure.
+- Static review confirms the intended terminal path in `closeOwners`: once the transaction is closed and active Stage operations have quiesced, eligible pending partial-Clone cleanup is allowed through to `retryCleanupStatus(true)`. The StageBatch path similarly retains clone scopes when a retry pass overlaps another cleanup callback.
+- [ ] Obtain a focused run against exact latest main and inspect the Commit / Rollback state snapshots before changing retry scheduling again. Avoid speculative production changes that could reintroduce duplicate Release attempts.
+- Go tests were not run here; no pass is claimed. CI remains excluded.
+
+
+## Runtime follow-up — assert terminal retry preconditions (2026-12-24)
+
+- [x] Strengthened the existing Commit partial-Clone regression to verify, immediately before Commit, that exactly one clone cleanup obligation remains queued and no cleanup, Stage, or operation is active.
+- [x] Strengthened the existing StageBatch overlap regression to verify, immediately before Rollback, that the clone obligation is still queued and all peer cleanup / StageBatch / operation counters have quiesced.
+- [ ] Run the focused regressions against this exact main revision. These preconditions distinguish queue-admission/lifetime failures from failures inside the terminal retry path.
+- No production retry behavior was changed because the available evidence does not yet identify a safe production-code correction. Tests were not run here; no pass is claimed. CI remains excluded.
+
+
+## Test instrumentation placement correction (2026-12-24)
+
+- [x] Static review found the previous pre-Commit state assertion had matched an earlier generic `commitErr := tx.Commit()` in an unrelated regression, rather than the intended in-flight partial-Clone test.
+- [x] Removed that misplaced assertion and inserted it after the partial-Clone test's expected initial Release count, immediately before its terminal Commit.
+- [x] Kept the StageBatch pre-Rollback assertion in its intended concurrent-cleanup regression.
+- [ ] Run the focused tests to verify the corrected instrumentation and determine the remaining production behavior. No Go tests were run here; no pass is claimed. CI remains excluded.
+
+Correction commit: `50656f2bd675049fd83bd17a7cec50064000a8e0`.
+
+
+## Deferred partial-Clone retry boundary and rollback ownership accounting (2026-12-24)
+
+- [x] Changed the final-operation handoff to call `retryCleanupStatus(false)`: it may drain ordinary queued owners but does not silently consume a deferred partial-Clone retry reserved for an explicit retry or a later terminal Commit/Rollback cleanup decision.
+- [x] Kept terminal Commit/Rollback cleanup eligibility in `closeOwners`; a subsequent Commit after an in-flight Stage has quiesced can still perform its terminal drain.
+- [x] Split the in-flight rejected-Stage regression's shared Release counter into separate snapshot and candidate gates. It now asserts one deferred snapshot release and one rejected candidate release independently, avoiding treating two distinct owned clones as a duplicate release.
+- [x] Confirmed the rejected-stage late-claim test on current main checks the original cause with `errors.Is`; the supplied failure line corresponds to an older test version and is not reproduced by current source inspection.
+- [ ] Focused Go tests and full suite remain unrun in this environment. Changes are pending runtime verification; no test pass is claimed. CI remains excluded.
+
+Code commit: `f8fd30d2d43357fa134ed7904fc245b3542f0385`.
+Test commit: `360ba15171076c47f0469756d3fb917a15989a5f`.
+
+
+- [x] Follow-up static review caught an overly broad test edit that had changed the setup block in `TestAutomationOwnedReferenceCommitRejectsInFlightStageBatch` and left the target Rollback test's barrier on the old gate. Restored the unrelated test's original gate and moved the barrier setup to the target test's candidate gate; the target now uses independent snapshot/candidate gates throughout.
+- [ ] Re-run focused tests after this correction; no execution is available in this environment.
+
+Gate correction commit: `ae735befc3632a5f494d661c243098bad2ef00e1`.
+
+
+## 2026-12-24 — Reconcile the latest rollback-gate instrumentation on main
+
+- [x] Confirmed latest main commit: `0fb26d38f8dbe92aa96e2de908a592a5faa067c9`; it records the follow-up fixture correction from `ae735befc3632a5f494d661c243098bad2ef00e1`.
+- [x] Reviewed the production retry boundary in `internal/runtime/automation_owned_reference.go`: partial Clone cleanup is retained with `deferFirstRetry`; the immediate public retry is allowed, while the final-operation handoff uses `retryCleanupStatus(false)` and must not create an extra implicit attempt.
+- [x] Reviewed `closeRejectedStage`: a queued owner is published before callbacks; the path checks the in-flight claim and the owner's terminal clean state before claiming a direct Release, avoiding a second Release after a concurrent retry has already completed it.
+- [x] Reviewed the latest regression-fixture correction: `TestAutomationOwnedReferenceRollbackDuringConcurrentStageBatches` now uses independent snapshot and candidate gates; the unrelated `TestAutomationOwnedReferenceCommitRejectsInFlightStageBatch` setup was restored.
+- [ ] Run the corrected focused regressions on the synchronized Windows checkout, including partial-Clone retry, concurrent StageBatch rollback, and Rollback Release reentrancy. Capture exact `git rev-parse HEAD`, `git status --short`, and complete focused output.
+- [ ] Do not infer a production defect from old line numbers or aggregate failure counts until the local SHA matches this main revision. Keep all Runtime regression cases in `internal/runtime/automation_owned_reference_test.go`; do not add another test file.
+- [ ] Run `go test ./... -json -timeout=300s` only after focused regressions pass. CI results remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Partial-Clone explicit retry boundary | Fix on main; local focused verification pending | 90% |
+| Concurrent StageBatch Release accounting | Fixture corrected and ownership path reviewed; local reproduction pending | 80% |
+| Rollback Release reentrancy | Await corrected focused run on exact main SHA | 60% |
+| Focused Runtime regressions | Awaiting Windows execution | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+
+## 2026-12-24 — Audit rollback reentrancy and concurrent StageBatch coverage
+
+- [x] Re-read `TestAutomationOwnedReferenceRollbackRetainsReentrantRejectedStageCleanup`: it explicitly verifies the Release callback can re-enter Stage after Rollback, that the rejected candidate is retained, and that explicit retry drains obligations in reverse acquisition order (`[N O]`).
+- [x] Re-read `TestAutomationOwnedReferenceTransactionRollbackReleaseCanReenter`: it verifies callback re-entry through Read does not deadlock, preserves the first Release failure, and performs exactly one subsequent explicit retry.
+- [x] Re-read `TestAutomationOwnedReferenceRollbackDuringConcurrentStageBatches`: separate gates distinguish snapshot Release from each rejected candidate; both batches must finish, each candidate is released once, and all transaction queues/order maps are empty.
+- [x] Re-read the production cleanup paths used by these regressions: terminal cleanup callbacks run outside `tx.mu`; rejected candidates are published before serialization; the retry pass uses in-flight identity claims and a shared acquisition order for owners and partial Clone scopes.
+- [ ] Execute the three focused regressions with `-count=1 -v` on the Windows checkout at the exact current main SHA; then run the broader Runtime package tests. Static review is not a substitute for execution.
+- [ ] If focused tests pass, run the full local suite. Ignore CI outcomes as requested.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Partial-Clone explicit retry boundary | Fix committed; focused runtime verification pending | 90% |
+| Concurrent StageBatch rollback accounting | Regression and production paths statically reviewed; execution pending | 85% |
+| Rollback Release callback reentrancy | Existing regressions cover Read and rejected Stage re-entry; execution pending | 85% |
+| Focused Runtime verification | Awaiting Windows execution | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+
+## 2026-12-24 — Fix terminal Stage cleanup and partial-Clone retry leakage
+
+- [x] Reproduced the reported failure pattern by tracing the admitted Stage/StageBatch path after Rollback: late candidates were routed through the reentrant rejected-Stage queue even though they belonged to operations admitted before the terminal transition.
+- [x] Change admitted Stage and StageBatch operations that observe the closed transaction after Clone to release their fresh candidates through `closeOwnersIsolated`, outside the reentrant rejected-Stage queue. This preserves independent progress for concurrent StageBatch calls; the reentrant `closeRejectedStage` path remains for Stage calls admitted after the transaction is already closed.
+- [x] Separate concurrent StageBatch candidate accounting from snapshot accounting in `TestAutomationOwnedReferenceRollbackDuringConcurrentStageBatches`; the prior fixture reused each candidate gate for the transaction snapshot, although Rollback deliberately defers snapshot cleanup while batches remain active.
+- [x] Make final-operation cleanup handoff leave the entire partial-Clone queue untouched. It may drain ordinary owner cleanup, but it is not an explicit retry boundary for failed Clone rollback scopes. Explicit `RetryCleanupStatus` and terminal cleanup after Stage quiescence retain authority to retry them.
+- [ ] Run the three reported regressions with `-count=1 -v` on Windows, then run `go test ./internal/runtime -count=1 -timeout=300s`.
+- [ ] After focused/runtime verification, run the full local suite. CI remains ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Late Stage candidate double-release path | Fix committed; runtime execution pending | 90% |
+| Concurrent StageBatch snapshot/candidate accounting | Fixture corrected; runtime execution pending | 90% |
+| Partial-Clone implicit retry boundary | Fix committed; runtime execution pending | 90% |
+| Focused Runtime verification | Awaiting Windows execution | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+
+## 2026-12-24 — Isolated cleanup ownership claims
+
+- [x] Audit `closeOwnersIsolated`: it bypassed the shared pending queue but did not claim `inFlightOwners`, so overlapping isolated cleanup callers had no common per-owner release-right guard.
+- [x] Claim isolated owners by pointer identity under `tx.mu`; skip owners already in flight or already closed and clean.
+- [x] Route the direct terminal batch-release branch and `closeOneOwned` through the same in-flight identity guard, including retention when `Close` returns nil but cleanup remains pending.
+- [x] Remove this batch's stale pending/immediate mirrors, release only newly claimed owners, restore failed/pending owners, and delete `pendingOrder` after successful cleanup.
+- [x] Add `TestAutomationOwnedReferenceIsolatedCleanupClaimsOwnerOnlyOnce` beside the existing rollback lifecycle tests in `internal/runtime/automation_owned_reference_test.go`.
+- [ ] Execute the isolated-claim regression and the three reported rollback regressions on Windows; then execute the runtime package and full local suite.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Isolated cleanup per-owner claim across all release paths | Implemented; execution pending | 95% |
+| Isolated cleanup order bookkeeping | Implemented; execution pending | 95% |
+| Concurrent rollback regressions | Fixes and assertions committed; execution pending | 90% |
+| Partial-Clone explicit retry boundary | Implemented; execution pending | 90% |
+| Focused Runtime verification | Awaiting Windows checkout | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+
+## 2026-12-24 — Follow-up rollback and cross-cell cleanup regressions
+
+- [x] Narrow deferred partial-Clone terminal retry: only a Rollback that observes an already-retained clone cleanup while admitted Stage work remains active can authorize retry at final quiescence. A later Rollback after StageBatch has already returned no longer retries that scope implicitly.
+- [x] Make transaction retry passes leave owners already claimed by isolated cleanup in their queues rather than detaching them into a second Release batch; clear any reentrant queue mirrors when the isolated Release succeeds.
+- [x] Extend the isolated cleanup regression to republish an in-flight owner into pending/immediate queues and overlap RetryCleanupStatus.
+- [x] Clear reentrant pending/immediate queue mirrors when an isolated owner Release succeeds.
+- [x] Make AutomationOwnedReferenceCell.Close drain the cleanup obligations it detached at the terminal transition, preserving failed/reentrant work for a later retry.
+- [ ] Verify the nested clone rollback, cross-cell close reentry, and concurrent StageBatch release-count regressions locally; run the focused Runtime suite and then the full local suite.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Deferred clone retry boundary | Implemented; execution pending | 95% |
+| Isolated/retry owner single-claim interaction | Implemented; execution pending | 95% |
+| Cell close reentrant cleanup handoff | Implemented; execution pending | 90% |
+| Focused Runtime verification | Awaiting Windows execution | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+
+## 2026-12-24 — StageBatch clone panic and order-ledger residue
+
+- [x] Prevent StageBatch's already-attempted partial-Clone panic rollback from being retried by `closeOwners` during the same call; release successfully cloned peers through isolated owner cleanup and leave the clone scope for explicit RetryCleanup.
+- [x] Reconcile `pendingOrder` against all live transaction ownership sets after retry passes and isolated cleanup batches, removing orphaned sequence records while retaining entries for pending, immediate, in-flight, staged, and snapshot owners.
+- [ ] Verify concurrent rejected StageBatch ledger cleanup and both StageBatch clone-panic ordering/retry regressions locally; run the focused Runtime suite and then the full local suite.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Clone panic explicit-retry boundary | Implemented; execution pending | 98% |
+| Pending-order ownership reconciliation | Implemented; execution pending | 95% |
+| Concurrent StageBatch rollback regression | Fix implemented; execution pending | 95% |
+| StageBatch multiple cleanup panic ordering | Fix implemented; execution pending | 95% |
+| Focused Runtime verification | Awaiting Windows execution | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+
+## 2026-12-24 — Preserve reserved owner order during cleanup handoff
+
+- [x] Tighten `prunePendingOrderLocked`: an owner absent from pending/staged/in-flight sets may still hold a sequence reserved during the short handoff before publication. Preserve its order entry until `isClosedAndClean` proves the obligation is discharged.
+- [x] Add `TestAutomationOwnedReferencePruneOrderPreservesReservedOwnerHandoff` in the existing runtime test file; verify the reserved sequence survives pruning before close and is removed after close.
+- [ ] Run this regression together with the concurrent StageBatch rollback and both clone-panic cleanup regressions; then run the Runtime package and full local suite.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reserved owner sequence handoff safety | Implemented; awaiting execution | 98% |
+| Cleanup order ledger convergence | Implemented; awaiting execution | 96% |
+| Focused Runtime verification | Awaiting local execution | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+
+## 2026-12-24 — Recover orphaned owner cleanup reservations
+
+- [x] Add a quiescence-only reconciliation before cleanup retry: reserved owners absent from pending, immediate, in-flight, staged, and snapshot sets are adopted into pending if still unclean; clean owners have their stale sequence removed.
+- [x] Keep active-operation handoffs untouched. Clone/Stage reservations are not adopted while `activeOperations` is nonzero.
+- [x] Add `TestAutomationOwnedReferenceRetryRecoversOrphanedReservedOwner` to verify an orphaned reserved owner receives exactly one Release and leaves no pending/order residue.
+- [ ] Run the reserved-order, orphan-recovery, concurrent StageBatch rollback, and both clone-panic tests locally; then run the Runtime package and full local suite.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Quiescent orphan-owner recovery | Implemented; awaiting execution | 98% |
+| Reserved order handoff safety | Implemented; awaiting execution | 98% |
+| Focused Runtime verification | Awaiting local execution | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+
+## 2026-12-24 — Re-audit StageBatch cleanup ordering at current main
+
+- [x] Re-synchronized against the actual current `main` HEAD: `e95215ee37bd9f565c97ceee69055e8646511262` (the previous plan entry referenced an older main revision).
+- [x] Confirmed all three newly reported regressions are in the existing `internal/runtime/automation_owned_reference_test.go`; keep related tests in this file.
+- [x] Traced `StageBatch` partial-Clone failure handling, `closeOwnersIsolated`, `closeOwners`, `Rollback`, `retryCleanupAfterFinalOperation`, and `retryCleanupStatus`. The relevant ownership state spans `pendingCloneCleanup`, `pendingCloneOrder`, `inFlightCloneCleanup`, `pendingOrder`, and terminal/active cleanup counters.
+- [x] Confirmed the reported expectations are contract checks, not interchangeable test fixtures: a failed partial Clone gets one initial cleanup attempt; the candidate owner must be released between the first and retry Clone attempts; multiple cleanup panics must remain independently retryable.
+- [x] Implemented the quiescence handoff after the last isolated terminal cleanup pass exits. Local regression verification remains pending.
+- [x] Implemented a uniform deferred-retry boundary for retained partial-Clone scopes; initial candidate-owner cleanup is isolated, and explicit retries use the shared acquisition sequence. Local regression verification remains pending.
+- [x] The same deferred-retry boundary prevents an extra Clone cleanup while independently panicking candidate-owner cleanup is being recorded; both obligations remain queued for explicit retry. Local regression verification remains pending.
+- [ ] Add/adjust focused assertions beside the existing StageBatch regressions in `internal/runtime/automation_owned_reference_test.go`; do not create another test file.
+- [ ] Run the three reported tests with `-count=1 -v`, then the relevant Runtime package tests and full local `go test ./... -json -timeout=300s`. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Rollback quiescence handoff for deferred Clone cleanup | Implemented; local verification pending | 80% |
+| StageBatch mixed owner/Clone reverse-acquisition ordering | Implemented; local verification pending | 85% |
+| Multiple cleanup-panic independent retention | Retry boundary implemented; local verification pending | 75% |
+| Focused StageBatch regressions | Failing on supplied run; local execution pending | 0% |
+| Runtime package and full local suite | Pending focused fixes | 0% |
+
+
+### Follow-up implementation — isolated terminal cleanup handoff
+
+- [x] Implemented a terminal quiescence handoff at the end of `closeOwnersIsolated`: after decrementing the isolated terminal/cleanup counters, if Rollback is closed, all admitted operations and cleanup claimants have exited, and partial-Clone cleanup remains queued, run the terminal retry.
+- [x] This closes the handoff gap where the final admitted Stage operation can finish while an isolated Rollback cleanup batch is still active; the operation-level handoff correctly skips while the terminal counter is nonzero, and previously nothing retried the Clone scope after that counter reached zero.
+- [ ] Verify `TestAutomationOwnedReferenceStageBatchQueuesCloneCleanupDuringAnotherCleanupPass` and inspect for duplicate terminal retries under overlapping isolated batches.
+- [ ] Continue investigating the two StageBatch ordering / multiple-panic failures; do not treat the above fix as resolving them.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Rollback quiescence handoff for deferred Clone cleanup | Implementation committed; targeted test not run | 80% |
+| StageBatch mixed owner/Clone reverse-acquisition ordering | Investigation ongoing | 55% |
+| Multiple cleanup-panic independent retention | Investigation ongoing | 45% |
+| Focused StageBatch regressions | Pending executable test access | 0% |
+| Runtime package and full local suite | Pending | 0% |
+
+
+### Follow-up implementation — defer all retained partial-Clone scopes
+
+- [x] Changed `StageBatch` so every `AutomationCloneError` carrying a retained cleanup scope is marked deferred after its initial Clone-side rollback attempt. This applies to ordinary Release errors and panic-classified failures.
+- [x] The failed Clone scope is no longer retried during the initial `StageBatch` failure return. Successfully cloned peers still receive their independent initial Release attempt through `closeOwnersIsolated`.
+- [x] This preserves the intended sequence: initial Clone rollback attempt, candidate-owner initial cleanup, then (only on explicit `RetryCleanup`) the retained Clone and owner obligations in shared reverse-acquisition order. It also prevents a panic in one cleanup class from triggering an extra attempt while another independent panic is still being recorded.
+- [ ] Verify the panic-order, multiple-panic, and concurrent-cleanup handoff regressions using local Go tests.
+- [ ] Review terminal Rollback behavior with deferred scopes to ensure its quiescence retry remains the only implicit retry boundary.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Rollback quiescence handoff after isolated terminal cleanup | Implemented; tests not run | 80% |
+| StageBatch initial cleanup ordering and duplicate partial-Clone retry | Implemented; tests not run | 85% |
+| Multiple independent cleanup-panic retention | Shared retry boundary corrected; tests not run | 75% |
+| Focused StageBatch regressions | Awaiting local execution | 0% |
+| Runtime package and full local Go suite | Pending focused verification | 0% |
+
+
+## 2026-12-24 — Cell Close/retry serialization and nested VARIANT lease regression
+
+- [x] Re-synchronized against the current `main` and traced the three supplied failures to two distinct areas: `AutomationOwnedReferenceCell.Close` racing an active retry pass, and a Windows nested-scope test observing a concurrent Close call rather than the original close attempt.
+- [x] Changed cell `Close` to use the same non-blocking cleanup gate as `RetryCleanup`. If a retry already owns the gate, terminal Close publishes the source owner into the pending queue instead of releasing it concurrently with the active batch.
+- [x] Added an explicit late-owner handoff and paired the retry pass's final queue observation with cleanup-gate release while holding `cell.mu`. This prevents an owner from being queued in the narrow interval after the retry's final drain check but before it releases the gate.
+- [x] Preserved LIFO order: owners registered re-entrantly by an active Release callback are drained before the older source owner queued by Close.
+- [x] Corrected `TestNativeVariantNestedDecodeReusesOuterScopeLeaseDuringClose` to await the original `scope.Close` attempt after releasing the outer lease. A second concurrent `Close` is intentionally non-blocking while a close pass is active and is not a completion barrier; the test now observes the close attempt it started.
+- [ ] Run the two cell Close/retry tests with `-count=1 -v` and the Windows nested lease test on Windows/amd64.
+- [ ] Run adjacent Runtime tests, then the full local `go test ./... -json -timeout=300s`. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Cell Close vs active RetryCleanup serialization | Implemented; local verification pending | 85% |
+| Reentrant owner/source LIFO ordering | Implemented; local verification pending | 85% |
+| Nested VARIANT outer-lease test completion observation | Test corrected; Windows execution pending | 90% |
+| Focused regression verification | Awaiting local execution | 0% |
+| Runtime package and full local Go suite | Pending focused verification | 0% |
+
+
+## 2026-12-25 — Preserve terminal retry boundaries for re-entrant rejected writes
+
+- [x] Reviewed the existing regression `TestAutomationOwnedReferenceCellRetryPreservesCleanupQueuedByReentrantCallback`: a rejected Write made from inside the terminal Close callback must retain its failed Release obligation for an explicit retry, rather than being consumed by a second implicit pass before Close returns.
+- [x] Removed the unconditional post-Close queue drain. Work registered by an active `RetryCleanup` remains part of that active pass's drain loop; work registered re-entrantly during terminal `Close` remains queued when its first Release fails.
+- [x] Updated `retainRejectedOwner` so a failed rejected-owner Release that completes after the cell is already closed initiates the serialized retry path. If a cleanup pass is still active, the non-blocking retry leaves the obligation for that pass or the next explicit retry.
+- [x] Added a focused regression in the existing `automation_owned_reference_test.go` covering a post-Close rejected Write whose first Release fails and whose terminal retry succeeds.
+- [ ] Run the two Close/retry ordering regressions, the existing re-entrant rejected-Write retry-boundary regression, and the new post-Close rejected-owner test with `-count=1 -v`.
+- [ ] Run adjacent Runtime tests and then the full local `go test ./... -json -timeout=300s`. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Cell Close vs active RetryCleanup serialization | Implemented; local verification pending | 85% |
+| Reentrant owner/source LIFO ordering | Implemented; local verification pending | 85% |
+| Preserve terminal Close retry boundary | Implemented; regression added, local verification pending | 85% |
+| Post-Close rejected-owner cleanup handoff | Implemented; regression added, local verification pending | 85% |
+| Windows nested VARIANT outer-lease test | Test corrected; Windows execution pending | 90% |
+| Focused regression verification | Awaiting local execution | 0% |
+| Runtime package and full local Go suite | Pending focused verification | 0% |
+
+
+## 2026-12-25 — Keep concurrent Close handoff in the active retry pass
+
+- [x] Revisited the repeated failures in `TestAutomationOwnedReferenceCellCloseDuringRetryDrainsNewOwner` and `TestAutomationOwnedReferenceCellReentrantRegistrationAfterCloseIsDrained`. The prior failed-TryLock branch published the source owner and then attempted a second cleanup pass, creating a competing queue-drain boundary.
+- [x] Changed the failed-TryLock branch of `AutomationOwnedReferenceCell.Close` to publish the source owner and return without starting another retry. The already-active retry remains the sole drain owner and observes source together with any owner registered re-entrantly by the active callback; reverse-order draining releases the reentrant owner before source.
+- [ ] Re-run both concurrency regressions with `-count=1 -v` on the new `main` HEAD. Confirm callbacks before unblocking B are exactly `[B]` and final order is `[B A source]`; confirm reentrant order is `[active reentrant source]`.
+- [ ] Re-run `TestNativeVariantNestedDecodeReusesOuterScopeLeaseDuringClose` on Windows/amd64 against the new HEAD. The reported initialized VARIANT failure remains open until reproduced against current code.
+- [ ] Run adjacent Runtime tests and the full local `go test ./... -json -timeout=300s`. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Cell Close vs active RetryCleanup serialization | Failed-TryLock handoff simplified; verification pending | 90% |
+| Reentrant owner/source LIFO ordering | Single active drain owner retained; verification pending | 90% |
+| Nested VARIANT outer-lease final cleanup | Still open; Windows reproduction required | 70% |
+| Focused regression verification | Awaiting local execution | 0% |
+| Runtime package and full local Go suite | Pending focused verification | 0% |
+
+
+## 2026-12-25 — Close the late publication window after retry finalization
+
+- [x] Re-audited the failed-`TryLock` path after making the active retry the sole drain owner. Identified a second boundary: Close can fail its first gate check, then wait for `cell.mu` while the retry completes its final queue check and releases the gate under that same mutex. Publishing the source owner only after that point would strand it.
+- [x] Added a second non-blocking cleanup-gate check while holding `cell.mu` immediately after publishing the source owner. If the retry still owns the gate, it cannot pass its final queue check until the publication is visible. If the retry has already completed, Close claims the free gate and hands the queued work to the common retry entry point.
+- [x] Kept the active-callback behavior non-blocking: while the active retry owns the gate, Close only publishes and returns; it does not start a competing drain that could overtake re-entrant registrations.
+- [ ] Run `TestAutomationOwnedReferenceCellCloseDuringRetryDrainsNewOwner`, `TestAutomationOwnedReferenceCellReentrantRegistrationAfterCloseIsDrained`, `TestAutomationOwnedReferenceCellRetryPreservesCleanupQueuedByReentrantCallback`, and `TestAutomationOwnedReferenceCellWriteAfterCloseRetriesRejectedOwnerCleanup` with `-count=1 -v`.
+- [ ] Run the Windows nested VARIANT lease regression with the enhanced resource completion diagnostics.
+- [ ] Run the Runtime package and full local `go test ./... -json -timeout=300s`. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Active retry / terminal Close queue handoff | Single-owner drain plus late-publication gate check implemented; verification pending | 95% |
+| Re-entrant owner/source LIFO ordering | Implementation preserved; verification pending | 95% |
+| Nested VARIANT outer-lease final cleanup | Diagnostic assertions added; root cause awaits Windows execution | 70% |
+| Focused regression verification | Awaiting local execution | 0% |
+| Runtime package and full local Go suite | Pending focused verification | 0% |
+
+
+## 2026-12-25 — Strengthen nested VARIANT close assertions
+
+- [x] Removed an unsynchronized read of `NativeAutomationVariantArg.initialized` while the scope's close goroutine may be running. The test now reads the flag under the variant mutex both while the outer lease is held and after the close attempt completes.
+- [x] Strengthened the final Windows assertion to require all three independent completion signals: the VARIANT resource is done, the scope reports `CleanupComplete`, and the native VARTYPE has been reset to `VT_EMPTY`. Failure output retains the scope status and resource state to distinguish ownership retention from an incomplete VariantClear.
+- [ ] Run the nested VARIANT regression on Windows/amd64. This change tightens the test and removes a test-side data race; it does not claim to fix a production cleanup failure.
+- [ ] Re-run the Close/Retry LIFO regressions and the full local test suite after the latest queue-handoff changes. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Active retry / terminal Close queue handoff | Implementation updated; local verification pending | 95% |
+| Re-entrant owner/source LIFO ordering | Implementation updated; local verification pending | 95% |
+| Nested VARIANT outer-lease final cleanup | Test synchronization and completion assertions strengthened; Windows verification pending | 80% |
+| Focused regression verification | Awaiting local execution | 0% |
+| Runtime package and full local Go suite | Pending focused verification | 0% |
+
+
+## 2026-12-25 — Correct property-put diagnostics and marshaled-interface regressions
+
+- [x] Suppress the formal parameter name when formatting a raw `puArgErr` slot marked as the property value. The property value is a dedicated `DISPPARAMS` slot, so the diagnostic now reads `raw rgvarg index 0 (property value)` instead of redundantly including parameter `Value`.
+- [x] Correct the marshaled-interface cleanup test's temporary AddRef Release accounting. `marshalNativeAutomationPointer` makes one direct Release attempt; after that fails, `cleanupNativeAutomationReferenceAfterFailure` performs its documented immediate cleanup attempt. The expected initial count is therefore two, and the successful cleanup is not repeated by the later marshal-data retry.
+- [x] Initialize the failed-Unmarshal test lease with IID_IDispatch. Without the IID, `UnmarshalDispatchReference` correctly rejects the lease before calling COM, so the old test never exercised the intended failed-unmarshal-consumes-lease behavior.
+- [ ] Run the three reported Windows/amd64 regressions with `-count=1 -v`; verify the native property-put diagnostic, marshal-data-before-stream cleanup order, and consumed lease after an actual failed unmarshal.
+- [ ] Run adjacent Runtime tests and the full local `go test ./... -json -timeout=300s`. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Property-put puArgErr formatting | Implementation corrected; Windows verification pending | 95% |
+| Marshal failure cleanup ordering | Test accounting aligned with immediate temporary Release retry; Windows verification pending | 90% |
+| Failed Unmarshal consumes lease | IID fixture corrected to reach the COM unmarshal path; Windows verification pending | 90% |
+| Cell Close / Retry handoff and LIFO ordering | Implementation unchanged; local verification pending | 95% |
+| Nested VARIANT outer-lease final cleanup | Test synchronization and completion assertions in place; Windows verification pending | 80% |
+| Focused regression verification | Awaiting local execution | 0% |
+| Runtime package and full local Go suite | Pending focused verification | 0% |
+
+
+## 2026-12-25 — Verify the failed-Unmarshal test reaches the intended COM call
+
+- [x] Extend `TestNativeAutomationMarshaledInterfaceUnmarshalFailureConsumesLease` to assert the actual stream pointer, non-NULL IID pointer, exact `IID_IDispatch`, and non-NULL output slot passed to `CoGetInterfaceAndReleaseStream`. This prevents a future fixture regression from passing merely because the lease is rejected before the native unmarshal callback.
+- [ ] Run the focused Windows/amd64 tests for property-put `puArgErr`, marshal rollback ordering, and failed-Unmarshal lease consumption.
+- [ ] Run the Close/Retry and nested VARIANT focused regressions, then the full local Go suite. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Property-put puArgErr formatting | Implementation corrected; Windows verification pending | 95% |
+| Marshal failure cleanup ordering | Test accounting reflects the immediate compensating Release; Windows verification pending | 90% |
+| Failed Unmarshal consumes lease | Fixture now proves the actual IID_IDispatch COM call is reached; Windows verification pending | 95% |
+| Cell Close / Retry handoff and LIFO ordering | Implementation unchanged; local verification pending | 95% |
+| Nested VARIANT outer-lease final cleanup | Test synchronization and completion assertions in place; Windows verification pending | 80% |
+| Focused regression verification | Awaiting local execution | 0% |
+| Runtime package and full local Go suite | Pending focused verification | 0% |
+ -count=1 -v` on the updated local `main` checkout.
 - [ ] Run the relevant neighboring interpreter tests, then `go test ./... -json -timeout=300s`; triage the next real failure. Ignore all CI results.
 
-Progress: 3/5 completed (60%). The fixture correction is committed, but this GitHub source-editing session cannot execute Go tests or inspect the user's local worktree. No test pass is claimed.
+Progress: 4/6 completed (66.7%). The fixture correction is committed, but this GitHub source-editing session cannot execute Go tests or inspect the user's local worktree. No test pass is claimed.
 
 Latest fixture correction: `bc1d2e4298ef0e110ee31809f19e9b287731ff75` (complete class registration, instance creation, and property-read invocation). Property Get now uses a class instance and member read; Let/Set continue to use member assignment. Awaiting local focused-test output. CI ignored.
 
