@@ -6041,3 +6041,17 @@ Latest plan-only follow-up is based on `f025f7aa38f8fb9689b1f0243b8f91447ea3f832
 |---|---|---:|
 | Nested If Return via On...GoSub caller continuation regression | Committed on main; unverified | 100% |
 | Focused On...GoSub/Return regression execution | Awaiting local run | 0% |
+
+
+## 2026-12-25 — Cover Return from a Select Case On...GoSub target
+
+- [x] Added the `On 1 GoSub` counterpart to the existing direct-GoSub Select Case regression.
+- [x] Asserted Return exits the selected Case body immediately, skips later Case/body statements, resumes the caller continuation, and cleans procedure/GoSub state.
+- [x] Added the regression to the existing `gosub_test.go`; no production code or new test file was added.
+- [ ] Run both direct and On...GoSub Select Case Return regressions locally, alongside the nested-If counterpart. Not executed in the GitHub editing environment.
+- [ ] Review any local failures before changing runtime behavior. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Select Case Return via On...GoSub regression | Committed on main; unverified | 100% |
+| Focused Select Case/If GoSub Return execution | Awaiting local run | 0% |
