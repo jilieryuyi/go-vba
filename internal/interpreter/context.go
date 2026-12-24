@@ -3473,6 +3473,13 @@ func (s *sourceByRefAliasStage) read() (runtime.Variant, error) {
 	return s.value.Clone(), nil
 }
 
+func (s *sourceByRefAliasStage) resetInitial(value runtime.Variant) {
+	if s == nil { return }
+	s.mu.Lock()
+	if !s.dirty { s.value = value.Clone() }
+	s.mu.Unlock()
+}
+
 func (s *sourceByRefAliasStage) write(writer *variable, value runtime.Variant, kind ast.AssignmentKind) error {
 	if s == nil {
 		return ErrUnknownVariable
@@ -3516,7 +3523,7 @@ func (s *sourceByRefAliasStage) commit() error {
 	return original.assignValue(value, kind)
 }
 
-func sourceByRefAliasProxies(arguments []procedureArgument, parameters []*ast.Parameter) (map[int]*variable, []*sourceByRefAliasStage) {
+func sourceByRefAliasProxies(arguments []procedureArgument, parameters []*ast.Parameter) (map[int]*variable, map[int]*sourceByRefAliasStage, []*sourceByRefAliasStage) {
 	groups := make(map[any][]int)
 	for index, argument := range arguments {
 		if index >= len(parameters) || parameters[index] == nil || parameters[index].Passing != ast.ByRef || argument.forcedByVal || argument.missing || argument.cell == nil ||
@@ -3527,6 +3534,7 @@ func sourceByRefAliasProxies(arguments []procedureArgument, parameters []*ast.Pa
 		groups[identity] = append(groups[identity], index)
 	}
 	proxies := make(map[int]*variable)
+	initialStages := make(map[int]*sourceByRefAliasStage)
 	stages := make([]*sourceByRefAliasStage, 0)
 	for _, indexes := range groups {
 		if len(indexes) < 2 {
@@ -3548,6 +3556,7 @@ func sourceByRefAliasProxies(arguments []procedureArgument, parameters []*ast.Pa
 			original: arguments[indexes[0]].cell,
 			value:    initial.Clone(),
 		}
+		initialStages[indexes[0]] = stage
 		for _, index := range indexes {
 			proxy := arguments[index].cell.stagedCopy()
 			proxy.readValue = stage.read
@@ -3562,7 +3571,7 @@ func sourceByRefAliasProxies(arguments []procedureArgument, parameters []*ast.Pa
 		}
 		stages = append(stages, stage)
 	}
-	return proxies, stages
+	return proxies, initialStages, stages
 }
 
 func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.ProcedureDeclaration, moduleState *moduleRuntime, arguments []procedureArgument, parentFrame *projectExecutionFrame) (result runtime.Variant, resultErr error) {
@@ -3648,7 +3657,7 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 			resultErr = errors.Join(resultErr, closeErr)
 		}
 	}()
-	aliasProxies, sourceAliasStages := sourceByRefAliasProxies(arguments, procedure.Parameters)
+	aliasProxies, sourceAliasInitialStages, sourceAliasStages := sourceByRefAliasProxies(arguments, procedure.Parameters)
 	for i, parameter := range procedure.Parameters {
 		if parameter == nil {
 			return runtime.Variant{}, fmt.Errorf("%w: parameter %d of %s", ErrUnsupportedArgument, i+1, procedure.Name)
@@ -3670,6 +3679,9 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 				}
 				argument.value = current
 			}
+		}
+		if stage := sourceAliasInitialStages[i]; stage != nil {
+			stage.resetInitial(argument.value)
 		}
 		if parameter.ParamArray {
 			if i != len(procedure.Parameters)-1 || parameter.Passing != ast.ByVal || !isVariantParameter(parameter) {
