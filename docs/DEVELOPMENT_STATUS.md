@@ -1691,3 +1691,5 @@
 - Fixed `TestHostAdapterCloseRetriesCloneTokenAfterReentrantDependentRegistration`: the original callback succeeded during the helper's initial clone rollback, so no pending cleanup handle existed and the helper returned the plain Retain error.
 - The fixture now fails its first Release to retain a retryable Clone Rollback handle, then registers the dependent Stage cleanup re-entrantly on the Adapter.Close retry. Production code unchanged.
 - Commit: `9cc0289fa40ed1b80b10ff2d43b16f68a5eb8c70`. Focused and adjacent local Go tests remain pending; no tests were run in this GitHub-only session. Ignore CI/Actions.
+
+- Follow-up assertion correction in commit `af9f60f0342a3f48c5315e2589fb0872e675f937`: callback count is 2 after first Close (initial rollback attempt plus Close retry) and remains 2 after convergence, ensuring no duplicate Release after dependency-blocked completion.
