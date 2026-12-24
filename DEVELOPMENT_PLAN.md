@@ -1,3 +1,21 @@
+## 2026-12-25 — Referenced-project literal argument passing
+
+- [x] Diagnosed `TestPublicSessionInvokesReferencedProjectProcedure`: the source-level call passes literal `21` to `Twice(value As Long)`, whose omitted passing mode defaults to VBA `ByRef`. A literal is not an assignable ByRef argument; the runtime rejection is correct.
+- [x] Corrected the shared referenced-project fixture declaration to `Twice(ByVal value As Long)`, matching its literal call and the explicit public invocation's value-only argument.
+- [x] Left project-qualified call evaluation and ByRef assignability rules unchanged.
+- [ ] Run `go test -count=1 -run='^TestPublicSessionInvokesReferencedProjectProcedure$' -v -parallel=1 -timeout=1m0s .`.
+- [ ] Run adjacent source-level project-qualified ByRef lvalue rejection, ByVal literal, named argument, and referenced-project access tests.
+- [ ] Run broader package tests. CI/Actions ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Referenced procedure passing mode fixture | Committed | 100% code |
+| Focused and adjacent verification | Not run in this GitHub editing session | 0% |
+
+Test commit: `a72195073d6f6ae4b2587d7b5f75eb5fbde9cc50`. No local Go tests executed; CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Versioned Host array ReDim Preserve fixture
 
 - [x] Diagnosed `TestPublicSessionInvokesProcedureWithVersionedHostArrayByRef`: its initial array used lower bound `0`, while the procedure executed `ReDim Preserve values(-1 To 3)`. VBA correctly rejects changing an array lower bound under `Preserve`.
