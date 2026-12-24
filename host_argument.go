@@ -1280,18 +1280,16 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingCloneCleanup() error 
 			remainingTokens = append(remainingTokens, token)
 			result = errors.Join(result, fmt.Errorf("retry Host transaction clone rollback cleanup: %w", err))
 		} else if token != nil && !token.Complete() {
-			// The cleanup callback may have re-entered the registry and attached
-			// a new dependent obligation while the resource was being released.
-			// Keep the already-released handle: Retry is idempotent, and retaining
-			// the queue entry lets a later pass discharge the token after blockers
-			// complete instead of orphaning a pending registry obligation.
-			completionErr := fmt.Errorf("%w: completed Clone Rollback token is still blocked", interpreter.ErrCleanupDependencyBlocked)
+			// A re-entrant callback may add a dependent obligation while the
+			// cleanup is running. Keep the idempotent handle for a later pass,
+			// but treat this as ordinary blocked work: another eligible item
+			// completing in this pass is still forward progress.
+			blocked = true
 			if transferErr := transferHostCleanupToken(token, hostCleanupOwnerCloneInFlight, hostCleanupOwnerClone); transferErr != nil {
-				completionErr = errors.Join(completionErr, fmt.Errorf("restore Clone Rollback cleanup ownership after blocked completion: %w", transferErr))
+				result = errors.Join(result, fmt.Errorf("restore Clone Rollback cleanup ownership after blocked completion: %w", transferErr))
 			}
 			remaining = append(remaining, handle)
 			remainingTokens = append(remainingTokens, token)
-			result = errors.Join(result, completionErr)
 		} else {
 			progressed = true
 		}
@@ -1349,16 +1347,16 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingStageCleanup() error 
 			remainingTokens = append(remainingTokens, token)
 			result = errors.Join(result, fmt.Errorf("retry Host array stage snapshot cleanup: %w", err))
 		} else if token != nil && !token.Complete() {
-			// Release is idempotent on an already-closed Variant. Preserve the
-			// queue entry when a re-entrant callback adds a dependency before
-			// Complete, so the token can be discharged on a later pass.
-			completionErr := fmt.Errorf("%w: completed Stage snapshot token is still blocked", interpreter.ErrCleanupDependencyBlocked)
+			// A re-entrant callback may add a dependent obligation while the
+			// cleanup is running. Keep the idempotent snapshot for a later pass,
+			// but treat this as ordinary blocked work: another eligible item
+			// completing in this pass is still forward progress.
+			blocked = true
 			if transferErr := transferHostCleanupToken(token, hostCleanupOwnerStageInFlight, hostCleanupOwnerStage); transferErr != nil {
-				completionErr = errors.Join(completionErr, fmt.Errorf("restore Stage snapshot cleanup ownership after blocked completion: %w", transferErr))
+				result = errors.Join(result, fmt.Errorf("restore Stage snapshot cleanup ownership after blocked completion: %w", transferErr))
 			}
 			remaining = append(remaining, value)
 			remainingTokens = append(remainingTokens, token)
-			result = errors.Join(result, completionErr)
 		} else {
 			progressed = true
 		}
@@ -1416,13 +1414,16 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingDependentStageCleanup
 			remainingTokens = append(remainingTokens, token)
 			result = errors.Join(result, fmt.Errorf("retry dependent Host array stage snapshot cleanup: %w", err))
 		} else if token != nil && !token.Complete() {
-			completionErr := fmt.Errorf("%w: completed dependent Stage snapshot token is still blocked", interpreter.ErrCleanupDependencyBlocked)
+			// A re-entrant callback may add a dependent obligation while the
+			// cleanup is running. Keep the idempotent snapshot for a later pass,
+			// but treat this as ordinary blocked work: another eligible item
+			// completing in this pass is still forward progress.
+			blocked = true
 			if transferErr := transferHostCleanupToken(token, hostCleanupOwnerDependentStageInFlight, hostCleanupOwnerDependentStage); transferErr != nil {
-				completionErr = errors.Join(completionErr, fmt.Errorf("restore dependent Stage cleanup ownership after blocked completion: %w", transferErr))
+				result = errors.Join(result, fmt.Errorf("restore dependent Stage cleanup ownership after blocked completion: %w", transferErr))
 			}
 			remaining = append(remaining, value)
 			remainingTokens = append(remainingTokens, token)
-			result = errors.Join(result, completionErr)
 		} else {
 			progressed = true
 		}
