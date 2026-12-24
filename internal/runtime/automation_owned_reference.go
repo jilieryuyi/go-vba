@@ -353,13 +353,22 @@ func (cell *AutomationOwnedReferenceCell) Close() error {
 		if owner != nil {
 			cell.pending = append(cell.pending, owner)
 		}
+		// Pair publication with a second non-blocking gate check while
+		// holding cell.mu. If the original retry still owns the gate, it
+		// cannot perform its final queue check until this unlock and will see
+		// the published owner. If it already completed its final handoff
+		// before we acquired cell.mu, claim the now-free gate so this late
+		// publication cannot be stranded without an active drainer.
+		claimDrain := cell.cleanupMu.TryLock()
 		cell.mu.Unlock()
-		// The failed TryLock is the serialization decision for this Close:
-		// never start a second drain here. Even if the active pass is between
-		// callbacks, it owns the queue handoff and will observe this owner on
-		// its next iteration. A second TryLock could otherwise overtake the
-		// active pass at its final unlock and release source ahead of work
-		// registered re-entrantly by the callback.
+		if claimDrain {
+			// Release and reacquire through the common retry entry point. A
+			// competing retry may win this tiny handoff window, but it will
+			// observe and drain the same published queue.
+			cell.cleanupMu.Unlock()
+			_, retryErr := cell.retryCleanupStatus(true)
+			return retryErr
+		}
 		return nil
 	}
 	cell.mu.Lock()
