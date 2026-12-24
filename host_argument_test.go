@@ -2477,26 +2477,26 @@ func TestCleanupCompletionBlockDoesNotMaskSiblingProgress(t *testing.T) {
 					}
 				},
 			}
-			makePending := func(owner runtimebridge.ObjectReferenceOwner) *runtimebridge.PendingObjectReferenceCleanup {
-				source := runtimebridge.Array([]runtimebridge.Variant{
-					runtimebridge.ObjectValue(owner),
-					runtimebridge.ObjectValue(&failingObjectReferenceOwner{}),
-				})
-				_, cloneErr := runtimebridge.CloneOwnedObjectReferences(source)
-				if cloneErr == nil {
-					t.Fatal("prepare pending clone cleanup: expected nested Retain failure")
-				}
-				var pending *runtimebridge.PendingObjectReferenceCleanup
-				if !errors.As(cloneErr, &pending) || pending == nil {
-					t.Fatalf("clone error = %v, want pending cleanup handle", cloneErr)
-				}
-				return pending
-			}
-			raceHandle := makePending(raceOwner)
-			independentHandle := makePending(&partialCloneFailureOwner{failAt: 2, releaseFailures: 1})
 			adapter := &publicHostArgumentTransactionAdapter{cleanupDependencies: registry}
 
 			if queue == "clone" {
+				makePending := func(owner runtimebridge.ObjectReferenceOwner) *runtimebridge.PendingObjectReferenceCleanup {
+					source := runtimebridge.Array([]runtimebridge.Variant{
+						runtimebridge.ObjectValue(owner),
+						runtimebridge.ObjectValue(&failingObjectReferenceOwner{}),
+					})
+					_, cloneErr := runtimebridge.CloneOwnedObjectReferences(source)
+					if cloneErr == nil {
+						t.Fatal("prepare pending clone cleanup: expected nested Retain failure")
+					}
+					var pending *runtimebridge.PendingObjectReferenceCleanup
+					if !errors.As(cloneErr, &pending) || pending == nil {
+						t.Fatalf("clone error = %v, want pending cleanup handle", cloneErr)
+					}
+					return pending
+				}
+				raceHandle := makePending(raceOwner)
+				independentHandle := makePending(&partialCloneFailureOwner{failAt: 2, releaseFailures: 1})
 				adapter.pendingCloneCleanup = []*runtimebridge.PendingObjectReferenceCleanup{raceHandle, independentHandle}
 				adapter.pendingCloneCleanupTokens = []*interpreter.CleanupDependencyToken{token, nil}
 				err = adapter.retryPendingCloneCleanup()
