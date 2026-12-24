@@ -715,3 +715,17 @@
 | Concurrent StageBatch/Rollback fixture correction | Committed on main | 100% |
 | Focused Windows Runtime verification | Awaiting local execution | 0% |
 | Full local Go suite | Pending focused verification | 0% |
+
+
+## 2026-12-24 — Rollback reentrancy and StageBatch static audit
+
+- Confirmed existing same-module tests cover both Rollback Release callback re-entry through Read and re-entry through a rejected Stage. The latter asserts retained cleanup and reverse-acquisition retry order.
+- Confirmed the concurrent StageBatch Rollback regression separately accounts for snapshot and candidate releases, verifies each rejected candidate is released once, and checks transaction cleanup bookkeeping is empty.
+- Static review found no additional production change justified without reproducing a failing interleaving. No Go test execution is available in this GitHub editing session; no pass is claimed. CI remains ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Rollback reentrancy regression coverage | Present in existing runtime test file | 100% |
+| Concurrent StageBatch regression coverage | Present in existing runtime test file | 100% |
+| Focused Runtime execution | Awaiting Windows checkout | 0% |
+| Full local Go suite | Pending focused verification | 0% |
