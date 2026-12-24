@@ -6126,7 +6126,7 @@ func TestPublicHostTransactionAdapterRetriesHostCloseAfterErrorOrPanic(t *testin
 			if mode == "error" && !errors.Is(firstErr, injected) {
 				t.Fatalf("first Close error = %v, want injected error", firstErr)
 			}
-			if mode == "panic" && !strings.Contains(firstErr.Error(), "Host transaction Close callback panicked") {
+			if mode == "panic" && !strings.Contains(firstErr.Error(), "Host transaction Close panicked") {
 				t.Fatalf("first Close error = %v, want recovered callback panic", firstErr)
 			}
 			if transaction.closeCalls != 1 {
