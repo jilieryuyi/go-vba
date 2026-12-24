@@ -3890,3 +3890,20 @@ This report is stale relative to the current fixture correction. No additional c
 | Adjacent and full local verification | Pending focused result | 0% |
 
 The supplied failure predates the current cleanup retry implementation. The final `7/6` count alone does not identify whether the remaining lease is from the caller-owned nested UDT source or the partial clone rollback; do not change the expected ownership balance until a fresh run against current `main` isolates that owner. No local Go tests were executed in this GitHub editing session. CI/Actions ignored.
+
+
+## 2026-12-25 — Fix array callback reentry test fixture declaration
+
+- [x] Traced `TestPublicHostTransactionArrayCallbacksRejectReentry` failure to its setup: the array was declared with `Nothing()`, while `HostArrayArgumentMetadata.ElementDefault` was `Long(0)`. `StageArray` correctly validates declaration/metadata consistency before entering the transaction callback, so the test never reached its intended reentry assertion.
+- [x] Changed the fixture array declaration to `Long(0)`, matching the metadata and allowing the test to exercise the callback reentry guard rather than fail earlier validation.
+- [ ] Run `go test -count=1 -run='^TestPublicHostTransactionArrayCallbacksRejectReentry$' -v -parallel=1 -timeout=1m0s .` locally against synchronized `main`.
+- [ ] Run adjacent public Host array Stage/Read validation and reentry tests, then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify declaration/metadata mismatch in reentry fixture | Complete | 100% |
+| Align fixture declaration with metadata | Committed on main | 100% |
+| Focused reentry test | Pending local run | 0% |
+| Adjacent and full-suite verification | Pending local run | 0% |
+
+This is a test-fixture correction; production validation remains unchanged. No local Go tests were executed in this GitHub editing session.
