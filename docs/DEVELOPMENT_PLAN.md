@@ -21,9 +21,11 @@
 - [x] Identified the narrow integration seam: after all source arguments have been evaluated and validated, group only repeated comparable `argument.cell.storageIdentity()` values; preserve each original `argument.value` and its independent evaluation/Getter effects; create one invocation-owned stage per repeated identity; bind per-parameter proxy cells that delegate reads/writes to that shared stage.
 - [x] Nested source calls can compose naturally if staged proxy cells preserve the original `storageIdentity()`: an inner invocation stages against the outer proxy, commits once to that proxy, and leaves the outer invocation responsible for the single final write to the original Host location.
 - [x] Determined that stage commit must be installed only after all parameter binding succeeds and before activation teardown. It must run on normal return and VBA procedure exits, and its error must join the invocation result without suppressing an existing procedure error/panic.
-- [ ] Implement source-stage proxies without transferring or double-closing `argument.value` ownership. The source call's existing `releaseBoundArgumentValues` owns those snapshots; the stage must retain its own independent graph and release it through its owner token.
-- [ ] Commit the stage exactly once through one representative original source cell, selecting Let/Set consistently with the final Variant kind. Preserve committed-assignment errors and ensure failed commit is not retried by a second alias.
-- [ ] Keep the optimization limited to repeated stable identities. Do not merge distinct source occurrences or change their argument evaluation/Getter count; do not group non-comparable identities.
+- [x] Added an invocation-local source alias stage for repeated comparable ByRef identities whose captured values contain no owned Automation references. Each source occurrence still evaluates independently; the stage uses the first capture after the existing ByRef refresh step, binds per-parameter proxy cells, publishes staged values to sibling aliases, and commits once through the first source cell before activation teardown.
+- [x] Preserved the original comparable `storageIdentity()` on each staged proxy so nested source calls can stage over an outer proxy and forward their commit outward. Group construction and commit ordering follow source argument order.
+- [ ] Extend source staging to UDT/array graphs containing owned Automation references. Current implementation deliberately leaves those groups on the previous path rather than shallow-copying or stealing `argument.value` ownership.
+- [ ] Verify Let/Set and committed-assignment error propagation, plus behavior when the procedure body exits via runtime error or panic. Commit is registered after argument binding and before frame teardown; tests are still required.
+- [ ] Add/extend regression coverage in existing `host_udt_array_byref_chain_test.go` for alias visibility, nested forwarding, failure/Resume Next, and object-reference graph cleanup. Existing duplicate-Setter tests are the first focused verification targets.
 - [ ] Add regression coverage to existing `host_udt_array_byref_chain_test.go`: one setter after multiple nested writes, alias visibility, nested forwarding across two source invocations, failure/Resume Next at caller boundary, and object-reference graph cleanup on both successful and failed stage commits.
 - [ ] Run the focused interpreter tests and then `go test ./... -json -timeout=300s` locally. No tests were executed in this GitHub editing session.
 
@@ -32,8 +34,8 @@
 | Existing Host procedure stage reuse analysis | Stage lifecycle and alias publication APIs traced | 100% |
 | Source-level repeated-identity grouping seam | Confirmed after source argument evaluation and before frame binding | 100% |
 | Nested invocation composition | Design traced through preserved storage identity | 80% |
-| Ownership-safe source stage construction/teardown | Independent clone and source snapshot ownership still to implement | 40% |
-| Single representative write-back and error propagation | Commit boundary identified; implementation pending | 35% |
+| Source stage construction for non-owned scalar/UDT snapshots | Per-invocation proxy stage implemented; owned object graphs intentionally deferred | 70% |
+| Single representative write-back and error propagation | One commit per eligible alias group implemented; error/panic semantics unverified | 65% |
 | Focused/full local verification | Not run in GitHub editing session | 0% |
 
 ---
