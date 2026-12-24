@@ -1991,6 +1991,8 @@ End Sub`
 	if tasks := manager.HostByRefCompensationTasks(); len(tasks) != 0 {
 		t.Fatalf("initial task snapshot = %+v, want empty", tasks)
 	}
+	// Exercise the queue-statistics capability through the public class wrapper.
+	_ = manager.HostByRefCompensationQueueStats()
 	if err := manager.RetryHostByRefCompensation(); err != nil {
 		t.Fatalf("retry with empty queue: %v", err)
 	}
