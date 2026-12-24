@@ -3692,3 +3692,20 @@ Verification: the failing lookup occurred before any array-field resolution beca
 | Adjacent unknown-outcome formatting and lifecycle tests | Pending local execution | 0% |
 
 **Verification:** re-fetched `host_argument.go` after commit and confirmed `publicHostCallbackError.Error()` derives the phrase from `errors.Is(e.cause, ErrHostArgumentCommitOutcomeUnknown)`; the panic constructor no longer owns a separate wording special case. Go tests were not executed in this remote GitHub-edit workflow; CI results are intentionally ignored.
+
+
+## 2026-12-24 — Align public Host array callback panic diagnostics
+
+- [x] Traced `TestExternalHostAdapterSessionContainsReadArrayPanic` to the public transaction adapter's shared panic formatter: it emitted `ReadArray callback panicked`, while the established Host transaction diagnostic and regression contract require `ReadArray panicked`.
+- [x] Removed the redundant `callback` wording for panics from public Host transaction callbacks, making ReadArray and StageArray diagnostics consistent with the other transaction operations.
+- [x] Preserved the recovered panic as the wrapped cause, so `errors.Is` identity checks and rollback/close cleanup behavior remain unchanged. Reused the existing public adapter tests; no new test file.
+- [ ] Run the focused ReadArray panic regression plus StageArray and adjacent public transaction panic/cleanup tests locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose public callback panic wording mismatch | Complete | 100% |
+| Normalize public Host transaction panic diagnostic | Committed on main; awaiting Go tests | 100% |
+| Focused ReadArray and StageArray panic regressions | Pending local execution | 0% |
+| Adjacent panic identity and transaction cleanup tests | Pending local execution | 0% |
+
+**Verification:** reviewed the shared panic-construction path and confirmed it now emits `Host transaction <operation> panicked: ...` while retaining the recovered error as the cause. Go tests were not executed in this remote GitHub-edit workflow; CI results are intentionally ignored.
