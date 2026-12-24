@@ -1597,3 +1597,8 @@
 - GoSub cursor state is a separate concern: it is copied through `goSubFrameCursor` and synchronized at statement-dispatch boundaries. Do not conflate that cursor with the shared Resume-state pointer.
 - This proves the expected ownership path statically, but does not explain the historical error 20. No speculative production edit was made. The exact local failure output (or narrowly scoped diagnostics immediately before On Error GoTo -1 and Resume) is still required to identify which transition loses the pending state.
 - No Go tests executed in this GitHub-only session; verification remains pending. CI/Actions ignored.
+## 2026-12-25 — Nested If On Error GoTo -1 plain Resume retry coverage
+
+- Added `TestOnErrorGoToMinusOneInsideSingleLineIfRetainsRetryCursor` beside the existing GoSub/Resume regressions in `gosub_test.go`. It raises inside a multiline If body, repairs the branch condition in the handler, executes `On Error GoTo -1` from a nested single-line If, and then performs plain `Resume`.
+- The test asserts the retry skips the now-false faulting branch, resumes the procedure continuation exactly once, and leaves handler/retry/continuation and execution-frame state clean.
+- This is additional regression coverage only; no runtime change was made. Tests have not been run in this GitHub editing session. Run the new test plus the existing nested single-line If Resume Next test before broader package/full-suite validation. Ignore CI/Actions.
