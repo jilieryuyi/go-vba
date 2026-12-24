@@ -696,13 +696,13 @@ func applyPublicDefaultMemberArgumentUpdates(original, updated []CallArgument) e
 	var result error
 	for i := range original {
 		if original[i].Reference == nil { continue }
-		changed, compareErr := original[i].Value.inner.Equal(updated[i].Value.inner)
+		unchanged, compareErr := original[i].Value.inner.Equal(updated[i].Value.inner)
 		if compareErr != nil {
 			// Composite/object arguments are not scalar-comparable yet. Hosts
 			// must write those values through Reference rather than return them.
 			continue
 		}
-		if !changed { continue } // The Host either wrote through Reference or left the value unchanged.
+		if unchanged { continue } // Only a changed returned value should be written back.
 		current, readErr := original[i].Reference.Read()
 		if readErr != nil {
 			result = errors.Join(result, fmt.Errorf("govba: inspect default-member ByRef argument %d after Host call: %w", i+1, readErr))
