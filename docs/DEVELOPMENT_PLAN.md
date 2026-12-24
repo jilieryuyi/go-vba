@@ -6572,3 +6572,25 @@ Test-fixture commit: ce684cd35b9132c723061ec70cf5351a61370d26. GitHub source edi
 | Adjacent and full local Go tests | Pending | 0% |
 
 Implementation commit: bba11317e7d3399015cfcc65e4e18a9a1debd346. Existing Binary Loc fix: 0b24f50f36471d78db8ca1cb6fc7b2b8730646e1. GitHub source editing does not execute Go tests; no test pass is claimed. CI/Actions ignored.
+
+
+## 2026-12-25 — Pin transaction-store directory identities across replacement
+
+- [x] Reproduced the failure mechanism by comparing root identity checks: receipt uses a plain FileInfo and passed, while recovery lease, manifest, and commit evidence used the same FileInfo-only `VerifyRootIdentity` helper despite manifest/evidence already holding directory handles.
+- [x] Root cause: a FileInfo snapshot does not pin a directory identity. After rename/removal and recreation, filesystems may recycle the directory file ID, allowing `os.SameFile(snapshot, replacement)` to return true.
+- [x] Added a shared pinned-handle verification helper that stats the still-open original directory handle and compares it with the current configured path.
+- [x] Recovery lease store now opens and retains its root directory handle at construction, validates the opened handle against the initial path identity, and stores the handle-derived FileInfo for existing relative-operation checks.
+- [x] Recovery lease, mutation-batch manifest, and commit-evidence `VerifyRootIdentity` now verify against their retained handles. Receipt verification remains on its existing FileInfo path and is unchanged.
+- [ ] Run TestFileTransactionStoresDetectRootDirectoryReplacement locally on the target filesystem/OS, including all four subtests.
+- [ ] Run adjacent root-unavailable, root-replacement race, directory-relative read/publish, recovery-lease, manifest, and commit-evidence tests; then full local Go tests. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Root identity failure diagnosis | Complete | 100% |
+| Shared pinned-handle verifier | Committed on main | 100% |
+| Recovery lease root pinning | Committed on main | 100% |
+| Manifest and commit-evidence verification | Committed on main | 100% |
+| Targeted runtime test execution | Awaiting local run | 0% |
+| Adjacent and full local Go regression | Pending | 0% |
+
+Implementation commits: d9e6dc77b389ea3218e673597f752713a360d1c2, 9a489c84ea246b5b235e51d261999358b10d3601, 719a9224d2576fe4bcc748bb00a45883ed318b9e. GitHub source editing does not execute Go tests; no test pass is claimed. CI/Actions ignored.
