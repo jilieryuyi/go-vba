@@ -3658,12 +3658,12 @@ func TestReturnWithoutGoSubInsideNestedIfRaisesError3AndResumesNext(t *testing.T
 				{Name: "continued", Type: &ast.TypeReference{Name: "Long"}},
 			}},
 			procedure("Run", ast.SubProcedure, nil, nil,
-				"On Error Resume Next\\n"+
-					"If True Then\\n"+
-					"  Return\\n"+
-					"End If\\n"+
-					"errNumber = Err.Number\\n"+
-					"continued = continued + 1\\n"+
+				"On Error Resume Next\n"+
+					"If True Then\n"+
+					"  Return\n"+
+					"End If\n"+
+					"errNumber = Err.Number\n"+
+					"continued = continued + 1\n"+
 					"On Error GoTo 0"),
 		},
 	}
