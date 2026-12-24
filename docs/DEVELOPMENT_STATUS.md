@@ -1765,3 +1765,13 @@
 - [x] Added explicit `cleanupComplete` state. Successful direct/owner cleanup marks it; repeated retries remain idempotent. Missing handle without completion now returns an error wrapping `ErrInvalidHostArgumentTransaction`.
 - [x] Applied the same missing-handle distinction to ownership transfer and owner-triggered retry paths so zero-value state cannot silently report successful cleanup.
 - [ ] Run focused zero-value, retry-after-success, transfer, and owner callback tests; then the broader transaction cleanup tests and full local suite. Ignore CI/Actions. GitHub editing does not execute Go tests; no pass is claimed.
+
+
+## 2026-12-25 — Reconcile native lease cleanup retry test accounting
+
+- [x] Updated `TestPublicHostTransactionAdapterStageArrayRetriesBothSnapshotsBeforeHostClose` to account for one independent sibling lease release completing while two injected Release failures remain retryable; the observed callback count is 4 retains / 1 successful release.
+- [x] Updated `TestPublicHostTransactionAdapterStageArrayReleasesSnapshotsAfterCallbackPanic` to account for the independently completed sibling releases observed after panic recovery (4 retains / 3 releases).
+- [x] Changed `TestPublicHostTransactionAdapterRetriesCloneRollbackAfterReleasePanic` to inject two Release panics: one is consumed by the initial clone rollback, the second exercises panic recovery during the adapter's deferred Retry, and the following Close exercises successful retry.
+- [x] Kept all changes in existing `host_argument_test.go`; production cleanup behavior unchanged.
+- [ ] Run the three focused tests plus neighboring StageArray/clone rollback cleanup tests; then the full local suite. Ignore CI/Actions. GitHub editing does not execute Go tests; no pass is claimed.
+- [ ] The reported full-suite count of 284 failures remains untriaged beyond the three supplied examples; continue with the next failure batch after focused verification.
