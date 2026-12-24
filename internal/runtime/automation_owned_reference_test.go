@@ -2097,12 +2097,12 @@ func TestAutomationOwnedReferenceCommitRejectsInFlightStageBatch(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	gate.mu.Lock()
-	gate.block = true
-	gate.started = make(chan struct{})
-	gate.release = make(chan struct{})
-	started, release := gate.started, gate.release
-	gate.mu.Unlock()
+	candidateGate.mu.Lock()
+	candidateGate.block = true
+	candidateGate.started = make(chan struct{})
+	candidateGate.release = make(chan struct{})
+	started, release := candidateGate.started, candidateGate.release
+	candidateGate.mu.Unlock()
 
 	batchDone := make(chan error, 1)
 	go func() {
@@ -6765,8 +6765,10 @@ func (o *rollbackStageCloneObject) Close() error {
 
 func TestAutomationOwnedReferenceRollbackRejectsInFlightStageAndReleasesCandidate(t *testing.T) {
 	gate := &rollbackStageCloneGate{}
+	snapshotGate := &rollbackStageCloneGate{}
+	candidateGate := &rollbackStageCloneGate{}
 	cell, err := NewAutomationOwnedReferenceCell("com/rollback-stage-race", AutomationValue{
-		VARTYPE: AutomationVTUnknown, Value: &rollbackStageCloneObject{gate:gate},
+		VARTYPE: AutomationVTUnknown, Value: &rollbackStageCloneObject{gate:snapshotGate},
 	})
 	if err != nil { t.Fatal(err) }
 	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
@@ -6782,7 +6784,7 @@ func TestAutomationOwnedReferenceRollbackRejectsInFlightStageAndReleasesCandidat
 	stageDone := make(chan error, 1)
 	go func() {
 		stageDone <- tx.Stage(cell, AutomationValue{
-			VARTYPE: AutomationVTUnknown, Value: &rollbackStageCloneObject{gate:gate},
+			VARTYPE: AutomationVTUnknown, Value: &rollbackStageCloneObject{gate:candidateGate},
 		})
 	}()
 	select {
@@ -6798,9 +6800,12 @@ func TestAutomationOwnedReferenceRollbackRejectsInFlightStageAndReleasesCandidat
 	if state != AutomationOwnedReferenceTransactionRolledBack || cleanupComplete {
 		t.Fatalf("lifecycle while Stage remains in flight = (%s, %v), want (rolled_back, false)", state, cleanupComplete)
 	}
-	gate.mu.Lock()
-	releasesAfterRollback := gate.releases
-	gate.mu.Unlock()
+	candidateGate.mu.Lock()
+	candidateReleasesAfterRollback := candidateGate.releases
+	candidateGate.mu.Unlock()
+	snapshotGate.mu.Lock()
+	snapshotReleasesAfterRollback := snapshotGate.releases
+	snapshotGate.mu.Unlock()
 	close(release)
 	select {
 	case err := <-stageDone:
@@ -6809,11 +6814,17 @@ func TestAutomationOwnedReferenceRollbackRejectsInFlightStageAndReleasesCandidat
 		t.Fatal("Stage did not finish after clone barrier was released")
 	}
 
-	gate.mu.Lock()
-	releases := gate.releases
-	gate.mu.Unlock()
-	if releases != releasesAfterRollback+1 {
-		t.Fatalf("Release count after rejected Stage = %d, want Rollback baseline %d plus one candidate", releases, releasesAfterRollback)
+	candidateGate.mu.Lock()
+	candidateReleases := candidateGate.releases
+	candidateGate.mu.Unlock()
+	if candidateReleases != candidateReleasesAfterRollback+1 {
+		t.Fatalf("candidate Release count after rejected Stage = %d, want baseline %d plus one candidate", candidateReleases, candidateReleasesAfterRollback)
+	}
+	snapshotGate.mu.Lock()
+	snapshotReleases := snapshotGate.releases
+	snapshotGate.mu.Unlock()
+	if snapshotReleases != snapshotReleasesAfterRollback+1 {
+		t.Fatalf("snapshot Release count after in-flight Stage drains = %d, want baseline %d plus one snapshot", snapshotReleases, snapshotReleasesAfterRollback)
 	}
 	tx.mu.Lock()
 	pending, staged, snapshots := len(tx.pending), len(tx.staged), len(tx.snapshots)
