@@ -1,4 +1,11 @@
 
+## 2026-12-25 — Interpret latest local GoSub regression report
+
+- [x] Re-read the supplied `TestForEachResumeNextInsideNestedGoSubPreservesAllReturnFrames` failure: the only emitted assertion is `total`; the outer/inner visit counts, both GoSub tails, caller continuation count, handler count, enumerator acquisition count, continuation cleanup, and procedure-frame cleanup emitted no failures in that run. This supports that the reported failure is the result subtype assertion, not evidence of lost GoSub return frames.
+- [x] Re-read the supplied midpoint failure against current main: its preflight diagnostic still says `want 3`, while current source uses `wantCInt` and expects 0 for 0.5. Treat it as a stale-checkout report until reproduced after syncing main.
+- [ ] Await synchronized focused test output before changing GoSub runtime behavior. Do not make speculative cursor/Return changes.
+
+
 ## 2026-12-25 — Match GoSub regression assertions to Variant numeric subtypes
 
 - [x] Fixed `TestForEachResumeNextInsideNestedGoSubPreservesAllReturnFrames`: the `total` expression uses VBA `/`, which produces a floating-point Variant. The computed value is 5, but `Variant.Int64()` correctly returns `ErrKindMismatch` for that subtype. The test now checks `total` with `Float64()` and keeps `Int64()` for the Long counters.
