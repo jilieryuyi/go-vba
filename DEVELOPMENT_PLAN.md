@@ -32,3 +32,14 @@ Verification: source-level review confirms the alias selector rejects entries wi
 Progress: 4/4 completed (100%).
 
 Verification: source inspection confirms the previous fixture supplied additional matching names such as `file1.txt`, so the cursor correctly returned another match instead of exhaustion. The isolated fixture now contains only `alpha.txt`, matching the test's intended precondition. Go tests were not executed in this remote-edit workflow. CI results are intentionally ignored as requested.
+
+## Current task: Directory missing-path error fixture classification
+
+- [x] Trace the RmDir and ChDir failures through their Stat preflight and existing ErrPathNotFound mapping.
+- [x] Correct the test provider to return the documented `fs.ErrNotExist` sentinel for missing directory targets instead of an unclassified `errors.New("file not found")`.
+- [x] Preserve the existing assertions for both `errors.Is` classifications and VBA error 76.
+- [x] Review the focused fixture and regression test changes.
+
+Progress: 4/4 completed (100%).
+
+Verification: the production RmDir/ChDir code already maps `fs.ErrNotExist` from Stat to `ErrPathNotFound`. The prior fixture's embedded `testFileSystem.Stat` returned a plain error, violating the provider contract and preventing classification. The mutation fixture now supports an explicit Stat error and the two missing-directory cases supply `fs.ErrNotExist`. Go tests were not executed in this remote-edit workflow. CI results are intentionally ignored as requested.
