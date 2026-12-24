@@ -1,3 +1,11 @@
+## 2026-12-25 — Binary/Random Get non-EOF provider failure state
+
+- `internal/interpreter/binary_file_io.go`: Binary and Random Get now assign `lastGetIncomplete` from the current read error rather than preserving a stale prior EOF result. Non-EOF provider errors therefore clear EOF; physical `io.EOF` and `io.ErrUnexpectedEOF` still mark incomplete reads.
+- Binary Get now advances `lastLoc` after a partial read only when the error establishes physical EOF. A provider failure such as `io.ErrClosedPipe` may consume bytes and move the underlying stream cursor, but does not publish a new VBA Loc. Random Get continues to publish Loc only after a complete record.
+- `internal/interpreter/get_put_file_test.go`: renamed and updated the non-EOF provider regression to assert that a non-EOF Get clears a previous EOF result while preserving the prior logical Loc. The existing `TestBinaryAndRandomGetProviderFailurePreservesLastCompletedLoc` remains the regression for failure after a complete Get.
+- Code commit: `5e92b035a9ef14f76ddb36e221e6232ca54da6b7`. Test commit: `3edf51bf21e7db50c041c4dc5aefbdf7f4ac3a13`.
+- No Go tests were run in this GitHub editing session. Focused and full local verification remain pending; CI/Actions ignored.
+
 ## 2026-12-25 — Re-entrant cleanup completion blockers with sibling progress
 
 - `host_argument.go`: Clone Rollback, Stage snapshot, and dependent Stage snapshot retries now mark a failed token completion as blocked work, restore the token's queue ownership, and retain the idempotent cleanup handle. They only add `ErrCleanupDependencyBlocked` when no other obligation completed in that pass. Genuine cleanup and ownership-transfer errors remain visible (commit `a2fc01a5030ffd96496216b788f394f83a6f7447`).
