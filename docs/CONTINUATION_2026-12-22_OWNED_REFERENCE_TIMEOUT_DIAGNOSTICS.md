@@ -198,3 +198,25 @@ The failing Replace test's handoff sequence is therefore: a direct resource clos
 Do not change resource Close to wait for the in-flight attempt: the replacement callback itself releases the channel that lets the independent resource callback finish, so waiting from that callback can deadlock. The next useful diagnostic is a focused trace around `AutomationOwnedValue.Close`'s detached `scopes`, `failed`, `closeRequested`, and `pendingCleanup` transitions, plus `AutomationResourceScope.Status()` before and after the independent resource completes. Keep the existing test in the grouped owned-value Runtime test file; do not create another test file.
 
 Progress: source-level concurrency contract clarified (80%); exact failing handoff interleaving identified but not reproduced in an executable local checkout (65%); production fix and regression validation remain pending (0%). No additional production change is made in this investigation.
+
+
+## Replace close-before-enqueue fix — 2026-12-24
+
+Production fix committed at `4f7dcfae42096a6b6dbc2733ce98f000c4dd719c`:
+
+- `AutomationOwnedValue.Close` now treats `ErrAutomationResourceCleanupInProgress` as a deferred obligation rather than a failed Release. It still retains the scope in `pendingCleanup`, but returns without surfacing this transient marker to the reentrant callback.
+- Other cleanup errors remain reportable. For joined errors, only the in-progress marker is filtered; unrelated causes are preserved.
+- This is necessary for the reported Replace interleaving: the replacement Release callback calls owner.Close, then releases the channel on which the independently closing old resource waits. Returning the transient in-progress error from owner.Close caused that callback to exit before releasing the channel, preventing the old resource from finishing and defeating the subsequent pending-scope drain.
+- No new test file was added. The existing `TestAutomationOwnedValueReplaceRetainsCleanupWhenOwnerClosesBeforeEnqueue` remains the regression test.
+
+Updated progress:
+
+| Work item | Status | Progress |
+|---|---|---:|
+| StageBatch rejected-candidate reentry isolation | Implemented; tests not run | 90% |
+| Reentrant retry lifecycle status | Implemented; tests not run | 90% |
+| Replace close-before-enqueue handoff | Fix committed; test not run | 95% |
+| Grouped Runtime regression coverage | Existing test retained in grouped file | 90% |
+| Focused tests and full local suite | Not run in this environment | 0% |
+
+Verification remains pending. In particular, run the Replace regression and the two StageBatch/LifecycleStatus regressions with `-count=1 -v` before treating these fixes as complete. Then run the full local suite; do not use CI status as a substitute.
