@@ -2105,3 +2105,21 @@ Relevant commits: `cacea172`, `85bc3ab`, `3ecc64a`, `1db56ba`.
 - [ ] After local test output is available, fix the first deterministic failure, then run the interpreter package and full suite.
 
 Progress remains 3/5 (60%) for this task: source and fixture corrections are committed and statically reviewed; runtime validation is deliberately still pending. Current code commit: `b5c88aa032382d1d033d3145e60ed4c03b7d2457`. Current plan commit before this checkpoint: `7980479f5b45d871a529b22401e30fa54707629d`. CI ignored.
+
+
+## 2026-12-25 — Extend nil ByRef location regression to typed-nil interfaces
+
+- [x] Rechecked `snapshotHostArgumentLocations`: it calls `isNilHostArgumentReference` before sampling `ArgumentReferenceIdentity`, so both a nil interface and an interface containing a nil pointer must fail with `ErrUnsupportedArgument`.
+- [x] Extended the existing `TestSnapshotHostArgumentLocationsRejectsNilByRefReference` in `internal/interpreter/host_procedure_test.go` with subtests for nil interface and typed-nil pointer. No new test file.
+- [x] Confirmed the ParamArray fixture and immutable fingerprint assertion remain present on `main`; no additional production change is justified by static inspection.
+- [ ] Run all three focused Host procedure regressions locally, then the adjacent Host procedure tests, `go test ./internal/interpreter -count=1`, and `go test ./... -json -timeout=300s`. This session has no mounted Go checkout/runtime; no test pass is claimed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| ParamArray fixture correction | Committed; static review complete | 100% |
+| Recoverable operation fingerprint contract assertion | Committed; static review complete | 100% |
+| Nil and typed-nil ByRef regression coverage | Committed; static review complete | 100% |
+| Focused Host procedure tests | Pending local execution | 0% |
+| Interpreter package and full Go suite | Pending local execution | 0% |
+
+Progress: 3/5 implementation/review items complete (60%); execution remains outstanding. Test commit: `73a64f003b431cad5ae4ed8efb11ba6a6d2c1e13`. Previous source/test commit: `b5c88aa032382d1d033d3145e60ed4c03b7d2457`. CI ignored.
