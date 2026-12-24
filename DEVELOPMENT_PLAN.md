@@ -2660,3 +2660,13 @@ Commits: `7fa6bf7d47995622a20a365057dc6aafe652c89d` (alias map), `c78e0ec76b217b
 - [ ] Run the focused metadata tests and full Go suite locally; this GitHub editing session does not execute Go tests.
 
 Commit: `e7d570c4c5a83ba765c1b2391b51ae8a08b2a4bf`. No production behavior changed.
+
+
+## 2026-12-25 — Verify reuse of invocation-wide array identity snapshots
+
+- [x] Added `TestSnapshotHostArrayArgumentMetadataUsesPreSampledStorageIdentities` to the existing `host_array_argument_test.go`.
+- [x] The adapter counts both `ArgumentReferenceIdentity` and `ArrayStorageIdentity` callbacks; the test passes both pre-sampled maps and asserts neither callback is repeated during metadata snapshotting.
+- [x] The test also verifies metadata is fetched once and the non-empty ByRef identity remains available to downstream alias validation.
+- [ ] Run the focused metadata and alias tests locally, then the complete Go suite. Tests were not executed by this GitHub-only editing session.
+
+Commit: `fdece62b7f0fa542924c240e2648c9339f5f309d`. No production behavior changed.
