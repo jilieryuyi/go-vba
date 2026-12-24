@@ -944,11 +944,13 @@ End Sub`
 	if err := session.RegisterModule("VersionedHostArrayCalls", source); err != nil {
 		t.Fatalf("register module: %v", err)
 	}
-	initial, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 1}}, Long(0))
+	// ReDim Preserve may change only the final upper bound; the existing
+	// lower bound must match the requested -1 To 3 bounds.
+	initial, err := ArrayWithBounds([]ArrayBound{{Lower: -1, Upper: 1}}, Long(0))
 	if err != nil { t.Fatal(err) }
 	cell := &publicVersionedHostArrayCell{
 		value: initial,
-		metadata: HostArrayArgumentMetadata{ElementDefault: Long(0), Bounds: []ArrayBound{{Lower: 0, Upper: 1}}},
+		metadata: HostArrayArgumentMetadata{ElementDefault: Long(0), Bounds: []ArrayBound{{Lower: -1, Upper: 1}}},
 		version: "v1",
 	}
 	_, _, err = session.InvokePublicProcedureWithHostArguments(
