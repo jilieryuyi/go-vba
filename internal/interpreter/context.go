@@ -458,9 +458,9 @@ func (c *EvaluationContext) attachProxyRevision(cell *variable) *variable {
 	return cell
 }
 
-// sharedProxyReadSnapshot returns the borrowed-value cache for one stable
-// Host storage identity. Independently reconstructed l-values share the same
-// captured Property Get snapshot and invalidation state.
+// registerProxyReadSnapshot tracks one independent capture snapshot under
+// its stable storage identity. Explicit source occurrences remain independent
+// until a committed write must publish the new shared value to all aliases.
 func (c *EvaluationContext) registerProxyReadSnapshot(identity any, snapshot *externalPropertyReadSnapshot) *externalPropertyReadSnapshotGroup {
 	if c == nil || snapshot == nil || c.ensureOpen() != nil || !isComparableStorageIdentity(identity) {
 		return nil
