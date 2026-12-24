@@ -1523,3 +1523,10 @@
 - The test checks final active references and clone/release balance after Host properties are closed. This is a regression assertion only; it has not been executed locally in this environment.
 
 - Follow-up lifecycle hardening: currentOwnedValue now holds the owning Environment read lease across the complete read, clone, and source cleanup sequence. This prevents a reentrant Host Release callback from completing Environment.Close in the gap before a failed source Release is registered on the variable for retry. The focused test and lifecycle change are committed but have not been locally executed.
+
+
+## 2026-12-25 — Compensation regression follow-up
+
+- Fixed a test-fixture inconsistency: newOutcomeHostArrayProperties initialized its sentinel to 23, but assertHostArrayPropertyRestored asserts 17. The fixture now uses 17; this is a test correction, not a runtime behavior change.
+- The reported six-reference leak remains unresolved. The latest main test includes three stage snapshots with per-reference IDs (after Execute, after Context.Close, after Host property close). The supplied failure's line number/message predates those expanded diagnostics, so its exact source revision does not appear to include the current diagnostic version. Re-run on the current main HEAD and provide the stage/ID detail before changing proxy read snapshot cleanup semantics.
+- No local tests were executed here; CI remains intentionally ignored.
