@@ -3845,3 +3845,21 @@ This is a stale pre-revision failure report, not evidence of a current-main regr
 | Host transaction adapter and full-suite verification | Pending local run | 0% |
 
 The supplied failure is timestamped before this fix. Source-level ownership accounting identifies the leaked clone; this editing session has no successful local Go test run, so runtime verification remains pending.
+
+
+## 2026-12-25 — Correct scalar Stage native-lease test fixtures
+
+- [x] Traced the reported callback retain count of 1 to the test source fixture: `runtime.ObjectValue(owner)` is a borrowed wrapper and does not acquire an owned native lease.
+- [x] Updated both the scalar Stage success-path and callback error/panic tests to create an explicitly owned source using `CloneOwnedObjectReferences(ObjectValue(owner))`. This makes the asserted two retains meaningful: one source lease plus one callback-scoped snapshot lease.
+- [x] Kept explicit source cleanup assertions so both leases are accounted for after callback completion.
+- [ ] Run the focused scalar Stage success, error, and panic tests locally.
+- [ ] Run the scalar Stage cleanup-retry tests, Host transaction adapter group, and full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify borrowed ObjectValue fixture mismatch | Complete | 100% |
+| Give scalar Stage fixtures explicit source ownership | Committed on main | 100% |
+| Focused scalar Stage runtime verification | Pending local run | 0% |
+| Host transaction adapter and full-suite verification | Pending local run | 0% |
+
+The supplied failure predates this fixture correction. Source-level ownership accounting is consistent with the expected retain/release counts; no local Go test pass is claimed.
