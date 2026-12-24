@@ -3392,6 +3392,41 @@ func TestAutomationOwnedReferencePruneOrderPreservesReservedOwnerHandoff(t *test
 	}
 }
 
+func TestAutomationOwnedReferenceRetryRecoversOrphanedReservedOwner(t *testing.T) {
+	var closes int
+	owner, err := NewAutomationOwnedValue(AutomationValue{
+		VARTYPE: AutomationVTUnknown,
+		Value: &closeDuringRetryReference{onClose: func() error {
+			closes++
+			return nil
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx := &AutomationOwnedReferenceTransaction{
+		state:       AutomationOwnedReferenceTransactionActive,
+		pendingOrder: make(map[*AutomationOwnedValue]uint64),
+	}
+	tx.mu.Lock()
+	tx.assignPendingOrderLocked(owner)
+	tx.mu.Unlock()
+
+	complete, err := tx.RetryCleanupStatus()
+	if err != nil || !complete {
+		t.Fatalf("RetryCleanupStatus = (%v, %v), want (true, nil)", complete, err)
+	}
+	if closes != 1 {
+		t.Fatalf("orphaned owner cleanup calls = %d, want 1", closes)
+	}
+	tx.mu.Lock()
+	pending, order := len(tx.pending), len(tx.pendingOrder)
+	tx.mu.Unlock()
+	if pending != 0 || order != 0 {
+		t.Fatalf("orphaned owner residue = pending:%d order:%d, want both zero", pending, order)
+	}
+}
+
 // Source: automation_owned_reference_interleaved_cleanup_drain_test.go
 func TestAutomationOwnedReferenceCleanupInterleavingDeduplicatesAndDrainsOrders(t *testing.T) {
 	var tx *AutomationOwnedReferenceTransaction
