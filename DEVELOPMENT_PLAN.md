@@ -1,3 +1,27 @@
+## 2026-12-25 — Windows recovery lease cleanup access denial during fenced-owner handoff
+
+- [x] Inspect `TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary`: epoch-1 release correctly detects that its marker was replaced by epoch 2 and refuses to remove the successor's marker. This stale-owner refusal is required fencing behavior, not the defect.
+- [x] Trace the successor release failure to the Windows marker remover. It previously opened the marker with combined `DELETE | FILE_READ_DATA | FILE_READ_ATTRIBUTES | SYNCHRONIZE` access, then attempted `ReadFile` on that delete-capable handle. This combined access can be rejected by Windows ACL providers (the supplied test uses a Cygwin-backed temporary directory), despite a read-only marker open having succeeded.
+- [x] Split Windows removal into two handles: verify exact marker bytes and capture file identity through a read-only handle; reopen with minimal `DELETE | FILE_READ_ATTRIBUTES | SYNCHRONIZE` access; compare the opened file identity with the verified read handle; only then unlink by handle. No pathname-based deletion or weakened marker checks.
+- [x] Remove unnecessary `FILE_READ_DATA` from the Windows cleanup handle access mask.
+- [ ] Run `TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary` and `TestFencedMutationAppliesOnceForCurrentHostOwner` on Windows/Cygwin temp storage.
+- [ ] Run adjacent recovery-lease replacement, stale-owner, release-retry, and Windows handle-cleanup tests; then the full local Go suite. Ignore CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Distinguish correct stale-owner rejection from successor release failure | Completed | 100% |
+| Windows marker read/delete access separation | Implemented | 100% |
+| Preserve byte and file-identity checks before handle unlink | Implemented | 100% |
+| Focused Windows handoff/current-owner tests | Pending local execution | 0% |
+| Adjacent recovery-lease regressions | Pending local execution | 0% |
+| Full local Go suite | Pending local execution | 0% |
+
+Implementation commits: `7242c129f5411322d81204304586c6396f011325` and `c6b2316a82dcc15a9fcb094868ca409dafc5227e`.
+
+No Go tests were executed in this GitHub editing session. The supplied test trace and current `main` implementation were used to identify and correct the Windows access-mask issue. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Fenced mutation current-owner lease release failure
 
 - [x] Inspect `TestFencedMutationAppliesOnceForCurrentHostOwner` and the current `main` recovery-lease release path. The test acquires one file-backed owner, reconciles twice under the same fence, and releases through the deferred owner cleanup.
