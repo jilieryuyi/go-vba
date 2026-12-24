@@ -605,3 +605,18 @@
 | Correct panic-unwind test fixture | Committed on `main` | 100% |
 | Focused regression execution | Pending local execution | 0% |
 | Adjacent project execution tests | Pending local execution | 0% |
+
+
+## 2026-12-24 — Cross-queue Clone Rollback retry fixture
+
+- Root cause: `CloneOwnedObjectReferences` attempts partial-clone rollback before returning `PendingObjectReferenceCleanup`. The old `failFirst: true` fixture injected its only failure in that initial attempt, so the first explicit `retryPendingCloneCleanup` correctly returned nil; the test expected an additional injected failure that was never configured.
+- Extended `completionRaceStageOwner` with `failCalls` to inject failures on the first N Release calls without changing existing `failFirst` test semantics.
+- The target test now injects two failures (initial rollback plus first explicit retry), asserts both attempts remain pending and the dependent Stage stays blocked, then verifies the next retry succeeds. Final Release count is three, including the initial rollback attempt.
+- Committed directly to `main`: `734daa90697ffa111ae7bbbceade2c90e7faa744` (fixture) and `3e7b80472b8afd2f20ff237cebe58bb53ca92030` (explicit retry assertion).
+- No runtime behavior change. Local Go tests have not been executed; no pass is claimed. CI results are ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Correct repeated-failure fixture for Clone Rollback | Committed on `main` | 100% |
+| Focused cross-queue retry regression | Pending local execution | 0% |
+| Adjacent cleanup tests | Pending local execution | 0% |
