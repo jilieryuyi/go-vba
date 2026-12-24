@@ -3855,3 +3855,19 @@ Verification: the failing lookup occurred before any array-field resolution beca
 **Verification:** source inspection confirms both Len and Element register/unregister their reader thread while pinned, and the existing reentrant test exercises the same-thread Close path. Go tests were not executed; CI results are intentionally ignored.
 
 - [x] Follow-up source review found the first reentrancy patch had registered the Len reader but not the Element reader in the per-thread map; added the missing Element registration before native calls. Both reader entry points now have matching thread pins and the shared release path removes them.
+
+
+## 2026-12-24 — Add SAFEARRAY Len and transfer reentrancy regression coverage
+
+- [x] Added a focused test in the existing `automation_safearray_reentrant_close_windows_test.go` to prove Len pins its descriptor across bounds callbacks and defers same-thread reentrant Close until the read releases.
+- [x] Added a focused test proving TransferToVariant rejects same-thread re-entry from SafeArrayGetElement without transferring or destroying the still-owned descriptor.
+- [x] Reused the existing Windows SAFEARRAY test file; no new test file created.
+- [ ] Run the reentrant Close, reentrant Transfer, Close/Element, and Transfer/Element tests on Windows. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Len reentrant Close regression | Committed on main; awaiting tests | 100% |
+| Element reentrant Transfer regression | Committed on main; awaiting tests | 100% |
+| Windows regression execution | Pending local execution | 0% |
+
+**Verification:** source review confirms the tests exercise both read entry points and assert final pointer/ownership state. Go tests were not executed in this remote editing workflow; CI results are intentionally ignored.
