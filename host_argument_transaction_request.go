@@ -138,7 +138,7 @@ func callHostArgumentTransactionStatusLookup(
 		resolution = HostArgumentTransactionResolution{}
 		err = &publicHostCallbackError{
 			message: "govba: transaction status lookup failed: " + safePublicHostErrorMessage(err),
-			cause: err,
+			cause: errors.Join(ErrInvalidHostArgumentTransaction, err),
 		}
 	}
 	return resolution, err
@@ -199,7 +199,7 @@ func callHostArgumentTransactionRecovery(
 		resolution = HostArgumentTransactionResolution{}
 		err = &publicHostCallbackError{
 			message: "govba: transaction recovery failed: " + safePublicHostErrorMessage(err),
-			cause: err,
+			cause: errors.Join(ErrInvalidHostArgumentTransaction, err),
 		}
 	}
 	return resolution, err
