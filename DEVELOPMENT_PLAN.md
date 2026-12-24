@@ -601,3 +601,20 @@ Latest test commit: `009df4fc7787ed47fbdb7872c1c91eeb48565312`. No Go tests were
 - [ ] Continue with the two terminal partial-Clone regressions once the reentrant test's exact output is available.
 
 Latest test commit: `73c8e09ea05ce275100f8bd240be71a6b7b76796`.
+
+
+## Runtime follow-up — correct delayed-claimant expectation and expose terminal retry state (2026-12-24)
+
+Latest user run still reports the two terminal partial-Clone regressions and a failure in the delayed rejected-stage claimant regression.
+
+- [x] Corrected `TestAutomationOwnedReferenceRejectedStageDoesNotReleaseAfterConcurrentRetry`: `closeRejectedStage` intentionally returns the original rejection cause even when another retry already discharged the owner. The regression now asserts that the original cause is preserved and separately verifies the Release count and empty queues. It no longer incorrectly treats the expected cause as a cleanup failure.
+- [x] Added state diagnostics to the Commit and StageBatch terminal-cleanup regressions. If the partial Clone retry is still skipped, the test now reports pending owner/clone counts, in-flight clone count, active cleanup/terminal cleanup/stage/operation counts, and the deferred-retry marker.
+- [x] Kept all changes in the existing `internal/runtime/automation_owned_reference_test.go`.
+- [ ] Run these focused tests from the latest main HEAD. The user's reported StageBatch assertion is at line 7686, while the current main assertion has moved after additional diagnostic changes; the supplied run predates the current diagnostic revision.
+- [ ] Use the newly emitted transaction-state snapshot to determine whether terminal cleanup is being skipped by an active-operation guard or whether the clone obligation is missing from the queue. Do not change production retry semantics without that evidence.
+- [ ] Re-run the runtime package tests and full `go test ./...` after the focused regressions pass. Ignore CI results.
+
+Commits:
+- `0f32f47aa38a02343225f0ac5f62a69387c6ac2b` — correct delayed claimant expectation and add terminal cleanup diagnostics.
+- `7d2260b655f54d6562f31a69f38ca5d5063d4606` — fix diagnostic counter assignment.
+- Tests were not executed in this environment; no pass is claimed.
