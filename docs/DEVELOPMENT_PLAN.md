@@ -5094,36 +5094,23 @@ No Go tests were executed during this audit; no pass is claimed. CI ignored.
 
 ## 2026-12-25 — Interpreter Resume / For Each error mapping and Office retval fixture
 
-- [x] Removed static missing-label validation for `Resume Label`. Unlike GoTo/GoSub destinations, a Resume target is only meaningful while an error handler is active; when no error is active, execution must report VBA error 20 before attempting target lookup. Active-handler target resolution remains in the execution loop.
-- [x] Unified the interpreter's `ErrForLoopNotInitialized` with `runtime.ErrForLoopNotInitialized` instead of keeping two distinct errors. This preserves the expected `errors.Is` contract for loop-control failures as well as mapping them to VBA error 92; the previous separate interpreter sentinel was the reason the nested-loop regression still failed after adding only an error-number mapping.
-- [x] Corrected the Office Type Library integration fixture to mark its `[out, retval]` Document parameter as `ByReference: true`. The importer intentionally keeps direction and VBA ByRef metadata distinct, and the fixture must represent the COM pointer parameter accurately.
-- [x] Extended `TestMapExecutionErrorClassifiesInterpreterFailures` with the uninitialized For loop / error 92 regression case.
+- [x] Removed static missing-label validation for `Resume Label`. Without an active error, execution now reaches the existing VBA error 20 check before any label lookup; active-handler label resolution remains in the execution loop.
+- [x] Unified the interpreter's `ErrForLoopNotInitialized` with `runtime.ErrForLoopNotInitialized`. This fixes both VBA error 92 classification and the `errors.Is` contract required by nested loop-control callers.
+- [x] Added a regression test asserting that the interpreter sentinel aliases the runtime sentinel.
+- [x] Corrected the Office Type Library integration fixture so its `[out, retval]` `Document` parameter has `ByReference: true`; importer validation remains strict.
+- [x] Added error 92 coverage to `TestMapExecutionErrorClassifiesInterpreterFailures`.
 - [ ] Run focused local regressions:
-  `go test ./internal/interpreter -run '^(TestGoToIntoUninitializedForExecutesTargetTailThenRaisesError92|TestGoToIntoUninitializedForEachWithPreservesReceiverAndRaisesError92|TestResumeLabelIntoForNestedInDoWithRaisesError92AfterTargetTail|TestResumeLabelIntoForEachNestedInDoWithRaisesError92AfterTargetTail|TestResumeLabelIntoInnermostNestedForEachRaisesError92|TestResumeLabelIntoInnerForInsideForEachRaisesError92|TestResumeLabelIntoInnerForEachInsideForRaisesError92|TestResumeStatementWithoutActiveErrorRaisesVBAError20|TestOfficeDispatchFixtureFlowsFromImportedTypeLibraryToRuntimeRequest|TestMapExecutionErrorClassifiesInterpreterFailures|TestInterpreterForLoopErrorSentinelAliasesRuntimeSentinel)
+```bash
+go test ./internal/interpreter -run '^(TestGoToIntoUninitializedForExecutesTargetTailThenRaisesError92|TestGoToIntoUninitializedForEachWithPreservesReceiverAndRaisesError92|TestResumeLabelIntoForNestedInDoWithRaisesError92AfterTargetTail|TestResumeLabelIntoForEachNestedInDoWithRaisesError92AfterTargetTail|TestResumeLabelIntoInnermostNestedForEachRaisesError92|TestResumeLabelIntoInnerForInsideForEachRaisesError92|TestResumeLabelIntoInnerForEachInsideForRaisesError92|TestResumeStatementWithoutActiveErrorRaisesVBAError20|TestOfficeDispatchFixtureFlowsFromImportedTypeLibraryToRuntimeRequest|TestMapExecutionErrorClassifiesInterpreterFailures|TestInterpreterForLoopErrorSentinelAliasesRuntimeSentinel)$' -count=1 -v
+```
 - [ ] If focused tests pass, run `go test ./internal/interpreter -count=1`, then `go test ./... -json -timeout=300s`. CI ignored.
 
 | Work item | Status | Progress |
 |---|---|---:|
 | Resume without active error precedence | Code change committed | 100% |
-| For Each uninitialized error mapping | Code and regression committed | 100% |
+| For Each sentinel identity and error 92 mapping | Code and regression committed | 100% |
 | Office retval fixture metadata | Code fixture corrected | 100% |
-| Focused interpreter regressions | Not run in this environment | 0% |
+| Focused interpreter regressions | Not run locally | 0% |
 | Interpreter package and full repository tests | Await focused run | 0% |
 
-No Go tests were executed during this source-level repair; no test pass is claimed.
-- [x] Added a regression assertion that the interpreter loop-initialization sentinel matches the runtime sentinel via `errors.Is`.
-- [ ] Re-run the focused interpreter regressions after sentinel unification; no local test execution is available in the current workspace because it has Go 1.23.2 installed but no repository checkout.
- -count=1 -v`
-- [ ] If focused tests pass, run `go test ./internal/interpreter -count=1`, then `go test ./... -json -timeout=300s`. CI ignored.
-
-| Work item | Status | Progress |
-|---|---|---:|
-| Resume without active error precedence | Code change committed | 100% |
-| For Each uninitialized error mapping | Code and regression committed | 100% |
-| Office retval fixture metadata | Code fixture corrected | 100% |
-| Focused interpreter regressions | Not run in this environment | 0% |
-| Interpreter package and full repository tests | Await focused run | 0% |
-
-No Go tests were executed during this source-level repair; no test pass is claimed.
-- [x] Added a regression assertion that the interpreter loop-initialization sentinel matches the runtime sentinel via `errors.Is`.
-- [ ] Re-run the focused interpreter regressions after sentinel unification; no local test execution is available in the current workspace because it has Go 1.23.2 installed but no repository checkout.
+Go 1.23.2 is installed in the current execution workspace, but the repository is not checked out there; no Go tests were executed and no pass is claimed.
