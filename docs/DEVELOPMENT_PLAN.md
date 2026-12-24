@@ -3624,3 +3624,20 @@ Verification: the test now satisfies its own `Option Explicit` contract and can 
 | Focused and adjacent local tests | Pending | 0% |
 
 Verification: the reported all-false/empty error state is the correct restored state for this caller. The test assertion, not the procedure-frame restoration behavior, was inconsistent with the setup. Go tests were not executed in this remote GitHub-edit workflow.
+
+
+## 2026-12-24 — Resolve explicit UDT array-field lvalue in its module scope
+
+- [x] Traced the unknown `record` identifier to the test calling `ctx.resolveLValue` with the root variable environment active.
+- [x] Confirmed `RegisterModule` stores module declarations in a separate variable environment; module UDT declarations are not bindings in the root scope.
+- [x] Updated the existing `array_runtime_test.go` regression to activate the registered module environment, declare `record As Record` there, and resolve/assign/read the explicit indexed UDT field within that scope.
+- [x] Removed the unused module-level variable declaration from the fixture; no production behavior changed and no new test file was added.
+- [ ] Run the focused explicit-index UDT array-field test and adjacent nested UDT / explicit-index lvalue tests locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose root-scope versus module-scope mismatch | Complete | 100% |
+| Correct the existing regression's active scope and local declaration | Committed on main; awaiting Go test | 100% |
+| Focused and adjacent interpreter tests | Pending local execution | 0% |
+
+Verification: the failing lookup occurred before any array-field resolution because the active root scope did not contain the module's `record` variable. The test now sets the registered module's variable environment and active module metadata before declaring and resolving the UDT variable. Go tests have not been executed in this remote GitHub-edit workflow.
