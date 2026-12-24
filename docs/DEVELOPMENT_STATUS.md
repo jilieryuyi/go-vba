@@ -1790,3 +1790,10 @@
 - [x] Diagnosed `TestLeaseBackedRecoveryPublishesHostEpochWhenAllReceiptsAlreadyApplied`: its explicit fenced adapter fixture recorded Apply calls but did not mutate its observed Host state. The executor correctly re-observed `ExpectedBefore` after a successful Apply and rejected the inconsistent outcome.
 - [x] Updated only this test's fixture setup so its successful Apply callback changes the observed state to `ExpectedAfter`. This preserves production conflict detection and allows the second recovery to exercise the already-Applied receipt path.
 - [ ] Run this focused test, adjacent lease-backed recovery/receipt reconciliation tests, and the full local suite. Ignore CI/Actions. Tests not executed through GitHub editing; no pass is claimed.
+
+
+## 2026-12-25 — Stale fencing epoch takes precedence over state mismatch
+
+- [x] Diagnosed `TestMemoryHostArgumentTransactionRegistryFencingEpochHandoffRejectsOldOwner`: the old owner's abort request targeted an operation already in `CommitDecided`; the fenced abort path checked the state first and returned a generic state conflict before checking that the supplied epoch was stale.
+- [x] Reordered validation in the in-memory registry's fenced transition and fenced abort methods: after identity/fingerprint validation, compare the supplied epoch to the durable current epoch before reporting operation-state conflicts. This ensures a superseded owner consistently receives `ErrHostArgumentTransactionMutationReceiptStaleEpoch` and cannot infer or affect a newer owner's state through a different error path.
+- [ ] Run the focused handoff test plus fenced transition/abort, state conflict, and memory-vs-file registry parity tests; then full local suite. Ignore CI/Actions. No local Go test execution was performed.
