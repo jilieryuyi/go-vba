@@ -1096,3 +1096,12 @@
 - No new local failure output was supplied and no Go runtime is available in this GitHub editing session; therefore no speculative code change and no test-pass claim.
 - Next action is local focused Runtime/COM regression execution (Windows/amd64 for Windows-specific cases), then Runtime package and full suite. CI/Actions ignored.
 - Reviewed main HEAD: `6d23cc8e93efe24e76dad7d73e26709d435bbfc6`.
+
+
+## 2026-12-25 — Nested UDT StageArray counter assertions
+
+- Latest local report named three StageArray nested UDT tests with cumulative Retain/Release expectations too low.
+- Root cause in the tests: their owner counters count every Retain/Release call, including intermediate clones and cleanup performed while constructing `makeNestedOwnedUDT`; assertions incorrectly treated those totals as StageArray-only counts.
+- Updated the three cases in existing `host_argument_test.go` to capture pre-StageArray baselines and assert the callback/persistent Host/source cleanup deltas. Production implementation unchanged; no source-level leak established by the supplied output.
+- Commit: `11736b7c3653d49e9846356ef8049c2e0c211106`.
+- Focused Go tests and full suite remain unexecuted in this session. Do not claim pass. CI/Actions ignored.
