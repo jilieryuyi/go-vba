@@ -4,9 +4,12 @@
 - [x] Move Property Get into the class-module accessor fixture, alongside Property Let/Set, and invoke it by evaluating `item.Value`; retain assignment invocation for Let/Set.
 - [x] Keep accessor declarations and invocation in the existing `internal/interpreter/on_error_test.go` file; no new test file and no speculative production change.
 - [x] Assert that a successful Property Get followed by `Exit Property` still returns its initialized Long value (`0`), rather than checking only that no error occurred.
-- [ ] Run `go test ./internal/interpreter -run '^TestProcedureExitSignalKindMatrix The fixture correction is committed, but this GitHub source-editing session cannot execute Go tests or inspect the user's local worktree. No test pass is claimed.
+- [ ] Run `go test ./internal/interpreter -run '^TestProcedureExitSignalKindMatrix$' -count=1 -v` on the updated local `main` checkout.
+- [ ] Run the relevant neighboring interpreter tests, then `go test ./... -json -timeout=300s`; triage the next real failure. Ignore all CI results.
 
-Latest fixture correction: `bc1d2e4298ef0e110ee31809f19e9b287731ff75` (complete class registration, instance creation, and property-read invocation). Property Get now uses a class instance and member read; Let/Set continue to use member assignment. Awaiting local focused-test output. CI ignored.
+Progress: 4/6 completed (66.7%). The fixture and return-value assertion are committed, but this GitHub source-editing session cannot execute Go tests or inspect the user's local worktree. No test pass is claimed.
+
+Latest fixture correction: `bc1d2e4298ef0e110ee31809f19e9b287731ff75`. Return-value regression assertion: `284cce678ad1b2e10639571c21d79e8bf2fd4dce`. Property Get now uses a class instance and member read; Let/Set continue to use member assignment. Awaiting local focused-test output. CI ignored.
 
 ---
 
