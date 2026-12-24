@@ -183,3 +183,18 @@ Plan status after this commit:
 The Replace assertion remains the next implementation target. Its failing test has a concrete interleaving: the old resource is already closing; the rejected replacement's Release callback calls owner.Close, releases the old callback, and waits for it; the replacement cleanup then fails once. The current `retainPendingCleanup`/Close handoff is intended to request a follow-up drain, but the observed final owner still contains one pending scope despite two replacement Release attempts. Before changing this path, inspect `AutomationResourceScope.Close`'s concurrent-closing semantics and preserve the rule that a scope currently being closed is not treated as successfully discharged merely because a concurrent Close call returns nil.
 
 Verification: source edits were committed directly to `main`; no Go tests were run in this environment. Do not interpret the commit or CI status as a test pass.
+
+
+## Replace handoff investigation — 2026-12-24
+
+Further source inspection of `automation_owned_value.go` and `automation_resources.go` confirms the key concurrency contract:
+
+- `AutomationResource.Close` returns immediately when the same resource is already closing; it does not wait for the active callback.
+- `AutomationResourceScope.Close` checks whether each resource actually reached `done`. A concurrently closing resource is retained in the scope and contributes `ErrAutomationResourceCleanupInProgress`.
+- `AutomationOwnedValue.Close` transfers failed scopes into `pendingCleanup`; `retainPendingCleanup` should trigger another owner close when the owner has become closed and is no longer closing.
+
+The failing Replace test's handoff sequence is therefore: a direct resource close is in flight; rejected replacement cleanup re-enters owner Close; the original scope retains the in-flight resource; the test then allows that resource to finish; replacement cleanup fails once; Replace retains the replacement scope. The intended follow-up owner Close must drain both the now-empty original scope and the failed replacement scope. The observed remaining pending scope means the implementation's exact handoff timing is still not reconciled with the expected path.
+
+Do not change resource Close to wait for the in-flight attempt: the replacement callback itself releases the channel that lets the independent resource callback finish, so waiting from that callback can deadlock. The next useful diagnostic is a focused trace around `AutomationOwnedValue.Close`'s detached `scopes`, `failed`, `closeRequested`, and `pendingCleanup` transitions, plus `AutomationResourceScope.Status()` before and after the independent resource completes. Keep the existing test in the grouped owned-value Runtime test file; do not create another test file.
+
+Progress: source-level concurrency contract clarified (80%); exact failing handoff interleaving identified but not reproduced in an executable local checkout (65%); production fix and regression validation remain pending (0%). No additional production change is made in this investigation.
