@@ -1760,6 +1760,9 @@ func TestEqualUDTDeclarationShapeAcceptsPopulatedObjectFields(t *testing.T) {
 	if !EqualUDTDeclarationShape(declaration, populated) {
 		t.Fatal("populated Object field was rejected as a different UDT declaration shape")
 	}
+	if !EqualUDTDeclarationShape(populated, declaration) {
+		t.Fatal("Nothing default was rejected for a populated Object field declaration")
+	}
 }
 
 func TestEqualUDTDeclarationShapeRecursesThroughArrayFields(t *testing.T) {
