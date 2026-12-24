@@ -3743,3 +3743,21 @@ Verification: the failing lookup occurred before any array-field resolution beca
 | Focused panic containment and adjacent array identity tests | Pending local execution | 0% |
 
 **Verification:** reviewed both adaptation branches and confirmed the explicit identity callback now reaches `sampleHostArrayStorageIdentity`, whose existing recovery converts callback panics to `HostArgumentCapabilityPanicError`. Go tests were not executed in this remote GitHub-edit workflow; CI results are intentionally ignored.
+
+
+## 2026-12-24 — Preserve and validate explicit dynamic-array parameter rank
+
+- [x] Traced TestExternalSessionRejectsAliasedArrayRankMismatchBeforeTransaction to parser rejection of the valid rank-2 parameter suffix `matrix(,)` (PAR209), before Host preflight could run.
+- [x] Extended the parameter AST with an explicit rank field: `()` remains rank-unspecified, while `(,)`, `(,,)`, etc. retain ranks 2, 3, and so on.
+- [x] Updated parameter parsing to accept empty dimension slots and keep ParamArray restricted to the empty `()` suffix.
+- [x] Updated Host array metadata preflight to compare allocated storage rank against an explicitly declared parameter rank, before transaction Begin or Host reads.
+- [x] Added parser coverage to the existing `internal/parser/parser_test.go`; reused the existing public Host regression in `host_argument_public_test.go`; no new test files.
+- [ ] Run the focused public Host regression, parser rank tests, and adjacent Host array rank/metadata tests locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Parse and retain explicit parameter array rank | Committed on main; awaiting Go tests | 100% |
+| Reject Host storage rank mismatch during metadata preflight | Committed on main; awaiting Go tests | 100% |
+| Focused parser and public Host regression tests | Pending local execution | 0% |
+
+**Verification:** reviewed parser-to-AST rank propagation and Host metadata preflight ordering. Go tests were not executed in this remote GitHub-edit workflow; CI results are intentionally ignored.
