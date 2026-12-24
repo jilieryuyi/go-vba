@@ -3809,3 +3809,21 @@ Implementation commit: `e7a5299901f9d1a70ab4dee064040a914c6ba35d`.
 | Host transaction adapter and full-suite verification | Pending local run | 0% |
 
 The supplied failure log is timestamped before the current fixture correction. The correction is source-reviewed but not runtime-verified in this GitHub editing session; no Go test pass is claimed.
+
+
+## 2026-12-25 — Reconcile stale StageArray dual-snapshot retry failure
+
+- [x] Compared the supplied `TestPublicHostTransactionAdapterStageArrayRetriesBothSnapshotsBeforeHostClose` log with current `main`: the log expects `4/0`, while the current test explicitly expects `4/1` because one independent sibling release may succeed while the two injected failures remain retryable.
+- [x] Reviewed current `HostArgumentTransactionRegistry.StageArray`: it attempts metadata-default and array-snapshot cleanup independently, records each failed snapshot for retry, and documents reverse release order. The reported `4/1` observation matches the current assertion and is not a failure against current `main`.
+- [x] Confirmed the supplied run timestamp (2026-12-25 06:07:57 +08:00) predates the current test revision committed at 2026-12-25 07:34:53 +08:00.
+- [ ] Run the focused retry test against synchronized current `main`, then verify the adjacent panic and pending-cleanup retry tests locally.
+- [ ] Run the Host transaction adapter test group and full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Compare reported assertion with current-main retry contract | Complete | 100% |
+| Review independent snapshot cleanup and retry registration | Complete | 100% |
+| Focused and adjacent local runtime verification | Pending | 0% |
+| Host transaction adapter and full-suite verification | Pending | 0% |
+
+This is a stale pre-revision failure report, not evidence of a current-main regression. Source inspection only; no local Go test pass is claimed.
