@@ -6614,3 +6614,22 @@ Implementation commits: d9e6dc77b389ea3218e673597f752713a360d1c2, 9a489c84ea246b
 | Adjacent and full local Go regression | Pending | 0% |
 
 Test-fixture commit: 73057b541445fc644c8c6a9d4e06816d82f0d96d. GitHub source editing does not execute Go tests; no test pass is claimed. CI/Actions ignored.
+
+
+## 2026-12-25 — Preserve pending Clone Rollback before reentrant dependent registration
+
+- [x] Diagnosed `TestHostAdapterCloseRetriesCloneTokenAfterReentrantDependentRegistration`: the test's `reentrantHostCleanupLease` callback registered a dependent Stage cleanup and returned success during the initial partial-clone rollback. Consequently `CloneOwnedObjectReferences` had no rollback work left to retain and correctly returned the plain injected Retain error instead of `PendingObjectReferenceCleanup`.
+- [x] Corrected the existing fixture callback: its first Release (the clone helper's immediate rollback) now returns an injected failure, creating the retryable pending handle. The subsequent Release from `Adapter.Close` performs the reentrant dependent-stage registration against the Clone Rollback token.
+- [x] Kept the production cleanup implementation unchanged; the test now reaches the intended in-flight Clone Rollback + reentrant dependent registration state.
+- [ ] Run TestHostAdapterCloseRetriesCloneTokenAfterReentrantDependentRegistration locally.
+- [ ] Run adjacent HostAdapter reentrant cleanup, Clone Rollback retry, dependent-stage registration, and dependency completion tests, then the focused package and full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Initial rollback vs Adapter.Close callback timing diagnosis | Complete | 100% |
+| Existing reentrant registration fixture correction | Committed on main | 100% |
+| Production cleanup path audit | Complete; no production change justified | 100% |
+| Focused runtime test execution | Awaiting local run | 0% |
+| Adjacent and full local Go regression | Pending | 0% |
+
+Test-fixture commit: 9cc0289fa40ed1b80b10ff2d43b16f68a5eb8c70. GitHub source editing does not execute Go tests; no test pass is claimed. CI/Actions ignored.
