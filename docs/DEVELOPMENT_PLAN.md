@@ -5555,3 +5555,5 @@ Code commit: `11736b7c3653d49e9846356ef8049c2e0c211106`.
 - [x] Capture Environment identity is stored per proxy snapshot. Nested procedure execution cannot accidentally register a long-lived ByRef snapshot under a callee Environment that closes before the original l-value.
 - [x] Refactored persistent l-value snapshot retention to accept the exact captured Environment while preserving dispatch-lease, panic, and pending-cleanup behavior.
 - [ ] Verify getter counts, independent alias ownership, rejected Put/Resume Next, Environment teardown, and full local suite. This session cannot execute Go tests.
+
+- [x] Follow-up review: capture Environment is recorded on each individual snapshot (not only the group), so aliases captured under different active scopes retain their own cleanup owner. Snapshot-group publication and rebase now traverse capture order deterministically; indexed Property Put propagates snapshot-publication failures as committed-write errors. Commits: `1218bf6`, `a1db78f`, `ba8c6b1`.
