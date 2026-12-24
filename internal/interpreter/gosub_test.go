@@ -3431,7 +3431,11 @@ func TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion(t *testing.T) {
 				branch.Labels[0] != "First" || branch.Labels[1] != "Second" {
 				t.Fatalf("parsed On...GoSub = %#v; want GoSub First, Second", program[0])
 			}
-			selectorValue, err := ctx.Evaluate(branch.Expression)
+			// Run dispatch preflight on an independent context so the direct
+			// ExecuteStatement probe cannot affect the context used for the full
+			// caller/GoSub/Return execution below.
+			dispatchCtx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			selectorValue, err := dispatchCtx.Evaluate(branch.Expression)
 			if err != nil {
 				t.Fatalf("evaluate selector %s: %v", test.expression, err)
 			}
@@ -3454,7 +3458,7 @@ func TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion(t *testing.T) {
 				if label, ok := frame.statements[target].(*ast.LabelStatement); !ok || statementLabelKey(label.Name) != statementLabelKey("Second") {
 					t.Fatalf("indexed Second target = %#v; want Second label", frame.statements[target])
 				}
-				dispatchErr := ctx.ExecuteStatement(branch)
+				dispatchErr := dispatchCtx.ExecuteStatement(branch)
 				var signal *goSubSignal
 				if !errors.As(dispatchErr, &signal) || signal == nil || statementLabelKey(signal.label) != statementLabelKey("Second") {
 					t.Fatalf("dispatch 2.5 GoSub = %T (%v), signal=%#v; want GoSub Second", dispatchErr, dispatchErr, signal)
