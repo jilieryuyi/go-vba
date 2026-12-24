@@ -929,13 +929,11 @@ func (tx *AutomationOwnedReferenceTransaction) Stage(cell *AutomationOwnedRefere
 	if tx.closed {
 		tx.mu.Unlock()
 		// This Stage was admitted before Rollback/Commit won the terminal
-		// transition. Its candidate is a fresh, private owner, so release it
-		// as one isolated obligation instead of publishing it through the
-		// reentrant rejected-Stage queue. The latter may already be mirrored
-		// by an active retry pass and can otherwise claim the same candidate.
+		// transition. Transfer its candidate to the ordinary cleanup queue;
+		// closeOwners defers it until admitted operations have quiesced.
 		return errors.Join(
 			fmt.Errorf("owned Automation transaction is closed"),
-			tx.closeOwnersIsolated([]*AutomationOwnedValue{next}),
+			tx.closeOwners([]*AutomationOwnedValue{next}),
 		)
 	}
 	if _, ok := tx.snapshots[cell]; !ok {
@@ -1338,7 +1336,7 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 				// Release those candidates now without draining the deferred clone
 				// scope; otherwise one panic strands unrelated batch ownership
 				// until the caller happens to retry cleanup.
-				cleanupErr := tx.closeOwnersIsolated(owners)
+				cleanupErr := tx.closeOwners(owners)
 				return errors.Join(stageErr, cleanupErr)
 			}
 			// Provider-returned partial clones retain the established immediate
@@ -1366,9 +1364,8 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 		owners := ownedValueMapValues(cells, next)
 		tx.mu.Unlock()
 		// These candidates belong to a StageBatch admitted before the
-		// terminal transition. Close the batch once, in reverse acquisition
-		// order, without routing each member through the reentrant immediate
-		// queue (which is reserved for Stage calls admitted after closure).
+		// terminal transition. Transfer the complete batch to the ordinary
+		// cleanup queue until admitted Stage operations have quiesced.
 		return errors.Join(
 			fmt.Errorf("owned Automation transaction is closed"),
 			tx.closeOwnersIsolated(owners),
