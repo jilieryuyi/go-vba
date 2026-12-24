@@ -2248,7 +2248,7 @@ Test commit: `e5343d69e2760b75249131824acd9a96d41abea0`. No test pass is claimed
 | Source graph cleanup in nested array-of-UDT fixture | Corrected; static review complete | 100% |
 | Source graph cleanup in UDT-with-array fixture | Corrected; static review complete | 100% |
 | Multi-leaf pending cleanup assertion semantics | Corrected; static review complete | 100% |
-| Focused local Go execution | Pending; no local checkout/network access in this session | 0% |
+| Focused local Go execution | Pending; attempted `git clone --depth 1 https://github.com/jilieryuyi/go-vba.git /tmp/go-vba`, but DNS lookup for `github.com` failed (`Could not resolve host`). | 0% |
 | Interpreter package and full local suite | Pending local execution | 0% |
 
 Test commits: `77b2195b5486b7b08cefb9fdebf83c7b4786c8c8`, `eaa1318fe08e12d675389e1ecd7ba756c7854b2f`. These are test corrections based on ownership/API semantics; no runtime pass is claimed. CI/Actions ignored.
