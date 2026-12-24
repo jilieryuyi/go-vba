@@ -3925,3 +3925,23 @@ This is a test-fixture correction; production validation remains unchanged. No l
 | Adjacent and full local verification | Pending | 0% |
 
 No production or test change was needed: the current `main` already contains the targeted formatter fix. This GitHub-only session did not execute Go tests; no test pass is claimed. CI/Actions ignored.
+
+
+## 2026-12-25 — Drain later Host transaction cleanup queues in the same Close pass
+
+- [x] Reproduced the queue-ordering defect from `TestPublicHostTransactionCloseDrainsLaterQueueRegisteredByEarlierQueue`: Clone cleanup registers Stage cleanup, but `Close` returned immediately after Clone because the global cleanup-registration version changed.
+- [x] Removed the per-queue registration-version early exits. `Close` now proceeds through Clone, Stage, and dependent-Stage queues in dependency order, allowing an earlier queue to register work for a later queue and have it drained in the same pass.
+- [x] Preserved the aggregate pending-queue barrier after all three queues: if a later queue registers work for an already-visited queue (for example Stage registering Clone), that work remains pending and `Close` returns without crossing the Host Close boundary. A subsequent `Close` retries it.
+- [x] Kept the regression in the existing `host_argument_test.go` module test file; no new test file was created. The existing reverse-direction cross-queue test continues to assert the retry barrier.
+- [ ] Run `go test -count=1 -run='^TestPublicHostTransactionCloseDrainsLaterQueueRegisteredByEarlierQueue$' -v -parallel=1 -timeout=1m0s .` on the synchronized local checkout.
+- [ ] Run the adjacent Host transaction Close cleanup/retry/dependency tests, then the complete local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify premature return after Clone queue registration | Complete | 100% |
+| Drain newly registered later queues in same Close pass | Implemented and committed on main | 100% code |
+| Preserve barrier for registrations into already-visited queues | Preserved by final aggregate pending check | 100% code |
+| Focused regression runtime verification | Pending local execution | 0% |
+| Adjacent Close cleanup and full-suite verification | Pending focused result | 0% |
+
+The change is source-reviewed, but this GitHub editing session cannot execute the repository's Go tests. No runtime pass is claimed. CI/Actions ignored.
