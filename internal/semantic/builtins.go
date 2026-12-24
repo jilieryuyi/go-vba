@@ -40,7 +40,7 @@ var vbaBuiltinFunctions = []string{
 	"CLngPtr", "CSng", "CStr", "Choose", "Chr", "ChrB", "ChrW",
 	"ChDir", "ChDrive",
 	"Cos", "CreateObject", "CurDir", "Date", "DateAdd", "DateDiff", "DatePart",
-	"DateSerial", "DateValue", "Day", "Dir", "Environ", "EOF", "Error",
+	"DateSerial", "DateValue", "Day", "Dir", "Environ", "EOF", "Error", "CVErr",
 	"Exp", "FileAttr", "FileCopy", "FileDateTime", "FileLen", "Filter", "Fix", "Format",
 	"FreeFile", "GetAllSettings", "GetAttr", "GetObject", "Hex",
 	"Hour", "IIf", "InStr", "InStrRev", "Int", "IsArray", "IsDate",
