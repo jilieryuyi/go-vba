@@ -1763,6 +1763,19 @@ func TestEqualUDTDeclarationShapeAcceptsPopulatedObjectFields(t *testing.T) {
 	if !EqualUDTDeclarationShape(populated, declaration) {
 		t.Fatal("Nothing default was rejected for a populated Object field declaration")
 	}
+	wrongArrayDefault, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, ObjectValue(&struct{}{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrongArrayShape := UserDefinedValueWithIdentity("OuterRecord", "module.OuterRecord", map[string]Variant{
+		"Nested": UserDefinedValueWithIdentity("InnerRecord", "module.InnerRecord", map[string]Variant{
+			"Reference": Nothing(),
+			"References": wrongArrayDefault,
+		}),
+	})
+	if EqualUDTDeclarationShape(declaration, wrongArrayShape) {
+		t.Fatal("array element default mismatch was accepted as an Object field value")
+	}
 }
 
 func TestEqualUDTDeclarationShapeRecursesThroughArrayFields(t *testing.T) {
