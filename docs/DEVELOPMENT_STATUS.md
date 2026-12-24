@@ -1,6 +1,7 @@
 ## 2026-12-25 — Random/Binary file I/O regression triage
 
 - `internal/interpreter/binary_file_io.go`: successful Random Seek now initializes `lastLoc` from the selected record only when no completed Random record has established Loc yet. Subsequent Seeks preserve the last completed record; failed Seek paths remain unchanged (commit `46e0ee0c499d133eaccbc97bf4bd6dfe74a9527e`).
+- `internal/interpreter/builtin_file_io.go`: updated the `Loc` API comment to document the initial Random Seek position and subsequent last-completed-record behavior (commit `39c3b62be0d6283628f7c4884d114e5731fab4e7`).
 - `internal/interpreter/context.go`: oversized stream-layout UDT values rejected before Random Put now wrap `ErrBadRecordLength`, allowing `MapExecutionError` to produce VBA error 59 (commit `31141f2f14e881a5c742dfe22143b61644af7daf`).
 - `internal/interpreter/get_put_file_test.go`: reconciled the new non-EOF provider-read regression with the established last-Get state transition. Once a Get reaches the provider, a non-EOF read failure clears stale EOF; a failed seek before reading still preserves prior EOF. This is consistent with the existing provider-error and seek-failure regressions (commit `5eb2ebb872a14d800aea2de44c024b7f0406b0be`).
 - Static review only. No Go tests were run in this GitHub editing session; focused and full local verification remain pending. CI/Actions ignored.
