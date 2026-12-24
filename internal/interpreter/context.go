@@ -3516,10 +3516,10 @@ func (s *sourceByRefAliasStage) commit() error {
 	return original.assignValue(value, kind)
 }
 
-func sourceByRefAliasProxies(arguments []procedureArgument) (map[int]*variable, []*sourceByRefAliasStage) {
+func sourceByRefAliasProxies(arguments []procedureArgument, parameters []*ast.Parameter) (map[int]*variable, []*sourceByRefAliasStage) {
 	groups := make(map[any][]int)
 	for index, argument := range arguments {
-		if argument.forcedByVal || argument.missing || argument.cell == nil ||
+		if index >= len(parameters) || parameters[index] == nil || parameters[index].Passing != ast.ByRef || argument.forcedByVal || argument.missing || argument.cell == nil ||
 			!isComparableStorageIdentity(argument.cell.storageIdentity()) {
 			continue
 		}
@@ -3648,7 +3648,7 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 			resultErr = errors.Join(resultErr, closeErr)
 		}
 	}()
-	aliasProxies, sourceAliasStages := sourceByRefAliasProxies(arguments)
+	aliasProxies, sourceAliasStages := sourceByRefAliasProxies(arguments, procedure.Parameters)
 	for i, parameter := range procedure.Parameters {
 		if parameter == nil {
 			return runtime.Variant{}, fmt.Errorf("%w: parameter %d of %s", ErrUnsupportedArgument, i+1, procedure.Name)
