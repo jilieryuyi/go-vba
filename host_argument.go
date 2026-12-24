@@ -1249,6 +1249,7 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingCloneCleanup() error 
 	remaining := make([]*runtime.PendingObjectReferenceCleanup, 0, len(pending))
 	remainingTokens := make([]*interpreter.CleanupDependencyToken, 0, len(pending))
 	var result error
+	blocked, progressed := false, false
 	for i := len(pending) - 1; i >= 0; i-- {
 		handle := pending[i]
 		var token *interpreter.CleanupDependencyToken
@@ -1259,7 +1260,7 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingCloneCleanup() error 
 		if token != nil && !token.CanComplete() {
 			remaining = append(remaining, handle)
 			remainingTokens = append(remainingTokens, token)
-			result = errors.Join(result, interpreter.ErrCleanupDependencyBlocked)
+			blocked = true
 			continue
 		}
 		if err := transferHostCleanupToken(token, hostCleanupOwnerClone, hostCleanupOwnerCloneInFlight); err != nil {
@@ -1292,6 +1293,10 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingCloneCleanup() error 
 			remainingTokens = append(remainingTokens, token)
 			result = errors.Join(result, completionErr)
 		}
+		progressed = true
+	}
+	if blocked && !progressed {
+		result = errors.Join(result, interpreter.ErrCleanupDependencyBlocked)
 	}
 	reversePendingCloneCleanup(remaining, remainingTokens)
 	if len(remaining) > 0 {
@@ -1315,6 +1320,7 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingStageCleanup() error 
 	remaining := make([]runtime.Variant, 0, len(pending))
 	remainingTokens := make([]*interpreter.CleanupDependencyToken, 0, len(pending))
 	var result error
+	blocked, progressed := false, false
 	for i := len(pending) - 1; i >= 0; i-- {
 		value := pending[i]
 		var token *interpreter.CleanupDependencyToken
@@ -1322,7 +1328,7 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingStageCleanup() error 
 		if token != nil && !token.CanComplete() {
 			remaining = append(remaining, value)
 			remainingTokens = append(remainingTokens, token)
-			result = errors.Join(result, interpreter.ErrCleanupDependencyBlocked)
+			blocked = true
 			continue
 		}
 		if err := transferHostCleanupToken(token, hostCleanupOwnerStage, hostCleanupOwnerStageInFlight); err != nil {
@@ -1353,6 +1359,10 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingStageCleanup() error 
 			remainingTokens = append(remainingTokens, token)
 			result = errors.Join(result, completionErr)
 		}
+		progressed = true
+	}
+	if blocked && !progressed {
+		result = errors.Join(result, interpreter.ErrCleanupDependencyBlocked)
 	}
 	reversePendingStageCleanup(remaining, remainingTokens)
 	if len(remaining) > 0 {
@@ -1376,12 +1386,13 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingDependentStageCleanup
 	remaining := make([]runtime.Variant, 0, len(pending))
 	remainingTokens := make([]*interpreter.CleanupDependencyToken, 0, len(pending))
 	var result error
+	blocked, progressed := false, false
 	for i := len(pending) - 1; i >= 0; i-- {
 		value := pending[i]
 		var token *interpreter.CleanupDependencyToken
 		if i < len(tokens) { token = tokens[i] }
 		if token != nil && !token.CanComplete() {
-			result = errors.Join(result, interpreter.ErrCleanupDependencyBlocked)
+			blocked = true
 			remaining = append(remaining, value)
 			remainingTokens = append(remainingTokens, token)
 			continue
@@ -1411,6 +1422,10 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingDependentStageCleanup
 			remainingTokens = append(remainingTokens, token)
 			result = errors.Join(result, completionErr)
 		}
+		progressed = true
+	}
+	if blocked && !progressed {
+		result = errors.Join(result, interpreter.ErrCleanupDependencyBlocked)
 	}
 	reversePendingStageCleanup(remaining, remainingTokens)
 	if len(remaining) > 0 {
