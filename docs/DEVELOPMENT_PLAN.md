@@ -6376,3 +6376,21 @@ Commits: `ec146b653ff54d1d70a9f929cba161786d9350f0`, `5b99a3773c45b617b9c3f22825
 | Full local Go suite | Pending focused verification | 0% |
 
 Commit: `797bbe7391c63610382e56001c559f483bad8ade`. No Go test pass is claimed. CI ignored.
+
+
+## 2026-12-25 — Verify atomic adapter coordinator releases its Windows lease
+
+- [x] Compared the new report with the current `main` implementation. The reported `read <marker>: Access is denied` is the same Windows cleanup-handle read failure already fixed by adding `FILE_READ_DATA` to `openHostArgumentTransactionStoreEntryForCleanupAt` (commit `ec146b6`). The supplied run started at 05:51:47 +08:00, before the cleanup-access fix was committed; it is not evidence that the post-fix code still fails.
+- [x] Kept the fail-closed ownership protocol unchanged; no stale-marker deletion or ownership bypass was introduced.
+- [x] Strengthened the existing `TestAtomicMutationAdapterIntegratesWithLeaseBackedBatchCoordinator` in `host_argument_test.go`: after successful coordinator recovery it now checks that the recovery marker is absent. This verifies that a successful return includes lease cleanup, rather than merely verifying the Applied receipt.
+- [ ] Re-run this exact test on Windows against current `main`, plus `TestWindowsRecoveryLeaseCleanupHandleCanReadAndDeleteMarker`.
+- [ ] Re-run both reported integration tests and the recovery-lease marker publish/read/remove regressions on Windows; then run Linux equivalents and the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Compare report with current cleanup access mask | Same pre-fix access-denied path; fix already present on main | 100% |
+| Atomic adapter lease-release assertion | Added to existing `host_argument_test.go`; no new test file | 100% code |
+| Focused Windows verification | Not run in this editing session | 0% |
+| Linux regression and full local suite | Pending focused Windows verification | 0% |
+
+Commit: `84a600464a874ec25d7571a64c9ac4ce000b1ce0`. No Go test pass is claimed. CI ignored.
