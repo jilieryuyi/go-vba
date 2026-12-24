@@ -481,8 +481,15 @@ func (owned *AutomationOwnedValue) finishSnapshot() error {
 	failed := make([]*AutomationResourceScope, 0)
 	for i := len(scopes)-1; i >= 0; i-- {
 		if err := scopes[i].Close(); err != nil {
-			result = errors.Join(result, err)
-			failed = append(failed, scopes[i])
+			// As in Close, an independently in-flight resource is not a failed
+			// cleanup obligation for this owner. Its scope keeps the resource
+			// attached until the active Release finishes; retaining the scope
+			// here would leave a stale pending entry after that detach.
+			cleanupErr := automationOwnedCleanupError(err)
+			result = errors.Join(result, cleanupErr)
+			if cleanupErr != nil {
+				failed = append(failed, scopes[i])
+			}
 		}
 	}
 	owned.mu.Lock()
