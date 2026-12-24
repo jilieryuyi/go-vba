@@ -6083,3 +6083,17 @@ Latest plan-only follow-up is based on `f025f7aa38f8fb9689b1f0243b8f91447ea3f832
 |---|---|---:|
 | Named Resume with nested On...GoSub return frames regression | Committed on main; unverified | 100% |
 | Focused named-Resume/GoSub state tests | Awaiting local run | 0% |
+
+
+## 2026-12-25 — Cover On Error GoTo -1 inside nested On...GoSub
+
+- [x] Added `TestOnErrorGoToMinusOneInsideNestedOnGoSubPreservesReturnFrames` as the On...GoSub counterpart to the existing nested-GoSub error-reset regression.
+- [x] The outer return address is created by `On 1 GoSub`; an inner ordinary GoSub faults first, the handler clears the active error with `On Error GoTo -1`, and `Resume Next` must preserve the outer return address for a second fault and recovery.
+- [x] Asserted both handler activations and error numbers, inner/outer continuation execution, caller continuation, empty Resume/GoSub state, and cleanup of cursor/scope/procedure frames.
+- [x] Kept the regression in `internal/interpreter/gosub_test.go`; no production code or new test file was added.
+- [ ] Run the direct and On...GoSub error-reset tests locally, followed by the focused GoSub/Resume regression group. Tests have not been executed in this editing environment. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| On Error GoTo -1 with nested On...GoSub return-frame regression | Committed on main; unverified | 100% |
+| Focused error-reset/GoSub state tests | Awaiting local run | 0% |
