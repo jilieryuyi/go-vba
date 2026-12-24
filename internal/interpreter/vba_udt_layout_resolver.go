@@ -384,7 +384,38 @@ func (c *EvaluationContext) BuildVBAUDTStreamLayout(moduleName, typeName string)
 			}
 			if field.Type.IsVariant || strings.EqualFold(fieldType, "Variant") {
 				if field.IsArray || len(field.Dimensions) != 0 {
-					return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: Variant arrays require an explicit element declaration", declaration.Name, field.Name)
+					member := VBAUDTStreamField{Name: field.Name, Kind: runtime.ArrayKind, ElementKind: runtime.EmptyKind}
+					if len(field.Dimensions) == 0 {
+						// An array declaration without explicit bounds is a dynamic
+						// Variant array. Its elements carry individual Variant
+						// descriptors in the stream representation.
+						member.DynamicArray = true
+					} else {
+						// Explicit bounds describe a fixed Variant array. Keep
+						// declaration-time bounds so the stream decoder can validate
+						// the encoded descriptor before decoding any elements.
+						member.FixedArray = true
+						member.ArrayBounds = make([]runtime.ArrayBound, 0, len(field.Dimensions))
+						for _, dimension := range field.Dimensions {
+							if dimension == nil {
+								return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: nil array bound", declaration.Name, field.Name)
+							}
+							upper, valid := literalInteger(dimension.Upper)
+							if !valid {
+								return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: array upper bound must be an integer literal", declaration.Name, field.Name)
+							}
+							lower := int64(0)
+							if dimension.Lower != nil {
+								lower, valid = literalInteger(dimension.Lower)
+								if !valid {
+									return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: array lower bound must be an integer literal", declaration.Name, field.Name)
+								}
+							}
+							member.ArrayBounds = append(member.ArrayBounds, runtime.ArrayBound{Lower: lower, Upper: upper})
+						}
+					}
+					fields = append(fields, member)
+					continue
 				}
 				fields = append(fields, VBAUDTStreamField{Name: field.Name, Variant: true})
 				continue
