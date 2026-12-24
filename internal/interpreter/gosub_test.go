@@ -4450,6 +4450,96 @@ func TestResumeLabelRestoresNestedGoSubReturnFrames(t *testing.T) {
 }
 
 
+// The outer On...GoSub dispatch owns the procedure-wide return frame while a
+// nested GoSub faults. Named Resume must restore that mixed return stack.
+func TestResumeLabelRestoresNestedOnGoSubReturnFrames(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Name: "ResumeLabelNestedOnGoSub", Declarations: []ast.Declaration{
+		procedure("RunWorker", ast.SubProcedure, nil, nil,
+			"On Error GoTo Failed\n"+
+				"On 1 GoSub OuterWorker\n"+
+				"afterOuterCall = afterOuterCall + 1\n"+
+				"GoTo Finished\n"+
+				"OuterWorker:\n"+
+				"  outerVisits = outerVisits + 1\n"+
+				"  GoSub InnerWorker\n"+
+				"  outerTail = outerTail + 1\n"+
+				"  Return\n"+
+				"InnerWorker:\n"+
+				"  innerVisits = innerVisits + 1\n"+
+				"  Err.Raise 789, \"gosub.resume.label\", \"recover through named Resume\"\n"+
+				"  innerTail = innerTail + 1\n"+
+				"  Return\n"+
+				"Failed:\n"+
+				"  handlerCount = handlerCount + 1\n"+
+				"  Resume Recovery\n"+
+				"Recovery:\n"+
+				"  recoveryCount = recoveryCount + 1\n"+
+				"  Return\n"+
+				"Finished:\n"+
+				"  completed = 1"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	for name, value := range map[string]runtime.Variant{
+		"handlerCount": runtime.Long(0),
+		"recoveryCount": runtime.Long(0),
+		"outerVisits": runtime.Long(0),
+		"innerVisits": runtime.Long(0),
+		"innerTail": runtime.Long(0),
+		"outerTail": runtime.Long(0),
+		"afterOuterCall": runtime.Long(0),
+		"completed": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("RunWorker")); err != nil {
+		t.Fatalf("Resume label through nested On...GoSub frames: %v", err)
+	}
+
+	for name, want := range map[string]int64{
+		"handlerCount": 1,
+		"recoveryCount": 1,
+		"outerVisits": 1,
+		"innerVisits": 1,
+		"innerTail": 0,
+		"outerTail": 1,
+		"afterOuterCall": 1,
+		"completed": 1,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+
+	if ctx.resumeState.handlerActive {
+		t.Fatal("handler state leaked after named Resume from On...GoSub")
+	}
+	if len(ctx.callStack) != 0 || ctx.callDepth != 0 || ctx.executeDepth != 0 {
+		t.Fatalf("procedure frame leaked: callStack=%#v callDepth=%d executeDepth=%d",
+			ctx.callStack, ctx.callDepth, ctx.executeDepth)
+	}
+	if len(ctx.resumeState.goSubFrames) != 0 ||
+		len(ctx.resumeState.continuation) != 0 ||
+		len(ctx.resumeState.retryContinuation) != 0 ||
+		ctx.resumeState.loopContinuation != nil {
+		t.Fatalf("stale Resume/GoSub state after named recovery: %+v", ctx.resumeState)
+	}
+	if ctx.activeGoSubCursor != nil || ctx.procedureGoSubScope != nil {
+		t.Fatalf("On...GoSub ownership leaked after named recovery: cursor=%v scope=%v",
+			ctx.activeGoSubCursor != nil, ctx.procedureGoSubScope != nil)
+	}
+}
+
+
 // Resume <label> must resolve a procedure label nested in a lexical If block,
 // just as GoTo does; static preflight already accepts this procedure-wide
 // target and runtime recovery must not reject it as a missing flat label.
