@@ -851,7 +851,7 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupAfterFinalOperation()
 	if !retry {
 		return nil
 	}
-	_, err := tx.RetryCleanupStatus()
+	_, err := tx.retryCleanupStatus(false)
 	return err
 }
 
