@@ -771,3 +771,17 @@ Static findings:
 - `bindProcedureArgumentValue` resolves each explicit ByRef source occurrence independently. `invokeProcedureDeclarationWithParent` binds each argument cell directly via `frame.BindReference`. Nested UDT field proxies rebuild the parent container and call `parent.assignValue`, so each procedure assignment reaches the Host setter. This explains the two setter calls. Existing `hostArgumentTransactionScope` handles explicit Host Automation transaction capabilities, not ordinary source-language procedure activations.
 - Next design should introduce a call-scoped Host writeback group for aliases sharing storage identity: stage updates so later aliases read the latest staged UDT graph, then commit one final setter. Preserve one getter per explicit source occurrence, independent owned snapshots, rejected-write semantics, and error/Resume Next cleanup.
 - Do not edit tests or expected counts. No Go tests were run in this session. After a narrowly scoped fix, ask the user to run focused tests for the two regressions plus the previous indexed-property trio.
+
+
+## Continuation — 2026-12-25 root lease contract review
+
+Latest visible test still reports:
+- `TestCloneOwnedObjectReferencesForRollsBackPartialArrayRetention`: first Class becomes disposed with references=0; expected caller-only references=1.
+- `TestHostMemberUDTArrayNestedFieldByRefAliasChain` and multidimensional variant: two Record setter calls, expected one.
+
+Important newly verified contract conflict:
+- `newClassInstance` constructs `classInstance` without setting `references`; it begins at zero. `Resolve("__new_class__..." )` returns `c.newClassInstance(className)` directly, and `Evaluate(New ...)` returns that raw object Variant. There is no explicit root lease on this path.
+- Existing `TestMutuallyOwnedClassInstancesCanDisposeWithoutRecursiveReentry` constructs A/B, declares A->B and B->A fields, then asserts A.references==1 and B.references==1. Those are precisely the two field leases; a permanent initial reference would break this established count and cycle teardown.
+- Do not initialize all Class instances with references=1, and do not skip rollback/relinquish a transaction lease on clone failure. Both would conceal ownership errors. Resolve whether the new regression test should explicitly retain its caller's root reference, or whether New/Evaluate needs a designed root lease API with matching ReleaseObject and cycle semantics. Ask before changing tests.
+- Host setter fix remains separate: add call-scoped staging keyed by stable Host storage identity for aliased ByRef parameter cells. Preserve independent capture reads; expose the latest staged UDT graph to sibling aliases; commit one Host setter after successful procedure completion; define failure and Resume Next behavior.
+- No code/test changes in this pass. Docs only. No Go tests executed. Once root lease contract is settled, run the recursive rollback test and focused Host UDT alias tests, then the prior indexed-property trio.
