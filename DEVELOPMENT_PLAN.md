@@ -1,3 +1,22 @@
+## 2026-12-25 — Concurrent Host transaction Close retry fixture
+
+- [x] Traced `TestPublicHostTransactionConcurrentCloseRejectsAllContenders` failure to its test callback: it unconditionally closed the one-shot `entered` channel on every Host Close invocation. The test intentionally retries Host Close after the first callback returns an error, so the second invocation panicked with `close of closed channel`.
+- [x] Corrected the existing fixture in `host_argument_test.go`: only the first Host Close invocation signals `entered`, waits on `release`, and returns the injected failure; the retry returns nil. The assertion still requires exactly two callback invocations and continues to verify that all concurrent contenders are rejected while the first Close is active.
+- [x] No production change was needed: adapter Close correctly clears `closeInProgress` after the failed callback and permits a retry; callback panic containment correctly surfaced the fixture panic.
+- [ ] Run `go test -count=1 -run='^TestPublicHostTransactionConcurrentCloseRejectsAllContenders$' -v -parallel=1 -timeout=1m0s .` on synchronized local main.
+- [ ] Run adjacent concurrent Close, Close retry, and callback panic containment tests, then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify repeated close of one-shot test channel | Confirmed test fixture defect | 100% |
+| Repair first-attempt-only synchronization | Committed in existing module test file | 100% code |
+| Focused local verification | Not run in this GitHub editing session | 0% |
+| Adjacent and full local verification | Pending focused result | 0% |
+
+No local Go tests were executed; no pass is claimed. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Restore sibling-progress accounting in Host cleanup retry queues
 
 - [x] Re-audited the three retry helpers against the existing `TestCleanupCompletionBlockDoesNotMaskSiblingProgress` regression and the recorded contract in this plan.
