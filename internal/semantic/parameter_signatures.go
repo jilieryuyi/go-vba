@@ -48,7 +48,7 @@ func DiagnoseParameterSignatures(declaration ast.Declaration) []source.Diagnosti
 			if parameter.Type == nil || (!parameter.Type.IsVariant && !strings.EqualFold(parameter.Type.Name, "Variant")) {
 				add(parameter, "SEM020", "ParamArray parameter must have Variant element type")
 			}
-			if !parameter.IsArray || len(parameter.Dimensions) != 0 || parameter.Default != nil {
+			if !parameter.IsArray || parameter.ArrayRank != 0 || len(parameter.Dimensions) != 0 || parameter.Default != nil {
 				add(parameter, "SEM021", "ParamArray must use an empty array suffix and cannot have a default value")
 			}
 			if parameter.Passing != ast.ByVal {
