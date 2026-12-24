@@ -286,6 +286,12 @@ func BuildNativeAutomationVariantArgBuffer(values []AutomationValue, scope *Auto
 				pointer, err = array.TransferToVariant()
 				if err == nil {
 					err = nestedScope.Close()
+					if err != nil {
+						// Transfer succeeded, but the child scope may still
+						// own temporary resources whose cleanup must be retried.
+						_, retainErr := scope.Own(nestedScope.Close)
+						err = errors.Join(err, retainErr)
+					}
 				} else {
 					transferErr := fmt.Errorf("transfer nested SAFEARRAY to VARIANTARG %d: %w", i, err)
 					closeErr := nestedScope.Close()
