@@ -4152,3 +4152,19 @@ Verification: the failing lookup occurred before any array-field resolution beca
 | Windows SAFEARRAY verification | Pending Windows Go execution | 0% |
 
 **Verification:** production ownership ordering was checked against `internal/runtime/automation_safearray_windows.go`; no Go tests were executed in this session. CI results remain excluded.
+
+
+## 2026-12-24 — Preserve Spc padding at automatic Width boundaries
+
+- [x] Trace a lost-padding defect: the manual Spc pre-wrap emitted CRLF before writing the spaces that should fill the current Width line.
+- [x] Remove the premature Spc line break and delegate physical wrapping to WriteLineFileNumber, after applying Spc's Width modulo rule and allocation bound.
+- [x] Add `TestVBAPrintSpcPreservesSpacesAcrossWidthWrap` to the existing `builtin_file_io_test.go`; it checks `abc`, `Spc(2)`, then `q` at Width 4 produces `abc ` + CRLF + ` q`.
+- [ ] Execute the focused Spc/Tab/Width tests and the interpreter package tests in a Go-capable environment.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Preserve Spc spaces that fill the current line before wrapping | Implemented on main; execution pending | 100% |
+| Cross-Width Spc regression | Added to existing file; execution pending | 100% |
+| Interpreter/runtime/full-suite verification | Pending Go and Windows execution | 0% |
+
+**Verification:** source-level control-flow review only. No Go tests were executed; CI results are excluded.
