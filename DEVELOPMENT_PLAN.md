@@ -2724,3 +2724,23 @@ Input: local `go test ./... -json -timeout=300s` reported a timeout and 333 fail
 | Interpreter package and full local suite | Awaiting focused verification | 0% |
 
 Commits: `dd41bf5a4ec64d87483952fdba93b31197b073da` (transaction model); `40150d6e83b0991795f7f9098a62b05e814441bd` (Host array identity canonicalization and Enum diagnostics). No local Go tests were executed by this remote GitHub editing session. CI ignored.
+
+
+## 2026-12-25 — Re-audit the three reported failures against latest main
+
+- [x] Re-read the transaction model implementation: the read set is initialized per transaction; successful reads and staged writes enter it; commit validates only those locations. The unrelated-write test stages only `first`, while the read-conflict companion explicitly reads `read-only` before its external update.
+- [x] Re-read the Host array metadata snapshot implementation: identity-less references are sampled independently, never cached by empty identity, and empty entries are removed from the returned identity map.
+- [x] Re-read the Enum metadata validation and matching-fixture test. The fixture constructs the element default with the same `enumName` and declaration `identity` returned by `declaredEnumType`; the validator now reports actual/expected annotation details on mismatch. The supplied failure text predates this diagnostic change, so it does not identify the current mismatch.
+- [ ] Obtain fresh local output from the latest `main` for the three reported tests. Do not treat the old failure log as verification of the new commits.
+- [ ] If the Enum test still fails, use the new actual/expected diagnostic values to trace the declaration identity path; do not relax Enum identity validation or rewrite the fixture without evidence.
+- [ ] After focused verification, run `go test ./internal/interpreter -count=1`, then the full local suite. Ignore CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Memory transaction read/write-set conflict validation | Implementation and paired positive/negative regression source audit complete; local verification pending | 90% |
+| Identity-less Host array alias map | Implementation and colocated regression source audit complete; local verification pending | 95% |
+| Enum declaration identity validation | Strict check retained; diagnostic path improved; fresh failure details pending | 60% |
+| Latest-main focused test verification | Awaiting local execution/output | 0% |
+| Interpreter package and full local suite | Blocked on focused verification | 0% |
+
+This audit is against the current `main` file contents. It is a source audit only; no local Go test execution is available in this GitHub editing session. Do not claim the reported failures are resolved until fresh local tests pass. CI ignored.
