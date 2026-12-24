@@ -52,6 +52,9 @@ $tests = @(
     'TestAutomationOwnedReferenceRetryCleanupStatusReportsReentrantWork',
     'TestAutomationOwnedReferenceStageBatchRetainsCleanupPanicWhilePeerBatchIsInFlight',
     'TestAutomationOwnedReferenceStageBatchQueuesCloneCleanupDuringAnotherCleanupPass',
+    'TestAutomationOwnedReferenceLifecycleStatusRetainsReentrantRetryIncompleteState',
+    'TestAutomationOwnedValueRetriesRejectedReplacementWithoutClosingCurrentValue',
+    'TestAutomationOwnedReferenceBeginRetainsNestedCloneRollbackFailure',
     'TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases'
 )
 $failed = @()
