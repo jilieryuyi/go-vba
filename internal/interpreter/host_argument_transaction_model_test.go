@@ -60,6 +60,7 @@ type memoryHostTransaction struct {
 	store           *memoryHostTransactionStore
 	snapshot        map[string]int
 	snapshotVersions map[string]uint64
+	readSet         map[string]struct{}
 	staged          map[string]int
 	closed          bool
 	state           memoryHostTransactionState
@@ -157,7 +158,7 @@ func (s *memoryHostTransactionStore) begin() *memoryHostTransaction {
 		snapshot[key] = value
 		snapshotVersions[key] = s.locationVersions[key]
 	}
-	return &memoryHostTransaction{store: s, snapshot: snapshot, snapshotVersions: snapshotVersions, staged: make(map[string]int), savepoints: make(map[int]map[string]int), savepointStack: make([]int, 0)}
+	return &memoryHostTransaction{store: s, snapshot: snapshot, snapshotVersions: snapshotVersions, readSet: make(map[string]struct{}), staged: make(map[string]int), savepoints: make(map[int]map[string]int), savepointStack: make([]int, 0)}
 }
 
 func (s *memoryHostTransactionStore) beginChecked() (*memoryHostTransaction, error) {
@@ -188,6 +189,7 @@ func (tx *memoryHostTransaction) read(key string) (int, error) {
 	if !exists {
 		return 0, errors.New("unknown transaction location")
 	}
+	tx.readSet[key] = struct{}{}
 	return value, nil
 }
 
@@ -211,6 +213,7 @@ func (tx *memoryHostTransaction) stage(key string, value int) error {
 	if _, exists := tx.snapshot[key]; !exists {
 		return errors.New("unknown transaction location")
 	}
+	tx.readSet[key] = struct{}{}
 	tx.staged[key] = value
 	return nil
 }
@@ -229,7 +232,8 @@ func (tx *memoryHostTransaction) commit() error {
 		tx.state = memoryHostTransactionCommitFailed
 		return tx.store.failCommit
 	}
-	for key, version := range tx.snapshotVersions {
+	for key := range tx.readSet {
+		version := tx.snapshotVersions[key]
 		if tx.store.locationVersions[key] != version {
 			tx.closed = true
 			tx.state = memoryHostTransactionCommitFailed
@@ -1070,8 +1074,11 @@ func TestMemoryHostTransactionDetectsConcurrentWriteToReadSnapshotLocation(t *te
 	if err := tx.stage("written", 10); err != nil {
 		t.Fatal(err)
 	}
-	// Even a read-only location in the transaction snapshot participates in
-	// validation; otherwise the transaction could commit from a stale view.
+	if _, err := tx.read("read-only"); err != nil {
+		t.Fatal(err)
+	}
+	// A read-only location actually observed by this transaction participates
+	// in validation; unrelated locations outside its read/write set do not.
 	store.externalWrite("read-only", 20)
 	if err := tx.commit(); err == nil {
 		t.Fatal("commit succeeded despite a concurrent update to a snapshot location")
