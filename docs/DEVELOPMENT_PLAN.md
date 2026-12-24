@@ -1,3 +1,21 @@
+## 2026-12-25 — Complete retryable deferred-cleanup fixture setup
+
+- [x] Follow-up inspection found a second fixture precondition: the independent `deferredErr` created with `orderedRetryLease` also had zero configured Release failures. Since `makePendingCloneCleanupForTest` requires rollback Release to fail, that helper could not produce its expected pending handle even after correcting the reentrant callback lease.
+- [x] Configured exactly one initial Release failure for the independent callback-registered cleanup. Its first attempt now creates a pending handle; it is registered during the reentrant callback and its later Adapter.Close retry succeeds.
+- [x] The complete intended sequence is now: (1) both initial clone rollback handles are made pending by one-shot Release failures; (2) Adapter.Close retries the first handle; (3) its Release callback registers the second pending handle; (4) Close returns before crossing the Host Close boundary; (5) the next Close drains the newly registered handle and closes Host once.
+- [x] No production code changed. Tests remain grouped in `host_argument_test.go`.
+- [ ] Focused local Go execution remains required; GitHub file edits do not execute tests. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Initial Clone Rollback pending-handle setup | Corrected one-shot Release failure | 95% |
+| Reentrant Clone Rollback callback registration | Corrected callback to register on Adapter.Close retry | 95% |
+| Deferred independent cleanup retry | Corrected one-shot failure so callback registers a real pending handle | 95% |
+| Focused root package tests | Awaiting local execution | 0% |
+| Full local Go test suite | Pending focused verification | 0% |
+
+---
+
 ## 2026-12-25 — Fix Host adapter reentrant-cleanup regression fixture
 
 - [x] Traced the reported `clone array element 1: retain object reference: injected later Retain failure` to `makePendingCloneCleanupForTest`. The helper intentionally requires `CloneOwnedObjectReferences` to return a `PendingObjectReferenceCleanup`, which only happens when rollback Release itself fails.
