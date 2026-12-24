@@ -65,6 +65,8 @@ type NativeAutomationSafeArray struct {
 	closed        bool
 	closing       bool
 	activeReads   int
+	readDrain     chan struct{}
+	closeWait     bool
 	resource      *AutomationResource
 	closeMu       sync.Mutex
 	cleanupMu       sync.Mutex
@@ -369,23 +371,49 @@ func (array *NativeAutomationSafeArray) TransferToVariant() (uintptr, error) {
 		return 0, fmt.Errorf("SAFEARRAY is nil or closed")
 	}
 	array.closeMu.Lock()
-	defer array.closeMu.Unlock()
-	if array.closed || array.closing || array.activeReads > 0 {
+	if array.closed || array.closing {
+		array.closeMu.Unlock()
 		return 0, fmt.Errorf("SAFEARRAY is nil, closed, closing, or in use")
 	}
 	if array.pointer == 0 {
 		array.closed = true
+		array.closeMu.Unlock()
 		return 0, nil
 	}
 	if array.resource == nil {
+		array.closeMu.Unlock()
 		return 0, fmt.Errorf("SAFEARRAY is not registered with an Automation resource scope")
 	}
+	// Reserve the descriptor against new readers while existing Element calls
+	// finish. Transfer must serialize, not fail spuriously, with an in-flight
+	// read that already holds a native descriptor pin.
+	array.closing = true
+	array.closeWait = true
+	var drained <-chan struct{}
+	if array.activeReads > 0 {
+		drained = array.readDrain
+	}
+	array.closeMu.Unlock()
+	if drained != nil {
+		<-drained
+	}
+	array.closeMu.Lock()
+	defer array.closeMu.Unlock()
+	if array.closed || array.pointer == 0 {
+		array.closing = false
+		array.closeWait = false
+		return 0, fmt.Errorf("SAFEARRAY is nil, closed, closing, or in use")
+	}
 	if err := array.resource.Disown(); err != nil {
+		array.closing = false
+		array.closeWait = false
 		return 0, err
 	}
 	pointer := array.pointer
 	array.pointer = 0
 	array.closed = true
+	array.closing = false
+	array.closeWait = false
 	return pointer, nil
 }
 
@@ -460,6 +488,9 @@ func (array *NativeAutomationSafeArray) Len() int {
 		array.closeMu.Unlock()
 		return 0
 	}
+	if array.activeReads == 0 {
+		array.readDrain = make(chan struct{})
+	}
 	array.activeReads++
 	pointer := array.pointer
 	array.closeMu.Unlock()
@@ -519,6 +550,9 @@ func (array *NativeAutomationSafeArray) elementWithScope(flatIndex int, scope *A
 	if array.closed || array.closing || array.pointer == 0 {
 		array.closeMu.Unlock()
 		return AutomationValue{}, fmt.Errorf("SAFEARRAY is nil or closed")
+	}
+	if array.activeReads == 0 {
+		array.readDrain = make(chan struct{})
 	}
 	array.activeReads++
 	pointer := array.pointer
@@ -612,7 +646,11 @@ func (array *NativeAutomationSafeArray) releaseRead() error {
 	if array.activeReads > 0 {
 		array.activeReads--
 	}
-	finish := array.closing && array.activeReads == 0 && array.pointer != 0
+	if array.activeReads == 0 && array.readDrain != nil {
+		close(array.readDrain)
+		array.readDrain = nil
+	}
+	finish := array.closing && !array.closeWait && array.activeReads == 0 && array.pointer != 0
 	pointer := array.pointer
 	array.closeMu.Unlock()
 	if finish {
@@ -636,15 +674,16 @@ func (array *NativeAutomationSafeArray) Close() error {
 		return ErrAutomationResourceCleanupInProgress
 	}
 	array.closing = true
-	if array.activeReads > 0 {
-		array.closeMu.Unlock()
-		// A native read may be executing COM AddRef code that re-enters Close.
-		// Report pending cleanup to the owning resource scope; the last reader
-		// will finish destruction once the copied VARIANT is independent.
-		return ErrAutomationResourceCleanupInProgress
-	}
+	array.closeWait = true
 	pointer := array.pointer
+	var drained <-chan struct{}
+	if array.activeReads > 0 {
+		drained = array.readDrain
+	}
 	array.closeMu.Unlock()
+	if drained != nil {
+		<-drained
+	}
 	return array.finishClose(pointer)
 }
 
@@ -680,6 +719,7 @@ func (array *NativeAutomationSafeArray) finishClose(pointer uintptr) error {
 		array.closed = true
 	}
 	array.closing = false
+	array.closeWait = false
 	array.closeMu.Unlock()
 	return destroyErr
 }
