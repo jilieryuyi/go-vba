@@ -472,9 +472,10 @@ func (c *EvaluationContext) registerProxyReadSnapshot(identity any, snapshot *ex
 	}
 	group := c.proxyReadSnapshotGroups[identity]
 	if group == nil {
-		group = &externalPropertyReadSnapshotGroup{owner: c, ownerEnvironment: c.Variables}
+		group = &externalPropertyReadSnapshotGroup{owner: c}
 		c.proxyReadSnapshotGroups[identity] = group
 	}
+	snapshot.ownerEnvironment = c.Variables
 	group.add(snapshot)
 	return group
 }
