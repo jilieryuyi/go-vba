@@ -233,17 +233,10 @@ func (s *AutomationResourceScope) BeginUse() (func(), error) {
 		once.Do(func() {
 			s.mu.Lock()
 			s.activeUses--
-			shouldClose := s.activeUses == 0 && s.closed && s.closing && !s.closeRunning
 			if s.activeUses == 0 && s.useCond != nil {
 				s.useCond.Broadcast()
 			}
 			s.mu.Unlock()
-			// Close requested during an active lease is deferred. The final
-			// lease owner completes that request after all borrowed reads and
-			// their cleanup registrations have finished.
-			if shouldClose {
-				_ = s.Close()
-			}
 		})
 	}, nil
 }
@@ -278,15 +271,22 @@ func (s *AutomationResourceScope) Close() error {
 		return err
 	}
 	s.closed = true
-	if s.activeUses > 0 {
-		// Publish the close request immediately so transfers and new uses
-		// are rejected while existing leases drain. The final lease release
-		// starts the cleanup pass without waiting inside a reentrant callback.
-		s.closing = true
-		s.mu.Unlock()
-		return nil
-	}
 	s.closing = true
+	if s.useCond == nil {
+		s.useCond = sync.NewCond(&s.mu)
+	}
+	// Publish the close request before waiting so new leases and transfers
+	// are rejected immediately. Keep this Close call as the owner of the
+	// eventual cleanup pass; the final lease release only wakes this waiter.
+	for s.activeUses > 0 {
+		s.useCond.Wait()
+	}
+	if len(s.resources) == 0 {
+		err := s.closeErr
+		s.closing = false
+		s.mu.Unlock()
+		return err
+	}
 	s.closeRunning = true
 	attempt := &automationResourceScopeCloseAttempt{done: make(chan struct{})}
 	s.closeAttempt = attempt
