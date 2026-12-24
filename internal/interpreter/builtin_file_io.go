@@ -669,16 +669,10 @@ func (c *EvaluationContext) WritePrintSpacesFileNumber(number int, count int64) 
 	// MS-VBAL §5.4.5.8 applies Spc's modulo rule before considering
 	// whether the requested spaces cross the current line boundary.
 	spaces := count
-	wrap := false
 	if file.lineWidth > 0 {
 		width := int64(file.lineWidth)
 		if spaces > width {
 			spaces %= width
-		}
-		remaining := width - int64(file.lineColumn)
-		if spaces > remaining {
-			wrap = true
-			spaces -= remaining
 		}
 	}
 	// strings.Repeat / strings.Builder must be given a size comfortably
@@ -688,11 +682,8 @@ func (c *EvaluationContext) WritePrintSpacesFileNumber(number int, count int64) 
 	if spaces > maxRepeatCount {
 		return runtime.ErrOverflow
 	}
-	if wrap {
-		if err := c.WriteLineFileNumber(number, "", true); err != nil {
-			return err
-		}
-	}
+	// Let WriteLineFileNumber perform Width wrapping. Pre-wrapping here
+	// would discard the spaces that should fill the remainder of this line.
 	return c.WriteLineFileNumber(number, strings.Repeat(" ", int(spaces)), false)
 }
 
