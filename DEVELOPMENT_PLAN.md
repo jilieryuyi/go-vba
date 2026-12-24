@@ -21,3 +21,14 @@ Verification: the reported panic path is eliminated by construction: the slot is
 Progress: 4/4 completed (100%).
 
 Verification: source-level review confirms the alias selector rejects entries without `vbAliasAttr`; the regression test now checks both the first alias result and the absence of ordinary follow-up entries. Go tests were not executed in this remote-edit workflow. CI results are intentionally ignored as requested.
+
+## Current task: Dir enumeration exhaustion test fixture
+
+- [x] Trace the reported extra `file1.txt` result to the shared `testFileSystem.ReadDir` fixture, which returns many fixed entries regardless of its `entries` metadata map.
+- [x] Isolate `TestDirRequiresPathnameBeforeStartingOrResumingEnumeration` with the existing `dirAttributeTestFileSystem` wrapper, supplying exactly one directory entry.
+- [x] Keep the change in the existing `internal/interpreter/builtin_filesystem_test.go`; no new test file.
+- [x] Review the fixture and cursor assertions against the implementation.
+
+Progress: 4/4 completed (100%).
+
+Verification: source inspection confirms the previous fixture supplied additional matching names such as `file1.txt`, so the cursor correctly returned another match instead of exhaustion. The isolated fixture now contains only `alpha.txt`, matching the test's intended precondition. Go tests were not executed in this remote-edit workflow. CI results are intentionally ignored as requested.
