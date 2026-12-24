@@ -1172,3 +1172,10 @@ Important newly verified contract conflict:
 - `TestPublicHostTransactionAdapterRetriesCloneRollbackAfterReleasePanic` originally configured one panic, which is consumed during the initial clone rollback before the adapter's Retry call. The fixture now injects two panics so the first adapter Close exercises panic recovery in Pending cleanup Retry and the second Close exercises successful retry.
 - Commit `ef849622777165b5452daa1aedd70868105f6f75` contains only these test updates in `host_argument_test.go`; production cleanup logic unchanged.
 - The report lists 284 full-suite failures, of which only these three examples were supplied. Focused and full local tests remain unexecuted via GitHub editing; do not claim pass. Ignore CI/Actions.
+
+
+## Continuation — cleanup scheduler must surface remaining blocked prerequisites
+
+- Failure: `TestHostStageCleanupSchedulerRunsReadyTasksAndDefersBlockedPrerequisites` showed the ready dependent snapshot was released, but the prerequisite remained pending. The scheduler used `blocked && !progressed` and therefore returned nil after independent progress; `Close` subsequently returned a generic invalid-transaction error for the nonempty queue instead of `ErrCleanupDependencyBlocked`.
+- Commit `0c792cd6785f551ef4114631dcc9c29f91b65db4` changes all three cleanup queues (clone, Stage, dependent Stage) to surface the blocked-dependency sentinel whenever any blocked prerequisite remains, even if other tasks progressed. Completed independent tasks remain completed.
+- Validate focused scheduler, dependency ordering, retry and Host Close barrier tests, then full local suite. Ignore CI/Actions. Tests not executed via GitHub editing; status unverified.
