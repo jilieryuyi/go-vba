@@ -6826,3 +6826,21 @@ Commit: `a32c8f065a37a9ed33a07f27a20d0e1ca8bd091a`. GitHub source editing does n
 | Full local Go suite | Pending focused verification | 0% |
 
 **Verification boundary:** production source was updated on main. GitHub source editing does not execute Go tests; no test pass is claimed. CI/Actions ignored.
+
+
+## 2026-12-25 — Preserve causes behind hostile public Host errors
+
+- [x] Diagnosed `TestPublicHostCallbackErrorPreservesCause`: the test's `panickingHostArgumentError` stored a sentinel cause but did not implement `Unwrap() error`. The outer public callback wrapper could unwrap only to that error value, so `errors.Is` had no supported path to the sentinel.
+- [x] Added `Unwrap` to the existing hostile-error fixture while retaining its panicking `Error` method. This verifies cause traversal remains safe even when formatting the intermediate Host error panics; no production error semantics were weakened and no new test file was added.
+- [ ] Run `TestPublicHostCallbackErrorPreservesCause` and `TestSafePublicHostErrorMessageContainsFormatterPanic` locally.
+- [ ] Run adjacent public Host callback/reference error-wrapping regressions, then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify missing unwrap contract in hostile Host error fixture | Complete | 100% |
+| Add cause-preserving Unwrap implementation to existing fixture | Committed on main; runtime verification pending | 100% |
+| Focused callback cause/formatter-panic tests | Pending local execution | 0% |
+| Adjacent callback error regressions | Pending focused verification | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+**Verification boundary:** this is a test-fixture correction for the standard Go error-chain contract. GitHub source editing does not execute Go tests; no test pass is claimed. CI/Actions ignored.
