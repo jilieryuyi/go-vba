@@ -1,3 +1,15 @@
+## Continuation — 2026-12-25 Host data callback panic containment
+
+- Reported test: `TestPublicHostTransactionDataCallbacksContainPanics`.
+- Three callback cases exposed fmt's internal Stringer panic diagnostic (`%!v(PANIC=...)`) rather than the stable fallback. Hardened `safePublicHostPanicMessage` to recognize fmt's recovered diagnostic and replace it with `Host callback panic value formatter panicked`; direct Stringer invocation remains inside a recover boundary.
+- StageArray case was not reaching its panic callback because the fixture supplied an Empty Variant and empty metadata. Replaced with valid one-element Long array, matching Long default/bounds and valid location.
+- Commits: `d2b0db582b67b307e56273981b6eef2d0af8d202`, `f89cd7129b57076728c3bb5b2565b4e99f772c98`; plan/status commits follow.
+- Run focused:
+  `go test -count=1 -run='^TestPublicHostTransactionDataCallbacksContainPanics$' -v -parallel=1 -timeout=1m0s .`
+  Then sibling hostile-error test, terminal callback panic/error tests and StageArray validation/cleanup. No local Go tests executed; CI/Actions ignored.
+
+---
+
 ## Continuation — 2026-12-25 StageArray hostile error fixture
 
 - Failure: `TestPublicHostTransactionDataCallbacksContainHostileErrors/StageArray` failed `errors.Is(err, sentinel)`.
