@@ -331,3 +331,25 @@ Commit:
 | Full local Go suite | Not run in this environment | 0% |
 
 Before changing the two unresolved production paths, capture `git rev-parse HEAD` from the failing checkout and run the two named tests individually with `-count=1 -v`. For the Commit timeout, include the complete timeout goroutine dump. The full-suite summary says 187 failures, but only these three are available; do not infer the other 184. Continue to ignore CI results.
+
+
+## Nested StageBatch cleanup boundary follow-up — 2026-12-24
+
+The latest StageBatch trace was `[initial-b outer-b outer-a initial-a]`, while the regression expects the outer StageBatch's displaced owners to finish in reverse acquisition order before the nested callback's displaced owners. The existing `closeOwners` guard relied only on `activeCleanupOperations`. That counter describes shared cleanup/retry passes, but does not by itself express the stronger lexical boundary that an outer StageBatch is still active while its Release callback re-enters StageBatch.
+
+The guard now also defers displaced-owner cleanup when `activeStageBatches > 1`. This is deliberately limited to nested StageBatch calls: the nested call reserves and queues its displaced owners, returns to the Release callback, and leaves the outer batch to finish its own detached sequence. A later explicit RetryCleanup drains the nested displaced owners. Existing cleanup ordering and queue deduplication continue to use the shared acquisition sequence.
+
+Commit:
+- `a2df6237` — preserve the nested StageBatch cleanup boundary.
+
+The Commit timeout remains unresolved. Static inspection confirms the rejected Stage path queues its cloned candidate and returns when an ordinary cleanup pass is active, but the supplied test result has no goroutine dump and does not establish which frame is blocked. No speculative synchronization change was made for that case.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Rollback callback-count assertion baseline | Corrected in grouped test; not run | 95% |
+| Nested StageBatch cleanup ordering | Added nested-batch boundary guard; not run | 85% |
+| Reentrant Stage during Commit timeout | Source inspected; blocked frame still unknown | 55% |
+| Focused Runtime tests | Not run in this environment | 0% |
+| Full local Go suite | Not run in this environment | 0% |
+
+Required local verification: run the three tests from the 2026-12-24 report individually with `-count=1 -v`. If the Commit test still times out, capture the complete goroutine dump (for example, rerun with a test timeout short enough to emit Go's timeout stack) and the exact `git rev-parse HEAD`. Do not use CI results.
