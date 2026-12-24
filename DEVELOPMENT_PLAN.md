@@ -666,3 +666,22 @@ Test commit: `360ba15171076c47f0469756d3fb917a15989a5f`.
 - [ ] Re-run focused tests after this correction; no execution is available in this environment.
 
 Gate correction commit: `ae735befc3632a5f494d661c243098bad2ef00e1`.
+
+
+## 2026-12-24 — Reconcile the latest rollback-gate instrumentation on main
+
+- [x] Confirmed latest main commit: `0fb26d38f8dbe92aa96e2de908a592a5faa067c9`; it records the follow-up fixture correction from `ae735befc3632a5f494d661c243098bad2ef00e1`.
+- [x] Reviewed the production retry boundary in `internal/runtime/automation_owned_reference.go`: partial Clone cleanup is retained with `deferFirstRetry`; the immediate public retry is allowed, while the final-operation handoff uses `retryCleanupStatus(false)` and must not create an extra implicit attempt.
+- [x] Reviewed `closeRejectedStage`: a queued owner is published before callbacks; the path checks the in-flight claim and the owner's terminal clean state before claiming a direct Release, avoiding a second Release after a concurrent retry has already completed it.
+- [x] Reviewed the latest regression-fixture correction: `TestAutomationOwnedReferenceRollbackDuringConcurrentStageBatches` now uses independent snapshot and candidate gates; the unrelated `TestAutomationOwnedReferenceCommitRejectsInFlightStageBatch` setup was restored.
+- [ ] Run the corrected focused regressions on the synchronized Windows checkout, including partial-Clone retry, concurrent StageBatch rollback, and Rollback Release reentrancy. Capture exact `git rev-parse HEAD`, `git status --short`, and complete focused output.
+- [ ] Do not infer a production defect from old line numbers or aggregate failure counts until the local SHA matches this main revision. Keep all Runtime regression cases in `internal/runtime/automation_owned_reference_test.go`; do not add another test file.
+- [ ] Run `go test ./... -json -timeout=300s` only after focused regressions pass. CI results remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Partial-Clone explicit retry boundary | Fix on main; local focused verification pending | 90% |
+| Concurrent StageBatch Release accounting | Fixture corrected and ownership path reviewed; local reproduction pending | 80% |
+| Rollback Release reentrancy | Await corrected focused run on exact main SHA | 60% |
+| Focused Runtime regressions | Awaiting Windows execution | 0% |
+| Full local Go suite | Pending focused verification | 0% |
