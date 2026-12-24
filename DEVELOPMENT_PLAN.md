@@ -1,3 +1,17 @@
+## Current task: close-window cleanup admission and immediate retry diagnostics
+
+- [x] Reproduce the owner-close admission race from `TestAutomationOwnedValueReplaceRetainsCleanupWhenOwnerClosesBeforeEnqueue`: a cleanup scope can be appended after `Close` detached its batch but before that close finishes.
+- [x] Update `retainPendingCleanup` to set `closeRequested` when a closed owner is still closing, so the finishing close performs a follow-up drain.
+- [x] Enrich the immediate-cleanup regression failure message with transaction queue/in-flight counters, owner state, and scope status to identify why a queued immediate owner is not released.
+- [ ] Re-run the three reported tests independently and in one shared process on the exact synchronized Windows `main` checkout; investigate the immediate-only queue failure using the newly surfaced state.
+- [ ] Run the focused Runtime group and then `go test ./... -json -timeout=300s`. Ignore CI results.
+
+Progress: 3/5 completed (60%).
+
+Production fix: `774b8143e19ec66eb85c49c679899429c4074f3f` (`fix: retry cleanup admitted during owner close`). Diagnostic assertion update: `30ec130215137807f7ec838075eeb9d9791586f5`. No Go tests were run in this remote GitHub-edit workflow; no test pass is claimed.
+
+---
+
 ## Current task: repair immediate owned-reference cleanup loss and stale closed-scope obligations
 
 - [x] Reproduce the reported assertion paths by tracing the exact tests and current queue/close implementations on `main`.
