@@ -1981,9 +1981,10 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 	// it has returned. Leave clone scopes queued for the next non-overlapping
 	// pass, while still allowing this pass to drain independent owners.
 	//
-	// A final-operation handoff is also not an explicit retry boundary for a
-	// failed partial Clone. It may drain ordinary owner cleanup, but it must
-	// leave every clone scope queued; otherwise Rollback racing an admitted
+	// A final-operation handoff is also not an explicit retry boundary for an
+	// ordinary failed partial Clone. It may drain ordinary owner cleanup, but
+	// must leave deferred clone scopes queued (except cleanup panics, whose
+	// terminal retry remains supported); otherwise Rollback racing an admitted
 	// StageBatch can add an extra Release after that batch's own retry attempt.
 	if overlappedCleanupPass {
 		cloneCleanup = nil
