@@ -3593,3 +3593,19 @@ NaN
 | Adjacent LSet UDT layout tests | Pending local execution | 0% |
 
 Verification: identity-bearing layout registration still requires a real registered project declaration. The test now uses the name-only Host layout path, while runtime UDT values retain explicit source/destination identities and the assertion verifies that the destination identity survives LSet. Go tests have not been executed in this remote-edit workflow.
+
+
+## 2026-12-24 — Declare the For Each iterator in the Exit Function regression
+
+- [x] Traced the unknown identifier to the test Function using `For Each item` without declaring `item` under `Option Explicit`.
+- [x] Compared the neighboring nested-With/For Each regression, which supplies an explicit iterator binding.
+- [x] Added a procedure-local `Dim item As Long` before the loop in the existing `procedure_test.go`; retained the Exit Function and nested-scope cleanup assertions.
+- [ ] Run the focused Exit Function regression and adjacent For Each / nested With procedure tests locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose missing procedure-local iterator declaration | Complete | 100% |
+| Correct existing regression fixture | Committed on `main`; awaiting focused test | 100% |
+| Focused and adjacent local tests | Pending | 0% |
+
+Verification: the test now satisfies its own `Option Explicit` contract and can reach the control-flow behavior it intends to test. Go tests were not executed in this remote GitHub-edit workflow.
