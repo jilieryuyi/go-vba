@@ -5454,3 +5454,24 @@ Code commit: `11736b7c3653d49e9846356ef8049c2e0c211106`.
 - [x] Probe indexed-member receiver storage before recursive UDT-parent classification, so Host Property Get UDT values can expose array fields without Object conversion.
 - [x] Compute indexed external Property Get shared identity before cloning/retaining object-valued index arguments. Private retained clones are proxy-lifetime resources, not the logical identity of the source property location.
 - [ ] Verify Host multidimensional UDT ByRef chain and indexed Property Get count/value/Resume Next tests locally.
+
+
+## 2026-12-25 — Reconcile Host UDT alias and indexed Property Get fixes on current main
+
+- [x] Confirmed current remote `main` HEAD is `b124501b606d71453de4397d01ce0d2c15694c1b`; the latest commit stabilizes indexed UDT proxy identity after the preceding Host UDT receiver/alias fixes.
+- [x] Re-read `externalPropertyReferenceIdentity`: interface views are unwrapped before receiver identity is selected; pointer-backed receivers use pointer identity, while value-backed/non-comparable receivers must provide the explicit stable `HostObjectIdentity` contract. Host identity callback panics are contained and fall back to no shared identity.
+- [x] Re-read indexed external Property Get proxy construction: logical index identity and shared revision/snapshot are captured before private index-reference clones are retained, avoiding per-proxy identity fragmentation. Cache publication remains guarded by local generation and shared revision; setter attempts invalidate before dispatch and successful writes publish against the post-dispatch revision.
+- [x] Re-read indexed l-value resolution: receiver storage is probed before recursive UDT-parent classification, allowing Host Property Get UDT values to expose array fields without Object conversion.
+- [x] Confirmed the related tests remain in existing interpreter test files; no new test file was added.
+- [ ] Run the focused Host UDT / indexed external ByRef regressions on the synchronized local checkout:
+  `go test ./internal/interpreter -run '^(TestHostMemberMultidimensionalUDTArrayNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext)$' -count=1 -v -timeout 30s`.
+- [ ] Run adjacent external property identity, shared snapshot revision, re-entrant cache publication, interface-view, and UDT array alias tests; then run the full local Go suite. Do not use CI/Actions results.
+- Local Go execution is unavailable in this GitHub editing session; implementation/source review is not a test-pass claim.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Host-returned UDT array receiver and multidimensional ByRef alias chain | Implemented on main; focused local execution pending | 95% |
+| Stable shared identity across indexed Property Get proxies | Implemented on main; identity rules reviewed | 95% |
+| Shared snapshot generation/revision and setter invalidation | Implemented on main; static review complete | 95% |
+| Focused interpreter regression group | Awaiting local execution | 0% |
+| Adjacent interpreter tests and full local Go suite | Pending focused verification | 0% |
