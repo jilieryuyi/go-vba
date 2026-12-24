@@ -859,6 +859,7 @@ func hostMemberCell(context *EvaluationContext, object runtime.Object, name stri
 		}
 	}
 	sharedRevision := context.sharedProxyRevision(identity)
+	snapshotOwner := context.Variables
 	snapshot := &externalPropertyReadSnapshot{}
 	snapshotGroup := context.registerProxyReadSnapshot(identity, snapshot)
 	cell := &variable{
@@ -874,7 +875,7 @@ func hostMemberCell(context *EvaluationContext, object runtime.Object, name stri
 			}
 			value, err := reader.ReadMember(name)
 			if err == nil {
-				retained, retainErr := context.retainProxyReadSnapshotValue(value)
+				retained, retainErr := context.retainProxyReadSnapshotValue(snapshotOwner, value)
 				if retainErr != nil {
 					return runtime.Variant{}, errors.Join(retainErr, context.closeTemporaryVariants([]runtime.Variant{value}))
 				}
