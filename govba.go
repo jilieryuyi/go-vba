@@ -550,7 +550,7 @@ func (o *hostObject) HostByRefCompensationQueueStats() HostByRefCompensationQueu
 		return HostByRefCompensationQueueStats{}
 	}
 	return manager.HostByRefCompensationQueueStats()
- }
+}
 
 // RetryHostByRefCompensation retries retained Host ByRef restores for this
 // class object. Host callbacks are invoked by the underlying runtime.
