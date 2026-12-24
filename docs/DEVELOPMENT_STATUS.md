@@ -1,3 +1,11 @@
+## 2026-12-25 — Versioned Host array ReDim Preserve fixture
+
+- Failure: `TestPublicSessionInvokesProcedureWithVersionedHostArrayByRef`.
+- Root cause: fixture initialized bounds `0 To 1`, but VBA code used `ReDim Preserve values(-1 To 3)`. Changing the lower bound under Preserve is invalid VBA behavior.
+- Corrected initial value and Host metadata bounds to `-1 To 1`; procedure still expands to `-1 To 3`. Production runtime behavior remains unchanged.
+- Test commit: `642db4b191cb2adadda255d2dd85b5d15cbc96c3`.
+- Focused and adjacent tests pending. No local Go tests executed; CI/Actions ignored.
+
 ## 2026-12-25 — Public Host lease acquisition panic identity
 
 - Failure: `TestPublicSessionExposesLeaseAcquisitionPanicAndEarlierCleanupFailure`.
