@@ -1514,3 +1514,43 @@ func TestLibraryValidateRejectsQualifiedDefaultInterfaceIdentityMismatch(t *test
 		t.Fatalf("validation error = %v, want qualified default identity conflict", err)
 	}
 }
+
+
+func TestProviderResolvesQualifiedSelfReferencesWithoutExternalDeclaration(t *testing.T) {
+	identity := Identity{GUID: "{SELF-REFERENCE}", Version: "1.0", LCID: "0"}
+	library := &Library{
+		Identity: identity,
+		Name: "SelfReference",
+		Types: []Type{
+			{Name: "IBase", Kind: KindDispatch, Members: []Member{
+				{Name: "BaseChanged", Kind: MemberMethod, InvokeKind: InvokeMethod},
+			}},
+			{Name: "IWidget", Kind: KindDispatch, ImplementedInterfaces: []ImplementedInterface{
+				{Reference: TypeReference{Name: "IBase", Library: &identity}},
+			}, Members: []Member{
+				{Name: "Changed", Kind: MemberMethod, InvokeKind: InvokeMethod},
+			}},
+			{Name: "WidgetClass", Kind: KindCoClass, ImplementedInterfaces: []ImplementedInterface{
+				{Reference: TypeReference{Name: "IWidget", Library: &identity}, Source: true, Default: true},
+			}},
+		},
+	}
+
+	members, err := library.ResolveInterfaceMembersWithProvider(context.Background(), nil,
+		TypeReference{Name: "IWidget", Library: &identity})
+	if err != nil {
+		t.Fatalf("resolve qualified local interface members: %v", err)
+	}
+	if len(members) != 2 || members[0].Member.Name != "Changed" || members[1].Member.Name != "BaseChanged" {
+		t.Fatalf("qualified local interface members = %+v", members)
+	}
+
+	interfaces, err := library.ResolveCoClassInterfacesWithProvider(context.Background(), nil, "WidgetClass")
+	if err != nil {
+		t.Fatalf("resolve CoClass with qualified local interface: %v", err)
+	}
+	if len(interfaces.Sources) != 1 || interfaces.Sources[0].Name != "IWidget" ||
+		len(interfaces.DefaultSources) != 1 || interfaces.DefaultSources[0].Name != "IWidget" {
+		t.Fatalf("resolved CoClass source interfaces = %+v", interfaces)
+	}
+}
