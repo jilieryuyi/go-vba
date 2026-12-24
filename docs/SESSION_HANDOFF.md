@@ -709,3 +709,13 @@ Next actions:
 - Run focused tests:
   `go test ./internal/interpreter -run '^(TestHostMemberMultidimensionalUDTArrayNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext)$' -count=1 -v -timeout 30s`
 - Inspect Child/Get/Put counts and value/writeback assertions. If focused tests pass, run adjacent lvalue, UDT array, indexed Property Get/Put, proxy revision, reentrant setter, interface-view tests, then full local suite. Ignore CI/Actions. No Go tests were executed in this session.
+
+
+## Continuation — 2026-12-25 proxy snapshot cache
+
+- The previous commit `38dd4da` memoized AST locations but still permitted repeated Host reads because `variable.currentValue()` invokes proxy `readValue` every time.
+- Follow-up commits `b5469e9`, `f7f30ee`, `92341bd`, `c6bd2aa`, and `2e44afe` add a traversal-local cell snapshot cache, route UDT field and indexed-array proxy reads through it, and change ByRef binding to use `resolveLValueAndValue` so the final value is not read again after traversal.
+- Cache is deactivated before returning the cell to the callee, preserving live subsequent reads/writeback. Independent source occurrences use separate caches.
+- Re-run focused tests:
+  `go test ./internal/interpreter -run '^(TestHostMemberMultidimensionalUDTArrayNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext)$' -count=1 -v -timeout 30s`
+- Check Child=2 and indexed Get=2, then verify Put counts, Resume Next continuation, and final alias values. Run adjacent proxy revision / reentrant setter / interface-view / UDT array tests before `go test ./...`. This session did not execute Go tests or CI.
