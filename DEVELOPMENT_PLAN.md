@@ -1,3 +1,22 @@
+## 2026-12-25 — StageArray hostile-error test fixture
+
+- [x] Diagnosed `TestPublicHostTransactionDataCallbacksContainHostileErrors/StageArray`: its callback was never reached because the test supplied a zero-value Variant and empty array metadata; StageArray correctly rejected the invalid staged value before invoking Host code.
+- [x] Corrected the existing test fixture to build a valid one-element Long array, matching `ElementDefault` and bounds, and a valid Host location. The test now exercises the hostile callback error formatter and verifies `errors.Is` cause preservation without weakening production validation.
+- [ ] Run `go test -count=1 -run='^TestPublicHostTransactionDataCallbacksContainHostileErrors$' -v -parallel=1 -timeout=1m0s .`.
+- [ ] Run adjacent public Host transaction data callback hostile-error and panic tests, including StageArray cleanup/ownership cases.
+- [ ] Run broader package tests after focused verification. CI/Actions ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Root-cause diagnosis | Confirmed invalid test input prevented callback execution | 100% |
+| Test fixture correction | Valid array + matching metadata and location | 100% code |
+| Focused local verification | Not run in this GitHub editing session | 0% |
+| Adjacent verification | Pending | 0% |
+
+Test fixture commit: `c36c374061791ea2ef4a7d3dbe6f7a2a25be65ac`. No production code changed. No local Go tests executed; CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Dynamic Variant arrays in UDT stream decoding
 
 - [x] Traced the reported `Record.Values` failure to the dynamic-array dispatch in `VBAUDTStreamLayout.DecodeRandomWithCodec`: dynamic Variant arrays were routed through the typed-array decoder, which requires an explicit scalar element declaration, despite the declaration resolver intentionally representing Variant arrays with `ElementKind == runtime.EmptyKind`.
