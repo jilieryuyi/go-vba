@@ -1,3 +1,11 @@
+## 2026-12-25 — StageArray hostile callback error test
+
+- Reported case: `TestPublicHostTransactionDataCallbacksContainHostileErrors/StageArray`.
+- Root cause was test setup, not production behavior: the test passed `runtimebridge.Variant{}` and empty `ArrayArgumentMetadata{}`. `StageArray` validates the value/metadata before invoking the Host callback, so the configured hostile error was never returned and `errors.Is(err, sentinel)` correctly failed.
+- Fixed the existing test in `host_argument_test.go` to use a valid one-element Long array, matching Long element default/bounds, and a valid Host location. This ensures the hostile callback path is actually exercised. No production source changes and no new test file.
+- Commit: `c36c374061791ea2ef4a7d3dbe6f7a2a25be65ac`.
+- Verification pending: `go test -count=1 -run='^TestPublicHostTransactionDataCallbacksContainHostileErrors$' -v -parallel=1 -timeout=1m0s .`; then adjacent data callback hostile-error/panic and StageArray ownership/cleanup tests. No local Go tests executed in this session; CI/Actions ignored.
+
 ## 2026-12-25 — UDT stream dynamic Variant array fix
 
 - `internal/interpreter/vba_udt_layout.go`: dynamic Variant arrays (`DynamicArray=true`, `ElementKind=EmptyKind`) no longer flow into the typed dynamic-array decoder. Added symmetric encode/decode paths using the dynamic descriptor (rank, counts, lower bounds) and one Variant descriptor per element. Decode retains an Empty element default and validates descriptor dimensions/counts before constructing the array.
