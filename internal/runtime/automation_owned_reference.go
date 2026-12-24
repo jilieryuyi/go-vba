@@ -929,11 +929,11 @@ func (tx *AutomationOwnedReferenceTransaction) Stage(cell *AutomationOwnedRefere
 	if tx.closed {
 		tx.mu.Unlock()
 		// This Stage was admitted before Rollback/Commit won the terminal
-		// transition. Transfer its candidate to the ordinary cleanup queue;
-		// closeOwners defers it until admitted operations have quiesced.
+		// transition. Release its fresh candidate as an isolated obligation;
+		// do not publish it through the reentrant rejected-Stage queue.
 		return errors.Join(
 			fmt.Errorf("owned Automation transaction is closed"),
-			tx.closeOwners([]*AutomationOwnedValue{next}),
+			tx.closeOwnersIsolated([]*AutomationOwnedValue{next}),
 		)
 	}
 	if _, ok := tx.snapshots[cell]; !ok {
@@ -1364,11 +1364,11 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 		owners := ownedValueMapValues(cells, next)
 		tx.mu.Unlock()
 		// These candidates belong to a StageBatch admitted before the
-		// terminal transition. Transfer the complete batch to the ordinary
-		// cleanup queue until admitted Stage operations have quiesced.
+		// terminal transition. Release the batch in isolation so one rejected
+		// batch can make progress while another admitted batch is still cloning.
 		return errors.Join(
 			fmt.Errorf("owned Automation transaction is closed"),
-			tx.closeOwners(owners),
+			tx.closeOwnersIsolated(owners),
 		)
 	}
 	for _, cell := range cells {
