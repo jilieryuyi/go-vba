@@ -5065,3 +5065,5 @@ The supplied failure log matches an earlier source/test revision, not the curren
 **Correction to the preceding entry:** production Host adapter conversion preserves the runtime metadata field; the lossy conversion was the test-only `metadataToRuntimeForStageTest` helper. The earlier fixture identity additions alone were insufficient until this helper was corrected.
 
 **Commit:** `f0fcf4c3d825bc3e1fb833720bbcd01a120c4dc4`. No Go tests were executed in this GitHub editing session; no pass is claimed. CI ignored.
+
+- [x] Applied Go struct-literal field alignment to the updated metadata helper and fixtures; formatting-only follow-up commit: `54aa289f7b9a455e857ae94463c05c635e02293b`.
