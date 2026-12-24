@@ -1309,3 +1309,11 @@
 - Context teardown clears the new snapshot-group registry. Existing tests/assertions were not modified. Compilation and focused/full local tests remain unverified.
 
 - Commit `09daba9` also publishes/rebases external property snapshots correctly when the setter reports an error after the write was committed (`errAssignmentCommitted`).
+
+
+## 2026-12-25 — Traversal-local proxy cell deduplication
+
+- The latest user output shows previous snapshot propagation was insufficient: Host Record getter 15/2, indexed Property Get 3/2, and context-reuse Get 5/4.
+- Added `lvalueResolutionCache.proxies`, keyed by the same stable storage identity used by proxy revisions. Within one ByRef source traversal, repeated reconstruction of a Host member or registered indexed external-property proxy returns the existing cell. A separate explicit source occurrence gets a new traversal cache and therefore retains its own initial getter.
+- Relevant commits: `2358591`, `3d76d56`, `81a1546`, `81017c7`, `97bc663`, `cd86ac6`.
+- Test file `host_udt_array_byref_chain_test.go` remains unchanged. Compilation and local tests are not verified.
