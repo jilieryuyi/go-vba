@@ -2480,3 +2480,7 @@ Static review only; no Go compilation or tests were executed. No runtime pass is
 | Retryable cleanup on read-result release failure | Implemented with variable pending cleanup queue | 90% |
 | Focused local regression verification | Awaiting local run | 0% |
 | Nested UDT/array regressions | Awaiting same-revision local run | 80% |
+
+
+- [x] Added TestCurrentOwnedHostArrayReadRetriesSourceReleaseFailure to the existing Host array transaction outcome test file. It injects a one-shot Release failure during cleanup of the owned ReadMember source graph, asserts Erase does not commit, then verifies EvaluationContext.Close retries the retained obligation and final Host teardown balances all references.
+- [ ] Run the focused Erase leak test and the new source-Release retry regression locally on this exact main revision.
