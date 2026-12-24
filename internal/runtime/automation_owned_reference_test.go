@@ -8958,6 +8958,7 @@ func TestAutomationOwnedReferenceTransactionReentrantStageReleaseFailureIsRetrya
 	var cell *AutomationOwnedReferenceCell
 	var err error
 	var startOnce sync.Once
+	var stageOnce sync.Once
 	var lateMu sync.Mutex
 	lateReleaseCount := 0
 
@@ -8976,7 +8977,9 @@ func TestAutomationOwnedReferenceTransactionReentrantStageReleaseFailureIsRetrya
 		Value: &closeDuringRetryReference{onClose: func() error {
 			startOnce.Do(func() { close(started) })
 			<-release
-			stageResult <- tx.Stage(cell, lateValue)
+			stageOnce.Do(func() {
+				stageResult <- tx.Stage(cell, lateValue)
+			})
 			return nil
 		}},
 	})
