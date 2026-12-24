@@ -3782,3 +3782,21 @@ Verification: the failing lookup occurred before any array-field resolution beca
 | Focused local Go test verification | Pending; current environment cannot resolve github.com | 0% |
 
 **Verification:** source review confirms semantic validation now rejects `ParamArray values(,)` even when the AST is constructed directly by a Host rather than parsed from source. Local Go tests were not executed; CI results are intentionally ignored. A second review found that Property Get/Let/Set index-contract comparison also needed to include the new explicit rank field; that comparison and its same-file regression are included in this task.
+
+
+## 2026-12-24 — Repair truncated class runtime source reported by full test run
+
+- [x] Traced package setup failures to `internal/interpreter/class_runtime.go` containing only the trailing `resolveClassDefaultMember` function and missing its package declaration, imports, types, and other implementation.
+- [x] Restored the complete source file from the parent of the truncating commit, while preserving the latest setter-only default-member validation function.
+- [x] Re-read `main` and verified the file begins with `package interpreter` and contains the restored full implementation (191 KB).
+- [ ] Re-run package compilation and the full test suite locally after the remaining runtime regressions are addressed. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Restore truncated `class_runtime.go` | Committed on main | 100% |
+| Verify root/interpreter package compilation | Pending local execution | 0% |
+| Fix SAFEARRAY Close/Element concurrent serialization | Under investigation | 0% |
+| Fix SAFEARRAY Element/Transfer concurrent serialization | Under investigation | 0% |
+| Fix failed nested SAFEARRAY cleanup retention/retry | Under investigation | 0% |
+
+**Verification:** fetched the committed `main` version and confirmed the package declaration is present and the complete file is restored. No Go tests were run in this remote editing workflow; CI results are intentionally ignored.
