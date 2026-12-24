@@ -672,3 +672,17 @@
 | Dictionary.Remove panic fix | Committed on main | 100% |
 | Regression coverage for sole-key removal | Committed on main | 100% |
 | Target-host runtime verification | Awaiting execution | 0% |
+
+
+## 2026-12-24 — Dictionary CompareMode lock test fixture
+
+- The failing assertion was caused by an incomplete test fixture, not a runtime defect: TestDictionaryCompareModeConstantsAndSupportedModes created an empty dictionary, then expected changing CompareMode to fail. Dictionary.SetCompareMode intentionally rejects changes only after data has been added.
+- Updated the test to add a key before attempting the Binary mode change, and verified the failed change preserves Text mode.
+- Test commit: 79632fd2c6bb3d0ca19392f12ed8c896f1a853ee.
+- Focused verification: go test ./internal/runtime -run '^(TestDictionaryCompareModeConstantsAndSupportedModes|TestDictionaryCompareModeAndItemAssignment|TestDictionaryCompareModeRejectsHostDependentModesExplicitly)$' -count=1 -v
+- No Go tests were executed here; no pass is claimed. CI results remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Correct test fixture and state-preservation assertion | Committed on main | 100% |
+| Target-host focused verification | Awaiting execution | 0% |
