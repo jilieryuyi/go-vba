@@ -3525,18 +3525,23 @@ func (s *sourceByRefAliasStage) commit() error {
 
 func sourceByRefAliasProxies(arguments []procedureArgument, parameters []*ast.Parameter) (map[int]*variable, map[int]*sourceByRefAliasStage, []*sourceByRefAliasStage) {
 	groups := make(map[any][]int)
+	firstIndexes := make([]int, 0)
 	for index, argument := range arguments {
 		if index >= len(parameters) || parameters[index] == nil || parameters[index].Passing != ast.ByRef || argument.forcedByVal || argument.missing || argument.cell == nil ||
 			!isComparableStorageIdentity(argument.cell.storageIdentity()) {
 			continue
 		}
 		identity := argument.cell.storageIdentity()
+		if _, exists := groups[identity]; !exists {
+			firstIndexes = append(firstIndexes, index)
+		}
 		groups[identity] = append(groups[identity], index)
 	}
 	proxies := make(map[int]*variable)
 	initialStages := make(map[int]*sourceByRefAliasStage)
 	stages := make([]*sourceByRefAliasStage, 0)
-	for _, indexes := range groups {
+	for _, firstIndex := range firstIndexes {
+		indexes := groups[arguments[firstIndex].cell.storageIdentity()]
 		if len(indexes) < 2 {
 			continue
 		}
@@ -3559,9 +3564,10 @@ func sourceByRefAliasProxies(arguments []procedureArgument, parameters []*ast.Pa
 		initialStages[indexes[0]] = stage
 		for _, index := range indexes {
 			proxy := arguments[index].cell.stagedCopy()
+			proxyCell := proxy
 			proxy.readValue = stage.read
 			proxy.writeValue = func(value runtime.Variant, kind ast.AssignmentKind) error {
-				return stage.write(proxy, value, kind)
+				return stage.write(proxyCell, value, kind)
 			}
 			// Keep the exact comparable identity so a nested source call can
 			// form another stage over this proxy and forward its commit outward.
