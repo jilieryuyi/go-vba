@@ -6394,3 +6394,22 @@ Commit: `797bbe7391c63610382e56001c559f483bad8ade`. No Go test pass is claimed. 
 | Linux regression and full local suite | Pending focused Windows verification | 0% |
 
 Commit: `84a600464a874ec25d7571a64c9ac4ce000b1ce0`. No Go test pass is claimed. CI ignored.
+
+
+## 2026-12-25 — Classify malformed atomic mutation adapter requests
+
+- [x] Traced `TestAtomicMutationAdapterObserveRejectsInvalidInputsBeforeStore`: `ObserveMutation` returned the low-level `request.Validate()` error directly. An empty OperationID therefore surfaced `ErrInvalidHostArgumentTransactionOperationID` (specific validation sentinel) but did not also satisfy the adapter boundary's documented `ErrInvalidHostArgumentTransaction` classification expected by callers/tests.
+- [x] Updated `HostArgumentTransactionAtomicMutationAdapter.ObserveMutation` in `host_argument_transaction_mutation_fencing.go` to wrap both the public invalid-transaction sentinel and the specific request-validation error using multiple `%w` operands.
+- [x] Applied the same classification to `ApplyMutationWithLease` for consistent adapter boundary behavior. The specific validation cause remains discoverable with `errors.Is`; malformed calls still fail before invoking the Host store.
+- [x] Reused the existing regression test in `host_argument_test.go`; no new test file or additional test fixture required.
+- [ ] Run `TestAtomicMutationAdapterObserveRejectsInvalidInputsBeforeStore` and related atomic adapter invalid-input tests.
+- [ ] Run focused package tests and the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Invalid request classification diagnosis | Confirmed | 100% |
+| Observe/Apply adapter error wrapping | Implemented | 100% code |
+| Existing invalid-input regression | Already covers Observe; runtime verification pending | 100% code |
+| Focused tests and full local suite | Not run in this GitHub editing session | 0% |
+
+Commit: `c3d0f89aab3b7c71e0dda96c4b54d8e136a9fd6a`. No Go test pass is claimed. CI ignored.
