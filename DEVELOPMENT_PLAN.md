@@ -459,3 +459,22 @@ Latest test-diagnostic commit: `ae7218a746fb3ed5bec8439444487df01ab3face`. No pr
 - Confirmed the current `internal/runtime/automation_owned_reference_test.go` contains all three expected diagnostics: StageBatch admission/cleanup-order details, Rollback snapshot-clone Release/callback counters, and the Commit timeout all-goroutine dump.
 - The latest user-provided failure summary still contains only the pre-diagnostic error text. It therefore cannot establish the current failure mechanism and may have been produced from a checkout older than this HEAD or truncated before the diagnostic payload.
 - No production patch is justified from that abbreviated output. Next action remains syncing the exact HEAD and running the three focused tests individually with `-count=1 -v`; retain the complete output, especially the Commit stack dump. Do not change expected cleanup counts to make the tests pass.
+
+### 2026-12-24 follow-up: drain Rollback owners after active operations quiesce
+
+- Latest user failure in `TestAutomationOwnedReferenceRollbackDuringConcurrentStageBatches` reported `pending=2`, `ownerOrder=2`, and zero staged owners, snapshots, or clone-cleanup entries. This identifies the residue as the two detached transaction owners retained by Rollback while multiple StageBatch operations were still active; it is not evidence of duplicate candidate Release.
+- Updated `Stage`, `StageBatch`, and `Read` completion paths to check for terminal cleanup obligations when the final active operation exits. If the transaction is closed and no terminal cleanup pass is already active, the final operation starts a cleanup pass so deferred owners are not stranded indefinitely.
+- The automatic drain uses the internal non-explicit retry mode. Ordinary deferred partial-Clone rollback failures remain deferred for caller-driven `RetryCleanup`; cleanup panics can still be retried at the safe quiescence boundary.
+- The existing concurrent Rollback/StageBatch test already asserts that all queues and order maps are empty after both batches return. No cleanup-count expectation was weakened.
+- No local Go test execution is available in this GitHub-only session. The patch is committed but remains unverified until focused tests run against the current HEAD.
+
+### Current follow-up status
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Rollback during concurrent StageBatch leaves two owners pending | Final-active-operation drain implemented; focused verification pending | 85% |
+| Rollback transient Release retry | Latest report lacks the current snapshot-clone/callback counters; inspect full focused output before changing cleanup behavior | 55% |
+| Reentrant Commit callback timeout | Current main includes the `stageOnce` guard; supplied stack still shows a channel-send block from a test source line that does not match the current file. Re-run against exact HEAD before changing production code | 50% |
+| Local focused verification | Not run in this GitHub-only session | 0% |
+
+Latest production fix: `4a1744a689d218bfcbb61785413cc32fdd824f9b`. Latest runtime test diagnostics remain in `internal/runtime/automation_owned_reference_test.go`. Continue to ignore CI results.
