@@ -1684,3 +1684,10 @@
 - Corrected `TestHostAdapterCloseDrainsIndependentDependentStageDuringCloneRollbackFailure`: `CloneOwnedObjectReferences` attempts rollback immediately on partial clone failure, so `failFirst` was consumed before Adapter.Close. The test now injects two failures (`failCalls: 2`) to cover initial rollback plus first Close retry, then verifies successful convergence on the second Close.
 - This is a test-fixture correction; no HostAdapter production behavior changed. Existing cleanup dependency semantics remain: independent dependent-stage work drains, Clone Rollback-dependent stage work waits, and Host Close is withheld until all obligations complete.
 - Commit: `73057b541445fc644c8c6a9d4e06816d82f0d96d`. Focused and adjacent local tests remain pending; no Go tests were executed through GitHub source editing. Ignore CI/Actions.
+
+
+## 2026-12-25 — Reentrant dependent registration after Clone Rollback retry
+
+- Fixed `TestHostAdapterCloseRetriesCloneTokenAfterReentrantDependentRegistration`: the original callback succeeded during the helper's initial clone rollback, so no pending cleanup handle existed and the helper returned the plain Retain error.
+- The fixture now fails its first Release to retain a retryable Clone Rollback handle, then registers the dependent Stage cleanup re-entrantly on the Adapter.Close retry. Production code unchanged.
+- Commit: `9cc0289fa40ed1b80b10ff2d43b16f68a5eb8c70`. Focused and adjacent local Go tests remain pending; no tests were run in this GitHub-only session. Ignore CI/Actions.
