@@ -857,3 +857,22 @@ Gate correction commit: `ae735befc3632a5f494d661c243098bad2ef00e1`.
 | Multiple independent cleanup-panic retention | Shared retry boundary corrected; tests not run | 75% |
 | Focused StageBatch regressions | Awaiting local execution | 0% |
 | Runtime package and full local Go suite | Pending focused verification | 0% |
+
+
+## 2026-12-24 — Cell Close/retry serialization and nested VARIANT lease regression
+
+- [x] Re-synchronized against the current `main` and traced the three supplied failures to two distinct areas: `AutomationOwnedReferenceCell.Close` racing an active retry pass, and a Windows nested-scope test observing a concurrent Close call rather than the original close attempt.
+- [x] Changed cell `Close` to use the same non-blocking cleanup gate as `RetryCleanup`. If a retry already owns the gate, terminal Close publishes the source owner into the pending queue instead of releasing it concurrently with the active batch.
+- [x] Added an explicit late-owner handoff and paired the retry pass's final queue observation with cleanup-gate release while holding `cell.mu`. This prevents an owner from being queued in the narrow interval after the retry's final drain check but before it releases the gate.
+- [x] Preserved LIFO order: owners registered re-entrantly by an active Release callback are drained before the older source owner queued by Close.
+- [x] Corrected `TestNativeVariantNestedDecodeReusesOuterScopeLeaseDuringClose` to await the original `scope.Close` attempt after releasing the outer lease. A second concurrent `Close` is intentionally non-blocking while a close pass is active and is not a completion barrier; the test now observes the close attempt it started.
+- [ ] Run the two cell Close/retry tests with `-count=1 -v` and the Windows nested lease test on Windows/amd64.
+- [ ] Run adjacent Runtime tests, then the full local `go test ./... -json -timeout=300s`. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Cell Close vs active RetryCleanup serialization | Implemented; local verification pending | 85% |
+| Reentrant owner/source LIFO ordering | Implemented; local verification pending | 85% |
+| Nested VARIANT outer-lease test completion observation | Test corrected; Windows execution pending | 90% |
+| Focused regression verification | Awaiting local execution | 0% |
+| Runtime package and full local Go suite | Pending focused verification | 0% |
