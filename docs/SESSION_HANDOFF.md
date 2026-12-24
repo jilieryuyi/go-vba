@@ -719,3 +719,14 @@ Next actions:
 - Re-run focused tests:
   `go test ./internal/interpreter -run '^(TestHostMemberMultidimensionalUDTArrayNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext)$' -count=1 -v -timeout 30s`
 - Check Child=2 and indexed Get=2, then verify Put counts, Resume Next continuation, and final alias values. Run adjacent proxy revision / reentrant setter / interface-view / UDT array tests before `go test ./...`. This session did not execute Go tests or CI.
+
+
+## Continuation — 2026-12-25 Host ByRef snapshot groups
+
+- Latest user output after the traversal-cache patch: Host Record getter `27/2`; indexed external Property Get `3/2`; after context reuse Child/Get cumulative totals `4/5` instead of `4/4`.
+- Diagnosis: UDT field proxy closures call their parent cell after the traversal cache is deactivated. Host member ByRef cells therefore need their own persistent borrowed-value snapshot. Also, separate explicit captures must each do one initial Get, but successful writes must publish to sibling capture snapshots; invalidating only by shared revision causes an extra Get. Failed writes need sibling revision rebase because the revision increments before setter dispatch.
+- Commits `67209ca`, `df44640`, `e92c6dc`, `ec88c6a`, `3272445` implement context-owned snapshot groups, successful-write propagation, rejected-write rebase, and Host member snapshot caching. Context close clears the new registry.
+- Re-run focused tests:
+  `go test ./internal/interpreter -run '^(TestHostMemberMultidimensionalUDTArrayNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext)$' -count=1 -v -timeout 30s`
+- Expected: Child=2 and Record=2 for the two source occurrences; indexed Get=2 and Put=2 for the alias-chain test; failure case Get=2/Put=1, then cumulative Child/Get=4/4 after context reuse. Also verify stored UDT values, Resume Next continuation, and no execution-state leak.
+- If focused tests pass, run adjacent Host member/property, indexed external property, UDT array, proxy revision, reentrant setter, and interface-view tests before `go test ./...`. No tests were run in this session; ignore CI/Actions.
