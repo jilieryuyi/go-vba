@@ -78,3 +78,15 @@ Verification: source review confirms recovery is restricted to the field's decla
 Progress: 4/4 completed (100%).
 
 Verification: source review confirms the field proxy now captures the concrete declaration matching the nested runtime UDT's identity. If lookup is unavailable and no exact registered identity match exists, the declaration remains unresolved rather than selecting a same-named type. Go tests were not executed in this remote-edit workflow. CI results are intentionally ignored as requested.
+
+
+## Current task: Duplicate nested UDT multidimensional array-field ByRef aliases
+
+- [x] Trace the multidimensional array-element-to-UDT-field proxy path and identify why the receiver's field declaration was unavailable.
+- [x] Recover the receiver UDT declaration by matching the array element's runtime type identity to its registered module declaration before resolving the requested field.
+- [x] Keep regression coverage in the existing `internal/interpreter/udt_test.go` test `TestDuplicateNestedUDTMultidimensionalArrayFieldByRefAliasesSurviveForwarding`; no new test file.
+- [x] Review the recovery path to ensure same-named Private UDT declarations are selected only by exact identity.
+
+Progress: 4/4 completed (100%).
+
+Verification: source review confirms the field proxy previously queried only the active lexical UDT registry for the array element's receiver type. When that lookup was suspended, the field's declared type was never discovered. It now recovers the receiver declaration from the runtime UDT identity registered to its owning module, then resolves the field metadata. Go tests were not executed in this remote-edit workflow. CI results are intentionally ignored as requested.
