@@ -1521,3 +1521,5 @@
 
 - Added TestCurrentOwnedHostArrayReadRetriesSourceReleaseFailure in the existing host_array_transaction_outcome_test.go. It covers the error path introduced by the ownership fix: a failed Release of the already-owned proxy read result is queued on the variable, Erase is prevented from committing, and Environment/Context teardown retries the outstanding release.
 - The test checks final active references and clone/release balance after Host properties are closed. This is a regression assertion only; it has not been executed locally in this environment.
+
+- Follow-up lifecycle hardening: currentOwnedValue now holds the owning Environment read lease across the complete read, clone, and source cleanup sequence. This prevents a reentrant Host Release callback from completing Environment.Close in the gap before a failed source Release is registered on the variable for retry. The focused test and lifecycle change are committed but have not been locally executed.
