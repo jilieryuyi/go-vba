@@ -1776,6 +1776,23 @@ func (tx *AutomationOwnedReferenceTransaction) closeOwnersIsolated(owners []*Aut
 		if closeErr != nil || stillPending {
 			tx.mergePendingLocked([]*AutomationOwnedValue{owner})
 		} else {
+			// A reentrant callback may have republished this owner while its
+			// isolated Release was in flight. Successful completion must clear
+			// those mirrors too, or a later retry pass can close it again.
+			remaining := tx.pending[:0]
+			for _, queued := range tx.pending {
+				if queued != owner {
+					remaining = append(remaining, queued)
+				}
+			}
+			tx.pending = remaining
+			immediate := tx.pendingImmediate[:0]
+			for _, queued := range tx.pendingImmediate {
+				if queued != owner {
+					immediate = append(immediate, queued)
+				}
+			}
+			tx.pendingImmediate = immediate
 			delete(tx.pendingOrder, owner)
 		}
 		tx.mu.Unlock()
