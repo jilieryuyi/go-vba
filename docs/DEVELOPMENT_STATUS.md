@@ -1040,3 +1040,12 @@
 - Re-read `internal/interpreter/context.go:4055-4124`. Procedure activation cleanup restores call depth, call stack, variables, module, static locals, resume state, and execute depth. Exit Sub/Function/Property is consumed only by its matching procedure kind; mismatches return `ErrInvalidExitTarget`; Property Get/Let/Set share the Exit Property acceptance path.
 - This establishes that the retained `unknown VBA identifier: CheckExit` report cannot be produced by the currently inspected Property Let rejects Exit Function subtest setup. It points to an older/different local test source or checkout, not evidence of a current-main production defect.
 - No source change is justified without a fresh local reproduction. No Go tests were run in this remote source-inspection session; CI remains intentionally ignored.
+
+
+## 2026-12-25 — Fix Property Get Exit matrix fixture
+
+- New local test output isolated the same `CheckExit` unknown-identifier failure to Property Get cases (including the accepted Exit Property case). This pinpointed the missing branch in the fixture rather than a production exit-signal defect.
+- In `TestProcedureExitSignalKindMatrix`, Property Get was incorrectly grouped with ordinary Sub/Function calls: it registered a class accessor but then registered/called `CheckExit` in a standard module. Property Get is now grouped with Property Let/Set in the class-module fixture, declared with no parameters and the existing Long return type, and invoked by evaluating `item.Value`. Let/Set remain invoked by assignment.
+- Kept the correction in the existing `internal/interpreter/on_error_test.go`; no new test file or production-code change.
+- Commit: `07d59df1e4ed25a2072ffc455d610711172a051b` (`test: invoke Property Get exit matrix through instance`). Development plan updated in the follow-up documentation commit.
+- Go tests were not executable in this GitHub source-editing session. The focused matrix test and full suite remain unverified; CI results are ignored.
