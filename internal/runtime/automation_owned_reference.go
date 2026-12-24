@@ -851,7 +851,7 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupAfterFinalOperation()
 	if !retry {
 		return nil
 	}
-	_, err := tx.retryCleanupStatus(false)
+	_, err := tx.retryCleanupStatus(true)
 	return err
 }
 
@@ -1711,7 +1711,7 @@ func (tx *AutomationOwnedReferenceTransaction) closeOwners(owners []*AutomationO
 	// older staged owner. Do not synchronously close that displaced owner
 	// while any cleanup callback is active: queue it for the next explicit
 	// retry, preserving the outer operation's isolation boundary.
-	if tx.activeCleanupOperations != 0 || tx.activeStageBatches > 1 {
+	if tx.activeCleanupOperations != 0 || tx.activeStageBatches > 1 || tx.activeStages != 0 {
 		// A nested StageBatch can run from a Release callback while the outer
 		// StageBatch is still closing its displaced owners. Keep the nested
 		// batch's displaced owners behind the outer batch even if that callback
@@ -1725,17 +1725,18 @@ func (tx *AutomationOwnedReferenceTransaction) closeOwners(owners []*AutomationO
 	}
 	hadPendingCleanup := len(tx.pending) != 0 || len(tx.pendingImmediate) != 0 || len(tx.pendingCloneCleanup) != 0
 	pendingOwners := len(tx.pending) != 0
+	terminalCloneRetry := tx.closed && tx.activeStages == 0
 	eligibleCloneCleanup := false
 	for _, cloneErr := range tx.pendingCloneCleanup {
 		if cloneErr == nil { continue }
-		if cloneErr.cleanupPanicked() || !cloneErr.deferFirstRetry {
+		if terminalCloneRetry || cloneErr.cleanupPanicked() || !cloneErr.deferFirstRetry {
 			eligibleCloneCleanup = true
 			break
 		}
 	}
 	tx.reserveCleanupOrderLocked(owners)
 	tx.mergePendingLocked(owners)
-	if hadPendingCleanup && (pendingOwners || !eligibleCloneCleanup) {
+	if hadPendingCleanup && (pendingOwners || !eligibleCloneCleanup) && !(terminalCloneRetry && eligibleCloneCleanup) {
 		// Do not retry older obligations as a side effect of Commit/Rollback.
 		// Still release this terminal operation's newly transferred owners now;
 		// leaving them behind the older queue would also suppress their callbacks.
@@ -1779,7 +1780,7 @@ func (tx *AutomationOwnedReferenceTransaction) closeOwners(owners []*AutomationO
 		return cleanupErr
 	}
 	tx.mu.Unlock()
-	_, err := tx.retryCleanupStatus(false)
+	_, err := tx.retryCleanupStatus(terminalCloneRetry)
 	return err
 }
 
@@ -2171,7 +2172,17 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 	if complete {
 		tx.cleanupRetryDeferred = false
 	}
+	// Terminal cleanup may have overlapped another pass. Clone scopes are
+	// deliberately skipped by overlapping passes; once the final pass exits,
+	// give those retained scopes one terminal retry instead of stranding them.
+	retryTerminalCloneCleanup := overlappedCleanupPass &&
+		tx.closed && tx.activeOperations == 0 && tx.activeCleanupOperations == 0 &&
+		tx.activeTerminalCleanupOperations == 0 && len(tx.pendingCloneCleanup) != 0
 	tx.mu.Unlock()
+	if retryTerminalCloneCleanup {
+		terminalComplete, terminalErr := tx.retryCleanupStatus(true)
+		return terminalComplete, errors.Join(result, terminalErr)
+	}
 	return complete, result
 }
 
