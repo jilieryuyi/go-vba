@@ -2028,3 +2028,23 @@ Code commit: `11736b7c3653d49e9846356ef8049c2e0c211106`.
 | Windows/amd64 focused verification | Pending | 0% |
 
 No Go tests were executed in this GitHub editing session. No test pass is claimed.
+
+
+## 2026-12-25 — StageBatch partial-Clone cleanup and concurrent rollback source audit
+
+- [x] Re-read the current `StageBatch` admission path: the transaction reserves the entire sorted batch sequence range before invoking provider Clone callbacks, and tracks active batch/operation counts until deferred handoff.
+- [x] Confirmed the retained partial-Clone path preserves the first rollback attempt performed by `NewAutomationOwnedValue`, queues its cleanup scope with the original acquisition sequence, and releases successfully cloned candidate owners through the isolated in-flight-claim path.
+- [x] Confirmed ordinary retained Clone rollback scopes remain behind explicit `RetryCleanup`; a terminal handoff may retry panic-classified cleanup only at its documented quiescence boundary. Retry batches merge owner and Clone obligations by acquisition sequence and release in reverse order.
+- [x] Re-read existing regressions for concurrent Rollback rejecting a late StageBatch, whole-batch sequence reservation, mixed Clone/owner cleanup failures, multiple independent cleanup panics, and concurrent partial-Clone cleanup queued behind another cleanup pass. Related tests remain in `internal/runtime/automation_owned_reference_test.go`; no new test file.
+- [x] No concrete invariant violation was established by static inspection, and no new local failure output was supplied. No speculative production edit was made.
+- [ ] Execute the focused StageBatch/concurrent rollback and partial-Clone cleanup regressions locally with `-count=1 -v`, then run `go test ./internal/runtime -count=1` and `go test ./... -json -timeout=300s`. This session cannot execute Go; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Whole-batch admission sequence and concurrent terminal rejection audit | Complete | 100% |
+| Partial-Clone first-attempt / explicit-retry boundary audit | Complete | 100% |
+| Mixed owner/Clone reverse-acquisition cleanup audit | Complete | 100% |
+| Focused StageBatch local verification | Pending | 0% |
+| Runtime package and full local suite | Pending | 0% |
+
+No Go tests were executed in this source-audit session.
