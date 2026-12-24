@@ -2291,6 +2291,10 @@ type completionRaceStageOwner struct {
 	onClose func()
 	calls int
 	failFirst bool
+	// failCalls injects a Release failure for each call number up to the
+	// configured count. It models repeated failures across initial rollback
+	// and subsequent explicit cleanup retries.
+	failCalls int
 }
 
 type completionRaceStageLease struct {
@@ -2307,7 +2311,7 @@ func (lease *completionRaceStageLease) Close() error {
 		return nil
 	}
 	lease.owner.calls++
-	if lease.owner.failFirst && lease.owner.calls == 1 {
+	if (lease.owner.failFirst && lease.owner.calls == 1) || lease.owner.calls <= lease.owner.failCalls {
 		return errors.New("injected initial clone rollback release failure")
 	}
 	if lease.owner.onClose != nil {
@@ -2764,7 +2768,11 @@ func TestStageSnapshotReleasePanicRetainsQueueAndRetries(t *testing.T) {
 }
 
 func TestCrossQueueCloneRollbackPrerequisiteBlocksDependentStageUntilRetry(t *testing.T) {
-	cloneOwner := &completionRaceStageOwner{failFirst: true}
+	// CloneOwnedObjectReferences makes one rollback Release attempt before
+	// returning its pending handle. Fail that attempt and the first explicit
+	// retry so this test can verify that the dependent queue stays blocked
+	// across a failed retry, then drains after the next retry succeeds.
+	cloneOwner := &completionRaceStageOwner{failCalls: 2}
 	cloneSource := runtimebridge.Array([]runtimebridge.Variant{
 		runtimebridge.ObjectValue(cloneOwner),
 		runtimebridge.ObjectValue(completionRaceFailRetainOwner{}),
@@ -2776,6 +2784,9 @@ func TestCrossQueueCloneRollbackPrerequisiteBlocksDependentStageUntilRetry(t *te
 	var handle *runtimebridge.PendingObjectReferenceCleanup
 	if !errors.As(cloneErr, &handle) || handle == nil {
 		t.Fatalf("partial clone error = %v, want pending rollback handle", cloneErr)
+	}
+	if cloneOwner.calls != 1 {
+		t.Fatalf("initial Clone Rollback Release calls = %d, want 1 before explicit retry", cloneOwner.calls)
 	}
 	dependentOwner := &completionRaceStageOwner{}
 	dependentSnapshot, err := runtimebridge.CloneOwnedObjectReferences(runtimebridge.ObjectValue(dependentOwner))
@@ -2819,8 +2830,8 @@ func TestCrossQueueCloneRollbackPrerequisiteBlocksDependentStageUntilRetry(t *te
 	if err := adapter.retryPendingCloneCleanup(); err != nil {
 		t.Fatalf("second Clone Rollback retry: %v", err)
 	}
-	if cloneOwner.calls != 2 || registry.Pending() != 1 {
-		t.Fatalf("Clone Rollback completion state: releases=%d pending=%d, want 2/1", cloneOwner.calls, registry.Pending())
+	if cloneOwner.calls != 3 || registry.Pending() != 1 {
+		t.Fatalf("Clone Rollback completion state: releases=%d pending=%d, want 3/1 (initial rollback plus two explicit retries)", cloneOwner.calls, registry.Pending())
 	}
 	if err := adapter.retryPendingDependentStageCleanup(); err != nil {
 		t.Fatalf("dependent Stage retry after Clone Rollback completion: %v", err)
