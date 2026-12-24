@@ -21,6 +21,7 @@ func (w *HostArgumentTransactionRegistryWAL) replayCompactSnapshotTail() error {
 	var expected uint64
 	var repairTailOffset int64
 	var repairTail bool
+	var discardWAL bool
 	for offset < size {
 		remaining := size - offset
 		if remaining < 4 {
@@ -94,6 +95,7 @@ func (w *HostArgumentTransactionRegistryWAL) replayCompactSnapshotTail() error {
 			if err := ValidateHostArgumentTransactionRegistryWALEntries(diskEntries); err != nil {
 				return err
 			}
+			discardWAL = true
 			break
 		}
 		if baselineSequence > 0 {
@@ -109,6 +111,7 @@ func (w *HostArgumentTransactionRegistryWAL) replayCompactSnapshotTail() error {
 			// already contains the resulting baseline, so this shorter
 			// contiguous prefix is safe to discard after transition checks.
 			if err := ValidateHostArgumentTransactionRegistryWALTail(snapshot.PreviousBaseline, diskEntries); err != nil { return err }
+			discardWAL = true
 			break
 		}
 		priorTail := diskEntries[:int(required)]
@@ -131,7 +134,13 @@ func (w *HostArgumentTransactionRegistryWAL) replayCompactSnapshotTail() error {
 	}
 
 	if err := ValidateHostArgumentTransactionRegistryWALTail(snapshot.Baseline, postBaseline); err != nil { return err }
-	if repairTail {
+	if discardWAL {
+		// The snapshot already includes every surviving frame in this
+		// validated prefix. Leaving those frames in place would make a later
+		// append start after stale sequence numbers, so the next recovery
+		// would see a gap (for example, 1 followed by 3).
+		if err := w.truncateTail(0); err != nil { return err }
+	} else if repairTail {
 		if err := w.truncateTail(repairTailOffset); err != nil { return err }
 	}
 	w.entries = append([]HostArgumentTransactionRegistryWALEntry(nil), postBaseline...)
