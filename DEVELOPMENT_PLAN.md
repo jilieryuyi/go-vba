@@ -3103,3 +3103,17 @@ Implementation commit: `e7a5299901f9d1a70ab4dee064040a914c6ba35d`.
 | On Branch 32767 range expectation reconciled with 0..255 rule | Complete | 100% |
 | Focused local test verification | Pending | 0% |
 | Adjacent and full-suite verification | Pending | 0% |
+
+## 2026-12-25 — Verify On Branch selector upper bound against VBA reference
+
+- [x] Checked the reported 32767 expectation against Microsoft Learn's On...GoSub/On...GoTo reference and the MS-VBAL runtime semantics: selector expressions are constrained to 0..255; values greater than 255 raise error 5, independently of whether they fit the VBA Integer type.
+- [x] Retained the corrected 32767 test expectation (error 5) and the existing 32768 Integer-conversion overflow case (error 6). The 255 in-range/past-list case continues without branching; 256 and 32767 are range errors.
+- [ ] Run the focused On GoSub midpoint and shared On Branch conversion/range tests on the exact current main checkout.
+- [ ] Run adjacent GoSub Return and Resume Next tests, then the interpreter package and full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Verify 0..255 selector rule against VBA reference | Complete | 100% |
+| Correct 32767 boundary expectation | Complete | 100% |
+| Focused local verification | Pending | 0% |
+| Adjacent and full-suite verification | Pending | 0% |
