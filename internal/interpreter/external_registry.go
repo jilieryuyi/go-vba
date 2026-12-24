@@ -1088,30 +1088,122 @@ func (c *EvaluationContext) invokeBoundExternalMember(object runtime.Object, bou
 
 
 type externalPropertyReadSnapshot struct {
-	mu sync.Mutex
-	value runtime.Variant
-	cached bool
-	revision uint64
+	mu         sync.Mutex
+	value      runtime.Variant
+	cached     bool
+	revision   uint64
 	generation uint64
 }
 
+type externalPropertyReadSnapshotGroup struct {
+	mu        sync.Mutex
+	snapshots map[*externalPropertyReadSnapshot]struct{}
+}
+
+func (g *externalPropertyReadSnapshotGroup) add(snapshot *externalPropertyReadSnapshot) {
+	if g == nil || snapshot == nil {
+		return
+	}
+	g.mu.Lock()
+	if g.snapshots == nil {
+		g.snapshots = make(map[*externalPropertyReadSnapshot]struct{})
+	}
+	g.snapshots[snapshot] = struct{}{}
+	g.mu.Unlock()
+}
+
+// publish propagates a committed value to every captured occurrence of the
+// same storage location. Each occurrence keeps its own initial Get, but later
+// alias reads observe the staged write without issuing another Host Get.
+func (g *externalPropertyReadSnapshotGroup) publish(value runtime.Variant, revision uint64, shared *atomic.Uint64) {
+	if g == nil {
+		return
+	}
+	g.mu.Lock()
+	snapshots := make([]*externalPropertyReadSnapshot, 0, len(g.snapshots))
+	for snapshot := range g.snapshots {
+		snapshots = append(snapshots, snapshot)
+	}
+	g.mu.Unlock()
+	for _, snapshot := range snapshots {
+		snapshot.replace(value, revision, shared)
+	}
+}
+
+// rebase keeps each occurrence's own last-known value after a rejected write.
+// assignValue advances the shared revision before invoking the Host setter, so
+// without rebasing sibling snapshots a failed Put would force an unnecessary
+// Get even though the Host explicitly rejected the write.
+func (g *externalPropertyReadSnapshotGroup) rebase(revision uint64, shared *atomic.Uint64) {
+	if g == nil {
+		return
+	}
+	g.mu.Lock()
+	snapshots := make([]*externalPropertyReadSnapshot, 0, len(g.snapshots))
+	for snapshot := range g.snapshots {
+		snapshots = append(snapshots, snapshot)
+	}
+	g.mu.Unlock()
+	for _, snapshot := range snapshots {
+		snapshot.rebase(revision, shared)
+	}
+}
+
 func (s *externalPropertyReadSnapshot) load(revision uint64) (runtime.Variant, bool, uint64) {
-	if s == nil { return runtime.Variant{}, false, 0 }
-	s.mu.Lock(); defer s.mu.Unlock()
-	if !s.cached || s.revision != revision { return runtime.Variant{}, false, s.generation }
+	if s == nil {
+		return runtime.Variant{}, false, 0
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.cached || s.revision != revision {
+		return runtime.Variant{}, false, s.generation
+	}
 	return s.value.Clone(), true, s.generation
 }
 
 func (s *externalPropertyReadSnapshot) store(value runtime.Variant, revision, generation uint64, shared *atomic.Uint64) {
-	if s == nil || runtime.HasOwnedObjectReferences(value) { return }
-	s.mu.Lock(); defer s.mu.Unlock()
-	if s.generation != generation || (shared != nil && shared.Load() != revision) { return }
+	if s == nil || runtime.HasOwnedObjectReferences(value) {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.generation != generation || (shared != nil && shared.Load() != revision) {
+		return
+	}
 	s.value, s.revision, s.cached = value.Clone(), revision, true
 }
 
+func (s *externalPropertyReadSnapshot) replace(value runtime.Variant, revision uint64, shared *atomic.Uint64) {
+	if s == nil || (shared != nil && shared.Load() != revision) {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.generation++
+	if runtime.HasOwnedObjectReferences(value) {
+		s.value, s.revision, s.cached = runtime.Variant{}, revision, false
+		return
+	}
+	s.value, s.revision, s.cached = value.Clone(), revision, true
+}
+
+func (s *externalPropertyReadSnapshot) rebase(revision uint64, shared *atomic.Uint64) {
+	if s == nil || (shared != nil && shared.Load() != revision) {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.cached {
+		s.revision = revision
+	}
+}
+
 func (s *externalPropertyReadSnapshot) invalidate() (runtime.Variant, bool, uint64) {
-	if s == nil { return runtime.Variant{}, false, 0 }
-	s.mu.Lock(); defer s.mu.Unlock()
+	if s == nil {
+		return runtime.Variant{}, false, 0
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	previous, hadPrevious := s.value.Clone(), s.cached
 	s.generation++
 	s.value, s.cached = runtime.Variant{}, false
@@ -1119,9 +1211,14 @@ func (s *externalPropertyReadSnapshot) invalidate() (runtime.Variant, bool, uint
 }
 
 func (s *externalPropertyReadSnapshot) restoreAfterRejectedWrite(previous runtime.Variant, hadPrevious bool, generation, revision uint64, shared *atomic.Uint64) {
-	if s == nil || !hadPrevious { return }
-	s.mu.Lock(); defer s.mu.Unlock()
-	if s.generation != generation || s.cached || (shared != nil && shared.Load() != revision) { return }
+	if s == nil || !hadPrevious {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.generation != generation || s.cached || (shared != nil && shared.Load() != revision) {
+		return
+	}
 	s.value, s.revision, s.cached = previous.Clone(), revision, true
 }
 
