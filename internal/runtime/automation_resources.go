@@ -215,9 +215,9 @@ func (s *AutomationResourceScope) OwnAfter(cleanup func() error, after ...*Autom
 }
 
 // BeginUse acquires a lease that keeps scope-owned resources alive until the
-// returned release function is called. Close prevents new leases and waits for
-// all existing leases before running cleanup. The release function is safe to
-// call more than once.
+// returned release function is called. Close prevents new leases immediately;
+// if leases are active, cleanup is deferred until the final release. The
+// release function is safe to call more than once.
 func (s *AutomationResourceScope) BeginUse() (func(), error) {
 	if s == nil {
 		return nil, errors.New("nil Automation resource scope")
@@ -709,10 +709,8 @@ func (r *AutomationResource) TransferTo(target *AutomationResourceScope) error {
 		return errors.New("target Automation resource scope is closing or already closed")
 	}
 	if source != nil {
-		// A completed Close pass may leave failed cleanup obligations in
-		// the source registry. Permit moving one such pending resource to a
-		// live target so another owner can retry it. Do not permit transfer
-		// while the close pass is still running, or after a successful pass.
+		// A Close request permanently seals the source scope against
+		// ownership transfer, even if failed cleanup obligations remain.
 		if source.closed || source.closing {
 			return errors.New("source Automation resource scope is closing or already closed")
 		}
