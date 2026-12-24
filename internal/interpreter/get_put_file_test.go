@@ -7570,10 +7570,12 @@ func TestBinaryAndRandomGetPartialReadNonEOFErrorPreservesState(t *testing.T) {
 			if !errors.Is(err, providerErr) || !bytes.Equal(got, wantData) {
 				t.Fatalf("%s partial Get = %q, %v; want two bytes and provider error", name, got, err)
 			}
+			// Failed reads preserve the last completed logical position;
+			// the underlying stream cursor still advances by the consumed prefix.
 			wantLoc := int64(1)
 			wantCursor := int64(6)
 			if mode == VBAFileBinary {
-				wantLoc = 4
+				wantLoc = 2
 				wantCursor = 4
 			}
 			if loc, err := ctx.Loc(144); err != nil || loc != wantLoc {
