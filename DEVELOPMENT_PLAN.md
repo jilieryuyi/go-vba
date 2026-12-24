@@ -1,5 +1,21 @@
 # Development Plan
 
+## Current task: Environment child registration versus parent Close contention
+
+- [x] Trace the race between `NewChildEnvironment` registration and `Environment.Close` through the parent dispatch lock.
+- [x] Confirm that `Close` intentionally uses `TryLock` to avoid deadlocking when a Host callback re-enters teardown; a transient `ErrEnvironmentClosing` is therefore a valid concurrent result while the child constructor still holds its read lease.
+- [x] Stabilize `TestEnvironmentChildCreationRacesWithParentClose` by retrying `Close` after the goroutines join when the first result is the transient `ErrEnvironmentClosing`, then assert the durable registered-child result `ErrEnvironmentCleanupPending`.
+- [x] Keep the regression in the existing `internal/interpreter/context_test.go`; no new test file and no production lock-semantic change.
+- [ ] Run the focused race test repeatedly and the interpreter package tests on a Go-capable checkout. CI results are intentionally ignored.
+
+Progress: 4/5 completed (80%).
+
+Verification: the test now distinguishes transient lock contention from the stable ownership-graph condition. The initial failed Close is retried only after child creation and parent Close goroutines have both returned; at that point a registered, still-open child must produce `ErrEnvironmentCleanupPending`. Tests have not been executed in this remote GitHub-edit workflow.
+
+---
+
+# Development Plan
+
 ## Current task: Scripting.Dictionary.Remove backing-array cleanup
 
 - [x] Inspect the failing test and the current Dictionary implementation on `main`.
