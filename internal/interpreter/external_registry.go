@@ -1088,18 +1088,18 @@ func (c *EvaluationContext) invokeBoundExternalMember(object runtime.Object, bou
 
 
 type externalPropertyReadSnapshot struct {
-	mu         sync.Mutex
-	value      runtime.Variant
-	cached     bool
-	revision   uint64
-	generation uint64
+	mu               sync.Mutex
+	value            runtime.Variant
+	cached           bool
+	revision         uint64
+	generation       uint64
+	ownerEnvironment *Environment
 }
 
 type externalPropertyReadSnapshotGroup struct {
 	mu        sync.Mutex
-	owner            *EvaluationContext
-	ownerEnvironment *Environment
-	snapshots        map[*externalPropertyReadSnapshot]struct{}
+	owner     *EvaluationContext
+	snapshots map[*externalPropertyReadSnapshot]struct{}
 }
 
 func (g *externalPropertyReadSnapshotGroup) add(snapshot *externalPropertyReadSnapshot) {
@@ -1135,7 +1135,7 @@ func (g *externalPropertyReadSnapshotGroup) publish(value runtime.Variant, revis
 				result = errors.Join(result, errors.New("cannot retain owned proxy snapshot without an EvaluationContext"))
 				continue
 			}
-			clones, err := g.owner.retainLValueVariantSnapshotsForEnvironment(g.ownerEnvironment, []runtime.Variant{value})
+			clones, err := g.owner.retainLValueVariantSnapshotsForEnvironment(snapshot.ownerEnvironment, []runtime.Variant{value})
 			if err != nil {
 				result = errors.Join(result, err)
 				continue
