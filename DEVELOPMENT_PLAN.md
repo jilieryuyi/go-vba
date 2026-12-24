@@ -2818,3 +2818,21 @@ Test commit: `3bcf7c2be5acb9054b1cb1880645ed7f64bf5d9d`. This adds regression co
 | Interpreter package and full local suite | Awaiting focused local test results | 0% |
 
 Regression commit: `90d82ad3a035335b280cb43e243f3e25bc2ec3e6`. Test-only change; no local Go tests executed. CI ignored.
+
+
+## 2026-12-25 — Preserve Resume cursor across On Error GoTo -1 in GoSub handlers
+
+- [x] Investigated the reported failures in `TestOnErrorGoToMinusOneInsideGoSubRetainsHandlerAndReturnAddress` and `TestOnErrorGoToMinusOneInsideNestedGoSubPreservesReturnFrames`.
+- [x] Root cause: `On Error GoTo -1` cleared `handlerActive`, which is correct for allowing a subsequent fault to re-enter the configured handler, but `ResumeStatement` also used that flag as the sole test for whether the current handler still had a valid Resume cursor. Consequently the handler's immediate `Resume Next` raised error 20; the configured handler then caught that secondary error, leaving the GoSub body and return frames unresumed.
+- [x] Added a separate `resumePending` state bit. `On Error GoTo -1` inside an active handler clears the active-error marker while retaining the pending Resume cursor; `Resume` consumes this permission. New handler activation and other On Error modes clear the bit. The reset operation also preserves the nested continuation payload needed by Resume.
+- [ ] Run the two reported GoSub regressions plus existing Resume-without-active-error and On Error GoTo -1 tests locally. No Go tests were executed in this remote GitHub editing session. CI ignored.
+- [ ] The reported unrelated-location transaction conflict points to an older source snapshot: in current `main`, the model begins with an empty read set, records only actual snapshot reads, and validates only the active staged overlay plus that read set. The supplied failing line number (1057) also predates the additional tests now present in that file. Pull latest `main` and rerun before changing the model again; do not weaken conflict validation.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| GoSub + On Error GoTo -1 Resume cursor | Production state separation committed; focused local execution pending | 90% |
+| Savepoint-aware transaction conflict model | Three rollback dependency regressions committed; reported unrelated conflict needs rerun on current main | 99% |
+| Enum declaration identity failure reproduction | Fresh latest-main local output still required; strict checks retained | 0% |
+| Interpreter package and full local suite | Full suite still reported timeout; focused reruns required | 0% |
+
+Production fix commit: `e51e27553c1946e804692ff5bc2e61d5fdf6bbb3`. Source inspection only; no local Go tests executed. CI ignored.
