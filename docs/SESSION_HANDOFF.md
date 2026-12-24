@@ -680,3 +680,14 @@ Next actions:
 - Then run adjacent external property identity, shared snapshot revision, re-entrant cache publication, interface-view, and UDT array alias tests, followed by the full local suite.
 - All related tests stay in existing interpreter test files. No new test file was added.
 - This session did not execute Go tests. Do not claim a pass until local output is supplied. Ignore CI/Actions results.
+
+
+## Continuation — 2026-12-25 Host UDT ByRef regression fixes
+
+- Latest supplied local run: full suite timed out after 5m15s with 360 failures; actionable visible failures were the three tests in `internal/interpreter/host_udt_array_byref_chain_test.go`.
+- New commits on `main`: `lvalue.go` now checks a normal member receiver's storage cell for UDT before Object conversion; `external_registry.go` now scopes indexed Property Get snapshots to each captured ByRef occurrence rather than merging distinct source occurrences globally. Shared revisions still coordinate invalidation after writes.
+- Rationale: two explicit expressions `root.Child.Item(0)...` should cause two initial Gets; recursive forwarding of either already captured ByRef argument should not add another Get. The Resume Next count expectation is aligned with the same behavior.
+- No test files were added and no assertions were weakened.
+- Next run:
+  `go test ./internal/interpreter -run '^(TestHostMemberMultidimensionalUDTArrayNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext)$' -count=1 -v -timeout 30s`
+- If these pass, run adjacent shared proxy revision/re-entrancy/interface-view/UDT array tests, then the full local suite. Do not use CI/Actions results. This session did not execute Go tests, so all verification remains pending.
