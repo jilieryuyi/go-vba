@@ -4183,3 +4183,23 @@ Verification: the failing lookup occurred before any array-field resolution beca
 | Real nested SAFEARRAY builder failure coverage | Existing integration regression retained; Windows execution pending | 100% |
 
 **Verification:** test structure and injected callback coverage inspected remotely. No Go tests were executed; CI results are excluded.
+
+
+## 2026-12-24 — Reconcile reported Print/SAFEARRAY failures with current main
+
+The supplied failure log matches an earlier source/test revision, not the current `main` HEAD (`178458e5db6ab5bcb474effaae3a02a55b4ff4d4`). The corresponding fixes are present:
+
+- [x] `TestVBAPrintWidthWrapsSpacingAndTab` expects two spaces: at Width 4, `Spc(5)` applies the modulo rule and emits one space; `Tab(3)` advances from the resulting column to the third one-based column and emits one more.
+- [x] `TestSequentialTextStatementsRejectIncompatibleFileModes` seeds the in-memory file before opening in Input mode (`d80f9a26`).
+- [x] `PositionPrintFileNumber` rejects an unrepresentable padding count before writing or calling `WritePrintSpacesFileNumber`; `WritePrintSpacesFileNumber` independently bounds `strings.Repeat` (`53d1c972`, `fcb983a8`).
+- [x] The obsolete `retainFailedNestedSafeArrayScope` reference is removed from the Windows test (`5d458350`); the scope-retry test was subsequently renamed to match its actual coverage (`12bf69c9`).
+- [ ] Re-run the reported focused tests against the current `main` checkout, then run interpreter/runtime packages and Windows SAFEARRAY tests. This remains pending; no test execution is claimed here.
+
+| Reported failure | Current main status | Evidence |
+|---|---|---|
+| Tab expected three spaces | Corrected expectation is two spaces | `e7f645dc` |
+| Input mode fixture not found | Input fixture pre-seeded | `d80f9a26` |
+| MaxInt64 Tab causes `strings.Repeat` panic | Overflow rejected before mutation/allocation | `53d1c972`, `fcb983a8` |
+| Undefined SAFEARRAY helper | Obsolete reference removed | `5d458350` |
+
+**Verification:** fetched current `main` source and commit history and inspected the relevant test/function bodies. The reported failures have not been re-executed in this environment; CI results are excluded.
