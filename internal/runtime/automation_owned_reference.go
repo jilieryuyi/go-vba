@@ -1286,7 +1286,15 @@ func (tx *AutomationOwnedReferenceTransaction) prunePendingOrderLocked() {
 		}
 	}
 	for owner := range tx.pendingOrder {
-		if _, retained := live[owner]; !retained {
+		if _, retained := live[owner]; retained {
+			continue
+		}
+		// A sequence can be reserved before its owner is published into
+		// staged/pending/in-flight state. Isolated cleanup and retry passes
+		// may run in that handoff window. Keep an unclean owner reservation;
+		// only a terminally-clean owner can be safely pruned without another
+		// ownership-set entry.
+		if owner == nil || owner.isClosedAndClean() {
 			delete(tx.pendingOrder, owner)
 		}
 	}
