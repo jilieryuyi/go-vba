@@ -10005,3 +10005,54 @@ func TestAutomationOwnedReferenceLifecycleStatusRetainsReentrantRetryIncompleteS
 		t.Fatalf("Close cell: %v", err)
 	}
 }
+
+
+func TestAutomationOwnedReferenceRetryCleanupDeduplicatesImmediateQueueMirror(t *testing.T) {
+	cell, err := NewAutomationOwnedReferenceCell("com/transaction/immediate-cleanup-dedup", AutomationValue{
+		VARTYPE: AutomationVTI4, Value: int32(1),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Rollback(); err != nil {
+		t.Fatalf("Rollback: %v", err)
+	}
+
+	releases := 0
+	scope := &AutomationResourceScope{}
+	resource, err := scope.Own(func() error {
+		releases++
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := &AutomationOwnedValue{
+		value: AutomationValue{VARTYPE: AutomationVTI4, Value: int32(2)},
+		cleanup: scope,
+		resources: []*AutomationResource{resource},
+	}
+	tx.mu.Lock()
+	tx.assignPendingOrderLocked(owner)
+	tx.pending = append(tx.pending, owner)
+	tx.pendingImmediate = append(tx.pendingImmediate, owner)
+	tx.mu.Unlock()
+
+	if err := tx.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup: %v", err)
+	}
+	if releases != 1 {
+		t.Fatalf("deduplicated cleanup Release calls = %d, want 1", releases)
+	}
+	_, complete := tx.LifecycleStatus()
+	if !complete {
+		t.Fatal("LifecycleStatus remained incomplete after deduplicated cleanup")
+	}
+	if err := cell.Close(); err != nil {
+		t.Fatalf("close cell: %v", err)
+	}
+}
