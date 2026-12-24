@@ -7,9 +7,9 @@
 - [ ] Run `go test ./internal/interpreter -run '^TestProcedureExitSignalKindMatrix$' -count=1 -v`; if it reproduces on the exact head, trace the actual dispatch path and make the narrowest correction in the existing test/module file.
 - [ ] Run adjacent TypeLib/Invoke and interpreter tests, then the full local `go test ./... -json -timeout=300s`. Ignore all CI results.
 
-Progress: 3/6 completed (50%). The remaining 50% requires a synchronized local Go checkout; this GitHub editing session can inspect and commit repository files but cannot execute the repository's Go test commands.
+Progress: 3/6 completed (50%). The remaining 50% requires evidence from the user's local Go checkout. This GitHub editing session can inspect and commit repository files but cannot execute the repository's Go test commands or read the user's local worktree.
 
-Latest verified remote `main` HEAD: `86ad918f0a7179fd0561943dc5392afb32d317c9`. The matrix source was re-fetched at this head and its Property Let/Set branches use `item.Value = 1` and `Set item.Value = source`; only the non-property branch invokes `CheckExit`. The reported `unknown VBA identifier: CheckExit` therefore still does not match the current committed source. No test pass is claimed. CI ignored.
+Latest verified remote `main` HEAD: `ab12324c4c865edfdd7d73de36d3ce434c1a97b9` (documentation-only commits after the source audit; interpreter source is unchanged). The matrix source was re-fetched at this head and its Property Let/Set branches use `item.Value = 1` and `Set item.Value = source`; only the non-property branch invokes `CheckExit`. The reported `unknown VBA identifier: CheckExit` therefore still does not match the current committed source. No test pass is claimed. CI ignored.
 
 ---
 
