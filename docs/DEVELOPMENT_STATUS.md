@@ -1052,3 +1052,12 @@
 
 
 - Follow-up source review caught that the initial mechanical edit did not retain the class registration/instance setup in the Property Get branch. Replaced the entire matrix function with a complete, internally consistent fixture: register class module, register source class for Set, instantiate object, declare `item`, then evaluate the Get member or execute Let/Set assignment. Follow-up commit: `bc1d2e4298ef0e110ee31809f19e9b287731ff75`. This supersedes the incomplete intermediate edit; tests remain unrun.
+
+
+## 2026-12-25 — Strengthen Property Get Exit matrix return assertion
+
+- Extended the existing `TestProcedureExitSignalKindMatrix` fixture to assert that a matching Property Get `Exit Property` returns its initialized Long value (`0`). Previously this branch discarded the returned Variant and verified only the absence of an error, leaving the return-slot behavior unasserted.
+- Kept the assertion in `internal/interpreter/on_error_test.go`; no new test file and no production change.
+- Static source audit confirmed the runtime consumes matching `Exit Property` at the procedure boundary and then reads the Function/Property Get return slot. The new assertion turns that behavior into an explicit regression check.
+- Commit: 284cce678ad1b2e10639571c21d79e8bf2fd4dce (`test: assert Property Get value after Exit Property`).
+- Focused Go test and full suite are still pending local execution. This session cannot run Go tests; no pass is claimed. CI results are ignored.
