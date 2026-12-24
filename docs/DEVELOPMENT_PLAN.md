@@ -1,3 +1,25 @@
+## 2026-12-24 — Reconcile the latest three Owned Reference runtime failures
+
+- [x] Re-fetched the latest remote `main` versions of `automation_owned_reference.go`, `automation_owned_reference_test.go`, and the existing `diagnose-owned-reference.ps1` runner.
+- [x] Verified that the retry implementation tracks overlapping retry epochs (`cleanupPassGeneration`), active operations, and all three pending queues before reporting completion.
+- [x] Traced the concurrent rejected-StageBatch path: rejected owners are published to `pending`; the final admitted StageBatch operation invokes `retryCleanupAfterFinalOperation` to drain deferred obligations. The test's residue assertion is present in the current file, but its current line differs from the supplied report.
+- [x] Compared the supplied failure locations with the current remote test source. In particular, current line 8379 is the reentrant callback's `Read unexpectedly succeeded` assertion, not the reported `transient Release failure`; current line 6314 is a wait/timeout branch, while the transaction-residue assertion occurs later. This is concrete evidence that the failing local checkout/source snapshot does not match current remote `main`.
+- [x] Added all three exact reported test names to the existing isolated/shared-process diagnostic runner; reused the current script and test file, creating no new files.
+- [ ] From the exact Windows checkout that produced the failure report, run `git pull --ff-only origin main`, confirm `git rev-parse HEAD` equals `git rev-parse origin/main`, and confirm `git status --short` is empty.
+- [ ] Run `./diagnose-owned-reference.ps1` and retain the printed SHA plus complete `go-vba-build/owned-reference-diagnostic.log`. The script checks each regression in a fresh process and then in one shared process; CI results are intentionally ignored.
+- [ ] Only if a regression reproduces against the exact synchronized SHA, inspect its complete failure output and state transition before changing production behavior. Do not mask a stale executable/source mismatch with speculative runtime changes.
+- [ ] After focused regressions pass, run the full local `go test ./... -json -timeout=300s` suite and investigate any local timeout separately from CI.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reconcile retry-completion failure against current source | Guard/epoch path verified; local exact-SHA reproduction pending | 90% |
+| Reconcile concurrent StageBatch rollback residue | Deferred cleanup drain path verified; local exact-SHA reproduction pending | 85% |
+| Reconcile rollback Release reentrancy failure | Supplied line/message mismatch confirmed; local exact-SHA reproduction pending | 90% |
+| Add three regressions to existing diagnostic runner | Committed on main | 100% |
+| Synchronize failing Windows checkout and run isolated/shared diagnostics | Awaiting local execution | 0% |
+| Root-cause and production fix, if exact-SHA reproduction warrants it | Blocked on reproduction | 0% |
+| Focused and full local verification | Pending | 0% |
+
 ## 2026-12-24 — Add the three reported lifecycle regressions to synchronized diagnostics
 
 - [x] Rechecked the latest remote `main` implementations and exact regression bodies. The reentrant retry path increments and compares `cleanupPassGeneration`; `Replace` rejects while `activeSnapshots > 0` and defers failed candidate cleanup; `snapshotPinned` retains nested clone rollback cleanup on the source owner when Begin fails.
