@@ -1,3 +1,23 @@
+## 2026-12-24 — Analyze newly reported Release-count regressions
+
+- [x] Recorded the user's latest failures: concurrent StageBatch first candidate Release count is 2 rather than 1; partial-clone Release attempts are 3 rather than 2 before explicit retry; Rollback reentrancy reports a transient Release failure.
+- [x] Identified a lifecycle boundary that needs targeted verification: `retryCleanupAfterFinalOperation` currently treats any non-empty pending owner/clone queue as eligible for a post-terminal retry. The partial-clone test explicitly distinguishes cleanup work whose next retry must remain caller-driven from cleanup that may be drained automatically after in-flight operations finish. Trace the full `deferFirstRetry` transitions and queue ownership on the exact failing revision before changing this function.
+- [x] Re-read the current-main `retryCleanupStatus(false)` clone selection: deferred ordinary clone rollback failures are intentionally retained for a later explicit retry; cleanup panics have a separate terminal-drain rule. Preserve this distinction when correcting any final-operation handoff.
+- [ ] Obtain exact local `git rev-parse HEAD` and `git status --short`. The reported local test line 8411/message does not match the current remote-main test source at line 8411 (the remote source has a different assertion there), so the supplied summary is not enough to safely map all three failures to current-main code.
+- [ ] Reproduce the three named tests individually against the exact local SHA, with full `-v` output and no truncated failure summary. Then compare that SHA to `origin/main`.
+- [ ] Trace the first candidate's two Release calls and partial clone's third Release attempt to their actual call sites. Do not weaken the exact-once assertions or suppress cleanup errors as a workaround.
+- [ ] Verify whether the Rollback transient failure is the expected injected first Release failure or an unexpected additional Release attempt / returned cleanup error at a different call site.
+- [ ] Only then patch production logic and add/adjust regression coverage in the existing `automation_owned_reference_test.go`; run focused tests before the full suite.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| RetryCleanupStatus empty reentrant probe fix | Committed; execution evidence still pending | 90% |
+| Concurrent StageBatch duplicate Release | New report; exact call-site trace pending | 40% |
+| Partial-clone extra Release before explicit retry | Retry-boundary candidate identified; exact SHA/call-site trace pending | 55% |
+| Rollback Release callback reentrancy | New report; local line/source mismatch needs exact SHA | 35% |
+| Focused Windows regression suite | Failing reports received; exact revision/full logs pending | 0% |
+| Full local Go test suite | Blocked by focused regressions/timeouts | 0% |
+
 ## 2026-12-24 — Recheck exact current main after lifecycle fixes
 
 - [x] Confirmed the current remote source blob for `internal/runtime/automation_owned_reference.go` is `728d4b2c588ab8c78e22d1b7f8ed96996ea9962c`; current test source blob is `70b70c1c72427d92764a40747ed1c622d275a49e`. Latest repository commit at inspection is `e3f37ef5ddc1282be9bd212a5a370bb0700b324c`.
