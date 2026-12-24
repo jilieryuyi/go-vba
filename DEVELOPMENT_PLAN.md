@@ -1,5 +1,21 @@
 # Development Plan
 
+## Current task: Err.Clear / Resume retry test expects the wrong Variant subtype
+
+- [x] Trace the failing assertion in `TestErrClearPreservesResumeRetryContinuation`: the retry produced numeric value 4, but the test called `Variant.Int64()` on the result.
+- [x] Confirm VBA `/` division of Variant operands produces a Double, even when the numeric result is integral; the observed value is a Double containing 4, not a failed retry or Empty result.
+- [x] Correct only the existing assertion in `internal/interpreter/on_error_test.go` to use `Float64()` for `quotient`; retain integer assertions for the other variables.
+- [x] Keep the regression in the existing `on_error_test.go`; no production behavior change and no new test file.
+- [ ] Run the focused test and adjacent Err.Clear / Resume retry tests in `internal/interpreter`. Ignore CI results.
+
+Progress: 4/5 completed (80%).
+
+Verification: source inspection confirms the interpreter's Variant subtype enumeration includes Double and `Variant.Float64()` is the appropriate accessor. The test's original `Int64()` check was invalid for a Variant division result. Tests have not been executed in this remote GitHub-edit workflow.
+
+---
+
+# Development Plan
+
 ## Current task: Epoch-guarded receipt test fixture missing atomic publication contract
 
 - [x] Trace `TestEpochGuardedReceiptStoreRejectsObsoleteOperationEpoch` to its static test lease validator, which implemented only preflight validation.
