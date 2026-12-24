@@ -4878,3 +4878,13 @@ The supplied failure log matches an earlier source/test revision, not the curren
 6. [ ] Run the full local Go suite only after focused tests pass; ignore CI.
 
 **Progress:** source and fixture corrections committed; Windows test execution remains pending.
+
+## 2026-12-25 — Invoke ByRef writeback close-race regression hardening
+
+1. [x] Extend the existing syscall/Close concurrency test with a real `VT_VARIANT | VT_BYREF` argument.
+2. [x] Have the fake COM syscall replace the pointed VARIANT after the concurrent Close request begins.
+3. [x] Assert caller-reference writeback receives the replacement value before Close completes.
+4. [ ] Execute the strengthened Windows regression and related ByRef/Invoke tests with `-count=1`.
+5. [ ] Run `go test ./internal/runtime` and then `go test ./...` locally after focused tests pass; ignore CI.
+
+**Progress:** regression committed; Windows execution remains pending.
