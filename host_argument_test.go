@@ -11605,7 +11605,7 @@ func (f *reentrantArrayLifecycleTransaction) StageArray(ctx context.Context, _ H
 func TestPublicHostTransactionArrayCallbacksRejectReentry(t *testing.T) {
 	location := runtimebridge.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
 	var adapter *publicHostArgumentTransactionAdapter
-	array, err := runtimebridge.ArrayWithBounds([]runtimebridge.ArrayBound{{Lower: 0, Upper: 0}}, runtimebridge.Nothing())
+	array, err := runtimebridge.ArrayWithBounds([]runtimebridge.ArrayBound{{Lower: 0, Upper: 0}}, runtimebridge.Long(0))
 	if err != nil { t.Fatal(err) }
 	metadata := HostArrayArgumentMetadata{ElementDefault: Value{inner: runtimebridge.Long(0)}, Bounds: []ArrayBound{{Lower: 0, Upper: 0}}}
 	arrayVariant := array
