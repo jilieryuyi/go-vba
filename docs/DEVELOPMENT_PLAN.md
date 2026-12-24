@@ -1,3 +1,21 @@
+## 2026-12-25 — Correct Host ParamArray and Coordinator Identity regression fixtures
+
+- [x] Corrected `TestHostParamArrayRejectsReferenceBeforeHostCallbacks`: a valid VBA ParamArray must be represented by a Variant array parameter (`IsArray: true`) in the AST. The previous fixture omitted array suffix metadata and was rejected during module registration before exercising Host callback preflight.
+- [x] Corrected `TestSnapshotHostArgumentTransactionsPreservesCoordinatorIdentityPanicCause`: use a fixed transaction descriptor whose declared CoordinatorID is supplied without invoking `Coordinator.Identity`. This lets snapshot validation independently exercise and contextualize the identity callback panic instead of panicking earlier inside the descriptor callback.
+- [x] Confirmed current main already contains the Variant UDT-field conversion fast path and the object-graph test declares `Child` as Variant. The reported unsupported class field type therefore indicates the local checkout has not incorporated the earlier fixture/converter correction; compare local HEAD with remote main before interpreting that failure as current-source behavior.
+- [ ] Run focused tests locally after pulling latest main. No local tests or compile run in this session.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| ParamArray preflight regression fixture | Corrected AST array metadata | 100% |
+| Coordinator Identity panic regression | Descriptor and Identity sampling separated | 100% |
+| Variant UDT object ownership regression | Current main fixture and converter already corrected; local sync check pending | 95% |
+| Focused interpreter tests | Not run | 0% |
+| Full Go suite | Not run | 0% |
+
+Implementation commit: `fb396608e05fc1081932de5bd1799335fb50c407`.
+---
+
 ## 2026-12-25 — Indexed property root detection decoupled from TypeLib type name
 
 - [x] Removed the redundant `typeName != ""` requirement from indexed-root detection. The explicit `indexed` bit is authoritative; a bound indexed Property Get must retain write-through semantics even when a provider supplies an empty TypeLib type-name string.

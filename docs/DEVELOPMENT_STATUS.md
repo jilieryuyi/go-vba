@@ -1,3 +1,10 @@
+## 2026-12-25 — Host ParamArray and Coordinator Identity test fixture corrections
+
+- `host_procedure_test.go`: ParamArray test now sets `IsArray: true`, matching the semantic AST contract for `ParamArray items()`.
+- `TestSnapshotHostArgumentTransactionsPreservesCoordinatorIdentityPanicCause` now uses `fixedHostTransactionDescriptorReference` with the expected coordinator ID literal, ensuring descriptor sampling does not invoke the panicking Identity callback. The snapshot code then independently samples Coordinator.Identity.
+- Current main already has `convertUDTFieldValueWithDeclaration`'s Variant clone path and a Variant declaration for the nested Class reference in `TestSourceByRefAliasStageRetainsNestedUDTObjectGraph`. The reported unsupported class field type is inconsistent with these checked-in sources and likely comes from an out-of-date local checkout.
+- Static review only; no local Go compile/tests run. CI/Actions ignored.
+
 ## 2026-12-25 — Indexed property root detection
 
 - Updated `indexedExternalPropertyAliasWriteThrough` to trust the explicit `externalPropertyReferenceKey.indexed` flag without additionally requiring `typeName` to be non-empty. The semantic classification is independent of whether the TypeLib provider populated a display/type name.

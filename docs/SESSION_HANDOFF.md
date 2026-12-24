@@ -1,3 +1,13 @@
+## Continuation — Host ParamArray / Coordinator Identity test setup
+
+- Latest implementation commit: `fb396608e05fc1081932de5bd1799335fb50c407`.
+- Pull latest `main` before rerunning. ParamArray regression now models the legal `Variant()` parameter with `IsArray: true`; Host reference rejection still happens before any adapter callback.
+- Coordinator panic regression now supplies a fixed descriptor (`CoordinatorID: "atomic-host-coordinator"`) without calling Identity from inside descriptor sampling. The snapshot code then independently calls Coordinator.Identity and must return the contextual Identity panic while preserving `errors.Is(panicCause)`.
+- Current main's UDT test has `Child As Variant`, and `convertUDTFieldValueWithDeclaration` returns `value.Clone()` for Variant fields. If local output still says unsupported UDT field type `SourceByRefAliasOwnedObject`, verify local HEAD and diff for both `internal/interpreter/host_udt_array_byref_chain_test.go` and `internal/interpreter/lvalue.go`; do not reapply a class-typed UDT field.
+- Focused command:
+  `go test ./internal/interpreter -run '^(TestHostParamArrayRejectsReferenceBeforeHostCallbacks|TestSnapshotHostArgumentTransactionsPreservesCoordinatorIdentityPanicCause|TestSourceByRefAliasStageRetainsNestedUDTObjectGraph)$' -count=1 -v -timeout 30s`
+- No local Go test/compile run here. Ignore CI/Actions.
+
 ## Continuation — indexed Property Get identity classification
 
 - Latest implementation commit: `a0f78059073da362d904e26073fd23696f2da9ea`.
