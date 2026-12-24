@@ -2650,3 +2650,13 @@ Commits: `7fa6bf7d47995622a20a365057dc6aafe652c89d` (alias map), `c78e0ec76b217b
 | Source Release cleanup diagnostics | Execute / failed Close / successful Close / Host teardown diagnostics present | 100% |
 | Runtime ownership corrections | Awaiting reproducible failure on exact main revision | 0% |
 | Focused and full local Go tests | Not run by this GitHub-only editing session | 0% |
+
+
+## 2026-12-25 — Cover pre-sampled empty Host ByRef identity
+
+- [x] Added `TestSnapshotHostArrayArgumentMetadataDoesNotResampleEmptyIdentity` to the existing `host_array_argument_test.go` file.
+- [x] The regression uses an adapter that implements `ArgumentReferenceIdentity` but returns an empty string, and supplies the already-sampled `map[int]string{0: ""}` snapshot to metadata preflight.
+- [x] The test asserts that the identity callback is not invoked again, metadata is read once, and no empty alias key is returned.
+- [ ] Run the focused metadata tests and full Go suite locally; this GitHub editing session does not execute Go tests.
+
+Commit: `e7d570c4c5a83ba765c1b2391b51ae8a08b2a4bf`. No production behavior changed.
