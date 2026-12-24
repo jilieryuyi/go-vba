@@ -2880,3 +2880,24 @@ GoSub Resume coverage commits: `1fa5badb1d805e4041565bd56a9e6ad034dcd68d`, `387e
 - [ ] Execute the focused suite from a local checkout before treating the new plain/named Resume cases as passing.
 
 Latest test assertion commit: `7c39d1b8088a7be23b6331cfb74fb1df3669c45a`. Remote source inspection only; no Go tests executed.
+
+
+
+## 2026-12-25 — Initialize scoped Host transaction read tracking
+
+- [x] Reproduced the reported panic by tracing `TestMemoryHostCoordinatorBeginsOneScopedTransactionForCanonicalLocations`: the scoped `beginForLocations` constructor populated the snapshot and staged map but omitted `readSet`, while `memoryHostTransaction.read` records actual snapshot reads into that map.
+- [x] Initialized `readSet` in the scoped transaction constructor, matching the ordinary `store.begin` constructor. This fixes the nil-map write without changing the scoped snapshot or conflict-validation semantics.
+- [x] Kept the regression in the existing `host_argument_transaction_model_test.go`; no new test file was created.
+- [ ] Run `TestMemoryHostCoordinatorBeginsOneScopedTransactionForCanonicalLocations` and the complete Host transaction model test group locally.
+- [ ] Re-run the two supplied GoSub/On Error GoTo -1 regressions against this exact latest `main` revision. The production `resumePending` separation and additional Resume coverage are already present in the current development history; the supplied output reports ErrResumeWithoutError (20), so verify the exact checkout and handler path before making another semantic change.
+- [ ] After focused tests pass, run `go test ./internal/interpreter -count=1`, then the full local suite. Ignore CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Scoped Host transaction read-set initialization | Source fix committed; local focused execution pending | 90% |
+| GoSub + On Error GoTo -1 Resume cursor | Prior production fix and plain/Next/named Resume regressions present; supplied failure requires fresh latest-main reproduction | 85% |
+| Savepoint-aware transaction conflict model | Three colocated rollback/read-dependency regressions committed; local execution pending | 99% |
+| Enum declaration identity failure reproduction | Fresh latest-main local output still required; strict checks retained | 0% |
+| Interpreter package and full local suite | Awaiting focused local verification | 0% |
+
+Host transaction constructor fix commit: `e606fdb4c4b50dd5e9d397c5f16d809af2014064`. Source-level correction only; no local Go tests were executed in this remote GitHub editing session. CI ignored.
