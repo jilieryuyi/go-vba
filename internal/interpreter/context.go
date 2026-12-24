@@ -7241,7 +7241,7 @@ func (c *EvaluationContext) executeResumableLoopBody(body []ast.Statement, exitT
 				continuation = remaining
 			}
 			if len(continuation) > 0 {
-				if err := c.executeWithGoSubFrames(continuation, cursor); err != nil {
+				if err := c.executeGoSubContinuationFrames(continuation, cursor); err != nil {
 					var exit *controlFlowSignal
 					if allowExit && errors.As(err, &exit) && exit.target == exitTarget {
 						cursor.frames = nil
