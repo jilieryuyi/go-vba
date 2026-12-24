@@ -1317,6 +1317,19 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 	var declaredUDTDeclaration *ast.UserTypeDeclaration
 	if declaredUDTType != "" {
 		declaredUDTDeclaration = c.lookupUserType(declaredUDTType)
+	} else if declaredType != nil && !declaredType.IsVariant && !declaredType.IsObject {
+		// A nested UDT field can be exposed while its declaring module's
+		// lexical lookup frame is suspended. The runtime field still carries
+		// the declaration name and identity; use that evidence to preserve the
+		// ByRef field proxy's type contract instead of treating it as an
+		// unsupported intrinsic declaration.
+		if fieldValue, fieldErr := current.Field(name); fieldErr == nil && fieldValue.Kind() == runtime.UserDefinedKind {
+			if actualName, nameErr := fieldValue.UserDefinedTypeName(); nameErr == nil &&
+				strings.EqualFold(actualName, declaredType.Name) {
+				declaredUDTType = actualName
+				declaredUDTDeclaration = c.lookupUserType(actualName)
+			}
+		}
 	}
 	if declaredType != nil && !declaredArray {
 		// This metadata is only used for scalar numeric coercion. Resolve
@@ -1332,6 +1345,11 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 		}
 	}
 	declaredUDTIdentity := c.userTypeIdentity(declaredUDTType)
+	if declaredUDTType != "" && declaredUDTIdentity == "" {
+		if fieldValue, fieldErr := current.Field(name); fieldErr == nil {
+			declaredUDTIdentity, _ = fieldValue.UserDefinedTypeIdentity()
+		}
+	}
 	arrayElementUDTType, arrayElementUDTIdentity := "", ""
 	fixedFieldLength, fixedField, fixedLengthErr := fixedStringLength(declaredType)
 	if fixedLengthErr != nil {
