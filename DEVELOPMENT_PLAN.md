@@ -1,3 +1,25 @@
+## 2026-12-25 — Correct Host cleanup regression fixtures and reconcile GoSub compile report
+
+- [x] Re-fetch the reported files from remote `main`. The current `internal/interpreter/gosub_test.go` already declares `wantCInt int64` in `TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion`; the reported undefined-field compile error is therefore stale/local-source divergence, not a defect in current remote `main`. No unnecessary edit was made.
+- [x] Correct the fork/join cleanup DAG fixture to match the registry contract: `AddCleanupDependency(dependent, prerequisite)` means the dependent must be cleaned first. The leaf is now dependent on each branch, and each branch is dependent on the root, so the root is correctly blocked until both branches complete.
+- [x] Correct `TestRetryPendingCloneCleanupContinuesAfterEarlierHandleFailure` fixture accounting: the later-registered handle now fails during initial Clone rollback but succeeds on its first adapter retry; the earlier handle remains the single failed pending handle. This matches the test's expected reverse-registration retry order and pending count.
+- [ ] Diagnose `TestStageArrayPartialNestedCloneRollbackCompletesBeforeHostClose`'s remaining retry-count mismatch. Keep its expected Host Close boundary and ownership assertions; do not weaken them or change production cleanup behavior without tracing the exact number of Release attempts.
+- [ ] Run the three focused Host regressions and GoSub selector test on the synchronized local `main` checkout.
+- [ ] Run the full local Go suite and triage the next deterministic failure. Ignore CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| GoSub selector compile report | Current remote source already contains the required field; local checkout synchronization required | 100% |
+| Fork/join dependency DAG fixture | Corrected dependency direction to match registry API | 100% |
+| Pending clone handle retry fixture | Corrected one-shot failure accounting | 100% |
+| Partial nested Clone Rollback retry count | Root cause not yet established | 25% |
+| Focused local verification | Not run in this GitHub editing session | 0% |
+| Full local Go suite | Not run in this GitHub editing session | 0% |
+
+Code commit: `45e9e366a30050996be9f441dbd8499faf2af5c3`. No Go tests were executed in this GitHub editing session; no test pass is claimed. CI ignored.
+
+---
+
 ## 2026-12-25 — Retain failed owned proxy-read cleanup at the context boundary
 
 - [x] Fix the identity-less Host array metadata regression fixture: the prior test used `countingHostArrayReference`, which implements `ArrayArgumentReferenceIdentity` even when both identity methods return empty strings. That is an invalid capability contract, not an identity-less adapter. Replace it with a dedicated reference type that implements `ArrayArgumentReference` but deliberately omits `ArrayArgumentReferenceIdentity`; keep the production rule that opted-in identity capabilities must return a non-empty matching identity.
