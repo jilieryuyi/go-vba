@@ -68,9 +68,9 @@ type NativeAutomationSafeArray struct {
 	activeReads   int
 	readDrain     chan struct{}
 	closeWait     bool
-	closeDone     chan struct{}
-	closeThreadID uint32
-	resource      *AutomationResource
+	closeDone              chan struct{}
+	closeCallbackThreadID uint32
+	resource               *AutomationResource
 	closeMu       sync.Mutex
 	cleanupMu       sync.Mutex
 	cleanupRetrying bool
@@ -188,14 +188,6 @@ func nativeSafeArrayBounds(portable []ArrayBound) ([]nativeSAFEARRAYBOUND, error
 // retainFailedNestedSafeArrayScope closes a nested construction scope after
 // ownership transfer fails. If native cleanup also fails, the parent scope
 // keeps the child scope reachable so its outstanding cleanup can be retried.
-func retainFailedNestedSafeArrayScope(parent, nested *AutomationResourceScope, cause error) error {
-	// Keep the child scope as an obligation of the parent construction
-	// transaction. The parent registered its descriptor first, so the
-	// resource scope's LIFO cleanup closes the child before the parent.
-	_, retainErr := parent.Own(nested.Close)
-	return errors.Join(cause, retainErr)
-}
-
 func BuildNativeAutomationSafeArray(value AutomationValue, scope *AutomationResourceScope) (*NativeAutomationSafeArray, error) {
 	if scope == nil {
 		return nil, fmt.Errorf("nil Automation resource scope")
@@ -284,26 +276,19 @@ func BuildNativeAutomationSafeArray(value AutomationValue, scope *AutomationReso
 			// Isolating the nested descriptor lets us transfer it into this
 			// temporary VARIANT without weakening the parent scope's lease.
 			nestedScope := &AutomationResourceScope{}
+			// Register the child scope before allocating anything inside it.
+			// On recursive construction or transfer failure, the parent LIFO
+			// close pass releases child resources before the outer descriptor.
+			if _, ownErr := scope.Own(nestedScope.Close); ownErr != nil {
+				return nil, fmt.Errorf("retain nested SAFEARRAY scope %d: %w", flatIndex, ownErr)
+			}
 			nested, err := BuildNativeAutomationSafeArray(item, nestedScope)
 			if err != nil {
-				// A failed recursive build can still leave its descriptor and
-				// temporary element cleanups owned by the child scope. Attempt
-				// cleanup immediately; if native destruction fails, transfer the
-				// still-live child scope into the parent for a later retry.
-				cleanupErr := retainFailedNestedSafeArrayScope(
-					scope,
-					nestedScope,
-					fmt.Errorf("marshal nested SAFEARRAY element %d: %w", flatIndex, err),
-				)
-				return nil, cleanupErr
+				return nil, fmt.Errorf("marshal nested SAFEARRAY element %d: %w", flatIndex, err)
 			}
 			nestedPointer, err := nested.TransferToVariant()
 			if err != nil {
-				return nil, retainFailedNestedSafeArrayScope(
-					scope,
-					nestedScope,
-					fmt.Errorf("transfer nested SAFEARRAY element %d: %w", flatIndex, err),
-				)
+				return nil, fmt.Errorf("transfer nested SAFEARRAY element %d: %w", flatIndex, err)
 			}
 			if err := nestedScope.Close(); err != nil {
 				// Transfer has already moved the descriptor into native.
@@ -720,7 +705,7 @@ func (array *NativeAutomationSafeArray) Close() error {
 			return array.retryVariantCleanups()
 		}
 		if array.closing {
-			if array.closeThreadID == threadID {
+			if array.closeCallbackThreadID == threadID {
 				array.closeMu.Unlock()
 				return ErrAutomationResourceCleanupInProgress
 			}
@@ -736,7 +721,6 @@ func (array *NativeAutomationSafeArray) Close() error {
 		}
 		array.closing = true
 		array.closeWait = true
-		array.closeThreadID = threadID
 		array.closeDone = make(chan struct{})
 		if array.activeReads > 0 && array.readThreads[threadID] > 0 {
 			// A COM callback re-entered Close on the thread that owns the active
@@ -761,6 +745,11 @@ func (array *NativeAutomationSafeArray) Close() error {
 // finishClose performs all potentially reentrant native cleanup without
 // holding closeMu. closing reserves the pointer until the attempt commits.
 func (array *NativeAutomationSafeArray) finishClose(pointer uintptr) error {
+	// Only callbacks executing on this thread may treat a concurrent Close as
+	// reentrant. Independent callers always wait on closeDone.
+	array.closeMu.Lock()
+	array.closeCallbackThreadID = nativeAutomationCurrentThreadID()
+	array.closeMu.Unlock()
 	// A temporary VARIANT may still own nested SAFEARRAY/interface references.
 	// Do not destroy the parent descriptor until every such temporary has been
 	// cleared successfully; otherwise a failed clear can leave ownership split
@@ -769,6 +758,11 @@ func (array *NativeAutomationSafeArray) finishClose(pointer uintptr) error {
 		array.closeMu.Lock()
 		array.closing = false
 		array.closeWait = false
+		array.closeCallbackThreadID = 0
+		if array.closeDone != nil {
+			close(array.closeDone)
+			array.closeDone = nil
+		}
 		array.closeMu.Unlock()
 		return cleanupErr
 	}
@@ -792,7 +786,7 @@ func (array *NativeAutomationSafeArray) finishClose(pointer uintptr) error {
 	}
 	array.closing = false
 	array.closeWait = false
-	array.closeThreadID = 0
+	array.closeCallbackThreadID = 0
 	if array.closeDone != nil {
 		close(array.closeDone)
 		array.closeDone = nil
