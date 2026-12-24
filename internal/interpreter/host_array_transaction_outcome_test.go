@@ -452,6 +452,8 @@ type hostArrayObjectReferenceState struct {
 	failReleaseOnce   bool
 	failReleaseIDs    map[string]bool
 	failedReleaseIDs  map[string]bool
+	failCloneIDs      map[string]bool
+	failedCloneIDs    map[string]bool
 	activeIDs         map[string]int
 	releaseAttempts   int
 }
@@ -463,6 +465,13 @@ type hostArrayObjectReference struct {
 }
 
 func (o *hostArrayObjectReference) CloneAutomationObjectReference() (runtime.Object, error) {
+	if o.state.failCloneIDs[o.id] && !o.state.failedCloneIDs[o.id] {
+		if o.state.failedCloneIDs == nil {
+			o.state.failedCloneIDs = make(map[string]bool)
+		}
+		o.state.failedCloneIDs[o.id] = true
+		return nil, fmt.Errorf("injected object-reference clone failure for %s", o.id)
+	}
 	o.state.active++
 	o.state.clones++
 	if o.state.activeIDs == nil {
@@ -608,6 +617,64 @@ func TestMultiTargetHostArrayTransactionsReleaseObjectSnapshotsAfterCommittedCom
 }
 
 
+
+
+
+// A transient Host proxy must transfer a failed partial-clone rollback to the
+// Context. The proxy variable itself is not registered in Environment.values,
+// so a variable-local retry queue would be abandoned during teardown.
+func TestCurrentOwnedHostArrayReadRetainsPartialCloneRollbackInContext(t *testing.T) {
+	state := &hostArrayObjectReferenceState{
+		failReleaseOnce: true,
+		failCloneIDs:    map[string]bool{"second": true},
+	}
+	source, err := runtime.ArrayWithBounds(
+		[]runtime.ArrayBound{{Lower: 0, Upper: 1}},
+		runtime.Nothing(),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := source.SetArrayAt([]int64{0}, runtime.ObjectValue(&hostArrayObjectReference{state: state, id: "first"})); err != nil {
+		t.Fatal(err)
+	}
+	if err := source.SetArrayAt([]int64{1}, runtime.ObjectValue(&hostArrayObjectReference{state: state, id: "second"})); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	proxy := &variable{
+		proxyContext:     ctx,
+		ownerEnvironment: ctx.Variables,
+		readValue: func() (runtime.Variant, error) {
+			return source, nil
+		},
+	}
+	if _, err := proxy.currentOwnedValue(); err == nil || !strings.Contains(err.Error(), "injected object-reference clone failure for second") {
+		t.Fatalf("currentOwnedValue error = %v, want injected partial-clone failure", err)
+	}
+	if got := len(ctx.pendingCloneCleanup); got != 1 {
+		t.Fatalf("pending Context clone rollback entries = %d, want 1", got)
+	}
+	if ctx.pendingCloneCleanup[0].cleanup == nil || ctx.pendingCloneCleanup[0].token == nil {
+		t.Fatal("pending Context clone rollback must retain its handle and dependency token")
+	}
+	if got := state.active; got != 1 {
+		t.Fatalf("active references after failed rollback = %d, want 1 retained for retry", got)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context.Close should retry partial-clone rollback: %v", err)
+	}
+	if got := len(ctx.pendingCloneCleanup); got != 0 {
+		t.Fatalf("pending Context clone rollback entries after Close = %d, want 0", got)
+	}
+	if got := state.active; got != 0 {
+		t.Fatalf("active references after Context.Close = %d, want 0", got)
+	}
+	if got := state.clones; got != state.releases {
+		t.Fatalf("object reference clone/release mismatch: clones=%d releases=%d", got, state.releases)
+	}
+}
 
 func TestCurrentOwnedHostArrayReadRetriesSourceReleaseFailure(t *testing.T) {
 	host := newObjectBearingOutcomeHostArrays(t)
