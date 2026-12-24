@@ -3911,3 +3911,12 @@ Verification: the failing lookup occurred before any array-field resolution beca
 - [ ] Run the targeted Windows test repeatedly and under the race detector where supported. Ignore CI results.
 
 **Verification:** the test synchronizes on the protected `closing/closeWait` reservation state rather than relying on scheduler timing. Go tests were not executed.
+
+
+## 2026-12-24 — Verify SAFEARRAY transfer reservation rollback after reader drain
+
+- [x] Added a regression test in the existing Windows SAFEARRAY test file for the failure path where TransferToVariant waits for an active Element reader but resource Disown is then rejected by an active scope lease.
+- [x] Asserted that the failed transfer returns no pointer, releases both reservation flags, leaves the descriptor owned and readable, and allows the scope to destroy it exactly once after the lease ends.
+- [ ] Run the targeted Windows test repeatedly and under the race detector where supported. Ignore CI results.
+
+**Verification:** the test synchronizes on the transfer reservation and active native read, then checks the post-failure state before allowing scope cleanup. Go tests were not executed.
