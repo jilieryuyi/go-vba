@@ -1223,7 +1223,7 @@ func (s *externalPropertyReadSnapshot) restoreAfterRejectedWrite(previous runtim
 }
 
 func (c *EvaluationContext) registeredExternalPropertyCell(
-	object runtime.Object, memberName string, arguments []*ast.Argument,
+	object runtime.Object, memberName string, arguments []*ast.Argument, caches ...*lvalueResolutionCache,
 ) (*variable, bool, error) {
 	getBound := c.registeredExternalMember(object, memberName, typelib.InvokePropertyGet)
 	if getBound == nil {
@@ -1253,6 +1253,15 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 	// clones would give repeated captures of the same source location different
 	// identities and cause redundant Property Get calls during ByRef forwarding.
 	referenceIdentity := externalPropertyReferenceIdentity(object, getBound, memberName, supplied)
+	var traversalCache *lvalueResolutionCache
+	if len(caches) > 0 {
+		traversalCache = caches[0]
+	}
+	if traversalCache != nil && traversalCache.active && isComparableStorageIdentity(referenceIdentity) {
+		if cached := traversalCache.proxies[referenceIdentity]; cached != nil {
+			return cached, true, nil
+		}
+	}
 	sharedRevision := c.sharedProxyRevision(referenceIdentity)
 	// Keep one read snapshot per captured ByRef occurrence. Two explicit
 	// source occurrences that address the same Host property each perform
@@ -1352,7 +1361,11 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 		return err
 	}
 	cell := c.attachProxyRevision(&variable{name: memberName, readValue: read, writeValue: write, referenceIdentity: referenceIdentity})
-	return bindHostMemberLocationRevision(object, memberName, externalRevisionArguments(supplied), cell), true, nil
+	cell = bindHostMemberLocationRevision(object, memberName, externalRevisionArguments(supplied), cell)
+	if traversalCache != nil && traversalCache.active && isComparableStorageIdentity(referenceIdentity) {
+		traversalCache.proxies[referenceIdentity] = cell
+	}
+	return cell, true, nil
 }
 
 func (c *EvaluationContext) readRegisteredExternalMember(object runtime.Object, memberName string) (runtime.Variant, bool, error) {
