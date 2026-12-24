@@ -1,3 +1,22 @@
+## 2026-12-25 — Refine root-reference contract and ByRef staging design
+
+- [x] Cross-checked the new partial-retention test against the established Class lifecycle contract recorded in the preceding handoff. `Evaluate(New ...)` returns a raw object Variant; `newClassInstance` starts with zero counted references. The test does not acquire a caller lease before invoking `CloneOwnedObjectReferencesFor`, so expecting one caller-only reference after rollback is not currently justified by the fixture.
+- [x] Confirmed why a blanket initial reference is unsafe: `TestMutuallyOwnedClassInstancesCanDisposeWithoutRecursiveReentry` expects each newly created instance to have exactly one reference from the opposite instance's field. Adding an implicit root reference would change those established counts and interfere with cycle teardown.
+- [x] No runtime ownership code or test assertion was changed. Do not weaken clone rollback: it must still release every lease acquired by the failed clone transaction.
+- [ ] Resolve the contract at the test/API boundary: determine the supported explicit operation for acquiring a caller-owned Class lease, then have the regression fixture acquire that lease before cloning and release it afterward. If no such public operation exists, design a coherent root-lease API including matching ReleaseObject and cycle semantics before implementation.
+- [x] Confirmed the ByRef duplicate setter mechanism from the latest source-level handoff: each explicit ByRef source is captured independently, each parameter cell is bound directly, and each nested UDT proxy assignment propagates immediately to its parent Host member. The current Host Automation transaction scope does not cover ordinary source-language procedure activations.
+- [ ] Implement call-scoped write-back staging for parameter aliases sharing stable Host storage identity. Preserve one getter per explicit source occurrence, let sibling aliases observe the latest staged UDT graph, commit one setter after successful procedure completion, and specify failure/Resume Next/partial-exit semantics.
+- [ ] Keep regression coverage in `host_recursive_object_retention_atomicity_test.go` and `host_udt_array_byref_chain_test.go`. Run focused tests locally before the package/full suite; ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Recursive Class retention rollback | Current test's caller-lease precondition is inconsistent with the zero-root-lease model; fixture/API contract resolution required | 45% |
+| Host UDT-array nested ByRef alias write-back | Duplicate immediate parent propagation understood; call-scoped staging design pending | 40% |
+| Focused interpreter verification | Awaiting implementation and local Windows execution | 0% |
+| Full local Go test suite | Pending focused fixes/contract resolution | 0% |
+
+---
+
 ## 2026-12-25 — Investigate recursive Class retention rollback and Host UDT-array ByRef write-back
 
 - [x] Confirmed the reported regression tests are present on current `main`: `TestCloneOwnedObjectReferencesForRollsBackPartialArrayRetention`, `TestHostMemberUDTArrayNestedFieldByRefAliasChain`, and `TestHostMemberMultidimensionalUDTArrayNestedFieldByRefAliasChain`.
