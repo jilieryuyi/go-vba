@@ -816,6 +816,9 @@ func callPublicHostTransactionResult[T any](name string, callback func() (T, err
 				cause = errors.Join(ErrHostArgumentCommitOutcomeUnknown, cause)
 			}
 			message := "Host transaction " + name + " callback panicked: " + safePublicHostPanicMessage(recovered)
+			if name == "Commit" {
+				message += "; commit outcome is unknown"
+			}
 			err = &publicHostCallbackError{message: message, cause: cause}
 		}
 	}()
