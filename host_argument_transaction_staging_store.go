@@ -66,6 +66,7 @@ type hostArgumentTransactionStagingEnvelope struct {
 	Fingerprint string `json:"fingerprint"`
 	Payload []byte `json:"payload"`
 	PayloadSHA256 string `json:"payload_sha256"`
+	EnvelopeSHA256 string `json:"envelope_sha256"`
 }
 
 // A bounded lock stripe set keeps per-operation Save serialization without
@@ -160,6 +161,8 @@ func (s *FileHostArgumentTransactionStagingStore) Save(ctx context.Context, requ
 		Payload: append([]byte(nil), payload...),
 		PayloadSHA256: hex.EncodeToString(sum[:]),
 	}
+	envelope.EnvelopeSHA256, err = hostArgumentTransactionStagingEnvelopeChecksum(envelope)
+	if err != nil { return err }
 	data, err := json.Marshal(envelope)
 	if err != nil { return fmt.Errorf("govba: encode staging payload: %w", err) }
 	if existing, readErr := readHostArgumentTransactionStagingFileAtRoot(s.root, filepath.Base(path), s.rootInfo); readErr == nil {
@@ -213,6 +216,29 @@ func writeHostArgumentTransactionStagingFile(file *os.File, data []byte) error {
 	return nil
 }
 
+func hostArgumentTransactionStagingEnvelopeChecksum(envelope hostArgumentTransactionStagingEnvelope) (string, error) {
+	// Protect the request-binding metadata as well as the payload digest. The
+	// payload checksum alone cannot distinguish a damaged fingerprint field
+	// from a legitimate request made with a different fingerprint.
+	binding := struct {
+		Version uint32 `json:"version"`
+		DomainIdentity string `json:"domain_identity"`
+		OperationID string `json:"operation_id"`
+		Fingerprint string `json:"fingerprint"`
+		PayloadSHA256 string `json:"payload_sha256"`
+	}{
+		Version: envelope.Version,
+		DomainIdentity: envelope.DomainIdentity,
+		OperationID: envelope.OperationID,
+		Fingerprint: envelope.Fingerprint,
+		PayloadSHA256: envelope.PayloadSHA256,
+	}
+	data, err := json.Marshal(binding)
+	if err != nil { return "", fmt.Errorf("%w: encode envelope integrity binding: %v", ErrHostArgumentTransactionStagingCorrupt, err) }
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:]), nil
+}
+
 func validateExistingHostArgumentTransactionStaging(data []byte, request HostArgumentTransactionOperationRequest, payload []byte) error {
 	envelope, err := decodeHostArgumentTransactionStaging(data, request)
 	if err != nil { return err }
@@ -228,11 +254,16 @@ func decodeHostArgumentTransactionStaging(data []byte, request HostArgumentTrans
 	var trailing any
 	if err := decoder.Decode(&trailing); err != io.EOF { return envelope, fmt.Errorf("%w: trailing envelope data", ErrHostArgumentTransactionStagingCorrupt) }
 	if envelope.Version != hostArgumentTransactionStagingVersion { return envelope, fmt.Errorf("%w: unsupported version %d", ErrHostArgumentTransactionStagingCorrupt, envelope.Version) }
+	sum := sha256.Sum256(envelope.Payload)
+	if envelope.PayloadSHA256 != hex.EncodeToString(sum[:]) { return envelope, ErrHostArgumentTransactionStagingCorrupt }
+	integrity, err := hostArgumentTransactionStagingEnvelopeChecksum(envelope)
+	if err != nil { return envelope, err }
+	if envelope.EnvelopeSHA256 == "" || envelope.EnvelopeSHA256 != integrity {
+		return envelope, ErrHostArgumentTransactionStagingCorrupt
+	}
 	if envelope.DomainIdentity != request.DomainIdentity || envelope.OperationID != string(request.OperationID) || envelope.Fingerprint != request.Fingerprint {
 		return envelope, ErrHostArgumentTransactionFingerprintMismatch
 	}
-	sum := sha256.Sum256(envelope.Payload)
-	if envelope.PayloadSHA256 != hex.EncodeToString(sum[:]) { return envelope, ErrHostArgumentTransactionStagingCorrupt }
 	return envelope, nil
 }
 
