@@ -2945,3 +2945,15 @@ This correction supersedes the tentative nested-frame state-loss explanation in 
 - [ ] Run the existing plain Resume retry, named Resume, single-GoSub, and nested-GoSub reset tests after the focused regression. Local execution remains pending; CI ignored.
 
 This is a diagnostic regression addition, not a claim that the failing behavior is fixed.
+
+
+## 2026-12-25 — Preserve GoSub return cursors across nested If/Select execution
+
+- [x] Trace the Select Case failure to nested statement execution: the outer procedure frame owns the GoSub return stack, but branch bodies call `Execute` with a fresh empty cursor. A `Return` inside the selected Case therefore incorrectly observes an empty stack and raises error 3.
+- [x] Add a statement-dispatch-scoped active GoSub cursor. Nested `Execute` calls at the same procedure call depth borrow that cursor; nested procedure calls at a different call depth still receive an independent cursor. The owning frame synchronizes the cursor after the statement returns.
+- [x] This same handoff addresses the GoSub retry symptom where a single-line If body executes under a fresh cursor and loses the saved GoSub return address during Resume replay.
+- [x] Make the test-only memory transaction model lazily initialize `readSet` on first read, so an omitted map in any fixture cannot panic. The scoped coordinator constructor already initializes the map; the reported panic is not reproducible from that constructor as currently stored and may reflect a run against an earlier revision.
+- [ ] Run the focused regressions locally: `TestReturnFromSelectCaseGoSubTargetRestoresCallerContinuation`, `TestOnErrorGoToMinusOneInsideGoSubAllowsPlainResumeRetry`, `TestOnErrorGoToMinusOneInsideGoSubAllowsResumeLabel`, and `TestOnErrorGoToMinusOneInsideSingleLineIfRetainsResumeCursor`.
+- [ ] Run the interpreter package and full suite after focused tests. Local execution remains pending; CI ignored.
+
+The cursor change is a production behavior fix; the read-set guard is defensive test-model hardening. Neither is marked verified until local test output is supplied.
