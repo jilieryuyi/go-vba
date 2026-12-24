@@ -4537,3 +4537,28 @@ The supplied failure log matches an earlier source/test revision, not the curren
 | Full local suite with complete failure output | Pending focused verification | 0% |
 
 **Verification boundary:** current `main` source and test bodies were fetched and inspected; no Go tests were executed in this session. The supplied 200-failure run is a local result, not CI, and its retained failures do not override the matching current-main implementation. No production change is justified until the exact current-main worktree reproduces a focused failure.
+
+
+
+## 2026-12-24 — Prepare exact focused commands for the resource lease checkpoint
+
+- [x] Re-fetch main at `77b4e8fe03463f210c5177b38f816c834ff14629` and inspect the complete current transfer regression and Windows SAFEARRAY decode lease test.
+- [x] Confirm the portable transfer regression is colocated in `internal/runtime/automation_resources_test.go` and contains both the single-resource and dependency-group subtests.
+- [x] Confirm `TestNativeAutomationSafeArrayDecodeHoldsScopeLeaseAcrossAllElements` is Windows-specific and resides in `internal/runtime/automation_safearray_decode_lease_windows_test.go`; it blocks the first element callback, waits until the source scope publishes closing, then verifies both elements decode before source cleanup.
+- [x] Reconfirm `TransferTo` and `TransferResourcesTo` reject a source scope whose Close has been requested. No production edit is warranted from the currently available evidence.
+- [ ] On the originating local checkout, capture `git branch --show-current`, `git rev-parse HEAD`, and `git status --short`; synchronize to main only after preserving any intended local changes.
+- [ ] Run portable regression: `go test ./internal/runtime -run '^TestAutomationResourceTransfersRejectClosedSourceWithPendingCleanup$' -count=1 -v`.
+- [ ] On Windows/amd64, run native regression: `go test ./internal/runtime -run '^TestNativeAutomationSafeArrayDecodeHoldsScopeLeaseAcrossAllElements$' -count=1 -v`.
+- [ ] If both focused regressions pass, run neighboring resource-scope/SAFEARRAY tests, then `go test ./... -json -timeout=300s`; retain complete output. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Verify exact current-main transfer test and implementation | Complete by source inspection | 100% |
+| Verify exact Windows decode-lease test and platform requirement | Complete by source inspection | 100% |
+| Provide reproducible focused commands | Complete | 100% |
+| Obtain originating local checkout metadata | Blocked on local environment | 0% |
+| Execute portable focused regression | Pending local Go execution | 0% |
+| Execute Windows/amd64 focused regression | Pending Windows Go execution | 0% |
+| Neighboring tests and full local suite | Pending focused tests | 0% |
+
+**Verification boundary:** only GitHub main source and tests were inspected; no test command was executed in this session. CI results are intentionally excluded.
