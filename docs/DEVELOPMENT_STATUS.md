@@ -1577,3 +1577,10 @@
 | Reported error 20 root cause | Runtime trace needed | 60% |
 | Runtime fix | Not justified | 0% |
 | Local verification | Pending | 0% |
+
+## 2026-12-25 — On GoSub continuation and On Branch upper-bound regressions
+
+- Updated the existing gosub_test.go test in place; no new test file. TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion now initializes selected to 3 before the branch and tracks caller continuation separately in afterGoSub. A selected GoSub target writes 1 or 2, then Return resumes the caller without erasing that evidence. Fall-through selectors retain 3.
+- In the shared GoTo/GoSub selector table, 32767 now expects error 5 because it exceeds the explicit 0..255 On Branch selector range; 256 already tests the same range rejection. 32768 remains the Integer conversion-overflow case (error 6).
+- No production code changed: the reported selected = 3 was caused by the test overwriting its own result after Return; the reported error 5 matches the current upper-bound check.
+- Local Go tests were not executed in this GitHub-only session. Focused verification remains pending. Ignore CI/Actions.
