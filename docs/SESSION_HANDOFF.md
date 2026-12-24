@@ -1027,7 +1027,7 @@ Important newly verified contract conflict:
 
 ## Continuation — expose actual Err.Number value in failure output
 
-- Latest diagnostic test commit: `188e7ad0ce1c56cc2ddf2120600a570f585cc6e1`.
+- Latest diagnostic test commit: `49df430a60c2200300c9a80e4f2fb2b342f3b82a`.
 - The prior failure text printed the Variant struct but omitted the integer returned by `Int64()`. Do not interpret a field inside that struct as the VBA error number.
 - The GoSub boundary assertion now prints both the Variant and `Int64` numeric result. The GoTo handler already captures Err.Number before its first other statement.
 - No runtime mapping or error-state code changed because the latest report does not yet establish the actual integer value.
