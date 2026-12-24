@@ -4611,3 +4611,15 @@ The supplied failure log matches an earlier source/test revision, not the curren
 | Full local suite | Pending focused verification | 0% |
 
 **Verification boundary:** current-main source and test bodies were inspected only. No Go tests were executed; CI is intentionally ignored.
+
+
+## 2026-12-24 — Trace Begin failure ownership through the full transaction path
+
+- [x] Trace `BeginAutomationOwnedReferenceTransaction` from source pinning through `snapshotPinned`, failed snapshot handling, and return.
+- [x] Confirm that on nested clone failure, `snapshotPinned` first calls `finishSnapshot`; with no concurrent cell detach, the source owner remains the live `cell.owner`. The nested rollback scope is retained on that owner's `pendingCleanup` queue.
+- [x] Confirm the Begin failure branch appends the source owner to `cell.pending` only if `cell.owner != item.owner` or the cell is closed. This avoids duplicating the live owner in the detached-owner queue.
+- [x] Confirm `AutomationOwnedReferenceCell.RetryCleanup` retries the live owner's pending cleanup as well as detached pending owners; this matches the ownership location chosen by `snapshotPinned`.
+- [ ] Do not change this ownership handoff or the test's queue assertion until the originating local source and expected ownership contract are confirmed. A change that enqueues the still-live owner in `cell.pending` risks duplicate Close/Release.
+- [ ] Request local metadata and focused test output before selecting the next code/test change.
+
+**Audit note:** no additional production defect was established by this trace. The reentrant cleanup pass-generation change remains unverified by local Go execution.
