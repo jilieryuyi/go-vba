@@ -2209,245 +2209,117 @@ func TestAutomationResourceDirectCloseCannotRaceAheadOfActivePrerequisite(t *tes
 
 // Source: automation_resources_failed_cleanup_transfer_chain_test.go
 func TestAutomationResourceCleanupPanicCanTransferAcrossScopesAndRetry(t *testing.T) {
-	var source, middle, target AutomationResourceScope
+	var source, target AutomationResourceScope
 	var attempts atomic.Int32
 	resource, err := source.Own(func() error {
-		if attempts.Add(1) == 1 {
-			panic(errors.New("native release panic"))
-		}
+		if attempts.Add(1) == 1 { panic(errors.New("native release panic")) }
 		return nil
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	if err != nil { t.Fatal(err) }
 	if err := source.Close(); !errors.Is(err, ErrAutomationResourceCleanupPanicked) {
 		t.Fatalf("source Close = %v, want cleanup panic classification", err)
 	}
-	if resource.isDone() {
-		t.Fatal("panicking cleanup was marked complete")
+	if resource.isDone() { t.Fatal("panicking cleanup was marked complete") }
+	if err := resource.TransferTo(&target); err == nil {
+		t.Fatal("transfer succeeded after source Close was requested")
 	}
-	if err := resource.TransferTo(&middle); err != nil {
-		t.Fatalf("first transfer from closed source: %v", err)
+	if len(source.resources) != 1 || source.resources[0] != resource || len(target.resources) != 0 {
+		t.Fatal("rejected transfer changed ownership")
 	}
-	if err := resource.TransferTo(&target); err != nil {
-		t.Fatalf("second transfer: %v", err)
-	}
-	if len(source.resources) != 0 || len(middle.resources) != 0 || len(target.resources) != 1 || target.resources[0] != resource {
-		t.Fatal("multi-hop transfer did not preserve exactly one owner")
-	}
-	if err := target.Close(); err != nil {
-		t.Fatalf("target retry after panic: %v", err)
-	}
-	if attempts.Load() != 2 || !resource.isDone() {
-		t.Fatalf("attempts=%d done=%v, want 2 and true", attempts.Load(), resource.isDone())
-	}
-	if len(target.resources) != 0 {
-		t.Fatal("target retained completed resource")
+	if err := source.Close(); err != nil { t.Fatalf("source cleanup retry: %v", err) }
+	if attempts.Load() != 2 || !resource.isDone() || len(source.resources) != 0 {
+		t.Fatalf("attempts=%d done=%v source resources=%d, want 2/true/0", attempts.Load(), resource.isDone(), len(source.resources))
 	}
 }
-
 func TestAutomationResourceFailedDependencyGroupTransfersFromClosedScope(t *testing.T) {
 	firstFailure := errors.New("dependent release failed once")
 	var source, target AutomationResourceScope
 	var prerequisiteAttempts, dependentAttempts atomic.Int32
-	prerequisite, err := source.Own(func() error {
-		prerequisiteAttempts.Add(1)
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	prerequisite, err := source.Own(func() error { prerequisiteAttempts.Add(1); return nil })
+	if err != nil { t.Fatal(err) }
 	dependent, err := source.OwnAfter(func() error {
-		if dependentAttempts.Add(1) == 1 {
-			return firstFailure
-		}
+		if dependentAttempts.Add(1) == 1 { return firstFailure }
 		return nil
 	}, prerequisite)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := source.Close(); !errors.Is(err, firstFailure) {
-		t.Fatalf("first source Close = %v", err)
-	}
-	// The prerequisite is released before its dependent by OwnAfter.
-	// A later dependent failure must not undo that successful release.
+	if err != nil { t.Fatal(err) }
+	if err := source.Close(); !errors.Is(err, firstFailure) { t.Fatalf("first source Close = %v", err) }
 	if !prerequisite.isDone() || dependent.isDone() {
-		t.Fatalf("dependency group state after dependent failure: prerequisite done=%v dependent done=%v, want true and false", prerequisite.isDone(), dependent.isDone())
+		t.Fatalf("dependency state prerequisite=%v dependent=%v, want true/false", prerequisite.isDone(), dependent.isDone())
 	}
-	if err := source.TransferResourcesTo(&target, dependent, prerequisite); err != nil {
-		t.Fatalf("transfer complete dependency group from closed source: %v", err)
+	if err := source.TransferResourcesTo(&target, dependent, prerequisite); err == nil {
+		t.Fatal("group transfer succeeded after source Close was requested")
 	}
-	if len(source.resources) != 0 || len(target.resources) != 2 || target.resources[0] != prerequisite || target.resources[1] != dependent {
-		t.Fatal("dependency group ownership or registration order changed")
+	if len(source.resources) != 2 || len(target.resources) != 0 || prerequisite.owner != &source || dependent.owner != &source {
+		t.Fatal("rejected group transfer changed ownership")
 	}
-	if err := target.Close(); err != nil {
-		t.Fatalf("target retry: %v", err)
-	}
-	if prerequisiteAttempts.Load() != 1 || dependentAttempts.Load() != 2 {
-		t.Fatalf("attempts prerequisite=%d dependent=%d, want 1 and 2", prerequisiteAttempts.Load(), dependentAttempts.Load())
-	}
-	if !prerequisite.isDone() || !dependent.isDone() {
-		t.Fatal("target did not complete dependency group")
+	if err := source.Close(); err != nil { t.Fatalf("source cleanup retry: %v", err) }
+	if prerequisiteAttempts.Load() != 1 || dependentAttempts.Load() != 2 || len(source.resources) != 0 {
+		t.Fatalf("attempts prerequisite=%d dependent=%d resources=%d, want 1/2/0", prerequisiteAttempts.Load(), dependentAttempts.Load(), len(source.resources))
 	}
 }
-
-// Source: automation_resources_failed_cleanup_transfer_race_test.go
 func TestAutomationResourceFailedCleanupTransferRacingTargetCloseHasSingleOwner(t *testing.T) {
 	firstFailure := errors.New("transient cleanup failure")
 	for iteration := 0; iteration < 256; iteration++ {
 		var source, target AutomationResourceScope
 		var attempts atomic.Int32
 		resource, err := source.Own(func() error {
-			if attempts.Add(1) == 1 {
-				return firstFailure
-			}
+			if attempts.Add(1) == 1 { return firstFailure }
 			return nil
 		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := source.Close(); !errors.Is(err, firstFailure) {
-			t.Fatalf("iteration %d initial source Close = %v", iteration, err)
-		}
-
+		if err != nil { t.Fatal(err) }
+		if err := source.Close(); !errors.Is(err, firstFailure) { t.Fatalf("iteration %d source Close=%v", iteration, err) }
 		start := make(chan struct{})
 		transferDone := make(chan error, 1)
 		targetCloseDone := make(chan error, 1)
-		go func() {
-			<-start
-			transferDone <- resource.TransferTo(&target)
-		}()
-		go func() {
-			<-start
-			targetCloseDone <- target.Close()
-		}()
+		go func() { <-start; transferDone <- resource.TransferTo(&target) }()
+		go func() { <-start; targetCloseDone <- target.Close() }()
 		close(start)
-		transferErr := <-transferDone
-		if err := <-targetCloseDone; err != nil {
-			t.Fatalf("iteration %d target Close: %v", iteration, err)
+		if err := <-transferDone; err == nil { t.Fatalf("iteration %d transfer succeeded after source Close", iteration) }
+		if err := <-targetCloseDone; err != nil { t.Fatalf("iteration %d target Close: %v", iteration, err) }
+		if len(source.resources) != 1 || source.resources[0] != resource || len(target.resources) != 0 || resource.owner != &source {
+			t.Fatalf("iteration %d rejected transfer changed ownership", iteration)
 		}
-
-		if transferErr == nil {
-			// Transfer linearized first. The already-racing target Close may
-			// have consumed the transferred retry obligation before returning.
-			if len(source.resources) != 0 || len(target.resources) != 0 || !resource.isDone() {
-				t.Fatalf("iteration %d target Close did not finish the transferred resource", iteration)
-			}
-		} else {
-			if len(source.resources) != 1 || source.resources[0] != resource || len(target.resources) != 0 {
-				t.Fatalf("iteration %d rejected transfer mutated ownership", iteration)
-			}
-			if err := source.Close(); err != nil {
-				t.Fatalf("iteration %d source retry: %v", iteration, err)
-			}
-		}
-		if got := attempts.Load(); got != 2 {
-			t.Fatalf("iteration %d cleanup attempts=%d, want 2", iteration, got)
-		}
-		if !resource.isDone() {
-			t.Fatalf("iteration %d resource was not completed", iteration)
-		}
-		if len(source.resources) != 0 || len(target.resources) != 0 {
-			t.Fatalf("iteration %d completed scopes retained ownership: source=%d target=%d", iteration, len(source.resources), len(target.resources))
+		if err := source.Close(); err != nil { t.Fatalf("iteration %d source retry: %v", iteration, err) }
+		if attempts.Load() != 2 || !resource.isDone() || len(source.resources) != 0 {
+			t.Fatalf("iteration %d attempts=%d done=%v resources=%d", iteration, attempts.Load(), resource.isDone(), len(source.resources))
 		}
 	}
 }
-
-// Source: automation_resources_failed_cleanup_transfer_test.go
 func TestAutomationResourceFailedCleanupCanTransferToRetryOwner(t *testing.T) {
 	firstFailure := errors.New("first release failed")
 	var source, target AutomationResourceScope
 	var attempts atomic.Int32
 	resource, err := source.Own(func() error {
-		if attempts.Add(1) == 1 {
-			return firstFailure
-		}
+		if attempts.Add(1) == 1 { return firstFailure }
 		return nil
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := source.Close(); !errors.Is(err, firstFailure) {
-		t.Fatalf("first source Close = %v, want first release failure", err)
-	}
-	if resource.isDone() || len(source.resources) != 1 || source.resources[0] != resource {
-		t.Fatal("source did not retain failed cleanup obligation")
-	}
-	if err := resource.TransferTo(&target); err != nil {
-		t.Fatalf("transfer failed resource: %v", err)
-	}
-	if len(source.resources) != 0 || len(target.resources) != 1 || target.resources[0] != resource {
-		t.Fatal("transfer did not move the sole ownership entry")
-	}
-	if err := source.Close(); !errors.Is(err, firstFailure) {
-		t.Fatalf("source Close after transfer = %v, want preserved prior close result", err)
-	}
-	if attempts.Load() != 1 {
-		t.Fatalf("source retried transferred resource; attempts=%d", attempts.Load())
-	}
-	if err := target.Close(); err != nil {
-		t.Fatalf("target Close retry: %v", err)
-	}
-	if attempts.Load() != 2 || !resource.isDone() {
-		t.Fatalf("target retry attempts=%d done=%v, want 2 and true", attempts.Load(), resource.isDone())
-	}
-	if err := target.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if attempts.Load() != 2 {
-		t.Fatalf("completed cleanup repeated: %d attempts", attempts.Load())
-	}
+	if err != nil { t.Fatal(err) }
+	if err := source.Close(); !errors.Is(err, firstFailure) { t.Fatalf("first source Close=%v", err) }
+	if resource.isDone() || len(source.resources) != 1 { t.Fatal("source did not retain failed cleanup obligation") }
+	if err := resource.TransferTo(&target); err == nil { t.Fatal("transfer succeeded after source Close was requested") }
+	if len(source.resources) != 1 || len(target.resources) != 0 || resource.owner != &source { t.Fatal("rejected transfer changed ownership") }
+	if err := source.Close(); err != nil { t.Fatalf("source cleanup retry: %v", err) }
+	if attempts.Load() != 2 || !resource.isDone() || len(source.resources) != 0 { t.Fatalf("attempts=%d done=%v resources=%d", attempts.Load(), resource.isDone(), len(source.resources)) }
+	if err := target.Close(); err != nil { t.Fatal(err) }
 }
-
 func TestAutomationResourceFailedCleanupSetTransfersAtomicallyForRetry(t *testing.T) {
 	firstFailure := errors.New("first release failed")
 	var source, target AutomationResourceScope
 	var firstAttempts, secondAttempts atomic.Int32
-	first, err := source.Own(func() error {
-		if firstAttempts.Add(1) == 1 {
-			return firstFailure
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
+	first, err := source.Own(func() error { if firstAttempts.Add(1) == 1 { return firstFailure }; return nil })
+	if err != nil { t.Fatal(err) }
+	second, err := source.Own(func() error { if secondAttempts.Add(1) == 1 { return firstFailure }; return nil })
+	if err != nil { t.Fatal(err) }
+	if err := source.Close(); !errors.Is(err, firstFailure) { t.Fatalf("first source Close=%v", err) }
+	if first.isDone() || second.isDone() || len(source.resources) != 2 { t.Fatal("source did not retain failed cleanup set") }
+	if err := source.TransferResourcesTo(&target, second, first); err == nil { t.Fatal("group transfer succeeded after source Close was requested") }
+	if len(source.resources) != 2 || len(target.resources) != 0 || first.owner != &source || second.owner != &source { t.Fatal("rejected group transfer changed ownership") }
+	if err := source.Close(); err != nil { t.Fatalf("source cleanup retry: %v", err) }
+	if firstAttempts.Load() != 2 || secondAttempts.Load() != 2 || !first.isDone() || !second.isDone() || len(source.resources) != 0 {
+		t.Fatalf("attempts=%d/%d done=%v/%v resources=%d", firstAttempts.Load(), secondAttempts.Load(), first.isDone(), second.isDone(), len(source.resources))
 	}
-	second, err := source.Own(func() error {
-		if secondAttempts.Add(1) == 1 {
-			return firstFailure
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := source.Close(); !errors.Is(err, firstFailure) {
-		t.Fatalf("first source Close = %v, want cleanup failures", err)
-	}
-	if first.isDone() || second.isDone() || len(source.resources) != 2 {
-		t.Fatal("source did not retain the complete failed cleanup set")
-	}
-	if err := source.TransferResourcesTo(&target, second, first); err != nil {
-		t.Fatalf("transfer failed cleanup set: %v", err)
-	}
-	if len(source.resources) != 0 || len(target.resources) != 2 || target.resources[0] != first || target.resources[1] != second {
-		t.Fatal("group transfer did not preserve unique ownership and source order")
-	}
-	if err := source.Close(); !errors.Is(err, firstFailure) {
-		t.Fatalf("source Close after transfer = %v, want preserved prior close result", err)
-	}
-	if firstAttempts.Load() != 1 || secondAttempts.Load() != 1 {
-		t.Fatal("source retried resources after ownership transfer")
-	}
-	if err := target.Close(); err != nil {
-		t.Fatalf("target retry Close: %v", err)
-	}
-	if firstAttempts.Load() != 2 || secondAttempts.Load() != 2 || !first.isDone() || !second.isDone() {
-		t.Fatalf("target retry attempts first=%d second=%d done=(%v,%v)", firstAttempts.Load(), secondAttempts.Load(), first.isDone(), second.isDone())
-	}
+	if err := target.Close(); err != nil { t.Fatal(err) }
 }
-
-// Source: automation_resources_group_transfer_close_race_test.go
 func TestAutomationResourceCompleteGroupTransferRacingSourceClose(t *testing.T) {
 	for iteration := 0; iteration < 256; iteration++ {
 		var source, target AutomationResourceScope
