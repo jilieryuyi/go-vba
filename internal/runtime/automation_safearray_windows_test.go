@@ -2843,3 +2843,124 @@ func TestNativeAutomationSafeArrayTransferReservationWinsConcurrentClose(t *test
 		t.Fatalf("wrapper/scope destroyed transferred SAFEARRAY %d times, want zero", destroyCalls)
 	}
 }
+
+
+func TestNativeAutomationSafeArrayTransferReleasesReservationWhenDisownFailsAfterRead(t *testing.T) {
+	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
+	oldGet, oldClear, oldDestroy := safeArrayGetElementCall, variantClearCall, safeArrayDestroyCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
+		safeArrayGetElementCall, variantClearCall, safeArrayDestroyCall = oldGet, oldClear, oldDestroy
+	}()
+
+	const pointer = uintptr(0x995700)
+	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
+		return 0
+	}
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output unsafe.Pointer) uintptr {
+		*(*int32)(output) = 0
+		return 0
+	}
+	getStarted, releaseGet := make(chan struct{}), make(chan struct{})
+	safeArrayGetElementCall = func(got uintptr, _ unsafe.Pointer, output unsafe.Pointer) uintptr {
+		if got != pointer {
+			t.Errorf("SafeArrayGetElement pointer=%#x, want %#x", got, pointer)
+		}
+		close(getStarted)
+		<-releaseGet
+		layout := (*nativeVARIANTARGLayout)(output)
+		layout.vt = uint16(AutomationVTI4)
+		*(*int32)(unsafe.Pointer(&layout.alignment)) = 31
+		return 0
+	}
+	variantClearCall = func(unsafe.Pointer) uintptr { return 0 }
+	destroyCalls := 0
+	safeArrayDestroyCall = func(got uintptr) uintptr {
+		if got != pointer {
+			t.Errorf("SafeArrayDestroy pointer=%#x, want %#x", got, pointer)
+		}
+		destroyCalls++
+		return 0
+	}
+
+	var scope AutomationResourceScope
+	array := &NativeAutomationSafeArray{pointer: pointer}
+	resource, err := scope.Own(array.Close)
+	if err != nil {
+		t.Fatalf("register SAFEARRAY cleanup: %v", err)
+	}
+	array.resource = resource
+	releaseUse, err := scope.BeginUse()
+	if err != nil {
+		t.Fatalf("BeginUse: %v", err)
+	}
+	defer releaseUse()
+
+	elementDone := make(chan error, 1)
+	go func() {
+		value, readErr := array.Element(0)
+		if readErr == nil && value.Value != int32(31) {
+			readErr = fmt.Errorf("element value=%v, want 31", value.Value)
+		}
+		elementDone <- readErr
+	}()
+	<-getStarted
+
+	type transferResult struct {
+		pointer uintptr
+		err error
+	}
+	transferDone := make(chan transferResult, 1)
+	go func() {
+		got, transferErr := array.TransferToVariant()
+		transferDone <- transferResult{pointer: got, err: transferErr}
+	}()
+
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		array.closeMu.Lock()
+		reserved := array.closing && array.closeWait
+		array.closeMu.Unlock()
+		if reserved {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("TransferToVariant did not reserve the descriptor")
+		}
+		runtime.Gosched()
+	}
+
+	close(releaseGet)
+	if err := <-elementDone; err != nil {
+		t.Fatalf("Element: %v", err)
+	}
+	result := <-transferDone
+	if result.err == nil {
+		t.Fatalf("TransferToVariant succeeded despite active scope lease: %#x", result.pointer)
+	}
+	if result.pointer != 0 {
+		t.Fatalf("failed transfer returned pointer %#x, want zero", result.pointer)
+	}
+	array.closeMu.Lock()
+	closing, closeWait, activeReads := array.closing, array.closeWait, array.activeReads
+	array.closeMu.Unlock()
+	if closing || closeWait || activeReads != 0 {
+		t.Fatalf("reservation after failed Disown: closing=%v closeWait=%v activeReads=%d", closing, closeWait, activeReads)
+	}
+	if got := array.Pointer(); got != pointer {
+		t.Fatalf("pointer after failed transfer=%#x, want %#x", got, pointer)
+	}
+	if destroyCalls != 0 {
+		t.Fatalf("SafeArrayDestroy ran before scope cleanup: %d", destroyCalls)
+	}
+
+	releaseUse()
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope.Close: %v", err)
+	}
+	if destroyCalls != 1 || array.Pointer() != 0 {
+		t.Fatalf("final state: destroyCalls=%d pointer=%#x, want 1 and NULL", destroyCalls, array.Pointer())
+	}
+}
