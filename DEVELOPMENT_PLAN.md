@@ -2,7 +2,7 @@
 
 - [x] Make Binary and Random EOF reflect the most recent Get attempt: a non-EOF provider error clears stale incomplete-Get state, while `io.EOF` / `io.ErrUnexpectedEOF` continues to mark a physical short read.
 - [x] Keep Binary `Loc` at the last completed Get after arbitrary provider errors, even when the provider consumed a prefix before returning the error. Preserve the existing partial-position behavior for physical EOF reads.
-- [x] Update the non-EOF provider regression to cover a physical-EOF Get followed by a non-EOF provider failure; the latter must clear EOF without publishing a new Binary Loc. Keep the separate regression for preserving Loc after a failed Get following a completed read.
+- [x] Update the non-EOF provider regressions to cover a physical-EOF Get followed by a non-EOF provider failure (clear EOF), a partial provider failure after a completed Binary Get (preserve Loc), and a Random provider failure with both prior EOF states (clear stale EOF).
 - [ ] Run the focused Binary/Random Get EOF and Loc regressions, then the full Go suite on synchronized local main.
 - [ ] Triage subsequent deterministic failures. Ignore CI/Actions results.
 
@@ -14,7 +14,7 @@
 | Focused Go verification | Not run in this GitHub editing session | 0% |
 | Full Go suite | Not run in this GitHub editing session | 0% |
 
-Code commit: `5e92b035a9ef14f76ddb36e221e6232ca54da6b7`. Regression commit: `3edf51bf21e7db50c041c4dc5aefbdf7f4ac3a13`.
+Code commit: `5e92b035a9ef14f76ddb36e221e6232ca54da6b7`. Regression commits: `3edf51bf21e7db50c041c4dc5aefbdf7f4ac3a13`, `8af0e2a4c8e2e39964b4c3ead7c9be90dc1d84fc`, `14b12bda9c05f7f2f163d9d64a6e9dcd5bbb41c9`.
 
 No Go tests were executed in this GitHub editing session. The changes are statically reviewed but remain unverified; no test pass is claimed. CI/Actions ignored.
 
