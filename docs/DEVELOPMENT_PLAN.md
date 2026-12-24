@@ -6788,3 +6788,22 @@ Commit: `a32c8f065a37a9ed33a07f27a20d0e1ca8bd091a`. GitHub source editing does n
 | Full local Go suite | Pending focused verification | 0% |
 
 **Verification boundary:** GitHub source updates and read-back only; no Go tests were executed in this editing session. No test pass is claimed. CI/Actions ignored.
+
+
+## 2026-12-25 — Preserve direct default-member Host ByRef writes
+
+- [x] Diagnosed `TestPublicHostAdapterBridgesDefaultMemberByRefIndexReference`: `Value.Equal` returns whether the original and returned argument values are equal, but the adapter treated that result as a change flag. When the Host wrote directly through `CallArgument.Reference`, the unchanged returned snapshot was incorrectly written back over the caller's newer value.
+- [x] Corrected `applyPublicDefaultMemberArgumentUpdates` to skip write-back when the original and returned values are equal; only a genuinely changed returned value is considered for publication. The existing check that avoids duplicating a direct Reference write remains intact.
+- [x] Reused the existing regression in `govba_test.go`; no new test file and no change to the Host ByRef reference contract.
+- [ ] Run `TestPublicHostAdapterBridgesDefaultMemberByRefIndexReference` and `TestPublicHostAdapterWritesBackReturnedDefaultMemberByRefArguments` locally.
+- [ ] Run adjacent public Host adapter ByRef/default-member tests, then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify inverted equality condition in default-member ByRef write-back | Complete | 100% |
+| Preserve direct Reference writes while retaining returned-value write-back | Committed on main; runtime verification pending | 100% |
+| Focused direct-write and returned-value regressions | Pending local execution | 0% |
+| Adjacent public Host adapter regressions | Pending local execution | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+**Verification boundary:** production source was updated on main. GitHub source editing does not execute Go tests; no test pass is claimed. CI/Actions ignored.
