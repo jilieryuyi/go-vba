@@ -1151,6 +1151,13 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 	if err != nil {
 		return nil, true, err
 	}
+	// Derive the shared storage key before retaining index object references.
+	// Retention creates a private owned clone for each proxy; keying on those
+	// clones would give repeated captures of the same source location different
+	// identities and cause redundant Property Get calls during ByRef forwarding.
+	referenceIdentity := externalPropertyReferenceIdentity(object, getBound, memberName, supplied)
+	sharedRevision := c.sharedProxyRevision(referenceIdentity)
+	snapshot := c.sharedProxyReadSnapshot(referenceIdentity)
 	// The property proxy outlives the dispatch that created it. Retain a
 	// private object-reference snapshot of every evaluated index argument and
 	// keep it attached to the EvaluationContext until deterministic teardown.
@@ -1177,9 +1184,6 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 	// that snapshot rather than repeatedly invoking external code. Cache only
 	// borrowed value graphs here: owned Automation graphs must retain their
 	// per-read ownership contract.
-	referenceIdentity := externalPropertyReferenceIdentity(object, getBound, memberName, supplied)
-	sharedRevision := c.sharedProxyRevision(referenceIdentity)
-	snapshot := c.sharedProxyReadSnapshot(referenceIdentity)
 	if snapshot == nil { snapshot = &externalPropertyReadSnapshot{} }
 	read := func() (runtime.Variant, error) {
 		revision := uint64(0)

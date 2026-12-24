@@ -5448,3 +5448,9 @@ Code commit: `11736b7c3653d49e9846356ef8049c2e0c211106`.
 - [x] In indexed-member l-value resolution, recognize a receiver l-value whose current value is a UDT before attempting Object dispatch. This covers Host Property Get receivers such as `root.Child.Record.Items(1, -1)`.
 - [x] Publish successful indexed Property Put snapshots against the shared proxy revision observed after setter dispatch. A dispatch-side revision advance must not make the just-committed cached value stale.
 - [ ] Verify the multidimensional Host UDT array alias chain and indexed Property Get ByRef alias/Resume Next counts and values locally.
+
+## 2026-12-25 — Host UDT receiver ordering and stable property snapshot identity
+
+- [x] Probe indexed-member receiver storage before recursive UDT-parent classification, so Host Property Get UDT values can expose array fields without Object conversion.
+- [x] Compute indexed external Property Get shared identity before cloning/retaining object-valued index arguments. Private retained clones are proxy-lifetime resources, not the logical identity of the source property location.
+- [ ] Verify Host multidimensional UDT ByRef chain and indexed Property Get count/value/Resume Next tests locally.

@@ -146,20 +146,9 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 					return c.arrayElementCellFromBase(member.Name, base, node.Arguments)
 				}
 			}
-			if parent, parentErr := c.resolveUDTFieldParent(member.Receiver); parentErr == nil {
-				field, err := c.udtFieldCell(parent, member.Name)
-				if err != nil {
-					return nil, err
-				}
-				return c.arrayElementCellFromBase(member.Name, field, node.Arguments)
-			} else if !errors.Is(parentErr, ErrNotUDTFieldTarget) {
-				return nil, parentErr
-			}
-			// The receiver can be a Host Property Get that returns a UDT.
-			// Such a receiver is an assignable l-value, but it is not a VBA
-			// Object and therefore cannot be routed through receiver.Object().
-			// Resolve it as storage first; if it contains a UDT, treat the
-			// indexed member as an array field on that UDT.
+			// Resolve a receiver l-value before recursively classifying its
+			// parent chain. A Host Property Get may return a UDT value that owns
+			// an array field; it is not an Object and must not reach Object().
 			if receiverCell, cellErr := c.resolveLValue(member.Receiver); cellErr == nil {
 				receiverValue, valueErr := receiverCell.currentValue()
 				if valueErr != nil {
@@ -172,6 +161,15 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 					}
 					return c.arrayElementCellFromBase(member.Name, field, node.Arguments)
 				}
+			}
+			if parent, parentErr := c.resolveUDTFieldParent(member.Receiver); parentErr == nil {
+				field, err := c.udtFieldCell(parent, member.Name)
+				if err != nil {
+					return nil, err
+				}
+				return c.arrayElementCellFromBase(member.Name, field, node.Arguments)
+			} else if !errors.Is(parentErr, ErrNotUDTFieldTarget) {
+				return nil, parentErr
 			}
 			receiver, err := c.Evaluate(member.Receiver)
 			if err != nil {

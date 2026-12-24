@@ -1236,3 +1236,9 @@
 - Indexed l-value resolution now probes the receiver as a storage cell after UDT-parent lookup declines it. If the receiver cell contains a UDT, the indexed member is resolved as a UDT array field rather than attempting Object conversion.
 - Successful indexed external Property Put now caches the committed value against the latest shared proxy revision after dispatch. This avoids invalidating a fresh snapshot when the setter's own dispatch advances that revision.
 - The three reported regressions remain unverified locally; no Go test was run in this session.
+
+## 2026-12-25 — Host UDT receiver ordering and stable property snapshot identity
+
+- Moved receiver-cell probing ahead of recursive UDT-parent classification in indexed member l-value resolution. This prioritizes the concrete storage location and avoids misclassifying Host Property Get UDT receivers as VBA Objects.
+- Fixed shared indexed-property identity derivation to occur before retaining private object-reference clones of index arguments. Previously each reconstructed ByRef proxy could key its snapshot on a newly retained clone, splitting one logical property location and producing an extra Get.
+- Local Go tests were not run in this session; verify the three targeted regressions.

@@ -661,3 +661,10 @@ Next actions:
 - Latest fix in `external_registry.go`: after a successful indexed setter dispatch, cache the committed UDT against the current shared proxy revision, not the pre-dispatch revision. The previous code could publish a snapshot immediately stale if dispatch advanced the shared revision, explaining a subsequent redundant Get.
 - Verify:
   `go test ./internal/interpreter -run '^(TestHostMemberMultidimensionalUDTArrayNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext)$' -count=1 -v -timeout 30s`
+
+## Continuation — Stable identity before retained index clones
+
+- In `registeredExternalPropertyCell`, calculate `externalPropertyReferenceIdentity`, shared revision and snapshot immediately after evaluating logical index arguments, before `retainLValueVariantSnapshots`. The latter creates private retained clones, which must not be part of the logical storage identity.
+- In `resolveLValue`'s indexed-member branch, resolve and inspect the receiver cell before recursive UDT-parent classification. This directly handles Host Property Get receivers returning UDT values.
+- Verify:
+  `go test ./internal/interpreter -run '^(TestHostMemberMultidimensionalUDTArrayNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext)$' -count=1 -v -timeout 30s`
