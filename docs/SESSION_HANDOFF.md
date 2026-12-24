@@ -1,3 +1,17 @@
+## Continuation — 2026-12-25 UDT dynamic Variant-array stream decoding
+
+- Reported failure: `TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPreservesDestination` at `internal/interpreter/get_put_file_test.go`.
+- Root cause: declaration resolver correctly models `Variant()` as a dynamic array with `ElementKind == runtime.EmptyKind`, but `DecodeRandomWithCodec` dispatched every non-UDT dynamic array to the typed decoder, which rejects Variant arrays because it expects an explicit scalar element declaration.
+- Fixed in `internal/interpreter/vba_udt_layout.go`: dedicated dynamic Variant-array encoder/decoder. Wire descriptor is rank + per-dimension count/lower bound; each element then uses its own Variant descriptor. Decoder creates the array with Empty element default, preserving Variant heterogeneity.
+- Added `TestUDTStreamDynamicVariantArrayRoundTripsWithPerElementDescriptors` beside the reported malformed-later-element test in existing `internal/interpreter/get_put_file_test.go`. No extra test file.
+- Commits: implementation `dd8ed8895fad12282722cb0e64c2c29ce309efd9`; tests `f4c455ee03d96c2d64f22fb0468ef71879b47576`; plan `8f1044356ed125c346cb50dc969f678d2bc42141`; status `ef8878433bc945c4d827e3c5bd6be683661d626c`.
+- No local Go tests executed. Run:
+  `go test -count=1 -run='^(TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPreservesDestination|TestUDTStreamDynamicVariantArrayRoundTripsWithPerElementDescriptors)$' -v -parallel=1 -timeout=1m ./internal/interpreter`
+  Then adjacent UDT stream dynamic/fixed Variant array and malformed descriptor cases; then full local suite. CI/Actions ignored.
+- The user's reported 283 failures and full-suite timeout are a batch report; do not treat every omitted test as an independently diagnosed regression. Continue from the focused first failure.
+
+---
+
 ## Continuation — 2026-12-25 concurrent Host transaction Close retry fixture
 
 - Reported test: `TestPublicHostTransactionConcurrentCloseRejectsAllContenders`.
