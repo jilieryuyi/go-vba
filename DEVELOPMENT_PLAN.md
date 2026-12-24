@@ -8,7 +8,7 @@
 - [x] Add a focused regression beside the existing Host array outcome tests: force the second object leaf clone to fail and the first leaf's rollback Release to fail once; assert the transient proxy hands the pending rollback handle and dependency token to the Context, then `Close` retries it and returns active references to zero.
 - [x] Reconcile the indexed Host-array sentinel failure: the shared restoration assertion expects `17`, while the indexed fixture initialized `29`. Align the indexed fixture with the common sentinel instead of weakening the restoration assertion.
 - [x] Add an intermediate ownership-boundary assertion to `TestCurrentOwnedHostArrayReadRetriesSourceReleaseFailure`: after `Context.Close`, require exactly the six references still owned by the two Host arrays and an empty Context Variant-cleanup queue, before explicit Host teardown. This distinguishes a Context retry leak from a Host teardown leak.
-- [x] Tighten the same regression with exact object-identity accounting: before Context.Close, require the single failed temporary `a-1` lease to be the only extra reference; after Context.Close, require exactly one remaining lease for each of the six Host-owned IDs (`a-default`, `a-0`, `a-1`, `b-default`, `b-0`, `b-1`). This prevents an aggregate count of six from masking release of the wrong leaf.
+- [x] Tighten the same regression with exact post-Close object-identity accounting: require exactly one remaining lease for each of the six Host-owned IDs (`a-default`, `a-0`, `a-1`, `b-default`, `b-0`, `b-1`). Avoid pre-Close aggregate assumptions because the proxy read cache owns a separate snapshot in addition to the failed temporary graph.
 - [ ] Run `TestCurrentOwnedHostArrayReadRetriesSourceReleaseFailure` and adjacent owned Host array cleanup regressions locally against synchronized `main`; specifically confirm the context queue drains and the `a-1` reference reaches zero.
 - [ ] Re-run `TestMultiTargetHostArrayTransactionsReportCommittedCompensationErrorAndContinue` after syncing; confirm the fixture source is `17` and both ReDim/Erase cases pass.
 - [ ] Run the full local Go suite and triage the next deterministic failure. Ignore CI/Actions results.
@@ -20,11 +20,11 @@
 | Failed partial-clone rollback ownership | Fixed by transferring pending rollback handles to the context clone-cleanup queue | 100% |
 | Regression assertion for context-owned source retry entry | Added to existing host-array transaction outcome test; local execution pending | 100% |
 | Regression for context-owned partial-clone rollback | Added a one-shot clone/Release failure case to the same test file; local execution pending | 100% |
-| Context-vs-Host teardown isolation | Added pre/post-close active-ID assertions and exact Host-owned identity set; local execution pending | 100% |
+| Context-vs-Host teardown isolation | Added exact post-Close Host-owned identity set and cleanup-queue drain assertions; local execution pending | 100% |
 | Focused owned-array verification | Not run in this GitHub editing session | 0% |
 | Full local Go suite | Not run in this GitHub editing session | 0% |
 
-Implementation commit: `17d1fb47f8cfe9da99502980ce9c98688945d887`. Regression assertion commit: `bf943522b60bb50af54e12f7059f7af05d01e041`. Partial-clone handoff fix: `2e343e6a81c32e922b85d8c23b7f9ce4dfd60ac0`. Partial-clone regression test: `1182a5e505c84d097f2c506016f56305f5aaf397`. Exact cleanup identity assertions: `13715f858c650e24db5d05395a4fe458acb4b892`. No local Go tests were run here; no test pass is claimed. Latest user-reported full suite: 336 failures, timeout beyond 5m15s, exit 1. The indexed sentinel mismatch is corrected on `main`; the reported `a-1` reference remains unresolved pending the new post-Context.Close assertion. CI ignored.
+Implementation commit: `17d1fb47f8cfe9da99502980ce9c98688945d887`. Regression assertion commit: `bf943522b60bb50af54e12f7059f7af05d01e041`. Partial-clone handoff fix: `2e343e6a81c32e922b85d8c23b7f9ce4dfd60ac0`. Partial-clone regression test: `1182a5e505c84d097f2c506016f56305f5aaf397`. Exact cleanup identity assertions: `13715f858c650e24db5d05395a4fe458acb4b892`; proxy-cache accounting correction: `bc54b80b3e21fb7e17bf4afc17af8a9bcf242abd`. No local Go tests were run here; no test pass is claimed. Latest user-reported full suite: 336 failures, timeout beyond 5m15s, exit 1. The indexed sentinel mismatch is corrected on `main`; the reported `a-1` reference remains unresolved pending the new post-Context.Close assertion. CI ignored.
 
 ---
 
