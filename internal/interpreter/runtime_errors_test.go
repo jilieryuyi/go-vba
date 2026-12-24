@@ -19,8 +19,7 @@ func TestMapExecutionErrorClassifiesInterpreterFailures(t *testing.T) {
 	}{
 		{name: "procedure call depth", err: ErrProcedureDepth, number: 28, description: "Out of stack space"},
 		{name: "unknown procedure", err: ErrUnknownProcedure, number: 35, description: "Sub or Function not defined"},
-		{name: "uninitialized For loop", err: runtime.ErrForLoopNotInitialized, number: 92, description: "For loop not initialized"},
-		{name: "interpreter uninitialized For loop", err: ErrForLoopNotInitialized, number: 92, description: "For loop not initialized"},
+		{name: "uninitialized For loop", err: ErrForLoopNotInitialized, number: 92, description: "For loop not initialized"},
 		{name: "bad file mode", err: ErrBadFileMode, number: 54, description: "Bad file mode"},
 		{name: "rename across drives", err: ErrDifferentDrive, number: 74, description: "Can't rename with different drive"},
 		{name: "path file access", err: ErrPathFileAccess, number: 75, description: "Path/File access error"},
@@ -508,5 +507,11 @@ func TestMapExecutionErrorClassifiesBadRecordLength(t *testing.T) {
 	}
 	if !errors.Is(mapped, ErrBadRecordLength) {
 		t.Fatalf("mapped error lost ErrBadRecordLength cause: %v", mapped)
+	}
+}
+
+func TestInterpreterForLoopErrorSentinelAliasesRuntimeSentinel(t *testing.T) {
+	if !errors.Is(ErrForLoopNotInitialized, runtime.ErrForLoopNotInitialized) {
+		t.Fatalf("interpreter For loop error %v does not match runtime sentinel %v", ErrForLoopNotInitialized, runtime.ErrForLoopNotInitialized)
 	}
 }
