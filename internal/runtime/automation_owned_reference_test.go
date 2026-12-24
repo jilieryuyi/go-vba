@@ -8370,6 +8370,32 @@ func TestAutomationOwnedReferenceCellWriteAfterCloseDoesNotLeak(t *testing.T) {
 	if initial.closed != 1 { t.Fatalf("initial close count = %d, want 1", initial.closed) }
 }
 
+func TestAutomationOwnedReferenceCellWriteAfterCloseRetriesRejectedOwnerCleanup(t *testing.T) {
+	cell, err := NewAutomationOwnedReferenceCell("com/closed/retry-rejected-owner", AutomationValue{
+		VARTYPE: AutomationVTI4, Value: int32(1),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cell.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+
+	rejected := &reentrantOwnedReferenceObject{failFirst: true}
+	if err := cell.Write(AutomationValue{VARTYPE: AutomationVTUnknown, Value: rejected}); err == nil {
+		t.Fatal("Write to closed cell unexpectedly succeeded")
+	}
+	if rejected.lastClone == nil || rejected.lastClone.closeCalls != 2 {
+		t.Fatalf("rejected owner Release attempts = %v, want 2", rejected.lastClone)
+	}
+	cell.mu.Lock()
+	pending := len(cell.pending)
+	cell.mu.Unlock()
+	if pending != 0 {
+		t.Fatalf("pending rejected owners = %d, want 0 after terminal retry", pending)
+	}
+}
+
 func TestAutomationOwnedReferenceCellCloseFailureCanBeRetried(t *testing.T) {
 	object := &automationOwnedObjectFixture{failClose: true}
 	cell, err := NewAutomationOwnedReferenceCell("com/retry/close", AutomationValue{VARTYPE: AutomationVTUnknown, Value: object})
