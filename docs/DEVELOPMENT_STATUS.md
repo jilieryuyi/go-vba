@@ -1,3 +1,9 @@
+## 2026-12-25 — Host ByRef location nil-reference validation
+
+- `host_procedure.go`: fixed `snapshotHostArgumentLocations` so a nil reference for a non-Missing ByRef argument reaches the existing nil/typed-nil check and returns `ErrUnsupportedArgument`, instead of being silently skipped.
+- Missing optional arguments and non-ByRef/ParamArray positions continue to be skipped.
+- Static review only; no local Go compile/tests run.
+
 ## 2026-12-25 — Nil Host transaction reference and regression fixture corrections
 
 - `host_procedure_transaction.go`: `snapshotHostArgumentTransactions` now rejects nil and typed-nil references for non-Missing ByRef parameters with `ErrUnsupportedArgument`; it no longer silently skips them.

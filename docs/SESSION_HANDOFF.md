@@ -1,3 +1,14 @@
+## Continuation — nil Host ByRef location snapshot
+
+- Latest implementation commit: `8543449705909b14e3c617c8d4484fcb5d37be75`.
+- The earlier nil-reference fix in `snapshotHostArgumentTransactions` did not cover `TestSnapshotHostArgumentLocationsRejectsNilByRefReference`. The actual helper is `snapshotHostArgumentLocations` in `internal/interpreter/host_procedure.go`; its loop previously skipped nil references before reaching the nil/typed-nil validation. That nil check now runs for non-Missing ByRef inputs.
+- Missing optional inputs remain excluded from identity sampling; non-ByRef and ParamArray inputs remain excluded.
+- ParamArray test now uses a direct AST declaration. The validator's visible conditions are all represented in the fixture (Variant, ByVal, IsArray, final parameter, no dimensions/default/Optional); if the latest checkout still reports registration failure, capture the new post-pull output and inspect module-registration normalization rather than relaxing validation.
+- Coordinator.Identity regression now uses an independent descriptor reference, so descriptor sampling cannot call the panicking Identity method.
+- Focused command:
+  `go test ./internal/interpreter -run '^(TestSnapshotHostArgumentLocationsRejectsNilByRefReference|TestHostParamArrayRejectsReferenceBeforeHostCallbacks|TestSnapshotHostArgumentTransactionsPreservesCoordinatorIdentityPanicCause)$' -count=1 -v -timeout 30s`
+- No local Go compile/test run here. Ignore CI/Actions.
+
 ## Continuation — nil transaction references / ParamArray / Coordinator.Identity
 
 - Latest implementation commit: `a2510b4350351d8ff2f1851b5995f0d652e8e027`.

@@ -1,3 +1,12 @@
+## 2026-12-25 — Reject nil references in Host argument location snapshots
+
+- [x] Corrected the actual failing helper, `snapshotHostArgumentLocations`: a nil `Reference` is no longer part of the loop's skip condition for a non-Missing ByRef argument. The existing nil/typed-nil guard now returns `ErrUnsupportedArgument` for both cases.
+- [x] Kept Missing optional inputs excluded from identity sampling; non-ByRef and ParamArray positions remain excluded.
+- [ ] Run the focused Host procedure regressions locally. No Go compile or tests were run in this session.
+
+Implementation commit: `8543449705909b14e3c617c8d4484fcb5d37be75`.
+---
+
 ## 2026-12-25 — Reject nil Host ByRef transaction references and isolate fixtures
 
 - [x] Fixed `snapshotHostArgumentTransactions`: a non-Missing ByRef input with a nil or typed-nil Host reference is rejected with `ErrUnsupportedArgument`, rather than silently skipped. This makes the transaction snapshot helper uphold the same preflight contract as the public Host invocation path.
