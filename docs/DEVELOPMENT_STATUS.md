@@ -1,3 +1,11 @@
+## 2026-12-25 — Host data callback panic containment
+
+- Failure: `TestPublicHostTransactionDataCallbacksContainPanics`.
+- Read/Stage/ReadArray returned fmt's internal `%!v(PANIC=String method: ...)` rendering when the hostile panic value's String method panicked. Hardened `safePublicHostPanicMessage` to replace fmt's swallowed Stringer panic diagnostics with the stable `Host callback panic value formatter panicked` fallback; direct Stringer calls remain protected by recover.
+- StageArray had a separate test-fixture issue: invalid zero-value array input failed validation before the callback. Reused a valid one-element Long array and matching metadata/location so the panic path is reached.
+- Commits: implementation `d2b0db582b67b307e56273981b6eef2d0af8d202`; test `f89cd7129b57076728c3bb5b2565b4e99f772c98`.
+- Verification pending: focused panic test, sibling hostile-error test, terminal callback panic/error tests and adjacent StageArray validation/cleanup. No local Go tests executed; CI/Actions ignored.
+
 ## 2026-12-25 — StageArray hostile callback error test
 
 - Reported case: `TestPublicHostTransactionDataCallbacksContainHostileErrors/StageArray`.
