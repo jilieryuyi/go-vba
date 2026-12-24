@@ -183,6 +183,7 @@ func TestNativeAutomationMarshalFailureRetriesMarshalDataBeforeStreamRelease(t *
 	}()
 
 	var temporaryReleaseAttempts, streamReleaseAttempts, releaseMarshalDataAttempts int
+	var cleanupOrder []string
 	temporaryReleasePanic := errors.New("injected temporary AddRef Release panic")
 	marshalDataPanic := errors.New("injected CoReleaseMarshalData panic")
 	nativeCOMMarshalCall = func(iid, pointer, streamOut uintptr) uintptr {
@@ -195,11 +196,13 @@ func TestNativeAutomationMarshalFailureRetriesMarshalDataBeforeStreamRelease(t *
 	nativeCOMReleaseCall = func(function, pointer uintptr) {
 		switch pointer {
 		case unknown:
+			cleanupOrder = append(cleanupOrder, "temporary-release")
 			temporaryReleaseAttempts++
 			if temporaryReleaseAttempts == 1 {
 				panic(temporaryReleasePanic)
 			}
 		case stream:
+			cleanupOrder = append(cleanupOrder, "stream-release")
 			streamReleaseAttempts++
 		default:
 			t.Errorf("unexpected Release pointer %#x", pointer)
@@ -209,6 +212,7 @@ func TestNativeAutomationMarshalFailureRetriesMarshalDataBeforeStreamRelease(t *
 		if pointer != stream {
 			t.Errorf("CoReleaseMarshalData stream=%#x want=%#x", pointer, stream)
 		}
+		cleanupOrder = append(cleanupOrder, "marshal-data")
 		releaseMarshalDataAttempts++
 		if releaseMarshalDataAttempts == 1 {
 			panic(marshalDataPanic)
@@ -237,6 +241,9 @@ func TestNativeAutomationMarshalFailureRetriesMarshalDataBeforeStreamRelease(t *
 	if temporaryReleaseAttempts != 2 || releaseMarshalDataAttempts != 2 || streamReleaseAttempts != 1 {
 		t.Fatalf("after retry: temporary Release=%d marshal data=%d stream Release=%d want 2/2/1",
 			temporaryReleaseAttempts, releaseMarshalDataAttempts, streamReleaseAttempts)
+	}
+	if got, want := strings.Join(cleanupOrder, ","), "temporary-release,marshal-data,temporary-release,marshal-data,stream-release"; got != want {
+		t.Fatalf("cleanup order=%q want=%q", got, want)
 	}
 	if status := cleanupErr.Cleanup.Status(); status.OwnedResources != 0 || !status.CleanupComplete {
 		t.Fatalf("completed marshal cleanup status=%#v want zero owned complete scope", status)
