@@ -5514,3 +5514,13 @@ Code commit: `11736b7c3653d49e9846356ef8049c2e0c211106`.
 - [ ] Re-run the three focused regressions. Expected checks remain Child=2, indexed Get=2 for the two-occurrence tests, Put counts unchanged, and no Resume Next state leak.
 - [ ] Run adjacent UDT field, indexed property, object member, interface-view, and proxy revision tests before the full local suite.
 - This fix is committed but unverified; this session cannot execute Go tests.
+
+
+## 2026-12-25 — Reuse proxy snapshots during one ByRef capture
+
+- [x] Further static review of the traversal-cell cache found that caching only AST-to-cell identity still allowed each `currentValue()` call on a live proxy to invoke its Host getter again.
+- [x] Added a traversal-scoped cell-to-Variant snapshot cache shared by nested member, UDT-field, and indexed-array resolution. The cache is deactivated when root resolution returns; retained ByRef cells therefore resume live reads and writes.
+- [x] Added `resolveLValueAndValue` so ByRef argument binding obtains the final argument value from the same traversal snapshot instead of performing an extra post-resolution getter call.
+- [x] Threaded the same cache through UDT-field and array-element proxy construction; writeback callbacks run after traversal with the cache inactive and continue reading current storage.
+- [ ] Verify the three focused tests: Child getter 2, indexed Property Get 2 across two source occurrences, and unchanged Put/Resume Next behavior.
+- [ ] Run adjacent l-value / indexed property / UDT array / alias-revision tests, then the full local suite. No local Go test execution has occurred in this session.
