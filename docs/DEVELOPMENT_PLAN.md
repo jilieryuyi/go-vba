@@ -4888,3 +4888,13 @@ The supplied failure log matches an earlier source/test revision, not the curren
 5. [ ] Run `go test ./internal/runtime` and then `go test ./...` locally after focused tests pass; ignore CI.
 
 **Progress:** regression committed; Windows execution remains pending.
+
+### Follow-up: nested ByRef decode lease reuse
+
+1. [x] Trace the VT_VARIANT and SAFEARRAY ByRef decode helpers after adding an actual ByRef close-race regression.
+2. [x] Reuse the already-held outer lease in both nested decoders instead of reacquiring after Close has begun.
+3. [x] Keep public decode wrappers unchanged for callers that do not already own a scope lease.
+4. [ ] Execute the Invoke close-race regression plus standalone ByRef/SAFEARRAY decode tests on Windows.
+5. [ ] Run adjacent Invoke and full Runtime tests, then the full local Go suite; ignore CI.
+
+**Progress:** nested lease fix committed; Windows execution remains pending.
