@@ -1159,3 +1159,21 @@
 | Adjacent interface-view regression group | Pending focused run | 0% |
 | Full local Go suite | Pending focused run | 0% |
 
+
+
+## 2026-12-25 — Host StageArray metadata and cleanup follow-up
+
+- Latest local report: 350 failed cases in `go test ./... -json -timeout=300s`, exit 1. Latest visible failures involved mismatched array declaration metadata in the shared StageArray fixture and premature return from a test Host transaction's Close callback. CI/Actions results are excluded.
+- Main commit `87a6394b690abad58598080343e111fe5d1de270` updates only the existing `host_argument_test.go`:
+  - StageArray fixture now declares Object element storage consistently with Object metadata and populated elements.
+  - Nested graph Host Close now tries both array and metadata snapshots, joins independent cleanup errors, and clears each graph only after its own cleanup succeeds.
+- Runtime validation remains strict. No Go test was executed in this GitHub-only session; implementation is committed but test verification remains pending.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| StageArray fixture metadata consistency | Implemented on main | 100% |
+| Independent cleanup of both Host-owned snapshots | Implemented on main | 100% |
+| Focused StageArray regressions | Awaiting local run | 0% |
+| Adjacent Host array ownership regressions | Pending focused run | 0% |
+| Full local Go test suite | Pending focused run | 0% |
+
