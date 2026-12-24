@@ -3751,6 +3751,12 @@ func TestHostAdapterCloseDefersCleanupRegisteredByReleaseCallback(t *testing.T) 
 
 	callbackLease := &reentrantHostCleanupLease{}
 	callbackLease.onClose = func() error {
+		// The first Release is the clone rollback performed by the helper.
+		// Keep that obligation pending so Adapter.Close performs the retry;
+		// registration must happen from that retry callback, not during setup.
+		if callbackLease.closes == 1 {
+			return errors.New("injected initial Release failure")
+		}
 		adapter.retainPendingCloneCleanup(deferredErr)
 		return nil
 	}
@@ -3761,8 +3767,8 @@ func TestHostAdapterCloseDefersCleanupRegisteredByReleaseCallback(t *testing.T) 
 	if !errors.Is(firstErr, ErrInvalidHostArgumentTransaction) {
 		t.Fatalf("first Close error = %v, want cleanup registered during Close rejection", firstErr)
 	}
-	if callbackLease.closes != 1 {
-		t.Fatalf("Release callback calls = %d, want 1", callbackLease.closes)
+	if callbackLease.closes != 2 {
+		t.Fatalf("Release callback calls = %d, want 2 (initial rollback failure and Close retry)", callbackLease.closes)
 	}
 	if len(adapter.pendingCloneCleanup) != 1 || len(adapter.pendingCloneCleanupTokens) != 1 {
 		t.Fatalf("callback-registered clone obligations = %d/%d, want 1/1", len(adapter.pendingCloneCleanup), len(adapter.pendingCloneCleanupTokens))
@@ -3777,8 +3783,8 @@ func TestHostAdapterCloseDefersCleanupRegisteredByReleaseCallback(t *testing.T) 
 	if err := adapter.Close(); err != nil {
 		t.Fatalf("second Close after draining callback-registered obligation: %v", err)
 	}
-	if callbackLease.closes != 1 {
-		t.Fatalf("initial Release callback repeated = %d, want 1", callbackLease.closes)
+	if callbackLease.closes != 2 {
+		t.Fatalf("initial Release callback repeated = %d, want 2 (no extra call during second Close)", callbackLease.closes)
 	}
 	if len(adapter.pendingCloneCleanup) != 0 || len(adapter.pendingCloneCleanupTokens) != 0 {
 		t.Fatalf("pending clone cleanup after retry = %d/%d, want 0/0", len(adapter.pendingCloneCleanup), len(adapter.pendingCloneCleanupTokens))
@@ -3819,17 +3825,25 @@ func TestHostAdapterCloseDefersStageCleanupRegisteredByReleaseCallback(t *testin
 		t.Run(tc.name, func(t *testing.T) {
 			tx := &partialNestedStageArrayTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
 			adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
-			callbackLease := &reentrantHostCleanupLease{
-				onClose: func() error {
-					tc.register(adapter)
-					return nil
-				},
+			callbackLease := &reentrantHostCleanupLease{}
+			callbackLease.onClose = func() error {
+				// Fail the setup rollback once. The adapter's retry below then
+				// registers the Stage obligation reentrantly while Close drains
+				// its detached Clone Rollback batch.
+				if callbackLease.closes == 1 {
+					return errors.New("injected initial Release failure")
+				}
+				tc.register(adapter)
+				return nil
 			}
 			initialErr := makePendingCloneCleanupForTest(t, &reentrantHostCleanupOwner{lease: callbackLease})
 			adapter.retainPendingCloneCleanup(initialErr)
 
 			if err := adapter.Close(); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
 				t.Fatalf("first Close = %v, want reentrant cleanup registration rejection", err)
+			}
+			if callbackLease.closes != 2 {
+				t.Fatalf("Release callback calls = %d, want 2 (initial rollback failure and Close retry)", callbackLease.closes)
 			}
 			if got := tc.queueLen(adapter); got != 1 {
 				t.Fatalf("callback-registered queue length = %d, want 1", got)
