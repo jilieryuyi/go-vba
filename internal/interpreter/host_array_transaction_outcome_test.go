@@ -691,10 +691,16 @@ func TestHostArrayReplacementRetriesNestedUDTArrayObjectLeaves(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		return runtime.UserDefinedValueWithIdentity("Node", "project-a:module-a:Node", map[string]runtime.Variant{
+		node := runtime.UserDefinedValueWithIdentity("Node", "project-a:module-a:Node", map[string]runtime.Variant{
 			"Direct":   runtime.ObjectValue(&hostArrayObjectReference{state: state, id: directID}),
 			"Children": children,
 		})
+		// UDT construction clones field Variants without transferring the
+		// source array's owned element references.
+		if err := runtime.CloseOwnedObjectReferences(children); err != nil {
+			t.Fatalf("close temporary child array for %s: %v", directID, err)
+		}
+		return node
 	}
 
 	defaultNode := makeNode("default-direct", "default-child")
@@ -793,6 +799,11 @@ func TestHostUDTReplacementRetriesNestedArrayObjectLeaves(t *testing.T) {
 		"Direct":   runtime.ObjectValue(&hostArrayObjectReference{state: state, id: "udt-direct"}),
 		"Children": children,
 	})
+	// UserDefinedValueWithIdentity cloned the field, so release the temporary
+	// array's independently retained element references.
+	if err := runtime.CloseOwnedObjectReferences(children); err != nil {
+		t.Fatalf("close temporary UDT child array: %v", err)
+	}
 	owned, err := runtime.CloneOwnedObjectReferences(initial)
 	if err != nil {
 		t.Fatalf("clone UDT Host property ownership: %v", err)
