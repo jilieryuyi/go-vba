@@ -596,3 +596,18 @@ Next actions:
   `go test ./internal/interpreter -run '^(TestInterfaceViewSupportsNamedHostPropertyLetArguments|TestHostObjectNamedPropertySetThroughInterfaceView|TestInterfaceViewPropertySetThroughVBAAssignmentSyntax)$' -count=1 -v -timeout 30s`
 - Then run adjacent interface-view default indexed Property Let/Set and named Get tests. Only after those pass, run the full local suite.
 - This session did not execute Go tests. Do not mark local verification complete. Ignore CI/Actions results.
+
+
+## Continuation — 2026-12-25 Host StageArray regressions
+
+- Latest supplied local report: 350 failures in `go test ./... -json -timeout=300s`, exit 1. The latest displayed failures:
+  - `TestPublicHostTransactionAdapterStageArrayRetriesBothSnapshotsBeforeHostClose`: fixture built the array with a Nothing element declaration but metadata declared Object.
+  - `TestPublicHostTransactionAdapterStageArrayReleasesSnapshotsAfterCallbackPanic`: same fixture validation failure prevented reaching the panic callback.
+  - `TestStageArrayCommitFailureRetriesHostOwnedNestedGraphReleaseBeforeCloseCompletes`: test transaction Close returned immediately after array graph cleanup failed, so independent metadata graph cleanup was skipped.
+- Fixed on main in commit `87a6394b690abad58598080343e111fe5d1de270`, modifying only the existing root `host_argument_test.go`.
+- StageArray fixture now uses an Object element default, consistent with its Object metadata and contents. Runtime validation is not relaxed.
+- Nested graph test transaction Close now independently attempts both graph releases, aggregates errors, clears only successful graphs, and leaves failed graphs retryable.
+- Next run focused tests:
+  `go test . -run '^(TestPublicHostTransactionAdapterStageArrayRetriesBothSnapshotsBeforeHostClose|TestPublicHostTransactionAdapterStageArrayReleasesSnapshotsAfterCallbackPanic|TestStageArrayCommitFailureRetriesHostOwnedNestedGraphReleaseBeforeCloseCompletes)$' -count=1 -v -timeout 30s`
+- Then run adjacent StageArray snapshot ownership, metadata validation, and nested UDT cleanup tests, followed by the full local suite.
+- No Go tests were run in this GitHub-only session. Do not claim verification complete; ignore CI/Actions results.
