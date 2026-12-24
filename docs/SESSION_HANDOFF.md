@@ -732,3 +732,14 @@ Next actions:
 - If focused tests pass, run adjacent Host member/property, indexed external property, UDT array, proxy revision, reentrant setter, and interface-view tests before `go test ./...`. No tests were run in this session; ignore CI/Actions.
 
 - Commit `09daba9` handles committed-but-error setter outcomes as committed for snapshot publication, so alias captures do not perform a stale follow-up Get after a write that actually took effect.
+
+
+## Continuation — 2026-12-25 traversal-local proxy deduplication
+
+- Latest user result after snapshot-group changes: Host Record getter 15 vs 2; indexed Property Get 3 vs 2; after context reuse Child/Get=4/5 vs 4/4.
+- New hypothesis addressed: one ByRef root traversal can reconstruct equivalent proxy cells through multiple receiver-classification paths even when AST cell memoization is present. A new `proxies map[any]*variable` in `lvalueResolutionCache` now deduplicates by stable storage identity.
+- `hostMemberCell` and `registeredExternalPropertyCell` accept an optional traversal cache. L-value resolution passes it through all member and indexed-member paths. The cache is per `resolveLValueAndValue`, so distinct explicit ByRef source occurrences remain independent.
+- Commits: `2358591`, `3d76d56`, `81a1546`, `81017c7`, `97bc663`, `cd86ac6`.
+- Re-run:
+  `go test ./internal/interpreter -run '^(TestHostMemberMultidimensionalUDTArrayNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext)$' -count=1 -v -timeout 30s`
+- Check Host Record=2, Child=2, indexed Get=2, normal Put=2, failed Put=1, and context reuse Child/Get=4/4. Also verify resulting UDT values and Resume Next state. No tests were run in this session; ignore CI/Actions.
