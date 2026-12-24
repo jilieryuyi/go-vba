@@ -11,29 +11,49 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
+type lvalueResolutionCache struct {
+	cells map[ast.Expression]*variable
+	values map[*variable]runtime.Variant
+	active bool
+}
+
+func newLValueResolutionCache() *lvalueResolutionCache {
+	return &lvalueResolutionCache{cells: make(map[ast.Expression]*variable), values: make(map[*variable]runtime.Variant), active: true}
+}
+
+func currentLValueValue(cell *variable, cache *lvalueResolutionCache) (runtime.Variant, error) {
+	if cell == nil { return runtime.Variant{}, ErrUnknownVariable }
+	if cache != nil && cache.active { if value, ok := cache.values[cell]; ok { return value, nil } }
+	value, err := currentLValueValue(cell, cache)
+	if err == nil && cache != nil && cache.active { cache.values[cell] = value }
+	return value, err
+}
+
 // resolveLValue converts a supported VBA assignable expression into a stable
 // storage cell. The cell may proxy a property or an array element, so ByRef
 // writes flow back to the original target instead of a copied temporary.
 func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable, error) {
-	return c.resolveLValueCached(expression, make(map[ast.Expression]*variable))
+	cache := newLValueResolutionCache()
+	cell, err := c.resolveLValueCached(expression, cache)
+	cache.active = false
+	return cell, err
 }
 
-// resolveLValueCached memoizes successfully resolved AST locations for the
-// duration of one root resolution. Nested UDT fields otherwise re-resolve an
-// indexed Property Get receiver at each member boundary, repeating Host getters
-// and losing the identity of the captured ByRef location.
-func (c *EvaluationContext) resolveLValueCached(expression ast.Expression, cache map[ast.Expression]*variable) (cell *variable, resultErr error) {
-	if expression == nil {
-		return nil, ErrInvalidAssignment
-	}
-	if cached := cache[expression]; cached != nil {
-		return cached, nil
-	}
-	defer func() {
-		if resultErr == nil && cell != nil {
-			cache[expression] = cell
-		}
-	}()
+func (c *EvaluationContext) resolveLValueAndValue(expression ast.Expression) (*variable, runtime.Variant, error) {
+	cache := newLValueResolutionCache()
+	cell, err := c.resolveLValueCached(expression, cache)
+	if err != nil { cache.active = false; return nil, runtime.Variant{}, err }
+	value, err := currentLValueValue(cell, cache)
+	cache.active = false
+	return cell, value, err
+}
+
+// resolveLValueCached memoizes AST locations and proxy snapshots during one
+// root traversal. Each independent ByRef source occurrence gets a fresh cache.
+func (c *EvaluationContext) resolveLValueCached(expression ast.Expression, cache *lvalueResolutionCache) (cell *variable, resultErr error) {
+	if expression == nil { return nil, ErrInvalidAssignment }
+	if cached := cache.cells[expression]; cached != nil { return cached, nil }
+	defer func() { if resultErr == nil && cell != nil { cache.cells[expression] = cell } }()
 	switch node := expression.(type) {
 	case *ast.IdentifierExpression:
 		if node == nil {
@@ -57,7 +77,7 @@ func (c *EvaluationContext) resolveLValueCached(expression ast.Expression, cache
 				if len(c.withCellStack) == 0 || c.withCellStack[len(c.withCellStack)-1] == nil {
 					return nil, fmt.Errorf("%w: With UDT receiver is not an assignable storage location", ErrUnsupportedMember)
 				}
-				return c.udtFieldCell(c.withCellStack[len(c.withCellStack)-1], node.Name)
+				return c.udtFieldCellCached(c.withCellStack[len(c.withCellStack)-1], node.Name, cache)
 			}
 			object, err := receiver.Object()
 			if err != nil {
@@ -80,12 +100,12 @@ func (c *EvaluationContext) resolveLValueCached(expression ast.Expression, cache
 		var err error
 		receiverResolved := false
 		if receiverCell, cellErr := c.resolveLValueCached(node.Receiver, cache); cellErr == nil {
-			receiverValue, valueErr := receiverCell.currentValue()
+			receiverValue, valueErr := currentLValueValue(receiverCell, cache)
 			if valueErr != nil {
 				return nil, valueErr
 			}
 			if receiverValue.Kind() == runtime.UserDefinedKind {
-				return c.udtFieldCell(receiverCell, node.Name)
+				return c.udtFieldCellCached(receiverCell, node.Name, cache)
 			}
 			// Reuse the already-read receiver. Re-evaluating a Host Property Get
 			// here can duplicate observable getter calls for one source occurrence.
@@ -93,7 +113,7 @@ func (c *EvaluationContext) resolveLValueCached(expression ast.Expression, cache
 		}
 		if !receiverResolved {
 			if parent, parentErr := c.resolveUDTFieldParentCached(node.Receiver, cache); parentErr == nil {
-				return c.udtFieldCell(parent, node.Name)
+				return c.udtFieldCellCached(parent, node.Name, cache)
 			} else if !errors.Is(parentErr, ErrNotUDTFieldTarget) {
 				return nil, parentErr
 			}
@@ -130,7 +150,7 @@ func (c *EvaluationContext) resolveLValueCached(expression ast.Expression, cache
 					if len(c.withCellStack) == 0 || c.withCellStack[len(c.withCellStack)-1] == nil {
 						return nil, fmt.Errorf("%w: With UDT receiver is not an assignable storage location", ErrUnsupportedMember)
 					}
-					field, fieldErr := c.udtFieldCell(c.withCellStack[len(c.withCellStack)-1], member.Name)
+					field, fieldErr := c.udtFieldCellCached(c.withCellStack[len(c.withCellStack)-1], member.Name, cache)
 					if fieldErr != nil {
 						return nil, fieldErr
 					}
@@ -192,12 +212,12 @@ func (c *EvaluationContext) resolveLValueCached(expression ast.Expression, cache
 			var err error
 			receiverResolved := false
 			if receiverCell, cellErr := c.resolveLValueCached(member.Receiver, cache); cellErr == nil {
-				receiverValue, valueErr := receiverCell.currentValue()
+				receiverValue, valueErr := currentLValueValue(receiverCell, cache)
 				if valueErr != nil {
 					return nil, valueErr
 				}
 				if receiverValue.Kind() == runtime.UserDefinedKind {
-					field, fieldErr := c.udtFieldCell(receiverCell, member.Name)
+					field, fieldErr := c.udtFieldCellCached(receiverCell, member.Name, cache)
 					if fieldErr != nil {
 						return nil, fieldErr
 					}
@@ -209,7 +229,7 @@ func (c *EvaluationContext) resolveLValueCached(expression ast.Expression, cache
 			}
 			if !receiverResolved {
 				if parent, parentErr := c.resolveUDTFieldParentCached(member.Receiver, cache); parentErr == nil {
-					field, err := c.udtFieldCell(parent, member.Name)
+					field, err := c.udtFieldCellCached(parent, member.Name, cache)
 					if err != nil {
 						return nil, err
 					}
@@ -264,7 +284,7 @@ func (c *EvaluationContext) resolveLValueCached(expression ast.Expression, cache
 		}
 		if identifier, ok := node.Callee.(*ast.IdentifierExpression); ok {
 			if base, lookupErr := c.findVisibleVariable(identifier.Name); lookupErr == nil {
-				value, valueErr := base.currentValue()
+				value, valueErr := currentLValueValue(base, cache)
 				if valueErr != nil {
 					return nil, valueErr
 				}
@@ -390,7 +410,7 @@ type defaultMemberCellArgumentReference struct { cell *variable }
 
 func (r *defaultMemberCellArgumentReference) Read() (runtime.Variant, error) {
 	if r == nil || r.cell == nil { return runtime.Variant{}, ErrInvalidAssignment }
-	return r.cell.currentValue()
+	return r.currentLValueValue(cell, cache)
 }
 
 func (r *defaultMemberCellArgumentReference) Write(value runtime.Variant) error {
@@ -421,7 +441,7 @@ func (c *EvaluationContext) evaluateDefaultMemberArguments(arguments []*ast.Argu
 		case *ast.IdentifierExpression:
 			if node == nil { return nil, nil, fmt.Errorf("%w: default-member argument %d is invalid", ErrUnsupportedArgument, i+1) }
 			if cell, lookupErr := c.findVisibleVariable(node.Name); lookupErr == nil {
-				value, err = cell.currentValue()
+				value, err = currentLValueValue(cell, cache)
 				if err != nil { return nil, nil, err }
 				if !cell.constant { reference = &defaultMemberCellArgumentReference{cell: cell} }
 			} else if !errors.Is(lookupErr, ErrUnknownVariable) {
@@ -437,7 +457,7 @@ func (c *EvaluationContext) evaluateDefaultMemberArguments(arguments []*ast.Argu
 			// of receiving a detached value snapshot.
 			cell, resolveErr := c.resolveLValue(argument.Value)
 			if resolveErr != nil { return nil, nil, resolveErr }
-			value, err = cell.currentValue()
+			value, err = currentLValueValue(cell, cache)
 			if err != nil { return nil, nil, err }
 			if !cell.constant { reference = &defaultMemberCellArgumentReference{cell: cell} }
 		case *ast.CallExpression:
@@ -453,7 +473,7 @@ func (c *EvaluationContext) evaluateDefaultMemberArguments(arguments []*ast.Argu
 					if _, nested := member.Receiver.(*ast.MemberExpression); nested {
 						cell, resolveErr := c.resolveLValue(argument.Value)
 						if resolveErr != nil { return nil, nil, resolveErr }
-						value, err = cell.currentValue()
+						value, err = currentLValueValue(cell, cache)
 						if err != nil { return nil, nil, err }
 						if !cell.constant { reference = &defaultMemberCellArgumentReference{cell: cell} }
 						break
@@ -466,12 +486,12 @@ func (c *EvaluationContext) evaluateDefaultMemberArguments(arguments []*ast.Argu
 					if receiverCall, isCall := member.Receiver.(*ast.CallExpression); isCall && receiverCall != nil {
 						if receiverName, isArray := receiverCall.Callee.(*ast.IdentifierExpression); isArray && receiverName != nil {
 							if receiverCell, lookupErr := c.findVisibleVariable(receiverName.Name); lookupErr == nil {
-								receiverValue, readErr := receiverCell.currentValue()
+								receiverValue, readErr := currentLValueValue(receiverCell, cache)
 								if readErr != nil { return nil, nil, readErr }
 								if receiverValue.Kind() == runtime.ArrayKind {
 									cell, resolveErr := c.resolveLValue(argument.Value)
 									if resolveErr != nil { return nil, nil, resolveErr }
-									value, err = cell.currentValue()
+									value, err = currentLValueValue(cell, cache)
 									if err != nil { return nil, nil, err }
 									if !cell.constant { reference = &defaultMemberCellArgumentReference{cell: cell} }
 									break
@@ -485,7 +505,7 @@ func (c *EvaluationContext) evaluateDefaultMemberArguments(arguments []*ast.Argu
 					// inspect the visible variable before resolving the call.
 					if receiverName, simple := member.Receiver.(*ast.IdentifierExpression); simple && receiverName != nil {
 						if receiverCell, lookupErr := c.findVisibleVariable(receiverName.Name); lookupErr == nil {
-							receiverValue, readErr := receiverCell.currentValue()
+							receiverValue, readErr := currentLValueValue(receiverCell, cache)
 							if readErr != nil { return nil, nil, readErr }
 							if receiverValue.Kind() == runtime.ObjectKind {
 								object, objectErr := receiverValue.Object()
@@ -493,7 +513,7 @@ func (c *EvaluationContext) evaluateDefaultMemberArguments(arguments []*ast.Argu
 								if instance, isClass := object.(*classInstance); isClass && instance.findProcedure(member.Name, ast.PropertyGetProcedure) != nil && (instance.findProcedure(member.Name, ast.PropertyLetProcedure) != nil || instance.findProcedure(member.Name, ast.PropertySetProcedure) != nil) {
 									cell, resolveErr := c.resolveLValue(argument.Value)
 									if resolveErr != nil { return nil, nil, resolveErr }
-									value, err = cell.currentValue()
+									value, err = currentLValueValue(cell, cache)
 									if err != nil { return nil, nil, err }
 									if !cell.constant { reference = &defaultMemberCellArgumentReference{cell: cell} }
 									break
@@ -506,7 +526,7 @@ func (c *EvaluationContext) evaluateDefaultMemberArguments(arguments []*ast.Argu
 								if _, isClass := object.(*classInstance); !isClass {
 									if cell, handled, cellErr := c.registeredExternalPropertyCell(object, member.Name, node.Arguments); handled {
 										if cellErr != nil { return nil, nil, cellErr }
-										value, err = cell.currentValue()
+										value, err = currentLValueValue(cell, cache)
 										if err != nil { return nil, nil, err }
 										if !cell.constant { reference = &defaultMemberCellArgumentReference{cell: cell} }
 										break
@@ -520,12 +540,12 @@ func (c *EvaluationContext) evaluateDefaultMemberArguments(arguments []*ast.Argu
 				}
 				if identifier, ok := node.Callee.(*ast.IdentifierExpression); ok && identifier != nil {
 					if base, lookupErr := c.findVisibleVariable(identifier.Name); lookupErr == nil {
-						current, readErr := base.currentValue()
+						current, readErr := currentLValueValue(base, cache)
 						if readErr != nil { return nil, nil, readErr }
 						if current.Kind() == runtime.ArrayKind {
 							cell, resolveErr := c.resolveLValue(argument.Value)
 							if resolveErr != nil { return nil, nil, resolveErr }
-							value, err = cell.currentValue()
+							value, err = currentLValueValue(cell, cache)
 							if err != nil { return nil, nil, err }
 							if !cell.constant { reference = &defaultMemberCellArgumentReference{cell: cell} }
 							break
@@ -672,7 +692,7 @@ func (c *EvaluationContext) arrayElementCellFromBase(name string, base *variable
 	var elementDefault runtime.Variant
 	if base.arrayDeclared {
 		elementDefault = base.arrayElementDefault.Clone()
-	} else if array, arrayErr := base.currentValue(); arrayErr == nil {
+	} else if array, arrayErr := currentLValueValue(base, cache); arrayErr == nil {
 		elementDefault, _ = array.ArrayElementDefault()
 	}
 	if elementDefault.Kind() != runtime.EmptyKind && elementDefault.Kind() != runtime.MissingKind && elementDefault.Kind() != runtime.NothingKind {
@@ -701,14 +721,14 @@ func (c *EvaluationContext) arrayElementCellFromBase(name string, base *variable
 		fixedStringLength: fixedElementLength,
 		refreshByRefValue: true,
 		readValue: func() (runtime.Variant, error) {
-			array, err := base.currentValue()
+			array, err := currentLValueValue(base, cache)
 			if err != nil {
 				return runtime.Variant{}, err
 			}
 			return array.ArrayAt(copied)
 		},
 		writeValue: func(value runtime.Variant, kind ast.AssignmentKind) (resultErr error) {
-			array, err := base.currentValue()
+			array, err := currentLValueValue(base, cache)
 			if err != nil {
 				return err
 			}
@@ -1049,7 +1069,7 @@ func classArrayFieldElementCell(context *EvaluationContext, instance *classInsta
 	if base == nil {
 		return nil, false, nil
 	}
-	value, err := base.currentValue()
+	value, err := currentLValueValue(base, cache)
 	if err != nil {
 		return nil, true, err
 	}
@@ -1288,20 +1308,23 @@ var ErrNotUDTFieldTarget = errors.New("expression is not a UDT field storage tar
 // value. Nested member expressions recurse so updates are written back through
 // every containing UDT rather than mutating a detached Variant clone.
 func (c *EvaluationContext) resolveUDTFieldParent(expression ast.Expression) (*variable, error) {
-	return c.resolveUDTFieldParentCached(expression, make(map[ast.Expression]*variable))
+	cache := newLValueResolutionCache()
+	parent, err := c.resolveUDTFieldParentCached(expression, cache)
+	cache.active = false
+	return parent, err
 }
 
 // resolveUDTFieldParentCached shares the current l-value traversal cache with
 // nested member/index classification. A Host member expression must be read at
 // most once while one ByRef source expression is being resolved.
-func (c *EvaluationContext) resolveUDTFieldParentCached(expression ast.Expression, cache map[ast.Expression]*variable) (*variable, error) {
+func (c *EvaluationContext) resolveUDTFieldParentCached(expression ast.Expression, cache *lvalueResolutionCache) (*variable, error) {
 	switch node := expression.(type) {
 	case *ast.IdentifierExpression:
 		cell, err := c.findVisibleVariable(node.Name)
 		if err != nil {
 			return nil, err
 		}
-		value, err := cell.currentValue()
+		value, err := currentLValueValue(cell, cache)
 		if err != nil {
 			return nil, err
 		}
@@ -1318,18 +1341,18 @@ func (c *EvaluationContext) resolveUDTFieldParentCached(expression ast.Expressio
 			if parent == nil {
 				return nil, ErrNotUDTFieldTarget
 			}
-			value, valueErr := parent.currentValue()
+			value, valueErr := currentLValueValue(parent, cache)
 			if valueErr != nil {
 				return nil, valueErr
 			}
 			if value.Kind() != runtime.UserDefinedKind {
 				return nil, ErrNotUDTFieldTarget
 			}
-			return c.udtFieldCell(parent, node.Name)
+			return c.udtFieldCellCached(parent, node.Name, cache)
 		}
 		parent, err := c.resolveUDTFieldParentCached(node.Receiver, cache)
 		if err == nil {
-			return c.udtFieldCell(parent, node.Name)
+			return c.udtFieldCellCached(parent, node.Name, cache)
 		}
 		if !errors.Is(err, ErrNotUDTFieldTarget) {
 			return nil, err
@@ -1342,7 +1365,7 @@ func (c *EvaluationContext) resolveUDTFieldParentCached(expression ast.Expressio
 		if cellErr != nil {
 			return nil, cellErr
 		}
-		value, valueErr := cell.currentValue()
+		value, valueErr := currentLValueValue(cell, cache)
 		if valueErr != nil {
 			return nil, valueErr
 		}
@@ -1358,7 +1381,7 @@ func (c *EvaluationContext) resolveUDTFieldParentCached(expression ast.Expressio
 		if err != nil {
 			return nil, err
 		}
-		value, err := cell.currentValue()
+		value, err := currentLValueValue(cell, cache)
 		if err != nil {
 			return nil, err
 		}
@@ -1406,10 +1429,14 @@ func (c *EvaluationContext) registeredUserTypeForIdentity(typeName, identity str
 }
 
 func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variable, error) {
+	return c.udtFieldCellCached(parent, name, nil)
+}
+
+func (c *EvaluationContext) udtFieldCellCached(parent *variable, name string, cache *lvalueResolutionCache) (*variable, error) {
 	if parent == nil {
 		return nil, ErrInvalidAssignment
 	}
-	current, err := parent.currentValue()
+	current, err := currentLValueValue(parent, cache)
 	if err != nil {
 		return nil, err
 	}
@@ -1539,7 +1566,7 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 		arrayElementDefault: arrayElementDefault,
 		refreshByRefValue: true,
 		readValue: func() (runtime.Variant, error) {
-			value, err := parent.currentValue()
+			value, err := currentLValueValue(parent, cache)
 			if err != nil {
 				return runtime.Variant{}, err
 			}
@@ -1609,7 +1636,7 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 			defer func() {
 				resultErr = errors.Join(resultErr, c.closeTransactionSnapshot(converted, "assign UDT field "+name))
 			}()
-			container, err := parent.currentValue()
+			container, err := currentLValueValue(parent, cache)
 			if err != nil {
 				return err
 			}
