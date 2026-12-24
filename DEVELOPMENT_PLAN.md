@@ -3034,3 +3034,22 @@ The supplied TestMemoryHostCoordinatorBeginsOneScopedTransactionForCanonicalLoca
 | Correct invalid-selector Resume Next expectations | Committed on main | 100% |
 | Focused On Branch test verification | Awaiting local run | 0% |
 | Remaining reported interpreter failures | Awaiting fresh local output | 0% |
+
+
+## 2026-12-25 — Reconcile repeated On Branch GoSub/Null selector report
+
+- [x] Re-fetch the current `main` source for `TestOnBranchSelectorConversionAndRangeErrorsAreResumable` and the `*ast.OnBranchStatement` execution path.
+- [x] Confirm the test now expects `selected == 3` for invalid selectors in both GoTo and GoSub cases: `On Error Resume Next` skips only the failed On Branch statement, then the following `selected = 3` statement executes. The current source explicitly checks the CInt conversion and range before emitting the GoSub signal.
+- [x] Keep GoTo and GoSub cases together in `internal/interpreter/gosub_test.go`; no additional test file and no production change are justified by the failure name alone.
+- [ ] Run `go test ./internal/interpreter -run '^TestOnBranchSelectorConversionAndRangeErrorsAreResumable$' -count=1 -v -timeout 30s` against the synchronized latest `main` checkout and inspect the complete failing assertion if it persists.
+- [ ] Run the adjacent GoSub selector/Return/Resume regressions, then the full local suite; triage the next deterministic local failure. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Current-main selector conversion and Resume Next source review | Complete | 100% |
+| GoTo/GoSub invalid-selector expectations | Corrected together in existing test | 100% |
+| Focused On Branch test verification | Awaiting synchronized local run | 0% |
+| Adjacent GoSub regression group | Pending focused verification | 0% |
+| Full local Go test suite | Pending focused verification | 0% |
+
+The supplied failure identifier does not include the assertion's actual value or the local HEAD. The current remote test source already contains the corrected `wantSelect: 3` expectation; do not make a speculative production change until the focused output from this exact source is available. No Go tests were executed through this GitHub editing session; no pass is claimed. CI ignored.
