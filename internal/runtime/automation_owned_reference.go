@@ -354,11 +354,13 @@ func (cell *AutomationOwnedReferenceCell) Close() error {
 			cell.pending = append(cell.pending, owner)
 		}
 		cell.mu.Unlock()
-		// If the previous pass has already reached its final handoff, this
-		// non-blocking retry claims the just-published owner. Otherwise the
-		// active pass observes it before its own final handoff.
-		_, retryErr := cell.retryCleanupStatus(true)
-		return retryErr
+		// The failed TryLock is the serialization decision for this Close:
+		// never start a second drain here. Even if the active pass is between
+		// callbacks, it owns the queue handoff and will observe this owner on
+		// its next iteration. A second TryLock could otherwise overtake the
+		// active pass at its final unlock and release source ahead of work
+		// registered re-entrantly by the callback.
+		return nil
 	}
 	cell.mu.Lock()
 	if cell.closed {
