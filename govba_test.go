@@ -647,7 +647,7 @@ func TestPublicSessionInvokesReferencedProjectProcedure(t *testing.T) {
 	if err := library.SetProjectIdentity("Example.Library"); err != nil {
 		t.Fatalf("set library identity: %v", err)
 	}
-	if err := library.RegisterModule("Math", `Public Function Twice(value As Long) As Long
+	if err := library.RegisterModule("Math", `Public Function Twice(ByVal value As Long) As Long
     Twice = value * 2
 End Function`); err != nil {
 		t.Fatalf("register library module: %v", err)
