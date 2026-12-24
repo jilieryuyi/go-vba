@@ -1307,3 +1307,5 @@
 - Diagnosis: nested UDT-field proxies retained the traversal cache after it was deactivated, so their parent Host member proxy performed a live read for every nested field access. Separately, independent captures correctly had separate initial Property Get snapshots, but a write invalidated sibling snapshots through the shared revision and caused one additional Get.
 - Commits `67209ca`, `df44640`, `e92c6dc`, `ec88c6a`, and `3272445` introduce context-owned snapshot groups, publish committed values across alias captures, rebase snapshots after rejected writes, and add snapshot caching to Host member ByRef cells.
 - Context teardown clears the new snapshot-group registry. Existing tests/assertions were not modified. Compilation and focused/full local tests remain unverified.
+
+- Commit `09daba9` also publishes/rebases external property snapshots correctly when the setter reports an error after the write was committed (`errAssignmentCommitted`).
