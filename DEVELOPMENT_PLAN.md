@@ -1,3 +1,23 @@
+## 2026-12-25 — Random Put record suffix and implicit-position regressions
+
+- [x] Stop padding Random Put payloads with zeroes in the statement layer. Pass the serialized prefix to `PutFileRecord`, which preserves an existing record suffix and extends newly allocated record extents as needed.
+- [x] Correct the implicit Random Get-after-Seek regression to expect the complete stored Long value (`303`), matching the preceding `value = 303` assignment and record bytes `2f 01 00 00`.
+- [ ] Reproduce the reported Binary Loc failure against the exact current `main` SHA. The current `GetFileBytes` implementation only updates Loc on `io.EOF` / `io.ErrUnexpectedEOF`; the test injects `io.ErrClosedPipe`, which should leave Loc unchanged. Obtain `git rev-parse HEAD` and confirm the checkout includes commit `5e92b035a9ef14f76ddb36e221e6232ca54da6b7` before changing this branch again.
+- [ ] Run the focused Random Put suffix/retry and Binary/Random Get Loc tests on synchronized local main, then run the full Go suite. Ignore CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Random Put suffix preservation | Statement layer now passes only serialized bytes; record layer preserves existing suffix | 100% |
+| Implicit Random Get assertion | Expected Long corrected to 303, consistent with assigned value and serialized record | 100% |
+| Binary Loc discrepancy | Current remote source statically preserves Loc for non-EOF provider errors; reported local result not reconciled to exact HEAD | Pending |
+| Focused and full Go verification | Not run in this GitHub editing session | 0% |
+
+Code commit: `8a9ebbf2b09a97ffe55559a65d2d4a57f25b3790`. Test correction commit: `eeadec5148ac1255290c425b98bc5b68c490858d`.
+
+No Go tests were executed in this GitHub editing session. No test pass is claimed. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Binary/Random Get non-EOF provider failure state
 
 - [x] Make Binary and Random EOF reflect the most recent Get attempt: a non-EOF provider error clears stale incomplete-Get state, while `io.EOF` / `io.ErrUnexpectedEOF` continues to mark a physical short read.
