@@ -1126,7 +1126,7 @@ func TestVBASplitHonorsTextCompareAndLimit(t *testing.T) {
 		{`Join(Split("aXbxc", "x", 2, 1), "|")`, "a|bxc"},
 		{`Join(Split("aXbxc", "x", 0, 1), "|")`, ""},
 		{`Join(Split("aſbSc", "s", -1, 1), "|")`, "a|b|c"},
-		{`Join(Split("aXbxc", "x", -1, 0), "|")`, "aXbxc"},
+		{`Join(Split("aXbXc", "x", -1, 0), "|")`, "aXbXc"},
 	}
 	for _, tc := range cases {
 		value, err := ctx.Evaluate(parseExpressionForContext(tc.expression))
