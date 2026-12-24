@@ -7004,3 +7004,19 @@ Test commit: `b9793e7804298212515e44ff99747931ec1a0eca`.
 | Adjacent and full local Go tests | Pending focused verification | 0% |
 
 **Verification boundary:** GitHub source update and read-back only; no Go tests were executed in this editing session. No test pass is claimed. CI/Actions ignored.
+
+
+## 2026-12-25 — Keep StageArray identity mutation within Object element type
+
+- [x] Traced `TestPublicHostTransactionAdapterStageArrayPreservesOrdinaryHostObjectIdentity`: the staged array is an Object array whose element declaration uses the VBA `Nothing` sentinel, but the observing Host callback replaced its object element with `Long(99)`. The array correctly rejected that incompatible mutation with VBA error 13 before the test could verify snapshot isolation.
+- [x] Updated the observing callback to replace the element with a second ordinary Host object. The test continues to verify that the callback receives the original object identity, that callback mutation does not alter the caller's array, and that neither ordinary object is unexpectedly closed.
+- [ ] Run `go test -count=1 -run '^TestPublicHostTransactionAdapterStageArrayPreservesOrdinaryHostObjectIdentity$' -v -parallel=1 -timeout=1m .` locally.
+- [ ] Run adjacent StageArray/ReadArray object-identity regressions, then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| StageArray Object-array callback mutation | Uses a type-compatible Object-to-Object replacement | 100% code / runtime verification pending |
+| Caller-array snapshot isolation and ordinary object lifetime | Assertions retained and replacement object's lifetime checked | 100% code / runtime verification pending |
+| Focused and full local Go tests | Pending local execution | 0% |
+
+**Verification boundary:** source change and GitHub read-back only; no Go tests were executed in this editing session. No test pass is claimed. CI/Actions ignored.
