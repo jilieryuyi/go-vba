@@ -333,3 +333,22 @@ Verification: the shared `memoryIOFileSystem.OpenFile` intentionally rejects mis
 Progress: 4/4 completed (100%).
 
 Verification: `modes` is a private module-level variable. After `ExecuteModule` returns, the context restores its prior module scope, so a direct external `resolveLValue("modes(0)")` correctly rejects the private name. The test now explicitly enters the owning module's lexical scope before resolving the private array element; production visibility rules remain unchanged. Go tests were not executed in this remote-edit workflow. CI results are intentionally ignored as requested.
+
+
+## Main-branch revalidation — 2026-12-24 (HEAD `a1abb6b19b0941a5542f8d9775478f8ac131d9ce`)
+
+Reconciled the latest Runtime follow-up against the exact current `main` source and grouped tests:
+
+- `TestAutomationOwnedReferenceTransactionRollbackReleaseCanReenter`: the callback counter is reset after `AutomationOwnedByRefValue` validation closes its temporary snapshot, so the Rollback assertion now counts only the transaction snapshot cleanup attempt; the injected transient failure is enabled after that reset. The explicit retry is expected to produce the second callback. This is a test-baseline correction, not a production change.
+- `TestAutomationOwnedReferenceTransactionStageBatchCleanupCallbackCanReenterStageBatch`: current `closeOwners` defers nested-batch displaced owners while `activeStageBatches > 1`; the grouped test asserts the outer batch's reverse-acquisition cleanup suffix before retry drains nested owners.
+- `TestAutomationOwnedReferenceTransactionReentrantStageReleaseFailureIsRetryable`: current code publishes a rejected post-terminal Stage into the pending queue and returns from the callback when a terminal cleanup pass is active. The supplied timeout excerpt still lacks a goroutine dump, so the exact blocked frame is not established. No speculative lock or queue change is made.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reconcile Rollback callback-count failure with current grouped test | Source/test correction present on main | 100% |
+| Reconcile nested StageBatch cleanup ordering with current implementation | Guard and grouped regression present on main | 100% |
+| Identify the blocked frame in reentrant Stage during Commit | Source path reviewed; requires exact local timeout stack | 55% |
+| Run the three focused Runtime tests individually and together | Blocked: repository checkout is not available in this execution environment; GitHub fetch is read-only for test execution | 0% |
+| Run the full local Go suite | Blocked on an executable synchronized checkout | 0% |
+
+The execution environment has Go installed, but cloning the repository failed because `github.com` DNS resolution is unavailable. GitHub Actions/CI results are intentionally excluded. Next step on the synchronized Windows checkout: record `git rev-parse HEAD`, run the three tests individually with `-count=1 -v`, and if the Commit test times out, capture the complete goroutine dump before changing production synchronization. Keep all Runtime regressions in the existing grouped Runtime test files; add no new test file for this follow-up.
