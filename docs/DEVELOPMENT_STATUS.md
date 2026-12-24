@@ -1325,3 +1325,5 @@
 - Commits `8786620`, `4fb6a33`, `802d1c3`, `82c81df`, `53d4e55`, `960d36c`, `b0bd558`, `683f3dc`, `8236dc5`, `1218bf6`, and `0d652e8` implement Environment-owned persistent clones, per-read owned clones, per-alias publication, and exact capture-Environment ownership.
 - `host_member_ownership.go` now supports retaining l-value snapshots against an explicitly captured Environment; the original helper delegates to it, preserving existing callers.
 - No test source or expected count was changed. Compilation and local tests remain unverified.
+
+- Follow-up commits `1218bf6`, `a1db78f`, `ba8c6b1` capture Environment ownership per snapshot, keep alias publication/rebase order deterministic, and preserve errors from indexed snapshot publication after a committed Put.
