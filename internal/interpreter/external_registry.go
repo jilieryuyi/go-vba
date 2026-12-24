@@ -1100,6 +1100,7 @@ type externalPropertyReadSnapshotGroup struct {
 	mu        sync.Mutex
 	owner     *EvaluationContext
 	snapshots map[*externalPropertyReadSnapshot]struct{}
+	ordered   []*externalPropertyReadSnapshot
 }
 
 func (g *externalPropertyReadSnapshotGroup) add(snapshot *externalPropertyReadSnapshot) {
@@ -1110,7 +1111,10 @@ func (g *externalPropertyReadSnapshotGroup) add(snapshot *externalPropertyReadSn
 	if g.snapshots == nil {
 		g.snapshots = make(map[*externalPropertyReadSnapshot]struct{})
 	}
-	g.snapshots[snapshot] = struct{}{}
+	if _, exists := g.snapshots[snapshot]; !exists {
+		g.snapshots[snapshot] = struct{}{}
+		g.ordered = append(g.ordered, snapshot)
+	}
 	g.mu.Unlock()
 }
 
@@ -1122,10 +1126,7 @@ func (g *externalPropertyReadSnapshotGroup) publish(value runtime.Variant, revis
 		return nil
 	}
 	g.mu.Lock()
-	snapshots := make([]*externalPropertyReadSnapshot, 0, len(g.snapshots))
-	for snapshot := range g.snapshots {
-		snapshots = append(snapshots, snapshot)
-	}
+	snapshots := append([]*externalPropertyReadSnapshot(nil), g.ordered...)
 	g.mu.Unlock()
 	var result error
 	for _, snapshot := range snapshots {
@@ -1424,7 +1425,17 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 		setterArguments := append(indexArguments, semantic.ExternalArgument{Value: value.Clone()})
 		_, handled, err := c.invokeBoundExternalMember(object, bound, setterArguments)
 		if !handled && err == nil { err = fmt.Errorf("%w: external indexed property %s has no matching setter", ErrUnsupportedMember, memberName) }
-		if handled && (err == nil || errors.Is(err, errAssignmentCommitted)) { cacheSuccessfulWrite() } else { restoreRejectedWrite(err) }
+		if handled && (err == nil || errors.Is(err, errAssignmentCommitted)) {
+			if cacheErr := cacheSuccessfulWrite(); cacheErr != nil {
+				if err == nil {
+					err = markAssignmentCommitted(cacheErr)
+				} else {
+					err = errors.Join(err, cacheErr)
+				}
+			}
+		} else {
+			restoreRejectedWrite(err)
+		}
 		return err
 	}
 	cell := c.attachProxyRevision(&variable{name: memberName, readValue: read, writeValue: write, referenceIdentity: referenceIdentity})
