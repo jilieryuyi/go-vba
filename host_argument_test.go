@@ -32732,6 +32732,12 @@ func TestHostAdapterCloseRetriesCloneTokenAfterReentrantDependentRegistration(t 
 	var registrationErr error
 	callbackLease := &reentrantHostCleanupLease{
 		onClose: func() error {
+			// Leave a retryable Clone Rollback obligation during the initial
+			// partial-clone rollback. Register the dependent Stage re-entrantly
+			// only when Adapter.Close retries that obligation.
+			if callbackLease.closes == 1 {
+				return errors.New("injected initial clone rollback release failure")
+			}
 			registrationErr = adapter.retainPendingDependentStageCleanup(runtimebridge.Nothing(), cloneToken)
 			return registrationErr
 		},
