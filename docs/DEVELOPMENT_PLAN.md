@@ -1,3 +1,27 @@
+## 2026-12-25 — Unify Resume replay ownership across loop types
+
+- [x] Re-read current `main` after the previous GoSub recovery-tail change and verify For Each already routes its Resume replay through `resumeLoopStatementTail` / `executeGoSubContinuationFrames`.
+- [x] Found the parallel shared-loop path in `executeResumableLoopBody` still replayed the saved statement tail with ordinary `executeWithGoSubFrames`. That contradicted the recovery-frame ownership rule and left For/Do/While nested GoSub Resume paths inconsistent.
+- [x] Changed only the deferred replay call in `executeResumableLoopBody` to `executeGoSubContinuationFrames`. Initial loop-body execution remains on the ordinary isolated path; ordinary nested Execute remains strict.
+- [x] Kept tests grouped in `internal/interpreter/gosub_test.go`; no new test file.
+- [ ] Run the two reported For Each failures and the shared-loop counterpart `TestResumeNextInsideGoSubNestedInForPreservesBothContinuations`.
+- [ ] Run existing Do While and mixed-loop GoSub Resume regressions, plus nested-execution isolation tests.
+- [ ] Verify the corrected error-92 assertion test.
+- [ ] Run adjacent GoSub/Return/Resume tests and then the full local Go suite. Ignore CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| For Each recovery continuation ownership | Implemented in prior commit; runtime verification pending | 100% code / 0% tests |
+| Shared For/Do/While recovery continuation ownership | Implemented in this commit | 100% code / 0% tests |
+| Ordinary nested Execute isolation | Initial body and ordinary entry points unchanged | 100% code review / 0% tests |
+| Error-92 Err.Number assertion timing | Test adjusted before explicit Resume Next | 100% code / 0% tests |
+| Focused loop/GoSub regressions | Not run in this GitHub editing session | 0% |
+| Full local Go suite | Pending focused results | 0% |
+
+Implementation commit: `1079894e72f16cc59eb06700b1d4f09b1c9dcb71`. No test pass is claimed. CI ignored.
+
+---
+
 ## 2026-12-25 — Correct error-92 handler assertion timing
 
 - [x] Confirmed the failing boundary test's handler was reached (the reported failure list contains only `errNumber`; `handlerCount` and the other assertions passed).
