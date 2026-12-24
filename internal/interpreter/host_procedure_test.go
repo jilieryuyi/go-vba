@@ -10787,6 +10787,21 @@ func TestHostProcedureRetainsPanickingTransactionCloseForContextRetry(t *testing
 }
 
 
+type closeThenPanicHostArgumentTransaction struct {
+	runtime.HostArgumentTransaction
+	panicCause error
+	panicked   bool
+}
+
+func (tx *closeThenPanicHostArgumentTransaction) Close() error {
+	err := tx.HostArgumentTransaction.Close()
+	if !tx.panicked {
+		tx.panicked = true
+		panic(tx.panicCause)
+	}
+	return err
+}
+
 type partialBeginOperationClosePanicCoordinator struct {
 	*atomicHostTransactionCoordinator
 	panicCause error
@@ -10802,7 +10817,7 @@ func (c *partialBeginOperationClosePanicCoordinator) BeginOperation(
 	if tx == nil {
 		return nil, err
 	}
-	return &panicOnceCloseHostTransaction{
+	return &closeThenPanicHostArgumentTransaction{
 		HostArgumentTransaction: tx,
 		panicCause:              c.panicCause,
 	}, err
