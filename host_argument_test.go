@@ -6156,7 +6156,11 @@ func TestPublicHostTransactionAdapterRetriesHostCloseAfterErrorOrPanic(t *testin
 func TestPublicHostTransactionAdapterReadArrayRetainsNativeMetadataDefault(t *testing.T) {
 	location := runtimebridge.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
 	owner := &bridgeNativeReferenceOwner{}
-	source, err := runtimebridge.ArrayWithBounds([]runtimebridge.ArrayBound{{Lower: 0, Upper: 0}}, runtimebridge.Nothing())
+	// The metadata default must agree with the array's declared element
+	// default. Keep it as a native object reference so ReadArray must retain
+	// an independent lease for the returned metadata snapshot.
+	sourceDefault := runtimebridge.ObjectValue(owner)
+	source, err := runtimebridge.ArrayWithBounds([]runtimebridge.ArrayBound{{Lower: 0, Upper: 0}}, sourceDefault)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -6175,8 +6179,8 @@ func TestPublicHostTransactionAdapterReadArrayRetainsNativeMetadataDefault(t *te
 	if err != nil {
 		t.Fatalf("ReadArray: %v", err)
 	}
-	if owner.retains != 1 {
-		t.Fatalf("native Retain calls after ReadArray = %d, want independent metadata-default lease", owner.retains)
+	if owner.retains != 3 {
+		t.Fatalf("native Retain calls after ReadArray = %d, want source default, Host metadata default, and independent returned metadata-default lease", owner.retains)
 	}
 	defaultObject, err := metadata.ElementDefault.Object()
 	if err != nil {
@@ -6189,7 +6193,7 @@ func TestPublicHostTransactionAdapterReadArrayRetainsNativeMetadataDefault(t *te
 		t.Fatalf("close returned metadata default: %v", err)
 	}
 	if owner.releases != 1 {
-		t.Fatalf("native releases after metadata default close = %d, want 1", owner.releases)
+		t.Fatalf("native releases after metadata default close = %d, want 1 independent returned metadata-default lease", owner.releases)
 	}
 	if err := runtimebridge.CloseOwnedObjectReferences(snapshot); err != nil {
 		t.Fatalf("close ReadArray snapshot: %v", err)
@@ -6197,8 +6201,8 @@ func TestPublicHostTransactionAdapterReadArrayRetainsNativeMetadataDefault(t *te
 	if err := runtimebridge.CloseOwnedObjectReferences(source); err != nil {
 		t.Fatalf("close Host source array: %v", err)
 	}
-	if owner.releases != 1 {
-		t.Fatalf("final native releases = %d, want 1 (metadata default only)", owner.releases)
+	if owner.releases != 2 {
+		t.Fatalf("final native releases = %d, want 2 (returned metadata default and Host source default)", owner.releases)
 	}
 }
 
