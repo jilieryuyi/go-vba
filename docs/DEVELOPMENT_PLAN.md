@@ -3761,3 +3761,21 @@ Verification: the failing lookup occurred before any array-field resolution beca
 | Focused parser and public Host regression tests | Pending local execution | 0% |
 
 **Verification:** reviewed parser-to-AST rank propagation and Host metadata preflight ordering. Go tests were not executed in this remote GitHub-edit workflow; CI results are intentionally ignored.
+
+
+## 2026-12-24 — Enforce ParamArray empty-rank contract for host-constructed ASTs
+
+- [x] Reviewed the explicit parameter array-rank change against the semantic validation path used for host-constructed ASTs, Events, and external declarations.
+- [x] Found that SEM021 checked only `IsArray`, `Dimensions`, and defaults; it did not reject a ParamArray carrying the newly introduced nonzero `ArrayRank` metadata.
+- [x] Updated semantic ParamArray validation to require `ArrayRank == 0`, keeping the parser and semantic contracts consistent.
+- [x] Added the regression to the existing `internal/semantic/parameter_signatures_test.go`; no new test file.
+- [ ] Run the focused semantic signature tests and adjacent parser/ParamArray tests locally. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Detect ParamArray explicit-rank semantic gap | Complete | 100% |
+| Enforce empty suffix rank in semantic validation | Committed on main; awaiting Go tests | 100% |
+| Host-constructed AST regression | Committed on main; awaiting Go tests | 100% |
+| Focused local Go test verification | Pending; current environment cannot resolve github.com | 0% |
+
+**Verification:** source review confirms semantic validation now rejects `ParamArray values(,)` even when the AST is constructed directly by a Host rather than parsed from source. Local Go tests were not executed; CI results are intentionally ignored.
