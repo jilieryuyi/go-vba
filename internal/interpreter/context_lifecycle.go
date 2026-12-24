@@ -1721,6 +1721,8 @@ func (c *EvaluationContext) Close() error {
 	c.proxyRevisionMu.Lock()
 	clear(c.proxyRevisions)
 	c.proxyRevisions = nil
+	clear(c.proxyReadSnapshots)
+	c.proxyReadSnapshots = nil
 	c.proxyRevisionMu.Unlock()
 
 	c.closed = true

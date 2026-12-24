@@ -637,3 +637,10 @@ Next actions:
 - Then run relevant proxy-revision and external property ByRef tests, followed by the full local suite. No Go tests were run in this session. Ignore CI/Actions results.
 
 - Latest follow-up commit `9302b4725ae11c86fee0f3206a979ff4449b9299` captures the cache epoch before invoking Property Get and suppresses cache publication if re-entrant writes changed it during the callback. Main HEAD after this code change: `9302b4725ae11c86fee0f3206a979ff4449b9299`.
+
+## Continuation — shared external Property Get cache
+
+- Latest change shares borrowed snapshots across reconstructed l-values for the same stable external receiver/member/index identity. The prior closure-local cache could not satisfy repeated alias reads across independently-created ByRef arguments.
+- Failed uncommitted setters restore the prior snapshot at the updated proxy revision; successful setters publish their assigned value; committed failures remain invalidated. Re-entrant/sibling revision checks prevent stale publication. Owned object graphs are excluded.
+- Local verification remains required:
+  `go test ./internal/interpreter -run '^(TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext|TestHostObjectNamedPropertySetThroughInterfaceView|TestInterfaceViewPropertySetThroughVBAAssignmentSyntax)$' -count=1 -v -timeout 30s`

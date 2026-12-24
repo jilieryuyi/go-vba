@@ -1216,3 +1216,9 @@
 
 
 - Additional re-entrancy guard: Property Get captures the local cache epoch before Host dispatch and only publishes the borrowed snapshot if neither the epoch nor shared storage revision changed during the callback. This covers re-entrant mutation even when the Host receiver cannot provide a stable identity.
+
+## 2026-12-25 — Shared indexed Property Get snapshots
+
+- Added a context-scoped cache keyed by stable external receiver/member/index identity. This addresses the prior gap where independently reconstructed ByRef proxies had separate closure-local snapshots despite sharing revision counters.
+- Successful writes publish the new borrowed value. Rejected writes restore the captured snapshot only when the error is not marked committed and no re-entrant/sibling revision superseded the write; committed failures stay invalidated. Owned Automation graphs are never cached.
+- Context teardown clears the snapshot registry alongside proxy revisions. No new test file; Go tests were not executed in this session.

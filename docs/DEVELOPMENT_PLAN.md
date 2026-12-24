@@ -5428,3 +5428,11 @@ Code commit: `11736b7c3653d49e9846356ef8049c2e0c211106`.
 
 
 - Follow-up hardening: a getter now captures its cache epoch before calling Host code and publishes the returned snapshot only if that epoch and the shared storage revision are unchanged when the callback returns. This also blocks stale cache publication during re-entrant reads on proxies without a stable shared identity.
+
+## 2026-12-25 — Shared indexed Property Get snapshots
+
+- [x] Share borrowed indexed Property Get snapshots across independently reconstructed l-values by stable Host storage identity.
+- [x] Keep snapshot generation and proxy revision checks so re-entrant/sibling writes cannot publish stale values.
+- [x] Restore the previous snapshot after an uncommitted setter rejection; committed failures remain invalidated. Owned Automation graphs remain uncached.
+- [x] Release the context-scoped snapshot registry during successful teardown.
+- [ ] Verify indexed UDT ByRef retry and proxy revision regressions locally.

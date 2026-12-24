@@ -320,6 +320,7 @@ type EvaluationContext struct {
 	// Proxy revisions are shared by reconstructed l-values that identify the same Host storage.
 	proxyRevisionMu sync.Mutex
 	proxyRevisions map[any]*atomic.Uint64
+	proxyReadSnapshots map[any]*externalPropertyReadSnapshot
 	closing                  bool
 	closingState             atomic.Bool
 	closed                   bool
@@ -456,6 +457,20 @@ func (c *EvaluationContext) attachProxyRevision(cell *variable) *variable {
 	return cell
 }
 
+// sharedProxyReadSnapshot returns the borrowed-value cache for one stable
+// Host storage identity. Independently reconstructed l-values share the same
+// captured Property Get snapshot and invalidation state.
+func (c *EvaluationContext) sharedProxyReadSnapshot(identity any) *externalPropertyReadSnapshot {
+	if c == nil || c.ensureOpen() != nil || !isComparableStorageIdentity(identity) { return nil }
+	c.proxyRevisionMu.Lock()
+	defer c.proxyRevisionMu.Unlock()
+	if c.proxyReadSnapshots == nil { return nil }
+	if snapshot := c.proxyReadSnapshots[identity]; snapshot != nil { return snapshot }
+	snapshot := &externalPropertyReadSnapshot{}
+	c.proxyReadSnapshots[identity] = snapshot
+	return snapshot
+}
+
 // isComparableStorageIdentity checks dynamic values nested inside interface
 // fields as well as the outer Go type. reflect.Type.Comparable alone is not
 // sufficient for structs such as variableStoragePath: the struct type is
@@ -525,6 +540,7 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 	variables := NewEnvironment()
 	context := &EvaluationContext{
 		proxyRevisions: make(map[any]*atomic.Uint64),
+		proxyReadSnapshots: make(map[any]*externalPropertyReadSnapshot),
 		cleanupDependencies: NewCleanupDependencyRegistry(),
 		Options:             options,
 		Variables:           variables,

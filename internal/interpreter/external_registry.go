@@ -6,6 +6,8 @@ import (
 	"reflect"
 	"sort"
 	"strings"
+	"sync"
+	"sync/atomic"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/project"
@@ -1085,6 +1087,44 @@ func (c *EvaluationContext) invokeBoundExternalMember(object runtime.Object, bou
 }
 
 
+type externalPropertyReadSnapshot struct {
+	mu sync.Mutex
+	value runtime.Variant
+	cached bool
+	revision uint64
+	generation uint64
+}
+
+func (s *externalPropertyReadSnapshot) load(revision uint64) (runtime.Variant, bool, uint64) {
+	if s == nil { return runtime.Variant{}, false, 0 }
+	s.mu.Lock(); defer s.mu.Unlock()
+	if !s.cached || s.revision != revision { return runtime.Variant{}, false, s.generation }
+	return s.value.Clone(), true, s.generation
+}
+
+func (s *externalPropertyReadSnapshot) store(value runtime.Variant, revision, generation uint64, shared *atomic.Uint64) {
+	if s == nil || runtime.HasOwnedObjectReferences(value) { return }
+	s.mu.Lock(); defer s.mu.Unlock()
+	if s.generation != generation || (shared != nil && shared.Load() != revision) { return }
+	s.value, s.revision, s.cached = value.Clone(), revision, true
+}
+
+func (s *externalPropertyReadSnapshot) invalidate() (runtime.Variant, bool, uint64) {
+	if s == nil { return runtime.Variant{}, false, 0 }
+	s.mu.Lock(); defer s.mu.Unlock()
+	previous, hadPrevious := s.value.Clone(), s.cached
+	s.generation++
+	s.value, s.cached = runtime.Variant{}, false
+	return previous, hadPrevious, s.generation
+}
+
+func (s *externalPropertyReadSnapshot) restoreAfterRejectedWrite(previous runtime.Variant, hadPrevious bool, generation, revision uint64, shared *atomic.Uint64) {
+	if s == nil || !hadPrevious { return }
+	s.mu.Lock(); defer s.mu.Unlock()
+	if s.generation != generation || s.cached || (shared != nil && shared.Load() != revision) { return }
+	s.value, s.revision, s.cached = previous.Clone(), revision, true
+}
+
 func (c *EvaluationContext) registeredExternalPropertyCell(
 	object runtime.Object, memberName string, arguments []*ast.Argument,
 ) (*variable, bool, error) {
@@ -1139,93 +1179,48 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 	// per-read ownership contract.
 	referenceIdentity := externalPropertyReferenceIdentity(object, getBound, memberName, supplied)
 	sharedRevision := c.sharedProxyRevision(referenceIdentity)
-	var cachedValue runtime.Variant
-	cached := false
-	cacheEpoch := uint64(0)
-	cachedEpoch := uint64(0)
-	cachedRevision := uint64(0)
+	snapshot := c.sharedProxyReadSnapshot(referenceIdentity)
+	if snapshot == nil { snapshot = &externalPropertyReadSnapshot{} }
 	read := func() (runtime.Variant, error) {
 		revision := uint64(0)
-		if sharedRevision != nil {
-			revision = sharedRevision.Load()
-		}
-		if cached && cachedEpoch == cacheEpoch && cachedRevision == revision {
-			return cachedValue.Clone(), nil
-		}
-		cached = false
-		readEpoch := cacheEpoch
+		if sharedRevision != nil { revision = sharedRevision.Load() }
+		if value, ok, _ := snapshot.load(revision); ok { return value, nil }
+		_, _, generation := snapshot.load(revision)
 		value, _, err := c.invokeBoundExternalMember(object, getBound, supplied)
-		if err == nil && !runtime.HasOwnedObjectReferences(value) {
-			cachedValue = value.Clone()
-			cachedEpoch = readEpoch
-			cachedRevision = revision
-			cached = cacheEpoch == readEpoch
-			if sharedRevision != nil {
-				// A re-entrant or sibling write may have advanced the revision
-				// while the getter was executing. Do not publish a stale read.
-				cached = cached && sharedRevision.Load() == revision
-			}
-		}
+		if err == nil { snapshot.store(value, revision, generation, sharedRevision) }
 		return value, err
 	}
 	write := func(value runtime.Variant, kind ast.AssignmentKind) error {
-		// assignValue advances the shared revision before entering this callback.
-		// Invalidate even on callback failure: a Host setter may partially mutate
-		// its storage before returning an error.
-		cacheEpoch++
-		cached = false
+		previous, hadPrevious, generation := snapshot.invalidate()
 		writeRevision := uint64(0)
-		if sharedRevision != nil {
-			writeRevision = sharedRevision.Load()
-		}
-		cacheSuccessfulWrite := func() {
-			if runtime.HasOwnedObjectReferences(value) {
-				return
+		if sharedRevision != nil { writeRevision = sharedRevision.Load() }
+		cacheSuccessfulWrite := func() { snapshot.store(value, writeRevision, generation, sharedRevision) }
+		restoreRejectedWrite := func(err error) {
+			if err != nil && !errors.Is(err, errAssignmentCommitted) {
+				snapshot.restoreAfterRejectedWrite(previous, hadPrevious, generation, writeRevision, sharedRevision)
 			}
-			if sharedRevision != nil && sharedRevision.Load() != writeRevision {
-				// A re-entrant or sibling write superseded this setter's snapshot.
-				return
-			}
-			cachedValue = value.Clone()
-			cachedEpoch = cacheEpoch
-			cachedRevision = writeRevision
-			cached = true
 		}
 		if arguments == nil {
 			handled, err := c.assignRegisteredExternalMember(object, memberName, value, kind)
-			if !handled && err == nil {
-				return fmt.Errorf("%w: external property %s has no matching setter", ErrUnsupportedMember, memberName)
-			}
-			if err == nil && handled {
-				cacheSuccessfulWrite()
-			}
+			if !handled && err == nil { return fmt.Errorf("%w: external property %s has no matching setter", ErrUnsupportedMember, memberName) }
+			if err == nil && handled { cacheSuccessfulWrite() } else { restoreRejectedWrite(err) }
 			return err
 		}
 		expected := typelib.InvokePropertyPut
 		bound := putBound
-		if kind == ast.SetAssignment {
-			expected = typelib.InvokePropertyPutRef
-			bound = putRefBound
-		}
+		if kind == ast.SetAssignment { expected, bound = typelib.InvokePropertyPutRef, putRefBound }
 		if bound == nil {
-			return fmt.Errorf("%w: external indexed property %s has no %s accessor", ErrUnsupportedMember, memberName, expected)
-		}
-		_, err := externalPropertyValueParameter(bound)
-		if err != nil {
+			err := fmt.Errorf("%w: external indexed property %s has no %s accessor", ErrUnsupportedMember, memberName, expected)
+			restoreRejectedWrite(err)
 			return err
 		}
+		if _, err := externalPropertyValueParameter(bound); err != nil { restoreRejectedWrite(err); return err }
 		indexArguments, err := externalPropertySetterIndexArguments(getBound, bound, supplied)
-		if err != nil {
-			return err
-		}
+		if err != nil { restoreRejectedWrite(err); return err }
 		setterArguments := append(indexArguments, semantic.ExternalArgument{Value: value.Clone()})
 		_, handled, err := c.invokeBoundExternalMember(object, bound, setterArguments)
-		if !handled && err == nil {
-			return fmt.Errorf("%w: external indexed property %s has no matching setter", ErrUnsupportedMember, memberName)
-		}
-		if err == nil && handled {
-			cacheSuccessfulWrite()
-		}
+		if !handled && err == nil { err = fmt.Errorf("%w: external indexed property %s has no matching setter", ErrUnsupportedMember, memberName) }
+		if err == nil && handled { cacheSuccessfulWrite() } else { restoreRejectedWrite(err) }
 		return err
 	}
 	cell := c.attachProxyRevision(&variable{name: memberName, readValue: read, writeValue: write, referenceIdentity: referenceIdentity})
