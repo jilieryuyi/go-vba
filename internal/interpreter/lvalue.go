@@ -839,7 +839,7 @@ func bindHostMemberLocationRevision(object runtime.Object, memberName string, ar
 	return cell
 }
 
-func hostMemberCell(context *EvaluationContext, object runtime.Object, name string) (*variable, error) {
+func hostMemberCell(context *EvaluationContext, object runtime.Object, name string, caches ...*lvalueResolutionCache) (*variable, error) {
 	reader, canRead := object.(runtime.MemberReader)
 	letWriter, canLet := object.(runtime.MemberLetWriter)
 	letOutcomeWriter, canLetWithOutcome := object.(runtime.MemberLetWriterWithOutcome)
@@ -849,6 +849,15 @@ func hostMemberCell(context *EvaluationContext, object runtime.Object, name stri
 		return nil, fmt.Errorf("%w: member %s cannot be used ByRef", ErrUnsupportedMember, name)
 	}
 	identity := externalPropertyReferenceIdentity(object, nil, name, nil)
+	var traversalCache *lvalueResolutionCache
+	if len(caches) > 0 {
+		traversalCache = caches[0]
+	}
+	if traversalCache != nil && traversalCache.active && isComparableStorageIdentity(identity) {
+		if cached := traversalCache.proxies[identity]; cached != nil {
+			return cached, nil
+		}
+	}
 	sharedRevision := context.sharedProxyRevision(identity)
 	snapshot := &externalPropertyReadSnapshot{}
 	snapshotGroup := context.registerProxyReadSnapshot(identity, snapshot)
@@ -935,7 +944,11 @@ func hostMemberCell(context *EvaluationContext, object runtime.Object, name stri
 			return value.Clone(), revision, nil
 		}
 	}
-	return context.attachProxyRevision(cell), nil
+	cell = context.attachProxyRevision(cell)
+	if traversalCache != nil && traversalCache.active && isComparableStorageIdentity(identity) {
+		traversalCache.proxies[identity] = cell
+	}
+	return cell, nil
 }
 
 // classIndexedPropertyCell creates a live LValue for a class Property Get
