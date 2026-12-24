@@ -101,7 +101,7 @@ func TestResolveNativeAutomationEventInterfacesResolvesMultipleSourcesAndInherit
 					{Name: "Changed", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, DISPID: 20, HasDISPID: true, Parameters: []typelib.Parameter{
 						{Name: "Value", Type: "Long", Direction: typelib.DirectionIn, Optional: true, HasDefault: true, Default: int16(5)},
 						{Name: "Omitted", Type: "Variant", Direction: typelib.DirectionIn, Optional: true, HasDefault: true, Default: typelib.AutomationValue{Kind: typelib.VariantError, ErrorCode: -2147352572}},
-						{Name: "OptionalNoDefault", Type: "Variant", ParamFlags: typelib.ParamFlagIn | typelib.ParamFlagOptional, HasParamFlags: true},
+						{Name: "OptionalNoDefault", Type: "Variant", Direction: typelib.DirectionIn, ParamFlags: typelib.ParamFlagIn | typelib.ParamFlagOptional, HasParamFlags: true, Optional: true},
 					}},
 				},
 			},
