@@ -2252,3 +2252,24 @@ Test commit: `e5343d69e2760b75249131824acd9a96d41abea0`. No test pass is claimed
 | Interpreter package and full local suite | Pending local execution | 0% |
 
 Test commits: `77b2195b5486b7b08cefb9fdebf83c7b4786c8c8`, `eaa1318fe08e12d675389e1ecd7ba756c7854b2f`. These are test corrections based on ownership/API semantics; no runtime pass is claimed. CI/Actions ignored.
+
+
+## 2026-12-25 — Close temporary nested child-array ownership in Host replacement fixtures
+
+- [x] Re-reviewed the two nested Host replacement fixtures after the previous source-graph cleanup changes and traced the remaining retained references to temporary child arrays created with `SetArrayAt`.
+- [x] Updated the shared `makeNode` fixture helper to close its temporary child array after `UserDefinedValueWithIdentity` clones that field. This applies to both the default and element UDT graphs in the array-of-UDT test.
+- [x] Updated the UDT-with-array fixture to close its temporary `children` array immediately after UDT construction clones it.
+- [x] Confirmed from `UserDefinedValueWithIdentity` and `Variant.Clone` that constructing/cloning the UDT field does not transfer the temporary array's owned object-reference leases; the temporary source must be explicitly closed.
+- [x] Confirmed `PendingObjectReferenceCleanup.Status` returns the number of outstanding acquired references, so the revised two-leaf assertion counts pending references rather than cleanup-handle objects.
+- [ ] Execute the three reported tests with `-count=1 -v`; this remains unverified because a local checkout could not be obtained.
+- [ ] Run related Host array/UDT transaction tests, `go test ./internal/interpreter -count=1`, then `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Temporary nested child-array cleanup in array-of-UDT fixture | Added; static ownership-path review complete | 100% |
+| Temporary nested child-array cleanup in UDT-with-array fixture | Added; static ownership-path review complete | 100% |
+| Pending cleanup count semantics | Confirmed against Status implementation | 100% |
+| Focused local Go execution | Blocked by unavailable local checkout and GitHub DNS resolution | 0% |
+| Interpreter package and full local suite | Pending local execution | 0% |
+
+Test commit: `3d6986a666696ae84c77e0d35e05fd84dc3d9b77`. This follow-up corrects an additional fixture-owned reference source found during static review; no runtime pass is claimed.
