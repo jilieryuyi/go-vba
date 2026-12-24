@@ -870,12 +870,16 @@ func hostMemberCell(context *EvaluationContext, object runtime.Object, name stri
 				revision = sharedRevision.Load()
 			}
 			if cached, ok, _ := snapshot.load(revision); ok {
-				return cached, nil
+				return context.cloneProxyReadSnapshotValue(cached)
 			}
 			value, err := reader.ReadMember(name)
 			if err == nil {
+				retained, retainErr := context.retainProxyReadSnapshotValue(value)
+				if retainErr != nil {
+					return runtime.Variant{}, errors.Join(retainErr, context.closeTemporaryVariants([]runtime.Variant{value}))
+				}
 				_, _, generation := snapshot.load(revision)
-				snapshot.store(value, revision, generation, sharedRevision)
+				snapshot.store(retained, revision, generation, sharedRevision)
 			}
 			return value, err
 		},
@@ -887,10 +891,25 @@ func hostMemberCell(context *EvaluationContext, object runtime.Object, name stri
 						revision = sharedRevision.Load()
 					}
 					if snapshotGroup != nil {
-						snapshotGroup.publish(value, revision, sharedRevision)
+						if publishErr := snapshotGroup.publish(value, revision, sharedRevision); publishErr != nil {
+							if resultErr == nil {
+								resultErr = markAssignmentCommitted(publishErr)
+							} else {
+								resultErr = errors.Join(resultErr, publishErr)
+							}
+						}
 					} else {
-						_, _, generation := snapshot.load(revision)
-						snapshot.store(value, revision, generation, sharedRevision)
+						retained, retainErr := context.retainProxyReadSnapshotValue(value)
+						if retainErr != nil {
+							if resultErr == nil {
+								resultErr = markAssignmentCommitted(retainErr)
+							} else {
+								resultErr = errors.Join(resultErr, retainErr)
+							}
+						} else {
+							_, _, generation := snapshot.load(revision)
+							snapshot.store(retained, revision, generation, sharedRevision)
+						}
 					}
 				} else if snapshotGroup != nil {
 					revision := uint64(0)
