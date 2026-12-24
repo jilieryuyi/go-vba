@@ -526,12 +526,6 @@ type publicHostArgumentTransactionAdapter struct {
 	pendingStageCleanupTokens []*interpreter.CleanupDependencyToken
 	pendingDependentStageCleanupTokens []*interpreter.CleanupDependencyToken
 	cleanupDependencyErr error
-	// cleanupRegistrationVersion advances whenever a cleanup callback transfers
-	// a new obligation. Close snapshots it before draining detached batches and
-	// stops immediately if a Release callback registers work, so a later queue
-	// in the same Close pass cannot consume that newly transferred obligation.
-	cleanupRegistrationVersion uint64
-
 	// Lifecycle state is guarded by mu. Once Close is requested, no new
 	// transaction operation may enter, even when cleanup or the underlying
 	// Host Close callback needs a retry.
@@ -1056,10 +1050,9 @@ func (t *publicHostArgumentTransactionAdapter) Close() error {
 		return cleanupErr
 	}
 
-	// A Release callback may re-enter adapter-owned cleanup registration.
-	// The retry helpers detach their current batches, so a newly registered
-	// obligation is intentionally left for a later Close pass. Never cross
-	// the Host Close boundary while any cleanup queue has gained new work.
+	// A Release callback may register cleanup into a queue whose turn has
+	// already passed. Such work remains pending for the next Close pass. Never
+	// cross the Host Close boundary while any cleanup queue still has work.
 	t.mu.Lock()
 	pendingCloneCleanup := len(t.pendingCloneCleanup)
 	pendingStageCleanup := len(t.pendingStageCleanup)
@@ -1163,7 +1156,6 @@ func (t *publicHostArgumentTransactionAdapter) retainPendingStageCleanup(value r
 	token, err := t.registerCleanupTokenLocked(hostCleanupOwnerStage)
 	t.pendingStageCleanup = append(t.pendingStageCleanup, value)
 	t.pendingStageCleanupTokens = append(t.pendingStageCleanupTokens, token)
-	t.cleanupRegistrationVersion++
 	return err
 }
 
