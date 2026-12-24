@@ -5339,3 +5339,27 @@ Code commit: `11736b7c3653d49e9846356ef8049c2e0c211106`.
 - Preserved public interface argument names in returned Host write-back snapshots after private implementation parameter remapping.
 - Prioritized typed class-interface assignment dispatch for scalar and indexed source-level Let/Set paths.
 - Verification pending local Go execution; no test pass claimed. CI/Actions excluded.
+
+
+## 2026-12-25 — Interface-view named Property Let/Set regression follow-up
+
+- [x] Recorded the user's local report: `go test ./... -json -timeout=300s` exceeded the outer command window (>5m15s, exit 1), with 352 aggregate failures; the three most recent failures were `TestInterfaceViewSupportsNamedHostPropertyLetArguments`, `TestHostObjectNamedPropertySetThroughInterfaceView`, and `TestInterfaceViewPropertySetThroughVBAAssignmentSyntax`. CI/Actions results remain excluded.
+- [x] Fixed the named Host Property Let/Set path in `invokeNamedProcedure`: setter signatures are validated with `validatePropertySetterSignature`, which treats Optional index parameters separately from the required final assigned-value parameter. Ordinary Sub/Function/Get validation remains unchanged. Commit: `cacea172bcb484380eb776d318feb7cd0fb21a25`.
+- [x] Preserved public interface parameter names in Host setter write-back snapshots after remapping to private implementation names. Commit: `3ecc64a0`.
+- [x] Prioritized typed `classInterfaceView` assignment dispatch over registered external Property Put/PutRef dispatch for scalar and indexed source-level assignments. Commit: `1db56ba72a54cb8e9c44aa0687eb454f539e37da`.
+- [x] Added consistent declaration validation at the positional Host member binder boundary, using the dedicated setter validator for Property Let/Set and the ordinary validator for other procedure kinds. This is defensive parity with the named Host path; it does not weaken setter rules. Commit: `14e20ce7d66145490a4bf89cf6b273fe7ac74344`.
+- [x] Kept all related regression cases in the existing `internal/interpreter/interface_view_test.go`; no new test file was created.
+- [ ] Run the three reported focused regressions on the synchronized `main` checkout, then the adjacent interface-view named Get/Let/Set/default-member tests.
+- [ ] After focused tests pass, run the full local Go suite. Do not use CI/Actions as evidence and do not infer a pass from static review. The GitHub editing session cannot execute Go tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose Optional index + required setter value validation mismatch | Confirmed from exact error | 100% |
+| Named Host Property Let/Set validation | Fixed on `main` | 100% |
+| Interface Host write-back public-name preservation | Fixed on `main` | 100% |
+| Source-level interface scalar/indexed Set dispatch | Fixed on `main` | 100% |
+| Positional Host binder validation parity | Hardened on `main` | 100% |
+| Focused interpreter regression verification | Awaiting local execution | 0% |
+| Adjacent interface-view regression group | Awaiting focused verification | 0% |
+| Full local Go test suite | Pending focused verification | 0% |
+
