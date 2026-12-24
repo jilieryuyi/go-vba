@@ -6594,3 +6594,23 @@ Implementation commit: bba11317e7d3399015cfcc65e4e18a9a1debd346. Existing Binary
 | Adjacent and full local Go regression | Pending | 0% |
 
 Implementation commits: d9e6dc77b389ea3218e673597f752713a360d1c2, 9a489c84ea246b5b235e51d261999358b10d3601, 719a9224d2576fe4bcc748bb00a45883ed318b9e. GitHub source editing does not execute Go tests; no test pass is claimed. CI/Actions ignored.
+
+
+## 2026-12-25 — Correct Clone Rollback failure timing in HostAdapter Close regression
+
+- [x] Traced the unexpected nil from `TestHostAdapterCloseDrainsIndependentDependentStageDuringCloneRollbackFailure` to its fixture, not the HostAdapter drain implementation.
+- [x] `CloneOwnedObjectReferences` invokes `objectReferenceTransaction.rollback()` immediately when a later Retain fails. The fixture's `completionRaceStageOwner{failFirst:true}` therefore consumed its only injected Release failure before `adapter.Close()` was called; the Close retry then succeeded, correctly returning nil.
+- [x] Updated the existing colocated test fixture to use `failCalls: 2`, injecting one failure during the initial clone rollback and a second during the first Adapter Close retry. Updated expected Release counts to 2 after first Close and 3 after the successful second Close. The independent dependent-stage cleanup still must release once; the explicitly Clone Rollback-dependent snapshot remains blocked until rollback succeeds.
+- [x] No production code changed: the current Close pass correctly retries the Clone Rollback handle, drains independent dependent-stage cleanup, retains blocked work, and prevents underlying Host Close while rollback remains pending.
+- [ ] Run TestHostAdapterCloseDrainsIndependentDependentStageDuringCloneRollbackFailure locally.
+- [ ] Run adjacent HostAdapter Close / clone rollback / dependent-stage dependency / reentrant cleanup tests, then focused package and full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Clone rollback fixture timing diagnosis | Complete | 100% |
+| Existing regression fixture correction | Committed on main | 100% |
+| HostAdapter production path audit | Complete; no production change justified | 100% |
+| Focused runtime test execution | Awaiting local run | 0% |
+| Adjacent and full local Go regression | Pending | 0% |
+
+Test-fixture commit: 73057b541445fc644c8c6a9d4e06816d82f0d96d. GitHub source editing does not execute Go tests; no test pass is claimed. CI/Actions ignored.
