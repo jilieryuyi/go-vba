@@ -1,3 +1,24 @@
+## 2026-12-25 — Isolate On GoSub dispatch preflight from execution
+
+- [x] Re-fetch current `main` and confirm the midpoint selector preflight, label index assertion, and direct `goSubSignal` target assertion are already present in the existing `internal/interpreter/gosub_test.go`.
+- [x] Move selector evaluation and the direct `ExecuteStatement` dispatch probe onto a separate `EvaluationContext`; the context used by the complete GoSub/Return execution now remains untouched until `ctx.Execute(program)`.
+- [x] Keep the regression in the existing GoSub test file; no new test file and no production change without a reproduced runtime defect.
+- [ ] Run `go test ./internal/interpreter -run '^TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion$' -count=1 -v -timeout 30s` on synchronized local `main`.
+- [ ] If `selected` still remains 3, capture the exact local result and instrument the existing GoSub execution path at signal reception, label transfer, Return pop, and caller continuation; change production code only after identifying the broken transition.
+- [ ] Run adjacent GoSub/Return/Resume tests and then the full local Go suite. Ignore all CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Current-main source/test review | Preflight, label lookup, and dispatch signal assertions verified in source | 100% |
+| Dispatch-probe context isolation | Updated existing GoSub regression test | 100% |
+| Focused local test | Not run in this GitHub editing session | 0% |
+| Adjacent GoSub/Return regressions | Pending focused result | 0% |
+| Full local Go suite | Pending focused result | 0% |
+
+No production change is justified yet: static tracing of `executeWithGoSubFrames` shows the expected path (GoSub pushes caller PC+1, selects the indexed label, and Return restores the saved stream/PC), but this has not been runtime-verified. Latest checked `main` before this test-only commit: `bd11c96916f14cfac71d1b87ae2d17ff7c3bc1bd`. CI ignored.
+
+---
+
 ## 2026-12-25 — Reject nil references in Host argument location snapshots
 
 - [x] Corrected the actual failing helper, `snapshotHostArgumentLocations`: a nil `Reference` is no longer part of the loop's skip condition for a non-Missing ByRef argument. The existing nil/typed-nil guard now returns `ErrUnsupportedArgument` for both cases.
