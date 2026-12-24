@@ -2662,8 +2662,8 @@ func TestStageCleanupRetriesMultiLayerDependencyDAGInOrderAcrossFailures(t *test
 
 func TestStageCleanupRetriesForkJoinDependencyDAGAcrossFailures(t *testing.T) {
 	registry := interpreter.NewCleanupDependencyRegistry()
-	// Root waits for both branches; the leaf waits for both branches. This
-	// forms a diamond: root <- branch A/B <- leaf.
+	// The root waits for both branches, and both branches wait for the leaf.
+	// This forms a diamond: root <- branch A/B <- leaf.
 	owners := []*completionRaceStageOwner{
 		{failFirst: true}, // root
 		{failFirst: true}, // branch A
