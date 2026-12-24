@@ -1,3 +1,19 @@
+## 2026-12-24 — Trace the remaining StageBatch and Rollback reentrancy reports
+
+- [x] Read the complete current `TestAutomationOwnedReferenceRollbackDuringConcurrentStageBatches` sequence, not only the reported line. Both StageBatch calls are admitted before Rollback; Rollback defers private-owner cleanup while multiple StageBatch operations remain active; the second rejected candidate is queued while the first candidate's Release callback is blocked.
+- [x] Trace the expected drain handoff: each StageBatch decrements `activeOperations` in its defer; the final operation calls `retryCleanupAfterFinalOperation`, which retries when the transaction is closed, no terminal cleanup is active, and any owner/clone/immediate queue remains. The reported residue would mean this final handoff did not run or did not see/drain the complete queue. No source-level defect is proven without the exact failing SHA/log because the current control flow does provide that handoff.
+- [x] Read the full current `TestAutomationOwnedReferenceTransactionRollbackReleaseCanReenter` and its fixture. The callback re-enters `tx.Read(cell)` and expects rejection after Rollback; the injected `transient Release failure` is produced by `reentrantOwnedReferenceObject.Close` on the first close attempt (`failFirst`), not by the callback itself. Rollback is expected to return that cleanup error, and explicit `RetryCleanup` is expected to invoke the callback once more and finish. The earlier reported line number does not identify the same source location, but the semantic scenario does exist in current `main`.
+- [x] Confirmed the reentrant callback runs outside `tx.mu`: Rollback marks the transaction terminal and detaches owners before calling `closeOwners`; cleanup retries also invoke provider Release outside the transaction lock.
+- [ ] Run the focused StageBatch and Rollback tests against the exact synchronized `main` SHA and capture the full output. If either fails, include the printed SHA, complete assertion, and any preceding timeout/deadlock output; do not diagnose from a truncated “last 3 failures” summary.
+- [ ] Only patch production logic after reproducing on current `main`. Keep test additions in `automation_owned_reference_test.go` if the existing scenarios need stronger assertions.
+
+| Remaining investigation | Status | Progress |
+|---|---|---:|
+| Concurrent StageBatch final-operation drain | Full handoff traced; failure still needs exact-SHA reproduction | 90% |
+| Rollback Release callback reentrancy | Fixture and intended transient-failure/retry semantics verified; execution pending | 95% |
+| RetryCleanupStatus empty reentrant probe fix | Committed; execution pending | 90% |
+| Focused Windows tests and full suite | Awaiting synchronized local run | 0% |
+
 ## 2026-12-24 — Fix empty reentrant cleanup probes invalidating a successful retry
 
 - [x] Reproduced the state-machine path by inspection in `TestAutomationOwnedReferenceRetryCleanupStatusIsReentrantAndNonBlocking`: the Release callback re-enters `RetryCleanupStatus` on both the failed first Release and the successful second Release.
