@@ -477,9 +477,11 @@ func (o *hostArrayObjectReference) Close() error {
 	}
 	o.closed = true
 	o.state.active--
-	o.state.activeIDs[o.id]--
-	if o.state.activeIDs[o.id] == 0 {
-		delete(o.state.activeIDs, o.id)
+	if o.state.activeIDs != nil {
+		o.state.activeIDs[o.id]--
+		if o.state.activeIDs[o.id] == 0 {
+			delete(o.state.activeIDs, o.id)
+		}
 	}
 	o.state.releases++
 	return nil
