@@ -10,7 +10,7 @@
 | Focused interpreter tests | Not run in this session | 0% |
 | Full Go suite | Not run | 0% |
 
-Implementation commit: pending.
+Implementation commit: `a0f78059073da362d904e26073fd23696f2da9ea`.
 ---
 
 ## 2026-12-25 — Indexed property alias identity and nested object graph fixture
