@@ -285,3 +285,27 @@ This covers the exact transient-in-progress branch added to `finishSnapshot`; it
 | Full local Go suite | Not run in this environment | 0% |
 
 Validation still requires a local run of the new test plus the three reported regressions, followed by the full suite. No CI result is used.
+
+
+## Pending-retry in-flight scope consistency — 2026-12-24
+
+Static review found a third owner-level path with the same stale-scope pattern: `AutomationOwnedValue.RetryPendingCleanup` retained every scope whose `Close` returned an error, including the transient `ErrAutomationResourceCleanupInProgress` marker. That could leave an owner-level pending entry after the independently running resource callback completed and detached itself.
+
+The retry loop now applies `automationOwnedCleanupError` and retains a scope only when a substantive cleanup error remains. It also omits the transient-only marker from the returned retry error. Substantive failures continue to be returned and retained for a later retry.
+
+Added `TestAutomationOwnedValueRetryPendingCleanupDoesNotRetainInFlightScope` to the existing grouped `internal/runtime/automation_owned_reference_test.go`. It starts an independent resource Release, retries an owner-retained scope while that Release is in flight, verifies the owner queue drains without waiting, then completes the Release and checks the scope reaches CleanupComplete. No new test file was added.
+
+Commits:
+- `b04ec38e` — initial RetryPendingCleanup filtering change.
+- `4cd86957` — ensure transient-only errors are not wrapped as a non-nil retry error.
+- `7998ddad` — add the grouped regression test.
+- `b7334845` — capture the resource directly from Own rather than inspecting the scope registry.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| RetryPendingCleanup in-progress scope handoff | Implemented; focused test not run | 95% |
+| Existing grouped Runtime regression coverage | Extended in existing test file | 98% |
+| Focused Runtime tests | Not run in this environment | 0% |
+| Full local Go suite | Not run in this environment | 0% |
+
+Validation must run the new RetryPendingCleanup test, the Snapshot final-pin test, and the three previously reported regressions individually and together, then the full local suite. No CI result is used.
