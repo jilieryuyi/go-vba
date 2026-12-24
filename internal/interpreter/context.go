@@ -4395,11 +4395,11 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) (resultErr
 			if err != nil {
 				return fmt.Errorf("%w: %s receiver is not an object", ErrUnsupportedMember, target.Name)
 			}
-			if handled, dispatchErr := c.assignRegisteredExternalMember(object, target.Name, value, node.Kind); handled {
-				return dispatchErr
-			}
 			if view, ok := object.(*classInterfaceView); ok {
 				return view.assignPropertyWithArguments(target.Name, nil, value, node.Value, node.Kind, c)
+			}
+			if handled, dispatchErr := c.assignRegisteredExternalMember(object, target.Name, value, node.Kind); handled {
+				return dispatchErr
 			}
 			if instance, ok := object.(*classInstance); ok {
 				procedureKind := ast.PropertyLetProcedure
@@ -4544,11 +4544,11 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) (resultErr
 			if err != nil {
 				return fmt.Errorf("%w: %s receiver is not an object", ErrUnsupportedMember, member.Name)
 			}
-			if dispatchErr, handled := c.assignRegisteredExternalIndexedMember(object, member.Name, target.Arguments, value, node.Kind); handled {
-				return dispatchErr
-			}
 			if view, isInterface := object.(*classInterfaceView); isInterface {
 				return view.assignPropertyWithArguments(member.Name, target.Arguments, value, node.Value, node.Kind, c)
+			}
+			if dispatchErr, handled := c.assignRegisteredExternalIndexedMember(object, member.Name, target.Arguments, value, node.Kind); handled {
+				return dispatchErr
 			}
 			if instance, isClass := object.(*classInstance); isClass {
 				if delegated, delegateErr := instance.assignThroughPropertyGetDefault(member.Name, target.Arguments, value, node.Value, node.Kind, c); delegated || delegateErr != nil {
