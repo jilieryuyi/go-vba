@@ -241,11 +241,11 @@ func (s *AutomationResourceScope) BeginUse() (func(), error) {
 	}, nil
 }
 
-// Close releases resources in reverse registration order. If active leases
-// remain, it publishes the close request and returns; the final lease release
-// starts cleanup. Failed cleanups remain owned by the scope and are retried by
-// a later Close call. Cleanup errors are combined and do not prevent later
-// resources from being released.
+// Close releases resources in reverse registration order. It publishes the
+// close request immediately and waits for active leases to drain before
+// cleanup. Failed cleanups remain owned by the scope and are retried by a later
+// Close call. Cleanup errors are combined and do not prevent later resources
+// from being released.
 // A recursive/concurrent call made while a close pass is active returns nil;
 // use WaitForClose when an external caller must observe that pass result.
 func (s *AutomationResourceScope) Close() error {
@@ -272,26 +272,26 @@ func (s *AutomationResourceScope) Close() error {
 	}
 	s.closed = true
 	s.closing = true
+	s.closeRunning = true
+	attempt := &automationResourceScopeCloseAttempt{done: make(chan struct{})}
+	s.closeAttempt = attempt
 	if s.useCond == nil {
 		s.useCond = sync.NewCond(&s.mu)
 	}
-	// Publish the close request before waiting so new leases and transfers
-	// are rejected immediately. Keep this Close call as the owner of the
-	// eventual cleanup pass; the final lease release only wakes this waiter.
+	// Publish the close request and this close attempt before waiting so
+	// new leases/transfers are rejected and WaitForClose observes the wait.
+	// The final lease release wakes this Close call to begin cleanup.
 	for s.activeUses > 0 {
 		s.useCond.Wait()
 	}
 	if len(s.resources) == 0 {
 		err := s.closeErr
 		s.closing = false
+		s.closeRunning = false
+		attempt.err = err
+		close(attempt.done)
 		s.mu.Unlock()
 		return err
-	}
-	s.closeRunning = true
-	attempt := &automationResourceScopeCloseAttempt{done: make(chan struct{})}
-	s.closeAttempt = attempt
-	if s.useCond == nil {
-		s.useCond = sync.NewCond(&s.mu)
 	}
 	resources := append([]*AutomationResource(nil), s.resources...)
 	s.mu.Unlock()
