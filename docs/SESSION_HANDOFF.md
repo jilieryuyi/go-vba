@@ -1187,3 +1187,11 @@ Important newly verified contract conflict:
 - Root cause: `explicitIdempotencyFencedMutationAdapterFixture.ApplyMutationWithIdempotencyKeyAndFencingEpoch` increments counters but does not change `observed`. Production reconciliation correctly observes again after Apply and refuses to mark Applied when the Host remains at ExpectedBefore.
 - Commit `a61fd9146945f667b606bd4d1a76bbcbe26220c1` updates the specific test fixture setup with an `afterApply` callback that publishes `ExpectedAfter`. No production code changed.
 - Validate focused test, adjacent lease-backed recovery and receipt tests, then full local suite. Ignore CI/Actions. Tests not executed through GitHub editing; status unverified.
+
+
+## Continuation — stale owner error precedence
+
+- Failure: `TestMemoryHostArgumentTransactionRegistryFencingEpochHandoffRejectsOldOwner` expected stale epoch from an old owner's abort after epoch handoff, but received `ErrHostArgumentTransactionStateConflict`.
+- Root cause: fenced abort checked `State == Unknown` before checking the supplied epoch. Since the operation was already `CommitDecided`, the state check masked stale ownership. Fenced CompareAndTransition had the same precedence issue for stale requests with a mismatched expected state.
+- Commit `4575040dcc9ad25f2a7b843acd499db4abe164c3` moves epoch equality checks ahead of state checks in both in-memory fenced transition and fenced abort methods, after operation identity/fingerprint validation. No test assertion was weakened.
+- Validate focused handoff, stale transition/abort precedence, state-conflict behavior, and memory/file registry parity; then full local suite. Ignore CI/Actions. Tests not executed; status unverified.
