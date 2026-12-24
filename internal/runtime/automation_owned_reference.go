@@ -1985,8 +1985,23 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 	// failed partial Clone. It may drain ordinary owner cleanup, but it must
 	// leave every clone scope queued; otherwise Rollback racing an admitted
 	// StageBatch can add an extra Release after that batch's own retry attempt.
-	if overlappedCleanupPass || !allowDeferredCloneRetry {
+	if overlappedCleanupPass {
 		cloneCleanup = nil
+	} else if !allowDeferredCloneRetry {
+		// A final-operation handoff may perform the established terminal
+		// retry for a cleanup panic, but ordinary failed Clone rollback scopes
+		// remain behind the caller's explicit RetryCleanup boundary.
+		ready := make([]*AutomationCloneError, 0, len(cloneCleanup))
+		deferred := make([]*AutomationCloneError, 0, len(cloneCleanup))
+		for _, cloneErr := range cloneCleanup {
+			if cloneErr != nil && cloneErr.deferFirstRetry && !cloneErr.cleanupPanicked() {
+				deferred = append(deferred, cloneErr)
+				continue
+			}
+			ready = append(ready, cloneErr)
+		}
+		cloneCleanup = ready
+		tx.pendingCloneCleanup = deferred
 	} else {
 		tx.pendingCloneCleanup = nil
 	}
