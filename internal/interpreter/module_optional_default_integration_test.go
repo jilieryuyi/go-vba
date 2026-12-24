@@ -270,7 +270,7 @@ func TestMissingPlaceholderEvaluatesOptionalDefaultInsteadOfForcingMissing(t *te
 		t.Fatalf("evaluate omitted Optional Variant without default: %v", err)
 	}
 	if got := value.Kind(); got != runtime.MissingKind {
-		t.Fatalf("OptionalVariantMissing(,) kind = %v, want Missing", got)
+		t.Fatalf("OptionalVariantMissing() kind = %v, want Missing", got)
 	}
 }
 
