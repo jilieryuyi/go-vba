@@ -2398,3 +2398,5 @@ Static review only; no Go compilation or tests were executed. No runtime pass is
 | UDT nested-array fixture fault timing | Corrected in test source; execution pending | 80% |
 | Independent failed-leaf teardown leak (4 references) | Open; runtime root cause not yet established | 20% |
 | Focused and full local Go verification | Not run in this session | 0% |
+
+- [x] Added per-ID active lease accounting to the existing Host array transaction test fixture and included remaining IDs in the independent-failed-leaf teardown assertion. This makes the 4-reference leak attributable on the next focused local run without adding a test file.
