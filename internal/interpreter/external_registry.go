@@ -1363,6 +1363,9 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 	cell := c.attachProxyRevision(&variable{name: memberName, readValue: read, writeValue: write, referenceIdentity: referenceIdentity})
 	cell = bindHostMemberLocationRevision(object, memberName, externalRevisionArguments(supplied), cell)
 	if traversalCache != nil && traversalCache.active && isComparableStorageIdentity(referenceIdentity) {
+		if traversalCache.proxies == nil {
+			traversalCache.proxies = make(map[any]*variable)
+		}
 		traversalCache.proxies[referenceIdentity] = cell
 	}
 	return cell, true, nil
