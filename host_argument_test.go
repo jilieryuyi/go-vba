@@ -3746,7 +3746,9 @@ func TestHostAdapterCloseDefersCleanupRegisteredByReleaseCallback(t *testing.T) 
 	// Prepare an independent retryable obligation that the Release callback
 	// will register after Close has detached its current clone-cleanup batch.
 	deferredErr := makePendingCloneCleanupForTest(t, &orderedRetryOwner{
-		lease: &orderedRetryLease{id: "callback-registered", calls: new([]string)},
+		// This independent cleanup must itself remain pending until the
+		// callback registers it with the adapter and a later Close retries it.
+		lease: &orderedRetryLease{id: "callback-registered", failuresRemaining: 1, calls: new([]string)},
 	})
 
 	callbackLease := &reentrantHostCleanupLease{}
