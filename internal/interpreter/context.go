@@ -7810,10 +7810,14 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 		// continuation execution before handling its control-flow signal.
 		cursor.frames = cloneGoSubReturnFrames(frame.goSubReturnStack)
 		statement := frame.statements[frame.pc]
-		previousGoSubCursor, previousGoSubCursorCallDepth := c.activeGoSubCursor, c.activeGoSubCursorCallDepth
-		c.activeGoSubCursor, c.activeGoSubCursorCallDepth = cursor, c.callDepth
-		err := c.ExecuteStatement(statement)
-		c.activeGoSubCursor, c.activeGoSubCursorCallDepth = previousGoSubCursor, previousGoSubCursorCallDepth
+		err := func() error {
+			previousGoSubCursor, previousGoSubCursorCallDepth := c.activeGoSubCursor, c.activeGoSubCursorCallDepth
+			c.activeGoSubCursor, c.activeGoSubCursorCallDepth = cursor, c.callDepth
+			defer func() {
+				c.activeGoSubCursor, c.activeGoSubCursorCallDepth = previousGoSubCursor, previousGoSubCursorCallDepth
+			}()
+			return c.ExecuteStatement(statement)
+		}()
 		frame.goSubReturnStack = cloneGoSubReturnFrames(cursor.frames)
 		if err == nil {
 			frame.pc++
