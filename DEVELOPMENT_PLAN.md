@@ -2048,3 +2048,19 @@ No Go tests were executed in this GitHub editing session. No test pass is claime
 | Runtime package and full local suite | Pending | 0% |
 
 No Go tests were executed in this source-audit session.
+
+
+## 2026-12-25 — Correct stale StageBatch unified-retry test contract
+
+- [x] Found a concrete test/implementation mismatch in `TestAutomationOwnedReferenceStageBatchCloneFailureUsesUnifiedLIFOCleanup`: it expected the retained partial-Clone cleanup to be retried inside the failing `StageBatch` call, even though the current implementation deliberately defers that second attempt to explicit `RetryCleanup` to prevent duplicate Release attempts while another cleanup callback is active.
+- [x] Renamed and updated the regression to `TestAutomationOwnedReferenceStageBatchCloneFailureDefersPartialRollbackRetry`. It now asserts one initial partial rollback attempt, independent cleanup of the earlier successful candidate, one queued Clone cleanup scope, and a second partial rollback attempt only after explicit `RetryCleanup`.
+- [x] Kept the change test-only; no production behavior was altered. No new test file was created.
+- [ ] Run the renamed focused regression and neighboring StageBatch clone-panic / concurrent-cleanup tests with `-count=1 -v`; then run `go test ./internal/runtime -count=1` and the full local suite. This session cannot execute Go; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reconcile StageBatch partial-Clone retry assertion with implementation contract | Updated | 100% |
+| Focused StageBatch clone cleanup verification | Pending local execution | 0% |
+| Runtime package and full local suite | Pending | 0% |
+
+Test commit: `c38becb3fa0eac597893175eba6427fdd7f4dd6e`.
