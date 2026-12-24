@@ -1368,7 +1368,7 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 		// cleanup queue until admitted Stage operations have quiesced.
 		return errors.Join(
 			fmt.Errorf("owned Automation transaction is closed"),
-			tx.closeOwnersIsolated(owners),
+			tx.closeOwners(owners),
 		)
 	}
 	for _, cell := range cells {
