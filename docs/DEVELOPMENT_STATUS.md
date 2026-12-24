@@ -927,3 +927,18 @@
 - Production fix: `107c49ef85754ce91c3825cb28105fc357f2a673`. The strengthened close-race regression from `1bf06cb` exercises the VARIANT decode path.
 - Tests remain unexecuted in this editing environment; no pass is claimed.
 
+## 2026-12-25 — Interpreter built-in catalog and string/error regression triage
+
+- Added the missing registered interpreter built-ins `MacID`, `CVErr`, and `FileAttr` to the semantic VBA built-in function catalog. This aligns the semantic name catalog with `registerBuiltInFunctions` and the file-I/O registration path; it does not change runtime implementations.
+- Corrected the Split binary-compare test fixture. Its original source contained both uppercase `X` and lowercase `x` while expecting no match for a lowercase delimiter. Binary comparison correctly matches the lowercase `x`; the fixture now uses only uppercase delimiters to verify case-sensitive non-matching.
+- Corrected the Error protocol test's multiline source literal. It previously contained a literal backslash-plus-`n`, which made the parser receive one malformed line and caused the test helper's diagnostic panic. It now supplies an actual newline, preserving the intended two-statement On Error test.
+- Commits: `5cab3cdf` (semantic catalog), `4bc0a88e` (Split/Error fixture corrections), `ebe8328e` (CVErr catalog completion), `497b712f` (newline correction).
+- No Go tests were executed in this editing environment. Windows/local verification is pending; CI results remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Interpreter semantic catalog parity | Missing MacID/CVErr/FileAttr entries added | 100% implemented |
+| Split binary-compare fixture | Corrected contradictory input/expectation | 100% |
+| Error protocol multiline source | Corrected literal newline | 100% |
+| Focused interpreter regressions | Awaiting local execution | 0% |
+| Full local Go suite | Pending focused verification | 0% |
