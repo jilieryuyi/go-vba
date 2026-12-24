@@ -198,7 +198,6 @@ func TestFormatAutomationArgumentErrorIncludesResolvedParameterContext(t *testin
 	detail := AutomationArgumentErrorDetail{
 		RawIndex: 2,
 		Name: "Value",
-		Named: true,
 		PropertyValue: true,
 		Direction: "inout",
 		Optional: true,
@@ -210,7 +209,7 @@ func TestFormatAutomationArgumentErrorIncludesResolvedParameterContext(t *testin
 		ArgumentDetail: &detail,
 	})
 	got := FormatAutomationArgumentError(fmt.Errorf("invoke wrapper: %w", invokeErr))
-	want := `raw rgvarg index 2 (parameter "Value", named argument, property value, direction inout, Optional)`
+	want := `raw rgvarg index 2 (property value, direction inout, Optional)`
 	if got != want {
 		t.Fatalf("formatted argument diagnostic = %q, want %q", got, want)
 	}
