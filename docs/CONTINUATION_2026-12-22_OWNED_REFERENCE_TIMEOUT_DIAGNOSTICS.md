@@ -220,3 +220,28 @@ Updated progress:
 | Focused tests and full local suite | Not run in this environment | 0% |
 
 Verification remains pending. In particular, run the Replace regression and the two StageBatch/LifecycleStatus regressions with `-count=1 -v` before treating these fixes as complete. Then run the full local suite; do not use CI status as a substitute.
+
+
+## Repeated three-regression report and follow-up fixes — 2026-12-24
+
+The user reran the three named regressions and all three still failed after the earlier commits. Reinspection of current source found three concrete omissions:
+
+1. **StageBatch re-entry:** the validation rejection path correctly used `closeOwnersIsolated`, but the callback's reentrant successful `StageBatch` displaced the original staged owner through ordinary `closeOwners`. That helper did not account for an already-active cleanup callback and synchronously released the displaced owner. `closeOwners` now queues newly displaced owners whenever `activeCleanupOperations != 0`; the outer cleanup boundary remains isolated and the displaced owner is left for the explicit retry.
+2. **Replace handoff:** `AutomationOwnedValue.Close` filtered `ErrAutomationResourceCleanupInProgress` out of the returned error but still unconditionally appended that scope to `pendingCleanup`. The resource is already independently closing and remains attached to its scope until its callback completes; retaining the whole scope on the owner left a stale pending entry. The scope is now retained only when filtering leaves a substantive cleanup error. Joined errors still preserve all non-in-progress causes.
+3. **Reentrant retry lifecycle:** an outer retry could start with `cleanupRetryDeferred=false`; a nested retry set it to true, but the outer pass then cleared it on its own successful queue drain. The retry now records whether the deferred marker existed at pass start. A pass that first observes the nested retry remains incomplete; only a later non-overlapping pass that began with the marker set can clear it after proving quiescence.
+
+Commits:
+- `fb1b22f8129d1e0bebea291e4ff1fef98fa2d70f` — isolate reentrant staged owner cleanup and preserve the retry-deferred marker.
+- `69d3be0dc9de3591a296136b5159590cdae310ae` — avoid retaining scopes whose only remaining condition is an independently in-flight resource release.
+
+Progress (source changes committed; no Go execution available here):
+
+| Work item | Status | Progress |
+|---|---|---:|
+| StageBatch rejected-candidate re-entry isolation, including displaced owner | Implemented; focused regression not run | 95% |
+| Replace close-before-enqueue stale-scope retention | Implemented; focused regression not run | 95% |
+| Reentrant retry lifecycle deferred marker | Implemented; focused regression not run | 95% |
+| Existing grouped Runtime regression coverage | Reused; no test files added | 90% |
+| Focused tests and full local suite | Not run in this environment | 0% |
+
+Required validation on the user's checkout: synchronize to the latest main SHA, run each of the three tests individually with `-count=1 -v`, then run all three together, and only then run `go test ./... -count=1`. The previously reported 190 failures remain unverified against these new commits. Ignore CI results.
