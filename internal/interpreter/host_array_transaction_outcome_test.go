@@ -631,7 +631,6 @@ func TestMultiTargetHostArrayTransactionsReleaseObjectSnapshotsAfterCommittedCom
 func TestCurrentOwnedHostArrayReadRetainsPartialCloneRollbackInContext(t *testing.T) {
 	state := &hostArrayObjectReferenceState{
 		failReleaseOnce: true,
-		failCloneIDs:    map[string]bool{"second": true},
 	}
 	source, err := runtime.ArrayWithBounds(
 		[]runtime.ArrayBound{{Lower: 0, Upper: 1}},
@@ -646,6 +645,9 @@ func TestCurrentOwnedHostArrayReadRetainsPartialCloneRollbackInContext(t *testin
 	if err := source.SetArrayAt([]int64{1}, runtime.ObjectValue(&hostArrayObjectReference{state: state, id: "second"})); err != nil {
 		t.Fatal(err)
 	}
+	// Inject only after fixture construction, so the failure exercises the
+	// currentOwnedValue snapshot clone rather than SetArrayAt's element retain.
+	state.failCloneIDs = map[string]bool{"second": true}
 
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	proxy := &variable{
