@@ -6671,3 +6671,19 @@ Test-fixture commit: 28962104b8cffc08cdfa9167f1f2a26daeb6b455. GitHub source edi
 | Focused and regression test execution | Awaiting local run | 0% |
 
 Commits: `1b7463c49200fcc2b7ecf0f006605871efd2ab31`, `b4fe33ed52fbc0fc9f370ada07735f2e07231dd4`. GitHub source editing does not execute Go tests; no test pass is claimed.
+
+
+## 2026-12-25 — Registry lookup hostile diagnostic classification
+
+- [x] Confirmed panic-value formatting already uses the hardened `safePublicHostPanicMessage` helper from the preceding fix; the registry adapter routes recovered panics through that helper, so no duplicate formatter change was needed.
+- [x] Fixed the returned-error path in `HostArgumentTransactionRegistryStatusLookup.LookupHostArgumentTransaction`: its public callback error now joins `ErrInvalidHostArgumentTransaction` with the original registry error, retaining classification and unwrap matching while keeping safe error formatting.
+- [x] Reused existing `TestHostArgumentTransactionRegistryLookupContainsHostileDiagnostics` cases; no new test file.
+- [ ] Run the focused registry hostile-diagnostics test locally, then adjacent registry lookup and recovery callback tests. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Panic formatter path audit | Complete | 100% |
+| Registry returned-error classification | Committed on main | 100% |
+| Focused and regression test execution | Awaiting local run | 0% |
+
+Commit: `a32c8f065a37a9ed33a07f27a20d0e1ca8bd091a`. GitHub source editing does not execute Go tests; no test pass is claimed.
