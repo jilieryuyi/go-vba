@@ -1080,3 +1080,11 @@
 - Corrected the one-parameter omitted Variant test from `OptionalVariantMissing(,)` (two omitted argument slots per the parser) to `OptionalVariantMissing()`; `OptionalPair(, 7)` still covers an actual positional missing placeholder.
 - Changes remain grouped in the two existing Optional test files. No new test file.
 - Local focused tests, interpreter package, and full Go suite have not been executed from this editing session. Validation remains pending; no pass claimed. CI/Actions results are ignored.
+
+
+## 2026-12-25 — Optional test correction follow-up
+
+- Re-fetched the committed test files and shared procedure-frame helper from main; confirmed the intended three fixture/expectation corrections and diagnostic text are present.
+- No further source change justified by static review. Tests remain grouped in the two existing module Optional files.
+- Focused Go tests, interpreter package, and full suite remain unexecuted in this session; require local Go execution. Do not claim pass based on inspection. CI/Actions excluded.
+- Current main HEAD before this documentation update: `ffdc3ec41f2353f851fecfd10f993c8d5d5d47b9`.
