@@ -566,3 +566,11 @@ Next actions:
 - Added `TestAutomationResourceScopeRetryAfterIndependentCloseDrainsStaleError` to the existing `internal/runtime/automation_resources_test.go`. It deterministically overlaps direct resource Close with scope Close, then checks that the drained scope's second Close returns nil while WaitForClose still reports the immutable first-attempt result.
 - Added this test to the existing `diagnose-owned-reference.ps1` focused runner; no new test files.
 - Test execution remains pending on the user's synchronized Windows checkout. No Go test pass is claimed; CI ignored.
+
+
+## Continuation — 2026-12-24 immediate queue mirror de-duplication
+
+- Added `TestAutomationOwnedReferenceRetryCleanupDeduplicatesImmediateQueueMirror` to the existing `internal/runtime/automation_owned_reference_test.go`. It places the same owner in both `pending` and `pendingImmediate`, retries cleanup, and asserts exactly one Release plus complete lifecycle status.
+- Added the regression to `diagnose-owned-reference.ps1`; no new test files.
+- This complements the immediate-only admission test: both queue shapes are now represented in focused diagnostics.
+- Local execution is still pending; no Go test pass claimed. CI ignored.
