@@ -3306,12 +3306,25 @@ func (owner *orderedRetryOwner) RetainObjectReference() (runtimebridge.ObjectRef
 	return owner.lease, nil
 }
 
+// partialRetainFailureOwner models a Host Retain callback that acquired a
+// lease but then failed. The clone transaction must still track and roll back
+// the non-nil lease, making this fixture independent of array traversal and
+// rollback ordering.
+type partialRetainFailureOwner struct {
+	owner runtimebridge.ObjectReferenceOwner
+}
+
+func (owner *partialRetainFailureOwner) RetainObjectReference() (runtimebridge.ObjectReferenceLease, error) {
+	lease, err := owner.owner.RetainObjectReference()
+	if err != nil {
+		return lease, err
+	}
+	return lease, errors.New("injected later Retain failure")
+}
+
 func makePendingCloneCleanupForTest(t *testing.T, owner runtimebridge.ObjectReferenceOwner) error {
 	t.Helper()
-	value := runtimebridge.Array([]runtimebridge.Variant{
-		runtimebridge.ObjectValue(owner),
-		runtimebridge.ObjectValue(&failingObjectReferenceOwner{}),
-	})
+	value := runtimebridge.ObjectValue(&partialRetainFailureOwner{owner: owner})
 	_, err := runtimebridge.CloneOwnedObjectReferences(value)
 	if err == nil {
 		t.Fatal("CloneOwnedObjectReferences succeeded, want injected later Retain failure")
