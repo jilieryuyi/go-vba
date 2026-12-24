@@ -598,6 +598,11 @@ type AutomationOwnedReferenceTransaction struct {
 	// admitted re-entrantly by a Release callback cannot be hidden by queue
 	// detach/merge bookkeeping.
 	cleanupGeneration uint64
+	// cleanupPassGeneration changes whenever a retry pass starts. A pass
+	// compares its starting value before reporting completion so an outer
+	// pass cannot report complete after a reentrant/concurrent retry overlapped
+	// it and consumed work admitted during its callback.
+	cleanupPassGeneration uint64
 	snapshots map[*AutomationOwnedReferenceCell]automationOwnedReferenceSnapshot
 	staged map[*AutomationOwnedReferenceCell]*AutomationOwnedValue
 	pending []*AutomationOwnedValue
@@ -1798,6 +1803,9 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 	// cleanup work from another pass was still in flight.
 	overlappedCleanupPass := tx.activeCleanupOperations != 0
 	tx.activeCleanupOperations++
+	tx.cleanupPassGeneration++
+	passGeneration := tx.cleanupGeneration
+	passGenerationEpoch := tx.cleanupPassGeneration
 	// Assign order to any legacy/directly seeded pending entries before
 	// detaching the batch. Normal enqueue paths assign it at acquisition time.
 	ownerSequences := make(map[*AutomationOwnedValue]uint64, len(tx.pending))
@@ -1810,7 +1818,6 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 	for _, cloneErr := range tx.pendingCloneCleanup {
 		tx.assignCloneCleanupOrderLocked(cloneErr)
 	}
-	passGeneration := tx.cleanupGeneration
 	pending := tx.pending
 	tx.pending = nil
 	// pendingImmediate mirrors owners already present in pending. Once this
@@ -2016,6 +2023,7 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 	complete = !overlappedCleanupPass &&
 		tx.activeOperations == 0 && tx.activeCleanupOperations == 0 &&
 		tx.cleanupGeneration == passGeneration &&
+		tx.cleanupPassGeneration == passGenerationEpoch &&
 		len(tx.pending) == 0 && len(tx.pendingCloneCleanup) == 0 && len(tx.pendingImmediate) == 0
 	tx.mu.Unlock()
 	return complete, result
