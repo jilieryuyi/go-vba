@@ -1530,3 +1530,20 @@
 - Fixed a test-fixture inconsistency: newOutcomeHostArrayProperties initialized its sentinel to 23, but assertHostArrayPropertyRestored asserts 17. The fixture now uses 17; this is a test correction, not a runtime behavior change.
 - The reported six-reference leak remains unresolved. The latest main test includes three stage snapshots with per-reference IDs (after Execute, after Context.Close, after Host property close). The supplied failure's line number/message predates those expanded diagnostics, so its exact source revision does not appear to include the current diagnostic version. Re-run on the current main HEAD and provide the stage/ID detail before changing proxy read snapshot cleanup semantics.
 - No local tests were executed here; CI remains intentionally ignored.
+
+
+## 2026-12-25 — On Branch GoSub selector report reconciliation
+
+- Re-fetched `internal/interpreter/gosub_test.go` and `internal/interpreter/context.go` from current `main`. The shared On Branch conversion/range test already expects `selected == 3` for Null/Nothing/Error and out-of-range selectors under Resume Next, for both GoTo and GoSub.
+- Runtime source applies `runtime.CInt` and the 0..255 range check before creating a GoSub signal. The test executes `selected = 3` immediately after the failing On Branch statement; Resume Next correctly advances to that statement.
+- The latest failure label alone does not include the actual assertion value or local commit, so it is insufficient evidence for another runtime change. Keep all related cases in `gosub_test.go`; no new file.
+- Focused local command still required: `go test ./internal/interpreter -run '^TestOnBranchSelectorConversionAndRangeErrorsAreResumable$' -count=1 -v -timeout 30s`. If it fails on synchronized main, capture the complete Null_selector subtest output and exact `git rev-parse HEAD` before changing code.
+- No Go tests were executed in this GitHub editing session. Verification is pending; no pass claimed. CI/Actions ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Current-main selector conversion / Resume Next review | Complete | 100% |
+| Shared GoTo/GoSub test expectation | Corrected in existing file | 100% |
+| Focused On Branch test | Awaiting local run | 0% |
+| Adjacent GoSub regressions | Pending | 0% |
+| Full local Go suite | Pending | 0% |
