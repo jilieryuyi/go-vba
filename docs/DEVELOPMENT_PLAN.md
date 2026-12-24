@@ -6027,3 +6027,17 @@ Latest plan-only follow-up is based on `f025f7aa38f8fb9689b1f0243b8f91447ea3f832
 | 255/256 selector range boundary coverage | Committed on main; unverified | 100% |
 | 32767/32768 Integer conversion boundary coverage | Committed on main; unverified | 100% |
 | Focused selector test execution | Awaiting local run | 0% |
+
+
+## 2026-12-25 — Cover nested Return from an On...GoSub target
+
+- [x] Added a focused regression where `On 1 GoSub` enters a target nested in `If`, executes `Return` inside that block, skips the remaining block tail, and resumes the exact caller continuation.
+- [x] Asserted procedure frames, GoSub return frames, active cursor, and procedure GoSub scope are all cleaned after completion.
+- [x] Kept the regression in the existing `gosub_test.go`; no production code or new test file was added.
+- [ ] Run this test together with the direct-GoSub nested-If counterpart and the selector conversion tests locally. Not executed in the GitHub editing environment.
+- [ ] Use the next local failure report to decide whether production changes are needed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Nested If Return via On...GoSub caller continuation regression | Committed on main; unverified | 100% |
+| Focused On...GoSub/Return regression execution | Awaiting local run | 0% |
