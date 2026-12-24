@@ -870,3 +870,20 @@
 - Added an event-order assertion in the same existing test: initial temporary Release, initial marshal-data cleanup, then on explicit retry temporary Release, marshal-data cleanup, and stream Release.
 - Test commits: `91e719331baa4f012ca436afd631ceef39952d37` and `13b6f83453e2c09fbae1485ec4abeb946ac1f876`.
 - This aligns the regression with the lifecycle contract; Windows execution remains pending and no pass is claimed.
+
+## 2026-12-25 — Retain both cleanup obligations after failed marshal
+
+- Static review found an uncovered compound-failure path in `marshalNativeAutomationPointer`: if `CoMarshalInterThreadInterfaceInStream` returns failure with a non-NULL unexpected stream, and both the temporary AddRef Release and unexpected stream Release fail, the old `errors.Join` exposed two independent cleanup errors but only the first was reachable through a caller's `errors.As` + `RetryCleanup` flow.
+- The failed-HRESULT path now composes both pending scopes into one `NativeAutomationReferenceCleanupError`. Its LIFO registration order makes explicit retry discharge the temporary AddRef before retrying the unexpected stream Release.
+- Added `TestNativeAutomationMarshalFailureRetainsBothReleaseRetries` to the existing `automation_marshaled_interface_windows_test.go`; it injects both Release panics, checks each obligation is attempted exactly once initially, retries through one returned cleanup handle, checks both are attempted exactly once more, and verifies terminal cleanup status and order.
+- Commits: `4e718590db38cd65c97f03e82902742f8753be76` (production) and `fa4b7a46dd6e268938cb4a8f0882a70795a8032e` (regression).
+- No Go tests were executed in this editing session. The regression is implemented but unverified; CI remains ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Preserve both temporary and unexpected-stream Release obligations on marshal HRESULT failure | Implemented on main | 100% |
+| Combined retry handle and deterministic order regression | Implemented in existing test file | 100% |
+| Three originally reported Windows tests | Awaiting synchronized local execution | 0% |
+| New compound-failure Windows regression | Awaiting local execution | 0% |
+| Adjacent marshaled-interface tests | Pending focused verification | 0% |
+| Full local Go suite | Pending focused verification | 0% |
