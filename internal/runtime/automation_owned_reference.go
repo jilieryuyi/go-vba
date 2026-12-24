@@ -1851,6 +1851,10 @@ func (tx *AutomationOwnedReferenceTransaction) closeOwnersIsolated(owners []*Aut
 	tx.mu.Lock()
 	tx.activeTerminalCleanupOperations--
 	tx.activeCleanupOperations--
+	// Isolated batches do not necessarily start a shared retry pass. Reconcile
+	// the ledger here as well, so an owner skipped due to an overlapping claim
+	// cannot leave an orphaned sequence after the other claimant has completed.
+	tx.prunePendingOrderLocked()
 	tx.mu.Unlock()
 	return cleanupErr
 }
