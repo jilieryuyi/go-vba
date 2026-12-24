@@ -4030,3 +4030,22 @@ Verification: the failing lookup occurred before any array-field resolution beca
 | Windows test execution | Pending Windows environment | 0% |
 
 **Verification:** remote source inspection confirms the active-lease registration path, final-lease deferred cleanup, child-scope close on recursive build failure, updated four-result test call sites, and adjusted retry counts. This is static inspection only; no Go tests were executed in this session.
+
+
+## 2026-12-24 — Fix typelib ParamArray diagnostics and nested VARIANT build compilation
+
+- [x] Treat a final Property Let/Set ParamArray as not satisfying the required assigned-value parameter contract, returning the stable diagnostic `final value parameter must be input-only and required` expected by the validation regression.
+- [x] Remove the stale `retainFailedNestedSafeArrayScope` call from `BuildNativeAutomationVariantArgBuffer`; inline the close-and-retain retry logic so failed child-scope cleanup remains attached to the caller's durable scope.
+- [x] Keep immediate child cleanup and durable retry ownership consistent across recursive SAFEARRAY construction and VARIANTARG marshalling.
+- [ ] Run `go test ./internal/typelib -run TestLibraryValidateRejectsMalformedPropertyAccessorDescriptors`.
+- [ ] Compile and run the Windows runtime tests covering `BuildNativeAutomationVariantArgBuffer` nested array transfer and cleanup failures.
+- [ ] Run the full package suite after focused tests pass.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Property accessor ParamArray diagnostic | Committed on main; package test pending | 100% |
+| Remove stale nested scope helper reference | Committed on main; Windows compile/test pending | 100% |
+| Runtime nested cleanup retry ownership | Static inspection complete; execution pending | 100% |
+| Focused and full test execution | Pending Windows-capable environment | 0% |
+
+**Verification:** remote source inspection confirms the ParamArray validation emits the expected required-value diagnostic and `automation_variant_windows.go` contains no remaining reference to `retainFailedNestedSafeArrayScope`. No Go tests were executed in this session.
