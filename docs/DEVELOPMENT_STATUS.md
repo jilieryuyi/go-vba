@@ -1477,3 +1477,12 @@
 | Focused and full local Go tests | Not run | 0% |
 
 - Commit `191b716` adds per-ID active lease diagnostics to the existing Host array test fixture. The first regression now reports the exact retained reference IDs alongside the count; this is diagnostic instrumentation only, not a runtime fix.
+
+
+## 2026-12-25 — Follow-up: nested Host array lease diagnostics
+
+- The previously reported nested fixture errors occurred before `0b173be`; current `main` delays ID-based Release injection until after construction-time source graphs are closed.
+- Commit `fd50ac6` adds remaining per-ID active lease counts to both nested array/UDT teardown assertions in the existing test file. No additional test file was created.
+- Runtime source cross-check: `SetArrayAt` publishes an independently cloned element graph; array teardown walks elements in reverse and then the default; UDT teardown writes mutated child fields back to the field map. Failed leaves should remain retryable.
+- The 4-reference leak remains unresolved until a fresh run against current `main` identifies the retained IDs. Do not infer a runtime fix from the stale output.
+- Local clone was attempted but failed because this runtime cannot resolve `github.com`. No Go compile/tests or CI were run.
