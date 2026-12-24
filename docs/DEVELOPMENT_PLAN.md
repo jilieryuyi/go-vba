@@ -6336,3 +6336,23 @@ Latest plan-only follow-up is based on `f025f7aa38f8fb9689b1f0243b8f91447ea3f832
 | Full local Go suite | Pending focused tests | 0% |
 
 Commits: `c1b91d39b97f6005768248cb40e7dfa791cedc77`, `9f8529a79584ce2f7260289913837065f3dfd8d8`, `9668c617243faac332fa497dbd17e580526ab6c1`, `a25478d3f3e264d670603540b65add8512d8a7af`. No Go test pass is claimed. CI ignored.
+
+
+## 2026-12-25 — Grant Windows recovery-lease cleanup handles read access
+
+- [x] Traced `TestApplyingReceiptRecoversAfterReopenWhenHostEffectNeverStarted` to the final `Release` of the successor lease. The Windows remover opens the recovery marker for deletion and then reads the marker bytes from that same handle before unlinking.
+- [x] Identified the precise access-mask mismatch: `openHostArgumentTransactionStoreEntryForCleanupAt` requested `DELETE | FILE_READ_ATTRIBUTES | SYNCHRONIZE`, but `removeRecoveryEntryAtRoot` calls `io.ReadAll`; Windows correctly returned `ERROR_ACCESS_DENIED` because `FILE_READ_DATA` was absent.
+- [x] Added `FILE_READ_DATA` to the cleanup handle access mask. The handle remains root-relative and retains `DELETE` access, so the identity-bound deletion design is unchanged.
+- [x] Added `TestWindowsRecoveryLeaseCleanupHandleCanReadAndDeleteMarker` to the existing `host_argument_platform_windows_test.go`; no new test file.
+- [ ] Run the supplied recovery/reopen regression and the Windows marker-root publish/read/remove tests.
+- [ ] Run Windows recovery-lease release, retry, and root-replacement regressions, then Linux equivalents and the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Access-denied root cause | Confirmed from Windows desired-access mask and read call | 100% |
+| Windows cleanup handle access fix | Implemented on `main` | 100% code / runtime verification pending |
+| Focused Windows regression | Added in existing platform test file | 100% code / runtime verification pending |
+| Focused Windows/Linux execution | Not run in this GitHub editing session | 0% |
+| Full local Go suite | Pending focused tests | 0% |
+
+Commits: `ec146b653ff54d1d70a9f929cba161786d9350f0`, `5b99a3773c45b617b9c3f2282565a9bd584a4714`. No Go test pass is claimed. CI ignored.
