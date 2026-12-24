@@ -11,7 +11,7 @@
 
 Progress: 5/8 completed (62.5%).
 
-Verification: latest checked remote `main` HEAD is `ccb7841b19d4e8833ebeececc2d2fde95c24bf26`. The diagnostic runner includes all three tests and is committed. No Go tests have been run in this remote GitHub-edit workflow; no test pass is claimed.
+Verification: latest checked remote `main` HEAD is `e3264c50ff0b66da6990ac49b2bf0b81f9ad4005`. Re-fetched the three exact test bodies, `automation_owned_value.go`, and `automation_owned_reference.go`; all three expected guards are present. The diagnostic runner includes all three tests and is committed. No Go tests have been run in this remote GitHub-edit workflow; no test pass is claimed.
 
 ---
 
