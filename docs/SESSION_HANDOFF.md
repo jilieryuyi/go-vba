@@ -1074,3 +1074,9 @@ Important newly verified contract conflict:
 - Other division-result tests already use `Float64()` for quotient values. Their integer assertions cover counters, Err.Number, Err.Erl, or other Long values; no further `Int64()`/Double mismatch was identified in this file.
 - No production changes are justified by this static audit. The two For Each focused tests still need to be run locally against current main, followed by the midpoint regression and adjacent GoSub/Resume group.
 - No Go tests were run in this editing session. Ignore CI/Actions.
+
+## Continuation — GoSub inherited-frame ownership audit
+
+- Re-traced `executeWithGoSubFramesMode`: ordinary nested frames bubble inherited `Return` signals when they have not pushed their own GoSub address; `executeGoSubContinuationFrames` explicitly opts into consuming inherited frames for a suspended recovery tail. The frame cursor is synchronized back on defer, including error/panic unwinding.
+- Cross-checked existing tests for unrelated Execute isolation, nested-loop cursor sharing, panic retention, both For Each Resume Next cases, and On...GoSub midpoint dispatch. The two For Each `total` assertions now use `Float64()`; other division-result checks in this test file were already typed correctly.
+- No production edit is justified by static evidence alone. Please run the focused tests against current main (HEAD before this note: `fb71da6d1c63997e1abcc405b2d44ee5e677d7a7`) and send the complete focused output if anything fails. No Go tests were run in this editing session. Ignore CI/Actions.
