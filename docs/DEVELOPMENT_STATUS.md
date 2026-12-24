@@ -942,3 +942,10 @@
 | Error protocol multiline source | Corrected literal newline | 100% |
 | Focused interpreter regressions | Awaiting local execution | 0% |
 | Full local Go suite | Pending focused verification | 0% |
+
+
+### Follow-up: catalog duplicate audit
+
+- Audited the semantic function catalog against both interpreter registration maps (`registerBuiltInFunctions` and the file-I/O registration map): all 100 registered keys are represented; no duplicate registration keys were found.
+- Removed a redundant second `CreateObject` entry in the semantic function catalog. Repeated `Date` and `String` names remain intentional because those names also identify VBA types.
+- Static source audit only; no Go tests were executed. Local Windows verification remains pending and CI is ignored.
