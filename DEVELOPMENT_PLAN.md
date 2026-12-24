@@ -2836,3 +2836,21 @@ Regression commit: `90d82ad3a035335b280cb43e243f3e25bc2ec3e6`. Test-only change;
 | Interpreter package and full local suite | Full suite still reported timeout; focused reruns required | 0% |
 
 Production fix commit: `e51e27553c1946e804692ff5bc2e61d5fdf6bbb3`. Source inspection only; no local Go tests executed. CI ignored.
+
+
+## 2026-12-25 — Verify plain Resume after On Error GoTo -1 in GoSub
+
+- [x] Added `TestOnErrorGoToMinusOneInsideGoSubAllowsPlainResumeRetry` to the existing `gosub_test.go` test suite.
+- [x] The new case exercises the complementary recovery branch: after `On Error GoTo -1`, plain `Resume` must retry the original faulting statement; the retried fault must re-enter the still-configured handler, whose second `Resume Next` completes the GoSub and returns to the caller.
+- [x] Strengthened both existing GoSub reset regression leak assertions to require `resumePending == false` after execution.
+- [ ] Run the three GoSub reset tests and the existing Resume-without-active-error tests locally. Remote GitHub editing does not execute Go tests; CI ignored.
+- [ ] Re-run the unrelated-location transaction regression from the latest `main` checkout. Current test source at the reported location is the scoped per-location model: `begin` initializes an empty read set, `stage("first")` adds only the first write, and the unrelated external update increments only the unrelated key's version. The commit validator checks only readSet and staged keys. No model change is justified until the exact current checkout reproduces the reported conflict.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| GoSub + On Error GoTo -1 Resume cursor | Production state separation plus Resume Next and plain Resume regression coverage committed; local execution pending | 95% |
+| Savepoint-aware transaction conflict model | Three rollback dependency regressions committed; unrelated-location report awaits reproduction on latest main | 99% |
+| Enum declaration identity failure reproduction | Fresh latest-main local output still required; strict checks retained | 0% |
+| Interpreter package and full local suite | Focused reruns required before full-suite diagnosis | 0% |
+
+Regression commit: `1fa5badb1d805e4041565bd56a9e6ad034dcd68d`. Test-only change; no local Go tests executed. CI ignored.
