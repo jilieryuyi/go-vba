@@ -5208,10 +5208,16 @@ func TestSequentialTextFileIORejectsUnmappableAndUndefinedHostText(t *testing.T)
 }
 
 func TestSequentialTextStatementsRejectIncompatibleFileModes(t *testing.T) {
-	ctx, _ := newFileIOContext()
+	ctx, fs := newFileIOContext()
 	for _, mode := range []VBAFileMode{VBAFileBinary, VBAFileRandom, VBAFileInput} {
 		number := int(mode) + 80
-		if err := ctx.OpenFileNumber(number, fmt.Sprintf("print-mode-%d", mode), mode, map[VBAFileMode]VBAFileAccess{
+		name := fmt.Sprintf("print-mode-%d", mode)
+		if mode == VBAFileInput {
+			// Input mode requires an existing file; seed the in-memory
+			// filesystem so this test reaches Print's mode validation.
+			fs.files[name] = &memoryVBAStream{}
+		}
+		if err := ctx.OpenFileNumber(number, name, mode, map[VBAFileMode]VBAFileAccess{
 			VBAFileInput: VBAFileRead,
 			VBAFileBinary: VBAFileReadWrite,
 			VBAFileRandom: VBAFileReadWrite,
