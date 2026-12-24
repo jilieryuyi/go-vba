@@ -1,3 +1,24 @@
+## 2026-12-25 — Mutation manifest store accepts a replacement directory
+
+- [x] Trace `TestFileMutationBatchManifestStoreRejectsBackingDirectoryReplacedByDirectory`: `LoadBatchManifest` returned the ordinary manifest-not-found sentinel after the backing directory was removed and recreated.
+- [x] Identify the same directory-identity weakness as the commit-evidence store: retaining only `os.FileInfo` does not pin the original directory file ID, which may be recycled after removal.
+- [x] Keep an open directory handle in `FileHostArgumentTransactionMutationBatchManifestStore`; validate the current path against the handle's live `Stat` identity for both path resolution and root-sync validation. Check identity during initialization as well.
+- [ ] Run the replacement-directory test plus the replacement-file and removed-directory siblings locally.
+- [ ] Audit manifest publish/read/sync operations for path races after preflight validation; prefer operations relative to a pinned directory handle where platform helpers support them.
+- [ ] Run focused manifest/receipt batch tests and the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Trace replacement-directory acceptance | Completed | 100% |
+| Pin original manifest directory identity | Implemented | 100% |
+| Focused manifest path regression tests | Pending local execution | 0% |
+| Publish/read/sync TOCTOU audit | Pending | 20% |
+| Full local Go suite | Pending local execution | 0% |
+
+Implementation commit: `db85389ef0d97ed9f52291ffadd6120309c3ebae`. No Go tests were run in this GitHub editing session. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Registry rollback test on Windows directory replacement
 
 - [x] Trace `TestFileHostArgumentTransactionRegistryRollsBackBeforeRenameCommitPoint`: after the registry snapshot file is replaced by a directory, `Reserve` correctly fails before rename and rolls back the in-memory mutation; the follow-up `Get` reload then failed unexpectedly.
