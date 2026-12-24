@@ -576,3 +576,18 @@
 | Correct fixture to execute in source module scope | Committed on `main` | 100% |
 | Focused Property Get and function-return regressions | Pending local execution | 0% |
 | Interpreter suite verification | Pending local execution | 0% |
+
+
+## 2026-12-24 — Cross-project class registry busy error propagation
+
+- The focused test reports an Implements validation wrapper whose message contains the busy diagnostic but whose error chain does not satisfy `errors.Is(err, ErrClassRegistryBusy)`.
+- Updated `internal/interpreter/class_registration.go` so the registration transaction keeps the existing `ErrInvalidInterfaceImplementation` compatibility error and also joins `ErrClassRegistryBusy` when nested formatting has dropped that sentinel. Registration rollback remains before error return.
+- Committed directly to `main`: `799e94c2231f1bd57c528d95f964d5817c842b90`.
+- The source of the original formatting loss should be changed to direct wrapping in a follow-up if found; this patch restores the retry contract at the transaction boundary.
+- No local test execution was available; no pass is claimed. CI results are ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Retain ErrClassRegistryBusy across failed class registration | Committed on `main` | 100% |
+| Focused retry regression | Pending local execution | 0% |
+| Adjacent registration and interpreter tests | Pending local execution | 0% |
