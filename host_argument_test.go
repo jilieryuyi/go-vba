@@ -6389,7 +6389,13 @@ func (tx *retryScalarStageCleanupTransaction) Close() error {
 func TestPublicHostTransactionAdapterRetriesScalarStageSnapshotCleanupBeforeHostClose(t *testing.T) {
 	location := runtimebridge.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
 	owner := &retryScalarStageNativeOwner{failuresRemaining: 2}
-	source := runtimebridge.ObjectValue(owner)
+	// ObjectValue is borrowed. Give the test an explicitly owned Host source
+	// lease so Stage's independent snapshot retain and the source cleanup can
+	// both be observed.
+	source, err := runtimebridge.CloneOwnedObjectReferences(runtimebridge.ObjectValue(owner))
+	if err != nil {
+		t.Fatalf("create Host-owned scalar source: %v", err)
+	}
 	if owner.retains != 1 {
 		t.Fatalf("source Retain calls = %d, want 1", owner.retains)
 	}
