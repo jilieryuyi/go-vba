@@ -5912,8 +5912,12 @@ func (transaction *metadataDefaultNativeStageTransaction) StageArray(_ context.C
 func TestPublicHostTransactionAdapterStageArrayRetainsNativeMetadataDefault(t *testing.T) {
 	location := runtimebridge.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
 	owner := &bridgeNativeReferenceOwner{}
-	source, err := runtimebridge.ArrayWithBounds([]runtimebridge.ArrayBound{{Lower: 0, Upper: 0}}, runtimebridge.Nothing())
+	source, err := runtimebridge.ArrayWithBounds([]runtimebridge.ArrayBound{{Lower: 0, Upper: 0}}, runtimebridge.ObjectValue(owner))
 	if err != nil { t.Fatal(err) }
+	// Keep the array declaration object-typed while ensuring its sole element
+	// is Nothing, so the native object is retained only through metadata's
+	// ElementDefault and the test isolates that ownership path.
+	if err := source.SetArrayAt([]int64{0}, runtimebridge.Nothing()); err != nil { t.Fatalf("clear object array element: %v", err) }
 	underlying := &metadataDefaultNativeStageTransaction{bridgeTestTransaction: &bridgeTestTransaction{}, owner: owner}
 	adapter := &publicHostArgumentTransactionAdapter{transaction: underlying}
 	metadata := runtimebridge.ArrayArgumentMetadata{ElementDefault: runtimebridge.ObjectValue(owner), Bounds: []runtimebridge.ArrayBound{{Lower: 0, Upper: 0}}}
