@@ -975,8 +975,9 @@ func TestPublicHostTransactionAdapterStageArrayRetainsNestedUDTObjectGraph(t *te
 	}
 	metadataDefault := makeNestedOwnedUDT(owner)
 	metadata := HostArrayArgumentMetadata{
-		ElementDefault: Value{inner: metadataDefault},
-		Bounds:         []ArrayBound{{Lower: 0, Upper: 0}},
+		ElementDefault:      Value{inner: metadataDefault},
+		Bounds:              []ArrayBound{{Lower: 0, Upper: 0}},
+		ElementTypeIdentity: "module.OuterRecord",
 	}
 	tx := &nestedUDTArrayStageTransaction{
 		bridgeTestTransaction: &bridgeTestTransaction{},
@@ -1091,7 +1092,7 @@ func TestStageArrayHostOwnedNestedUDTGraphOutlivesCallbackLeases(t *testing.T) {
 	if err := source.SetArrayAt([]int64{0}, element); err != nil { t.Fatalf("set nested UDT element: %v", err) }
 	if err := runtimebridge.CloseOwnedObjectReferences(element); err != nil { t.Fatalf("close temporary element: %v", err) }
 	metadataDefault := makeNestedOwnedUDT(owner)
-	metadata := HostArrayArgumentMetadata{ElementDefault: Value{inner: metadataDefault}, Bounds: []ArrayBound{{Lower: 0, Upper: 0}}}
+	metadata := HostArrayArgumentMetadata{ElementDefault: Value{inner: metadataDefault}, Bounds: []ArrayBound{{Lower: 0, Upper: 0}}, ElementTypeIdentity: "module.OuterRecord"}
 	tx := &persistentNestedUDTArrayHostTransaction{bridgeTestTransaction: &bridgeTestTransaction{}, owner: owner}
 	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
 	if err := adapter.StageArray(context.Background(), runtimebridge.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}, source, metadataToRuntimeForStageTest(metadata)); err != nil {
@@ -1178,7 +1179,7 @@ func TestStageArrayCommitFailureRetriesHostOwnedNestedGraphReleaseBeforeCloseCom
 	if err := source.SetArrayAt([]int64{0}, element); err != nil { t.Fatalf("set nested UDT element: %v", err) }
 	if err := runtimebridge.CloseOwnedObjectReferences(element); err != nil { t.Fatalf("close temporary element: %v", err) }
 	metadataDefault := makeNestedOwnedUDT(owner)
-	metadata := runtimebridge.ArrayArgumentMetadata{ElementDefault: metadataDefault, Bounds: []runtimebridge.ArrayBound{{Lower: 0, Upper: 0}}}
+	metadata := runtimebridge.ArrayArgumentMetadata{ElementDefault: metadataDefault, Bounds: []runtimebridge.ArrayBound{{Lower: 0, Upper: 0}}, ElementTypeIdentity: "module.OuterRecord"}
 	tx := &commitFailureNestedArrayHostTransaction{bridgeTestTransaction: &bridgeTestTransaction{}, commitErr: commitErr}
 	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
 	location := runtimebridge.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
@@ -2908,8 +2909,9 @@ func TestStageArrayPartialNestedCloneRollbackCompletesBeforeHostClose(t *testing
 
 	metadataDefault := makeNestedOwnedUDT(owner)
 	metadata := HostArrayArgumentMetadata{
-		ElementDefault: Value{inner: metadataDefault},
-		Bounds:         []ArrayBound{{Lower: 0, Upper: 0}},
+		ElementDefault:      Value{inner: metadataDefault},
+		Bounds:              []ArrayBound{{Lower: 0, Upper: 0}},
+		ElementTypeIdentity: "module.OuterRecord",
 	}
 	tx := &partialNestedStageArrayTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
 	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
@@ -2991,8 +2993,9 @@ func TestReadArrayPartialNestedCloneRollbackCompletesBeforeHostClose(t *testing.
 	}
 	metadataDefault := arrayDefault.Clone()
 	metadata := HostArrayArgumentMetadata{
-		ElementDefault: Value{inner: metadataDefault},
-		Bounds:         []ArrayBound{{Lower: 0, Upper: 0}},
+		ElementDefault:      Value{inner: metadataDefault},
+		Bounds:              []ArrayBound{{Lower: 0, Upper: 0}},
+		ElementTypeIdentity: "module.OuterRecord",
 	}
 	tx := &partialNestedStageArrayTransaction{
 		bridgeTestTransaction: &bridgeTestTransaction{},
@@ -3066,8 +3069,9 @@ func TestStageArrayMetadataDefaultCloneFailureRetainsBothCleanupQueues(t *testin
 
 	metadataDefault := makeNestedOwnedUDT(owner)
 	metadata := HostArrayArgumentMetadata{
-		ElementDefault: Value{inner: metadataDefault},
-		Bounds:         []ArrayBound{{Lower: 0, Upper: 0}},
+		ElementDefault:      Value{inner: metadataDefault},
+		Bounds:              []ArrayBound{{Lower: 0, Upper: 0}},
+		ElementTypeIdentity: "module.OuterRecord",
 	}
 	tx := &partialNestedStageArrayTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
 	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
