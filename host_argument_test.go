@@ -3745,10 +3745,11 @@ func TestHostAdapterCloseDefersCleanupRegisteredByReleaseCallback(t *testing.T) 
 
 	// Prepare an independent retryable obligation that the Release callback
 	// will register after Close has detached its current clone-cleanup batch.
+	var deferredReleaseCalls []string
 	deferredErr := makePendingCloneCleanupForTest(t, &orderedRetryOwner{
 		// This independent cleanup must itself remain pending until the
 		// callback registers it with the adapter and a later Close retries it.
-		lease: &orderedRetryLease{id: "callback-registered", failuresRemaining: 1, calls: new([]string)},
+		lease: &orderedRetryLease{id: "callback-registered", failuresRemaining: 1, calls: &deferredReleaseCalls},
 	})
 
 	callbackLease := &reentrantHostCleanupLease{}
@@ -3790,6 +3791,9 @@ func TestHostAdapterCloseDefersCleanupRegisteredByReleaseCallback(t *testing.T) 
 	}
 	if len(adapter.pendingCloneCleanup) != 0 || len(adapter.pendingCloneCleanupTokens) != 0 {
 		t.Fatalf("pending clone cleanup after retry = %d/%d, want 0/0", len(adapter.pendingCloneCleanup), len(adapter.pendingCloneCleanupTokens))
+	}
+	if got, want := strings.Join(deferredReleaseCalls, ","), "callback-registered,callback-registered"; got != want {
+		t.Fatalf("callback-registered cleanup Release calls = %q, want %q", got, want)
 	}
 	if tx.closeCalls != 1 {
 		t.Fatalf("underlying Host Close calls = %d, want 1", tx.closeCalls)
@@ -3865,6 +3869,22 @@ func TestHostAdapterCloseDefersStageCleanupRegisteredByReleaseCallback(t *testin
 			}
 			if err := adapter.Close(); err != nil {
 				t.Fatalf("second Close after draining callback-registered %s cleanup: %v", tc.name, err)
+			}
+			if callbackLease.closes != 2 {
+				t.Fatalf("Release callback repeated after second Close = %d, want 2", callbackLease.closes)
+			}
+			if got := tc.queueLen(adapter); got != 0 {
+				t.Fatalf("callback-registered %s queue after retry = %d, want 0", tc.name, got)
+			}
+			switch tc.name {
+			case "stage":
+				if len(adapter.pendingStageCleanupTokens) != 0 {
+					t.Fatalf("Stage cleanup tokens after retry = %d, want 0", len(adapter.pendingStageCleanupTokens))
+				}
+			case "dependent-stage":
+				if len(adapter.pendingDependentStageCleanupTokens) != 0 {
+					t.Fatalf("dependent Stage cleanup tokens after retry = %d, want 0", len(adapter.pendingDependentStageCleanupTokens))
+				}
 			}
 			if tx.closeCalls != 1 {
 				t.Fatalf("underlying Host Close calls = %d, want 1", tx.closeCalls)
