@@ -1260,6 +1260,7 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 	// nested procedures reuses that occurrence's cell and snapshot. The shared
 	// revision still invalidates sibling snapshots after writes.
 	snapshot := &externalPropertyReadSnapshot{}
+	snapshotGroup := c.registerProxyReadSnapshot(referenceIdentity, snapshot)
 	// The property proxy outlives the dispatch that created it. Retain a
 	// private object-reference snapshot of every evaluated index argument and
 	// keep it attached to the EvaluationContext until deterministic teardown.
@@ -1309,11 +1310,22 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 			if sharedRevision != nil {
 				committedRevision = sharedRevision.Load()
 			}
-			snapshot.store(value, committedRevision, generation, sharedRevision)
+			if snapshotGroup != nil {
+				snapshotGroup.publish(value, committedRevision, sharedRevision)
+			} else {
+				snapshot.store(value, committedRevision, generation, sharedRevision)
+			}
 		}
 		restoreRejectedWrite := func(err error) {
 			if err != nil && !errors.Is(err, errAssignmentCommitted) {
 				snapshot.restoreAfterRejectedWrite(previous, hadPrevious, generation, writeRevision, sharedRevision)
+				if snapshotGroup != nil {
+					revision := writeRevision
+					if sharedRevision != nil {
+						revision = sharedRevision.Load()
+					}
+					snapshotGroup.rebase(revision, sharedRevision)
+				}
 			}
 		}
 		if arguments == nil {
