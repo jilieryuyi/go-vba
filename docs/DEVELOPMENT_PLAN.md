@@ -5537,3 +5537,11 @@ Code commit: `11736b7c3653d49e9846356ef8049c2e0c211106`.
 - [ ] Run adjacent Host property, UDT array, proxy revision, reentrant setter, and interface-view tests, then full local suite. This session cannot execute Go tests.
 
 - [x] Follow-up: treat an assignment error marked as committed as a successful publication for snapshot purposes; a committed Host write must not leave sibling captures stale merely because cleanup/reporting returned an error. Commit: `09daba9`.
+
+
+## 2026-12-25 — Deduplicate reconstructed proxy cells within one ByRef capture
+
+- [x] Latest local report: Host Record getter improved from 27 to 15 but remains above 2; indexed Property Get remains 3 vs 2; failed-Put context reuse remains Get=5 vs 4. The previous snapshot-group change therefore did not eliminate repeated proxy construction/read paths.
+- [x] Extended the traversal-local l-value cache with a stable-storage-identity-to-cell map. Host member and registered indexed external-property proxy constructors now reuse the same cell when the same storage identity is reconstructed through multiple receiver-classification paths in one ByRef source traversal.
+- [x] Passed the traversal cache through all relevant MemberExpression and CallExpression l-value paths. Each independent ByRef source occurrence still creates a fresh cache, preserving the contract of one initial getter per explicit source occurrence.
+- [ ] Validate getter counts, writeback, failed Put/Resume Next and context reuse. Run focused tests before any broader suite. This session cannot execute Go tests.
