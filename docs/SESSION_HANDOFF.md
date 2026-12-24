@@ -1,3 +1,18 @@
+## Continuation — 2026-12-25 Coordinator panic / indexed Property Put
+
+- Current remote `main` before docs update: `5bf7cc81dc45d2bb93cf788da4a8eb6f07c6ecbc`.
+- Fix commits:
+  - `335c6cf0403e5251612d3665f2ee567b77a1f2fb`: exact coordinator Identity panic context; original panic cause remains unwrap-able.
+  - `5bf7cc81dc45d2bb93cf788da4a8eb6f07c6ecbc`: source ByRef aliases rooted in indexed external Property Get now bypass the generic single-commit alias stage. The helper walks nested `variableStoragePath` parents to identify the bound external indexed property identity. This is intended to restore one Property Put per ByRef assignment while retaining shared snapshot/revision propagation. Ordinary Host Member UDT/array roots continue using one final representative setter.
+- Existing tests remain consolidated in `internal/interpreter/host_procedure_test.go` and `internal/interpreter/host_udt_array_byref_chain_test.go`; no new test files.
+- No local Go tests/compilation were run. Static diff only; do not claim passing. Ignore CI.
+- Next focused run:
+  `go test ./internal/interpreter -run '^(TestSnapshotHostArgumentTransactionsPreservesCoordinatorIdentityPanicCause|TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain|TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext|TestHostMemberUDTArrayNestedFieldByRefAliasChain|TestHostMemberMultidimensionalUDTArrayNestedFieldByRefAliasChain)$' -count=1 -v -timeout 30s`
+- Confirm the indexed alias test reports two Property Puts; the Resume Next test reports one failed Put on first execution and two successful Puts on reuse (three cumulative); Host Member UDT-array tests must still report one setter. If any fail, inspect the exact root storage identity path and snapshot-group publication rather than weakening assertions.
+- Then run adjacent external Property Get/Put snapshot, proxy revision, recursive ByRef forwarding and Resume Next tests; only afterward run the full local Go suite. Ignore CI/Actions.
+
+---
+
 ## Continuation — 2026-12-25 Host Close cleanup-batch reentrancy
 
 - Current remote `main` after implementation: `d3a52a8f5705af2051a05587bf530acbec84895f`.

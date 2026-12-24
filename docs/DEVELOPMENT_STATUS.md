@@ -1,3 +1,18 @@
+## 2026-12-25 — Coordinator panic context and indexed Property Put alias semantics
+
+- Updated `internal/interpreter/host_procedure_transaction.go`: coordinator identity panic errors now use the exact contextual phrase `Host transaction Coordinator.Identity panicked` and preserve the panic cause with `%w`.
+- Updated `internal/interpreter/context.go`: nested l-values rooted at an indexed external Property Get are no longer collapsed into the generic one-commit source ByRef alias stage. Each original captured cell retains its indexed Property Put callback; the existing shared proxy revision/snapshot group keeps aliases coherent across writes and recursive forwarding.
+- Ordinary Host Member UDT/array roots still use the one-representative staged commit path, preserving the existing single Host setter requirement.
+- No tests were changed and no new files were added. Static diff review only; no Go tests were executed in this GitHub-only session. CI/Actions ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Coordinator panic context | Implemented; runtime verification pending | 100% |
+| Indexed Property Put alias semantics | Implemented; runtime verification pending | 85% |
+| Host Member single setter semantics | Existing stage path preserved; verification pending | 90% |
+| Focused tests | Not run | 0% |
+| Full local suite | Not run | 0% |
+
 ## 2026-12-25 — Host transaction Close reentrant cleanup batch boundary
 
 - Fixed `host_argument.go`: the adapter now increments a mutex-protected cleanup registration version whenever Clone Rollback, Stage, or dependent-Stage cleanup is retained. `Close` snapshots the version after active operations drain and checks it after each detached cleanup queue pass. If a Release callback registers new work, this Close returns `ErrInvalidHostArgumentTransaction` immediately and leaves that work for the next Close pass.

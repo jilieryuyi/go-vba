@@ -1,3 +1,27 @@
+## 2026-12-25 — Coordinator panic context and indexed Property Put alias semantics
+
+- [x] Corrected the coordinator panic wrapper to report the required `Host transaction Coordinator.Identity panicked` context while preserving the original panic error through `%w`.
+- [x] Traced the indexed Property Put under-count to source alias staging: the generic one-representative-commit stage was swallowing two observable indexed Property Put operations.
+- [x] Added `indexedExternalPropertyAliasWriteThrough`, which walks nested UDT/array storage paths and recognizes a root indexed external Property Get by its bound property identity and evaluated index arguments.
+- [x] Excluded only those indexed-property-rooted aliases from generic source alias staging. Their original captured cells retain shared revision/snapshot publication, so recursive forwarding reuses each captured Get while each ByRef assignment performs its corresponding Property Put.
+- [x] Kept Host Member UDT/array aliases on the one-representative-writeback path; their existing single-setter contract is unchanged.
+- [ ] Run `TestSnapshotHostArgumentTransactionsPreservesCoordinatorIdentityPanicCause`, `TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain`, and `TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext` locally; verify two successful Puts and one failed Put followed by two successful Puts on context reuse.
+- [ ] Run the two Host Member UDT-array alias regressions to ensure their single setter and independent Getter counts remain intact.
+- [ ] Run adjacent external-property snapshot/revision, nested ByRef forwarding, and Resume Next tests; then the full local Go suite. Ignore CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Coordinator.Identity panic context | Corrected; focused runtime verification pending | 100% |
+| Indexed external Property Put write-through | Indexed property alias roots bypass coalescing; recursive snapshot behavior retained | 85% |
+| Ordinary Host Member UDT/array single write-back | Existing coalesced path preserved; regression verification pending | 90% |
+| Focused interpreter regressions | Not run in this GitHub-only editing session | 0% |
+| Adjacent interpreter regression group | Pending focused results | 0% |
+| Full local Go suite | Pending focused results | 0% |
+
+Implementation commits: `335c6cf0403e5251612d3665f2ee567b77a1f2fb`, `5bf7cc81dc45d2bb93cf788da4a8eb6f07c6ecbc`.
+
+---
+
 ## 2026-12-25 — Host transaction Close cleanup-batch reentrancy
 
 - [x] Reproduced the ordering defect by tracing `Close`: it drained Clone Rollback, then immediately drained Stage and dependent-Stage queues, so a Release callback could register work in a later queue and have that new obligation consumed in the same Close pass.
