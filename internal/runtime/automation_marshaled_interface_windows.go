@@ -61,8 +61,12 @@ func cleanupNativeAutomationMarshaledLeaseAfterFailure(stream uintptr, cause err
 		return &NativeAutomationReferenceCleanupError{Cause: errors.Join(cause, ownErr), Cleanup: &leaseCleanup}
 	}
 	leaseErr := leaseCleanup.Close()
+	var pendingLeaseCleanup *NativeAutomationReferenceCleanupError
+	if leaseErr != nil {
+		pendingLeaseCleanup = &NativeAutomationReferenceCleanupError{Cause: leaseErr, Cleanup: &leaseCleanup}
+	}
 	if priorRelease == nil {
-		if leaseErr != nil {
+		if pendingLeaseCleanup != nil {
 			return &NativeAutomationReferenceCleanupError{Cause: errors.Join(cause, leaseErr), Cleanup: &leaseCleanup}
 		}
 		return cause
@@ -72,12 +76,8 @@ func cleanupNativeAutomationMarshaledLeaseAfterFailure(stream uintptr, cause err
 	// function. If the stream rollback also remains pending, compose both
 	// obligations so a later retry releases the temporary reference first,
 	// then retries CoReleaseMarshalData and finally IStream::Release.
-	if leaseErr == nil {
+	if pendingLeaseCleanup == nil {
 		return priorRelease
-	}
-	var pendingLeaseCleanup *NativeAutomationReferenceCleanupError
-	if !errors.As(leaseErr, &pendingLeaseCleanup) || pendingLeaseCleanup == nil {
-		return errors.Join(cause, leaseErr)
 	}
 	var combined AutomationResourceScope
 	// AutomationResourceScope closes in reverse registration order.
