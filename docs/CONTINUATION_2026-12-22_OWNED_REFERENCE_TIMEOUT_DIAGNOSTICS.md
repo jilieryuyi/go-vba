@@ -269,3 +269,19 @@ Latest source status:
 | Full local Go suite | Not run | 0% |
 
 Next validation remains: run the three existing named tests individually and together, then run the full local suite. If the Replace test passes but a related snapshot-pin test fails, add the case to the existing grouped Runtime test file rather than creating another file. CI remains excluded.
+
+
+## Snapshot final-pin / independent Release regression coverage — 2026-12-24
+
+Added `TestAutomationOwnedValueFinishSnapshotDoesNotRetainInFlightResourceScope` to the existing grouped file `internal/runtime/automation_owned_reference_test.go` (commit `5049a81677f7a12d85296d2c0c33a5c3b9f9acc1`). The test holds an independently-started resource Release callback, closes the owner while a snapshot pin is active, then finishes the final pin while that Release remains in flight. It asserts that the owner does not retain a stale pending scope, the independent Release completes, and the scope reaches CleanupComplete.
+
+This covers the exact transient-in-progress branch added to `finishSnapshot`; it does not replace the existing substantive-failure retry tests. No new test file was created.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Snapshot-finalization in-progress cleanup consistency | Implemented and regression added; test not run | 95% |
+| Existing grouped Runtime regression coverage | Extended in existing file | 95% |
+| Focused Runtime tests | Not run in this environment | 0% |
+| Full local Go suite | Not run in this environment | 0% |
+
+Validation still requires a local run of the new test plus the three reported regressions, followed by the full suite. No CI result is used.
