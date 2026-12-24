@@ -5269,3 +5269,20 @@ No production code was changed in this reconciliation: current main already cont
 Changes committed directly to `main`; no production runtime code was changed because all three reported failures were traced to test expectations/fixtures rather than a demonstrated runtime regression. No local Go test pass is claimed. CI results are ignored.
 
 Current main HEAD when this entry was prepared: `382e810387c1174c7fbf37152976ad8642fa0a5a`.
+
+
+## 2026-12-25 — Follow-up review of Optional test corrections
+
+- [x] Re-fetched both modified Optional test files from `main` and confirmed the committed contents match the intended changes: the procedure-frame assertion uses `assertProcedureFrameRestoredWithoutHandler`; the Variant echo helper uses `IsObject` plus `Set` for Object/Nothing; the single-parameter missing Variant call and its diagnostic both use `OptionalVariantMissing()`.
+- [x] Re-fetched `procedure_error_state_test.go` and confirmed the shared helper explicitly checks Resume Next is disabled after the procedure frame returns to root scope.
+- [x] Confirmed all coverage remains in the existing two Optional test files; no additional test files or production code changes.
+- [ ] Local execution remains outstanding: run the two Optional test files / named cases, then interpreter package and full suite. This session has repository read/write access but no Go execution facility; source review is not a substitute for test execution.
+
+| Follow-up item | Status | Progress |
+|---|---|---:|
+| Verify committed test edits on main | Complete | 100% |
+| Verify shared frame assertion contract | Complete | 100% |
+| Focused Go test execution | Pending external local run | 0% |
+| Interpreter package and full-suite execution | Pending focused run | 0% |
+
+The previous entry's recorded pre-documentation HEAD was `382e810387c1174c7fbf37152976ad8642fa0a5a`; the subsequent assertion-message cleanup commit is `ffdc3ec41f2353f851fecfd10f993c8d5d5d47b9`. Current main HEAD before this plan/status update: `ffdc3ec41f2353f851fecfd10f993c8d5d5d47b9`. No CI/Actions results were inspected or used.
