@@ -189,6 +189,11 @@ func (tx *memoryHostTransaction) read(key string) (int, error) {
 	if !exists {
 		return 0, errors.New("unknown transaction location")
 	}
+	// Transactions created by older/custom test fixtures may omit the
+	// optional read set. Reads remain valid and must not panic on a zero-value map.
+	if tx.readSet == nil {
+		tx.readSet = make(map[string]struct{})
+	}
 	tx.readSet[key] = struct{}{}
 	return value, nil
 }
