@@ -217,13 +217,15 @@ func (c *EvaluationContext) GetFileBytes(number int, position *int64, count int)
 		return data, nil
 	}
 	if n, err := readFullVBAStream(file.stream, data); err != nil {
-		// A non-EOF provider error does not establish a new physical EOF
-		// result. Preserve the previous EOF observation until a complete
-		// Get clears it or a short read reaches physical EOF.
-		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
-			file.lastGetIncomplete = true
-		}
-		if n > 0 {
+		// EOF describes the most recent Get attempt. A non-EOF provider
+		// failure must not leave a stale incomplete-read result from an
+		// earlier operation.
+		physicalEOF := errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF)
+		file.lastGetIncomplete = physicalEOF
+		// Binary Loc is the last successfully completed Get position, except
+		// that a physical short read records the actual consumed boundary.
+		// Arbitrary provider failures do not publish a partial Loc.
+		if physicalEOF && n > 0 {
 			file.lastLoc = start + int64(n)
 		}
 		// Preserve bytes actually consumed. The caller must still treat the
@@ -328,12 +330,10 @@ func (c *EvaluationContext) GetFileRecord(number int, record int64) ([]byte, err
 	}
 	data := make([]byte, int(file.recordLen))
 	if n, err := readFullVBAStream(file.stream, data); err != nil {
-		// Only physical EOF establishes a new incomplete-record result.
-		// A different provider error is not evidence about file length and
-		// must leave the previous EOF state intact.
-		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
-			file.lastGetIncomplete = true
-		}
+		// EOF describes the most recent Get attempt. A non-EOF provider
+		// failure clears stale incomplete-read state rather than carrying an
+		// earlier EOF result forward.
+		file.lastGetIncomplete = errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF)
 		// Match Binary Get's partial-read contract while retaining the
 		// record-specific error context. No complete record is returned.
 		return data[:n], fmt.Errorf("Get: read record %d: read %d of %d bytes: %w", record, n, len(data), err)
