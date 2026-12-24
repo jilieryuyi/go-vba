@@ -703,6 +703,16 @@ func TestCurrentOwnedHostArrayReadRetriesSourceReleaseFailure(t *testing.T) {
 	if ctx.pendingVariantCleanup[0].token == nil {
 		t.Fatal("pending source graph cleanup has no tracked dependency token")
 	}
+	// The failed Property Get temporary is one extra a-1 lease at this point;
+	// all other temporary leaves have already been released. Keep the source
+	// graph's identity visible so a later aggregate count cannot hide a wrong
+	// leaf being retained or released.
+	if got, want := host.state.active, 7; got != want {
+		t.Fatalf("active object references before Context.Close = %d, want 7 (IDs=%v)", got, host.state.activeIDs)
+	}
+	if got, want := host.state.activeIDs["a-1"], 2; got != want {
+		t.Fatalf("active a-1 references before Context.Close = %d, want 2 (all IDs=%v)", got, host.state.activeIDs)
+	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("context Close should retry failed source-read Release: %v", err)
 	}
@@ -711,6 +721,18 @@ func TestCurrentOwnedHostArrayReadRetriesSourceReleaseFailure(t *testing.T) {
 	// Each array contains its default object plus two indexed objects.
 	if got, want := host.state.active, 6; got != want {
 		t.Fatalf("active object references after Context.Close = %d, want %d Host-owned references only (IDs=%v, pending Variant cleanup=%d)", got, want, host.state.activeIDs, len(ctx.pendingVariantCleanup))
+	}
+	wantIDs := map[string]int{
+		"a-default": 1, "a-0": 1, "a-1": 1,
+		"b-default": 1, "b-0": 1, "b-1": 1,
+	}
+	if len(host.state.activeIDs) != len(wantIDs) {
+		t.Fatalf("active object IDs after Context.Close = %v, want only Host-owned IDs %v", host.state.activeIDs, wantIDs)
+	}
+	for id, want := range wantIDs {
+		if got := host.state.activeIDs[id]; got != want {
+			t.Fatalf("active object ID %q after Context.Close = %d, want %d (all IDs=%v)", id, got, want, host.state.activeIDs)
+		}
 	}
 	if got := len(ctx.pendingVariantCleanup); got != 0 {
 		t.Fatalf("pending Context Variant cleanup entries after Close = %d, want 0", got)
