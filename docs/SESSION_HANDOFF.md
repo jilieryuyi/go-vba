@@ -891,3 +891,15 @@ Important newly verified contract conflict:
 - Do not initialize all Class instances with references=1, and do not skip rollback/relinquish a transaction lease on clone failure. Both would conceal ownership errors. Resolve whether the new regression test should explicitly retain its caller's root reference, or whether New/Evaluate needs a designed root lease API with matching ReleaseObject and cycle semantics. Ask before changing tests.
 - Host setter fix remains separate: add call-scoped staging keyed by stable Host storage identity for aliased ByRef parameter cells. Preserve independent capture reads; expose the latest staged UDT graph to sibling aliases; commit one Host setter after successful procedure completion; define failure and Resume Next behavior.
 - No code/test changes in this pass. Docs only. No Go tests executed. Once root lease contract is settled, run the recursive rollback test and focused Host UDT alias tests, then the prior indexed-property trio.
+
+
+## Continuation — On Branch GoSub / Null selector
+
+- Work directly on `main`; no branch created. Latest documentation commits: `4c2828fd` (plan reconciliation) and `5eb08b60` (status update).
+- Current `internal/interpreter/gosub_test.go` already has one shared table-driven test for GoTo and GoSub. Invalid selector cases expect `selected == 3` because Resume Next skips the failed On Branch statement and executes the next `selected = 3` assignment.
+- `internal/interpreter/context.go` converts with `runtime.CInt`, checks 0..255, and only then emits `goSubSignal`. No production change is justified from the failure test name alone.
+- Next run on synchronized latest main:
+  `go test ./internal/interpreter -run '^TestOnBranchSelectorConversionAndRangeErrorsAreResumable$' -count=1 -v -timeout 30s`
+- If `GoSub/Null_selector` still fails, capture the complete assertion output (got/want and any error) plus `git rev-parse HEAD`. Then inspect cursor/Resume Next state specifically; do not alter the already-correct `selected == 3` expectation without evidence.
+- After the focused test passes, run adjacent GoSub Return / Resume / selector tests, then `go test ./...` locally. Ignore CI/Actions entirely. This GitHub editing session cannot execute Go tests; no test pass is claimed.
+- Keep all related tests in `internal/interpreter/gosub_test.go`; do not create a separate test file.
