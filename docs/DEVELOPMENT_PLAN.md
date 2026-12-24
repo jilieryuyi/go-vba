@@ -4820,3 +4820,16 @@ The supplied failure log matches an earlier source/test revision, not the curren
 - [ ] If focused tests pass, run the reentrant cleanup regression and then the full package suite.
 
 **Validation boundary:** test expectations were corrected to match the existing ownership and Replace contracts. No production code was changed in this step; local test results remain pending.
+
+## 2026-12-25 — Native Automation Property Put argument diagnostics
+
+**Goal:** make `DISPPARAMS.rgvarg` diagnostics distinguish the implicit Property Put/PutRef value slot from ordinary named arguments, without losing the original argument-error classification or raw argument index.
+
+**Plan**
+1. [x] Inspect the current Property Put argument-error formatter and identify why the implicit value slot is rendered as a named formal parameter.
+2. [x] Exclude the implicit PropertyValue slot from ordinary parameter-name formatting while preserving normal named-argument diagnostics.
+3. [ ] Run `TestInvokeNativeAutomationDispatchResolvesPropertyPutValuePUArgErr` on the synchronized local `main` checkout.
+4. [ ] Run adjacent native Automation dispatch tests covering named arguments, Property Put/PutRef, and raw `rgvarg` index mapping.
+5. [ ] Run the full local Go suite after focused verification; ignore CI results.
+
+**Progress:** implementation committed as `166938d0bf7007571eae4d8a8b3aef0feff6e7fc`; documentation/status follow-up committed as `9effa26fb6b15662853d4369e176268d4bd9ef1e`. Source inspection complete; focused execution remains pending (0% verification).
