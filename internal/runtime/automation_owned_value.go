@@ -348,8 +348,8 @@ func (owned *AutomationOwnedValue) RetryPendingCleanup() error {
 			// until its callback finishes. Do not retain that scope on the owner
 			// when the in-progress marker is its only remaining condition.
 			cleanupErr := automationOwnedCleanupError(err)
-			result = errors.Join(result, fmt.Errorf("pending Automation cleanup %d: %w", i, cleanupErr))
 			if cleanupErr != nil {
+				result = errors.Join(result, fmt.Errorf("pending Automation cleanup %d: %w", i, cleanupErr))
 				failed = append(failed, scopes[i])
 			}
 		}
