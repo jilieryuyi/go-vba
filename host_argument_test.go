@@ -19405,6 +19405,24 @@ func (staticMutationReceiptLeaseValidator) ValidateActiveRecoveryLease(ctx conte
 	if token != "active-token" || epoch != 5 { return ErrHostArgumentTransactionMutationReceiptStaleEpoch }
 	return nil
 }
+func (v staticMutationReceiptLeaseValidator) PublishReceiptWithActiveRecoveryLease(
+	ctx context.Context,
+	request HostArgumentTransactionOperationRequest,
+	token string,
+	epoch uint64,
+	publish func() error,
+) error {
+	if err := v.ValidateActiveRecoveryLease(ctx, request, token, epoch); err != nil {
+		return err
+	}
+	if publish == nil {
+		return fmt.Errorf("%w: receipt publisher is required", ErrInvalidHostArgumentTransaction)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return publish()
+}
 func (h staticMutationReceiptEpochHighWater) CurrentFencingEpoch(ctx context.Context, request HostArgumentTransactionOperationRequest) (uint64, error) {
 	if err := ctx.Err(); err != nil { return 0, err }
 	return uint64(h), nil
