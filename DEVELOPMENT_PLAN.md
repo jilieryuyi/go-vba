@@ -2990,3 +2990,12 @@ The supplied TestMemoryHostCoordinatorBeginsOneScopedTransactionForCanonicalLoca
 - [x] The scenario raises an error inside a GoSub target, executes `On Error GoTo -1` inside a single-line If in the procedure error handler, then executes `Resume Next`.
 - [x] Assert the original error number, one handler visit, exactly one execution of the GoSub tail and caller continuation, successful procedure completion, and no leaked handler/recovery/GoSub execution frames.
 - [ ] Run this combined regression and the existing focused GoSub/Select/Resume tests locally. No local Go test execution is available in this GitHub editing session; do not treat the test addition as verified.
+
+
+## 2026-12-25 — Correct the nested Return and plain Resume regression fixtures
+
+- [x] Diagnose the two nested GoSub Return failures: the nested-If test used `Return: afterReturnTail = ...`, which parses `Return` as a label because of the colon. It did not execute a Return statement inside the If body; the later procedure-level Return then correctly raised error 3 after the test's control flow had diverged.
+- [x] Put the nested-If `Return` on its own statement line and leave the tail assignment on the following line, making the tail assertion exercise an actual Return transfer. The Select Case fixture already uses a standalone Return statement.
+- [x] Simplify the plain Resume retry fixture's handler adjustment to the idempotent assignment `attempts = 2`. This avoids making the retry test depend on a separate single-line If condition while preserving the intended sequence: retry the first faulting statement, skip error 754 after the handler adjustment, then raise 755.
+- [ ] Re-run the focused nested If/Select Return and plain Resume retry tests locally. These fixture corrections have not been executed in this GitHub editing session.
+- [ ] If the corrected Return tests still fail, trace cursor propagation with the actual nested Return statement; do not assume the previous failure proves a production cursor defect.
