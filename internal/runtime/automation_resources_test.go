@@ -2208,7 +2208,7 @@ func TestAutomationResourceDirectCloseCannotRaceAheadOfActivePrerequisite(t *tes
 }
 
 // Source: automation_resources_failed_cleanup_transfer_chain_test.go
-func TestAutomationResourceCleanupPanicCanTransferAcrossScopesAndRetry(t *testing.T) {
+func TestAutomationResourceCleanupPanicRetriesUnderOriginalOwner(t *testing.T) {
 	var source, target AutomationResourceScope
 	var attempts atomic.Int32
 	resource, err := source.Own(func() error {
@@ -2231,7 +2231,7 @@ func TestAutomationResourceCleanupPanicCanTransferAcrossScopesAndRetry(t *testin
 		t.Fatalf("attempts=%d done=%v source resources=%d, want 2/true/0", attempts.Load(), resource.isDone(), len(source.resources))
 	}
 }
-func TestAutomationResourceFailedDependencyGroupTransfersFromClosedScope(t *testing.T) {
+func TestAutomationResourceFailedDependencyGroupRejectsTransferAfterClose(t *testing.T) {
 	firstFailure := errors.New("dependent release failed once")
 	var source, target AutomationResourceScope
 	var prerequisiteAttempts, dependentAttempts atomic.Int32
@@ -2257,7 +2257,7 @@ func TestAutomationResourceFailedDependencyGroupTransfersFromClosedScope(t *test
 		t.Fatalf("attempts prerequisite=%d dependent=%d resources=%d, want 1/2/0", prerequisiteAttempts.Load(), dependentAttempts.Load(), len(source.resources))
 	}
 }
-func TestAutomationResourceFailedCleanupTransferRacingTargetCloseHasSingleOwner(t *testing.T) {
+func TestAutomationResourceFailedCleanupRejectsTransferRacingTargetClose(t *testing.T) {
 	firstFailure := errors.New("transient cleanup failure")
 	for iteration := 0; iteration < 256; iteration++ {
 		var source, target AutomationResourceScope
@@ -2285,7 +2285,7 @@ func TestAutomationResourceFailedCleanupTransferRacingTargetCloseHasSingleOwner(
 		}
 	}
 }
-func TestAutomationResourceFailedCleanupCanTransferToRetryOwner(t *testing.T) {
+func TestAutomationResourceFailedCleanupRetriesUnderOriginalOwner(t *testing.T) {
 	firstFailure := errors.New("first release failed")
 	var source, target AutomationResourceScope
 	var attempts atomic.Int32
@@ -2302,7 +2302,7 @@ func TestAutomationResourceFailedCleanupCanTransferToRetryOwner(t *testing.T) {
 	if attempts.Load() != 2 || !resource.isDone() || len(source.resources) != 0 { t.Fatalf("attempts=%d done=%v resources=%d", attempts.Load(), resource.isDone(), len(source.resources)) }
 	if err := target.Close(); err != nil { t.Fatal(err) }
 }
-func TestAutomationResourceFailedCleanupSetTransfersAtomicallyForRetry(t *testing.T) {
+func TestAutomationResourceFailedCleanupSetRetriesUnderOriginalOwner(t *testing.T) {
 	firstFailure := errors.New("first release failed")
 	var source, target AutomationResourceScope
 	var firstAttempts, secondAttempts atomic.Int32
