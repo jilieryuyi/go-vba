@@ -6696,3 +6696,23 @@ Commit: `a32c8f065a37a9ed33a07f27a20d0e1ca8bd091a`. GitHub source editing does n
 - [x] Reused the existing regression in `host_argument_test.go`; no new test file.
 - [ ] Run `TestHostArgumentTransactionRegistryWALCompactCheckpointDirectorySyncFailureKeepsWALRecoverable` locally, then adjacent compact-checkpoint publication/retry/crash-recovery tests and the full local Go suite. Ignore CI/Actions.
 - GitHub source editing does not execute Go tests; no pass is claimed.
+
+## 2026-12-25 — Avoid recovery-gate self-deadlock after lease publication cancellation
+
+- [x] Traced `TestMutationBatchRecoveryLeaseCancellationAfterPublicationReleasesMarker`: `Acquire` held the operation gate after publishing the marker, then called `lease.Release()` when its context became canceled; `Release` tried to acquire the same gate and waited forever.
+- [x] Changed the post-publication cancellation path to close/release the current gate before calling `lease.Release()`, preserving marker cleanup through the normal owner-token/epoch-checked release path.
+- [x] Made the Acquire gate-close defer aware of an explicitly closed gate, avoiding a duplicate close and preserving existing gate-close error handling for other exits.
+- [x] Reused the existing regression in `host_argument_test.go`; no new test file or duplicate test was added.
+- [ ] Run `TestMutationBatchRecoveryLeaseCancellationAfterPublicationReleasesMarker` locally; verify the marker is absent and the next acquisition receives fencing epoch 2.
+- [ ] Run adjacent mutation-batch lease cancellation, Release retry, gate-close failure, and coordinator lease-store tests locally, then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify Acquire/Release same-gate self-deadlock | Complete | 100% |
+| Release gate before canceled-acquire marker cleanup | Committed on main; runtime verification pending | 100% |
+| Reuse colocated cancellation-after-publication regression | Complete | 100% |
+| Focused lease cancellation test | Pending local execution | 0% |
+| Adjacent lease lifecycle regressions | Pending local execution | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+**Verification boundary:** current-main source and existing regression were inspected. GitHub source editing does not execute Go tests; no test pass is claimed. CI/Actions ignored.
