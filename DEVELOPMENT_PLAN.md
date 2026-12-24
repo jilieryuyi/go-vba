@@ -966,3 +966,20 @@ Gate correction commit: `ae735befc3632a5f494d661c243098bad2ef00e1`.
 | Nested VARIANT outer-lease final cleanup | Test synchronization and completion assertions in place; Windows verification pending | 80% |
 | Focused regression verification | Awaiting local execution | 0% |
 | Runtime package and full local Go suite | Pending focused verification | 0% |
+
+
+## 2026-12-25 — Verify the failed-Unmarshal test reaches the intended COM call
+
+- [x] Extend `TestNativeAutomationMarshaledInterfaceUnmarshalFailureConsumesLease` to assert the actual stream pointer, non-NULL IID pointer, exact `IID_IDispatch`, and non-NULL output slot passed to `CoGetInterfaceAndReleaseStream`. This prevents a future fixture regression from passing merely because the lease is rejected before the native unmarshal callback.
+- [ ] Run the focused Windows/amd64 tests for property-put `puArgErr`, marshal rollback ordering, and failed-Unmarshal lease consumption.
+- [ ] Run the Close/Retry and nested VARIANT focused regressions, then the full local Go suite. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Property-put puArgErr formatting | Implementation corrected; Windows verification pending | 95% |
+| Marshal failure cleanup ordering | Test accounting reflects the immediate compensating Release; Windows verification pending | 90% |
+| Failed Unmarshal consumes lease | Fixture now proves the actual IID_IDispatch COM call is reached; Windows verification pending | 95% |
+| Cell Close / Retry handoff and LIFO ordering | Implementation unchanged; local verification pending | 95% |
+| Nested VARIANT outer-lease final cleanup | Test synchronization and completion assertions in place; Windows verification pending | 80% |
+| Focused regression verification | Awaiting local execution | 0% |
+| Runtime package and full local Go suite | Pending focused verification | 0% |
