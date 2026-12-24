@@ -2159,3 +2159,19 @@ No production change was made: this review found no additional invariant violati
 | Interpreter package and full suite | Pending local execution | 0% |
 
 Test commit: `429729fabc60e5a6f6acad57ad9f11db549dccc4`.
+
+## 2026-12-25 — Typed-nil Host transaction return regression coverage
+
+- [x] Reviewed the transaction-begin path: after a successful Begin, it uses the typed-nil-aware transaction guard to reject nil interfaces and interfaces holding typed-nil transaction pointers before constructing a scope.
+- [x] Added TestBeginHostArgumentTransactionRejectsTypedNilTransaction beside the existing Host transaction regressions in internal/interpreter/host_procedure_test.go. The coordinator returns a typed-nil *atomicHostTransaction; the test asserts ErrUnsupportedArgument, no scope, exactly one Begin call, and no Rollback/Close callbacks against a nonexistent transaction.
+- [x] Reused the existing atomic transaction fixture and kept the regression in the existing test file; no production change or new test file.
+- [ ] Run the new test and adjacent transaction-begin tests with -count=1 -v, then run go test ./internal/interpreter -count=1 and go test ./... -json -timeout=300s. This GitHub editing session has no Go execution environment; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Typed-nil transaction return guard | Present; statically reviewed | 100% |
+| Typed-nil transaction regression | Added; static review complete | 100% |
+| Focused and full local Go verification | Pending local execution | 0% |
+
+Test commit: 391e2501717529e190430f8ee13e9aac80c35776. CI/Actions ignored.
+
