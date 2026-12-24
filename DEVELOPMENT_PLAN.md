@@ -2432,3 +2432,19 @@ Static review only; no Go compilation or tests were executed. No runtime pass is
 | Independent failed-leaf leak | Root cause still unconfirmed; next run now localizes the failing stage | 40% |
 | Runtime ownership fix | Not justified until fresh failure identifies a violated transition | 0% |
 | Focused/full local Go verification | Blocked by unavailable local GitHub network | 0% |
+
+
+## 2026-12-25 — Fresh local failure report: snapshot identity and stale-source check
+
+- [x] Compared the supplied failure locations with current main: the multi-target assertion is now at line 588 (reported 577), and the nested child-array construction close is now at line 730 (reported 702). More importantly, current nested fixtures set failReleaseIDs only after all temporary child/source graphs have been closed (lines 761-763 and 845-846); their local state starts with failReleaseOnce=false. Thus the reported temporary-child Release failures cannot be produced by the current fixture source and indicate the test run used an older checkout/source snapshot. Re-run after syncing local main before treating these as current failures.
+- [x] The multi-target Erase failure is still actionable: the final count is exactly six outstanding references (46 clones - 40 releases), matching two three-leaf Host property graphs. Extended the existing assertion to print exact remaining object IDs. Commit: bdbd4dc.
+- [ ] Re-run the multi-target test on current main and inspect remaining IDs; distinguish whether the six are A/B restored Host graphs or detached transaction snapshots not released by executeErase cleanup.
+- [ ] Re-run both nested regressions on current main. If they pass, close the stale-log follow-up; if not, use the current line/stack output to locate the new failure.
+- [ ] No runtime code changed in this step. No Go tests were executed in this environment.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Confirm nested fixture source vs supplied log | Stale checkout indicated; fresh run required | 80% |
+| Multi-target Erase six-reference leak | Exact IDs now included in failure output | 45% |
+| Runtime snapshot cleanup fix | Pending ID-level evidence | 0% |
+| Focused/full local Go verification | Not run here | 0% |
