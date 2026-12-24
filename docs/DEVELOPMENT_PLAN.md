@@ -5014,3 +5014,14 @@ The supplied failure log matches an earlier source/test revision, not the curren
 - [x] Confirmed no intervening test-source change is needed to explain the report; the latest commit only records the line-number verification. No production or test code was changed in this follow-up.
 - [ ] Obtain the local checkout SHA, worktree status, source excerpt, and focused test output after synchronizing to `114512ea9f8b334642edbc21c276a02e8f150c2e`. Do not modify the runtime based on a failure from an unidentified source revision.
 - [ ] Once the matrix is verified, resume the outstanding TypeLib and Invoke focused Windows regressions, then the interpreter package and full local suite. CI ignored; no test pass is claimed.
+
+## 2026-12-25 — Reconcile latest Property Get Exit-matrix failure report
+
+- [x] Re-fetch the latest remote `main` plan and test fixture. Latest checked commit: `964a3374fc271bc2f123783c40c38eb1448aa5c2`; plan blob: `4d7f6540a4014800b82ceb2a58527781a8a01dcc`.
+- [x] Confirm the current `TestProcedureExitSignalKindMatrix` fixture dispatches Property Get by evaluating `item.Value`, while Property Let/Set are invoked through member assignment. The test remains consolidated in `internal/interpreter/on_error_test.go`; no new test file was added.
+- [x] Confirm the Property Get success case now asserts the returned Long value is the default `0`, rather than merely asserting that evaluation returned no error.
+- [ ] Obtain the complete verbose output for `go test ./internal/interpreter -run '^TestProcedureExitSignalKindMatrix/Property_Get_accepts_Exit_Property$' -count=1 -v` from the synchronized local checkout, including the exact assertion/error text and `git rev-parse HEAD`.
+- [ ] Based on that exact failure, determine whether the remaining issue is getter invocation/Exit Property execution or the new return-value assertion. Make only the narrowly justified correction in the existing interpreter test or implementation file.
+- [ ] Run the full matrix, adjacent property-accessor/Exit tests, then the interpreter package and full local suite. Ignore all CI results.
+
+**Progress:** remote fixture/source review complete; runtime reproduction and diagnosis remain pending (3/5 verification milestones complete). The latest user report names `Property_Get_accepts_Exit_Property` but does not include its assertion/error detail, so no further runtime change is justified yet. No Go test pass is claimed; CI ignored.
