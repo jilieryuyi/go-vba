@@ -1317,3 +1317,11 @@
 - Added `lvalueResolutionCache.proxies`, keyed by the same stable storage identity used by proxy revisions. Within one ByRef source traversal, repeated reconstruction of a Host member or registered indexed external-property proxy returns the existing cell. A separate explicit source occurrence gets a new traversal cache and therefore retains its own initial getter.
 - Relevant commits: `2358591`, `3d76d56`, `81a1546`, `81017c7`, `97bc663`, `cd86ac6`.
 - Test file `host_udt_array_byref_chain_test.go` remains unchanged. Compilation and local tests are not verified.
+
+
+## 2026-12-25 — Ownership-safe UDT/array proxy snapshots
+
+- Root cause of the unchanged getter counts: `externalPropertyReadSnapshot.store/replace` returned early for every Variant with owned object references. The failing Record and indexed Item values are nested UDT/array graphs, so they were never cached. Proxy-cell deduplication alone could not fix those reads.
+- Commits `8786620`, `4fb6a33`, `802d1c3`, `82c81df`, `53d4e55`, `960d36c`, `b0bd558`, `683f3dc`, `8236dc5`, `1218bf6`, and `0d652e8` implement Environment-owned persistent clones, per-read owned clones, per-alias publication, and exact capture-Environment ownership.
+- `host_member_ownership.go` now supports retaining l-value snapshots against an explicitly captured Environment; the original helper delegates to it, preserving existing callers.
+- No test source or expected count was changed. Compilation and local tests remain unverified.
