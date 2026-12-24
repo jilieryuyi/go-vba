@@ -7503,6 +7503,14 @@ func TestAtomicHostCommitBeforeReceiptPublicationRecoversAcrossLeaseHandoff(t *t
 	if ledger.effects != 1 {
 		t.Fatalf("Host effects after ambiguous commit=%d, want one", ledger.effects)
 	}
+	// Cancellation is expected, but it must not mask a failed lease release:
+	// the successor must be able to acquire the same operation at epoch 2.
+	leaseMarker, markerErr := readRecoveryLeaseMarkerAtRoot(
+		leaseStore.root, leaseStore.rootIdentity, filepath.Base(leaseStore.leasePath(request)),
+	)
+	if !errors.Is(markerErr, os.ErrNotExist) {
+		t.Fatalf("recovery lease marker remains after canceled first recovery: marker=%q err=%v", leaseMarker, markerErr)
+	}
 	pending, err := receiptStore.Load(context.Background(), request, mutation.Sequence)
 	if err != nil {
 		t.Fatal(err)
