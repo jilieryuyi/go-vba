@@ -6531,3 +6531,22 @@ No production or test code changed in this reconciliation. No Go test pass is cl
 | Adjacent staging/recovery regressions and full local suite | Pending | 0% |
 
 Implementation commits: 7624635e87b9f0664d4ae90872084b28b1cac5c6, dcbec5a04aa2a6c1f494b1b0591bd01197a6186f. GitHub source editing does not execute Go tests; no test pass is claimed. CI/Actions ignored.
+
+
+## 2026-12-25 — Correct staging lease cleanup retry regression fixture
+
+- [x] Traced the reported failure to the regression fixture rather than weakening lease ownership checks: the test captured marker bytes from a setup lease, released that lease, then Save acquired a new lease generation with a different random token. After injecting a foreign marker, the test restored the obsolete setup-generation bytes, so the production retry correctly rejected them as not owned by the retained zero-reference lease.
+- [x] Updated the existing colocated TestFileTransactionStagingStorePreservesCancellationAndLeaseReleaseErrors test to capture the active Save lease marker inside the fault hook immediately before replacing it, then restore that exact generation before retrying Save.
+- [x] Kept production marker byte-identity checks and fail-closed cleanup behavior unchanged; no new test file or production file added.
+- [ ] Run TestFileTransactionStagingStorePreservesCancellationAndLeaseReleaseErrors locally on Windows and a Unix platform.
+- [ ] Re-run adjacent staging writer lease release/retry, marker replacement, and cancellation tests, then the local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify stale-generation marker restoration in test fixture | Complete | 100% |
+| Restore exact active lease generation in existing regression | Committed on main | 100% |
+| Preserve production ownership/fencing checks | Complete | 100% |
+| Focused cross-platform test execution | Awaiting local run | 0% |
+| Adjacent lease regressions and full local suite | Pending | 0% |
+
+Test-fixture commit: ce684cd35b9132c723061ec70cf5351a61370d26. GitHub source editing does not execute Go tests; no test pass is claimed. CI/Actions ignored.
