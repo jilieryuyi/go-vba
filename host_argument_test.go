@@ -32784,7 +32784,11 @@ func TestHostAdapterCloseRetriesCloneTokenAfterReentrantDependentRegistration(t 
 }
 
 func TestHostAdapterCloseDrainsIndependentDependentStageDuringCloneRollbackFailure(t *testing.T) {
-	cloneOwner := &completionRaceStageOwner{failFirst: true}
+	// CloneOwnedObjectReferences performs its first rollback attempt before
+	// returning the pending handle. Fail that attempt and the first Adapter
+	// Close retry so this test exercises independent Stage progress while the
+	// Clone Rollback obligation is still pending.
+	cloneOwner := &completionRaceStageOwner{failCalls: 2}
 	cloneSource := runtimebridge.Array([]runtimebridge.Variant{
 		runtimebridge.ObjectValue(cloneOwner),
 		runtimebridge.ObjectValue(completionRaceFailRetainOwner{}),
@@ -32826,8 +32830,8 @@ func TestHostAdapterCloseDrainsIndependentDependentStageDuringCloneRollbackFailu
 	if firstErr == nil || !strings.Contains(firstErr.Error(), "injected initial clone rollback release failure") {
 		t.Fatalf("first Close error = %v, want Clone Rollback failure", firstErr)
 	}
-	if cloneOwner.calls != 1 || independentOwner.calls != 1 || blockedOwner.calls != 0 {
-		t.Fatalf("first Close Release calls: Clone Rollback=%d independent Stage=%d blocked Stage=%d, want 1/1/0",
+	if cloneOwner.calls != 2 || independentOwner.calls != 1 || blockedOwner.calls != 0 {
+		t.Fatalf("first Close Release calls: Clone Rollback=%d independent Stage=%d blocked Stage=%d, want 2/1/0",
 			cloneOwner.calls, independentOwner.calls, blockedOwner.calls)
 	}
 	if len(adapter.pendingCloneCleanup) != 1 || len(adapter.pendingDependentStageCleanup) != 1 {
@@ -32850,8 +32854,8 @@ func TestHostAdapterCloseDrainsIndependentDependentStageDuringCloneRollbackFailu
 	if err := adapter.Close(); err != nil {
 		t.Fatalf("second Close after Clone Rollback retry: %v", err)
 	}
-	if cloneOwner.calls != 2 || independentOwner.calls != 1 || blockedOwner.calls != 1 || tx.closeCalls != 1 {
-		t.Fatalf("final Release/Host Close calls = %d/%d/%d/%d, want 2/1/1/1",
+	if cloneOwner.calls != 3 || independentOwner.calls != 1 || blockedOwner.calls != 1 || tx.closeCalls != 1 {
+		t.Fatalf("final Release/Host Close calls = %d/%d/%d/%d, want 3/1/1/1",
 			cloneOwner.calls, independentOwner.calls, blockedOwner.calls, tx.closeCalls)
 	}
 	if adapter.cleanupDependencies.Pending() != 0 {
