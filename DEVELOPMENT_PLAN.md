@@ -1,3 +1,24 @@
+## 2026-12-25 — Concurrent Release reproduces the same access-denied signature
+
+- [x] Correlate `TestFileMutationBatchRecoveryLeaseConcurrentReleaseIsIdempotent` with the stale-cleanup/epoch-survival failure: both fail while releasing a published recovery marker, with the same `remove recovery lease: read <name>.recovery-lock: Access is denied` signature.
+- [x] Inspect the current Windows implementation on `main`: its `removeRecoveryEntryAtRoot` opens the entry relative to the pinned directory handle, reads through a read-only handle, then opens a DELETE-only handle, compares identities, and unlinks through that handle. Its error paths do not emit the reported `read <name>:` prefix.
+- [x] Inspect current Linux implementation: it uses `openat(O_NOFOLLOW)`, descriptor reads, and quarantine-based unlink; the supplied Windows-style `Access is denied` output is not enough to identify this path as the active implementation.
+- [ ] Reconcile the failing local checkout with remote `main` and identify the actual build target before changing code. Capture `git rev-parse HEAD`, `git status --short --branch`, `go env GOOS GOARCH`, and the exact current local implementation of `removeRecoveryEntryAtRoot`.
+- [ ] Once source parity is confirmed, isolate whether access is denied on the Release pre-read, the remover's read-only open, or the DELETE-capable open. Preserve byte verification and same-file identity checks.
+- [ ] Run both reported tests repeatedly and the related stale-cleanup, sequential Release, and full local suite after the narrowly scoped correction.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Correlate both Release failures | Completed | 100% |
+| Audit current Windows/Linux remover paths | Completed | 100% |
+| Reconcile local source and target | Pending | 0% |
+| Identify denied syscall in active local build | Pending | 0% |
+| Correct and verify Release behavior | Pending | 0% |
+
+No code change is justified yet: the observed error text is inconsistent with the current `main` Windows remover, and changing permissions or skipping verification without locating the active failing open would weaken the ownership boundary. No tests were run in this GitHub editing session. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Recovery lease Release access-denied report
 
 - [x] Trace `TestFileMutationBatchRecoveryFencingEpochSurvivesVerifiedStaleCleanup`: stale cleanup is followed by a new acquisition (epoch 2), then the new owner's `Release` enters the marker removal path.
