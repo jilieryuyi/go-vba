@@ -109,8 +109,12 @@ func TestValidateHostArrayArgumentMetadataChecksEnumDeclarationIdentity(t *testi
 	if enumName == "" || identity == "" {
 		t.Fatalf("failed to resolve Enum declaration identity: %q %q", enumName, identity)
 	}
+	enumDefault, err := runtime.Long(0).WithEnumType(enumName, identity)
+	if err != nil {
+		t.Fatal(err)
+	}
 	base := runtime.ArrayArgumentMetadata{
-		ElementDefault: runtime.Long(0),
+		ElementDefault: enumDefault,
 		Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}},
 		ElementTypeIdentity: identity,
 	}
