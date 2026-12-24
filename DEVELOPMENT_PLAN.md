@@ -3008,3 +3008,12 @@ The supplied TestMemoryHostCoordinatorBeginsOneScopedTransactionForCanonicalLoca
 - [x] Re-inspect the execution path: `If` and `Select Case` bodies execute through nested `Execute`; the active GoSub cursor is borrowed only during statement dispatch, and nested Return signals are intended to bubble to the frame that owns the pushed return address.
 - [ ] The reported 329-failure run predates commit `acf598c9`; it does not verify the corrected fixtures. Re-run the focused tests from the latest main before changing the production cursor logic. In particular, distinguish a genuine Select Case cursor regression from the now-corrected test input, and distinguish a Resume replay defect from the prior conditional test setup.
 - [ ] No production-code change is made in this reconciliation step: without a test run against the corrected source, changing the shared cursor or Return bubbling conditions would risk breaking valid nested GoSub and no-GoSub error-3 behavior.
+
+
+## 2026-12-25 — Add nested Return-without-GoSub boundary coverage
+
+- [x] Add `TestReturnWithoutGoSubInsideNestedIfRaisesError3AndResumesNext` beside the existing procedure-level Return-without-GoSub regressions.
+- [x] Exercise the important negative case for inherited Return bubbling: an If-body Return with no procedure-local GoSub address must bubble to the procedure frame, become VBA error 3 there, and remain catchable by `On Error Resume Next`.
+- [x] Assert continuation after the nested If and verify no handler, GoSub, call-stack, or execution-depth state leaks.
+- [ ] Run this new regression together with the corrected nested If/Select GoSub Return and plain Resume retry tests. GitHub source editing does not execute Go tests; all remain unverified until local output is supplied.
+- [ ] If this negative case fails, correct the inherited-depth ownership rule before changing GoSub stack sharing; if it passes but the positive Return tests fail, investigate the caller cursor synchronization/Return consumption path specifically.
