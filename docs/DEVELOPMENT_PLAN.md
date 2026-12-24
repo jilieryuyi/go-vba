@@ -6904,3 +6904,21 @@ Commit: `a32c8f065a37a9ed33a07f27a20d0e1ca8bd091a`. GitHub source editing does n
 | Full local Go suite | Pending focused verification | 0% |
 
 **Verification boundary:** test source was updated on `main` and read back through GitHub. No local Go tests were executed in this editing session; no test pass is claimed. CI/Actions ignored.
+
+
+## 2026-12-25 — Reconcile single-optional-capability failure report
+
+- [x] Compared the reported failure with current `main`: the failure log points to the earlier source layout (descriptor assertion at test line 4979), while the current test source places that assertion at line 4991.
+- [x] Verified the transaction capability composition fix is present in `host_argument.go` at commit `a181c3a205b42cce78f84462bbb4d92637453b6c` (2026-12-24 23:01:12 UTC, after the reported 2026-12-25 06:07:13 +08:00 test start). The report therefore predates the fix and is not evidence of a remaining failure on current main.
+- [x] Confirmed the current composition path preserves `runtime.HostArgumentTransactionReference` and `runtime.ArgumentReferenceIdentity` while adding each optional lease/versioned/transaction-identity wrapper. No additional production change is justified by this stale run.
+- [ ] Re-run `go test -count=1 -run '^TestPublicHostTransactionAdapterPreservesSingleOptionalCapabilities$' -v -parallel=1 -timeout=1m .` against synchronized current main.
+- [ ] Run the all-capabilities composition regression and adjacent transaction adapter tests, then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Compare failure log source position with current test source | Complete | 100% |
+| Verify composition fix commit is later than reported test run | Complete | 100% |
+| Re-run single-capability regression against current main | Pending local execution | 0% |
+| Adjacent and full local Go tests | Pending focused verification | 0% |
+
+**Verification boundary:** the current source and commit chronology were checked through GitHub. No local Go test was executed; the current test outcome remains unverified. CI/Actions ignored.
