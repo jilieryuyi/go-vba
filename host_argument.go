@@ -1432,10 +1432,17 @@ type publicHostArgumentLeaseAdapter struct {
 }
 
 func (r *publicHostArgumentLeaseAdapter) ArgumentReferenceIdentity() string {
-	if r.identity == nil {
-		return ""
+	if r.identity != nil {
+		return r.identity.ArgumentReferenceIdentity()
 	}
-	return r.identity.ArgumentReferenceIdentity()
+	// Preserve an identity already exposed by the wrapped adapter. This
+	// fallback matters when capability adapters are composed incrementally:
+	// adding the lease wrapper must never erase an identity method supplied
+	// by an earlier wrapper.
+	if identified, ok := r.ArgumentReference.(runtime.ArgumentReferenceIdentity); ok && identified != nil {
+		return identified.ArgumentReferenceIdentity()
+	}
+	return ""
 }
 
 func (r *publicHostArgumentLeaseAdapter) AcquireArgumentLease() (func() error, error) {
@@ -1611,6 +1618,18 @@ func (s *Session) InvokePublicProcedureWithHostArgumentsOperationMetadataContext
 }
 
 func (s *Session) invokePublicProcedureWithHostArgumentsContext(ctx context.Context, operationID string, metadata []byte, moduleName, procedureName string, supplied []HostProcedureArgument) (Value, []HostProcedureArgument, error) {
+	// Internal lease diagnostics namespace canonical keys to distinguish them
+	// from synthetic positional keys. The public API exposes the Host-provided
+	// identity itself, so translate only the panic diagnostic at this boundary;
+	// the internal registry and its alias/deduplication semantics stay intact.
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			if acquirePanic, ok := recovered.(*interpreter.HostArgumentLeaseAcquirePanicError); ok {
+				acquirePanic.Key = strings.TrimPrefix(acquirePanic.Key, "identity:")
+			}
+			panic(recovered)
+		}
+	}()
 	updated := append([]HostProcedureArgument(nil), supplied...)
 	if ctx == nil { ctx = context.Background() }
 	if contextErr := ctx.Err(); contextErr != nil {
