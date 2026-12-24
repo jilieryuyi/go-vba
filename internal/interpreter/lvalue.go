@@ -1617,16 +1617,22 @@ func (c *EvaluationContext) convertUDTFieldValueWithDeclaration(reference *ast.T
 	initial, kind, typed, err := c.variableDefault(reference)
 	if err != nil && value.Kind() == runtime.UserDefinedKind {
 		// A nested field proxy can be finalized after the declaring module
-		// frame has been suspended. If name lookup is ambiguous in that
-		// frame, the value's declaration identity can still be matched to
-		// the exact UDT declaration registered by this project context.
+		// frame has been suspended. Recover the declaration from the runtime
+		// value's exact project identity; identity-less values are accepted
+		// only through the existing unambiguous host-UDT compatibility rule.
 		actualName, nameErr := value.UserDefinedTypeName()
 		actualIdentity, identityErr := value.UserDefinedTypeIdentity()
-		if nameErr == nil && identityErr == nil && actualIdentity != "" &&
-			strings.EqualFold(actualName, reference.Name) {
+		if nameErr == nil && identityErr == nil && strings.EqualFold(actualName, reference.Name) {
 			key := normalizeIdentifier(reference.Name)
+			var recovered *ast.UserTypeDeclaration
+			recoveredIdentity := ""
 			for _, module := range c.modules {
-				if module == nil || module.udtIdentities[key] != actualIdentity {
+				if module == nil {
+					continue
+				}
+				identity := module.udtIdentities[key]
+				if identity == "" || (actualIdentity != "" && identity != actualIdentity) ||
+					(actualIdentity == "" && !c.acceptsIdentitylessHostUDT(actualName, identity)) {
 					continue
 				}
 				declaration := module.userTypes[key]
@@ -1642,7 +1648,14 @@ func (c *EvaluationContext) convertUDTFieldValueWithDeclaration(reference *ast.T
 				if declaration == nil {
 					continue
 				}
-				if graphErr := validateUDTValueIdentityGraph(c, value, declaration.Name, actualIdentity); graphErr != nil {
+				if recovered != nil && recoveredIdentity != identity {
+					recovered, recoveredIdentity = nil, ""
+					break
+				}
+				recovered, recoveredIdentity = declaration, identity
+			}
+			if recovered != nil {
+				if graphErr := validateUDTValueIdentityGraph(c, value, recovered.Name, recoveredIdentity); graphErr != nil {
 					return runtime.Variant{}, graphErr
 				}
 				return value.Clone(), nil
