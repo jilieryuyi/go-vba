@@ -411,3 +411,22 @@ No test files were added or split. Keep regressions grouped in `internal/runtime
 | Local Go verification | Not run in this GitHub-only session | 0% |
 
 The diagnostic imports the standard runtime package under the alias `goruntime` to avoid colliding with this package's name. It captures up to 1 MiB of all goroutine stacks only when the existing two-second Commit timeout occurs. No production behavior or test expectations were changed. CI remains excluded from verification.
+
+
+## Runtime follow-up — correct reentrant Commit regression callback (2026-12-24)
+
+The source trace found a deterministic test-harness deadlock in `TestAutomationOwnedReferenceTransactionReentrantStageReleaseFailureIsRetryable`: the test's provider callback is copied into both the original cell owner and its transaction snapshot clone. Both Releases invoke the same closure. The closure sent the result of `tx.Stage` into a one-element channel on every invocation; after the first send filled the channel, the second callback blocked forever. The existing `startOnce` guarded only the notification channel, not the reentrant Stage action.
+
+- [x] Add a separate `stageOnce` around the callback's Stage/send action. Preserve the callback on both clones and preserve the test's assertions; this allows both Release callbacks to complete while modeling one intended reentrant Stage attempt.
+- [x] Keep the all-goroutine dump on the timeout path as a fallback diagnostic.
+- [ ] Run this focused test locally with `-count=1 -v`, then run the other two cleanup regressions. No local execution is available in this session, so this is a source-level test-harness correction, not a verified pass.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reentrant Commit test's repeated callback send | Test-harness deadlock corrected on main; not locally run | 90% |
+| Commit production synchronization | No production deadlock demonstrated by this test path after correction; retain open pending local test | 65% |
+| Rollback duplicate Release callback | Open; requires owner/resource callback trace | 45% |
+| StageBatch Clone overlap | Existing guard remains; focused rerun required | 65% |
+| Local Go verification | Not run in this GitHub-only session | 0% |
+
+No production synchronization or expected callback counts were changed in this follow-up. The existing Runtime test file remains the home for these regressions; CI remains excluded.
