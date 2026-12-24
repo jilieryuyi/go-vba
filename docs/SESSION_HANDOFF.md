@@ -1098,3 +1098,10 @@ Important newly verified contract conflict:
 - Run the focused test and adjacent HostAdapter reentrant cleanup / dependency completion regressions locally. No Go tests were run here; no pass is claimed. Ignore CI/Actions.
 
 - Assertion follow-up commit `af9f60f0342a3f48c5315e2589fb0872e675f937` updates expected callback count to 2 after the first Close and after convergence: one failed initial rollback call, then one successful retry that registers the dependent Stage obligation; subsequent token-completion retry must not repeat Release.
+
+
+## Continuation — Concurrent Close rejected during cleanup timeout
+
+- Commit `28962104b8cffc08cdfa9167f1f2a26daeb6b455` corrects the existing `blockingHostCleanupLease` fixture in `host_argument_test.go`.
+- `makePendingCloneCleanupForTest` triggers an immediate first rollback Release synchronously. The old fixture blocked there, causing timeout before the Adapter.Close goroutine existed. First Release now returns an injected error; second Release signals `entered` and blocks until the test releases it. Expected counts are 2 (initial rollback + Adapter.Close retry).
+- Production concurrency implementation unchanged. Run the focused test and adjacent concurrent/reentrant Close regressions locally. No test pass claimed; ignore CI/Actions.
