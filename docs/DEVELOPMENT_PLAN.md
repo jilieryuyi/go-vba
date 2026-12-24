@@ -4049,3 +4049,18 @@ Verification: the failing lookup occurred before any array-field resolution beca
 | Focused and full test execution | Pending Windows-capable environment | 0% |
 
 **Verification:** remote source inspection confirms the ParamArray validation emits the expected required-value diagnostic and `automation_variant_windows.go` contains no remaining reference to `retainFailedNestedSafeArrayScope`. No Go tests were executed in this session.
+
+## 2026-12-24 — Retain nested VARIANT child scope after successful transfer
+
+- [x] When a nested SAFEARRAY has transferred into a VARIANTARG but closing its construction scope fails, register that child scope's `Close` callback with the durable parent scope.
+- [x] Preserve the transferred SAFEARRAY pointer in the VARIANTARG so the normal partial-build cleanup can clear it; the parent scope separately retains any remaining child-scope cleanup obligations.
+- [ ] Add/execute a focused Windows regression for a post-transfer child-scope close failure when a deterministic native callback seam can reproduce the state.
+- [ ] Run Windows runtime tests and the full suite.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Retain post-transfer child-scope cleanup | Committed on main; static inspection complete | 100% |
+| Focused Windows regression | Pending deterministic failure injection | 0% |
+| Windows runtime and full-suite verification | Pending Windows-capable environment | 0% |
+
+**Verification:** source inspection confirms that a failed `nestedScope.Close()` after successful `TransferToVariant()` now registers `nestedScope.Close` with the parent scope, while the transferred pointer remains assigned to the VARIANTARG for cleanup. No Go tests were executed in this session.
