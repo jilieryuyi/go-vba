@@ -4996,3 +4996,12 @@ The supplied failure log matches an earlier source/test revision, not the curren
 - [ ] Before changing code, obtain the exact local `git rev-parse HEAD`, `git status --short`, and the current lines 2937–2983 of `internal/interpreter/on_error_test.go` from the user's checkout. Synchronize to the current `main` SHA and rerun only `TestProcedureExitSignalKindMatrix` with `-count=1 -v`.
 - [ ] If the focused test still fails on exact SHA `bacd2549d9051628ef9bd49f305149758dcdc250`, capture the complete failure output; then trace the actual class accessor dispatch path before editing runtime code.
 - [ ] Interpreter package and full local suite remain unverified; no pass is claimed. CI ignored.
+
+ 
+## 2026-12-25 — Verify reported line against current committed matrix
+
+- [x] Re-fetched `main` after the previous documentation updates. Current HEAD is `5f11d5daf47fbdcdf4df570eb7a78e4330cf3894`.
+- [x] Inspected the complete current `TestProcedureExitSignalKindMatrix` source with line numbers. In the current file, line 2945 is the closing brace of the Property Set type-selection branch; Property Let/Set execute the property assignment at line 2974. The only `CheckExit` invocation is at lines 2977–2982 in the `else` branch for Sub/Function/Property Get.
+- [x] This independently confirms that the user's reported failure at `on_error_test.go:2945` with `unknown CheckExit` is from a different source layout/revision than current `main`. No code change is safe until the local checkout is identified.
+- [ ] Request local `git rev-parse HEAD`, `git status --short`, and exact source lines 2937–2983. If local HEAD is behind, fast-forward to current main and rerun `go test ./internal/interpreter -run '^TestProcedureExitSignalKindMatrix$' -count=1 -v`.
+- [ ] Do not interpret the 373-failure full-suite report as evidence against the current fixture until the source revision mismatch is resolved. Full suite remains unverified; CI ignored.
