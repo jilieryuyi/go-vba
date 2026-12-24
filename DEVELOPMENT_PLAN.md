@@ -1,3 +1,26 @@
+## 2026-12-25 — Receipt store accepts a replacement directory after backing-path recreation
+
+- [x] Inspect `TestFileMutationReceiptStoreRejectsBackingDirectoryReplacedByDirectory` on current `main`: it opens the receipt store, removes the backing directory, creates a new directory at the same path with a sentinel, then requires both `Load` and `Save` to reject it.
+- [x] Trace `Load`: `journalPrefix` calls `validateRoot`; journal enumeration then calls `listHostArgumentTransactionStoreDirectory(root, rootIdentity)`; an empty matching journal is translated to `ErrHostArgumentTransactionMutationReceiptNotFound`.
+- [x] Confirm the observed `Load accepted replacement directory: govba: mutation receipt not found` means the replacement directory passed both path-based root checks and was enumerated as an empty journal. It is not merely the expected not-found result for a missing receipt in the original directory.
+- [ ] Determine why the current platform's `os.SameFile(FileInfo, FileInfo)` comparison accepts this remove/recreate case. A plausible gap is that the store retains only a metadata snapshot, not an open/pinned root handle; immediate inode/file-ID reuse may make a recreated directory appear identical. This remains a hypothesis until the user's GOOS/filesystem and a focused reproduction are known.
+- [ ] Design a lifecycle-safe pinned-root identity strategy for receipt stores (and assess consistency with the other three file stores) without leaking directory handles or weakening handle-relative operations.
+- [ ] Add regression coverage that proves replacement detection even when a filesystem reuses an inode/file ID; verify both Load and Save fail closed and leave the replacement sentinel untouched.
+- [ ] Run focused receipt-root replacement tests and related store-root tests locally after the platform/lifecycle fix. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Trace receipt Load path and failure boundary | Completed | 100% |
+| Confirm replacement directory was enumerated | Completed | 100% |
+| Identify exact identity-comparison behavior on user's platform | Pending local diagnostics | 0% |
+| Choose pinned-root lifecycle design | Pending | 0% |
+| Implement cross-platform fix and regression tests | Pending | 0% |
+| Focused local verification | Pending | 0% |
+
+No production code was changed. The failure exposes a real fail-closed gap in the root replacement contract, but the precise platform mechanism is not yet established. The current store keeps only `os.FileInfo` as its root identity snapshot; do not assume that snapshot pins the underlying directory object. No Go tests were executed in this GitHub editing session. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Duplicate directory-sync retry regression confirms failure precedes injected sync
 
 - [x] Inspect `TestFileMutationBatchRecoveryLeaseReleaseRetriesDirectorySyncFailure` on current `main`: it injects a one-shot directory sync error, expects the first Release to remove the marker before returning that error, then expects a retry to sync the absent marker exactly once.
