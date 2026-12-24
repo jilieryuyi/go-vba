@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -134,6 +135,14 @@ func (c *EvaluationContext) registerClassModulesWithIdentities(modules []*ast.Mo
 		}
 		if err := c.registerClassModuleWithIdentity(module, identity); err != nil {
 			rollback()
+			// Interface validation historically wraps dependency-resolution
+			// failures for compatibility. Preserve the retryable registry
+			// contention sentinel as well, even when an inner layer formatted
+			// that cause into its diagnostic text.
+			if !errors.Is(err, ErrClassRegistryBusy) &&
+				strings.Contains(err.Error(), ErrClassRegistryBusy.Error()) {
+				err = errors.Join(err, ErrClassRegistryBusy)
+			}
 			return err
 		}
 		registered = append(registered, registrationRecord{module: module, identity: identity})
