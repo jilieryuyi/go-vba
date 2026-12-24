@@ -3505,12 +3505,15 @@ func TestOnBranchSelectorConversionAndRangeErrorsAreResumable(t *testing.T) {
 							t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 						}
 					}
+					if !ctx.resumeState.resumeNext {
+						t.Fatal("Resume Next policy should remain enabled after recovering from the selector error")
+					}
 					if ctx.resumeState.handlerActive {
 						t.Fatal("Resume Next handler state should be inactive after recovery")
 					}
 					if branch.name == "GoSub" && test.wantErr != 0 {
-						if ctx.activeGoSubCursor != nil || ctx.procedureGoSubScope != nil {
-							t.Fatal("failed On...GoSub selector must not retain a GoSub cursor or procedure scope")
+						if ctx.activeGoSubCursor != nil || ctx.procedureGoSubScope != nil || len(ctx.resumeState.goSubFrames) != 0 {
+							t.Fatalf("failed On...GoSub selector retained GoSub state: cursor=%v scope=%v frames=%d", ctx.activeGoSubCursor != nil, ctx.procedureGoSubScope != nil, len(ctx.resumeState.goSubFrames))
 						}
 						if ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
 							t.Fatalf("failed On...GoSub selector leaked execution state: executeDepth=%d callStack=%d", ctx.executeDepth, len(ctx.callStack))
