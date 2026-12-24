@@ -976,3 +976,10 @@
 - Re-audited the panic cleanup path. The empty-argument fixture registers a zero-length argument buffer, an empty transaction closer, one result VARIANT, and an empty EXCEPINFO cleanup. Only the result cleanup should call variantClearCall. The reported count of four remains unexplained; the next diagnostic must record each pointer and VARTYPE at the test stub, not simply add another cleanup guard.
 - No runtime code changed in this follow-up because neither remaining report currently maps to a proven defect in the current main source. This avoids speculative lifecycle changes.
 - Test status remains unverified. CI ignored.
+
+## 2026-12-25 — Property Let/Set Exit matrix fixture correction
+
+- Latest local report from user: full `go test ./... -json -timeout=300s` exceeded the outer 5m15s command window and reported 375 failures. The retained three are Property Let/Set cases in `TestProcedureExitSignalKindMatrix`; CI ignored.
+- Root cause confirmed from the test source: the matrix invoked `CheckExit` as a standard procedure for all procedure kinds. Property Let/Set are class accessors invoked via assignment, so those declarations were not registered as ordinary callable procedures and execution failed early with unknown identifier `CheckExit`.
+- Fixed the existing test in `internal/interpreter/on_error_test.go` (commit `5581b297e70992148e478e5845c83258fb6cf413`): Property Let now uses a class module and `item.Value = 1`; Property Set uses `Set item.Value = Nothing`. The test body still contains the requested mismatched Exit statement and still expects `ErrInvalidExitTarget`. No production runtime changes and no new test file.
+- No local Go tests can be run from this GitHub editing session. Focused matrix, interpreter package, and full local suite remain pending; do not mark as passed.
