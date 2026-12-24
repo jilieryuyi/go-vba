@@ -3871,3 +3871,18 @@ Verification: the failing lookup occurred before any array-field resolution beca
 | Windows regression execution | Pending local execution | 0% |
 
 **Verification:** source review confirms the tests exercise both read entry points and assert final pointer/ownership state. Go tests were not executed in this remote editing workflow; CI results are intentionally ignored.
+
+
+## 2026-12-24 — Verify SAFEARRAY Close drains all concurrent readers
+
+- [x] Added a deterministic two-reader regression to the existing `automation_safearray_windows_test.go`.
+- [x] The test holds two independent Element calls inside SafeArrayGetElement, requests Close, releases one reader, and asserts destruction is still deferred while the second reader remains active.
+- [x] Releases the final reader and asserts exactly one SafeArrayDestroy call and a closed descriptor state.
+- [ ] Execute the Windows test locally, including repeated runs and race detection where supported. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Multi-reader Close regression | Committed on main; awaiting Windows execution | 100% |
+| Repeated/race execution | Pending local Windows environment | 0% |
+
+**Verification:** the test uses the existing callback injection points and mutex-protected counters. Source was reviewed for concurrent callback safety; no Go test execution is claimed.
