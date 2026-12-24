@@ -66,3 +66,15 @@ Verification: source inspection confirms the failing call resolves a nested fiel
 Progress: 4/4 completed (100%).
 
 Verification: source review confirms recovery is restricted to the field's declared type name and the exact registered module identity; identity-less values additionally require `acceptsIdentitylessHostUDT`, and ambiguous identities are rejected. Go tests were not executed in this remote-edit workflow. CI results are intentionally ignored as requested.
+
+
+## Current task: Duplicate nested UDT field ByRef aliases
+
+- [x] Trace the failing scalar nested-field alias chain through UDT field proxy creation and deferred writeback.
+- [x] Recover a missing nested UDT declaration from the runtime field's exact registered module identity when lexical lookup cannot provide it; do not infer identity from a matching name alone.
+- [x] Keep regression coverage in the existing `internal/interpreter/udt_test.go` test `TestDuplicateNestedUDTFieldByRefAliasesSurviveForwarding`; no new test file.
+- [x] Review the declaration recovery path for same-named Private UDT isolation.
+
+Progress: 4/4 completed (100%).
+
+Verification: source review confirms the field proxy now captures the concrete declaration matching the nested runtime UDT's identity. If lookup is unavailable and no exact registered identity match exists, the declaration remains unresolved rather than selecting a same-named type. Go tests were not executed in this remote-edit workflow. CI results are intentionally ignored as requested.
