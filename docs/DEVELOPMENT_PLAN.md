@@ -1,3 +1,20 @@
+## 2026-12-24 — Trace concurrent rejected-candidate cleanup on current main
+
+- [x] Confirmed current `main` is at `eac5cb418bfa7e316f6df42dfc1b9309c1f6a9fe`; the runtime source includes the partial-Clone retry-boundary fix from `9646cb9`. Current runtime source blob: `4b09d6fc0485d1477c28b0006b6e042264da86ca`; current test source blob: `70b70c1c72427d92764a40747ed1c622d275a49e`.
+- [x] Traced the concurrent StageBatch rejection path. `closeRejectedStage` first publishes each candidate in `pending`; if a single-owner cleanup is already active, it returns without directly closing the candidate or mirroring it to `pendingImmediate`. Otherwise it claims the candidate under `tx.mu` and records it in `inFlightOwners` before calling `owner.Close()`. The retry pass also detaches and marks in-flight under `tx.mu`, so those two normal ownership claims are mutually exclusive.
+- [x] Confirmed the scenario's expected handoff: the second rejected candidate waits in `pending` while the first Release is active; after both StageBatch operations leave, the last-operation hook should drain that queued candidate. The first candidate's successful direct close removes its `pendingOrder` entry. No deterministic duplicate-close path is proven by the current-main static trace alone.
+- [ ] Do not change cleanup synchronization speculatively. The reported duplicate first-candidate Release may depend on a local source revision different from current main, or on an interleaving not represented by this static inspection. Need the exact local `git rev-parse HEAD`, `git status --short`, and full focused `-v` output to map the two attempts to call sites.
+- [ ] Recheck the Rollback reentrancy failure on that same exact local SHA. The current-main test intentionally injects a transient first Release failure; Rollback should return that failure and a subsequent explicit RetryCleanup should perform the successful retry. A failure report must include the complete assertion and stack/test output to distinguish expected behavior from an extra attempt.
+- [ ] Focused tests and the full local Go suite remain unverified; do not treat CI as evidence.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Partial Clone extra Release before explicit retry | Fix committed; local focused verification pending | 85% |
+| Concurrent StageBatch duplicate Release | Main-path ownership traced; duplicate source not yet proven | 50% |
+| Rollback Release callback reentrancy | Exact local revision and complete output required | 35% |
+| Focused Windows regression suite | Awaiting exact-SHA execution | 0% |
+| Full local Go test suite | Pending focused verification | 0% |
+
 ## 2026-12-24 — Preserve the explicit retry boundary after partial Clone rollback
 
 - [x] Found a concrete retry-boundary defect in both `Stage` and `StageBatch`: after a provider returns a partial Clone whose initial rollback Release fails, these methods perform the established immediate public `RetryCleanupStatus()` pass. If that second attempt also fails, the method's deferred final-operation hook runs `retryCleanupStatus(false)` and, because the clone error was not marked deferred, makes a third implicit Release attempt before the caller can explicitly retry.
