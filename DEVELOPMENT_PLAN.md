@@ -452,3 +452,10 @@ The latest supplied local run still reports three failures. The StageBatch case 
 | Local focused verification | Not run in this GitHub-only session | 0% |
 
 Latest test-diagnostic commit: `ae7218a746fb3ed5bec8439444487df01ab3face`. No production behavior or expected cleanup counts were changed. Before the next source-level production patch, sync this commit and run the three focused tests individually with `-count=1 -v`; preserve the complete Commit timeout output. CI results remain excluded.
+
+### 2026-12-24 follow-up: verify diagnostic revision before further code changes
+
+- Re-checked the remote `main` branch: HEAD is `fb330fa37fba1d754e95f1ef9ada32520ffdc195`.
+- Confirmed the current `internal/runtime/automation_owned_reference_test.go` contains all three expected diagnostics: StageBatch admission/cleanup-order details, Rollback snapshot-clone Release/callback counters, and the Commit timeout all-goroutine dump.
+- The latest user-provided failure summary still contains only the pre-diagnostic error text. It therefore cannot establish the current failure mechanism and may have been produced from a checkout older than this HEAD or truncated before the diagnostic payload.
+- No production patch is justified from that abbreviated output. Next action remains syncing the exact HEAD and running the three focused tests individually with `-count=1 -v`; retain the complete output, especially the Commit stack dump. Do not change expected cleanup counts to make the tests pass.
