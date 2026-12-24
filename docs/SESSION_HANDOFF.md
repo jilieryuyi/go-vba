@@ -1,3 +1,12 @@
+## Continuation — versioned Host array Preserve fixture
+
+- Reported: `TestPublicSessionInvokesProcedureWithVersionedHostArrayByRef`.
+- Corrected test setup: initial array and metadata now use lower bound `-1`, matching `ReDim Preserve values(-1 To 3)`. VBA correctly forbids changing lower bound with Preserve; no production semantics were changed.
+- Test commit: `642db4b191cb2adadda255d2dd85b5d15cbc96c3`.
+- Focused:
+  `go test -count=1 -run='^TestPublicSessionInvokesProcedureWithVersionedHostArrayByRef$' -v -parallel=1 -timeout=1m0s .`
+  Then adjacent versioned array alias, metadata, CAS conflict and Preserve-bound tests. No local Go tests executed; CI/Actions ignored.
+
 ## Continuation — public lease acquisition panic identity
 
 - Reported: `TestPublicSessionExposesLeaseAcquisitionPanicAndEarlierCleanupFailure`.
