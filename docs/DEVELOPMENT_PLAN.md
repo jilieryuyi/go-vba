@@ -4311,3 +4311,28 @@ The supplied failure log matches an earlier source/test revision, not the curren
 | Focused, adjacent, and full local verification | Pending Windows Go environment | 0% |
 
 **Verification boundary:** the current implementation and related existing late-cleanup tests were inspected remotely. No Go tests were executed in this session. The supplied run timed out and retained only three of 203 reported failures; no conclusion is drawn about the omitted failures. CI results are excluded.
+
+
+## 2026-12-24 — Reconcile the latest SAFEARRAY failure report with main
+
+- [x] Record the supplied local run: full `go test ./... -json -timeout=300s` exceeded 5m15s and reported 202 failures, retaining only three runtime failures.
+- [x] Compare all three reported failures against the current `main` source rather than changing production code from truncated diagnostics.
+- [x] Confirm the first reported symbol `TestBuildNativeAutomationSafeArrayClosedScopeRetriesLateVariantCleanupOnce` is not the current main symbol; main currently has `TestBuildNativeAutomationSafeArrayClosedScopeDefersAndRetriesTemporaryVariantCleanupOnce`.
+- [x] Confirm the first current-main regression expects the direct VariantClear failure text and checks deferred cleanup counts; the supplied failure expects a different phrase ("retained late-cleanup failure"), indicating the test output came from a different/stale test revision.
+- [x] Confirm the current-main nested VariantClear regression explicitly ignores scalar VT_I4 cleanup before inspecting the outer VT_ARRAY|VT_VARIANT temporary. The supplied VARTYPE assertion ("0x3") is absent from the current-main test body.
+- [x] Confirm the current-main nested PutElement regression expects only the nested descriptor to be destroyed before parent-scope cleanup, then nested-before-outer ordering. The supplied assertion output cannot be reconciled with that exact current-main assertion and its expected value without the complete local source/run context.
+- [ ] Reconcile the test runner's checkout/revision with GitHub main: capture `git rev-parse HEAD`, `git status --short`, and the three complete failing test functions from the exact worktree that produced the output.
+- [ ] Run the three exact current-main tests individually on Windows/amd64; retain complete output and confirm their actual symbols and assertions.
+- [ ] If failures reproduce on current main, make the smallest fix in the existing `automation_safearray_late_cleanup_windows_test.go` or `automation_safearray_windows_test.go`; do not add another test file or change production behavior unless the reproduction proves a lifecycle defect.
+- [ ] Run neighboring SAFEARRAY/AutomationResourceScope tests, then the local full suite with complete failure output. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Record latest 202-failure timeout report | Recorded | 100% |
+| Compare supplied failure symbols/assertions with current main | Complete; mismatch found | 100% |
+| Identify exact test worktree revision | Pending local git metadata and complete test source | 0% |
+| Reproduce the three failures on current main | Pending Windows/amd64 execution | 0% |
+| Apply narrowly scoped fix if reproducible | Not started; no production defect established | 0% |
+| Focused, adjacent, and full local verification | Pending | 0% |
+
+**Verification boundary:** GitHub main was inspected. No local Go test was executed in this session. The supplied test output does not match the current-main test symbols/assertions in the inspected files, so it is not safe to infer a production-code defect or alter current-main behavior from this report alone. CI results are excluded.
