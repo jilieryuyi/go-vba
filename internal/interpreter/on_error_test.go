@@ -2977,7 +2977,13 @@ func TestProcedureExitSignalKindMatrix(t *testing.T) {
 					t.Fatalf("declare class instance: %v", err)
 				}
 				if test.procedureKind == ast.PropertyGetProcedure {
-					_, err = ctx.Evaluate(parseExpressionForContext(invocation))
+					var value runtime.Variant
+					value, err = ctx.Evaluate(parseExpressionForContext(invocation))
+					if err == nil && !test.wantError {
+						if got, valueErr := value.Int64(); valueErr != nil || got != 0 {
+							t.Fatalf("Property Get return value = %v (conversion error %v), want default Long 0", value, valueErr)
+						}
+					}
 				} else {
 					err = ctx.Execute(parseStatementsForContext(invocation))
 				}
