@@ -5567,7 +5567,7 @@ func TestAutomationOwnedValueFinishSnapshotDoesNotRetainInFlightResourceScope(t 
 	}
 	owner := &AutomationOwnedValue{
 		value:     AutomationValue{VARTYPE: AutomationVTI4, Value: int32(7)},
-		cleanup:  scope,
+		cleanup:   scope,
 		resources: []*AutomationResource{resource},
 	}
 	if _, err := owner.beginSnapshot(); err != nil {
