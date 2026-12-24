@@ -2464,3 +2464,19 @@ Static review only; no Go compilation or tests were executed. No runtime pass is
 | Runtime ownership correction | Waiting for stage-specific evidence | 0% |
 | Nested UDT/array regressions | Current-source rerun needed | 80% |
 | Local Go verification | Not run here | 0% |
+
+
+## 2026-12-25 — Fix owned proxy-read snapshot leak
+
+- [x] Root cause identified in variable.currentOwnedValue: it calls currentValue, clones the result into a caller-owned snapshot, but did not release the original result when a proxy ReadMember callback had already returned an owned object-reference graph. The Host fixture's ReadMember performs exactly such a clone; two Erase targets with three object leaves each therefore leaked six references (46 clones, 40 releases).
+- [x] Updated currentOwnedValue to release an owned source read result after cloning it. If source cleanup fails, the source is retained in the variable's pending object-cleanup queue; if the newly cloned snapshot cannot be returned, it is also released or queued. Clone rollback cleanup continues to be retained by the variable.
+- [ ] Run TestMultiTargetHostArrayTransactionsReleaseObjectSnapshotsAfterCommittedCompensationErrors on current main and verify all three stage counts reach zero and clone/release totals balance.
+- [ ] Run the nested UDT/array retry tests on the same source revision; their previous construction-time failure reports remain inconsistent with the current fixture injection order.
+- [ ] No local Go test has been executed in this environment; do not infer test success from static analysis.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Multi-target Erase six-reference leak root cause | Source read-result ownership identified and patched | 90% |
+| Retryable cleanup on read-result release failure | Implemented with variable pending cleanup queue | 90% |
+| Focused local regression verification | Awaiting local run | 0% |
+| Nested UDT/array regressions | Awaiting same-revision local run | 80% |
