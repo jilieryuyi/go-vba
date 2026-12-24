@@ -1,3 +1,23 @@
+## 2026-12-25 — Correct recursive-retention rollback test ownership setup
+
+- [x] Re-checked `newClassInstanceDefinition`: `Evaluate(New ...)` returns `runtime.ObjectValue(instance)` without acquiring a counted Class reference. This matches the existing reference model and avoids introducing a permanent root lease that would break mutual-reference cycle counts.
+- [x] Corrected `TestCloneOwnedObjectReferencesForRollsBackPartialArrayRetention` to explicitly acquire `first.RetainObjectReference()` before the failing clone operation. The post-failure `false/1` assertion now measures a real caller-owned lease, not an implicit lease that construction never promised.
+- [x] Changed the test to close that exact lease after verifying rollback, then assert that the Class is disposed. This directly tests that failed recursive retention releases only its own acquired lease and leaves caller ownership untouched.
+- [x] Kept the test in the existing `host_recursive_object_retention_atomicity_test.go`; no new test file was added.
+- [ ] Run the focused recursive-retention test locally and verify the explicit caller lease remains at one after rollback, then closes to zero/disposed. No Go tests were executed by this GitHub editing session.
+- [ ] Continue the independent Host UDT-array ByRef duplicate setter issue. The current source-level activation binds each captured proxy directly; nested UDT/array writes still propagate immediately to each root Host proxy. Implement invocation-scoped staging only after preserving per-occurrence getters, alias read coherence, committed-write/error behavior, and cleanup semantics are clear.
+- [ ] Run both Host UDT-array alias tests (single and multidimensional) and adjacent indexed-property regressions after the staging change; then run the full local Go suite. Ignore CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Recursive Class retention rollback regression | Test now models an explicit caller lease; runtime rollback unchanged; focused run pending | 80% |
+| Host UDT-array nested ByRef alias write-back | Duplicate setter cause confirmed; invocation-scoped staging not implemented | 45% |
+| Multidimensional UDT-array alias coverage | Existing regression retained; staging pending | 40% |
+| Focused interpreter verification | Awaiting local execution | 0% |
+| Full local Go test suite | Pending focused verification | 0% |
+
+---
+
 ## 2026-12-25 — Refine root-reference contract and ByRef staging design
 
 - [x] Cross-checked the new partial-retention test against the established Class lifecycle contract recorded in the preceding handoff. `Evaluate(New ...)` returns a raw object Variant; `newClassInstance` starts with zero counted references. The test does not acquire a caller lease before invoking `CloneOwnedObjectReferencesFor`, so expecting one caller-only reference after rollback is not currently justified by the fixture.
