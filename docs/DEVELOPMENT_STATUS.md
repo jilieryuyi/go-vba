@@ -1,3 +1,10 @@
+## 2026-12-25 — Host cleanup rollback handles and dependency-DAG progress
+
+- `host_argument.go`: all three retry queues (Clone Rollback, Stage snapshot, dependent Stage snapshot) now distinguish blocked entries from successful progress. They continue retaining blocked payload/token pairs, but suppress a blocked-only diagnostic when another eligible obligation completed in the same pass. If no obligation completes, `ErrCleanupDependencyBlocked` remains visible. Real Release, ownership-transfer, and re-entrant completion errors remain reported (commits `48e09baab7b328e4122a8d36654cff4863921e9a`, `87e34a7ddcd88adc7e0ec747b37eff213148a1a2`).
+- `host_argument_test.go`: the cross-queue test now makes its initial clone rollback Release fail after registering Stage cleanup, which is necessary for `CloneOwnedObjectReferences` to return a pending rollback handle. The StageArray metadata test now supplies an array default consistent with its metadata and accounts for both retained array default and element references (commit `076ee147203437fe3a2d9513e3ab130727e14996`).
+- Static review confirms the multi-layer DAG behavior: when A succeeds while B/C remain dependency-blocked, that pass returns no blocked-only error while retaining B/C for later passes. A pass with no successful completion still reports `ErrCleanupDependencyBlocked`.
+- No Go tests were run in this GitHub editing session. Focused cleanup and full-suite verification remain pending; CI/Actions ignored.
+
 ## 2026-12-25 — Preserve EOF observations across non-EOF provider failures
 
 - `internal/interpreter/binary_file_io.go`: Random Get now updates `lastGetIncomplete` only for physical EOF/UnexpectedEOF; a different provider error leaves the previous EOF observation unchanged. Successful complete Random Get clears it (commit `3e1ae7139bee27a5ce313760ca093db8388311da`).
