@@ -1034,3 +1034,12 @@ Important newly verified contract conflict:
 - Re-run: `go test ./internal/interpreter -run '^(TestOnGoSubSelectorUsesIntegerMidpointToEvenCoercion|TestProcedureGoSubForBoundaryErrorUsesOnErrorHandler)$' -count=1 -v -timeout 60s`.
 - If it still fails, use the printed `Int64` value to choose between mapping propagation and Err-state clearing/recording. Then run adjacent GoSub/Return/Resume tests and the full local suite. Ignore CI/Actions.
 - No local Go tests were run in this editing session.
+
+## Continuation — static trace of synthesized error 92
+
+- `procedureGoSubStatefulTargetTail` appends `uninitializedForBoundary()`, an `ast.ErrorStatement` whose literal number is 92, at the skipped For/For Each boundary.
+- `ExecuteStatement` evaluates the number and calls `Err.Raise`; `errObject.InvokeMember("Raise")` stores the number/description/source in the context's `errState` before returning a `runtime.RuntimeError`.
+- The procedure frame maps the error and calls `recordRuntimeErrorAt` before transferring to its configured handler.
+- The handler test now reads `Err.Number` as its first statement. The earlier local report showing zero predates this test adjustment; do not treat it as confirmation of a remaining runtime bug.
+- Re-run the focused GoSub boundary and midpoint tests on latest main. If the assertion still fails, use the new `Int64=` diagnostic value before changing runtime code.
+- No production code changed and no Go tests were run in this editing session. Ignore CI/Actions.
