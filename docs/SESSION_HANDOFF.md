@@ -1157,3 +1157,10 @@ Important newly verified contract conflict:
 - Failure in `TestHostArgumentTransactionRegistryWALRejectsTrailingSnapshotJSON/payload` occurred during test setup: a `json.RawMessage` cannot be marshaled when its raw bytes contain two top-level JSON values. This is correct behavior of `encoding/json`; a valid enclosing JSON envelope cannot embed such trailing top-level payload bytes as one RawMessage value.
 - Commit `3dccb350981564b5395e795c565ffedb3014d083` changes the payload subtest to invoke `decodeSingleWALSnapshotJSON` directly on the payload bytes plus trailing JSON. The envelope subtest remains an end-to-end WAL open test. Production code unchanged.
 - Run focused trailing JSON and adjacent strict snapshot tests, then full local Go suite. Ignore CI/Actions. No tests were executed through GitHub editing; status remains unverified.
+
+
+## Continuation — rejected transaction cleanup zero value
+
+- Failure: `TestHostArgumentTransactionRejectedCleanupErrorZeroValueIsSafe` showed `RetryCleanup()` returned nil for a zero-value error because nil `transaction` was conflated with a successfully completed cleanup.
+- Commit `6ae4ce61542b06f1fcf7ee25f5f2e95d8320a107` adds explicit `cleanupComplete` state. Successful Close marks completion; later retries remain no-ops. A missing handle without completion returns an error wrapping `ErrInvalidHostArgumentTransaction`. The same guard is used for transfer and owner retry paths.
+- Validate focused zero-value/retry/transfer/owner tests and broader transaction cleanup tests, then full local Go suite. Ignore CI/Actions. Tests were not executed via GitHub editing; status unverified.
