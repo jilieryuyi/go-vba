@@ -60,7 +60,7 @@ func (c *EvaluationContext) validateHostArrayArgumentMetadata(parameter *ast.Par
 		}
 		actualName, actualIdentity, annotated := metadata.ElementDefault.EnumType()
 		if !annotated || !strings.EqualFold(actualName, enumName) || actualIdentity != enumIdentity {
-			return fmt.Errorf("%w: Host array %s element default does not carry the declared Enum identity", ErrUnsupportedArgument, parameter.Name)
+			return fmt.Errorf("%w: Host array %s element default Enum identity mismatch (got name %q, identity %q, annotated %t; want name %q, identity %q)", ErrUnsupportedArgument, parameter.Name, actualName, actualIdentity, annotated, enumName, enumIdentity)
 		}
 	}
 	if udtName := c.declaredUDTType(parameter.Type); udtName != "" {
@@ -186,6 +186,14 @@ func (c *EvaluationContext) snapshotHostArrayArgumentMetadata(requests []hostArr
 			return nil, nil, err
 		}
 		metadataByInput[request.inputIndex] = metadata.Clone()
+	}
+	// Keep the returned alias map canonical even if a caller supplied a
+	// partially populated snapshot containing explicit empty entries. Empty
+	// identities are absence of alias information, never alias keys.
+	for inputIndex, identity := range identityByInput {
+		if identity == "" {
+			delete(identityByInput, inputIndex)
+		}
 	}
 	return metadataByInput, identityByInput, nil
 }
