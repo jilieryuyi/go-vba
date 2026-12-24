@@ -1,3 +1,24 @@
+## 2026-12-25 — Restore sibling-progress accounting in Host cleanup retry queues
+
+- [x] Re-audited the three retry helpers against the existing `TestCleanupCompletionBlockDoesNotMaskSiblingProgress` regression and the recorded contract in this plan.
+- [x] Found a source/plan mismatch: all three helpers tracked a re-entrant dependency block but unconditionally joined `ErrCleanupDependencyBlocked`, even when an independent obligation completed successfully in the same pass. This contradicted the existing test and could make `Close` report failure despite forward progress.
+- [x] Updated Clone Rollback, Stage snapshot, and dependent Stage snapshot retries to track successful completions independently. They now report the blocked sentinel only when blocked work remains and no obligation completed; real Release and ownership-transfer errors remain visible.
+- [x] Reused the existing three-queue regression and existing blocked-only completion regression in `host_argument_test.go`; no new test file or duplicate test was added.
+- [ ] Run `go test -count=1 -run='^(TestCleanupCompletionBlockDoesNotMaskSiblingProgress|TestCloneRollbackTokenCompletionBlockRetainsRetryQueueEntry|TestDependentStageSiblingCleanupFailureDoesNotRepeatSuccessfulRelease)$' -v -parallel=1 -timeout=1m0s .` on synchronized local main.
+- [ ] Run adjacent Host cleanup DAG, cross-queue Close, StageArray metadata ownership, and full local Go tests. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Source/plan mismatch diagnosis | Confirmed across all three retry helpers | 100% |
+| Sibling-progress accounting fix | Committed in `host_argument.go` | 100% code |
+| Existing regression coverage | Reused; covers clone, stage, dependent-stage and blocked-only retry | 100% code |
+| Focused local verification | Not run in this GitHub editing session | 0% |
+| Adjacent and full local verification | Pending focused result | 0% |
+
+Implementation commit: `d7a78669671a60490a8518150d67240789cd069a`. No local Go tests were executed; no pass is claimed. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Reconcile stale StageArray metadata-default failure report
 
 - [x] Compared the supplied failure timestamp (`2026-12-25T06:07:52+08:00`) with the corrective test-fixture commit `8c5d73be2d55ca3135dd91a4e1488a6784b8b801`, created at `2026-12-24T23:32:41Z` (`2026-12-25T07:32:41+08:00`). The reported run predates the correction by about 1 hour 25 minutes and therefore does not test the current `main` fixture.
