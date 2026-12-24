@@ -1,3 +1,21 @@
+## 2026-12-24 — Preserve the explicit retry boundary after partial Clone rollback
+
+- [x] Found a concrete retry-boundary defect in both `Stage` and `StageBatch`: after a provider returns a partial Clone whose initial rollback Release fails, these methods perform the established immediate public `RetryCleanupStatus()` pass. If that second attempt also fails, the method's deferred final-operation hook runs `retryCleanupStatus(false)` and, because the clone error was not marked deferred, makes a third implicit Release attempt before the caller can explicitly retry.
+- [x] Updated both paths to set `cloneErr.deferFirstRetry = true` under `tx.mu` immediately before their immediate public retry. Public `RetryCleanupStatus()` still performs the intended immediate second attempt (it explicitly allows deferred clone retries); if it fails, the terminal final-operation handoff now leaves the obligation queued for the caller's next explicit `RetryCleanup()`. A successful immediate retry removes the queue entry, so the marker has no lingering effect.
+- [x] Reused the existing regression `TestAutomationOwnedReferenceRollbackRetainsInflightPartialCloneCleanup`; its existing assertions already verify two attempts before explicit retry and three afterward. No new test file or weakened assertion was introduced.
+- [ ] Run the focused Stage/StageBatch partial-clone regressions against exact synchronized local SHA. The assistant has not run Go tests in the user's Windows environment.
+- [ ] Continue tracing the separate duplicate Release count in `TestAutomationOwnedReferenceRollbackDuringConcurrentStageBatches`; do not conflate it with the partial-clone retry-boundary fix.
+- [ ] Resolve the Rollback reentrancy failure using the exact local SHA and full output; prior supplied line numbers differ from current remote-main source.
+- [ ] After focused regressions pass, run the full local suite. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Partial Clone extra Release before explicit retry | Fix committed; focused local verification pending | 85% |
+| Concurrent StageBatch duplicate Release | Separate investigation pending | 40% |
+| Rollback Release callback reentrancy | Exact local revision/output still needed | 35% |
+| Focused Windows regression suite | Awaiting exact-SHA execution | 0% |
+| Full local Go test suite | Pending focused verification | 0% |
+
 ## 2026-12-24 — Analyze newly reported Release-count regressions
 
 - [x] Recorded the user's latest failures: concurrent StageBatch first candidate Release count is 2 rather than 1; partial-clone Release attempts are 3 rather than 2 before explicit retry; Rollback reentrancy reports a transient Release failure.
