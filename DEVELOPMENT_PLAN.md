@@ -618,3 +618,6 @@ Commits:
 - `0f32f47aa38a02343225f0ac5f62a69387c6ac2b` — correct delayed claimant expectation and add terminal cleanup diagnostics.
 - `7d2260b655f54d6562f31a69f38ca5d5063d4606` — fix diagnostic counter assignment.
 - Tests were not executed in this environment; no pass is claimed.
+
+
+- Follow-up correction: `17af3839e77ec9acd96770def3a4a7b3a020f11e` fixes the in-flight clone diagnostic counter declaration. Latest test source is now syntactically normalized by inspection; compilation and test execution remain unverified.
