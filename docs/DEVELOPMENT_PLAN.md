@@ -5331,3 +5331,11 @@ Code commit: `11736b7c3653d49e9846356ef8049c2e0c211106`.
 - [x] Reconciled the existing StageBatch regression with the current explicit retry contract: the initial Clone rollback attempt occurs inside CloneOwnedAutomationValue; StageBatch independently releases earlier successful candidate owners and retains the failed Clone scope without retrying it again before returning.
 - [x] Renamed and updated the same-file test to assert one partial rollback attempt before return, one queued Clone scope, and the second attempt only after explicit RetryCleanup.
 - [ ] Run the focused regression and adjacent StageBatch panic/concurrency tests locally, then Runtime package and full local suite. No Go tests ran in this session; CI/Actions excluded.
+
+
+## 2026-12-25 — Interface-view named setter and Set dispatch fixes
+
+- Corrected named Host Property Let/Set validation to distinguish Optional index parameters from the required final assigned value.
+- Preserved public interface argument names in returned Host write-back snapshots after private implementation parameter remapping.
+- Prioritized typed class-interface assignment dispatch for scalar and indexed source-level Let/Set paths.
+- Verification pending local Go execution; no test pass claimed. CI/Actions excluded.
