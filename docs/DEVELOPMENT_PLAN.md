@@ -4406,3 +4406,25 @@ The supplied failure log matches an earlier source/test revision, not the curren
 | Production fix and local verification | Not started; no reproducible defect established here | 0% |
 
 **Verification boundary:** inspected current-main Windows-only source and existing test names remotely. No Go tests, Windows tests, or race tests were executed. CI results are excluded.
+
+
+## 2026-12-24 — Prevent SAFEARRAY transfer with pending temporary cleanup
+
+- [x] Identified an ownership gap in `TransferToVariant`: `Element()` can retain a failed temporary VARIANT cleanup on the SAFEARRAY wrapper when no caller scope is supplied, but transfer previously detached the descriptor without draining that retained cleanup.
+- [x] Updated transfer to reserve the descriptor, wait for active readers, retry retained temporary cleanup, and only then disown the descriptor from its resource scope.
+- [x] Kept the transfer reservation visible to reentrant COM callbacks by recording the callback OS-thread ID; a callback that re-enters `Close` receives `ErrAutomationResourceCleanupInProgress` instead of deadlocking.
+- [x] Added `TestNativeAutomationSafeArrayTransferRetriesPendingVariantCleanup` to the existing `automation_safearray_windows_test.go`; it verifies failed cleanup prevents transfer, retry permits transfer, and callback reentrancy does not deadlock.
+- [ ] Execute the new and adjacent transfer/read/close tests on Windows/amd64, including `go test -race` where supported.
+- [ ] Run the full local suite after focused Windows tests pass; preserve complete output and ignore CI results.
+- [ ] Reconcile the earlier three failure reports with the exact local worktree SHA and test source; they still do not match current-main test identities/assertions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Find pending-cleanup ownership gap at transfer boundary | Complete | 100% |
+| Production transfer fix | Committed to main; not locally executed | 100% implementation |
+| Regression added to existing Windows test file | Committed to main; not locally executed | 100% implementation |
+| Windows focused and race verification | Pending Windows/amd64 host | 0% |
+| Earlier failure-output revision reconciliation | Pending originating worktree metadata | 0% |
+| Full local verification | Pending focused tests | 0% |
+
+**Verification boundary:** source-level change and regression committed; no Go tests were executed in this session. The Windows-only code requires Windows/amd64 execution. CI results are excluded.
