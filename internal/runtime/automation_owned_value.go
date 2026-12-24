@@ -428,8 +428,16 @@ func (owned *AutomationOwnedValue) Close() error {
 	failed := make([]*AutomationResourceScope, 0)
 	for i := len(scopes)-1; i >= 0; i-- {
 		if err := scopes[i].Close(); err != nil {
-			result = errors.Join(result, automationOwnedCleanupError(err))
-			failed = append(failed, scopes[i])
+			// A scope may report only that one of its resources is already
+			// being released independently. That resource remains attached to
+			// the scope until its active callback finishes, so retaining the
+			// whole scope on this owner would strand a stale pending entry after
+			// the resource detaches. Keep the scope only for substantive errors.
+			cleanupErr := automationOwnedCleanupError(err)
+			result = errors.Join(result, cleanupErr)
+			if cleanupErr != nil {
+				failed = append(failed, scopes[i])
+			}
 		}
 	}
 
