@@ -1061,3 +1061,12 @@
 - Static source audit confirmed the runtime consumes matching `Exit Property` at the procedure boundary and then reads the Function/Property Get return slot. The new assertion turns that behavior into an explicit regression check.
 - Commit: 284cce678ad1b2e10639571c21d79e8bf2fd4dce (`test: assert Property Get value after Exit Property`).
 - Focused Go test and full suite are still pending local execution. This session cannot run Go tests; no pass is claimed. CI results are ignored.
+
+
+## 2026-12-25 — Module Static cleanup-token retry reconciliation
+
+- Repository baseline: `main` at `87b96197c173dbdffe3baf0744eca6e6fddc55a1`; the HEAD commit is documentation-only relative to `6f3c8cfeca917ca6a77fc3ba741f453fcc3bebdc`.
+- Reconciled `TestModuleStaticResetRetainsEnvironmentDependencyTokenAcrossRetry` in the existing `internal/interpreter/module_static_test.go`. The current test expects the retained dependency token to transfer to `cleanupOwnerEnvironmentRetry` after the initial Release failure, and expects the token/registry attachment to be fully discharged after successful retry.
+- The shared Environment regression in `internal/interpreter/environment_close_test.go` verifies the same token-transfer contract independently. Related tests remain consolidated; no new test file was added.
+- A failure asserting that the token remains owned by the initial Environment-close owner is stale relative to current main. Do not change production cleanup ownership to satisfy that obsolete expectation. First compare the user's exact local HEAD and worktree status.
+- Validation status: focused tests not executed in this GitHub editing session; interpreter package and full local suite remain pending. No local pass is claimed. CI/Actions results are intentionally ignored.
