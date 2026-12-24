@@ -666,7 +666,11 @@ func (c *EvaluationContext) WritePrintSpacesFileNumber(number int, count int64) 
 	if count < 0 {
 		return runtime.ErrInvalidProcedureCall
 	}
-	if count > int64(int(^uint(0)>>1)) {
+	// strings.Repeat grows its Builder with spare capacity. Reject counts
+	// above half the maximum int before allocation so a representable int
+	// cannot overflow the builder's capacity calculation and panic.
+	maxRepeatCount := int64(int(^uint(0)>>1) / 2)
+	if count > maxRepeatCount {
 		return runtime.ErrOverflow
 	}
 	// MS-VBAL §5.4.5.8 applies Spc's modulo rule before considering
@@ -711,7 +715,10 @@ func (c *EvaluationContext) PositionPrintFileNumber(number int, column int64) er
 		}
 	}
 	maxInt := int64(int(^uint(0) >> 1))
-	if column-1 > maxInt {
+	// Tab may later materialize the gap with strings.Repeat. Its Builder
+	// requires headroom for growth even when the requested count fits int.
+	maxRepeatCount := maxInt / 2
+	if column-1 > maxRepeatCount+int64(file.lineColumn) {
 		return runtime.ErrOverflow
 	}
 	target := int(column - 1)
