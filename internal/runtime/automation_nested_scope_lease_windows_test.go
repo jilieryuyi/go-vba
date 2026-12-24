@@ -68,7 +68,10 @@ func TestNativeVariantNestedDecodeReusesOuterScopeLeaseDuringClose(t *testing.T)
 	if value.Value != "nested-lease" {
 		t.Fatalf("decoded value = %#v", value.Value)
 	}
-	if !result.initialized {
+	result.mu.Lock()
+	initializedDuringLease := result.initialized
+	result.mu.Unlock()
+	if !initializedDuringLease {
 		t.Fatal("source VARIANT was cleared while outer lease remained active")
 	}
 
@@ -90,8 +93,11 @@ func TestNativeVariantNestedDecodeReusesOuterScopeLeaseDuringClose(t *testing.T)
 	result.mu.Lock()
 	initialized := result.initialized
 	result.mu.Unlock()
-	if initialized {
-		status := scope.Status()
-		t.Fatalf("source VARIANT remains initialized after final Close (resourceDone=%v scopeStatus=%+v)", resource.isDone(), status)
+	status := scope.Status()
+	if initialized || !resource.isDone() || !status.CleanupComplete {
+		t.Fatalf("source VARIANT cleanup incomplete after final Close (initialized=%v resourceDone=%v scopeStatus=%+v)", initialized, resource.isDone(), status)
+	}
+	if got := result.layout.vt; got != uint16(AutomationVTEmpty) {
+		t.Fatalf("VariantClear left source VARTYPE %#x, want VT_EMPTY", got)
 	}
 }
