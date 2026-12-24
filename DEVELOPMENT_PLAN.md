@@ -430,3 +430,25 @@ The source trace found a deterministic test-harness deadlock in `TestAutomationO
 | Local Go verification | Not run in this GitHub-only session | 0% |
 
 No production synchronization or expected callback counts were changed in this follow-up. The existing Runtime test file remains the home for these regressions; CI remains excluded.
+
+
+## Runtime follow-up — latest local failures and targeted diagnostics (2026-12-24)
+
+The latest supplied local run still reports three failures. The StageBatch case reports a second partial-clone cleanup attempt before the peer cleanup callback is released. The Rollback case reaches its explicit retry but that retry still returns the original transient Release error. The Commit case still times out; the supplied summary omits the goroutine dump that the current main test emits on that timeout, so the complete focused-test output is still needed before changing production synchronization.
+
+### Changes on main
+
+- [x] In `TestAutomationOwnedReferenceStageBatchQueuesCloneCleanupDuringAnotherCleanupPass`, assert that exactly one transaction cleanup operation is active at the moment the concurrent failed Clone is admitted. If the duplicate attempt persists, its failure now includes that admission count and the recorded cleanup order.
+- [x] In `TestAutomationOwnedReferenceTransactionRollbackReleaseCanReenter`, retain the transaction snapshot clone pointer and include its actual Release-attempt count plus callback count if the explicit retry fails.
+- [x] Keep the Commit timeout's all-goroutine stack dump. The latest user-provided summary contains only the first failure line; it does not establish whether the local checkout includes that diagnostic revision.
+
+### Current status
+
+| Work item | Status | Progress |
+|---|---|---:|
+| StageBatch duplicate partial Clone Release | Overlap guard is present; new assertion will verify the active-operation precondition and expose cleanup order | 70% |
+| Rollback transient Release retry | Retry failure remains unexplained; new diagnostic distinguishes resource retry count from callback count | 55% |
+| Reentrant Commit timeout | Still open; need full goroutine dump from exact current main | 50% |
+| Local focused verification | Not run in this GitHub-only session | 0% |
+
+Latest test-diagnostic commit: `ae7218a746fb3ed5bec8439444487df01ab3face`. No production behavior or expected cleanup counts were changed. Before the next source-level production patch, sync this commit and run the three focused tests individually with `-count=1 -v`; preserve the complete Commit timeout output. CI results remain excluded.
