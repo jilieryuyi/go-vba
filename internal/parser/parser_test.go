@@ -642,6 +642,27 @@ func TestParameterArraySuffixIsIncludedInSourceSpan(t *testing.T) {
 	}
 }
 
+func TestParseExplicitParameterArrayRank(t *testing.T) {
+	for _, tc := range []struct {
+		source string
+		rank   int
+	}{
+		{source: "Sub Run(values())\nEnd Sub", rank: 0},
+		{source: "Sub Run(matrix(,))\nEnd Sub", rank: 2},
+		{source: "Sub Run(tensor(,,))\nEnd Sub", rank: 3},
+	} {
+		procedure := parseProcedure(t, tc.source)
+		if len(procedure.Parameters) != 1 {
+			t.Fatalf("%q: got %d parameters", tc.source, len(procedure.Parameters))
+		}
+		parameter := procedure.Parameters[0]
+		if !parameter.IsArray || parameter.ArrayRank != tc.rank {
+			t.Errorf("%q: parameter array shape = IsArray:%t rank:%d, want rank:%d",
+				tc.source, parameter.IsArray, parameter.ArrayRank, tc.rank)
+		}
+	}
+}
+
 func TestParsePropertyGet(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
