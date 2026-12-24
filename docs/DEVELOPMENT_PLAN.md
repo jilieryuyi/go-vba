@@ -5426,3 +5426,5 @@ Code commit: `11736b7c3653d49e9846356ef8049c2e0c211106`.
 | Adjacent proxy/property regression verification | Pending focused execution | 0% |
 | Full local Go suite | Pending focused execution | 0% |
 
+
+- Follow-up hardening: a getter now captures its cache epoch before calling Host code and publishes the returned snapshot only if that epoch and the shared storage revision are unchanged when the callback returns. This also blocks stale cache publication during re-entrant reads on proxies without a stable shared identity.

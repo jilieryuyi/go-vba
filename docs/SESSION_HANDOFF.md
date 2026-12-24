@@ -635,3 +635,5 @@ Next actions:
 - Next focused command:
   `go test ./internal/interpreter -run '^(TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext|TestHostObjectNamedPropertySetThroughInterfaceView|TestInterfaceViewPropertySetThroughVBAAssignmentSyntax)$' -count=1 -v -timeout 30s`
 - Then run relevant proxy-revision and external property ByRef tests, followed by the full local suite. No Go tests were run in this session. Ignore CI/Actions results.
+
+- Latest follow-up commit `9302b4725ae11c86fee0f3206a979ff4449b9299` captures the cache epoch before invoking Property Get and suppresses cache publication if re-entrant writes changed it during the callback. Main HEAD after this code change: `9302b4725ae11c86fee0f3206a979ff4449b9299`.

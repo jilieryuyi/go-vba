@@ -1214,3 +1214,5 @@
 | Focused and adjacent regression tests | Awaiting local run | 0% |
 | Full local suite | Pending focused verification | 0% |
 
+
+- Additional re-entrancy guard: Property Get captures the local cache epoch before Host dispatch and only publishes the borrowed snapshot if neither the epoch nor shared storage revision changed during the callback. This covers re-entrant mutation even when the Host receiver cannot provide a stable identity.
