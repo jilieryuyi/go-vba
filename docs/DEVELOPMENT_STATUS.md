@@ -1,3 +1,10 @@
+## 2026-12-25 — Host cleanup regression triage
+
+- `host_argument_test.go`: corrected the fork/join dependency fixture direction and the partial pending-clone retry fixture accounting (commit `45e9e366a30050996be9f441dbd8499faf2af5c3`).
+- `internal/interpreter/gosub_test.go`: current remote `main` already contains the `wantCInt int64` field used by the selector midpoint-to-even test; the reported compile error indicates the local checkout is behind or differs from remote `main`.
+- Remaining: `TestStageArrayPartialNestedCloneRollbackCompletesBeforeHostClose` still reports a failed retry on its second adapter Close. Release-attempt accounting needs a focused trace before modifying production behavior or test expectations.
+- Verification: no Go tests run in this remote GitHub editing session. CI/Actions ignored; no test pass claimed.
+
 ## 2026-12-25 — Host ByRef location nil-reference validation
 
 - `host_procedure.go`: fixed `snapshotHostArgumentLocations` so a nil reference for a non-Missing ByRef argument reaches the existing nil/typed-nil check and returns `ErrUnsupportedArgument`, instead of being silently skipped.
