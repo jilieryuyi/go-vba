@@ -1907,7 +1907,20 @@ func (tx *AutomationOwnedReferenceTransaction) closeOwnersIsolated(owners []*Aut
 	// the ledger here as well, so an owner skipped due to an overlapping claim
 	// cannot leave an orphaned sequence after the other claimant has completed.
 	tx.prunePendingOrderLocked()
+	// Rollback can hand its terminal owner batch to this isolated path while a
+	// different cleanup callback is already in flight. The final Stage
+	// operation may leave before this isolated batch drops the terminal
+	// counter; its final-operation handoff then correctly declines to retry.
+	// Complete that handoff here, after the last terminal cleanup claimant has
+	// exited, so deferred partial-Clone scopes cannot be stranded.
+	retryTerminalCloneCleanup := tx.closed &&
+		tx.activeOperations == 0 && tx.activeCleanupOperations == 0 &&
+		tx.activeTerminalCleanupOperations == 0 && len(tx.pendingCloneCleanup) != 0
 	tx.mu.Unlock()
+	if retryTerminalCloneCleanup {
+		_, retryErr := tx.retryCleanupStatus(true)
+		cleanupErr = errors.Join(cleanupErr, retryErr)
+	}
 	return cleanupErr
 }
 
