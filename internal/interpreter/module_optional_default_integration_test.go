@@ -154,7 +154,7 @@ func TestOptionalVariantPreservesMissingEmptyAndNothingKinds(t *testing.T) {
 	module := &ast.Module{Declarations: []ast.Declaration{
 		procedure("EchoOptional", ast.FunctionProcedure, []*ast.Parameter{{
 			Name: "value", Passing: ast.ByVal, Optional: true, Type: variantType,
-		}}, variantType, "EchoOptional = value"),
+		}}, variantType, "If IsObject(value) Then\nSet EchoOptional = value\nElse\nEchoOptional = value\nEnd If"),
 	}}
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatal(err)
