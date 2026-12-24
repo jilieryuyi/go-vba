@@ -4546,6 +4546,7 @@ The supplied failure log matches an earlier source/test revision, not the curren
 - [x] Confirm the portable transfer regression is colocated in `internal/runtime/automation_resources_test.go` and contains both the single-resource and dependency-group subtests.
 - [x] Confirm `TestNativeAutomationSafeArrayDecodeHoldsScopeLeaseAcrossAllElements` is Windows-specific and resides in `internal/runtime/automation_safearray_decode_lease_windows_test.go`; it blocks the first element callback, waits until the source scope publishes closing, then verifies both elements decode before source cleanup.
 - [x] Reconfirm `TransferTo` and `TransferResourcesTo` reject a source scope whose Close has been requested. No production edit is warranted from the currently available evidence.
+- [x] Cross-check the lease handoff: `BeginUse` rejects a closed/closing scope and increments `activeUses` under the scope mutex; the release closure decrements and broadcasts at zero; `Close` publishes the close attempt before waiting; `WaitForClose` observes that attempt. This is consistent with the intended lease barrier by source inspection only.
 - [ ] On the originating local checkout, capture `git branch --show-current`, `git rev-parse HEAD`, and `git status --short`; synchronize to main only after preserving any intended local changes.
 - [ ] Run portable regression: `go test ./internal/runtime -run '^TestAutomationResourceTransfersRejectClosedSourceWithPendingCleanup$' -count=1 -v`.
 - [ ] On Windows/amd64, run native regression: `go test ./internal/runtime -run '^TestNativeAutomationSafeArrayDecodeHoldsScopeLeaseAcrossAllElements$' -count=1 -v`.
@@ -4554,6 +4555,7 @@ The supplied failure log matches an earlier source/test revision, not the curren
 | Work item | Status | Progress |
 |---|---|---:|
 | Verify exact current-main transfer test and implementation | Complete by source inspection | 100% |
+| Cross-check BeginUse/Close/WaitForClose lease handoff | Complete by source inspection | 100% |
 | Verify exact Windows decode-lease test and platform requirement | Complete by source inspection | 100% |
 | Provide reproducible focused commands | Complete | 100% |
 | Obtain originating local checkout metadata | Blocked on local environment | 0% |
