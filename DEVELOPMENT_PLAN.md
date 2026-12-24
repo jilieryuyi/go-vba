@@ -824,3 +824,19 @@ Gate correction commit: `ae735befc3632a5f494d661c243098bad2ef00e1`.
 | Multiple cleanup-panic independent retention | Root cause narrowed; implementation pending | 45% |
 | Focused StageBatch regressions | Failing on supplied run; local execution pending | 0% |
 | Runtime package and full local suite | Pending focused fixes | 0% |
+
+
+### Follow-up implementation — isolated terminal cleanup handoff
+
+- [x] Implemented a terminal quiescence handoff at the end of `closeOwnersIsolated`: after decrementing the isolated terminal/cleanup counters, if Rollback is closed, all admitted operations and cleanup claimants have exited, and partial-Clone cleanup remains queued, run the terminal retry.
+- [x] This closes the handoff gap where the final admitted Stage operation can finish while an isolated Rollback cleanup batch is still active; the operation-level handoff correctly skips while the terminal counter is nonzero, and previously nothing retried the Clone scope after that counter reached zero.
+- [ ] Verify `TestAutomationOwnedReferenceStageBatchQueuesCloneCleanupDuringAnotherCleanupPass` and inspect for duplicate terminal retries under overlapping isolated batches.
+- [ ] Continue investigating the two StageBatch ordering / multiple-panic failures; do not treat the above fix as resolving them.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Rollback quiescence handoff for deferred Clone cleanup | Implementation committed; targeted test not run | 80% |
+| StageBatch mixed owner/Clone reverse-acquisition ordering | Investigation ongoing | 55% |
+| Multiple cleanup-panic independent retention | Investigation ongoing | 45% |
+| Focused StageBatch regressions | Pending executable test access | 0% |
+| Runtime package and full local suite | Pending | 0% |
