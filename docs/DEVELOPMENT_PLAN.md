@@ -6287,3 +6287,17 @@ Latest plan-only follow-up is based on `f025f7aa38f8fb9689b1f0243b8f91447ea3f832
 |---|---|---:|
 | On Error GoTo -1 with nested On...GoSub return-frame regression | Committed on main; unverified | 100% |
 | Focused error-reset/GoSub state tests | Awaiting local run | 0% |
+
+## 2026-12-25 — Audit division-result assertions in GoSub regressions
+
+- [x] Audited the remaining `/` arithmetic cases in `internal/interpreter/gosub_test.go` after the two For Each fixes.
+- [x] Confirmed the other division-result regressions already read their quotient through `Float64()`; their `Int64()` maps cover only Long counters, error numbers, and line numbers.
+- [x] No additional subtype-mismatched assertion or evidence of a production GoSub continuation defect was found in this targeted audit; no speculative runtime changes were made.
+- [ ] Await synchronized local focused-test output before deciding whether the continuation implementation needs changes. No Go tests were run in this editing session. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| GoSub division-result assertion audit | Completed for `gosub_test.go` | 100% |
+| Runtime verification of For Each Resume Next regressions | Awaiting local focused run | 0% |
+
+---
