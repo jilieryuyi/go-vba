@@ -4917,3 +4917,11 @@ The supplied failure log matches an earlier source/test revision, not the curren
 3. [ ] Run semantic and interpreter focused tests locally with `-count=1`; then run the full interpreter package and repository suite. Ignore CI.
 
 **Progress:** static registration/catalog audit complete; local test execution remains pending.
+
+
+### Follow-up: guard function catalog uniqueness
+
+1. [x] Add a regression test rejecting case-insensitive duplicate names within `vbaBuiltinFunctions`.
+2. [ ] Execute `go test ./internal/semantic ./internal/interpreter -count=1` locally, followed by the full repository suite; ignore CI.
+
+**Progress:** regression added; local execution remains pending.
