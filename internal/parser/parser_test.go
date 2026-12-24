@@ -643,9 +643,34 @@ func TestParameterArraySuffixIsIncludedInSourceSpan(t *testing.T) {
 }
 
 func TestParsePropertyGet(t *testing.T) {
-	proc := parseProcedure(t, "Public Property Get Count() As Long\nCount = 1\nEnd Property")
-	if proc.Kind != ast.PropertyGetProcedure || proc.Name != "Count" || proc.ReturnType == nil {
-		t.Fatalf("unexpected property: %#v", proc)
+	for _, tc := range []struct {
+		name   string
+		source string
+		want   string
+	}{
+		{
+			name:   "ordinary result assignment",
+			source: "Public Property Get Count() As Long\nCount = 1\nEnd Property",
+			want:   "Count",
+		},
+		{
+			name:   "Name result assignment",
+			source: "Public Property Get Name() As String\nName = \"nested\"\nEnd Property",
+			want:   "Name",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			proc := parseProcedure(t, tc.source)
+			if proc.Kind != ast.PropertyGetProcedure || proc.Name != tc.want || proc.ReturnType == nil {
+				t.Fatalf("unexpected property: %#v", proc)
+			}
+			if len(proc.Body) != 1 {
+				t.Fatalf("property body has %d statements, want 1", len(proc.Body))
+			}
+			if _, ok := proc.Body[0].(*ast.AssignmentStatement); !ok {
+				t.Fatalf("property body statement = %T, want assignment", proc.Body[0])
+			}
+		})
 	}
 }
 
