@@ -1011,6 +1011,31 @@ func (tx *AutomationOwnedReferenceTransaction) closeRejectedStage(owner *Automat
 		tx.mu.Unlock()
 		return cause
 	}
+	// A concurrent RetryCleanup pass may have detached, released, and
+	// forgotten this owner after the optimistic publication above but before
+	// this caller acquired cleanupMu. In that case the in-flight marker is
+	// already gone; the owner's terminal state is the remaining evidence that
+	// another cleanup path discharged the obligation. Never interpret the
+	// absent marker as permission to Release the same owner a second time.
+	if owner.isClosedAndClean() {
+		remaining := tx.pending[:0]
+		for _, existing := range tx.pending {
+			if existing != owner {
+				remaining = append(remaining, existing)
+			}
+		}
+		tx.pending = remaining
+		immediateRemaining := tx.pendingImmediate[:0]
+		for _, existing := range tx.pendingImmediate {
+			if existing != owner {
+				immediateRemaining = append(immediateRemaining, existing)
+			}
+		}
+		tx.pendingImmediate = immediateRemaining
+		delete(tx.pendingOrder, owner)
+		tx.mu.Unlock()
+		return cause
+	}
 	// Otherwise remove the optimistic queue entry and claim it in-flight
 	// atomically under tx.mu, so no retry pass can detach it after this point.
 	remaining := tx.pending[:0]
