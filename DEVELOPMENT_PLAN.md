@@ -2329,3 +2329,20 @@ Test commit: `d1bde8363510aed34398e8eb16bf16568012b128`. This is a test-fixture 
 | Focused and full local Go execution | Blocked; not run | 0% |
 
 Audit-only follow-up to `2851ff2a7901d8dc244f5094d134d13945ff7847`; no production code or test behavior changed in this pass.
+
+
+## 2026-12-25 — Runtime Variant array/UDT ownership audit
+
+- [x] Traced `ArrayWithBounds`, `ArrayElementDefault`, `ArrayAt`, `SetArrayAt`, and `Variant.Clone` against the ownership-aware clone/close paths.
+- [x] Confirmed that ordinary `Variant.Clone` intentionally creates an unowned structural copy (it clears object lease/ownership metadata recursively); acquiring independent native references is the separate responsibility of `CloneOwnedObjectReferences`.
+- [x] Confirmed that `SetArrayAt` retains the incoming element before publishing it, commits the replacement before draining the replaced element, and preserves failed cleanup in the array cleanup state for retry. A cleanup error therefore means the assignment may already be committed, as documented by its returned error.
+- [x] Confirmed that owned graph cloning acquires array defaults before materialized elements and UDT fields in sorted order; rollback walks the transaction's acquisition list in reverse. Cleanup walks array elements in reverse, then the default, and UDT fields in reverse sorted order.
+- [x] Reviewed existing runtime regression coverage for array default retention, default cleanup retry, partial array/UDT clone rollback, panic-safe rollback, repeated aliases, replacement commit semantics, and nested cleanup retry. No additional production defect was established by this static pass.
+- [ ] Execute the relevant runtime tests locally; blocked by the unavailable local checkout. No runtime pass is claimed.
+- [ ] Continue with caller-side ownership transfer/temporary Variant audit around UDT constructors and array coercion call sites; then run focused and full tests when a checkout is available.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Variant array/UDT ownership implementation audit | Complete; no confirmed production defect found | 100% |
+| Runtime ownership regression execution | Not run; checkout unavailable | 0% |
+| Caller-side constructor/coercion ownership audit | Pending | 0% |
