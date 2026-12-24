@@ -521,7 +521,7 @@ func TestSourceByRefAliasStageRetainsNestedUDTObjectGraph(t *testing.T) {
 		Declarations: []ast.Declaration{
 			&ast.UserTypeDeclaration{Name: recordType.Name, Fields: []*ast.VariableDeclarator{
 				{Name: "Count", Type: &ast.TypeReference{Name: "Long"}},
-				{Name: "Child", Type: &ast.TypeReference{Name: className, IsObject: true}},
+				{Name: "Child", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 			}},
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "source", Type: recordType}}},
 			procedure("MutateSourceByRefAliasOwnedGraph", ast.SubProcedure, []*ast.Parameter{

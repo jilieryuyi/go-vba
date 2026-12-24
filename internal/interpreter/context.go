@@ -3625,11 +3625,7 @@ func indexedExternalPropertyAliasWriteThrough(cell *variable) bool {
 		case variableStoragePath:
 			identity = current.parent
 		case externalPropertyReferenceKey:
-			if current.typeName == "" {
-				return false
-			}
-			emptyArguments := fmt.Sprintf("%#v", []externalBoundPropertyArgumentIdentity{})
-			return current.arguments != emptyArguments
+			return current.typeName != "" && current.indexed
 		default:
 			return false
 		}

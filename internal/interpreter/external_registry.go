@@ -527,6 +527,7 @@ type externalPropertyReferenceKey struct {
 	member         string
 	dispatch       string
 	arguments      string
+	indexed        bool
 }
 
 type externalPropertyArgumentIdentity struct {
@@ -731,7 +732,14 @@ func externalPropertyReferenceIdentity(object runtime.Object, bound *semantic.Bo
 	typeName := ""
 	typeIdentity := ""
 	dispatch := ""
+	indexed := len(arguments) != 0
 	if bound != nil {
+		for _, parameter := range bound.Member.Parameters {
+			if !parameter.IsLCID && !parameter.IsRetval {
+				indexed = true
+				break
+			}
+		}
 		typeName = strings.ToLower(bound.TypeName)
 		typeIdentity = bound.TypeIdentity.Key()
 		if typeIdentity == "||" || typeIdentity == "" {
@@ -741,7 +749,7 @@ func externalPropertyReferenceIdentity(object runtime.Object, bound *semantic.Bo
 	}
 	return externalPropertyReferenceKey{
 		receiver: receiver, typeName: typeName, typeIdentity: typeIdentity, member: strings.ToLower(memberName),
-		dispatch: dispatch, arguments: argumentKey,
+		dispatch: dispatch, arguments: argumentKey, indexed: indexed,
 	}
 }
 
