@@ -4740,6 +4740,32 @@ func TestAutomationResourceScopeWaitForCloseObservesDeferredCleanupFailure(t *te
 	}
 }
 
+func TestAutomationResourceScopeCloseRequestCompletesAfterEmptyScopeLease(t *testing.T) {
+	var scope AutomationResourceScope
+	release, err := scope.BeginUse()
+	if err != nil { t.Fatalf("BeginUse: %v", err) }
+
+	closeDone := make(chan error, 1)
+	go func() { closeDone <- scope.Close() }()
+	waitForAutomationScopeClosing(t, &scope)
+
+	waitDone := make(chan error, 1)
+	go func() { waitDone <- scope.WaitForClose() }()
+	release()
+
+	if err := <-closeDone; err != nil { t.Fatalf("Close: %v", err) }
+	select {
+	case err := <-waitDone:
+		if err != nil { t.Fatalf("WaitForClose: %v", err) }
+	case <-time.After(time.Second):
+		t.Fatal("WaitForClose did not finish after empty-scope lease release")
+	}
+	status := scope.Status()
+	if !status.CloseRequested || status.Closing || status.ActiveUses != 0 || !status.CleanupComplete {
+		t.Fatalf("final empty-scope status = %+v, want requested/complete with no active close", status)
+	}
+}
+
 func TestAutomationResourceScopeWaitForCloseWaitsForLeaseAndCleanup(t *testing.T) {
 	cleanupStarted := make(chan struct{})
 	finishCleanup := make(chan struct{})
