@@ -1,3 +1,29 @@
+## 2026-12-25 — Gate-open retry reaches the same pre-removal marker-read failure
+
+- [x] Trace `TestFileMutationBatchRecoveryLeaseReleaseRetriesAfterGateOpenFailure`: the test temporarily replaces the operation gate file with a directory, expects Release to reject that gate, restores the original gate file, and retries the same lease.
+- [x] Identify the reported failure point: the retry passes the restored gate-open/lock stage and fails later while reading the recovery marker, before marker removal or directory sync. The gate-open failure itself is therefore not the failing assertion; the retry is not being completed.
+- [x] Verify remote `main` Release acquires and validates the root-relative gate before reading the marker; failed gate acquisition returns without setting `released`, so the lease remains retryable.
+- [x] Reinspect current Windows marker helper: current source explicitly separates the read-only marker handle from the DELETE-only cleanup handle to accommodate ACL providers where combined read/delete access is problematic. Its errors are returned directly from the platform helper, while the user's repeated `read <hash>.recovery-lock: Access is denied` text still does not match current `Release` wrapping (`read recovery lease before release`) or the current remover's operation-specific errors.
+- [x] Correlate this report with the directory-sync retry, competing-owner, and root-restoration retry reports: each reaches the same marker-read/removal area after its distinct precondition or retry setup, and each carries the same legacy error signature.
+- [ ] Obtain exact local checkout diagnostics (`git rev-parse HEAD`, `git status --short --branch`, `go env GOOS GOARCH`) and local implementations of Release, gate open, marker read, and marker removal. Until then, remote-main edits would be speculative.
+- [ ] On the exact failing Windows environment, isolate whether Access Denied is raised by the marker read handle open, metadata/read operation, or a different local implementation. Preserve root and file identity validation and handle-relative deletion.
+- [ ] Once source parity and the failing syscall are established, make a narrow fix in the existing platform file; keep regression tests in `host_argument_test.go`.
+- [ ] Rerun gate-open retry, directory-sync retry, root-replacement retry, competing-owner, crash-cleanup, concurrent Release, stale-cleanup/epoch-survival, and sequential Release locally, then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Trace gate replacement and restoration test sequence | Completed | 100% |
+| Confirm gate-open failure leaves Release retryable in remote source | Completed | 100% |
+| Locate retry failure after gate restoration at marker read | Completed | 100% |
+| Correlate repeated legacy marker-read error signature | Completed | 100% |
+| Reconcile exact local checkout/platform | Pending user-local diagnostics | 0% |
+| Identify denied syscall in active build | Pending | 0% |
+| Narrow fix and focused/full local verification | Blocked on diagnostics | 0% |
+
+No production code was changed: current remote `main` already preserves retryability after gate acquisition failure, but the subsequent marker-read error signature remains inconsistent with the fetched implementation. No Go tests were executed in this GitHub editing session. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Directory-sync retry test is blocked before its injected sync boundary
 
 - [x] Trace `TestFileMutationBatchRecoveryLeaseReleaseRetriesAfterDirectorySyncFailure`: the test expects the first Release to unlink the marker and then return the injected `syncDir` error; a second Release should sync the already-removed marker and complete idempotently.
