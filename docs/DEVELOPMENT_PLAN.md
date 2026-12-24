@@ -4623,3 +4623,12 @@ The supplied failure log matches an earlier source/test revision, not the curren
 - [ ] Request local metadata and focused test output before selecting the next code/test change.
 
 **Audit note:** no additional production defect was established by this trace. The reentrant cleanup pass-generation change remains unverified by local Go execution.
+
+## 2026-12-24 — Correct owned-value regression test preconditions
+
+- [x] `TestAutomationOwnedValueRetriesRejectedReplacementWithoutClosingCurrentValue` now pins a real active snapshot before calling `Replace`, establishing the documented rejection condition. It drains that pin before exercising pending-cleanup retries.
+- [x] `TestAutomationOwnedReferenceBeginRetainsNestedCloneRollbackFailure` now asserts the rollback scope is retained on the still-live `cell.owner`, not in `cell.pending`; it verifies the retry clears that owner's pending scope and that the source value is released only when the cell is subsequently closed.
+- [ ] Run both focused tests locally; remote GitHub source review does not execute Go tests.
+- [ ] If focused tests pass, run the reentrant cleanup regression and then the full package suite.
+
+**Validation boundary:** test expectations were corrected to match the existing ownership and Replace contracts. No production code was changed in this step; local test results remain pending.
