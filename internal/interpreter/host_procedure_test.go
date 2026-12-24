@@ -10185,6 +10185,26 @@ func (c *errorPanickingIdentityCoordinator) Identity() string {
 	panic(c.panicErr)
 }
 
+type valuePanickingIdentityCoordinator struct {
+	*atomicHostTransactionCoordinator
+	panicValue any
+}
+
+func (c *valuePanickingIdentityCoordinator) Identity() string {
+	panic(c.panicValue)
+}
+
+func TestSampleHostTransactionCoordinatorIdentityContextualizesNonErrorPanic(t *testing.T) {
+	coordinator := &valuePanickingIdentityCoordinator{
+		atomicHostTransactionCoordinator: &atomicHostTransactionCoordinator{},
+		panicValue: "coordinator identity panic value",
+	}
+	_, err := sampleHostTransactionCoordinatorIdentity(coordinator)
+	if err == nil || !strings.Contains(err.Error(), "Host transaction Coordinator.Identity panicked") {
+		t.Fatalf("identity error = %v, want consistent Coordinator.Identity panic context", err)
+	}
+}
+
 func TestSnapshotHostArgumentTransactionsPreservesCoordinatorIdentityPanicCause(t *testing.T) {
 	panicCause := errors.New("coordinator identity panic cause")
 	coordinator := &errorPanickingIdentityCoordinator{

@@ -647,7 +647,7 @@ func sampleHostTransactionCoordinatorIdentity(coordinator runtime.HostArgumentTr
 				err = fmt.Errorf("Host transaction Coordinator.Identity panicked: %w", cause)
 				return
 			}
-			err = fmt.Errorf("Host transaction coordinator Identity panicked: %v", recovered)
+			err = fmt.Errorf("Host transaction Coordinator.Identity panicked: %v", recovered)
 		}
 	}()
 	return coordinator.Identity(), nil
