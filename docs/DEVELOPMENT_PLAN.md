@@ -6490,3 +6490,22 @@ No production or test code changed in this reconciliation. No Go test pass is cl
 | Focused and full Go tests | Not run in this GitHub editing session | 0% |
 
 No production or test code changed in this reconciliation. No Go test pass is claimed. CI ignored.
+
+
+## 2026-12-25 — Epoch-guarded receipt handoff cleanup report
+
+- [x] Confirmed the failure is teardown of the successor lease: `TestEpochGuardedReceiptStoreRejectsDelayedOwnerAfterHandoff` first releases epoch 1 successfully, acquires epoch 2, verifies the stale epoch-1 receipt save is rejected, verifies no stale receipt was published, and validates epoch 2 remains active. The reported error is from deferred `second.Release()`.
+- [x] Audited the current Windows cleanup path. The cleanup handle requests `DELETE | FILE_READ_DATA | FILE_READ_ATTRIBUTES | SYNCHRONIZE`; `removeRecoveryEntryAtRoot` reads and byte-compares the opened marker before unlinking it through that same handle. The reported `read <marker>: Access is denied` is therefore specifically the read on the cleanup handle, not the receipt epoch guard or unlink call.
+- [x] Compared the report time (05:54:10 +08:00) with the Windows access fix commit (05:53:40 +08:00): the test report is 30 seconds later. Unlike the earlier cross-process report, this cannot be classified as predating the fix solely by timestamp.
+- [ ] Establish exact test checkout/build provenance (`git rev-parse HEAD`, source SHA for `host_argument_transaction_store_directory_windows.go`, and a fresh uncached run). The current main source has the read right, so the Access Denied result is inconsistent with the audited access mask if that exact source was compiled.
+- [ ] If reproduced on the fixed source, capture Windows effective ACL for the lease marker and the full native operation/status details. Keep same-handle byte verification and relative unlink; do not remove the read-before-delete integrity check or broaden permissions without identifying the denied access.
+- [ ] Re-run `TestEpochGuardedReceiptStoreRejectsDelayedOwnerAfterHandoff`, `TestWindowsRecoveryLeaseCleanupHandleCanReadAndDeleteMarker`, and the delayed-worker/cross-process lease tests on Windows; then focused package and full Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Epoch-guarded stale-owner behavior | Test reaches deferred successor Release after stale-write rejection checks | 100% diagnosis |
+| Windows cleanup access audit | Required read/delete rights are present in current source | 100% code |
+| Access Denied root cause | Not yet established; checkout/build provenance and ACL/native details missing | Pending |
+| Focused and full Go tests | Not run in this GitHub editing session | 0% |
+
+No production or test code changed in this reconciliation. No Go test pass is claimed. CI ignored.
