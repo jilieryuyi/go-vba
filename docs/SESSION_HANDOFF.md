@@ -582,3 +582,17 @@ Next actions:
 - Expanded the Replace race assertion with close-window flags, snapshot count, retained-scope presence, and callback counts.
 - Expanded the reentrant retry incomplete-state assertion with transaction queue/counter, in-flight, owner, and scope status. The immediate-only assertion already reports the same transaction state.
 - No second production change is justified until these focused diagnostics run. No local tests executed; no pass claimed; CI ignored.
+
+
+## Continuation — 2026-12-25 interface-view named Property Let/Set regressions
+
+- Latest supplied local report: `go test ./... -json -timeout=300s` exceeded the outer command window (>5m15s, exit 1), 352 aggregate failures. The three latest visible tests were:
+  - `TestInterfaceViewSupportsNamedHostPropertyLetArguments`: required setter value parameter incorrectly rejected after an Optional index.
+  - `TestHostObjectNamedPropertySetThroughInterfaceView`: Host write-back must retain the public contract parameter name rather than the private implementation name.
+  - `TestInterfaceViewPropertySetThroughVBAAssignmentSyntax`: source-level Set must dispatch through the typed class-interface view, not the generic external Property Put/PutRef path.
+- Main fixes are committed: `cacea172` (setter-specific named Host validation), `3ecc64a0` (public write-back name restoration), `1db56ba7` (typed interface assignment dispatch precedence), and `14e20ce7` (positional Host binder validation parity).
+- Related tests are already together in `internal/interpreter/interface_view_test.go`. Do not add another test file for these cases.
+- Next, on the user's synchronized main checkout, run:
+  `go test ./internal/interpreter -run '^(TestInterfaceViewSupportsNamedHostPropertyLetArguments|TestHostObjectNamedPropertySetThroughInterfaceView|TestInterfaceViewPropertySetThroughVBAAssignmentSyntax)$' -count=1 -v -timeout 30s`
+- Then run adjacent interface-view default indexed Property Let/Set and named Get tests. Only after those pass, run the full local suite.
+- This session did not execute Go tests. Do not mark local verification complete. Ignore CI/Actions results.
