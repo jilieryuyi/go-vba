@@ -181,6 +181,19 @@ func (err *NativeAutomationReferenceCleanupError) RetryCleanup() error {
 	return err.Cleanup.Close()
 }
 
+// retainNativeAutomationReferenceReleaseAfterFailure records a Release that
+// has already been attempted and failed. Unlike cleanupNativeAutomationReferenceAfterFailure,
+// it deliberately does not close the new scope immediately: callers coordinating
+// multiple COM cleanup obligations decide when and in what order to retry it.
+func retainNativeAutomationReferenceReleaseAfterFailure(pointer uintptr, cause error) error {
+	var cleanup AutomationResourceScope
+	_, ownErr := cleanup.Own(func() error { return releaseNativeAutomationInterface(pointer) })
+	if ownErr != nil {
+		return &NativeAutomationReferenceCleanupError{Cause: errors.Join(cause, ownErr), Cleanup: &cleanup}
+	}
+	return &NativeAutomationReferenceCleanupError{Cause: cause, Cleanup: &cleanup}
+}
+
 // cleanupNativeAutomationReferenceAfterFailure discharges an AddRef acquired
 // for an operation that could not complete. A failed Release stays retryable.
 func cleanupNativeAutomationReferenceAfterFailure(pointer uintptr, cause error) error {
