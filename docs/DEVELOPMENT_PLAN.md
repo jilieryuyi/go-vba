@@ -4428,3 +4428,25 @@ The supplied failure log matches an earlier source/test revision, not the curren
 | Full local verification | Pending focused tests | 0% |
 
 **Verification boundary:** source-level change and regression committed; no Go tests were executed in this session. The Windows-only code requires Windows/amd64 execution. CI results are excluded.
+
+
+## 2026-12-24 — Seal resource transfers after Close request and publish deferred closing state
+
+- [x] Fixed single-resource and dependency-group transfer validation: any source scope with `Close` requested is sealed, even when its cleanup pass failed and retry obligations remain. A transfer can no longer escape a source's already-requested teardown.
+- [x] Reconciled older tests that previously allowed moving failed cleanup obligations out of a closed scope; they now assert rejection and successful retry by the original owner. Updated panic, single-resource, dependency-group, group-transfer, and target-close-race cases in the existing `automation_resources_test.go`.
+- [x] Made `closing` observable as soon as Close is requested while leases are active, so decoders and other borrowers can see teardown has begun and new uses/transfers are rejected.
+- [x] Added `closeRunning` to distinguish a deferred close request from an executing cleanup pass. The final lease release starts cleanup exactly once; recursive Close during a cleanup callback still returns without waiting on itself.
+- [x] Reused `TestNativeAutomationSafeArrayDecodeHoldsScopeLeaseAcrossAllElements` as the Windows regression for visible deferred closing; reused `TestAutomationResourceTransfersRejectClosedSourceWithPendingCleanup` for both single and group transfer rejection.
+- [ ] Run focused portable resource transfer/lease tests and Windows SAFEARRAY decode lease tests on the originating worktree; this session cannot execute Windows tests.
+- [ ] Run `go test ./... -json -timeout=300s` locally after focused tests pass and retain all failing test output. Ignore CI results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reject single/group transfer after any source Close request | Implemented | 100% |
+| Publish deferred close request while active leases drain | Implemented | 100% |
+| Separate close request from active cleanup pass | Implemented | 100% |
+| Reconcile contradictory old transfer tests | Updated in existing test file | 100% |
+| Portable and Windows focused execution | Pending local execution | 0% |
+| Full local suite | Pending focused verification | 0% |
+
+**Verification boundary:** current-main source and test files were updated remotely and re-fetched. No Go tests were executed in this session. Windows/amd64 decode test requires a Windows host. CI results are excluded.
