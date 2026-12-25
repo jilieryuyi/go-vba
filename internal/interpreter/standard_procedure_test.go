@@ -325,7 +325,7 @@ func TestParamArrayElementsCanBeForwardedThroughAnotherProcedure(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{Declarations: []ast.Declaration{
 		procedure("CountItems", ast.FunctionProcedure, []*ast.Parameter{
-			{Name: "values", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+			{Name: "values", Passing: ast.ByVal, ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 		}, &ast.TypeReference{Name: "Long"}, "CountItems = UBound(values) - LBound(values) + 1"),
 		procedure("ForwardItems", ast.FunctionProcedure, []*ast.Parameter{
 			{Name: "values", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
