@@ -306,8 +306,6 @@ func TestRecursiveResumeNextGoSubCalleeFailurePreservesWithAndForEach(t *testing
 		runtime.Long(1), runtime.Long(2),
 	}}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	// Preserve the caller's pre-existing Resume Next policy across the recursive call.
-	ctx.resumeState.resumeNext = true
 	module := &ast.Module{
 		Name: "RecursiveResumeNextGoSubWithForEach",
 		Declarations: []ast.Declaration{
@@ -344,6 +342,9 @@ func TestRecursiveResumeNextGoSubCalleeFailurePreservesWithAndForEach(t *testing
 	}
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("On Error Resume Next")); err != nil {
+		t.Fatalf("configure caller Resume Next: %v", err)
 	}
 	for name, value := range map[string]runtime.Variant{
 		"target": runtime.ObjectValue(target),
@@ -415,8 +416,6 @@ func TestRecursiveResumeNextGoSubForEachPreservesErrErl(t *testing.T) {
 		runtime.Long(1), runtime.Long(2),
 	}}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	// Preserve the caller's pre-existing Resume Next policy across the recursive call.
-	ctx.resumeState.resumeNext = true
 	module := &ast.Module{
 		Name: "RecursiveResumeNextGoSubForEachErrErl",
 		Declarations: []ast.Declaration{
@@ -441,6 +440,9 @@ func TestRecursiveResumeNextGoSubForEachPreservesErrErl(t *testing.T) {
 	}
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("On Error Resume Next")); err != nil {
+		t.Fatalf("configure caller Resume Next: %v", err)
 	}
 	for name, value := range map[string]runtime.Variant{
 		"items": runtime.ObjectValue(collection),
@@ -499,8 +501,6 @@ func TestRecursiveResumeNextGoSubForEachPreservesErrErl(t *testing.T) {
 // the correct activation-local GoSub frame.
 func TestRecursiveResumeNextContinuesInsideGoSubAndReturnsPerActivation(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	// Preserve the caller's pre-existing Resume Next policy across the recursive call.
-	ctx.resumeState.resumeNext = true
 	module := &ast.Module{
 		Name: "RecursiveResumeNextGoSub",
 		Declarations: []ast.Declaration{
@@ -524,6 +524,9 @@ func TestRecursiveResumeNextContinuesInsideGoSubAndReturnsPerActivation(t *testi
 	}
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("On Error Resume Next")); err != nil {
+		t.Fatalf("configure caller Resume Next: %v", err)
 	}
 	for name, initial := range map[string]runtime.Variant{
 		"goSubEntries": runtime.Long(0),
