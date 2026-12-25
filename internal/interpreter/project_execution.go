@@ -478,24 +478,6 @@ func (c *EvaluationContext) NewReferencedClassInstance(aliases []string, classNa
 	}
 	defer releaseTarget()
 	return newReferencedClassInstanceInTarget(target, className)
-	/*
-	c.classRegistrationMu.Lock()
-	definition := c.classesByIdentity[classDefinitionIdentityKey(identity, className)]
-	c.classRegistrationMu.Unlock()
-	if definition == nil || definition.module == nil {
-		return runtime.Variant{}, fmt.Errorf("%w: class %s in referenced project %s", ErrUnknownProcedure, className, identity)
-	}
-	if definition.options.PrivateModule {
-		return runtime.Variant{}, fmt.Errorf("%w: class %s is Option Private Module", ErrMemberNotAccessible, className)
-	}
-	if !referencedClassIsExposed(definition.module) {
-		return runtime.Variant{}, fmt.Errorf("%w: class %s is not exposed by its declaring project", ErrMemberNotAccessible, className)
-	}
-	if !strings.EqualFold(definition.projectIdentity, identity) {
-		return runtime.Variant{}, fmt.Errorf("%w: class %s belongs to project %q, reference path resolves to %q", ErrSemanticBindingMismatch, className, definition.projectIdentity, identity)
-	}
-	return c.newClassInstanceDefinition(definition)
-	*/
 }
 
 func (c *EvaluationContext) referencedProjectRuntimeContext(identity string) (*EvaluationContext, error) {
