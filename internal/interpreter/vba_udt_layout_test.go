@@ -4555,10 +4555,10 @@ func TestVBAUDTStreamFixedEnumArrayRoundTripAndDeclarationIdentity(t *testing.T)
 				}
 			}
 			if err := got.SetArrayAt([]int64{-1, 2}, foreign); err == nil {
-				t.Fatal("decoded fixed Enum array accepted a foreign Enum declaration")
+				t.Fatal("decoded dynamic Enum array accepted a foreign Enum declaration")
 			}
 			if err := got.SetArrayAt([]int64{-1, 2}, value); err != nil {
-				t.Fatalf("decoded fixed Enum array rejected its declared Enum: %v", err)
+				t.Fatalf("decoded dynamic Enum array rejected its declared Enum: %v", err)
 			}
 		})
 	}
@@ -4592,6 +4592,7 @@ func TestVBAUDTStreamRejectsEnumElementMetadataOutsideLongArrays(t *testing.T) {
 		name string
 		field VBAUDTStreamField
 	}{
+		{name: "dynamic non-Long array", field: VBAUDTStreamField{Name: "Values", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.IntegerKind, ElementEnumName: "State", ElementEnumID: "project:State"}},
 		{name: "scalar Long", field: VBAUDTStreamField{Name: "Value", Kind: runtime.LongKind, ElementEnumName: "State", ElementEnumID: "project:State"}},
 		{name: "Variant", field: VBAUDTStreamField{Name: "Value", Variant: true, ElementEnumName: "State", ElementEnumID: "project:State"}},
 	} {
