@@ -889,6 +889,7 @@ type publicVersionedHostArrayCell struct {
 	failCASAt int
 	leases int
 	snapshotMetadataOverride *HostArrayArgumentMetadata
+	snapshotValueOverride *Value
 }
 
 func (r *publicVersionedHostArrayCell) HostArgumentTransactionIdentity() string {
@@ -919,7 +920,9 @@ func (r *publicVersionedHostArrayCell) ReadArrayWithMetadataAndVersion() (Value,
 	r.snapshots++
 	metadata := r.metadata.Clone()
 	if r.snapshotMetadataOverride != nil { metadata = r.snapshotMetadataOverride.Clone() }
-	return r.value.Clone(), metadata, r.version, nil
+	value := r.value.Clone()
+	if r.snapshotValueOverride != nil { value = r.snapshotValueOverride.Clone() }
+	return value, metadata, r.version, nil
 }
 func (r *publicVersionedHostArrayCell) CompareAndWriteArray(expected string, value Value, metadata HostArrayArgumentMetadata) (string, error) {
 	r.compares++
@@ -1182,6 +1185,11 @@ End Sub`
 			ElementDefault: Long(0),
 			Bounds: []ArrayBound{{Lower: 0, Upper: 2}},
 		},
+		snapshotValueOverride: func() *Value {
+			snapshot, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 2}}, Long(0))
+			if err != nil { t.Fatalf("create drifted snapshot: %v", err) }
+			return &snapshot
+		}(),
 	}
 	_, _, err = session.InvokePublicProcedureWithHostArguments(
 		"ArrayMetadataDriftCalls", "Touch",
