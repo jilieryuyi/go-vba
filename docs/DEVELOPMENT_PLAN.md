@@ -8357,3 +8357,23 @@ No production code was changed in this follow-up. No local Go tests were execute
 | Full `go test ./...` and failure-count reconciliation | Pending | 0% |
 
 **Verification boundary:** Commit `b623b9fd` changes only two stale test expectations. Commit `b4ab7463` contains the constant-preflight fix. Neither has been validated by a local Go test run in this environment.
+
+
+
+### Follow-up: make the nested UDT corruption fixture reach the intended boundary (2026-12-26)
+
+- [x] Investigated `TestClassPropertyLetByRefUDTArrayRejectsForeignNestedIdentityBeforeMutation`. The fixture cloned a declared UDT array and called `SetArrayAt` with a foreign nested UDT. That public mutation API correctly applies the array's declared element default recursively and rejected the injected value immediately, before the Property Let call. The test therefore failed during fixture setup and never exercised the setter's preflight.
+- [x] Changed only the fixture construction: it now installs a raw `runtime.Array` containing the matching outer UDT identity and foreign nested UDT identity directly into the test's internal source cell. This models pre-existing corrupted storage while bypassing the public typed-array mutation boundary, so the Property Let operation is the code under test.
+- [ ] Verify the focused UDT-array identity test and adjacent ByRef UDT-array Property Let tests locally.
+- [ ] Re-run the two Property Set error-path tests from current `main`. The latest user output still contains the old “want original Object reference” assertions, whereas current main changed those assertions in `b623b9fd`; this is evidence that the reported checkout is behind current main or that the run came from a different worktree. Capture `git rev-parse HEAD` with the next result.
+- [ ] Run focused Property Let/Set suites, then full `go test ./...`. CI/Actions remain excluded.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Nested UDT corruption fixture reaches Property Let preflight | Fixture corrected | 100% code/test update / 0% local verification |
+| Recursive foreign nested identity rejection | Existing production preflight retained | 100% intended path / 0% local verification |
+| Property Set ByRef error-path expectations | Current main expects caller-visible Nothing after ByRef replacement | 100% test update / 0% local verification |
+| Constant ByRef actual rejection | Shared argument binder retained | 100% code path / 0% local verification |
+| Focused and full Go test runs | Pending synchronized local checkout | 0% |
+
+**Verification boundary:** Commit `648d1951` changes the test fixture only; it does not weaken the UDT identity assertion or alter production behavior. No local Go tests were executed here.
