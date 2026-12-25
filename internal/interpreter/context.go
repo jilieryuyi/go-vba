@@ -8210,14 +8210,15 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 			// GoSub is the exception: its pc, labels, and saved recovery index
 			// are all procedure-relative, so it must consume the Resume itself
 			// instead of handing a bare signal to an outer loop body.
-			if c.executeDepth > 1 && !frame.swappedScope {
-				return err
-			}
 			// A Resume without an active or pending fault is VBA error 20,
-			// regardless of whether its optional label exists. Check this before
-			// label resolution so an invalid label cannot mask the VBA error.
+			// regardless of which nested statement frame contains it or whether
+			// its optional label exists. Check before bubbling the signal so an
+			// invalid label cannot mask the VBA error at any execution depth.
 			if !frame.resumeState.handlerActive && !frame.resumeState.resumePending {
 				return runtime.ErrResumeWithoutError
+			}
+			if c.executeDepth > 1 && !frame.swappedScope {
+				return err
 			}
 			// Resolve a named Resume target before consuming any saved recovery
 			// state. An invalid label must not destroy a pending nested/loop
