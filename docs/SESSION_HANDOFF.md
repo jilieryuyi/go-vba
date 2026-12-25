@@ -1763,3 +1763,14 @@ Important newly verified contract conflict:
 - Production commits: `9ed7291549ea1fc74e99226c3462968596c0ae0d`; follow-up repeated-recovery path: `678ed5765d64f78b71baf7790db6281f6d376ef4`.
 - `Resume 0` remains unresolved. Parser maps numeric zero to `ResumeCurrent`; the procedure frame saves the fault pc and ResumeCurrent without a loop/retry continuation restores that pc. Need a focused trace of saved `resumeState.index`, the chosen Resume branch, and the actual statement re-dispatched. No speculative change.
 - No local Go compiler or tests were run. Verify focused nested Do/While and nested For tests, then loop continuation tests and full interpreter/package suite. Ignore CI/Actions.
+
+
+
+## Follow-up — Resume validation and On Error GoTo 0 (2026-12-26)
+
+- Current report: 268 failures. The retained cases include Resume without active error using a nonexistent label, On Error GoTo 0 inside a handler, and Resume 0 retry.
+- Root cause for the first case: the procedure loop attempted named Resume label lookup before enforcing the active/pending error precondition. Added the precondition ahead of target resolution, ensuring VBA error 20 takes precedence and no saved recovery state is consumed.
+- Root cause for the second case: On Error GoTo 0 only cleared `handlerActive` when not already executing the handler. Changed it to always disable the handler and preserve only the active fault's Resume permission using `resumePending`.
+- Commit: `3b57bc65e536ea15f972b11af600c12b0e2215d3`.
+- Resume 0 remains unresolved. Current parser and frame dispatch indicate ResumeCurrent and saved-PC retry, but the observed result does not match that path's expected behavior. Need exact local HEAD and a focused trace of the parsed Resume node, saved `resumeState.index`, and dispatched statement. No speculative change was made for Resume 0.
+- Tests were not run locally. Next: sync main, run the three retained tests, then inspect any changed failure signature. Ignore CI/Actions.
