@@ -4595,3 +4595,25 @@ No interpreter production code was changed in this follow-up. No Go tests were e
 | Evidence-backed interpreter fix and focused verification | Pending | 0% |
 
 No production code was changed in this follow-up. No Go tests were executed here. CI/Actions results remain ignored.
+
+
+
+### Follow-up: stop re-entering a failed procedure error handler (2026-12-25)
+
+- [x] Re-read the current `main` implementation of the failing `TestCallerResumeRetriesCallAfterNestedHandlerRaisesError` and its nested execution/error-dispatch path.
+- [x] Identified a concrete same-activation retry loop: when a statement inside an active procedure-level error handler fails, the nested Execute returns the replacement error after clearing `handlerActive`, but the procedure's `errorLabel` remains configured. The owning procedure Execute loop then sees the same label as available and jumps back into the handler again. In the supplied regression, this can repeatedly execute the handler's `If calleeAttempts = 1` / Err.Raise 787 branch instead of propagating 787 to the caller's handler.
+- [x] Updated the active-handler-failure path in `internal/interpreter/context.go` to clear the current activation's `errorLabel` before propagating the replacement error. The caller's recovery state is restored by the existing procedure activation save/restore boundary. Commit: `cc6fea040ff0a98e612d239e9564995ac804dc35`.
+- [ ] Run the existing regression `TestCallerResumeRetriesCallAfterNestedHandlerRaisesError` on a checkout synchronized to the new commit; verify exactly two callee attempts, one caller-handler entry, final caller continuation value 42, and captured Err 787 metadata.
+- [ ] Run adjacent Caller Resume / nested-handler tests in `internal/interpreter/on_error_test.go`, then the complete interpreter package. If the test still fails, capture the transition trace before changing further Resume logic.
+- [ ] Continue the independent OwnedReference cleanup and UDT decode/assignment failures only after their exact current-main source/test versions are confirmed.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Trace repeated nested handler dispatch | Root cause identified from current control flow | 100% |
+| Prevent same activation from re-entering failed handler | Production fix committed to main; tests unverified | 85% |
+| Existing Caller Resume regression verification | Pending synchronized local Go run | 0% |
+| Adjacent On Error / Resume regression group | Pending | 0% |
+| OwnedReference cleanup follow-up | Pending source/test reconciliation | 0% |
+| UDT malformed decode / destination preservation follow-up | Pending source/test reconciliation | 0% |
+
+No Go tests were executed through the GitHub source interface. CI/Actions results remain ignored.
