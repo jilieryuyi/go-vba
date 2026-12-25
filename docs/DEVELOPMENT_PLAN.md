@@ -8440,3 +8440,29 @@ No production code was changed in this follow-up. No local Go tests were execute
 | Full Go test suite | Pending | 0% |
 
 **Verification boundary:** Commits `59ccf1de` and `df214161` update only interpreter test fixtures. Production interface validation and project reference uniqueness rules are unchanged. No Go tests were executed here.
+
+
+
+### Follow-up: reconcile referenced-project failures against current main (2026-12-26)
+
+- [x] Re-read the three reported test bodies from current `main` and confirmed that all three corrections described below are already present in the tracked source:
+  - `TestReferencedClassInterfaceConstructionRetainsCallerAndOwnerContexts` declares `_IReader_Read` with `ast.PrivateAccess`, matching the VBA Implements contract.
+  - `TestReferencedPublicUDTVariantPropertyGetSharesImportedDeclaration` initializes `source` and performs the Property Let through `ExecuteModule(receiver.Name, ...)`, matching the module that owns the declaration.
+  - `TestReferencedUDTGraphImportIsIdempotentAcrossAliases` imports twice through the same `PrimaryAlias`; it no longer attempts to add the same project under a second alias, which the project model intentionally rejects.
+- [x] Confirmed these are test-fixture changes, not reasons to relax interface validation, module scoping, or project-reference uniqueness.
+- [x] Confirmed the current `main` source snapshot contains the corrections associated with commits `59ccf1de` and `df214161`. The reported failure output therefore does not match the current tracked test bodies; a stale/different local checkout or worktree is the leading explanation, but cannot be proven without its HEAD.
+- [ ] Run the three focused tests with `-count=1` against a checkout synchronized to current `main`.
+- [ ] Run the remaining referenced-project and UDT dependency-graph tests.
+- [ ] Run local `go test ./... -json -timeout=300s`; reconcile the reported 374 failures from the actual synchronized checkout. Ignore CI/Actions.
+- [ ] If any focused test still fails on the synchronized source, capture `git rev-parse HEAD` and the complete failing assertion before changing code.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Implements member access fixture | Corrected on main; local runtime verification pending | 100% code / 0% test verification |
+| Referenced UDT Property Let module scope | Corrected on main; local runtime verification pending | 100% code / 0% test verification |
+| UDT graph import idempotency fixture | Corrected on main; local runtime verification pending | 100% code / 0% test verification |
+| Focused referenced-project regressions | Pending synchronized local run | 0% |
+| Referenced-project/UDT adjacent suite | Pending | 0% |
+| Full local suite and 374-failure reconciliation | Pending | 0% |
+
+**Verification boundary:** GitHub source inspection confirms the corrected test bodies on `main`; it does not execute Go tests. No test is marked passed. CI/Actions are ignored.
