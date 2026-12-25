@@ -1,3 +1,24 @@
+## 2026-12-26 — Reconcile caller error-mode assertions and tracked Variant ownership fixture
+
+- [x] Traced both mixed ByRef alias test failures to an incorrect test helper: these callers never install `On Error Resume Next`, but the test asserted the ResumeNext-enabled caller contract. Switched both to the existing `assertProcedureFrameRestoredWithoutHandler` helper. No interpreter behavior change is warranted; the observed false/empty/inactive state is correct for these callers.
+- [x] Traced the temporary Variant cleanup retry failure to a borrowed, unowned `runtime.ObjectValue` being placed directly in an owning cleanup queue. `CloseOwnedObjectReferences` correctly does not close borrowed Host objects. Updated the shared test fixture to create an independent owned snapshot with `runtime.CloneOwnedObjectReferences` for both temporary Variant and persistent LValue cases, so both exercise a genuine transient Release failure.
+- [x] Kept the regressions in the existing `standard_procedure_test.go` and `tracked_variant_cleanup_token_identity_test.go`; no new test files.
+- [ ] Run the two mixed ByRef alias tests and both tracked cleanup token-identity subtests locally.
+- [ ] Run adjacent procedure error-state and tracked cleanup lifecycle tests.
+- [ ] Run the full local `go test ./... -json -timeout=300s`; ignore CI/Actions.
+- [ ] Review the next reported failures and incrementally update this plan.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose mixed ByRef caller error-mode failures | Test expectation corrected; local validation pending | 100% |
+| Diagnose temporary Variant retry fixture | Ownership fixture corrected; local validation pending | 100% |
+| Focused regression tests | Pending local execution | 0% |
+| Adjacent lifecycle tests | Pending local execution | 0% |
+| Full local Go suite | Pending local execution | 0% |
+
+CI/Actions are intentionally ignored.
+---
+
 ## 2026-12-26 — Correct StageArray nested UDT native lease identity
 
 - [x] Confirmed the three supplied failures share one cause in `CloneOwnedObjectReferencesWithSharedReferences`: the shared-clone map deduplicated by Host object identity, even when distinct source leaves represented independent native reference edges.
