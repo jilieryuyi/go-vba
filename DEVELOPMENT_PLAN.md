@@ -1,3 +1,28 @@
+## 2026-12-26 — Protect named Property Set with a Context operation lease
+
+- [x] Reconfirmed the reported failure against current `main`: the error is raised during `Environment.declare("newValue")` while retaining the final Property Set value parameter, before the setter body executes.
+- [x] Audited the two existing admission mechanisms. `classInstance.beginInvocation` increments only `activeInvocations`; `EvaluationContext.sealOperationsForClose` rejects teardown only when Context `activeOperations` is nonzero. The named Property Set entry previously acquired only the instance admission, leaving a window in which Context.Close could seal the Context before `RetainObjectReferenceFor` called `beginOperation`.
+- [x] Added a Context-level `beginOperation` lease at the start of `AssignPropertyWithNamedArguments`, before instance admission and before member lookup/binding. The lease spans the full Host transaction, including ByVal object-reference retention, setter execution, ByRef publication, and rollback. It is released after the instance invocation lease.
+- [x] Preserved the final setter value's ByVal semantics and the owner-aware object-reference retain path. No test assertion or ownership rule was weakened.
+- [x] Kept the change in existing `class_runtime.go`; no new files.
+- [x] Committed directly to `main`: `2bceb2f48057ae5d3deddc1ed72b81ed10afc665`.
+- [ ] Audit other public Host class-member entry points for the same gap between instance admission and Context operation admission; extend the shared boundary only where source/call-graph evidence requires it.
+- [ ] Run `go test ./internal/interpreter -run '^TestHostNamedPropertySetOptionalMissingIndexKeepsFinalValueByVal$' -count=1`, then the interpreter package and full `go test ./... -json -timeout=300s` in a Go-capable environment. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Host named Property Set ByVal object retention | Context operation lease added around the complete named assignment transaction; focused runtime verification pending | 75% |
+| Context operation admission for public Host class-member calls | Confirmed admission mismatch and fixed named Property Set; other entry points still under audit | 55% |
+| Recursive GoSub caller Resume Next fixture | Updated through actual VBA `On Error Resume Next` execution; runtime verification pending | 95% |
+| GoSub faulting assignment retry | Separate outstanding issue | 35% |
+| Second Selector Err.Raise propagation | Separate outstanding issue | 35% |
+| Host ParamArray argument-name discrepancy | Separate outstanding issue | 45% |
+| Focused/full local Go tests | Not run in this environment | 0% |
+
+The lease is acquired before `beginInvocation`, so a concurrent Context.Close either observes the active operation and returns its retryable close-in-progress error, or wins admission first and the Host assignment is rejected before it starts. Once admitted, nested `RetainObjectReferenceFor` calls can safely acquire their own operation leases. This is a targeted fix for the reported named Property Set path; it does not yet claim all public Host entry points are covered. No local Go tests were run; CI/Actions remain ignored.
+
+---
+
 ## 2026-12-26 — Host named Property Set fails while retaining ByVal object argument (393 failures)
 
 - [x] Matched the reported file, test, subtest group, and line 6861 against the current remote `main` source; the failure is present in the checked-in `TestHostNamedPropertySetOptionalMissingIndexKeepsFinalValueByVal` fixture.
