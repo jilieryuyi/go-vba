@@ -272,9 +272,9 @@ func TestOptionalDefaultsEvaluateAfterExplicitArgumentsInDeclarationOrder(t *tes
 			procedure("NextDefaultValue", ast.FunctionProcedure, nil, longType,
 				"sequence = sequence + 1\nNextDefaultValue = sequence"),
 			procedure("CombineDefaults", ast.FunctionProcedure, []*ast.Parameter{
+				{Name: "explicitValue", Type: longType, Passing: ast.ByVal},
 				{Name: "first", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("NextDefaultValue()")},
 				{Name: "second", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("NextDefaultValue()")},
-				{Name: "explicitValue", Type: longType, Passing: ast.ByVal},
 			}, longType, "CombineDefaults = first * 100 + second * 10 + explicitValue"),
 		},
 	}
@@ -363,7 +363,7 @@ func TestProcedureOptionalOmissionBeforeParamArray(t *testing.T) {
 			procedure("CollectValues", ast.FunctionProcedure, []*ast.Parameter{
 				{Name: "offset", Type: longType, Optional: true, Default: parseExpressionForContext("7"), Passing: ast.ByVal},
 				{Name: "values", Type: variantType, Passing: ast.ByVal, ParamArray: true, IsArray: true},
-			}, longType, "CollectValues = offset + values(1) + values(2)"),
+			}, longType, "CollectValues = offset + values(0) + values(1)"),
 			procedure("DefaultWithEmptyValues", ast.FunctionProcedure, []*ast.Parameter{
 				{Name: "offset", Type: longType, Optional: true, Default: parseExpressionForContext("11"), Passing: ast.ByVal},
 				{Name: "values", Type: variantType, Passing: ast.ByVal, ParamArray: true, IsArray: true},
