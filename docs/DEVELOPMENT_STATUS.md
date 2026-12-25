@@ -1,3 +1,13 @@
+## 2026-12-26 — Crash recovery cleanup and timeout follow-up
+
+Found and fixed a missing parent-process Store cleanup in `TestFileMutationBatchRecoveryLeaseCrashRequiresVerifiedCleanup`: the parent reopened a file-backed lease Store and retained its pinned root directory handle through TempDir cleanup. Added the existing shared Store cleanup helper.
+
+The Resume test's first correction still timed out. Replaced the scenario with a terminating retry: the handler disables itself before Resume, so the original Err.Raise is retried and returned as a runtime error rather than looping. The assertion specifically rejects the static “Resume label not found” error. Resume Next remains a skip-and-complete scenario.
+
+The SAFEARRAY test no longer polls Scope.Status on the native callback thread. A separate observer waits for CloseRequested and signals the callback, which then returns so Build can release its active-use lease and allow deferred cleanup.
+
+Commits: `355a005` (parent Store cleanup), `0b8ce0d` (Resume termination), `07360bb` (SAFEARRAY callback synchronization). All are test-only corrections. Focused Windows validation is still pending; no test pass claimed. CI/Actions ignored.
+
 ## 2026-12-26 — Follow-up test corrections committed
 
 Committed test-only corrections after the latest Windows report:
