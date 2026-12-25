@@ -8991,3 +8991,23 @@ No Go tests were executed through GitHub source access.
 | Focused / package / full Go tests | Not run | 0% |
 
 **Verification boundary:** commit is source-reviewed only. No test pass is claimed.
+
+
+### Resume validation — current-main follow-up (2026-12-26)
+
+- [x] Confirm repository default branch is `main`; the only matching branch is `main`. Current tip from the latest commit listing: `97ef9097eed9ada3c492806e1467a4446f688333` (`docs: hand off Resume validation follow-up`).
+- [x] Reconcile the latest supplied 268-failure report with the checked-in work. Production commit `3b57bc65e536ea15f972b11af600c12b0e2215d3` is present in main and contains both fixes: Resume validates active/pending error state before label lookup, and `On Error GoTo 0` disables the handler while preserving the current handler's one-shot Resume permission.
+- [x] Confirm regressions are colocated in the existing `internal/interpreter/on_error_test.go`; do not create a new test file for these cases.
+- [ ] Run the three focused regressions against the exact main checkout: `TestResumeStatementWithoutActiveErrorRaisesVBAError20`, `TestOnErrorGoToZeroInsideHandlerDisablesFurtherHandling`, and `TestResumeZeroLineLabelRetriesFaultingStatement`.
+- [ ] Continue the independent Resume 0 trace. Inspect the implementation of `resumeExecutionState.takeRecovery` and the lifecycle of its saved `index`; in `executeWithGoSubFramesMode`, `suspendIndex` is currently read immediately after `takeRecovery()`. Establish whether the method preserves or clears the procedure-relative index before changing this ordering. Then trace parsed Resume mode, saved index, and the statement actually dispatched. Do not change parser semantics or test expectations speculatively.
+- [ ] If the focused tests pass, run the adjacent Resume/On Error tests in `on_error_test.go`, then `go test ./internal/interpreter`, then `go test ./... -json -timeout=300s`. Ignore CI/Actions completely.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Resume-without-active-error validation precedence | 100% | 0% | Implemented; focused test pending |
+| On Error GoTo 0 inside handler | 100% | 0% | Implemented; focused test pending |
+| Resume 0 faulting-statement retry | 0% | 0% | Unresolved; method/trace inspection pending |
+| Focused Resume regressions | 0% | 0% | Pending |
+| Adjacent interpreter tests and full local suite | 0% | 0% | Pending |
+
+**Verification boundary:** GitHub source review confirms the two implementation changes are present on main, but this integration cannot execute the local Go test suite. No test pass is claimed. The reported failure count is diagnostic context only; CI/Actions are not consulted.
