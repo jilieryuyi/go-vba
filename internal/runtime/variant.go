@@ -1480,7 +1480,7 @@ func CloneOwnedObjectReferences(value Variant) (Variant, error) {
 // Ordinary CloneOwnedObjectReferences retains its independent-clone semantics.
 func CloneOwnedObjectReferencesWithSharedReferences(primary, secondary Variant) (Variant, Variant, error) {
 	tx := &objectReferenceTransaction{}
-	shared := make(map[any]Variant)
+	shared := make(map[*objectReferenceCloseState]Variant)
 	completed := false
 	defer func() {
 		if !completed {
@@ -1601,8 +1601,11 @@ func cloneOwnedObjectReferencesShared(value Variant, tx *objectReferenceTransact
 		if err != nil {
 			return Variant{}, err
 		}
-		if shared != nil && reflect.TypeOf(object) != nil && reflect.TypeOf(object).Comparable() {
-			if existing, ok := shared[object]; ok {
+		// Share only when the source leaves already share the same
+		// ownership identity. Equal Host object pointers do not imply equal
+		// leases: two array edges to one COM object each own a distinct Retain.
+		if shared != nil && value.objectClose != nil {
+			if existing, ok := shared[value.objectClose]; ok {
 				return existing, nil
 			}
 		}
@@ -1621,7 +1624,7 @@ func cloneOwnedObjectReferencesShared(value Variant, tx *objectReferenceTransact
 					return Variant{}, errors.New("retain object reference for owner: owner returned a nil lease without an error")
 				}
 				cloned := tx.track(Variant{kind: ObjectKind, object: object, objectLease: lease, objectOwned: true, objectClose: &objectReferenceCloseState{}})
-				if shared != nil && reflect.TypeOf(object) != nil && reflect.TypeOf(object).Comparable() { shared[object] = cloned }
+				if shared != nil && value.objectClose != nil { shared[value.objectClose] = cloned }
 				return cloned, nil
 			}
 		}
@@ -1647,7 +1650,7 @@ func cloneOwnedObjectReferencesShared(value Variant, tx *objectReferenceTransact
 				return Variant{}, fmt.Errorf("retain object reference: owner returned a nil lease without an error")
 			}
 			cloned := tx.track(Variant{kind: ObjectKind, object: object, objectLease: lease, objectOwned: true, objectClose: &objectReferenceCloseState{}})
-				if shared != nil && reflect.TypeOf(object) != nil && reflect.TypeOf(object).Comparable() { shared[object] = cloned }
+				if shared != nil && value.objectClose != nil { shared[value.objectClose] = cloned }
 				return cloned, nil
 		}
 		if owned, ok := object.(interface {
@@ -1664,7 +1667,7 @@ func cloneOwnedObjectReferencesShared(value Variant, tx *objectReferenceTransact
 				return Variant{}, fmt.Errorf("clone owned VBA object reference: %w", cloneErr)
 			}
 			cloned := tx.track(Variant{kind: ObjectKind, object: clone, objectOwned: true, objectClose: &objectReferenceCloseState{}})
-			if shared != nil && reflect.TypeOf(object) != nil && reflect.TypeOf(object).Comparable() { shared[object] = cloned }
+			if shared != nil && value.objectClose != nil { shared[value.objectClose] = cloned }
 			return cloned, nil
 		}
 		return value.Clone(), nil
