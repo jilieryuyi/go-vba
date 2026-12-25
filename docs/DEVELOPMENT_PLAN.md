@@ -1,3 +1,24 @@
+## 2026-12-26 — New local report: competing-process recovery gate
+
+- [x] Recorded the latest user-supplied local report: `go test ./... -json -timeout=300s` exited 1 with 498 reported failures; the retained excerpt identifies `TestRecoveryLeaseGateSerializesCompetingProcess`. The report is a suite summary with only the final test excerpt, not the isolated test's terminal assertion or stack.
+- [x] Reconciled the report with the prior checkpoint: the immediately preceding handoff prioritized the root-relative competing-process test, while this newer report names the sibling non-root-relative test. Both must remain in the focused recovery-gate verification set.
+- [ ] First isolate the newly named test on the same OS/filesystem and exact synced `main`: `go test -count=1 -run='^TestRecoveryLeaseGateSerializesCompetingProcess$' -v -parallel=1 -timeout=2m .`. Capture complete output, including child CombinedOutput, cleanup assertions, timeout stack, `git rev-parse HEAD`, `go version`, and OS/filesystem.
+- [ ] If isolated pass, run the root-relative competing-process test next and then the four-test gate group; investigate suite contention only with evidence. If isolated failure, diagnose from its actual assertion/stack before changing code.
+- [ ] Preserve the Windows gate's no-`FILE_SHARE_DELETE` invariant. Do not add speculative handle cleanup or alter production lock semantics from a truncated suite summary.
+- [ ] After focused recovery-gate tests pass, run adjacent recovery/lease tests and the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Record and reconcile latest 498-failure report | Complete | 100% |
+| Isolate `TestRecoveryLeaseGateSerializesCompetingProcess` | Pending complete local output | 0% |
+| Isolate root-relative competing-process sibling | Pending | 0% |
+| Four-test recovery-gate group | Pending | 0% |
+| Adjacent/full local suite | Pending | 0% |
+
+No source/test change or test pass is claimed in this checkpoint. GitHub-only repository access cannot execute the local Go test suite; current branch remains `main`.
+
+---
+
 ## 2026-12-26 — Reconcile latest main and pending runtime evidence
 
 - [x] Re-read the latest main commit: `ab95d1a75a13e9b8bf2e0ddb59b0d84be8bb45fa`. The earlier source-audit note records its then-current pre-documentation HEAD (`b66408bf05279f3cc421422fea711266f2fea457`); later documentation-only commits advanced main. No unrecorded source change was found.
