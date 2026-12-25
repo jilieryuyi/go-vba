@@ -8860,3 +8860,22 @@ No Go tests were executed through GitHub source access.
 
 **Verification boundary:** source inspection only. No Go tests were executed; no pass is claimed. The reported full-suite failure count is treated as user-supplied local evidence, not CI output. CI/Actions remain excluded.
 
+### Follow-up implementation — avoid replaying the GoTo stateful owner (2026-12-26)
+
+- [x] Trace the reported GoTo-inside-For/Do fixtures through `findStatefulBranchTarget`, `statefulLoopBodyTailAtLabel`, and the procedure-frame GoTo transfer.
+- [x] Identify a concrete duplicate-execution path: when the GoTo precedes its stateful owner, the special uninitialized-For fallthrough appended `frame.statements[frame.pc+1:]`, which included the same For/For Each owner already replaced by the synthetic target tail. This re-entered the original loop after its uninitialized boundary and duplicated the body/handler activity.
+- [x] Update `internal/interpreter/context.go`: compute the lexical fallthrough start as the statement after GoTo, but advance it past `statefulTarget.ownerIndex` when that owner is at or after the GoTo. This retains later procedure statements without replaying the replaced owner.
+- [ ] Run `TestOnErrorResumeRetriesDoPostConditionAfterGoToLabelEntry` and `TestOnErrorResumeNextSkipsDoPostConditionAfterGoToLabelEntry` individually with `-count=1`; inspect any remaining postcondition/handler mismatch.
+- [ ] Continue tracing `TestResumeZeroLineLabelRetriesFaultingStatement` independently. Parser maps literal zero to `ResumeCurrent`; verify the procedure-frame recovery index and the current-statement retry path at runtime before changing semantics.
+- [ ] Run adjacent GoTo-into-For/For Each error-92, Do postcondition, Resume and Resume Next tests, then interpreter package and full local Go suites. Ignore CI/Actions.
+
+| Work item | Implementation | Verification |
+|---|---:|---:|
+| Prevent GoTo fallthrough from replaying the replaced For/For Each owner | 100% | Pending |
+| Do postcondition Resume after GoTo | Shared transfer fix applied; outcome unknown | 0% |
+| Do postcondition Resume Next after GoTo | Shared transfer fix applied; outcome unknown | 0% |
+| Resume 0 current-statement retry | Not yet fixed | 0% |
+| Focused / adjacent / full Go tests | Not run | 0% |
+
+**Verification boundary:** one production-code change was committed based on source-level control-flow analysis. No Go test execution was available in this pass; this is not a verified test fix.
+
