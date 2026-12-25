@@ -5632,3 +5632,25 @@ CI/Actions are intentionally ignored.
 | Adjacent file I/O and full Go tests | Pending local execution | 0% |
 
 CI/Actions are intentionally ignored.
+
+
+## 2026-12-26 — Reconcile supplied Variant/UDT failures against current main
+
+- [x] Verified current main contains the Byte descriptor restoration (0x0012), the unsigned nested-UDT Byte assertion, and the Binary adjacent-String destination-width fixture correction.
+- [x] Re-read the exact current-main source locations. TestVBAUDTStreamDynamicNestedArrayDescriptorBoundaryMatrix now uses Uint64(); TestVBAFileVariantByteDescriptorRoundTrip expects bytes 12 00 FE; TestVBAFileVariantStringArraysRemainAdjacentRecords supplies destination String widths matching the encoded Binary payloads.
+- [x] Confirmed the latest repository history includes commit 002d308263d5e12db2d1bd39c76ca082d129a338 (docs: record Variant Byte and Binary String boundary fixes). The supplied diagnostics correspond to pre-correction versions and do not match current main.
+- [ ] Synchronize the local checkout to exact current main HEAD; capture git rev-parse HEAD and confirm it equals 002d308263d5e12db2d1bd39c76ca082d129a338.
+- [ ] Run the three supplied focused tests on that exact checkout, then Byte descriptor-domain/truncation and adjacent Variant String framing tests.
+- [ ] If failures persist on exact HEAD, inspect fresh diagnostics before changing production code. Do not revert the unsigned accessor or Binary destination-width contract.
+- [ ] Run adjacent UDT nested-array and Variant file-I/O tests, followed by the full local Go suite. CI/Actions remain intentionally ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Verify Byte descriptor restoration | Source/history confirmed; runtime test pending | 90% |
+| Verify nested UDT Byte unsigned accessor | Source confirmed; runtime test pending | 90% |
+| Verify Binary adjacent String destination widths | Source confirmed; runtime test pending | 90% |
+| Reconcile local test output with current main HEAD | Stale-source mismatch identified; local HEAD confirmation pending | 75% |
+| Focused and adjacent local interpreter tests | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+CI/Actions are intentionally ignored.
