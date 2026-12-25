@@ -1313,10 +1313,12 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingCloneCleanup(limits .
 			progress = true
 		}
 	}
-	if blocked && !progress {
-		// Report dependency blocking only when this pass made no successful
-		// cleanup progress. Close separately inspects retained queue tokens,
-		// so it can still defer its Host Close boundary when siblings advanced.
+	if blocked && (!progress || len(limits) > 0) {
+		// Unbounded helper calls preserve the sibling-progress contract: a
+		// caller can continue draining other independent cleanup work.
+		// Close supplies an explicit batch limit. In that lifecycle boundary,
+		// a task skipped as blocked must be retried in a later Close pass even
+		// if a sibling completed its prerequisite later in this same pass.
 		result = errors.Join(result, interpreter.ErrCleanupDependencyBlocked)
 	}
 	reversePendingCloneCleanup(remaining, remainingTokens)
@@ -1398,10 +1400,12 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingStageCleanup(limits .
 			progress = true
 		}
 	}
-	if blocked && !progress {
-		// Report dependency blocking only when this pass made no successful
-		// cleanup progress. Close separately inspects retained queue tokens,
-		// so it can still defer its Host Close boundary when siblings advanced.
+	if blocked && (!progress || len(limits) > 0) {
+		// Unbounded helper calls preserve the sibling-progress contract: a
+		// caller can continue draining other independent cleanup work.
+		// Close supplies an explicit batch limit. In that lifecycle boundary,
+		// a task skipped as blocked must be retried in a later Close pass even
+		// if a sibling completed its prerequisite later in this same pass.
 		result = errors.Join(result, interpreter.ErrCleanupDependencyBlocked)
 	}
 	reversePendingStageCleanup(remaining, remainingTokens)
@@ -1483,10 +1487,12 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingDependentStageCleanup
 			progress = true
 		}
 	}
-	if blocked && !progress {
-		// Report dependency blocking only when this pass made no successful
-		// cleanup progress. Close separately inspects retained queue tokens,
-		// so it can still defer its Host Close boundary when siblings advanced.
+	if blocked && (!progress || len(limits) > 0) {
+		// Unbounded helper calls preserve the sibling-progress contract: a
+		// caller can continue draining other independent cleanup work.
+		// Close supplies an explicit batch limit. In that lifecycle boundary,
+		// a task skipped as blocked must be retried in a later Close pass even
+		// if a sibling completed its prerequisite later in this same pass.
 		result = errors.Join(result, interpreter.ErrCleanupDependencyBlocked)
 	}
 	reversePendingStageCleanup(remaining, remainingTokens)
