@@ -1,3 +1,26 @@
+## 2026-12-26 — Fix remaining interpreter fixtures and Windows test compilation
+
+- [x] Corrected both `CountItems` and `ForwardItems` in `TestParamArrayElementsCanBeForwardedThroughAnotherProcedure` to declare the ParamArray as an array (`IsArray: true`). The prior correction had updated only the first declaration; the forwarding procedure was still invalid.
+- [x] Confirmed `TestStandardModuleHostParamArrayCollectsTrailingPositionalArguments` declares its final ByVal Variant ParamArray with both `ParamArray: true` and `IsArray: true`.
+- [x] Changed the fixed object-array test to register `Range` through `RegisterClassModules`; `RegisterModule` does not populate the class-definition registry used by `declaredObjectIdentity`.
+- [x] Replaced the unavailable `syscall.ERROR_INVALID_HANDLE` symbol with `syscall.Errno(6)` (Windows `ERROR_INVALID_HANDLE`) in the Windows-only test, retaining the `os.ErrClosed` alternative.
+- [x] Changes remain in the existing `internal/interpreter/standard_procedure_test.go` and `host_argument_platform_windows_test.go`; no new test files and no production behavior changes.
+- [ ] Run the three focused interpreter tests with `-count=1`.
+- [ ] Run adjacent ParamArray, class declaration identity, and Windows transaction-store cleanup tests.
+- [ ] Run full local `go test ./... -json -timeout=300s`; ignore CI/Actions.
+- [ ] Continue triaging the next failure batch.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| ParamArray declaration fixtures | Corrected in both procedures; execution pending | 100% |
+| Class registration / object identity fixture | Corrected; execution pending | 100% |
+| Windows invalid-handle test compilation | Corrected to use `syscall.Errno(6)`; execution pending | 100% |
+| Focused and adjacent tests | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+CI/Actions are intentionally ignored.
+---
+
 ## 2026-12-26 — Correct interpreter ParamArray and object declaration test fixtures
 
 - [x] Updated `TestParamArrayElementsCanBeForwardedThroughAnotherProcedure`: its ParamArray declaration now sets both `ParamArray: true` and `IsArray: true`, matching the AST representation required by procedure signature validation.
