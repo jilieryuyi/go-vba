@@ -7154,3 +7154,20 @@ Test commit: `b9793e7804298212515e44ff99747931ec1a0eca`.
 | OwnedReference active-owner deduplication | Production guard added | 100% code / 0% runtime verification |
 | Nested caller Resume timeout | Source diagnosis ongoing | 0% verified fix |
 | Focused and full local Go tests | Pending | 0% |
+
+
+## 2026-12-25 — Restore composed Host argument interface and expose UDT layout mismatch
+
+- [x] Fixed the current `main` compile blocker in `adaptPublicHostArgumentReference`: the composition interface now embeds `runtime.ArgumentReference` in addition to the transaction descriptor and identity capabilities. The wrappers therefore retain the required `Read`/`Write` method set while preserving the optional transaction methods. Commit `d0f9035a48c0c8fef32ed0f22c064e13eccca304`.
+- [x] Added a fixture precondition to the existing late-malformed UDT test: the registered `Values` field must actually resolve as a dynamic Variant array (`DynamicArray` and `ElementKind == EmptyKind`). This prevents the malformed-byte assertions from silently exercising scalar Variant decoding if declaration resolution regresses. Commit `6a0bc6eb800f8bf682b1bfc89a8fb163e79e5d52`.
+- [x] Rechecked the reported `host_argument_test.go` diagnostics against current `main`: the WAL crash helper's `path` is used by the child-process and filesystem assertions, and the reentrant cleanup test declares `callbackLease` locally before its closure. Those exact diagnostics do not reproduce in the fetched current file; the local test checkout should be synchronized to latest `main` before treating them as current source defects.
+- [ ] Re-run package compilation and the three focused UDT subtests. The observed `VBA error 13` is still unresolved; the new assertion should distinguish a layout-resolution failure from a later Get/decode/assignment failure.
+- [ ] Continue nested Resume and OwnedReference timeout diagnosis from fresh full stacks; the latest report truncates before their details.
+- Go tests were not run in this GitHub-only session. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Host adapter interface compile blocker | Interface method set fixed in source | 100% code / 0% compile verification |
+| WAL test `path` / cleanup test `callbackLease` diagnostics | Current `main` source rechecked; not present as reported | 100% source inspection / local sync pending |
+| UDT dynamic Variant field diagnosis | Layout precondition added; Type mismatch still unresolved | 50% diagnosis / 0% runtime verification |
+| Focused and full local Go tests | Pending | 0% |
