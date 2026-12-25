@@ -1,3 +1,25 @@
+## 2026-12-26 — Reconcile repeated procedure-test report against main
+
+- [x] Rechecked the repository's live `main` HEAD: `56128830c336b7978e6662926ef864db817f5aee`.
+- [x] Confirmed the three reported failures still describe the pre-fix test source, not this HEAD:
+  - `TestParamArrayMustBeFinalVariantByValParameter` now expects the `RegisterModule` declaration diagnostic and checks that the invalid procedure was not partially registered. The reported `procedure_test.go:478: module declarations...` is the old `t.Fatal(err)` assertion.
+  - `TestFixedLengthStringFunctionAndPropertyGetResults` now registers `FixedProperty` in a Class Module and evaluates `fixed.FixedProperty`; the reported `FixedProperty()` expression is no longer present.
+  - `TestVBARejectsWholeArrayByValParameter` no longer exists. It has been replaced by `TestVBAAllowsWholeArrayByValParameterWithIsolatedCopy`, matching the documented ByVal array snapshot behavior.
+- [x] No production-code change is justified by this report: it repeats assertions/fixtures that have already been replaced. Reapplying those changes would regress the current VBA contracts.
+- [ ] Obtain a test run whose checkout is exactly the HEAD above, then rerun the three corresponding current test names and the full suite. Capture `git rev-parse HEAD` alongside the test output so stale checkout reports can be distinguished.
+- [ ] Continue interpreter/full-suite validation after the exact-revision run. CI/Actions remain ignored; no local Go test run is available/claimed here.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reconcile repeated ParamArray report | Confirmed stale assertion; current declaration-time test is present | 100% |
+| Reconcile FixedLength Property Get report | Confirmed stale free-standing call; class-instance access is present | 100% |
+| Reconcile whole-array ByVal report | Confirmed obsolete rejection test replaced by copy-isolation test | 100% |
+| Validate current HEAD with Go tests | Waiting for test output from exact revision | 0% |
+
+Verification note: this incoming report repeats all three obsolete failure signatures. Its increase from 351 to 352 failures does not establish a regression in current `main`, because the failing test bodies shown in the report are absent from the current source. No test pass is claimed.
+
+---
+
 ## 2026-12-26 — Follow-up: align procedure tests with current VBA semantics
 
 - [x] `TestParamArrayMustBeFinalVariantByValParameter`: the invalid ParamArray declaration is rejected by `RegisterModule` with `invalid ParamArray parameter items`; the test now asserts that declaration-time diagnostic and verifies no partial registration, rather than expecting the invalid procedure to register and fail only when called.
