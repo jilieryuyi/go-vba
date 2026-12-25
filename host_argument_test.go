@@ -760,8 +760,8 @@ func TestPublicHostTransactionAdapterStageArrayUsesCallbackScopedNativeLeases(t 
 	if tx.observedElement != owner || tx.observedDefault != owner {
 		t.Fatal("StageArray callback did not preserve native object identity in both array and metadata")
 	}
-	if owner.releases != 2 {
-		t.Fatalf("native releases after callback = %d, want two callback-scoped leases", owner.releases)
+	if owner.releases != 3 {
+		t.Fatalf("native releases after callback = %d, want three independently owned callback reference edges", owner.releases)
 	}
 	if err := runtimebridge.CloseOwnedObjectReferences(source); err != nil {
 		t.Fatalf("close source array: %v", err)
@@ -795,8 +795,8 @@ func TestPublicHostTransactionAdapterStageArrayRetriesBothSnapshotsBeforeHostClo
 	if err := adapter.Close(); err != nil {
 		t.Fatalf("Close after pending StageArray cleanup: %v", err)
 	}
-	if owner.releases != 2 || tx.closeCalls != 1 {
-		t.Fatalf("after cleanup retry releases/Host Close = %d/%d, want 2/1", owner.releases, tx.closeCalls)
+	if owner.releases != 3 || tx.closeCalls != 1 {
+		t.Fatalf("after cleanup retry releases/Host Close = %d/%d, want 3/1", owner.releases, tx.closeCalls)
 	}
 	if err := runtimebridge.CloseOwnedObjectReferences(source); err != nil {
 		t.Fatalf("close source array: %v", err)
