@@ -392,6 +392,9 @@ func TestSelectCaseGoSubErrorHandlerResumeLabelRestoresCaseContinuation(t *testi
 // Source: internal/interpreter/select_case_gosub_resume_retry_test.go
 func TestSelectCaseGoSubErrorHandlerResumeRetriesFaultingStatement(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	// This test also asserts caller error-mode restoration after the procedure
+	// returns, so establish a non-default caller-owned mode before invocation.
+	ctx.resumeState.resumeNext = true
 	module := &ast.Module{
 		Name: "SelectGoSubResumeRetry",
 		Declarations: []ast.Declaration{
