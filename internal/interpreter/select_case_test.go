@@ -668,7 +668,7 @@ func TestRepeatedResumeSecondSelectorFailurePreservesErrBeforeHandlerRaises(t *t
 	}
 	for name, want := range map[string]string{
 		"secondDescription": "Division by zero",
-		"secondSource": "GoVBA",
+		"secondSource": "Run",
 	} {
 		value, resolveErr := ctx.Resolve(name)
 		if resolveErr != nil {
