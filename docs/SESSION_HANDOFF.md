@@ -1,3 +1,13 @@
+## Continuation — Host array snapshot metadata drift fixture
+
+- Reported: `TestPublicSessionRejectsHostArrayMetadataDriftBeforeExecution`.
+- Test double previously paired metadata bounds `[0,2]` with a snapshot Value bounded `[0,1]`; that violates snapshot self-consistency and correctly fails early. Added `snapshotValueOverride` to the existing shared fixture and now return a valid `[0,2]` snapshot. Live Host storage remains `[0,1]`, so intended preflight/snapshot drift is exercised.
+- Production validation unchanged.
+- Test commit: `86cf3c93bd7d58ecc3b8a769d1f2dd5f892dc1b6`.
+- Focused:
+  `go test -count=1 -run='^TestPublicSessionRejectsHostArrayMetadataDriftBeforeExecution$' -v -parallel=1 -timeout=1m0s .`
+  Then adjacent invalid snapshot shape/default, metadata drift, no-execution, and CAS-not-called tests. No local Go tests executed; CI/Actions ignored.
+
 ## Continuation — referenced-project literal argument passing
 
 - Reported: `TestPublicSessionInvokesReferencedProjectProcedure`.
