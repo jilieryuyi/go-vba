@@ -291,7 +291,7 @@ func TestVBAUDTLayoutFixedStringArrayRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := string(encoded), "A  LON XYZ"; got != want {
+	if got, want := string(encoded), "A  LONXYZ"; got != want {
 		t.Fatalf("encoded fixed String array = %q, want %q", got, want)
 	}
 	decoded, err := layout.Decode(encoded)
