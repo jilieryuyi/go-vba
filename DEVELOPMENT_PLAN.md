@@ -7501,3 +7501,22 @@ Verification boundary: source changes are committed to main; no Go tests were ex
 | Full Go suite | Not run in this environment | Pending | 0% |
 
 **Verification boundary:** changes are committed directly to `main`; no Go compiler or local test command was executed in this pass. The incoming 304-failure output includes assertions/expectations that differ from the corrected current source; it is not treated as a fresh current-HEAD test result. CI/Actions remain excluded.
+
+
+## 2026-12-26 — Follow-up: Err.Clear retry numeric subtype and stale While assertion report
+
+- [x] Updated `TestErrClearPreservesResumeRetryContinuation` in the existing `internal/interpreter/on_error_test.go`: compare `quotient` with `Float64`, since VBA `/` returns Double even when 12 / 3 is mathematically integral. All Long counters and captured error numbers retain strict `Int64` checks.
+- [x] Reconciled `TestOnErrorResumeNextSkipsFaultingStatementInsideWhile`: current `main` expects `faultResult = 10` and uses `Float64`; the incoming report says `want 0`, so that specific failure is from a different/older test revision and must not be used to revert current semantics.
+- [ ] `TestOnErrorResumeLabelUnwindsInnerGoSubAndRestoresOuterReturn` remains unresolved. The prior helper attempts to trim the GoSub stack by matching a saved return PC to the Resume label, but the incoming failure indicates that the runtime behavior still needs reproduction on exact HEAD. Do not mark the runtime fix complete until the test passes.
+- [ ] Next diagnostic: capture the saved GoSub frame sequence (each frame's `pc`, matching label index, `swappedScope`, and statement-stream identity) at the direct fault and immediately before named Resume applies the stack. Use this to identify whether the fault snapshot, label target, or frame-consumption boundary is wrong.
+- [ ] Run focused tests against exact current HEAD, then `go test ./internal/interpreter` and `go test ./... -json -timeout=300s`; ignore CI/Actions.
+
+| Work item | Source status | Verification | Progress |
+|---|---|---|---:|
+| Err.Clear + Resume retry quotient subtype | Updated to Double-compatible numeric comparison | Pending focused local test | 95% |
+| While Resume Next expected value | Current main expects 10; incoming want-0 report is stale | Pending exact-HEAD focused test | 95% |
+| Nested GoSub Resume-label return | Previous frame-trimming attempt is present but not validated; failure remains open | Requires runtime frame trace and focused test | 55% |
+| Interpreter package | Not run in this environment | Pending | 0% |
+| Full Go suite | Not run in this environment | Pending | 0% |
+
+**Verification boundary:** quotient assertion fix committed directly to `main`; no local Go test was run. The reported 303-failure count is not accepted as a current-main measurement because the reported While expected value conflicts with the current committed test. CI/Actions remain excluded.
