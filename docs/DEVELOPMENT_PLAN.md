@@ -8839,3 +8839,24 @@ No Go tests were executed through GitHub source access.
 
 **Verification boundary:** current GitHub `main` source was inspected only. This environment did not execute Go tests; no test pass is claimed. The supplied test output is not yet tied to the exact current main commit. CI/Actions remain excluded.
 
+### Resume 0 retry and Do postcondition after GoTo label entry (2026-12-26)
+
+- [x] Confirm the three reported test functions and their current source fixtures in `internal/interpreter/on_error_test.go`; all belong in the existing On Error test file.
+- [x] Confirm parser behavior: `parseResumeStatement` recognizes integer literal zero as `ResumeCurrent` with an empty label, matching the VBA requirement that Resume 0 retries the faulting statement. The runtime dispatches that form through the ordinary current-statement recovery path.
+- [x] Confirm current `executeDoIterationWithGoSubCursor` has a postcondition-specific continuation: Resume retries the postcondition; Resume Next skips it and leaves the loop. The new failures show this logic is not being preserved correctly when the Do body was first entered through a GoTo label.
+- [ ] Trace the full nested execution/recovery ownership for the three tests: the faulting statement index, loopContinuation/retryContinuation precedence, handler frame ownership, and the GoTo-generated Do wrapper's `SkipInitialCondition` state.
+- [ ] Fix Resume 0 so it reliably retries the exact faulting statement even when recovery state has passed through a nested/stateful execution frame; do not change parser semantics or weaken the expected quotient.
+- [ ] Fix the GoTo-entered Do postcondition recovery so Resume retries only the postcondition and Resume Next skips only the failed postcondition, without replaying the body or re-entering the handler unnecessarily.
+- [ ] Keep all regressions in `internal/interpreter/on_error_test.go`; no additional test file.
+- [ ] Run the three named tests individually with `-count=1`, then adjacent Resume/Resume Next and Do/While postcondition tests, then `go test ./internal/interpreter -count=1` and the full local `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+
+| Work item | Source analysis | Implementation | Local verification |
+|---|---|---|---|
+| Resume 0 current-statement retry | Parser correctly maps zero to ResumeCurrent; runtime recovery path requires tracing | Pending | 0% |
+| Do postcondition Resume after GoTo | Dedicated postcondition continuation exists; nested stateful transfer interaction implicated | Pending | 0% |
+| Do postcondition Resume Next after GoTo | Dedicated skip branch exists; nested stateful transfer interaction implicated | Pending | 0% |
+| Focused and adjacent tests | Not run through GitHub source access | Pending | 0% |
+| Full local Go suite | Not run | Pending | 0% |
+
+**Verification boundary:** source inspection only. No Go tests were executed; no pass is claimed. The reported full-suite failure count is treated as user-supplied local evidence, not CI output. CI/Actions remain excluded.
+
