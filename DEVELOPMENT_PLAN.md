@@ -4741,3 +4741,27 @@ The two cleanup changes modify existing module tests only; no new test files wer
 
 - [x] Hardened the authorized-overlap path: an authorized Clone retry claims its own rollback scopes via `inFlightCloneCleanup`, and no longer schedules the generic post-overlap terminal retry after it has already attempted those scopes. This prevents an unintended extra Release attempt while preserving the deferred retry for ordinary overlapping passes.
 - [ ] Local rerun remains required; no release-count assertion is considered verified until executed on the local checkout.
+
+
+## 2026-12-26 — Windows recovery-store lifecycle audit
+
+- [x] Reconciled the next planned verification group against current `main` and inspected the current implementations of the file-backed recovery lease, mutation-batch manifest, and commit-evidence stores.
+- [x] Confirmed each of the three stores pins the original directory identity with a root handle, exposes an idempotent `Close()`, and fails closed for operations that require the released pinned identity. The lease store additionally validates the pinned handle before lease/epoch filesystem operations.
+- [x] Rechecked the current Windows-sensitive tests in `host_argument_test.go`: immutable-store capability inspection defers both Close calls; backing-root removal explicitly closes lease/manifest/evidence first; delayed-owner receipt test closes the lease store; crash-reopen parent closes its reopened lease store while the child intentionally exits without releasing the crash-left lease; directory-sync test closes all pinned stores.
+- [x] Confirmed the recovery-gate Windows path validates the opened gate handle against the expected pinned root identity instead of trusting a re-resolved pathname. No new source defect was established by this audit; no speculative production change made.
+- [ ] Run the focused Windows group on a synchronized checkout:
+  `go test -count=1 -run '^(TestInspectHostArgumentTransactionDurabilityWithImmutableStores|TestDurabilityInspectionKeepsConfiguredCapabilitiesAfterBackingRootsDisappear|TestEpochGuardedReceiptStoreRejectsDelayedOwnerAfterHandoff|TestWALLeaseReceiptCrashReopenPreservesPreparedRecoveryBoundary|TestDirectorySyncModeIsExplicitAcrossDurableStores|TestFileRecoveryLeaseValidatorRejectsDuplicateMarkerFields)$' -v -parallel=1 -timeout=2m .`
+- [ ] Run adjacent recovery-gate serialization/root-relative/identity-validation, epoch advancement and stale-owner receipt tests in the existing `host_argument_test.go`; then run the root package.
+- [ ] Return to Caller Resume and malformed UDT only with synchronized local traces/results; then rerun the OwnedReference focused tests after the latest retry-boundary changes. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Windows pinned-store lifecycle source audit | Complete | 100% source review |
+| Windows recovery-gate identity source audit | Complete | 100% source review |
+| Focused Windows runtime verification | Pending local Windows runner | 0% |
+| Adjacent recovery-gate / epoch / receipt group | Pending | 0% |
+| Caller Resume / malformed UDT | Open; exact local reproduction required | 40% diagnosis / 0% verified fix |
+| OwnedReference retry-boundary changes | Source updated; focused local verification pending | 90% source / 0% runtime |
+| Full local Go suite | Pending focused verification | 0% |
+
+**Verification boundary:** this is a source audit, not a Windows runtime result. No Go tests were executed and no CI/Actions output was consulted.
