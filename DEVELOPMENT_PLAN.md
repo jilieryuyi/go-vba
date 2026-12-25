@@ -4641,3 +4641,24 @@ The two cleanup changes modify existing module tests only; no new test files wer
 
 
 - [x] Cleanup follow-up: the duplicate-marker test now restores the exact original marker bytes before calling lease Release; otherwise Release correctly rejects the deliberately modified marker as an ownership change. The deferred scope-use release is also registered immediately after BeginUse so an early test failure cannot strand the Close goroutine. Commits: `de9679b269bde504bbc3722ac8bfa08be9f1ba83`, `6848831711b51a3413d8e4ea7c565b4bf902146d`.
+
+
+## 2026-12-26 — Continue from current main recovery handoff
+
+- [x] Reconciled the repository baseline against `main`: HEAD is `a7f927db326208038930a6867af063d223bd5914`. The immediately preceding commits contain the Windows recovery fixture fixes and the late partial-Clone rollback handoff; do not replay or duplicate those changes.
+- [x] Read the existing root and docs development plans and retained the established plan files. Continue grouping regression cases in their existing package/module test files; do not create one-off test files for adjacent cases.
+- [ ] First verify the three latest Windows recovery regressions on a synchronized local Windows checkout using the focused commands recorded in the preceding plan entry. Then run the adjacent recovery-gate / epoch / receipt-manifest group.
+- [ ] Reconcile any new local failure against the exact current-main source before changing code. In particular, distinguish Windows handle/identity fixture failures from production lease/WAL behavior; preserve pinned directory identity and deterministic handle-close ordering.
+- [ ] After the focused recovery group, resume the outstanding interpreter Caller Resume and malformed UDT regressions, plus OwnedReference cleanup retry coverage, using bounded diagnostics and the existing module test files. Do not mark source-only fixes complete until focused local tests pass.
+- [ ] Run the full local `go test ./...` only after focused groups are green. Ignore CI/Actions results entirely.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reconcile current main and existing plan | Complete | 100% |
+| Latest three Windows recovery fixture fixes | Present on main; local Windows verification pending | 90% implementation / 0% runtime verification |
+| Adjacent recovery-gate / epoch / receipt tests | Pending | 0% |
+| Caller Resume / malformed UDT interpreter regressions | Open; exact synchronized local reproduction required | 40% diagnosis / 0% verified fix |
+| OwnedReference cleanup retry regressions | Open; focused local verification pending | 85% source work / 0% runtime verification |
+| Full local Go suite | Pending focused verification | 0% |
+
+**Verification boundary:** this handoff is a source/plan reconciliation only. The GitHub repository integration does not provide a local Go test runner, so no Go test result is claimed here. Run the listed commands on the synchronized local checkout; CI/Actions remain ignored.
