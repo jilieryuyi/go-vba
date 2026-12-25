@@ -7897,3 +7897,24 @@ NaN
 | Interpreter/full local suite | Not run here | 0% | Pending |
 
 **Verification boundary:** Source-level diagnosis only; GitHub access does not execute Go tests. The reported line 7213 failure was a test-fixture type mismatch, now corrected by constructing a Variant array with its String element in one call. No test pass is claimed. CI/Actions are ignored.
+
+
+### 2026-12-26 — Follow-up: malformed descriptor bytes were completed by Random-record padding (264 failures reported)
+
+- [x] Confirmed the new failures are in the two malformed dynamic-array descriptor fixtures, not in the decoder's descriptor-length check. Both fixtures allocated a full 64-byte Random record and copied only `{1, 0, 2, 0}`; the remaining zero-filled record bytes completed the descriptor as rank=1, count=2, lower-bound=0. That is a structurally valid descriptor, so decoding it is expected.
+- [x] Corrected the first fixture to make the physical record exactly `len(tc.descriptor)` bytes. Corrected the Variant-prefixed fixture to make the physical record exactly 10 bytes for the valid Currency Variant plus `len(tc.descriptor)` malformed bytes. The decoder now receives a genuinely truncated dimension descriptor rather than a descriptor silently completed by padding. Existing cursor-advance assertions now use the corresponding actual record lengths.
+- [x] Committed both fixture corrections on `main`: `d45b948019684d0f2f7f8046df76d87a08304848`.
+- [x] Reconfirmed the generic dynamic-array decoder already checks `len(data) < 2 + 8*rank` before reading dimensions; no production decoder change is justified by this report.
+- [x] Narrowed the nested Resume investigation: procedure activation explicitly resets `executeDepth` to zero before executing its body, so the procedure body should own a depth-1 frame. The remaining failure is not explained by the ordinary nested-frame bubbling guard alone. The next step is to inspect the parser's exact statement slice for the nested If label and the handler's live frame after dispatch; do not change the bubbling rule without this evidence.
+- [ ] Verify whether the parser preserves `Recovery` as a `LabelStatement` in the If branch's `Body`, or represents it through a wrapper not covered by `nestedStatementBodies`. Inspect `internal/parser/statements.go` and the AST produced by the existing helper.
+- [ ] Trace whether the procedure frame's statement slice is rewritten before the handler executes, and confirm which frame receives the Resume signal. Fix the shared AST traversal or frame ownership once the concrete mismatch is established.
+- [ ] Run both malformed-descriptor subtests, the two preceding UDT-preservation tests, and `TestResumeLabelTargetsNestedIfLabel`; then adjacent interpreter tests and the full local suite. Ignore CI/Actions results.
+
+| Work item | Implementation | Verification | Status |
+|---|---:|---:|---|
+| Truncated dynamic-array descriptor fixtures | 100% corrected to exclude record padding | 0% local test | Pending |
+| Generic dynamic-array descriptor validation | Existing length guard inspected; no production change indicated | 0% local test | Pending |
+| Nested If Resume target | Procedure-frame depth path inspected; parser AST/live-frame mismatch still to identify | 0% | In progress |
+| Interpreter/full local suite | Not run here | 0% | Pending |
+
+**Verification boundary:** The two new descriptor failures are explained by the test's 64-byte zero padding and have been corrected in the fixtures. GitHub source access does not execute Go tests. No tests are claimed to pass. CI/Actions are ignored.
