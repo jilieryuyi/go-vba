@@ -1,3 +1,27 @@
+## 2026-12-26 — GoSub Resume retry caller fixture and interpreter failure triage
+
+- [x] Rechecked `TestSelectCaseGoSubErrorHandlerResumeRetriesFaultingStatement`. It asserts that the caller's pre-existing error mode is restored after the procedure, but unlike the corrected companion GoSub fixture it did not seed `ctx.resumeState.resumeNext = true`. Added that caller precondition in the existing `internal/interpreter/select_case_gosub_test.go`.
+- [x] Committed directly to `main`: `1dd263e11032ba1ecdd8a3032080eb76410a76cc`.
+- [ ] The reported `workerValue` remains a separate runtime failure: the retrieved value is a VBA error Variant (division-by-zero, error 11), not the expected numeric 5. The test's handler sets `divisor = 2` and executes bare `Resume`; inspect the nested Select/GoSub recovery payload and retry dispatch to determine why the assignment is not replaced by the retried result. Do not mark this fixed by changing only the caller-state fixture.
+- [x] Rechecked `TestRepeatedResumeSecondSelectorFailurePreservesErrBeforeHandlerRaises`: its caller `resumeNext` precondition is already explicitly seeded. The Err object implementation updates Err state and returns a `*runtime.RuntimeError` for `Err.Raise`; the execution loop is expected to return an error when a replacement error is raised while the current handler is active. The nil-return cause remains unresolved; continue tracing statement dispatch and handler-active state transitions.
+- [x] Rechecked Host ParamArray path: `InvokePublicProcedureWithHostArguments` copies each `HostCallArgument.Name` verbatim into `hostArgumentBindingInput.Name`; `planArgumentPositions` rejects ParamArray calls only when a supplied name is non-empty. The checked-in test supplies three positional literals with no Name fields, so the reported named-argument diagnostic is inconsistent with the source fixture and adapter path.
+- [ ] Inspect the actual `HostCallArgument` type/constructor and public invocation boundary in the failing checkout; capture each supplied Name immediately before planning. Do not weaken the VBA rule that named arguments are invalid for ParamArray procedures.
+- [ ] Run the GoSub retry test after the fixture correction and verify both numeric `workerValue=5` and caller ResumeNext restoration.
+- [ ] Continue the second-selector `Err.Raise` propagation trace and Host ParamArray boundary mismatch in the existing test/source files.
+- [ ] Run focused interpreter tests and then local `go test ./... -json -timeout=300s`; ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| GoSub caller Resume Next fixture | Corrected and committed; runtime retry still fails | 95% |
+| GoSub faulting assignment retry | Error Variant 11 still observed; cause unresolved | 20% |
+| Second selector handler Err.Raise propagation | Err.Raise source return confirmed; nil Execute result unresolved | 30% |
+| Host ParamArray positional classification | Source path contradicts reported named-argument error | 40% |
+| Focused and full local Go tests | Pending | 0% |
+
+The fixture change is not a runtime fix for the division-by-zero Variant. No local Go tests were run in this environment; CI/Actions remain ignored.
+
+---
+
 ## 2026-12-26 — Windows recovery root identity and closed-handle assertions
 
 - [x] Traced `TestWindowsRecoveryLeaseMarkerRootRejectsReplacement` to the Windows directory verifier. It relied on `os.SameFile` alone; on the reported Cygwin-backed Windows temp filesystem, a rapidly recycled directory file ID can make a newly created directory at the replacement pathname compare as the prior root.
