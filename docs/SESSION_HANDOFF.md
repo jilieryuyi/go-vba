@@ -1,3 +1,13 @@
+## Continuation — versioned-array compensation conflict
+
+- Reported: `TestPublicSessionReportsVersionedArrayCompensationConflict`.
+- The scalar test double originally failed every write, causing both scalar rollback and injected array CAS compensation to fail. Extended existing `publicFailingHostScalarCell` with optional `failAt`; default retains previous behavior, while this test fails only the first forward scalar write and allows compensation.
+- Production rollback logic unchanged.
+- Test commit: `f795985cdf82e86032c3002d748b4e4124821c96`.
+- Focused:
+  `go test -count=1 -run='^TestPublicSessionReportsVersionedArrayCompensationConflict$' -v -parallel=1 -timeout=1m0s .`
+  Then adjacent scalar-write compensation, array CAS conflict, multi-array reverse rollback, and multiple rollback-error tests. No local Go tests executed; CI/Actions ignored.
+
 ## Continuation — Host array snapshot metadata drift fixture
 
 - Reported: `TestPublicSessionRejectsHostArrayMetadataDriftBeforeExecution`.
