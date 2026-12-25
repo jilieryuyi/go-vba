@@ -7271,6 +7271,7 @@ func (c *EvaluationContext) resumeLoopStatementTail(retry, remaining []ast.State
 		continuation = remaining
 	}
 	if len(continuation) > 0 {
+		generation := c.resumeState.loopContinuationGeneration
 		if err := c.executeGoSubContinuationFrames(continuation, cursor); err != nil {
 			var signal *controlFlowSignal
 			if exitTarget != 0 && errors.As(err, &signal) && signal.target == exitTarget {
@@ -7281,9 +7282,16 @@ func (c *EvaluationContext) resumeLoopStatementTail(retry, remaining []ast.State
 				return nil
 			}
 			nested := snapshotResumeContinuationError(err)
-			if nested != nil && (len(nested.retry) > 0 || len(nested.remaining) > 0) {
+			if nested != nil && (len(nested.retry) > 0 || len(nested.remaining) > 0 || c.loopReplayScheduledSince(generation)) {
+				retry := nested.retry
+				remaining := nested.remaining
+				if c.loopReplayScheduledSince(generation) {
+					// A deeper loop already owns the newly registered replay.
+					// Preserve this loop's completion action without replaying it.
+					retry, remaining = nil, nil
+				}
 				c.pushLoopContinuation(func(skipFault bool, nextCursor *goSubFrameCursor) error {
-					return c.resumeLoopStatementTail(nested.retry, nested.remaining, skipFault, nextCursor, exitTarget, onExit, onDone)
+					return c.resumeLoopStatementTail(retry, remaining, skipFault, nextCursor, exitTarget, onExit, onDone)
 				})
 			}
 			return err
@@ -8395,14 +8403,16 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 						retry = append([]ast.Statement(nil), remaining...)
 					} else if nestedContinuation != nil {
 						if truncated, ok := truncateWithAtFault(statement, retryLeaf(nestedContinuation.retry)); ok {
-							// Re-entering the With block rebinds every leading-dot
-							// receiver at its own nesting depth. A flat statement
-							// list cannot: the same receiver stack would be used
-							// for statements that ran at different depths. The
-							// truncated block already carries every nested
-							// statement that still has to run, so the nested
-							// tail must not be folded in a second time.
+							// Re-enter With at the faulting statement for Resume, and
+							// at the first non-faulting statement for Resume Next.
 							retry = append([]ast.Statement{truncated}, remaining...)
+							if len(nestedContinuation.remaining) > 0 {
+								if nextWith, found := truncateWithAtFault(statement, nestedContinuation.remaining[0]); found {
+									remaining = append([]ast.Statement{nextWith}, remaining...)
+								} else {
+									remaining = append([]ast.Statement{&ast.BlockStatement{Statements: cloneStatementSlice(nestedContinuation.remaining)}}, remaining...)
+								}
+							}
 						} else {
 							if len(nestedContinuation.retry) > 0 {
 								retry = append([]ast.Statement{&ast.BlockStatement{Statements: nestedContinuation.retry}}, remaining...)
