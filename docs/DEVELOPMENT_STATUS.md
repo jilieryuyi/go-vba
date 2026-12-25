@@ -2568,3 +2568,13 @@ Both fixes are committed to main. Focused and full Go tests remain unrun; no pas
 | Cross-project interface dispatch | Fixed | 100% code / 0% test |
 | Focused tests | Pending | 0% |
 | Full suite | Pending | 0% |
+
+
+## 2026-12-26 — Repeated ParamArray/interface failures: version gate
+
+The same three failures were reported again after the fixes were committed. Current-main inspection does not support making another blind source change:
+
+- Module registration calls `validateProcedureParameters(..., true)`. The current validator permits the supplied final ByVal Variant ParamArray and no longer checks the ordinary `IsArray` flag.
+- A `classInterfaceView` receiver in a source expression is routed by `context.go` to `view.invokeCall`. The current implementation temporarily sets the receiver as `currentObject` in the declaring project context before dispatching to the Private implementation.
+
+These source paths should not produce the reported errors. The next required evidence is the local HEAD and the exact local file contents. Compare against main HEAD `4eaa766aacbf24e5facca120ef8a16d262d713d3` before changing code further. No tests are claimed to pass; no Go tests were executed here. CI/Actions remain out of scope.
