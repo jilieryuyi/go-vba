@@ -1822,7 +1822,7 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	// Commit is the terminal boundary for a retained partial Clone rollback.
 	// Run the authorized retry now, rather than merely arming the final-
 	// operation handoff (there may be no later Stage operation to trigger it).
-	_, cloneRetryErr := tx.retryCleanupStatus(true)
+	_, cloneRetryErr := tx.retryCleanupStatusMode(true, false)
 	if cleanupErr := errors.Join(closeErr, cloneRetryErr); cleanupErr != nil {
 		return &AutomationOwnedReferenceCommitCleanupError{Err: cleanupErr}
 	}
@@ -2159,6 +2159,13 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanupStatus() (complete bo
 // once all admitted Stage operations have quiesced; an overlapping pass leaves
 // the scope queued until the last cleanup pass exits.
 func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredCloneRetry bool) (complete bool, err error) {
+	return tx.retryCleanupStatusMode(allowDeferredCloneRetry, true)
+}
+
+// retryCleanupStatusMode can restrict a terminal handoff to partial-Clone
+// rollback scopes. Reentrant rejected Stage owners published by a Release
+// callback belong to a later explicit RetryCleanup pass, not this handoff.
+func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatusMode(allowDeferredCloneRetry, retryOwners bool) (complete bool, err error) {
 	if tx == nil {
 		return true, nil
 	}
@@ -2218,50 +2225,55 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 	if tx.inFlightOwners == nil {
 		tx.inFlightOwners = make(map[*AutomationOwnedValue]struct{})
 	}
-	pending := make([]*AutomationOwnedValue, 0, len(tx.pending)+len(tx.pendingImmediate))
-	retainedInFlight := make([]*AutomationOwnedValue, 0)
-	retainedImmediate := make([]*AutomationOwnedValue, 0)
-	pendingSet := make(map[*AutomationOwnedValue]struct{}, len(tx.pending)+len(tx.pendingImmediate))
-	for _, owner := range tx.pending {
-		if owner == nil {
-			continue
-		}
-		if _, exists := pendingSet[owner]; exists {
-			continue
-		}
-		pendingSet[owner] = struct{}{}
-		if _, inFlight := tx.inFlightOwners[owner]; inFlight {
-			retainedInFlight = append(retainedInFlight, owner)
-			continue
-		}
-		pending = append(pending, owner)
-	}
-	for _, owner := range tx.pendingImmediate {
-		if owner == nil {
-			continue
-		}
-		if _, exists := pendingSet[owner]; exists {
-			if _, inFlight := tx.inFlightOwners[owner]; inFlight {
-				retainedImmediate = append(retainedImmediate, owner)
+	pending := make([]*AutomationOwnedValue, 0)
+	ownerSequences := make(map[*AutomationOwnedValue]uint64)
+	if retryOwners {
+		pending := make([]*AutomationOwnedValue, 0, len(tx.pending)+len(tx.pendingImmediate))
+		retainedInFlight := make([]*AutomationOwnedValue, 0)
+		retainedImmediate := make([]*AutomationOwnedValue, 0)
+		pendingSet := make(map[*AutomationOwnedValue]struct{}, len(tx.pending)+len(tx.pendingImmediate))
+		for _, owner := range tx.pending {
+			if owner == nil {
+				continue
 			}
-			continue
+			if _, exists := pendingSet[owner]; exists {
+				continue
+			}
+			pendingSet[owner] = struct{}{}
+			if _, inFlight := tx.inFlightOwners[owner]; inFlight {
+				retainedInFlight = append(retainedInFlight, owner)
+				continue
+			}
+			pending = append(pending, owner)
 		}
-		pendingSet[owner] = struct{}{}
-		if _, inFlight := tx.inFlightOwners[owner]; inFlight {
-			retainedInFlight = append(retainedInFlight, owner)
-			retainedImmediate = append(retainedImmediate, owner)
-			continue
+		for _, owner := range tx.pendingImmediate {
+			if owner == nil {
+				continue
+			}
+			if _, exists := pendingSet[owner]; exists {
+				if _, inFlight := tx.inFlightOwners[owner]; inFlight {
+					retainedImmediate = append(retainedImmediate, owner)
+				}
+				continue
+			}
+			pendingSet[owner] = struct{}{}
+			if _, inFlight := tx.inFlightOwners[owner]; inFlight {
+				retainedInFlight = append(retainedInFlight, owner)
+				retainedImmediate = append(retainedImmediate, owner)
+				continue
+			}
+			pending = append(pending, owner)
 		}
-		pending = append(pending, owner)
-	}
-	tx.pending = retainedInFlight
-	tx.pendingImmediate = retainedImmediate
-	ownerSequences := make(map[*AutomationOwnedValue]uint64, len(pending))
-	for _, owner := range pending {
-		tx.assignPendingOrderLocked(owner)
-		if owner != nil {
-			ownerSequences[owner] = tx.pendingOrder[owner]
+		tx.pending = retainedInFlight
+		tx.pendingImmediate = retainedImmediate
+		ownerSequences := make(map[*AutomationOwnedValue]uint64, len(pending))
+		for _, owner := range pending {
+			tx.assignPendingOrderLocked(owner)
+			if owner != nil {
+				ownerSequences[owner] = tx.pendingOrder[owner]
+			}
 		}
+
 	}
 	for _, cloneErr := range tx.pendingCloneCleanup {
 		tx.assignCloneCleanupOrderLocked(cloneErr)
@@ -2337,7 +2349,7 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 	// retain the whole newer obligation for the caller's explicit RetryCleanup.
 	deferImmediateCleanup := false
 	drainImmediate := func() {
-		if deferImmediateCleanup {
+		if !retryOwners || deferImmediateCleanup {
 			return
 		}
 		for {
@@ -2494,7 +2506,7 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 		tx.activeTerminalCleanupOperations == 0 && len(tx.pendingCloneCleanup) != 0
 	tx.mu.Unlock()
 	if retryTerminalCloneCleanup {
-		terminalComplete, terminalErr := tx.retryCleanupStatus(true)
+		terminalComplete, terminalErr := tx.retryCleanupStatusMode(true, retryOwners)
 		return terminalComplete, errors.Join(result, terminalErr)
 	}
 	return complete, result
