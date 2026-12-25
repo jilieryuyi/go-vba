@@ -7137,3 +7137,20 @@ Test commit: `b9793e7804298212515e44ff99747931ec1a0eca`.
 | Nested caller Resume timeout | Still under source diagnosis | 0% verified fix |
 | Owned-reference concurrent retry timeout | Still under source diagnosis | 0% verified fix |
 | Focused and full local Go tests | Pending synchronized checkout | 0% |
+
+
+## 2026-12-25 — Align malformed Variant UDT destination and deduplicate active cleanup owner
+
+- [x] The prior UDT fixture still failed with Type mismatch. The wire record declares dynamic Variant bounds -1 To 0, while the destination fixture used bounds 4 To 4. Align the pre-existing destination bounds with the wire bounds so the regression isolates late-element truncation and destination preservation rather than a separate array-shape assignment path. Keep the existing String value at index -1.
+- [x] Harden AutomationOwnedReferenceCell.Close against a queued alias of the currently detached owner. Filter that exact owner from the detached pending batch before draining it; its active Close attempt remains the sole release attempt in this terminal pass. Other queued owners retain their acquisition order and are still drained normally.
+- [ ] Run the malformed UDT Binary/Random regression and adjacent Variant-array UDT tests; confirm the Random failure is now the expected short scalar payload error rather than Type mismatch.
+- [ ] Run TestAutomationOwnedReferenceCellConcurrentRetrySerializesRelease and adjacent Close/retry/reentrant queue tests; confirm the first Close returns after one failed callback and the explicit retry blocks at callback two.
+- [ ] Continue tracing TestCallerResumeRetriesCallAfterNestedHandlerRaisesError. The current stack repeatedly evaluates the nested call; no timeout increase or assertion weakening.
+- Commits: 211056690b89e72f434096c92d09ebd8a0c526fa; 684354d34abaa5e5c29963fc516df7a62323beaf. Go tests not executed in this GitHub-only session. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| UDT destination bounds fixture | Updated in existing test | 100% code / 0% runtime verification |
+| OwnedReference active-owner deduplication | Production guard added | 100% code / 0% runtime verification |
+| Nested caller Resume timeout | Source diagnosis ongoing | 0% verified fix |
+| Focused and full local Go tests | Pending | 0% |
