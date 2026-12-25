@@ -6461,3 +6461,21 @@ Commits:
 - `bb25c69d73135cf5b60e43d7854abf266ccfb7ce` — align repeated-Selector regression with caller Resume Next semantics.
 
 No test success is claimed until the focused and full local suites are executed.
+## 2026-12-26 — Report/source revision mismatch audit
+
+- [x] Checked the current `main` branch head: `4490bd74809cbe98be76527a8ba4292ece502cef`.
+- [x] Re-fetched the three reported regression tests from `main`. `TestSelectCaseGoSubErrorHandlerResumeRetriesFaultingStatement` now uses `Float64()` and reports `want numeric value 5`; the supplied failure still shows the former `Int64()`/Variant-subtype mismatch assertion.
+- [x] Re-fetched `TestRepeatedResumeSecondSelectorFailurePreservesErrBeforeHandlerRaises`. Current `main` expects caller-level `On Error Resume Next` to handle the propagated procedure-handler error; the supplied failure still shows the former `expected the second handler's Err.Raise to escape` assertion.
+- [x] Re-fetched `TestStandardModuleHostParamArrayCollectsTrailingPositionalArguments` and traced the current Host path. Positional Host `Name` values are empty; the forwarding path now preserves `input.Name` for formal ByVal/Optional slots, while trailing ParamArray values remain unnamed. `InvokePublicProcedure` then runs the same planner again. The supplied ParamArray failure is not sufficient to diagnose the current source because the two accompanying test failures demonstrably come from older test contents.
+- [ ] Require a fresh focused-test run from the exact `main` head above before changing these three areas again. Do not infer current runtime failure from an output generated against older assertions.
+- [ ] Once the exact-head focused tests are reported, investigate any remaining production failure using that run's current source/stack; then run adjacent and full local tests. CI remains excluded.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| GoSub faulting assignment replay | Current regression assertion is updated on main; supplied run is stale relative to test source; runtime verification pending | 90% |
+| Repeated Selector handler re-entry and Err.Raise propagation | Current regression expectation is updated on main; supplied run is stale relative to test source; runtime verification pending | 85% |
+| Host ParamArray positional argument binding | Host-to-project forwarding preserves original empty positional names; supplied failure likely from pre-fix source; exact-head verification pending | 90% |
+| Focused regression tests | Not verifiable from supplied stale run; rerun against exact main head required | 25% |
+| Adjacent and full local Go tests | Not run; CI ignored | 0% |
+
+Audit note: this entry does not mark any test as passing. The reported failure text is revision-inconsistent with the current `main` test files.
