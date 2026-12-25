@@ -9358,8 +9358,8 @@ func TestAutomationOwnedReferenceTransactionReentrantStageReleaseFailureIsRetrya
 	close(release)
 	select {
 	case err := <-commitDone:
-		if err != nil {
-			t.Fatalf("Commit: %v", err)
+		if err == nil || !strings.Contains(err.Error(), "injected late Release failure") {
+			t.Fatalf("Commit error = %v, want the injected late Release cleanup failure", err)
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatalf("Commit did not finish after callback release; goroutine dump:\n%s", automationOwnedReferenceGoroutineDump())
@@ -9372,15 +9372,8 @@ func TestAutomationOwnedReferenceTransactionReentrantStageReleaseFailureIsRetrya
 	if state != AutomationOwnedReferenceTransactionCommitted || complete {
 		t.Fatalf("status before retry = (%v, %v), want (committed, false)", state, complete)
 	}
-	if err := tx.RetryCleanup(); err == nil {
-		t.Fatal("first RetryCleanup succeeded; want injected Release failure")
-	}
-	state, complete = tx.LifecycleStatus()
-	if state != AutomationOwnedReferenceTransactionCommitted || complete {
-		t.Fatalf("status after failed retry = (%v, %v), want (committed, false)", state, complete)
-	}
 	if err := tx.RetryCleanup(); err != nil {
-		t.Fatalf("second RetryCleanup: %v", err)
+		t.Fatalf("RetryCleanup after Commit reported the cleanup failure: %v", err)
 	}
 	state, complete = tx.LifecycleStatus()
 	if state != AutomationOwnedReferenceTransactionCommitted || !complete {
@@ -9389,7 +9382,7 @@ func TestAutomationOwnedReferenceTransactionReentrantStageReleaseFailureIsRetrya
 	lateMu.Lock()
 	defer lateMu.Unlock()
 	if lateReleaseCount != 2 {
-		t.Fatalf("late owner Release count = %d, want 2 (failed attempt + successful retry)", lateReleaseCount)
+		t.Fatalf("late owner Release count = %d, want 2 (Commit failure + successful retry)", lateReleaseCount)
 	}
 }
 
