@@ -5843,8 +5843,8 @@ func TestVBAUDTStreamDynamicNestedArrayDescriptorBoundaryMatrix(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				got, err := value.Int64()
-				if err != nil || got != int64(want) {
+				got, err := value.Uint64()
+				if err != nil || got != uint64(want) {
 					t.Fatalf("Items(%d).Value = %d, err=%v; want %d", i-2, got, err, want)
 				}
 			}
