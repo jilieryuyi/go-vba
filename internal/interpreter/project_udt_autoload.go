@@ -169,18 +169,20 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 					// without being accepted by ResolveTypeReference's local type
 					// scope. Resolve it through the reference export table before
 					// treating the local diagnostic as fatal.
-					symbol, err = analysis.References.ResolveUnqualified(name)
-					if err != nil {
-						return fmt.Errorf("resolve referenced type %s used by module %s: %w", name, module.Name, err)
+					resolvedSymbol, resolveErr := analysis.References.ResolveUnqualified(name)
+					if resolveErr != nil {
+						return fmt.Errorf("resolve referenced type %s used by module %s: %w", name, module.Name, resolveErr)
 					}
+					symbol = resolvedSymbol
 					if symbol == nil || symbol.Kind != semantic.ClassSymbol {
 						return fmt.Errorf("resolve local type %s in module %s: %w", name, module.Name, localErr)
 					}
 				} else {
-					symbol, err = analysis.References.ResolveUnqualified(name)
-					if err != nil {
-						return fmt.Errorf("resolve referenced type %s used by module %s: %w", name, module.Name, err)
+					resolvedSymbol, resolveErr := analysis.References.ResolveUnqualified(name)
+					if resolveErr != nil {
+						return fmt.Errorf("resolve referenced type %s used by module %s: %w", name, module.Name, resolveErr)
 					}
+					symbol = resolvedSymbol
 				}
 				if symbol != nil {
 					alias = aliasesByIdentity[symbol.ProjectIdentity]
@@ -374,10 +376,11 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 						// Referenced Class declarations may be exported through the
 						// project resolver even when the local type scope reports a
 						// non-type name diagnostic.
-						symbol, err = sourceAnalysis.References.ResolveUnqualified(typeName)
-						if err != nil {
-							return fmt.Errorf("resolve referenced Class dependency %s from %s.%s: %w", typeName, sourceProject.Name, classModule.Name, err)
+						resolvedSymbol, resolveErr := sourceAnalysis.References.ResolveUnqualified(typeName)
+						if resolveErr != nil {
+							return fmt.Errorf("resolve referenced Class dependency %s from %s.%s: %w", typeName, sourceProject.Name, classModule.Name, resolveErr)
 						}
+						symbol = resolvedSymbol
 						if symbol == nil || symbol.Kind != semantic.ClassSymbol {
 							return fmt.Errorf("resolve local Class dependency %s in %s.%s: %w", typeName, sourceProject.Name, classModule.Name, localErr)
 						}
