@@ -8150,7 +8150,16 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 						}
 					}
 					if resumeAtGoToFallthrough {
-						tail = append(tail, cloneStatementSlice(frame.statements[frame.pc+1:])...)
+						// Preserve the lexical fallthrough after the GoTo, but do not
+						// append the stateful owner itself when it follows the GoTo.
+						// That owner is being replaced by its target tail; retaining
+						// it here would execute the original For/For Each a second
+						// time after the synthetic uninitialized-loop boundary.
+						fallthrough := frame.pc + 1
+						if statefulTarget.ownerIndex >= fallthrough {
+							fallthrough = statefulTarget.ownerIndex + 1
+						}
+						tail = append(tail, cloneStatementSlice(frame.statements[fallthrough:])...)
 					} else {
 						tail = append(tail, cloneStatementSlice(frame.statements[statefulTarget.ownerIndex+1:])...)
 					}
