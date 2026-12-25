@@ -371,7 +371,7 @@ func procedureGoSubStatefulTargetTail(target statefulBranchTarget, label string)
 		return nil, false
 	}
 	// A GoSub that enters a For/For Each body without its initializer reaches
-	// a synthetic error-92 boundary. For a direct body target, Resume Next
+	// a synthetic error-92 boundary. For a numeric For owner, Resume Next
 	// continues in the procedure stream after that boundary; it must not
 	// manufacture a successful Return from the failed GoSub.
 	//
