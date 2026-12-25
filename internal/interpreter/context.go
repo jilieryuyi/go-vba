@@ -8128,20 +8128,12 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 			statefulTarget, statefulTargetFound := findStatefulBranchTarget(frame.statements, jump.label)
 			statefulLoopEntryHandled := false
 			if statefulTargetFound {
-				// A GoTo from outside a For/For Each body bypasses the loop's
-				// initialization. Execute the remaining lexical body, then raise
-				// error 92 at the implicit Next boundary. Do not flatten the loop
-				// into the caller's statement stream: that would lose its owner.
+				// A GoTo into a For/For Each body skips initialization. Execute
+				// the target tail, then raise error 92 in this owning frame so
+				// the normal On Error dispatch below can trap it.
 				var body []ast.Statement
-				// A target can be nested inside multiple stateful blocks. The
-				// innermost loop owns the first implicit Next boundary reached
-				// after entering at that label; outer loops remain uninitialized
-				// and are handled when control later reaches their own boundary.
 				owner := statefulTarget.owner
 				for _, ancestor := range statefulTarget.path {
-					// Error 92 is tied to the For/For Each implicit Next
-					// boundary. Nested Do, While, and With blocks are stateful
-					// too, but they must not hide the nearest enclosing For.
 					switch ancestor.(type) {
 					case *ast.ForStatement, *ast.ForEachStatement:
 						owner = ancestor
@@ -8154,57 +8146,53 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 					body = loop.Body
 				}
 				if body != nil {
-					if tail, ok := statefulLoopBodyTailAtLabel(body, statementLabelKey(jump.label)); ok {
-						if err := c.executeWithGoSubFrames(tail, cursor); err != nil {
-							return err
+					if tail, found := statefulLoopBodyTailAtLabel(body, statementLabelKey(jump.label)); found {
+						if tailErr := c.executeWithGoSubFrames(tail, cursor); tailErr != nil {
+							return tailErr
 						}
-						// The target tail has run without the loop initializer.
-						// Its implicit Next boundary is therefore error 92, not a
-						// failed label lookup. Return the real runtime error here;
-						// falling through would incorrectly replace it with
-						// "label not found".
 						err = c.raiseUninitializedForLoopError()
 						statefulLoopEntryHandled = true
 					}
 				}
 				if !statefulLoopEntryHandled {
-				// Do/While/With are stateful owners too. Rebuild the owner
-				// around the target tail so the skipped pre-test condition and
-				// With receiver lifetime retain their normal execution semantics.
-				if statefulTarget.ownerIndex >= 0 && statefulTarget.ownerIndex < len(frame.statements) {
-					switch statefulTarget.owner.(type) {
-					case *ast.DoStatement, *ast.WhileStatement, *ast.WithStatement:
-						if tail, found := statefulLoopBodyTailAtLabel(
-							[]ast.Statement{frame.statements[statefulTarget.ownerIndex]},
+					// Do/While/With owners must retain their stateful wrapper.
+					if statefulTarget.ownerIndex >= 0 && statefulTarget.ownerIndex < len(frame.statements) {
+						switch statefulTarget.owner.(type) {
+						case *ast.DoStatement, *ast.WhileStatement, *ast.WithStatement:
+							if tail, found := statefulLoopBodyTailAtLabel(
+								[]ast.Statement{frame.statements[statefulTarget.ownerIndex]},
 							statementLabelKey(jump.label),
 						); found {
-							tail = append(tail, cloneStatementSlice(frame.statements[statefulTarget.ownerIndex+1:])...)
-							frame.statements = spliceStatementTail(frame.statements, statefulTarget.ownerIndex, tail)
-							frame.labels = make(map[string]int)
-							if err := frame.indexLabels(); err != nil {
-								return err
+								tail = append(tail, cloneStatementSlice(frame.statements[statefulTarget.ownerIndex+1:])...)
+								frame.statements = spliceStatementTail(frame.statements, statefulTarget.ownerIndex, tail)
+								frame.labels = make(map[string]int)
+								if err := frame.indexLabels(); err != nil {
+									return err
+								}
+								frame.pc = statefulTarget.ownerIndex
+								continue
 							}
-							frame.pc = statefulTarget.ownerIndex
-							continue
 						}
 					}
 				}
 			}
-			if nestedIndex, nestedTail, found := nestedBranchTarget(frame.statements, jump.label); found {
-				frame.statements = spliceStatementTail(frame.statements, nestedIndex, nestedTail)
-				frame.labels = make(map[string]int)
-				if err := frame.indexLabels(); err != nil {
+			if !statefulLoopEntryHandled {
+				if nestedIndex, nestedTail, found := nestedBranchTarget(frame.statements, jump.label); found {
+					frame.statements = spliceStatementTail(frame.statements, nestedIndex, nestedTail)
+					frame.labels = make(map[string]int)
+					if err := frame.indexLabels(); err != nil {
+						return err
+					}
+					frame.pc = nestedIndex
+					continue
+				}
+				if c.executeDepth > 1 {
 					return err
 				}
-				frame.pc = nestedIndex
-				continue
+				return fmt.Errorf("label not found: %s", jump.label)
 			}
-			if c.executeDepth > 1 {
-				return err
-			}
-			return fmt.Errorf("label not found: %s", jump.label)
-				}
 		}
+
 		var resume *resumeSignal
 		if errors.As(err, &resume) {
 			// Resume belongs to the procedure-level execution loop, not to
