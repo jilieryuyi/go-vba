@@ -299,8 +299,8 @@ type moduleRuntime struct {
 }
 
 type trackedVariantCleanup struct {
-	value runtime.Variant
-	token *CleanupDependencyToken
+	value    runtime.Variant
+	token    *CleanupDependencyToken
 	deferred bool
 }
 
