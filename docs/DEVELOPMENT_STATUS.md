@@ -2790,3 +2790,22 @@ The repeated failures exposed two independent bootstrap defects:
 | Full local Go suite | Pending | 0% |
 
 No Go tests were run in this pass. No pass is claimed. CI/Actions are ignored.
+
+
+## 2026-12-26 — Fix resolved-type compilation and Automation cleanup retry boundaries
+
+The latest local report reduced the failing suite to 65 tests but exposed three compile errors and three runtime lifecycle regressions.
+
+- `semantic.ResolvedType` is a value descriptor, not a pointer. Replaced three invalid nil comparisons in referenced-type autoload with the descriptor's zero-kind check (`Kind != semantic.InvalidType`). Commit: `d04ae10`.
+- `StageBatch` no longer launches an immediate partial-Clone retry when the initial rollback panicked, or while another cleanup callback is active. The obligation remains queued for an explicit retry boundary. This addresses duplicate Release attempts observed by the concurrent panic and concurrent cleanup-pass tests.
+- Commit now re-arms `cleanupRetryDeferred` after its clone-only terminal retry when a re-entrant rejected Stage was observed. This preserves the required caller-visible `RetryCleanup` acknowledgement and prevents `LifecycleStatus` from reporting complete prematurely. Commit: `cdd5334`.
+
+| Work item | Code status | Verification |
+|---|---|---|
+| ResolvedType compile errors | Fixed | Pending local compile |
+| Panic partial-clone retry deferral | Fixed | Pending focused test |
+| StageBatch overlap retry isolation | Fixed | Pending focused test |
+| Re-entrant Commit Stage lifecycle status | Fixed | Pending focused test |
+| Full Go suite | Pending | Not run here |
+
+No Go tests were run in this pass. No pass is claimed. CI/Actions are ignored.
