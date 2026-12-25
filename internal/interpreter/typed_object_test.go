@@ -131,6 +131,14 @@ func TestTypedObjectUDTArrayFieldWholeAssignmentValidatesElements(t *testing.T) 
 	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("source.Items = wrongItems")); !errors.Is(err, ErrObjectTypeMismatch) {
 		t.Fatalf("whole-array assignment with incompatible element error = %v, want ErrObjectTypeMismatch", err)
 	}
+	// ExecuteModule restores the root environment; inspect this module-level
+	// UDT field with the declaring module's environment active.
+	previousVariables, previousModule := ctx.Variables, ctx.currentModule
+	state := ctx.modules[normalizeIdentifier(module.Name)]
+	ctx.Variables, ctx.currentModule = state.variables, state
+	defer func() {
+		ctx.Variables, ctx.currentModule = previousVariables, previousModule
+	}()
 	retained, err := ctx.Evaluate(parseExpressionForContext("source.Items(0)"))
 	if err != nil {
 		t.Fatalf("read retained UDT array field element: %v", err)
@@ -233,6 +241,14 @@ func TestTypedObjectUDTArrayFieldElementByRefPreservesDeclaration(t *testing.T) 
 		t.Fatalf("incompatible forwarded ByRef replacement error = %v, want ErrObjectTypeMismatch", err)
 	}
 
+	// ExecuteModule restores the root environment; inspect this module-level
+	// UDT field with the declaring module's environment active.
+	previousVariables, previousModule := ctx.Variables, ctx.currentModule
+	state := ctx.modules[normalizeIdentifier(module.Name)]
+	ctx.Variables, ctx.currentModule = state.variables, state
+	defer func() {
+		ctx.Variables, ctx.currentModule = previousVariables, previousModule
+	}()
 	got, err := ctx.Evaluate(parseExpressionForContext("source.Inner.Items(0)"))
 	if err != nil {
 		t.Fatalf("read UDT object array field element: %v", err)
