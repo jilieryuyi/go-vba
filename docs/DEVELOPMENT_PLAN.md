@@ -7084,3 +7084,22 @@ Test commit: `b9793e7804298212515e44ff99747931ec1a0eca`.
 | Full local Go suite | Pending focused verification | 0% |
 
 **Verification boundary:** source changes committed to `main` and read-back pending; no Go tests were executed in this editing session. The reported 255 failures are not treated as independently diagnosed from the three retained examples. CI/Actions ignored.
+
+
+## 2026-12-25 — Follow-up: malformed Variant fixture, nested Resume retry, owned-reference cleanup timeout
+
+- [x] Replaced the malformed UDT fixture's `ArrayWithBounds(Empty)` + `SetArrayAt(String)` sequence with `ArrayWithLowerBound([]runtime.Variant{String("keep")}, 4)`. This constructs the intended Variant array directly and removes a setup-time assignment path from the malformed-stream regression.
+- [x] Fixed `AutomationOwnedReferenceCell.Close`: a failed release of the current owner was appended to the local pending batch and immediately passed through `closeOwnedValueList`, retrying the same failed release within the same Close call. This caused the concurrency regression's callback barrier to be entered during the initial Close, before the test could start its explicit RetryCleanup. The current owner is now retained in the cell queue for a later explicit retry; previously pending owners still drain in the existing LIFO batch. Reentrant work remains behind the older failed/current owner order.
+- [ ] Diagnose `TestCallerResumeRetriesCallAfterNestedHandlerRaisesError`: stack shows repeated nested procedure execution and `snapshotFor`; inspect how a nested handler failure's retry continuation is captured/transferred to the caller's Resume. Do not increase timeout or weaken expected call count.
+- [ ] Run focused UDT test, AutomationOwnedReferenceCell concurrent retry test, and Resume retry test locally.
+- [ ] After focused fixes, run adjacent On Error/Resume, owned-reference cleanup and UDT stream tests, then full local `go test ./...`. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| UDT Variant fixture setup | Updated to direct Variant-array constructor; runtime verification pending | 100% code |
+| Owned-reference Close retry semantics | Fix committed to main; runtime verification pending | 100% code |
+| Nested Resume retry infinite loop | Root cause isolated to continuation handoff area; code fix pending | 35% |
+| Focused regression verification | Pending local execution | 0% |
+| Adjacent and full local suite | Pending focused verification | 0% |
+
+**Verification boundary:** GitHub source edits only; no local Go tests executed in this session. The supplied full-suite count is not treated as a reliable inventory beyond the three retained failures. CI/Actions ignored.
