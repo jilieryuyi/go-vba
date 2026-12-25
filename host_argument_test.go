@@ -1945,7 +1945,7 @@ func TestStageArrayPartialRetainRollbackFailureIsRetriedByAdapterClose(t *testin
 		t.Fatalf("create source array: %v", err)
 	}
 	for index := int64(0); index < 2; index++ {
-		if err := source.SetArrayAt([]int64{index}, runtimebridge.ObjectValue(owner)); err != nil {
+		if err := source.SetArrayAt([]int64{index}, runtimebridge.ObjectValue(&partialCloneFailureObject{owner: owner, id: int(index) + 1})); err != nil {
 			t.Fatalf("set source element %d: %v", index, err)
 		}
 	}
@@ -2130,14 +2130,14 @@ func makePartialCloneNestedOwnedUDT(owner *partialCloneFailureOwner) runtimebrid
 		"Reference": runtimebridge.Nothing(),
 		"References": arrayDefault,
 	})
-	if err := innerValue.SetField("Reference", runtimebridge.ObjectValue(owner)); err != nil {
+	if err := innerValue.SetField("Reference", runtimebridge.ObjectValue(&partialCloneFailureObject{owner: owner, id: 1})); err != nil {
 		panic(err)
 	}
 	nestedArray, err := runtimebridge.ArrayWithBounds(bounds, runtimebridge.Nothing())
 	if err != nil {
 		panic(err)
 	}
-	if err := nestedArray.SetArrayAt([]int64{0}, runtimebridge.ObjectValue(owner)); err != nil {
+	if err := nestedArray.SetArrayAt([]int64{0}, runtimebridge.ObjectValue(&partialCloneFailureObject{owner: owner, id: 2})); err != nil {
 		panic(err)
 	}
 	if err := innerValue.SetField("References", nestedArray); err != nil {
