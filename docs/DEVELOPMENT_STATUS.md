@@ -2587,3 +2587,21 @@ Fixed bootstrap's assumption that every loaded VBA project reference must have a
 The UDT identity test was also corrected: it declared a ByVal parameter but passed a `VariableReference`, which the public bridge intentionally rejects. It now reads the source cell and passes the detached `runtime.Variant`, preserving the UDT's project-scoped identity without violating ByVal semantics. Existing negative coverage for ByVal references remains intact.
 
 Commits: `bd94a5a5` (bootstrap), `d33ef24c` (test fixture). Focused and full Go tests remain unverified; no Go test execution was available here. CI/Actions remain out of scope.
+
+
+## 2026-12-26 — Referenced Class signatures, Implements, and New fixture
+
+Addressed the three latest interpreter failures:
+
+1. `project_udt_autoload.go` previously skipped a type whenever `ProjectScopes.ResolveTypeReference` returned successfully. That also skipped imported types resolved from a referenced project. It now skips only declarations whose resolved `ProjectIdentity` is the current project, allowing external Enum/UDT dependencies in local Class signatures to flow through the reference resolver and be imported before Class registration.
+2. `semantic/implements.go` previously resolved unqualified `Implements` names only with `model.FindModule`, so a valid interface class exported by a loaded project reference was diagnosed as SEM043. Local classes retain precedence; unresolved names are now resolved against the project's reference exports and mapped back to the owning loaded project before the normal class/interface validation.
+3. `TestProjectBootstrapDiscoversQualifiedNewClassDependencies` executed `mainModule.Declarations[1]`, which is `EchoWidget`, not `CreateWidget`. It therefore never ran either `New` statement and then attempted to read the uninitialized Variant. The fixture now executes declaration index 2 (`CreateWidget`).
+
+Commits: `f8c724b5` (referenced type import), `2e7496a0` (cross-project Implements), `51b3695d` (test fixture). These changes are source-reviewed but not runtime-verified. No Go tests were executed here; CI/Actions are ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Local Class external Enum/UDT import | Fixed in source | 100% code / 0% test |
+| Unqualified referenced Implements | Fixed in source | 100% code / 0% test |
+| Qualified New regression fixture | Corrected | 100% code / 0% test |
+| Focused and full tests | Pending | 0% |
