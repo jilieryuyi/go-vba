@@ -152,17 +152,27 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 				}
 				alias = strings.Join(typeReference.ProjectAliases, ".")
 			} else {
-				if localType, localErr := scopes.ResolveTypeReference(module.Name, typeReference); localErr == nil {
-					if localType.ProjectIdentity == model.Identity() {
-						continue
-					}
-				} else if localErr != nil && !errors.Is(localErr, semantic.ErrUnknownType) {
-					return fmt.Errorf("resolve local type %s in module %s: %w", name, module.Name, localErr)
+				localType, localErr := scopes.ResolveTypeReference(module.Name, typeReference)
+				if localErr == nil && localType != nil && localType.ProjectIdentity == model.Identity() {
+					continue
 				}
-				var resolveErr error
-				symbol, resolveErr = analysis.References.ResolveUnqualified(name)
-				if resolveErr != nil {
-					return fmt.Errorf("resolve referenced type %s used by module %s: %w", name, module.Name, resolveErr)
+				if localErr != nil && !errors.Is(localErr, semantic.ErrUnknownType) {
+					// A referenced Class name can be visible as a project member
+					// without being accepted by ResolveTypeReference's local type
+					// scope. Resolve it through the reference export table before
+					// treating the local diagnostic as fatal.
+					symbol, err = analysis.References.ResolveUnqualified(name)
+					if err != nil {
+						return fmt.Errorf("resolve referenced type %s used by module %s: %w", name, module.Name, err)
+					}
+					if symbol == nil || symbol.Kind != semantic.ClassSymbol {
+						return fmt.Errorf("resolve local type %s in module %s: %w", name, module.Name, localErr)
+					}
+				} else {
+					symbol, err = analysis.References.ResolveUnqualified(name)
+					if err != nil {
+						return fmt.Errorf("resolve referenced type %s used by module %s: %w", name, module.Name, err)
+					}
 				}
 				if symbol != nil {
 					alias = aliasesByIdentity[symbol.ProjectIdentity]
@@ -285,7 +295,8 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 						continue
 					}
 					var symbol *semantic.Symbol
-					if localType, localErr := sourceAnalysis.Scopes.ResolveTypeReference(classModule.Name, typeReference); localErr == nil && localType.ProjectIdentity == sourceProject.Identity() {
+					localType, localErr := sourceAnalysis.Scopes.ResolveTypeReference(classModule.Name, typeReference)
+					if localErr == nil && localType != nil && localType.ProjectIdentity == sourceProject.Identity() {
 						switch localType.Kind {
 						case semantic.EnumType:
 							if identity == model.Identity() {
@@ -352,8 +363,17 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 						}
 						continue
 					} else if localErr != nil && !errors.Is(localErr, semantic.ErrUnknownType) {
-						return fmt.Errorf("resolve local Class dependency %s in %s.%s: %w", typeName, sourceProject.Name, classModule.Name, localErr)
-					} else if localErr == nil {
+						// Referenced Class declarations may be exported through the
+						// project resolver even when the local type scope reports a
+						// non-type name diagnostic.
+						symbol, err = sourceAnalysis.References.ResolveUnqualified(typeName)
+						if err != nil {
+							return fmt.Errorf("resolve referenced Class dependency %s from %s.%s: %w", typeName, sourceProject.Name, classModule.Name, err)
+						}
+						if symbol == nil || symbol.Kind != semantic.ClassSymbol {
+							return fmt.Errorf("resolve local Class dependency %s in %s.%s: %w", typeName, sourceProject.Name, classModule.Name, localErr)
+						}
+					} else if localErr == nil && localType != nil {
 						// ResolveTypeReference can return an imported declaration from
 						// this project's reference scope. Preserve that exact symbol
 						// rather than resolving the name against a different project.
