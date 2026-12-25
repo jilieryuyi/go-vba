@@ -8127,58 +8127,26 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 			}
 			statefulTarget, statefulTargetFound := findStatefulBranchTarget(frame.statements, jump.label)
 			statefulLoopEntryHandled := false
-			if statefulTargetFound {
-				// A GoTo into a For/For Each body skips initialization. Execute
-				// the target tail, then raise error 92 in this owning frame so
-				// the normal On Error dispatch below can trap it.
-				var body []ast.Statement
-				owner := statefulTarget.owner
-				for _, ancestor := range statefulTarget.path {
-					switch ancestor.(type) {
-					case *ast.ForStatement, *ast.ForEachStatement:
-						owner = ancestor
+			if statefulTargetFound &&
+				statefulTarget.ownerIndex >= 0 && statefulTarget.ownerIndex < len(frame.statements) {
+				// Keep the outermost stateful owner in the procedure frame.
+				// Running its target tail in a nested stream loses the procedure's
+				// handler label and can detach Do/While postcondition continuations.
+				// The tail builder preserves nested stateful wrappers and inserts
+				// error-92 boundaries for every skipped For initializer.
+				if tail, found := statefulLoopBodyTailAtLabel(
+					[]ast.Statement{statefulTarget.owner},
+					statementLabelKey(jump.label),
+				); found {
+					tail = append(tail, cloneStatementSlice(frame.statements[statefulTarget.ownerIndex+1:])...)
+					frame.statements = spliceStatementTail(frame.statements, statefulTarget.ownerIndex, tail)
+					frame.labels = make(map[string]int)
+					if err := frame.indexLabels(); err != nil {
+						return err
 					}
-				}
-				switch loop := owner.(type) {
-				case *ast.ForStatement:
-					body = loop.Body
-				case *ast.ForEachStatement:
-					body = loop.Body
-				}
-				if body != nil {
-					if tail, found := statefulLoopBodyTailAtLabel(body, statementLabelKey(jump.label)); found {
-						// Execute the transferred body in a nested stream, but let
-						// its failure return to this procedure frame. The nested
-						// stream does not own procedure-level handler labels, so
-						// returning directly here would bypass On Error GoTo.
-						if tailErr := c.executeWithGoSubFrames(tail, cursor); tailErr != nil {
-							err = tailErr
-						} else {
-							err = c.raiseUninitializedForLoopError()
-						}
-						statefulLoopEntryHandled = true
-					}
-				}
-				if !statefulLoopEntryHandled {
-					// Do/While/With owners must retain their stateful wrapper.
-					if statefulTarget.ownerIndex >= 0 && statefulTarget.ownerIndex < len(frame.statements) {
-						switch statefulTarget.owner.(type) {
-						case *ast.DoStatement, *ast.WhileStatement, *ast.WithStatement:
-							if tail, found := statefulLoopBodyTailAtLabel(
-								[]ast.Statement{frame.statements[statefulTarget.ownerIndex]},
-							statementLabelKey(jump.label),
-						); found {
-								tail = append(tail, cloneStatementSlice(frame.statements[statefulTarget.ownerIndex+1:])...)
-								frame.statements = spliceStatementTail(frame.statements, statefulTarget.ownerIndex, tail)
-								frame.labels = make(map[string]int)
-								if err := frame.indexLabels(); err != nil {
-									return err
-								}
-								frame.pc = statefulTarget.ownerIndex
-								continue
-							}
-						}
-					}
+					frame.pc = statefulTarget.ownerIndex
+					statefulLoopEntryHandled = true
+					continue
 				}
 			}
 			if !statefulLoopEntryHandled {
