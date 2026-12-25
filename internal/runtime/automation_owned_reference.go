@@ -1527,15 +1527,14 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 			// one immediate transaction retry while nested/panic cleanup remains
 			// deferred to an explicit retry boundary.
 			var cloneErr *AutomationCloneError
-			deferCloneRetry := false
+			// CloneOwnedAutomationValue has already made the initial rollback
+			// attempt. StageBatch retains a failed partial scope for the caller's
+			// explicit RetryCleanup boundary; do not repeat Release while unwinding
+			// the same batch operation.
+			deferCloneRetry := true
 			if errors.As(err, &cloneErr) && cloneErr != nil && cloneErr.Cleanup != nil {
 				tx.mu.Lock()
-				// CloneOwnedAutomationValue distinguishes a provider-returned
-				// partial clone (whose rollback may be retried immediately) from
-				// nested rollback/panic failures (which must wait for an explicit
-				// retry boundary). Preserve that call-local decision just as Stage
-				// does; do not unconditionally defer every StageBatch failure.
-				deferCloneRetry = cloneErr.deferFirstRetry
+				cloneErr.deferFirstRetry = true
 				tx.enqueueCloneCleanupWithOrderLocked(cloneErr, sequence)
 				tx.mu.Unlock()
 			}
