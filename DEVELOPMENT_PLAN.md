@@ -1,3 +1,28 @@
+## 2026-12-26 — Unify Context admission for public Host class-member calls
+
+- [x] Completed the call-site audit of exported Host-facing `classInstance` member APIs. The public member read, invoke, Let/Set, named-argument, default-member, and ByRef write-back entry points all previously relied on instance-only `beginInvocation` admission.
+- [x] Added `beginHostInvocation` in `class_runtime.go`. It atomically acquires Context `beginOperation` admission first, then instance `beginInvocation`; its idempotent release drops the instance count before the Context operation count.
+- [x] Routed public Host-facing entry points through the shared helper, including `ReadMember`, `ReadMemberWithNamedArguments`, `InvokeMember`, `InvokeMemberWithNamedArguments`, `InvokeMemberWithWriteBack`, `LetMember`/`SetMember` and named variants, `AssignPropertyWithNamedArguments`, and default-member APIs.
+- [x] Kept source-language internal paths such as `readSourceMember` and `beginSourceInvocation` separate, preserving the Class_Terminate internal permit semantics.
+- [x] Preserved ByVal object-reference retention, ByRef publication, and existing cleanup paths. No new test files and no weakened assertions.
+- [x] Commits on `main`: `2bceb2f48057ae5d3deddc1ed72b81ed10afc665` (named Property Set lease), `6c48126c4c24df190728a137e41df3d10a2ce4e8` (shared Host admission helper), `c5c419a8dffeb6b40611bab25951711745aa8a04` (named Host invoke entry point).
+- [ ] Re-fetch and verify every public Host entry point uses the shared admission helper and source-language paths remain separate.
+- [ ] Run the focused Property Set regression, then all interpreter tests and full `go test ./... -json -timeout=300s` in a Go-capable environment. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Host named Property Set ByVal object retention | Shared Context+instance admission now spans all public Host class-member calls; focused runtime verification pending | 85% |
+| Context operation admission for public Host class-member calls | Shared helper applied to public Host entry points; final source verification and tests pending | 90% |
+| Recursive GoSub caller Resume Next fixture | Updated through actual VBA `On Error Resume Next` execution; runtime verification pending | 95% |
+| GoSub faulting assignment retry | Separate outstanding issue | 35% |
+| Second Selector Err.Raise propagation | Separate outstanding issue | 35% |
+| Host ParamArray argument-name discrepancy | Separate outstanding issue | 45% |
+| Focused/full local Go tests | Not run in this environment | 0% |
+
+The key lifecycle invariant is now explicit: a public Host call must hold Context operation admission for its entire duration, not only an instance invocation count. This prevents `EvaluationContext.Close` from sealing the Context between the Host entry point and later nested ByVal object-reference retention or argument publication. Source-language calls remain on their dedicated internal admission path so termination permits are not accidentally granted to Host callers. No local Go tests were run; CI/Actions remain ignored.
+
+---
+
 ## 2026-12-26 — Protect named Property Set with a Context operation lease
 
 - [x] Reconfirmed the reported failure against current `main`: the error is raised during `Environment.declare("newValue")` while retaining the final Property Set value parameter, before the setter body executes.
