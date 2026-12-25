@@ -1729,3 +1729,11 @@ Important newly verified contract conflict:
 - The 3 runtime changes correspond directly to the observed failures: missing first-pass reentrant Release `N`; concurrent retry returning a transient error instead of leaving the queued owner to the active pass; and snapshot Release not being deferred until the in-flight Stage finishes.
 - No local Go compiler/tests were run. Re-run the 3 named runtime tests, adjacent cleanup/rollback tests, runtime package, then full suite. The earlier interpreter Resume 0 and Do postcondition tests are still unresolved and must be revisited. Do not claim any test passes; ignore CI/Actions.
 
+## Reconcile repeated test report against current main (2026-12-26)
+
+- User repeated the same 52-failure report, including `context.go:8158` using the reserved identifier `fallthrough`.
+- Verified GitHub `main` HEAD is `3ebb6d4c9daa758609ac041f82c3ee919d0cfc80`. At that exact branch tip, `context.go:8158` is `lexicalStart := frame.pc + 1`; the syntax fix is present. Therefore the supplied output cannot have been generated from this HEAD (or any checkout containing commit `3ffc9a5`).
+- Verified current `main` also contains runtime commit `ac4dce47e43aeacecd52643b6e9410bc165face8`: `closeRejectedStage` publishes rejected owners to `pendingImmediate`; the retry pass has `drainImmediate`; Rollback queues detached owners when `activeOperations != 0` and final-operation cleanup is wired through Stage's defer.
+- No further production change made: the report is demonstrably from a pre-fix source tree, and the runtime behavior must first be retested against the current branch before altering cleanup concurrency again.
+- Required next action: sync the user's checkout to `3ebb6d4c9daa758609ac041f82c3ee919d0cfc80`, rerun the three runtime failures and interpreter package. If runtime failures persist on that exact source, instrument queue ownership (`pending`, `pendingImmediate`, `inFlightOwners`) and operation counters at callback entry/exit. The interpreter Resume 0/Do postcondition failures remain separate, unresolved work.
+- No local Go tests were run; no pass is claimed. CI/Actions remain ignored.
