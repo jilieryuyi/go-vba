@@ -8142,15 +8142,18 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 					// continue. If that boundary raises error 92, Resume Next must
 					// continue after the GoTo statement (its lexical fallthrough),
 					// not after the skipped loop's declaration.
+					resumeAtGoToFallthrough := false
 					for _, ancestor := range statefulTarget.path {
 						switch ancestor.(type) {
 						case *ast.ForStatement, *ast.ForEachStatement:
-							tail = append(tail, cloneStatementSlice(frame.statements[frame.pc+1:])...)
-							goto statefulTailReady
+							resumeAtGoToFallthrough = true
 						}
 					}
-					tail = append(tail, cloneStatementSlice(frame.statements[statefulTarget.ownerIndex+1:])...)
-				statefulTailReady:
+					if resumeAtGoToFallthrough {
+						tail = append(tail, cloneStatementSlice(frame.statements[frame.pc+1:])...)
+					} else {
+						tail = append(tail, cloneStatementSlice(frame.statements[statefulTarget.ownerIndex+1:])...)
+					}
 					frame.statements = spliceStatementTail(frame.statements, statefulTarget.ownerIndex, tail)
 					frame.labels = make(map[string]int)
 					if err := frame.indexLabels(); err != nil {
