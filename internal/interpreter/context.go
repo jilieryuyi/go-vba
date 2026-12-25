@@ -8148,11 +8148,11 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 				}
 			}
 			if nestedIndex, nestedTail, found := nestedBranchTarget(frame.statements, jump.label); found {
-					frame.statements = spliceStatementTail(frame.statements, nestedIndex, nestedTail)
-					frame.labels = make(map[string]int)
-					if err := frame.indexLabels(); err != nil {
-						return err
-					}
+				frame.statements = spliceStatementTail(frame.statements, nestedIndex, nestedTail)
+				frame.labels = make(map[string]int)
+				if err := frame.indexLabels(); err != nil {
+					return err
+				}
 				frame.pc = nestedIndex
 				continue
 			}
