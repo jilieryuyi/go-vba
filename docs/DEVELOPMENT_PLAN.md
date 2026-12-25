@@ -9032,3 +9032,23 @@ No Go tests were executed through GitHub source access.
 | Adjacent / interpreter / full Go suite | 0% | 0% | Pending |
 
 **Commits:** `15dcc736` (defer Resume label lookup), `e8722680` (remove synthetic GoSub Return), `735916fc` (dispatch from captured fault index). These are source changes only; this GitHub integration cannot execute Go tests. The supplied 266-failure count is recorded as user-provided diagnostic context; CI/Actions were not inspected.
+
+
+### 2026-12-26 — follow-up after repeated 265-failure report
+
+- [x] Moved the inactive/pending Resume precondition ahead of nested-frame signal bubbling in `executeWithGoSubFramesMode`. The check now runs at every execution depth before any named-label lookup, fixing the actual ordering defect left by the prior static-validation-only change. Commit: `048db91b`.
+- [x] Corrected `TestResumeZeroLineLabelRetriesFaultingStatement` to read the quotient as Double (`Float64`), because VBA Variant division returns Double even for integral results. The previous `Int64` assertion could report zero after a successful calculation and was not a valid oracle. Commit: `cc0050ff`.
+- [x] Confirmed the current GoSub source still builds the target tail as worker body + synthetic error-92 boundary + procedure tail, with no synthetic Return. The remaining reported `afterGoSub=1` in the GoTo-handler/Resume-Next subtest is not yet explained by static source inspection; do not apply another speculative GoSub stack change.
+- [ ] Run focused tests after commits: `TestResumeStatementWithoutActiveErrorRaisesVBAError20`, `TestResumeZeroLineLabelRetriesFaultingStatement`, and `TestProcedureGoSubForBoundaryErrorUsesOnErrorHandler`.
+- [ ] If GoSub subtest still fails, capture a minimal local trace of `frame.pc`, current statement type and Synthetic flag, `resumeState.index`, GoSub stack depth/return pc at fault and after Resume Next, and the actual statement dispatched next. Verify whether the failing statement is the synthetic boundary or a later statement before changing return-frame semantics.
+- [ ] Then run adjacent GoSub/Resume tests, `go test ./internal/interpreter`, and `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Resume inactive-error precedence at nested execution depth | 100% | 0% | Ordering fixed in source; focused test pending |
+| Resume 0 retry behavior | 100% candidate implementation | 0% | Assertion corrected to Double; runtime confirmation pending |
+| GoSub For-boundary handler continuation | 80% | 0% | Prior tail change present; remaining handler-mode failure unresolved |
+| Focused regressions | 0% | 0% | Pending |
+| Interpreter / full project suite | 0% | 0% | Pending |
+
+**Verification boundary:** Go tests are not executable through the GitHub source connector. No test pass is claimed. User-reported total (265 failures) is diagnostic context only; CI/Actions remain ignored.
