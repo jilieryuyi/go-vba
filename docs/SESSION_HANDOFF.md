@@ -1673,3 +1673,6 @@ Important newly verified contract conflict:
 - Commits: `d890c10b3b0995a9b5f38cca4bc2d7afbd4a52e2`, `fee3df460666f9291b39a9ca97917aa9bb3de102`, `88d7e748ec2bd641704b6d2c41490ecde5371efe`.
 - Next: run `TestFunctionReturnTransfersCOMOwnershipBeforeFrameCleanup`, `TestProcedureFrameCleanupDoesNotReleaseBorrowedByRefObject`, and `TestNewEvaluationContextFromProjectPreservesIdentityOrderOptionsAndReferences` individually with `-count=1`; then `go test ./internal/interpreter`, then `go test ./... -json -timeout=300s`. Ignore CI/Actions.
 - No Go tests were executed in this environment. Do not claim a pass until local results are supplied.
+
+
+- Follow-up nil guards in `project_udt_autoload.go`: transitive Class type resolution now checks `localType != nil`, and unqualified reference lookup checks `symbol != nil` before reading `ProjectIdentity`. Commit: `576c000e7772e96e107fe7d7271f402441f568e5`.
