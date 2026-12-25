@@ -152,6 +152,25 @@ func closeWindowsTransactionStoreFileOnErrorWith(file *os.File, operation string
 	return primary
 }
 
+// Windows may rapidly recycle a directory file ID after a rename/delete
+// followed by creation at the same pathname. SameFile remains the primary
+// identity check; comparing the captured creation timestamp prevents that
+// recycled-ID case from authorizing operations against a replacement root.
+func sameWindowsTransactionStoreDirectoryIdentity(expected, actual os.FileInfo) bool {
+	if expected == nil {
+		return true
+	}
+	if actual == nil || !os.SameFile(expected, actual) {
+		return false
+	}
+	expectedData, expectedOK := expected.Sys().(*syscall.Win32FileAttributeData)
+	actualData, actualOK := actual.Sys().(*syscall.Win32FileAttributeData)
+	if !expectedOK || !actualOK {
+		return false
+	}
+	return expectedData.CreationTime == actualData.CreationTime
+}
+
 func openHostArgumentTransactionStoreDirectoryPlatform(root string, expected os.FileInfo) (*os.File, error) {
 	name, err := syscall.UTF16PtrFromString(root)
 	if err != nil {
@@ -170,7 +189,7 @@ func openHostArgumentTransactionStoreDirectoryPlatform(root string, expected os.
 	if err != nil {
 		return nil, closeWindowsTransactionStoreFileOnError(file, "stat directory", err)
 	}
-	if !info.IsDir() || (expected != nil && !os.SameFile(expected, info)) {
+	if !info.IsDir() || !sameWindowsTransactionStoreDirectoryIdentity(expected, info) {
 		err := fmt.Errorf("govba: Windows transaction store directory identity changed")
 		return nil, closeWindowsTransactionStoreFileOnError(file, "validate directory identity", err)
 	}
