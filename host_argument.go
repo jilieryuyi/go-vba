@@ -184,6 +184,7 @@ type publicHostArgumentTransactionReferenceAdapter struct {
 // capabilities. Embedding runtime.ArgumentReference here would hide the
 // descriptor and canonical identity methods of the wrapped adapter.
 type runtimeHostArgumentTransactionReferenceWithIdentity interface {
+	runtime.ArgumentReference
 	runtime.HostArgumentTransactionReference
 	runtime.ArgumentReferenceIdentity
 }
