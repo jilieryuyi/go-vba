@@ -1889,3 +1889,12 @@
 - [x] Diagnosed `TestMutationBatchRecoveryCoordinatorUsesLeaseStore`: the test adapter's epoch-only publication advanced its accepted epoch but left the accepted owner token unset; its subsequent same-epoch fenced mutation only bound tokens on strictly newer epochs, so the test incorrectly reported an empty accepted token.
 - [x] Corrected the test adapter fixture to bind the first non-empty owner token when the supplied epoch equals the already-published epoch and no token has yet been bound. A different token at the same epoch remains rejected; older epochs remain rejected. Production coordinator/lease behavior was not changed.
 - [ ] Run the focused lease-store integration test and adjacent lease handoff/token replacement tests, then full local suite. Ignore CI/Actions. No local Go test execution was performed.
+
+
+## 2026-12-25 — Receipt recovery after Host effect (fencing call accounting)
+
+- Root cause: successor recovery intentionally issues a fenced compare-and-apply call after observing `ExpectedAfter`, to publish the newer fencing epoch at the Host boundary. The call is a no-op for business state, but the test adapter's `attempts` counter still increments.
+- Change: adjusted the existing `host_argument_test.go` assertion to expect two Apply calls (original mutation + successor fencing no-op) while preserving `len(adapter.applied) == 1` as the exactly-once effective mutation assertion.
+- Main commit: `e3ca7ebd1463f3669cbae92853dfa546a1cfd61c`.
+- Progress: diagnosis 100%; test edit 100%; focused runtime verification 0%; adjacent/full local verification 0%.
+- Next: run the reported focused test, adjacent receipt reopen/fencing tests, then the full local Go suite. Ignore CI/Actions; no Go test pass is claimed from GitHub-only editing.
