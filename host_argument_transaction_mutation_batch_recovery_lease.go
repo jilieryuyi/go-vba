@@ -315,7 +315,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) syncDirecto
 	// Validate identity both before and after that call: otherwise a root
 	// replacement between unlink/publication and sync could make us sync a
 	// different directory and incorrectly report durability for the original.
-	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(path, s.rootIdentity); err != nil {
+	if err := s.validateRoot(); err != nil {
 		return fmt.Errorf("govba: verify recovery lease root before directory sync: %w", err)
 	}
 	var err error
@@ -384,6 +384,23 @@ func OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root string)
 	return &FileHostArgumentTransactionMutationBatchRecoveryLeaseStore{root: resolved, rootIdentity: handleInfo, rootHandle: rootHandle}, nil
 }
 
+func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) validateRoot() error {
+	if s == nil || s.root == "" {
+		return fmt.Errorf("%w: recovery lease store is required", ErrInvalidHostArgumentTransaction)
+	}
+	if s.rootHandle == nil {
+		return fmt.Errorf("%w: recovery lease directory identity handle is unavailable", ErrHostArgumentTransactionStoreRootUnavailable)
+	}
+	pinned, err := s.rootHandle.Stat()
+	if err != nil {
+		return fmt.Errorf("%w: inspect pinned recovery lease directory: %w", ErrHostArgumentTransactionStoreRootUnavailable, err)
+	}
+	if !pinned.IsDir() || !os.SameFile(pinned, s.rootIdentity) {
+		return fmt.Errorf("%w: pinned recovery lease directory identity changed", ErrHostArgumentTransactionStoreRootReplaced)
+	}
+	return validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(s.root, pinned)
+}
+
 func validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(root string, expected ...os.FileInfo) error {
 	if root == "" {
 		return fmt.Errorf("%w: recovery lease directory is required", ErrInvalidHostArgumentTransaction)
@@ -437,7 +454,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 	}
 	if err := request.Validate(); err != nil { return nil, err }
 	if err := ctx.Err(); err != nil { return nil, err }
-	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(s.root, s.rootIdentity); err != nil { return nil, err }
+	if err := s.validateRoot(); err != nil { return nil, err }
 
 	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGateAtRoot(ctx, s.root, s.rootIdentity, filepath.Base(s.gatePath(request)))
 	if err != nil { return nil, err }
@@ -597,7 +614,7 @@ func RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(
 		return fmt.Errorf("%w: lease store and explicit stale-owner verification are required", ErrInvalidHostArgumentTransaction)
 	}
 	if err := request.Validate(); err != nil { return err }
-	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(store.root, store.rootIdentity); err != nil { return err }
+	if err := store.validateRoot(); err != nil { return err }
 	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGateAtRoot(context.Background(), store.root, store.rootIdentity, filepath.Base(store.gatePath(request)))
 	if err != nil { return err }
 	gate.closeFile = store.closeGate
