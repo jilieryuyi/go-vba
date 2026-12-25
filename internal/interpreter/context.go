@@ -5522,15 +5522,11 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 						return errors.Join(fmt.Errorf("Get: decode UDT stream %s: %w", udtStreamLayout.Name, decodeErr), incompleteErr)
 					}
 				} else if udtBinaryOriginalPositionValid {
-					// For an explicitly positioned Binary Get, retain the
-					// preceding byte boundary (the one-based Get position minus
-					// two) on a malformed dynamic Variant element. Implicit Gets
-					// restore their exact incoming stream cursor.
-					rollback := udtBinaryOriginalPosition
-					if recordPositionPtr != nil && udtBinaryStart > 0 {
-						rollback = udtBinaryStart - 1
-					}
-					if restoreErr := seekVBAStreamStart(file.stream, rollback); restoreErr != nil {
+					// A malformed composite Get is transactional regardless of
+					// whether it used an explicit position: restore the actual
+					// incoming stream cursor, not a position derived from the
+					// requested Get offset. This also keeps LastLoc unchanged.
+					if restoreErr := seekVBAStreamStart(file.stream, udtBinaryOriginalPosition); restoreErr != nil {
 						return errors.Join(fmt.Errorf("Get: decode UDT stream %s: %w", udtStreamLayout.Name, decodeErr), fmt.Errorf("Get: restore Binary cursor: %w", restoreErr))
 					}
 					file.lastGetIncomplete = false
