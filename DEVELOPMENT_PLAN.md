@@ -1,3 +1,22 @@
+## 2026-12-26 — Diagnose duplicate With receiver Release attempts
+
+- [x] Compared the three latest failures with current `main`: all are in the existing Property Get receiver lease tests in `internal/interpreter/with_statement_test.go`, not a checkout/source mismatch.
+- [x] Confirmed the current `executeWith` performs explicit receiver cleanup, records a failed cleanup in `pendingVariantCleanup`, and marks its deferred fallback handled. No production retry was intentionally added in this path.
+- [x] Added temporary diagnostic capture to the existing `withLeaseProbe.Close` test helper: each underlying Release callback records its Go stack. The three failing assertions now print both Release call stacks when attempts exceed the expected single failed attempt. Kept all test work in `with_statement_test.go`; no new files.
+- [ ] Run the three focused tests with `-count=1 -parallel=1 -v` and provide the full output. Compare first and second Release stacks to identify whether the retry comes from duplicate ownership in the Property Get result, the With cleanup/deferred fallback, or a nested cleanup owner.
+- [ ] Based on those stacks, fix the ownership transfer/cleanup boundary in production code or correct a demonstrably invalid test assumption. Do not suppress the second Release or weaken the retry queue.
+- [ ] Re-run the existing With lease cleanup tests, then adjacent With/Property Get ownership tests, then `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify duplicate Release call path | Diagnostic instrumentation committed; awaiting local stack traces | 50% |
+| Correct With receiver ownership/cleanup | Pending call-stack evidence | 0% |
+| Focused and adjacent With tests | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+No local Go tests were executed through the GitHub source interface.
+---
+
 ## 2026-12-26 — Repeated failure report still executes pre-fix test source
 
 - [x] Compared the latest three reported failures against current `main` HEAD `14265be497749ffaffa1a8bd0c743d865c792ef1`.
