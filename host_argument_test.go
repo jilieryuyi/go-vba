@@ -1666,8 +1666,8 @@ func TestPublicHostTransactionAdapterRetriesCloneRollbackAfterReleasePanic(t *te
 	adapter.retainPendingCloneCleanup(rollbackErr)
 
 	firstErr := adapter.Close()
-	if firstErr == nil || !strings.Contains(firstErr.Error(), "Retry panicked") {
-		t.Fatalf("first Close error = %v, want recovered clone rollback Release panic", firstErr)
+	if firstErr == nil || !strings.Contains(firstErr.Error(), "COM object Release panicked during clone rollback") {
+		t.Fatalf("first Close error = %v, want clone rollback Release panic preserved as a retryable cleanup error", firstErr)
 	}
 	if tx.closeCalls != 0 {
 		t.Fatalf("Host Close calls after clone rollback panic = %d, want 0", tx.closeCalls)
@@ -1867,25 +1867,28 @@ func (tx *metadataReleaseRetryStageArrayTransaction) Close() error {
 // first. If that release fails, the adapter must retain the exact metadata
 // snapshot for retry and must not close the Host transaction prematurely.
 func TestStageArrayMetadataDefaultReleaseFailureRetriesBeforeHostClose(t *testing.T) {
-	owner := &partialCloneFailureOwner{}
+	arrayDefaultOwner := &partialCloneFailureOwner{}
+	elementOwner := &partialCloneFailureOwner{}
+	metadataDefaultOwner := &partialCloneFailureOwner{}
 	bounds := []runtimebridge.ArrayBound{{Lower: 0, Upper: 0}}
-	source, err := runtimebridge.ArrayWithBounds(bounds, runtimebridge.ObjectValue(owner))
+	source, err := runtimebridge.ArrayWithBounds(bounds, runtimebridge.ObjectValue(arrayDefaultOwner))
 	if err != nil {
 		t.Fatalf("construct source array: %v", err)
 	}
-	if err := source.SetArrayAt([]int64{0}, runtimebridge.ObjectValue(owner)); err != nil {
+	if err := source.SetArrayAt([]int64{0}, runtimebridge.ObjectValue(elementOwner)); err != nil {
 		t.Fatalf("set source object: %v", err)
 	}
 	metadata := runtimebridge.ArrayArgumentMetadata{
-		ElementDefault: runtimebridge.ObjectValue(owner),
+		ElementDefault: runtimebridge.ObjectValue(metadataDefaultOwner),
 		Bounds:         bounds,
 	}
 	tx := &metadataReleaseRetryStageArrayTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
 	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
 
-	// StageArray releases metadata before the array. Fail the first release,
-	// which belongs to the metadata-default callback snapshot.
-	owner.releaseFailures = 1
+	// Use distinct native identities so the shared callback snapshot owns
+	// three independent leases. Fail only the metadata-default Release;
+	// the array default and element must still be released successfully.
+	metadataDefaultOwner.releaseFailures = 1
 	if err := adapter.StageArray(context.Background(), runtimebridge.HostArgumentTransactionLocation{
 		Identity: "sheet1!H12", Handle: &struct{}{},
 	}, source, metadata); err == nil {
@@ -1900,8 +1903,9 @@ func TestStageArrayMetadataDefaultReleaseFailureRetriesBeforeHostClose(t *testin
 	if tx.closeCalls != 0 {
 		t.Fatalf("Host Close calls before metadata cleanup retry = %d, want 0", tx.closeCalls)
 	}
-	if owner.releases != 2 {
-		t.Fatalf("successful callback snapshot releases = %d, want array snapshot's default and element releases (2)", owner.releases)
+	if arrayDefaultOwner.releases != 1 || elementOwner.releases != 1 || metadataDefaultOwner.releases != 0 {
+		t.Fatalf("successful callback snapshot releases = array-default:%d element:%d metadata-default:%d, want 1/1/0",
+			arrayDefaultOwner.releases, elementOwner.releases, metadataDefaultOwner.releases)
 	}
 
 	if err := adapter.Close(); err != nil {
@@ -1913,14 +1917,19 @@ func TestStageArrayMetadataDefaultReleaseFailureRetriesBeforeHostClose(t *testin
 	if tx.closeCalls != 1 {
 		t.Fatalf("Host Close calls after successful cleanup = %d, want 1", tx.closeCalls)
 	}
-	if owner.releases != 3 {
-		t.Fatalf("callback snapshot releases after retry = %d, want 3", owner.releases)
+	if metadataDefaultOwner.releases != 1 {
+		t.Fatalf("metadata-default releases after retry = %d, want 1", metadataDefaultOwner.releases)
 	}
 	if err := runtimebridge.CloseOwnedObjectReferences(source); err != nil {
 		t.Fatalf("close caller-owned source array: %v", err)
 	}
-	if owner.releases != owner.retainCalls {
-		t.Fatalf("final native Retain/Release counts = %d/%d, want balanced", owner.retainCalls, owner.releases)
+	if arrayDefaultOwner.releases != arrayDefaultOwner.retainCalls ||
+		elementOwner.releases != elementOwner.retainCalls ||
+		metadataDefaultOwner.releases != metadataDefaultOwner.retainCalls {
+		t.Fatalf("final native Retain/Release counts: array-default=%d/%d element=%d/%d metadata-default=%d/%d, want balanced",
+			arrayDefaultOwner.retainCalls, arrayDefaultOwner.releases,
+			elementOwner.retainCalls, elementOwner.releases,
+			metadataDefaultOwner.retainCalls, metadataDefaultOwner.releases)
 	}
 }
 
@@ -4225,7 +4234,9 @@ func TestHostStageCleanupSchedulerRunsReadyTasksAndDefersBlockedPrerequisites(t 
 	adapter.retainPendingStageCleanup(secondSnapshot)
 	firstToken := adapter.pendingStageCleanupTokens[0]
 	secondToken := adapter.pendingStageCleanupTokens[1]
-	if err := adapter.cleanupDependencies.AddCleanupDependency(firstToken, secondToken); err != nil {
+	// The first lease is the dependent cleanup and must complete before
+	// the second lease (its prerequisite) becomes eligible.
+	if err := adapter.cleanupDependencies.AddCleanupDependency(secondToken, firstToken); err != nil {
 		t.Fatalf("register Stage cleanup dependency: %v", err)
 	}
 
