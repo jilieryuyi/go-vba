@@ -5610,3 +5610,25 @@ CI/Actions are intentionally ignored.
 
 - [x] Added `TestCloneOwnedObjectReferencesWithSharedReferencesUsesLeaseIdentity` to the existing `internal/runtime/variant_test.go`, covering both genuinely aliased source leases (one Retain/Release) and repeated object identity with distinct source edges (two Retain/Releases).
 CI/Actions are intentionally ignored.
+
+
+## 2026-12-26 — Variant Byte descriptor and Binary String array boundaries
+
+- [x] Reconciled contradictory Byte coverage: the codec's established round-trip fixture specifies the MS-VBAL Variant Byte descriptor as `0x0012`, so Byte is supported. Restored `runtime.ByteKind: 0x0012`, expanded the exact descriptor domain to 14 entries, and added Byte to descriptor round-trip and fixed-width truncation coverage.
+- [x] Removed Byte from the unsupported-subtype test; that test continues to reject Object and other unsupported kinds. This supersedes the earlier plan entry that removed Byte from the descriptor table.
+- [x] Corrected the nested UDT Byte regression assertion to use the unsigned accessor (`Uint64`) rather than the signed integer accessor (`Int64`). The encoded Byte payload itself remains unchanged.
+- [x] Corrected the Binary adjacent Variant String array destination fixture. Binary Variant Strings omit the per-value length prefix, so each destination String width must match its corresponding encoded payload; Random mode continues to derive the width from its length descriptor.
+- [ ] Run the Byte descriptor round-trip, exact descriptor-domain, fixed-width truncation, and unsupported-kind tests locally.
+- [ ] Run `TestVBAFileVariantStringArraysRemainAdjacentRecords` in Binary and Random modes, plus the Variant String array length/framing tests.
+- [ ] Run `TestVBAUDTStreamDynamicNestedArrayDescriptorBoundaryMatrix` in both modes and adjacent nested-UDT array tests.
+- [ ] Run the full local Go test suite. CI/Actions remain intentionally ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Restore Byte descriptor and reconcile unsupported-kind coverage | Implemented; local verification pending | 100% |
+| Nested UDT Byte assertion uses unsigned accessor | Implemented; local verification pending | 100% |
+| Binary Variant String array destination-width fixture | Implemented; local verification pending | 100% |
+| Focused Variant/UDT regression tests | Pending local execution | 0% |
+| Adjacent file I/O and full Go tests | Pending local execution | 0% |
+
+CI/Actions are intentionally ignored.
