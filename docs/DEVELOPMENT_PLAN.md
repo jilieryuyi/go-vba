@@ -9126,3 +9126,5 @@ No Go tests were executed through GitHub source access.
 | Interpreter/full-suite verification | 0% | 0% | Pending |
 
 **Verification boundary:** GitHub source access cannot run Go tests. No pass is claimed. CI/Actions remain ignored.
+
+- [x] Recovery-state transfer follow-up: `2f04e0a2` includes `goSubReturnOnResumeNext` in `takeRecovery` and clears it when the one-shot recovery payload is transferred, preventing stale boundary intent across activation/recovery handoffs.
