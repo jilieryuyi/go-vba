@@ -1,3 +1,24 @@
+## 2026-12-26 — Public Host transaction capability composition and array snapshot ownership
+
+- [x] Compared the three reported failures with current `main` (`143ee9cdd931e0fe1f2e79c2d00c62b867c8c3b0`) and located the relevant adapters.
+- [x] Identified method-set masking in nested optional-capability wrappers.
+- [x] Added a single composed wrapper for the all-capabilities case (lease, versioned reference, and transaction identity).
+- [x] Corrected `ReadArray` so returned array and metadata-default roots receive independent native-reference leases, with cleanup if the second clone fails.
+- [x] Normalized omitted UDT element identity from the authoritative UDT metadata default before `StageArray` validation.
+- [ ] Run the three supplied focused tests with `-count=1 -parallel=1 -v`; then run adjacent public Host array/transaction adapter tests.
+- [ ] Run `go test ./... -json -timeout=300s` locally. Ignore CI/Actions. GitHub source editing cannot execute Go tests; code remains runtime-unverified until local results arrive.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| All optional capabilities composition | Implemented for all-capabilities combination; runtime pending | 85% |
+| UDT StageArray metadata identity | Implemented; runtime pending | 85% |
+| ReadArray independent metadata-default lease | Implemented; runtime pending | 85% |
+| Focused and adjacent local tests | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+CI/Actions are intentionally ignored.
+---
+
 ## 2026-12-26 — Windows commit-evidence path tests and revoked-lease receipt expectation
 
 - [x] Added the existing Windows identity-handle platform guard to `TestFileCommitEvidenceStoreRejectsBackingPathReplacedByFile` and `TestFileCommitEvidenceStoreReportsRemovedBackingDirectory`. Both tests remove a directory while the evidence store pins its identity handle, which Windows does not permit; the directory-replaced-by-directory test already had the same guard.
