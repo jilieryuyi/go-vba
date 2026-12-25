@@ -5026,3 +5026,24 @@ The two cleanup changes modify existing module tests only; no new test files wer
 - [ ] Re-run runtime detached nested lease retry coverage and existing Function/Property Get ownership tests; no Go tests executed in this environment.
 - Commit: `ab9507d4df988b8e4920734998444ddbef4a7dae`.
 - **Verification boundary:** confirmed the decrement-before-return ordering and updated marker in remote source; no local test execution. CI/Actions ignored.
+
+
+## 2026-12-26 — Public Host Array metadata identity and native-default ownership
+
+- [x] Grouped the three reported failures under the Public Host Array Transaction adapter: StageArray metadata validation, StageArray callback snapshot ownership, and ReadArray returned metadata ownership.
+- [x] Fixed omitted UDT element identity normalization in `HostArrayArgumentMetadata.toRuntime`: when `ElementTypeIdentity` is empty and `ElementDefault` is a UDT, derive the identity from the UDT default before validating the array. This addresses the reported `module.Record` versus empty metadata identity mismatch without weakening validation.
+- [ ] Rework StageArray's callback snapshot so the array's embedded default and metadata ElementDefault share one retained ownership obligation when they refer to the same native object; preserve a separate metadata-default lease when array elements do not otherwise keep that object alive.
+- [ ] Rework ReadArray so its returned metadata default is independently owned without also retaining a duplicate embedded array-default lease. Preserve native references nested in array elements and UDT fields.
+- [ ] Add/adjust regressions in the existing root `host_argument_test.go` only: UDT field StageArray, metadata-only default StageArray, and ReadArray metadata default. Keep release-count assertions strict.
+- [ ] Run the three reported tests, adjacent StageArray/ReadArray ownership and failure-retry tests, then root package tests and `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| UDT element identity normalization | Source fix committed; local test pending | 90% source / 0% runtime |
+| StageArray shared default ownership | Diagnosis confirmed; implementation pending | 45% |
+| ReadArray duplicate embedded-default ownership | Diagnosis confirmed; implementation pending | 45% |
+| Focused three-test regression group | Pending local execution | 0% |
+| Adjacent Host array ownership tests | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+**Verification boundary:** commit `e163b050853a382ab40f91cf613efc6f8e314fb8` updates `host_array_argument.go` on `main`. No Go tests were executed here. CI/Actions were not consulted.
