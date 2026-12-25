@@ -1286,6 +1286,15 @@ func (tx *AutomationOwnedReferenceTransaction) enqueueCloneCleanupWithOrderLocke
 	if cloneErr.cleanupPanicked() {
 		cloneErr.deferFirstRetry = true
 	}
+	// Rollback may win while a Stage/StageBatch provider Clone callback is
+	// still in flight, before that callback has returned its partial-cleanup
+	// obligation. In that ordering Rollback cannot see the pending clone when
+	// it computes its quiescence handoff. Record the handoff at admission time
+	// here instead, so the last active Stage operation retries the deferred
+	// scope after every admitted Clone has returned.
+	if tx.closed && tx.activeStages != 0 {
+		tx.retryDeferredCloneAtQuiescence = true
+	}
 	// A detached obligation remains owned by this transaction while its
 	// callback is executing. Re-enqueueing that same identity is redundant:
 	// ResourceScope.Close observes resources registered during its active
