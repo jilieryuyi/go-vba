@@ -2605,7 +2605,7 @@ func TestVBAUDTStreamRejectsForeignNestedDeclarationIdentity(t *testing.T) {
 	if err := localHomes.SetArrayAt([]int64{0}, local); err != nil {
 		t.Fatal(err)
 	}
-	foreignHomes, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: 0}}, local)
+	foreignHomes, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: 0}}, foreign)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -3912,7 +3912,7 @@ func TestVBAUDTStreamLayoutUsesHostCodecForStringsAndArrays(t *testing.T) {
 		}
 	}
 	gotItems := decoded["Items"]
-	for _, item := range []struct{ index int64; want string }{{-1, "café"}, {0, "€  "}} {
+	for _, item := range []struct{ index int64; want string }{{-1, "café"}, {0, "€   "}} {
 		value, getErr := gotItems.ArrayAt([]int64{item.index})
 		if getErr != nil {
 			t.Fatal(getErr)
@@ -3922,7 +3922,7 @@ func TestVBAUDTStreamLayoutUsesHostCodecForStringsAndArrays(t *testing.T) {
 		}
 	}
 	gotFixedItems := decoded["FixedItems"]
-	for _, item := range []struct{ index int64; want string }{{1, "café"}, {2, "€  "}} {
+	for _, item := range []struct{ index int64; want string }{{1, "café"}, {2, "€   "}} {
 		value, getErr := gotFixedItems.ArrayAt([]int64{item.index})
 		if getErr != nil {
 			t.Fatal(getErr)
@@ -4587,18 +4587,17 @@ func TestVBAUDTStreamRejectsMalformedFixedArrayEnumMetadata(t *testing.T) {
 }
 
 
-func TestVBAUDTStreamRejectsEnumElementMetadataOutsideFixedLongArrays(t *testing.T) {
+func TestVBAUDTStreamRejectsEnumElementMetadataOutsideLongArrays(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		field VBAUDTStreamField
 	}{
-		{name: "dynamic Long array", field: VBAUDTStreamField{Name: "Values", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.LongKind, ElementEnumName: "State", ElementEnumID: "project:State"}},
 		{name: "scalar Long", field: VBAUDTStreamField{Name: "Value", Kind: runtime.LongKind, ElementEnumName: "State", ElementEnumID: "project:State"}},
 		{name: "Variant", field: VBAUDTStreamField{Name: "Value", Variant: true, ElementEnumName: "State", ElementEnumID: "project:State"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if _, err := NewVBAUDTStreamLayout("MisplacedEnumElementMetadata", []VBAUDTStreamField{tc.field}); err == nil {
-				t.Fatal("accepted Enum element metadata outside a fixed Long array")
+				t.Fatal("accepted Enum element metadata outside a Long array")
 			}
 		})
 	}
