@@ -7158,3 +7158,31 @@ Verification note: all three reported symptoms contradict the current tracked so
 | Full local verification | Awaiting focused tests | 0% |
 
 Verification note: changes are limited to test doubles, expected lifecycle ordering, and test access to module-owned variables. Production cleanup semantics and the original token-identity/ByRef assertions remain unchanged.
+
+
+## 2026-12-26 — Repeated stale procedure-frame/Optional ByRef failure report
+
+- Rechecked all three reported failures against current `main` at `8690c72a29c796faff89c2b82f5fd47f7a865d14`.
+- `TestProcedureFrameCleanupKeepsTokenIdentityAcrossRetry` now shares retry counters across cloned object-reference wrappers and asserts through `object.state`; the reported original-object counter assertion is no longer present.
+- `TestProcedureFrameCleanupFailureDuringPanicIsRetriedByContextClose` now expects zero successful Releases after the first failed context Close, preserving child-before-parent teardown ordering; the reported expectation of one is stale.
+- `TestOptionalByRefNestedMutationUsesIntermediateErrorHandler` now reads `handledNumber` and `afterCall` via `ReadHandledNumber()` and `ReadAfterCall()`; the reported direct root-context lookup no longer exists. The reported line 158 now checks the captured value conversion.
+- [ ] Do not change production code or repeat these test edits based on this stale report. Synchronize the test checkout to the exact commit below and rerun the three focused tests with cache disabled.
+- [ ] Full-suite verification remains pending; no test pass is claimed.
+
+Required runner identity check:
+```bash
+git fetch origin
+git checkout main
+git reset --hard 8690c72a29c796faff89c2b82f5fd47f7a865d14
+git clean -fd
+git rev-parse HEAD
+sed -n '673,775p' internal/interpreter/procedure_frame_test.go
+sed -n '858,879p' internal/interpreter/procedure_frame_test.go
+sed -n '127,176p' internal/interpreter/procedure_optional_test.go
+```
+
+Then run:
+```bash
+go clean -testcache
+go test ./internal/interpreter -run 'TestProcedureFrameCleanupKeepsTokenIdentityAcrossRetry|TestProcedureFrameCleanupFailureDuringPanicIsRetriedByContextClose|TestOptionalByRefNestedMutationUsesIntermediateErrorHandler' -count=1
+```
