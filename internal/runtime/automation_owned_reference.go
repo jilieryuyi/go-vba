@@ -2066,6 +2066,20 @@ func (tx *AutomationOwnedReferenceTransaction) closeOwners(owners []*AutomationO
 
 // Rollback releases staged replacements and snapshots without mutating cells.
 // Release callbacks run after tx.mu is released so adapters may safely re-enter.
+// hasTerminalRetryEligibleCloneLocked reports whether a pending partial
+// Clone rollback is eligible for the implicit terminal quiescence handoff.
+// StageBatch scopes marked deferFirstRetry are reserved for an explicit
+// RetryCleanup call and must not be promoted merely because Rollback races
+// with the admitted batch. tx.mu must be held.
+func (tx *AutomationOwnedReferenceTransaction) hasTerminalRetryEligibleCloneLocked() bool {
+	for _, cloneErr := range tx.pendingCloneCleanup {
+		if cloneErr != nil && (!cloneErr.deferFirstRetry || cloneErr.cleanupPanicked()) {
+			return true
+		}
+	}
+	return false
+}
+
 func (tx *AutomationOwnedReferenceTransaction) Rollback() error {
 	if tx == nil { return nil }
 	tx.mu.Lock()
@@ -2078,7 +2092,7 @@ func (tx *AutomationOwnedReferenceTransaction) Rollback() error {
 	// A previously retained partial-Clone rollback may be retried after
 	// admitted Stage operations quiesce, but Rollback after all Stage work has
 	// completed is not itself an implicit retry boundary.
-	tx.retryDeferredCloneAtQuiescence = tx.activeStages != 0 && len(tx.pendingCloneCleanup) != 0
+	tx.retryDeferredCloneAtQuiescence = tx.activeStages != 0 && tx.hasTerminalRetryEligibleCloneLocked()
 	owners := tx.detachPrivateOwnersLocked()
 	tx.mu.Unlock()
 	return tx.closeOwners(owners)
