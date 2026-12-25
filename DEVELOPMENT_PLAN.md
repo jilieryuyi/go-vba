@@ -1,3 +1,27 @@
+## 2026-12-26 — Establish recursive GoSub retry caller state through VBA
+
+- [x] Audited the remaining recursive GoSub Resume retry fixture `TestRecursiveResumeRetryInsideGoSubRestoresEachActivation` in the existing `internal/interpreter/resume_test.go`.
+- [x] Found that it still seeded the caller's `resumeNext` bit by directly mutating `ctx.resumeState`, unlike the other recursive caller-state regressions already corrected to execute the language statement.
+- [x] Removed the private-field mutation and execute `On Error Resume Next` through `ctx.Execute(parseStatementsForContext(...))` after module registration and before the recursive procedure call. The test's recursive Resume behavior and caller-state restoration assertions are unchanged.
+- [x] Kept the regression in the existing `resume_test.go`; no new test file and no weakened assertions. Commit: `5a07dec57201a76a84daa7c7267d4130101ada96`.
+- [ ] Run `go test ./internal/interpreter -run '^TestRecursiveResumeRetryInsideGoSubRestoresEachActivation$' -count=1`, then the related recursive GoSub Resume tests and full interpreter package.
+- [ ] Continue the separate GoSub faulting-assignment retry investigation after this fixture is validated. Full local Go tests remain unrun in this environment; ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Recursive GoSub caller Resume Next fixture | Remaining direct internal-state setup replaced with actual VBA `On Error Resume Next`; focused runtime verification pending | 98% |
+| GoSub faulting assignment retry | Separate runtime behavior still requires targeted reproduction and tracing | 35% |
+| Automation owned-reference Commit cleanup isolation | Source fix present; focused runtime verification pending | 90% |
+| Named Property Set shared-source fixture lifetime | Context-owned fixture root present; focused runtime verification pending | 95% |
+| Public Host class-member Context admission | Shared Context+instance lease applied; runtime verification pending | 90% |
+| Second Selector Err.Raise propagation | Separate outstanding issue | 35% |
+| Host ParamArray argument-name discrepancy | Separate outstanding issue | 45% |
+| Focused/full local Go tests | Not run in this environment | 0% |
+
+No local Go tests were run; this change only corrects test setup to exercise the public VBA error-mode path. CI/Actions remain ignored.
+
+---
+
 ## 2026-12-26 — Fix Commit cleanup retry boundary and interpreter compile error
 
 - [x] Reproduced the new report against current main source: the interpreter build error was caused by `AssignPropertyWithNamedArguments` declaring `err` with `:=` a second time after `beginHostInvocation` had already declared it. Changed the later call to assignment (`=`).
