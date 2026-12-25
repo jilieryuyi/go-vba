@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"unsafe"
+	goruntime "runtime"
 )
 
 func TestBuildNativeAutomationSafeArrayClosedScopeDefersAndRetriesTemporaryVariantCleanupOnce(t *testing.T) {
@@ -19,14 +20,19 @@ func TestBuildNativeAutomationSafeArrayClosedScopeDefersAndRetriesTemporaryVaria
 
 	var scope AutomationResourceScope
 	putCalls, clearCalls := 0, 0
+	closeDone := make(chan error, 1)
+	closeRequested := false
 	safeArrayPutElementCall = func(_ uintptr, _ unsafe.Pointer, _ unsafe.Pointer) uintptr {
 		putCalls++
 		if putCalls == 1 {
-			// Close after the first temporary VARIANT has been registered.
-			// The active construction lease defers cleanup until Build returns.
-			if err := scope.Close(); err != nil {
-				t.Fatalf("close scope during first insertion: %v", err)
+			// Close waits for the construction lease to drain. Request it from
+			// another goroutine so the native callback can return and Build can
+			// release that lease instead of deadlocking inside Close.
+			go func() { closeDone <- scope.Close() }()
+			for !scope.Status().CloseRequested {
+				goruntime.Gosched()
 			}
+			closeRequested = true
 		}
 		return 0
 	}
@@ -50,6 +56,12 @@ func TestBuildNativeAutomationSafeArrayClosedScopeDefersAndRetriesTemporaryVaria
 		},
 	}
 	_, err := BuildNativeAutomationSafeArray(value, &scope)
+	if !closeRequested {
+		t.Fatal("scope Close was not requested during the first insertion")
+	}
+	if closeErr := <-closeDone; closeErr != nil {
+		t.Fatalf("deferred scope Close: %v", closeErr)
+	}
 	if err == nil || !strings.Contains(err.Error(), "VariantClear temporary SAFEARRAY element 1 failed") {
 		t.Fatalf("BuildNativeAutomationSafeArray error=%v, want retained temporary cleanup failure", err)
 	}
