@@ -3228,9 +3228,7 @@ func TestCallerResumeRetriesCallAfterNestedHandlerRaisesError(t *testing.T) {
 	}
 	module := &ast.Module{Name: "RetryNestedHandlerFailure", Declarations: []ast.Declaration{
 		procedure("CalleeWithRetryingHandler", ast.SubProcedure, nil, nil,
-			"Static attempts As Long\n" +
-				"attempts = attempts + 1\n" +
-				"calleeAttempts = calleeAttempts + 1\n" +
+					"calleeAttempts = calleeAttempts + 1\n" +
 				"On Error GoTo ChildHandler\n" +
 				"Err.Raise 786, \"Leaf.Source\", \"leaf failure\"\n" +
 				"Exit Sub\n" +
