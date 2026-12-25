@@ -109,6 +109,7 @@ type resumeExecutionState struct {
 	continuation      []ast.Statement
 	retryContinuation []ast.Statement
 	loopContinuation  func(skipFault bool, cursor *goSubFrameCursor) error
+	loopContinuationGeneration uint64
 	goSubFrames       []goSubReturnFrame
 	withStack         []runtime.Variant
 	withCellStack     []*variable
@@ -6885,6 +6886,7 @@ func (c *EvaluationContext) executeForWithGoSubCursor(statement *ast.ForStatemen
 				return nil
 			}
 
+			generation := c.resumeState.loopContinuationGeneration
 			bodyErr := c.executeWithGoSubFrames(statement.Body, cursor)
 			if bodyErr != nil {
 				var signal *controlFlowSignal
@@ -6896,6 +6898,9 @@ func (c *EvaluationContext) executeForWithGoSubCursor(statement *ast.ForStatemen
 				if nested != nil {
 					retry := append([]ast.Statement(nil), nested.retry...)
 					remaining := append([]ast.Statement(nil), nested.remaining...)
+					if c.loopReplayScheduledSince(generation) {
+						retry, remaining = nil, nil
+					}
 					// An empty payload still requires an advance continuation:
 					// a loop nested in this body already owns the replay of the
 					// recovered statements, so this loop only has to step its
@@ -7087,6 +7092,7 @@ func (c *EvaluationContext) executeForEachWithGoSubCursor(statement *ast.ForEach
 			return false, assignErr
 		}
 
+		generation := c.resumeState.loopContinuationGeneration
 		bodyErr := c.executeWithGoSubFrames(statement.Body, cursor)
 		if bodyErr == nil {
 			return false, nil
@@ -7123,6 +7129,9 @@ func (c *EvaluationContext) executeForEachWithGoSubCursor(statement *ast.ForEach
 		if nested != nil {
 			retry := append([]ast.Statement(nil), nested.retry...)
 			remaining := append([]ast.Statement(nil), nested.remaining...)
+			if c.loopReplayScheduledSince(generation) {
+				retry, remaining = nil, nil
+			}
 			// An empty payload still requires a continuation so this enumerator
 			// advances: a nested loop already owns the replay of the recovered
 			// statements, so only the next element remains here.
@@ -7213,19 +7222,18 @@ func (c *EvaluationContext) withResumeContinuationContext(withStack []runtime.Va
 	return c.withWithContext(withStack, withCellStack, run)
 }
 
-// pendingLoopReplay reports whether a suspended loop continuation is already
-// armed. When a loop body faults, its recovery payload carries the statement
-// tail to replay; the innermost loop claims that replay. An enclosing loop that
-// also observes the payload must only advance its own counter, otherwise the
-// recovered tail runs once per enclosing loop and iterates past the bound.
-func (c *EvaluationContext) pendingLoopReplay() bool {
-	return c.resumeState.loopContinuation != nil
+// loopReplayScheduledSince reports whether a nested construct registered a
+// continuation while the current statement/body was executing. A continuation
+// already armed by the caller is not evidence that a nested loop owns this replay.
+func (c *EvaluationContext) loopReplayScheduledSince(generation uint64) bool {
+	return c.resumeState.loopContinuationGeneration != generation
 }
 
 func (c *EvaluationContext) pushLoopContinuation(continuation func(skipFault bool, cursor *goSubFrameCursor) error) {
 	if continuation == nil {
 		return
 	}
+	c.resumeState.loopContinuationGeneration++
 	previous := c.resumeState.loopContinuation
 	c.resumeState.loopContinuation = func(skipFault bool, cursor *goSubFrameCursor) error {
 		if previous != nil {
@@ -7302,6 +7310,7 @@ func (c *EvaluationContext) executeResumableLoopBody(body []ast.Statement, exitT
 				continuation = remaining
 			}
 			if len(continuation) > 0 {
+				generation := c.resumeState.loopContinuationGeneration
 				if err := c.executeGoSubContinuationFrames(continuation, cursor); err != nil {
 					var exit *controlFlowSignal
 					if allowExit && errors.As(err, &exit) && exit.target == exitTarget {
@@ -7310,7 +7319,7 @@ func (c *EvaluationContext) executeResumableLoopBody(body []ast.Statement, exitT
 					}
 						nested := snapshotResumeContinuationError(err)
 					if nested != nil {
-						if c.pendingLoopReplay() {
+						if c.loopReplayScheduledSince(generation) {
 							// A deeper loop has already claimed this replay payload.
 							// Keep this loop's continuation only to advance its own
 							// iteration; replaying the same tail here multiplies it
@@ -7327,6 +7336,7 @@ func (c *EvaluationContext) executeResumableLoopBody(body []ast.Statement, exitT
 		})
 	}
 
+	generation := c.resumeState.loopContinuationGeneration
 	bodyErr := c.executeWithGoSubFrames(body, cursor)
 	if bodyErr == nil {
 		return false, nil
@@ -7343,7 +7353,7 @@ func (c *EvaluationContext) executeResumableLoopBody(body []ast.Statement, exitT
 		// loop must retain only its iteration continuation, not replay the same
 		// statements again. An empty payload advances this loop after the inner
 		// continuation has completed.
-		if c.pendingLoopReplay() {
+		if c.loopReplayScheduledSince(generation) {
 			schedule(nil, nil)
 		} else {
 			schedule(nested.retry, nested.remaining)
@@ -7897,6 +7907,7 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 		// continuation execution before handling its control-flow signal.
 		cursor.frames = cloneGoSubReturnFrames(frame.goSubReturnStack)
 		statement := frame.statements[frame.pc]
+		statementLoopGeneration := c.resumeState.loopContinuationGeneration
 		err := func() error {
 			previousGoSubCursor, previousGoSubCursorCallDepth := c.activeGoSubCursor, c.activeGoSubCursorCallDepth
 			c.activeGoSubCursor, c.activeGoSubCursorCallDepth = cursor, c.callDepth
@@ -8376,7 +8387,7 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 				if c.executeDepth > 1 {
 					remaining := append([]ast.Statement(nil), frame.statements[frame.pc+1:]...)
 					retry := []ast.Statement{statement}
-					if c.pendingLoopReplay() {
+					if c.loopReplayScheduledSince(statementLoopGeneration) {
 						// A loop inside this body already armed its own
 						// continuation for the fault. Replaying the faulting
 						// statement here as well would run that loop twice, so
