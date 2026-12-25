@@ -7724,3 +7724,25 @@ Verification boundary: source changes are committed to main; no Go tests were ex
 | Interpreter package / full suite | Not run | Pending; CI ignored | 0% |
 
 **Verification boundary:** this pass inspected the current source and the exact test fixture through GitHub. No Go test command was executed. The 291-failure result is supplied by the user.
+
+
+## 2026-12-26 — Static Resume validation and trappable error 92
+
+- [x] Added procedure-wide static validation for `Resume <label>` in the same recursive validation pass used by GoTo, GoSub, and On Error GoTo. Only `ResumeLabel` requires a destination; plain Resume and Resume Next remain label-free. This covers unreachable and nested Resume statements.
+- [x] Changed synthetic uninitialized For/For Each boundaries and the direct GoTo/Resume entry paths to raise VBA error 92 through the existing `Err.Raise` implementation. The returned error also wraps `ErrForLoopNotInitialized`, preserving `errors.Is` identity while allowing the ordinary On Error machinery to recognize and trap the VBA RuntimeError.
+- [x] Corrected `TestOnErrorGoToResolvesHandlerInsideNestedIfBlock` to expect 2. Its source executes the assignment after Err.Raise, then executes `GoTo Finished`, where a second increment occurs. Resume Next resumes at the statement immediately after the fault; the prior expected value 1 contradicted the fixture's explicit control flow. The test remains in `on_error_test.go`.
+- [ ] Verify `TestResumeLabelTargetMustBeDefinedStatically` including unreachable/nested subtests.
+- [ ] Verify `TestGoToIntoForEachReportsUninitializedLoopThroughOnError` and existing synthetic error-92 / GoSub boundary tests. Confirm Err.Number is 92 and `errors.Is(err, ErrForLoopNotInitialized)` remains true for unhandled cases.
+- [ ] Re-run the nested-If handler test with corrected expected count, then investigate any remaining GoSub boundary failures independently.
+- [ ] Run interpreter package and full `go test ./... -json -timeout=300s` on exact current main. CI/Actions remain ignored.
+
+| Work item | Source status | Verification | Progress |
+|---|---|---|---:|
+| Static Resume label validation | Implemented for ResumeLabel across the complete lexical procedure tree | Not run locally | 100% source / 0% verification |
+| GoTo into uninitialized For Each | Error 92 now raised through Err.Raise and retains sentinel identity | Not run locally | 90% source / 0% verification |
+| Synthetic GoSub error-92 boundary | Uses the same trappable error path | Not run locally; caller continuation still requires focused validation | 85% source / 0% verification |
+| Nested If Resume Next fixture | Expected count corrected to 2 based on explicit Resume Next continuation and GoTo target | Not run locally | 100% test correction / 0% verification |
+| Remaining GoSub caller continuation | Still open; do not treat previous trailing Return insertion as verified | Not run locally | 55% |
+| Interpreter package / full suite | Not run | Pending; CI ignored | 0% |
+
+**Verification boundary:** commits `e8a1cd95363efee65ef3760e5d0d84d1496f5023`, `3d03768f52342d0c741b47e6e96234e77801c55e`, and `dac231a68f0e29b18d4eec7d9e506fd639c9113c` contain the source/test changes. No Go tests were executed in this pass. The 288-failure result is supplied by the user.
