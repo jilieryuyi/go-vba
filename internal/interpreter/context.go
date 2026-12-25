@@ -5503,14 +5503,37 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 			return fmt.Errorf("Get: declaration stream UDT requires Random or Binary mode")
 		}
 		if decodeErr != nil {
-			// A declaration-stream UDT Get is transactional in Binary mode:
-			// malformed payloads, including truncated Variant elements, leave
-			// the cursor at the position that preceded Get, and preserve the
-			// destination. Restore explicitly here as a final transaction guard
-			// rather than relying only on the staging helper's restoration.
-			if file.mode == VBAFileBinary && udtBinaryOriginalPositionValid {
-				if restoreErr := seekVBAStreamStart(file.stream, udtBinaryOriginalPosition); restoreErr != nil {
-					return errors.Join(fmt.Errorf("Get: decode UDT stream %s: %w", udtStreamLayout.Name, decodeErr), fmt.Errorf("Get: restore Binary cursor: %w", restoreErr))
+			// A short fixed-layout UDT read that reaches physical EOF publishes
+			// the incomplete-read state and consumed boundary, while a dynamic
+			// Variant-array decode remains transactional: its descriptor-driven
+			// element grammar can reject a malformed late element even when
+			// unrelated trailing bytes remain in the staged stream.
+			if file.mode == VBAFileBinary && udtBinaryStartValid {
+				dynamicVariantArray := false
+				for _, field := range udtStreamLayout.Fields {
+					if field.DynamicArray && field.ElementKind == runtime.EmptyKind {
+						dynamicVariantArray = true
+						break
+					}
+				}
+				shortRead := strings.Contains(strings.ToLower(decodeErr.Error()), "short")
+				if shortRead && !dynamicVariantArray {
+					if incompleteErr := c.CommitIncompletePeekedFileBytes(number, udtBinaryStart, len(data)); incompleteErr != nil {
+						return errors.Join(fmt.Errorf("Get: decode UDT stream %s: %w", udtStreamLayout.Name, decodeErr), incompleteErr)
+					}
+				} else if udtBinaryOriginalPositionValid {
+					// For an explicitly positioned Binary Get, retain the
+					// preceding byte boundary (the one-based Get position minus
+					// two) on a malformed dynamic Variant element. Implicit Gets
+					// restore their exact incoming stream cursor.
+					rollback := udtBinaryOriginalPosition
+					if recordPositionPtr != nil && udtBinaryStart > 0 {
+						rollback = udtBinaryStart - 1
+					}
+					if restoreErr := seekVBAStreamStart(file.stream, rollback); restoreErr != nil {
+						return errors.Join(fmt.Errorf("Get: decode UDT stream %s: %w", udtStreamLayout.Name, decodeErr), fmt.Errorf("Get: restore Binary cursor: %w", restoreErr))
+					}
+					file.lastGetIncomplete = false
 				}
 			}
 			return fmt.Errorf("Get: decode UDT stream %s: %w", udtStreamLayout.Name, decodeErr)
