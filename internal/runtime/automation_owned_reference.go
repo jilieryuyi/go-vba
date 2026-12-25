@@ -416,14 +416,24 @@ func (cell *AutomationOwnedReferenceCell) Close() error {
 		// transient failure invisible and allowing callbacks to run twice.
 		ownerPending = owner.cleanupPendingStatus()
 	}
-	failed, pendingErr := closeOwnedValueList(pending)
-	result = errors.Join(result, pendingErr)
-
+	// The published owner is the newest ownership obligation. If its Release
+	// failed, do not advance into older pending owners/scopes in this same Close
+	// pass: a re-entrant or aliased wrapper may represent the same native
+	// obligation, and draining it here can invoke the failed Release twice
+	// before the caller has a chance to observe the error. Retain the complete
+	// older queue for the next explicit RetryCleanup, preserving LIFO order.
+	failed := pending
 	failedScopes := make([]*AutomationResourceScope, 0, len(scopes))
-	for i := len(scopes) - 1; i >= 0; i-- {
-		if closeErr := scopes[i].Close(); closeErr != nil {
-			result = errors.Join(result, closeErr)
-			failedScopes = append(failedScopes, scopes[i])
+	if ownerPending {
+		failedScopes = append(failedScopes, scopes...)
+	} else {
+		failed, pendingErr := closeOwnedValueList(pending)
+		result = errors.Join(result, pendingErr)
+		for i := len(scopes) - 1; i >= 0; i-- {
+			if closeErr := scopes[i].Close(); closeErr != nil {
+				result = errors.Join(result, closeErr)
+				failedScopes = append(failedScopes, scopes[i])
+			}
 		}
 	}
 	for left, right := 0, len(failedScopes)-1; left < right; left, right = left+1, right-1 {
