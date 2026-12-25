@@ -5157,3 +5157,26 @@ Implementation commits: `e163b050853a382ab40f91cf613efc6f8e314fb8` (UDT identity
 | Focused and full tests | Pending local execution | 0% |
 
 **Verification boundary:** Source and supplied stack audit only. No Go test/compile command was executed; CI/Actions were ignored as requested. No production code change is claimed.
+
+
+## 2026-12-26 — Repeated With failure; setter-dispatch boundary checked
+
+- [x] Recorded the latest report: total failures decreased from 507 to 506, while the two supplied With cleanup assertions remain unchanged at 2 attempts / 1 success instead of 1 / 0.
+- [x] Re-read `assignPropertyWithArguments` and its caller in `EvaluationContext.ExecuteStatement`. The caller dispatches only for a member-expression assignment whose evaluated receiver is a class instance with the matching Property Let/Set accessor; identifier assignments use `c.assign` and the visible variable cell.
+- [x] This rules out treating every activation Release in the supplied stack as a Property Get return-slot cleanup. The first Release belongs to a setter activation reached through member-assignment dispatch; the exact member-expression receiver and target still need to be tied to the executed With statement.
+- [ ] Capture the exact AST target, receiver object type, and property accessor selected for the setter call during the failing body. In particular, establish whether the receiver is the With object, the holder, or a nested object returned while evaluating the RHS.
+- [ ] Trace the setter's final value argument and activation cell ownership token; determine why its cleanup consumes the injected Release failure before the With receiver cleanup is attempted.
+- [ ] Fix the precise dispatch/ownership path without suppressing legitimate setter argument cleanup or changing global close-state semantics.
+- [ ] Preserve primary body error, one pending receiver cleanup, Resume Next continuation, and one retry at Context.Close; keep regressions in existing `with_statement_test.go`.
+- [ ] Resume the separately tracked Host Array failures after this interpreter issue is resolved.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Latest failure count captured | Confirmed by user | 100% |
+| Setter dispatch boundary | Source path confirmed | 80% |
+| Exact failing AST receiver/accessor | Pending | 30% |
+| First Release ownership source | Setter activation identified; cell pending | 55% |
+| Single pending With cleanup / retry | Still failing | 0% verified |
+| Focused and full tests | Pending local execution | 0% |
+
+**Verification boundary:** Source audit and supplied stack only. No Go tests or compile were run; CI/Actions were not consulted. No production change is claimed.
