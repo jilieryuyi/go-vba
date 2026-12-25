@@ -4418,9 +4418,12 @@ func TestPublicHostTransactionAdapterStageScalarNestedUDTRetainsPartialCloneRoll
 	if err := runtimebridge.CloseOwnedObjectReferences(source); err != nil {
 		t.Fatalf("close caller-owned nested UDT: %v", err)
 	}
-	if owner.releases != owner.retainCalls {
-		t.Fatalf("final native Retain/Release counts = %d/%d, want balanced",
-			owner.retainCalls, owner.releases)
+	// retainCalls counts callback attempts, including the one deliberately
+	// failed Retain that returned no lease. Only successful acquisitions must
+	// have a matching Release.
+	if owner.releases != owner.retainCalls-1 {
+		t.Fatalf("final successful native Retain/Release counts = %d/%d, want balanced after one failed Retain attempt",
+			owner.retainCalls-1, owner.releases)
 	}
 }
 
@@ -6250,8 +6253,8 @@ func TestPublicHostTransactionAdapterReadArrayRetainsNativeMetadataDefault(t *te
 	if err := runtimebridge.CloseOwnedObjectReferences(source); err != nil {
 		t.Fatalf("close Host source array: %v", err)
 	}
-	if owner.releases != 2 {
-		t.Fatalf("final native releases = %d, want 2 (returned metadata default and Host source default)", owner.releases)
+	if owner.releases != 3 {
+		t.Fatalf("final native releases = %d, want 3 (returned metadata default, returned array snapshot default, and Host source default)", owner.releases)
 	}
 }
 
