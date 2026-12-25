@@ -1,3 +1,25 @@
+## 2026-12-26 — Repeated failures indicate a stale or different tested checkout
+
+The latest supplied output still reports the pre-fix forms of all three failures. This does not match the current GitHub `main` source:
+
+- UDT ByVal array: current `context.go` explicitly handles `isArrayParameter` and validates array elements. The reported scalar mismatch text (`expected UDT TransferRecord, got Array`) can only come from the scalar UDT validation path.
+- Cleanup panic test: current main expects `first:2 second:1`; the supplied output says the assertion still wants `2/0`.
+- Date endpoint: current main test uses OA serial `2958465`, and current `DateFromOADate` accepts it as 9999-12-31. The repeated overflow is inconsistent with that source.
+
+Therefore no duplicate code/test patch was made in this round. The next required action is to sync the local checkout to exact main SHA `ef736d62bdd406327a4eccabff03205c0da0e82f`, verify `git rev-parse HEAD`, and rerun the three focused tests. If they fail at that exact SHA, provide the complete focused output and `git status --short`; then investigate the reproducible current-source failure.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| UDT ByVal array fix | Verified present on main; runtime confirmation pending | 90% |
+| Clone cleanup assertion | Verified present on main; runtime confirmation pending | 90% |
+| OA Date fixture/runtime path | Verified current fixture and conversion logic; runtime confirmation pending | 85% |
+| Exact checkout + focused tests | Pending | 0% |
+| Adjacent/full suite | Pending | 0% |
+
+Current main commit verified during this review: `ef736d62bdd406327a4eccabff03205c0da0e82f`. CI/Actions intentionally ignored.
+
+---
+
 ## 2026-12-26 — Latest interpreter regression repair status
 
 Three supplied failures were addressed on `main`:
