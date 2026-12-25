@@ -1,3 +1,25 @@
+## 2026-12-26 — Follow up Windows recovery-lease TempDir handle leak
+
+- [x] Reconciled the new local report: failures remain Windows `testing.T.TempDir() / RemoveAll` cleanup errors, now reproduced in stale-marker rejection, strict-valid stale-marker cleanup, and Acquire/orphan-temp cleanup tests. The 5m15s aggregate timeout and 396 failures are not evidence of 396 independent regressions.
+- [x] Confirmed the affected tests already register `registerFileTransactionStoreCleanup(t, store)`; the previous broad Store.Close registration did not eliminate this failure. Do not add duplicate cleanup calls blindly.
+- [x] Re-audited the relevant Windows paths: recovery Gate closure is deferred by `RemoveVerifiedStale...`, `Acquire`, and lease `Release`; marker reads close both child and directory handles; Windows temp enumeration closes candidate, deletion, and directory handles; stale-audit publication closes its file on success and error paths.
+- [x] Narrowed the remaining investigation to a handle that keeps the per-test temp root (`...\\001`) open despite registered Store.Close. The report alone does not identify whether it is the pinned root handle, a gate/root-relative handle, or a runtime/OS directory handle.
+- [ ] Add targeted Windows-only instrumentation/assertions to verify root-handle close and Gate close completion for the three affected test paths; identify the exact outstanding handle before changing production lifecycle code.
+- [ ] Re-run each of the three named tests individually with `-count=1 -v -parallel=1`, then adjacent recovery-lease tests and full local suite. Capture cleanup errors and any explicit Store/Gate close errors. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reconcile latest failure categories | Complete | 100% |
+| Confirm existing Store cleanup coverage in affected tests | Complete | 100% |
+| Static audit of Windows marker/Gate/temp helper close paths | Complete; no proven leak found yet | 100% audit |
+| Identify exact outstanding Windows handle | In progress | 40% |
+| Focused Windows runtime verification | Awaiting instrumented local run | 0% |
+| Adjacent and full local Go tests | Pending focused result | 0% |
+
+Current main before this plan update: `1e457ac488fc36bf54688b41a8d767a65bce21bb`. No production code changed in this follow-up; no test pass claimed. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Close pinned durable stores across test lifetimes
 
 - [x] Traced the Windows `TempDir RemoveAll` failures to the new explicit pinned-root lifecycle: file-backed lease, manifest, and commit-evidence stores own directory handles and expose idempotent `Close()`, but many existing tests opened them without closing them.
