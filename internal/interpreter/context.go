@@ -4196,17 +4196,26 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 		}
 		udtType := c.declaredUDTType(parameter.Type)
 		if udtType != "" {
-			if value.Kind() != runtime.UserDefinedKind {
-				return runtime.Variant{}, fmt.Errorf("argument %s: %w: expected UDT %s, got %s", parameter.Name, ErrUDTTypeMismatch, udtType, value.Kind())
-			}
-			actual, typeErr := value.UserDefinedTypeName()
 			expectedIdentity := c.userTypeIdentity(udtType)
-			actualIdentity, identityErr := value.UserDefinedTypeIdentity()
-			if typeErr != nil || !strings.EqualFold(actual, udtType) || identityErr != nil || (actualIdentity != expectedIdentity && !(actualIdentity == "" && c.acceptsIdentitylessHostUDT(udtType, expectedIdentity))) {
-				return runtime.Variant{}, fmt.Errorf("argument %s: %w: expected UDT %s (%s), got %s (%s)", parameter.Name, ErrUDTTypeMismatch, udtType, expectedIdentity, actual, actualIdentity)
-			}
-			if err := validateUDTValueIdentityGraph(c, value, udtType, expectedIdentity); err != nil {
-				return runtime.Variant{}, fmt.Errorf("argument %s: %w", parameter.Name, err)
+			if isArrayParameter {
+				// A typed UDT array parameter receives an Array container. Validate
+				// each element against the callee's declaration identity instead
+				// of treating the container itself as a scalar UDT value.
+				if err := validateUDTArrayElementIdentities(c, value, udtType, expectedIdentity); err != nil {
+					return runtime.Variant{}, fmt.Errorf("argument %s: %w", parameter.Name, err)
+				}
+			} else {
+				if value.Kind() != runtime.UserDefinedKind {
+					return runtime.Variant{}, fmt.Errorf("argument %s: %w: expected UDT %s, got %s", parameter.Name, ErrUDTTypeMismatch, udtType, value.Kind())
+				}
+				actual, typeErr := value.UserDefinedTypeName()
+				actualIdentity, identityErr := value.UserDefinedTypeIdentity()
+				if typeErr != nil || !strings.EqualFold(actual, udtType) || identityErr != nil || (actualIdentity != expectedIdentity && !(actualIdentity == "" && c.acceptsIdentitylessHostUDT(udtType, expectedIdentity))) {
+					return runtime.Variant{}, fmt.Errorf("argument %s: %w: expected UDT %s (%s), got %s (%s)", parameter.Name, ErrUDTTypeMismatch, udtType, expectedIdentity, actual, actualIdentity)
+				}
+				if err := validateUDTValueIdentityGraph(c, value, udtType, expectedIdentity); err != nil {
+					return runtime.Variant{}, fmt.Errorf("argument %s: %w", parameter.Name, err)
+				}
 			}
 		}
 		if err := frame.Declare(parameter.Name, value, false); err != nil {
