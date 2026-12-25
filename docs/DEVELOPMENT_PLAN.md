@@ -8544,3 +8544,21 @@ No production code was changed in this follow-up. No local Go tests were execute
 | Full suite | Not verified | Pending |
 
 No Go tests were run through GitHub source access. CI/Actions are ignored.
+
+
+### Compile-time-only project references and ByVal bridge fixture (2026-12-26)
+
+- [x] Allow project references without a supplied `EvaluationContext` during bootstrap. Semantic project references may be used only for compile-time UDT/Enum imports or auto-registered Class dependencies; runtime contexts are needed only when executing through that project alias.
+- [x] Preserve identity validation and execution-coordinator preflight for every non-nil supplied runtime context.
+- [x] Correct the cross-project public UDT test fixture to pass a detached value to a ByVal parameter. The explicit bridge contract rejects `VariableReference` for ByVal; read the source cell and pass its `runtime.Variant` value instead.
+- [ ] Run focused bootstrap and public-procedure tests locally.
+- [ ] Run interpreter package tests, then `go test ./... -json -timeout=300s`.
+
+| Work item | Code status | Verification |
+|---|---|---|
+| Multi-hop qualified UDT bootstrap | Fixed missing-runtime-context assumption | Pending local test |
+| Qualified New class dependency bootstrap | Fixed missing-runtime-context assumption | Pending local test |
+| Public ByVal UDT identity fixture | Fixture corrected to use detached value | Pending local test |
+| Full suite | Not verified | Pending |
+
+No Go tests were run through GitHub source access. CI/Actions are ignored.
