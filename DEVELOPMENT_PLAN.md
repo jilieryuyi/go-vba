@@ -4333,3 +4333,25 @@ No production behavior change or passing test is claimed in this follow-up. CI/A
 | Local focused/package/full verification | Not available in this GitHub-only session | 0% |
 
 CI/Actions results are ignored. No test pass is claimed.
+
+### Follow-up: 270-failure report and partial-Clone retry eligibility (2026-12-25)
+
+- [x] Recorded the supplied 270-failure baseline, including three assertions showing the same regression: partial Clone cleanup receives only its initial Release attempt where the transaction contract expects a second retry before StageBatch returns / before the next explicit lifecycle call.
+- [x] Reproduced the policy mismatch by reading current-main StageBatch: every retained partial-Clone cleanup scope was unconditionally marked deferFirstRetry, even when the initial Release returned an ordinary error. This bypassed the shared RetryCleanupStatus pass and made Rollback-in-flight, Commit-in-flight, and concurrent failed-batch paths retain only one attempt.
+- [x] Updated internal/runtime/automation_owned_reference.go: ordinary failed Release scopes are now eligible for the existing transaction cleanup pass; only panic-classified cleanup remains deferred to the explicit retry boundary. The failed StageBatch continues to enqueue its partial cleanup scope with its original reserved acquisition sequence. Candidate owners continue through the existing isolated/shared paths, preserving order and ownership.
+- [ ] Run the three focused tests: TestAutomationOwnedReferenceRollbackRetainsInflightPartialCloneCleanup, TestAutomationOwnedReferenceCommitRetainsInflightPartialCloneCleanup, and TestAutomationOwnedReferenceFailedStageBatchDoesNotCompleteWhileAnotherBatchIsInFlight.
+- [ ] Run the runtime package tests and race-enabled focused tests in the local Go environment.
+- [ ] Reconcile the root-package runtimeHostArgumentTransactionReferenceWithIdentity compile diagnostic with the local runner revision. Current remote main explicitly embeds runtime.ArgumentReference in that interface, so a missing Read diagnostic at a nearby but non-identical line remains evidence of a local source/version mismatch until the local SHA and interface declaration are available.
+- [ ] Continue tracking the earlier UDT Random malformed-payload and Caller Resume snapshotFor timeout reports; neither is verified by this change.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Record 270-failure baseline | Complete | 100% |
+| Partial Clone ordinary-error retry eligibility | Changed on main; focused tests not run | 90% |
+| Panic-classified Clone cleanup deferral | Preserved by conditional deferral | 90% |
+| Root-package ArgumentReference.Read diagnostic | Local revision mismatch suspected; unresolved | 40% |
+| UDT Random malformed payload | Prior fixture correction pending local verification | 95% |
+| Caller Resume coordinator contention | Lock owner unresolved | 55% |
+| Runtime focused/package/race verification | Not available in this GitHub-only session | 0% |
+
+No Go test pass is claimed. CI/Actions results are ignored.
