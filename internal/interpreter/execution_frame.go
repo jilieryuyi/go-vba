@@ -381,7 +381,7 @@ func procedureGoSubStatefulTargetTail(target statefulBranchTarget, label string)
 	// outer For Each boundary, the GoSub transfer is complete and its caller
 	// continuation must be restored. Put that Return after all boundaries so
 	// nested For/For Each tails still raise each required error 92 first.
-	if _, outerForEach := target.owner.(*ast.ForEachStatement); outerForEach && len(target.path) > 1 {
+	if _, outerForEach := target.owner.(*ast.ForEachStatement); outerForEach {
 		tail = append(tail, &ast.ReturnStatement{})
 	}
 	return tail, true
