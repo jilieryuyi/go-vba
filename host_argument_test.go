@@ -21045,6 +21045,7 @@ func runReceiptPublicationGateChild(t *testing.T, root string) {
 	request := newCoordinatorTestRequest(t, "receipt-publication-cross-process-gate")
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
 	if err != nil { t.Fatalf("open child lease store: %v", err) }
+	defer store.Close()
 	epoch, err := strconv.ParseUint(os.Getenv(receiptPublicationEpochEnv), 10, 64)
 	if err != nil { t.Fatalf("parse child epoch: %v", err) }
 	token := os.Getenv(receiptPublicationTokenEnv)
@@ -30415,10 +30416,12 @@ func prepareFencedStagedCommitRecovery(t *testing.T, name string) (
 	if err != nil { t.Fatal(err) }
 	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifest"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, manifestStore)
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil { t.Fatal(err) }
 	leases, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(root, "leases"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, leases)
 	payload := validCoordinatorPayload(request)
 	if _, err := StageHostArgumentTransactionPayloadWithManifest(ctx, payloadStore, manifestStore, request, payload); err != nil { t.Fatal(err) }
 	for _, mutation := range payload.Mutations {
