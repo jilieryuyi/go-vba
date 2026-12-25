@@ -468,7 +468,7 @@ func requireImplementedVariable(implementation, interfaceModule *project.Module,
 			}[requiredKind]
 			diagnostics = append(diagnostics, source.Diagnostic{
 				Code: diagSEM047, Severity: source.SeverityError,
-				Message: fmt.Sprintf("class %q is missing %s %q for interface variable %q", implementation.Name, kindName, interfaceModule.Name+"_"+required.Name, required.Name),
+				Message: fmt.Sprintf("class %q is missing %s %q for interface variable %q", implementation.Name, kindName, "_"+interfaceModule.Name+"_"+required.Name, required.Name),
 				Span: required.GetSpan(),
 			})
 		}
