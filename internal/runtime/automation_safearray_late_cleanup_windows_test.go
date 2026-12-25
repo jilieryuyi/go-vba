@@ -90,7 +90,7 @@ func TestBuildNativeAutomationSafeArrayClosedScopeDefersAndRetriesTemporaryVaria
 }
 
 
-func TestBuildNativeAutomationSafeArrayClosedScopeDoesNotRetryFailedDestroyImmediately(t *testing.T) {
+func TestBuildNativeAutomationSafeArrayRejectsClosedScopeBeforeAllocation(t *testing.T) {
 	originalDestroy := safeArrayDestroyCall
 	defer func() { safeArrayDestroyCall = originalDestroy }()
 
@@ -110,20 +110,16 @@ func TestBuildNativeAutomationSafeArrayClosedScopeDoesNotRetryFailedDestroyImmed
 		Bounds: []ArrayBound{{Lower: 0, Upper: 0}},
 		Value: []AutomationValue{{VARTYPE: AutomationVTI4, Value: int32(7)}},
 	}
-	if _, err := BuildNativeAutomationSafeArray(value, &scope); err == nil || !strings.Contains(err.Error(), "late resource cleanup failed") {
-		t.Fatalf("BuildNativeAutomationSafeArray error=%v, want late cleanup failure", err)
+	if _, err := BuildNativeAutomationSafeArray(value, &scope); err == nil || !strings.Contains(err.Error(), "scope is closing or already closed") {
+		t.Fatalf("BuildNativeAutomationSafeArray error=%v, want closed-scope admission failure", err)
 	}
-	if destroyCalls != 1 {
-		t.Fatalf("SafeArrayDestroy calls during build=%d, want exactly 1 attempt", destroyCalls)
+	if destroyCalls != 0 {
+		t.Fatalf("SafeArrayDestroy calls during rejected build=%d, want 0", destroyCalls)
 	}
 
-	if err := scope.Close(); err != nil { t.Fatalf("scope Close retry: %v", err) }
-	if destroyCalls != 2 {
-		t.Fatalf("SafeArrayDestroy calls after scope retry=%d, want 2", destroyCalls)
-	}
-	if err := scope.Close(); err != nil { t.Fatalf("scope Close after successful retry: %v", err) }
-	if destroyCalls != 2 {
-		t.Fatalf("SafeArrayDestroy repeated after success: calls=%d, want 2", destroyCalls)
+	if err := scope.Close(); err != nil { t.Fatalf("scope Close after rejected build: %v", err) }
+	if destroyCalls != 0 {
+		t.Fatalf("SafeArrayDestroy calls after idempotent Close=%d, want 0", destroyCalls)
 	}
 }
 
