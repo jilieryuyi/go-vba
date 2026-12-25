@@ -14866,27 +14866,25 @@ func TestRecoveryLeaseGateSerializesCompetingProcess(t *testing.T) {
 	if root := os.Getenv("GOVBA_RECOVERY_GATE_PROCESS_ROOT"); root != "" {
 		store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
 		if err != nil {
-			os.Exit(2)
+			t.Fatalf("child open recovery lease store: %v", err)
 		}
+		registerFileTransactionStoreCleanup(t, store)
 		request := newCoordinatorTestRequest(t, "lease-gate-cross-process")
 		ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
-		gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGate(ctx, store.gatePath(request))
+		gate, acquireErr := acquireHostArgumentTransactionMutationBatchRecoveryGate(ctx, store.gatePath(request))
 		cancel()
 		if gate != nil {
 			if closeErr := gate.Close(); closeErr != nil {
-				_ = store.Close()
-				os.Exit(3)
+				t.Fatalf("child close recovery gate after contention attempt: %v", closeErr)
 			}
 		}
-		// os.Exit skips testing cleanup; explicitly release the child's pinned
-		// root handle so the parent's TempDir can be removed on Windows.
 		if closeErr := store.Close(); closeErr != nil {
-			os.Exit(4)
+			t.Fatalf("child close recovery lease store: %v", closeErr)
 		}
-		if errors.Is(err, context.DeadlineExceeded) {
-			os.Exit(0)
+		if !errors.Is(acquireErr, context.DeadlineExceeded) {
+			t.Fatalf("child gate acquisition error = %v, want context deadline exceeded", acquireErr)
 		}
-		os.Exit(1)
+		return
 	}
 	root := t.TempDir()
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
@@ -14919,24 +14917,26 @@ func TestRecoveryLeaseGateSerializesCompetingProcess(t *testing.T) {
 func TestRecoveryLeaseGateRootRelativeAcquisitionSerializesCompetingProcess(t *testing.T) {
 	if root := os.Getenv("GOVBA_RECOVERY_GATE_ROOT_PROCESS_ROOT"); root != "" {
 		store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
-		if err != nil { os.Exit(2) }
+		if err != nil {
+			t.Fatalf("child open recovery lease store: %v", err)
+		}
+		registerFileTransactionStoreCleanup(t, store)
 		request := newCoordinatorTestRequest(t, "lease-gate-root-relative-cross-process")
 		ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
 		defer cancel()
-		gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGateAtRoot(ctx, store.root, store.rootIdentity, filepath.Base(store.gatePath(request)))
+		gate, acquireErr := acquireHostArgumentTransactionMutationBatchRecoveryGateAtRoot(ctx, store.root, store.rootIdentity, filepath.Base(store.gatePath(request)))
 		if gate != nil {
 			if closeErr := gate.Close(); closeErr != nil {
-				os.Exit(4)
+				t.Fatalf("child close root-relative recovery gate after contention attempt: %v", closeErr)
 			}
 		}
-		// Do not rely solely on process teardown for the child Store's pinned
-		// directory handle. Explicitly close it before reporting the contention
-		// result so a TempDir failure can be attributed to the gate path itself.
 		if closeErr := store.Close(); closeErr != nil {
-			os.Exit(5)
+			t.Fatalf("child close recovery lease store: %v", closeErr)
 		}
-		if errors.Is(err, context.DeadlineExceeded) { os.Exit(0) }
-		os.Exit(1)
+		if !errors.Is(acquireErr, context.DeadlineExceeded) {
+			t.Fatalf("child root-relative gate acquisition error = %v, want context deadline exceeded", acquireErr)
+		}
+		return
 	}
 
 	root := t.TempDir()
