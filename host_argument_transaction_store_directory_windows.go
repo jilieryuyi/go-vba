@@ -191,8 +191,10 @@ func openHostArgumentTransactionStoreEntryAt(dir *os.File, name string) (*os.Fil
 
 // Recovery needs DELETE access on the opened child handle so cleanup remains
 // relative to the verified directory and never re-resolves a path by name.
+// READ_DATA is also required so callers can verify the pinned marker contents
+// through this same handle before unlinking it.
 func openHostArgumentTransactionStoreEntryForCleanupAt(dir *os.File, name string) (*os.File, error) {
-	return openHostArgumentTransactionStoreEntryAtWithAccess(dir, name, transactionStoreDelete|transactionStoreFileReadAttributes|transactionStoreSynchronize)
+	return openHostArgumentTransactionStoreEntryAtWithAccess(dir, name, transactionStoreDelete|transactionStoreFileReadData|transactionStoreFileReadAttributes|transactionStoreSynchronize)
 }
 
 func openHostArgumentTransactionStoreEntryAtWithAccess(dir *os.File, name string, desiredAccess uintptr) (*os.File, error) {
