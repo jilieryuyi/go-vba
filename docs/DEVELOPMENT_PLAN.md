@@ -8793,3 +8793,15 @@ No Go tests were executed through GitHub source access.
 | Full suite | Pending | 0% |
 
 **Verification boundary:** source edits and test assertion only; this environment did not execute Go tests and no pass is claimed.
+
+
+### Automation StageBatch cleanup retry regressions (2026-12-26)
+
+- [x] Fix `ResolvedType` value-vs-pointer checks in referenced type autoload using `semantic.InvalidType` as the zero descriptor kind.
+- [x] Defer a second partial-Clone cleanup attempt when the first attempt panicked.
+- [x] Do not run a transaction cleanup retry concurrently with an already active cleanup callback after StageBatch clone failure.
+- [x] Preserve `cleanupRetryDeferred` after Commit's clone-only terminal retry when a re-entrant rejected Stage created an independently acknowledged cleanup obligation.
+- [ ] Run focused runtime regressions: `TestAutomationOwnedReferenceStageBatchRetainsCleanupPanicWhilePeerBatchIsInFlight`, `TestAutomationOwnedReferenceStageBatchQueuesCloneCleanupDuringAnotherCleanupPass`, and `TestAutomationOwnedReferenceTransactionReentrantStageDuringCommitQueuesCleanup`.
+- [ ] Run focused interpreter autoload tests and then the full `go test ./... -json -timeout=300s` suite.
+
+**Verification boundary:** source edits only; local Go tests were not executed here. No pass is claimed.
