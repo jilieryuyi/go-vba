@@ -5696,3 +5696,23 @@ CI/Actions are intentionally ignored.
 | Full local Go suite | Pending local execution | 0% |
 
 CI/Actions are intentionally ignored.
+
+
+## 2026-12-26 — Random fixed Variant arrays and dynamic fixed-String validation
+
+- [x] Confirmed fixed Variant arrays are deliberately supported by the Random UDT codec: the encoder/decoder writes and consumes one Variant descriptor per declared element, and dedicated round-trip plus truncated-prefix tests already cover the representation. Replaced the stale assertion that rejected the layout with an acceptance assertion; retained the existing focused round-trip/truncation coverage.
+- [x] Tightened dynamic String array metadata validation: `ElementSize == 0` represents variable-length String elements and therefore cannot carry an Encoding; fixed-width elements require both a positive width and an explicit ASCII/ANSI encoding.
+- [x] Corrected ASCII codec diagnostics to identify rejected input as non-ASCII, and removed the misleading ANSI-only wrapper wording from fixed-width String encoding errors. This preserves rejection when no host ANSI codec is selected while making the cause testable and clear.
+- [ ] Run TestVBAUDTStreamRandomRejectsInvalidFixedArrayMembers, TestVBAUDTStreamDynamicFixedStringArrayValidatesMetadata, and TestVBAUDTStreamDynamicFixedStringArrayRejectsTruncatedAndNonASCIIPayload locally.
+- [ ] Run fixed Variant array round-trip, all-subtype, truncation, dynamic String array, and Host ANSI codec neighboring tests.
+- [ ] Run go test ./... -json -timeout=300s locally after focused tests. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Fixed Variant array behavior and regression assertion | Existing codec support confirmed; assertion corrected; tests pending | 90% |
+| Dynamic String width/encoding metadata validation | Implemented; tests pending | 90% |
+| ASCII non-ASCII error classification | Implemented; tests pending | 90% |
+| Focused and adjacent Random UDT tests | Pending local execution | 0% |
+| Full local Go suite | Pending local execution | 0% |
+
+CI/Actions are intentionally ignored.
