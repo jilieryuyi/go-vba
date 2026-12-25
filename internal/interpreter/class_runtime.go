@@ -4338,8 +4338,33 @@ func (o *classInstance) memberCell(name string) *variable {
 	// getter/setter callbacks. In particular, ByRef object parameters validate
 	// the declared class/interface type on the resolved cell before binding.
 	var storage *variable
-	if o.fields != nil {
-		storage, _ = o.fields.findVariable(name)
+	if fields, fieldsErr := o.fieldsEnvironment(); fieldsErr == nil {
+		storage, _ = fields.findVariable(name)
+	}
+	// A class field's declaration is the authoritative type contract even if
+	// its Environment cell is temporarily unavailable (for example while a
+	// lazy As New field is being materialized). Resolve the declaration as a
+	// fallback rather than returning a proxy with an empty object type.
+	var declaredObjectType, declaredObjectIdentity string
+	if o != nil && o.context != nil && o.class != nil && o.class.module != nil {
+		for _, declaration := range o.class.module.Declarations {
+			var fields []*ast.VariableDeclarator
+			switch current := declaration.(type) {
+			case *ast.VariableDeclaration:
+				fields = current.Variables
+			}
+			for _, field := range fields {
+				if field == nil || !strings.EqualFold(field.Name, name) {
+					continue
+				}
+				declaredObjectType = o.context.declaredObjectType(field.Type)
+				declaredObjectIdentity = o.context.declaredObjectIdentity(field.Type)
+				break
+			}
+			if declaredObjectType != "" {
+				break
+			}
+		}
 	}
 	cell := &variable{
 		name: name,
@@ -4352,6 +4377,10 @@ func (o *classInstance) memberCell(name string) *variable {
 			}
 			return o.LetMember(name, value)
 		},
+	}
+	if declaredObjectType != "" {
+		cell.declaredObjectType = declaredObjectType
+		cell.declaredObjectIdentity = declaredObjectIdentity
 	}
 	if storage != nil {
 		cell.declaredKind = storage.declaredKind
