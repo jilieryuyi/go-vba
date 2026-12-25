@@ -8420,3 +8420,23 @@ No production code was changed in this follow-up. No local Go tests were execute
 | Focused and full Go test runs | Pending synchronized local checkout | 0% |
 
 **Verification boundary:** Commit `748bd451` closes the missed CallExpression path that could still expose a zero-index Property Get as writable storage. No Go tests were executed here; object-reference balance and compatibility with indexed Property Get aliases remain unverified.
+
+
+
+### Follow-up: reconcile referenced-project regression fixtures with declared contracts (2026-12-26)
+
+- [x] Fixed `TestReferencedClassInterfaceConstructionRetainsCallerAndOwnerContexts`: the class implementing exposed interface `IReader` now declares `_IReader_Read` as `Private`, as required by VBA `Implements` member conventions and by the existing implementation validator. This corrects the fixture rather than weakening interface validation.
+- [x] Fixed `TestReferencedPublicUDTVariantPropertyGetSharesImportedDeclaration`: `source` is declared in `ReferencedPropertyReceiver`, so initialization and the Property Let assignment now execute with `ExecuteModule(receiver.Name, ...)` rather than the context-global `Execute`. The receiving module's later assignment remains module-scoped as before.
+- [x] Reconciled `TestReferencedUDTGraphImportIsIdempotentAcrossAliases` with the existing project-reference contract. `Project.AddReference` deliberately rejects registering one loaded project more than once under different aliases (and `internal/project/model_test.go` asserts this). The interpreter test now verifies idempotent graph import across repeated imports through the same valid alias; it no longer asks the project model to accept a prohibited duplicate target.
+- [ ] Run the three focused referenced-interface / referenced-UDT tests locally and confirm the fixture corrections pass without changing production validation or reference uniqueness behavior.
+- [ ] Run the remaining referenced project and UDT dependency graph tests, then full `go test ./...`. CI/Actions remain excluded.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| VBA Implements member access fixture | Corrected to Private | 100% code / 0% local verification |
+| Referenced UDT Property Let module scope | Corrected to ExecuteModule | 100% code / 0% local verification |
+| UDT graph idempotency fixture | Aligned with single-target reference invariant | 100% code / 0% local verification |
+| Referenced project regression tests | Awaiting local run | 0% verification |
+| Full Go test suite | Pending | 0% |
+
+**Verification boundary:** Commits `59ccf1de` and `df214161` update only interpreter test fixtures. Production interface validation and project reference uniqueness rules are unchanged. No Go tests were executed here.
