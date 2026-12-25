@@ -8566,12 +8566,10 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 			continue
 		}
 		// An error raised while this procedure's handler is active cannot
-		// be routed back to the same handler. Disable that handler for the
-		// remainder of this activation before propagating the replacement
-		// error to the caller; the caller's own recovery state is restored
-		// when this procedure activation unwinds.
-		c.resumeState.handlerActive = false
-		c.resumeState.errorLabel = ""
+		// be routed back to the same handler. Propagate it without changing
+		// the active-handler marker or configured label: the execution frame
+		// is leaving, and the retained state records that Err.Clear did not
+		// re-arm or disable the handler while its handler body was running.
 		return err
 	}
 	if frame.swappedScope {
