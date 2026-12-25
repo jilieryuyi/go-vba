@@ -8918,3 +8918,12 @@ No Go tests were executed through GitHub source access.
 
 **Verification boundary:** source changes are committed, but no local Go test or compiler execution was available. Do not claim the reported tests pass; ignore CI/Actions.
 
+### Reconciliation of repeated pre-fix test report (2026-12-26)
+
+- [x] Compare the repeated report with the current `main` HEAD (`3ebb6d4c9daa758609ac041f82c3ee919d0cfc80`). The report still names the illegal `fallthrough` local at `context.go:8158`, but current `main` has `lexicalStart` at that exact location. Therefore this test output was produced from a checkout that does not contain the syntax-fix commit `3ffc9a5`; it is not evidence about the current `main` source.
+- [x] Confirm current `main` contains the runtime changes from `ac4dce4`: rejected Stage publication into `pendingImmediate`, immediate-drain logic in `retryCleanupStatusMode`, and Rollback deferral of detached owners while `activeOperations != 0`.
+- [ ] Update the test checkout to `3ebb6d4c9daa758609ac041f82c3ee919d0cfc80` (or at minimum include `3ffc9a5` and `ac4dce4`) and rerun the three named runtime tests plus `go test ./internal/interpreter -run ...` to obtain results for the current source.
+- [ ] If the three runtime failures reproduce on current `main`, capture the exact runtime trace of `pendingImmediate`/`inFlightOwners` and `activeOperations`/`activeTerminalCleanupOperations`; do not stack another speculative queue change on top of the unverified fix.
+- [ ] Continue the unresolved Resume 0 and Do postcondition work only after the interpreter package compiles from the current commit.
+
+**Important:** the repeated report is stale relative to current `main` because its compiler diagnostic contradicts the checked-in source. The runtime fixes remain unverified: no local Go compiler or tests were run here. Do not mark these tests passing. CI/Actions remain ignored.
