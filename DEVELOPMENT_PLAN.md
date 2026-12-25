@@ -4482,3 +4482,23 @@ No production code was changed and no Go test pass is claimed by this source-onl
 | Full runtime package verification | Pending local Go execution | 0% |
 
 No production code was changed in this follow-up, and no Go test pass is claimed. CI/Actions results remain ignored.
+
+
+### Follow-up: WAL lease-receipt crash reopen and Windows pinned-store cleanup (2026-12-25)
+
+- [x] Aligned the reported failure with current main and inspected the crash-reopen fixture, mutation executor, lease store, manifest store, and commit-evidence store.
+- [x] Fixed the false Host Apply invocation when an Applying receipt is re-observed at ExpectedAfter: a bare FencingEpoch provider is metadata, not proof that the adapter's ordinary ApplyMutation is a fenced no-op. The no-op fenced Apply is now reserved for the lease-fenced adapter wrapper when its underlying Host adapter has no explicit AdvanceFencingEpoch operation. Adapters with an explicit epoch advancer rely on that barrier instead.
+- [x] Preserved the intended fencing contract: lease-backed coordinator advances the Host epoch explicitly when supported; otherwise the wrapped lease-fenced Apply crosses the atomic Host fence. Legacy adapters that merely expose a positive epoch no longer receive a spurious Apply call after ExpectedAfter is observed.
+- [x] Added deferred Close for the reopened lease store in TestWALLeaseReceiptCrashReopenPreservesPreparedRecoveryBoundary.
+- [x] Added deferred Close for lease, manifest, and commit-evidence stores in TestDirectorySyncModeIsExplicitAcrossDurableStores; added deferred Close for the lease store in TestInspectHostArgumentTransactionDurability. Receipt store has no pinned directory handle/Close method; WAL already has a deferred Close.
+- [ ] Run the three reported tests individually on Windows, then run the full root package and go test ./... locally. Verify TempDir cleanup and ensure the crash-reopen assertion reports zero Apply attempts.
+- [ ] If Windows still reports a pinned directory after these explicit closes, capture the remaining open handle owner and inspect the store's gate/root-handle lifecycle before changing filesystem semantics.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Avoid false Apply on already-applied state for bare epoch providers | Committed to main | 100% |
+| Close pinned lease/manifest/evidence store handles in affected tests | Committed to main | 100% |
+| Windows focused verification | Pending local execution | 0% |
+| Full repository verification | Pending local execution | 0% |
+
+No Go tests were executed in this GitHub-only session. The source changes are committed, not yet locally verified. CI/Actions results remain ignored.
