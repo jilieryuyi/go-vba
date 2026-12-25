@@ -8016,3 +8016,19 @@ NaN
 | Runtime/interpreter/full suite | Not run here | 0% | Pending |
 
 **Verification boundary:** Source inspection only. No Go tests were executed. These changes must be tested on a checkout containing the latest commits; do not infer success from GitHub source updates.
+
+
+### 2026-12-26 — Follow-up: transactional Binary Get cursor and procedure-owner Resume lookup
+
+- [x] Corrected malformed stream-UDT Binary Get rollback. The failure path previously derived a rollback cursor from the requested explicit Get position (`start-1`), which moved the caller's cursor even though the composite decode failed. It now restores the actual incoming stream position for both explicit and implicit Get operations; destination values remain staged until decode succeeds.
+- [x] Strengthened named Resume lookup: while a procedure activation is active, resolution now prefers the original statement stream and label index held by `procedureGoSubScope`. A nested or borrowed execution frame can no longer select a stale/incomplete local snapshot as the procedure-wide namespace.
+- [ ] Re-run `TestBinaryGetUDTDynamicArrayMalformedDescriptorsPreserveDestinationAndCursor` and `TestResumeLabelTargetsNestedIfLabel` on the latest synchronized main checkout.
+- [ ] Run the interpreter package and full `go test ./... -json -timeout=300s` suite after focused tests. No Go tests were executed in this environment; no pass is claimed.
+
+| Work item | Implementation | Verification | Status |
+|---|---:|---:|---|
+| Malformed Binary UDT descriptor rollback | Restore exact pre-Get stream cursor | 0% local test | Implemented, pending test |
+| Nested named Resume target | Resolve against procedure owner snapshot | 0% local test | Implemented, pending test |
+| Interpreter/full suite | Not run here | 0% | Pending |
+
+**Verification boundary:** GitHub source inspection and commits only. CI/Actions are ignored, and no Go test result is inferred.
