@@ -4577,3 +4577,21 @@ No Go tests were executed in this GitHub-only session. The receipt test rewrite 
 | Evidence-backed fix and focused interpreter verification | Pending | 0% |
 
 No interpreter production code was changed in this follow-up. No Go tests were executed in this GitHub-only session. CI/Actions results remain ignored.
+
+
+### Follow-up: latest Caller Resume stack and local checkout divergence (2026-12-25)
+
+- [x] Rechecked the current main source against the newly supplied timeout. `host_argument_test.go` contains `blockingHighWaterRead` and no longer contains `handoffDuringHighWaterRead`; its blob SHA is `cdc1065eef774a77395c6bd70b457ecf90d2f146`. The reported local stack still names the removed helper at line 9719, so that test run was performed against a checkout older than the already committed receipt-handoff rewrite. Before interpreting any further receipt result, synchronize the local main checkout and confirm its HEAD includes commit `600e576dd18aed6393cb0fda568695a0b8fa4f93` (and plan commit `1a6837ab6720815b0182a64e51cde10c67dbfbd0`).
+- [x] The newer Caller Resume stack samples `ProjectExecutionCoordinator.snapshotFor` during error-context construction (`context.go` around line 8249), reached while the nested callee's `Execute` is unwinding. This supersedes the earlier sample at If-condition evaluation as the currently observed hot frame; both are consistent with repeated error/retry control flow.
+- [x] Audited `snapshotFor` and its frame construction. `enter` creates a fresh frame whose parent is an already-active frame; the parent pointer is immutable, and coordinator admission enforces `maxProcedureCallDepth`. This makes a parent-cycle in the normal construction path unsupported by the current code evidence. `snapshotFor` is called while decorating each propagated error, so a runnable sample there does not prove the function itself is the loop source. Do not add an arbitrary traversal cap or change coordinator ancestry semantics without evidence of a malformed frame chain.
+- [ ] On the synchronized local checkout, rerun only `TestCallerResumeRetriesCallAfterNestedHandlerRaisesError` with a short timeout and bounded diagnostics at the error-dispatch and Resume branches. Capture per iteration: current procedure, statement concrete type/span, frame.pc before/after dispatch, `resumeState.index`, `handlerActive`, `resumePending`, `resumeNext`, `errorLabel`, Err.Number/Source, and `calleeAttempts`. Specifically determine whether the second callee reaches `Resume Next`, whether that Resume is rejected with ErrResumeWithoutError, or whether the failing 787 is raised repeatedly.
+- [ ] If the test still hangs after synchronization, use the complete goroutine dump plus the bounded transition trace to identify the first repeated (procedure, statement, pc, error number, recovery state) tuple. Only then change the existing interpreter implementation and add/adjust tests in `on_error_test.go`.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Verify receipt test source on GitHub main vs reported local stack | Complete; local run is stale relative to receipt fix | 100% |
+| Classify latest Caller Resume sample at error-context snapshot | Complete; repeated error processing is suspected, not proven as root cause | 100% |
+| Confirm whether child Resume Next is reached and accepted | Pending synchronized local reproduction | 0% |
+| Evidence-backed interpreter fix and focused verification | Pending | 0% |
+
+No production code was changed in this follow-up. No Go tests were executed here. CI/Actions results remain ignored.
