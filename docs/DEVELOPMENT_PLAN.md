@@ -8508,3 +8508,21 @@ No production code was changed in this follow-up. No local Go tests were execute
 | Related and full test suites | Pending | 0% |
 
 **Verification boundary:** GitHub source changes only; Go tests have not been executed. Do not mark tests passed.
+
+
+### ParamArray and cross-project interface dispatch regressions (2026-12-26)
+
+- [x] Fix declaration validation: a ParamArray parameter is intrinsically an array; do not additionally require the AST's ordinary `IsArray` flag. Keep the remaining VBA restrictions: final position, ByVal, Variant element type, no Optional/default, and no explicit dimensions.
+- [x] Fix cross-project interface invocation context: evaluate arguments in the caller context while marking the concrete receiver as current in the declaring project's context during the private implementation dispatch. Restore both contexts afterward.
+- [ ] Run `TestInvokePublicProcedurePacksParamArrayValues` and `TestInvokePublicProcedureRejectsInvalidParamArrayArguments` with `-count=1`.
+- [ ] Run `TestNewReferencedClassInterfaceProjectsDeclaringProjectContract` and related interface-dispatch tests with `-count=1`.
+- [ ] Run the interpreter package tests, then the full local suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| ParamArray declaration validation | Corrected on main | 100% code / 0% verification |
+| Cross-project Private interface dispatch | Corrected on main | 100% code / 0% verification |
+| Focused regression tests | Pending | 0% |
+| Full suite | Pending | 0% |
+
+**Verification boundary:** source changes are committed, but Go tests have not been executed in this environment.
