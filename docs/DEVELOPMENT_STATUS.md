@@ -1,4 +1,12 @@
 
+## 2026-12-26 — GoSub timeout fixture and recovery subprocess teardown
+
+- The supplied timeout in `TestGoSubReturnRestoresNestedLoopAndWithExecutionFrame` was caused by the fixture's unchanging `While i = 1` condition: the nested For counter cannot advance until While exits. Added an explicit `i = 2` assignment after the With body. Commit: `fab9a6438aa0a0714c3067ade191a5166e0cc1c0`.
+- The Windows TempDir cleanup failure persisted despite explicit child Store.Close. Both recovery-gate child test branches previously terminated with `os.Exit`, bypassing Go testing cleanup/finalization. Replaced those exits with test failures/normal return, registered child Store cleanup assertions, retained explicit Gate/Store close, and made the expected deadline result explicit. Commit: `1d86541fb7c1b630f16b9442dfb69a3351503d7f`.
+- These are test-only changes. The Windows handle leak is not yet proven fixed; rerun both cross-process tests individually and inspect child CombinedOutput and TempDir cleanup. The GoSub test also remains runtime-unverified.
+- No Go tests executed in this GitHub-only session. CI/Actions ignored.
+
+
 ## 2026-12-26 — Recovery-gate source audit checkpoint
 
 - Reconciled the previous suite excerpt: the active `TestRecoveryLeaseGateRootRelativeAcquisitionSerializesCompetingProcess` is a fourth focused test, separate from the three replacement/cleanup tests.
