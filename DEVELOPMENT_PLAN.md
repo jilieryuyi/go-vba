@@ -1,3 +1,25 @@
+## 2026-12-26 — Fix Windows cleanup-handle read access and StageArray lease accounting
+
+- [x] Traced `TestWindowsRecoveryLeaseCleanupHandleCanReadAndDeleteMarker`: the Windows cleanup-relative open requested DELETE and metadata access but omitted FILE_READ_DATA, while the contract/test reads marker contents through the same pinned handle before unlinking. Added the minimal read-data right; retained DELETE, no-follow, handle-relative open, and sharing semantics.
+- [x] Traced the two StageArray count failures to three distinct callback-owned reference edges (array default, assigned element, and metadata default) that share only one pre-existing source lease. Updated the callback release count from 2 to 3 and cleanup-retry total from 2 to 3; source cleanup still brings the first test's total to 4.
+- [x] Clarified the retain assertion: 4 total retains at callback entry are one shared source lease plus three distinct callback snapshot leases. The retry fixture intentionally has two failed Release attempts and one independently successful sibling release before adapter.Close retries the remaining two.
+- [x] Updated Windows production access mask and existing Host test assertions/comments; no new test files.
+- [ ] Run the Windows cleanup-handle test on Windows, including read and unlink through the same pinned handle.
+- [ ] Run the two StageArray callback lease and retry tests with `-count=1`.
+- [ ] Run adjacent Windows transaction-store cleanup tests and StageArray ownership/retry tests.
+- [ ] Run the full local `go test ./... -json -timeout=300s`; ignore CI/Actions.
+- [ ] Review subsequent failures and update this plan incrementally.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Windows cleanup handle access contract | Fixed; Windows execution pending | 100% |
+| StageArray callback edge accounting | Corrected; local execution pending | 100% |
+| Focused platform and ownership tests | Pending local execution | 0% |
+| Full local Go suite | Pending local execution | 0% |
+
+CI/Actions are intentionally ignored.
+---
+
 ## 2026-12-26 — Align Host array snapshot and alias-preflight error assertions
 
 - [x] Re-read the three reported tests and their preflight implementation before changing code. The failures are stale substring expectations: the implementation deliberately reports a common Host array declaration mismatch for element-default/Enum identity drift, and a distinct scalar/array-view alias-shape diagnostic before any Host read.
