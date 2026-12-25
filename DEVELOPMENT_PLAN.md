@@ -1,3 +1,29 @@
+## 2026-12-26 — GoSub caller error-mode fixture and remaining interpreter regressions
+
+- [x] Rechecked `TestGoToHandlerResumeNextRestoresGoSubAfterSelectorFailure` in `internal/interpreter/select_case_gosub_test.go`. It asserted caller error-mode restoration but, unlike the comparable repeated-Resume fixtures, did not seed a caller-owned `resumeNext=true` state before invoking the procedure.
+- [x] Added that missing caller precondition to the existing GoSub test. This makes the assertion test preservation of an actual caller setting; it does not change runtime behavior.
+- [x] Committed directly to `main`: `56e4957590883b58f2b7f813bd4287ac15fbf106`.
+- [x] Rechecked the Host ParamArray fixture and shared slot planner. The fixture supplies three `HostCallArgument{Value: ...}` values with empty names; the adapter copies `input.Name` into the planner, and the planner rejects only non-empty names. The reported named-argument error is therefore still inconsistent with the checked-in fixture/adapter path; no speculative relaxation of the VBA ParamArray named-argument prohibition was made.
+- [x] Rechecked the second-selector error path and `Err.Raise`: `Err.Raise` constructs and returns a `runtime.RuntimeError`; the procedure execution loop is expected to propagate an error raised while its handler is active. The current source still does not explain why the reported test receives nil, so the exact error path needs narrower reproduction before changing handler semantics.
+- [ ] Run `TestGoToHandlerResumeNextRestoresGoSubAfterSelectorFailure` and adjacent GoSub/Resume restoration tests locally.
+- [ ] Instrument or isolate `TestRepeatedResumeSecondSelectorFailurePreservesErrBeforeHandlerRaises` around the second selector error, handler entry, `Err.Raise` dispatch return, and outer Execute return. Preserve the rule that the second handler's raised error escapes.
+- [ ] Reconcile the Host ParamArray report against the exact tested binary/input values at the public Host argument boundary and immediately before `planHostProcedureArgumentPositions`. Keep actual named arguments rejected for ParamArray.
+- [ ] Keep regressions in existing `select_case_gosub_test.go`, `select_case_test.go`, and `standard_procedure_test.go`; do not add test files.
+- [ ] Run focused tests and adjacent interpreter tests, then local `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| GoSub caller Resume Next test precondition | Corrected and committed; local execution pending | 90% |
+| Verify GoSub selector failure restoration | Pending local execution | 0% |
+| Second selector handler Err.Raise propagation | Runtime path inspected; nil-return cause unresolved | 25% |
+| Host ParamArray positional classification | Fixture, adapter, and planner inspected; report mismatch unresolved | 35% |
+| Focused/adjacent tests | Pending local execution | 0% |
+| Full local Go suite | Pending focused tests | 0% |
+
+CI/Actions remain intentionally ignored. No runtime fix is claimed for the second-selector or Host ParamArray failures; neither should be changed speculatively.
+
+---
+
 ## 2026-12-26 — Windows transaction staging cleanup test seam
 
 - [x] Traced the reported Windows-only failures to the failure-injection test callback in root-level `host_argument_platform_windows_test.go`. The test substitutes the production handle-relative NT delete operation with path-based `os.Remove(path)`.
