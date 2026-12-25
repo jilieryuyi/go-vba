@@ -5180,3 +5180,26 @@ Implementation commits: `e163b050853a382ab40f91cf613efc6f8e314fb8` (UDT identity
 | Focused and full tests | Pending local execution | 0% |
 
 **Verification boundary:** Source audit and supplied stack only. No Go tests or compile were run; CI/Actions were not consulted. No production change is claimed.
+
+
+## 2026-12-26 — With Property Get return assignment traced to the shared setter dispatch
+
+- [x] Reproduced the exact source shape from both failing regressions: the holder's `Property Get Value` body is `Set Value = mValue`, and a same-named `Property Set Value(newValue As Object)` exists.
+- [x] Confirmed the first Release stack is a real `classInstance.assignPropertyWithArguments → invokeBound → invokeProcedureDeclaration → Environment.Close` chain, while the later Release is the With receiver cleanup in `executeWith`.
+- [x] Audited assignment dispatch: `AssignmentStatement` routes an explicit member-expression target with a class-instance receiver directly to the matching Property Let/Set accessor; the identifier path instead uses the visible local variable. The Property Get return slot is extracted by name from the activation frame after body execution.
+- [ ] Inspect the parsed AST for `Set Value = mValue` in a class Property Get and establish why its target reaches explicit class-member setter dispatch rather than the activation's return slot. Verify parser handling of implicit `Me`/member qualification and compare with `Value = ...` (Let) and ordinary Function return assignment.
+- [ ] Correct the narrow return-slot resolution/AST classification so Property Get assignment updates the activation return variable, without changing legitimate explicit `Me.Value = ...` setter calls or assignments to another object.
+- [ ] Add focused coverage to existing `with_statement_test.go`: same-named Property Get + Property Set returning an Object via `Set Value = mValue`; assert getter does not invoke setter and receiver lease is released exactly once at With boundary.
+- [ ] Re-run focused With tests and full `go test ./... -json -timeout=300s` locally; only then mark cleanup retry and Resume Next complete.
+- [ ] Return to the separately tracked Host Array metadata/shared-lease failures after the interpreter regression is fixed.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Distinguish first activation Release from With receiver cleanup | Confirmed from stacks | 100% |
+| Identify common getter/setter source shape | Confirmed from regression source | 100% |
+| Parsed AST target and implicit-Me resolution | Pending | 45% |
+| Return-slot dispatch correction | Pending | 0% |
+| Getter/setter + With cleanup regression | Pending | 0% |
+| Local tests | Not run in this environment | 0% |
+
+**Verification boundary:** Repository source audit plus the user's failing test output. No Go tests or compilation were run; CI/Actions were not consulted. No production-code fix is claimed.
