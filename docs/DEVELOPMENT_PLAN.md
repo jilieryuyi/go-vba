@@ -1,3 +1,25 @@
+## 2026-12-26 — Follow-up: crash-test Store handle and timeout test control flow
+
+- [x] Found the missing Windows handle cleanup in `TestFileMutationBatchRecoveryLeaseCrashRequiresVerifiedCleanup`: the parent test reopened the file-backed lease Store after the child process exited, but unlike the other lease tests it never registered Store cleanup. Added `registerFileTransactionStoreCleanup(t, store)`; this closes the pinned root directory handle before TempDir removal and checks Gate teardown.
+- [x] Reworked `TestResumeCurrentAndNextDoNotRequireLabels` again. The previous “repair denominator then Resume” scenario still timed out in the interpreter. The current Resume case raises once, disables the handler in the handler block, then executes Resume; the original fault is retried with the handler disabled, so execution terminates with the retried runtime error. The assertion rejects only the unwanted static “Resume label not found” error. Resume Next remains a terminating skip scenario.
+- [x] Removed scope-status polling from the native SAFEARRAY callback thread. The callback now starts a Close goroutine and waits on a channel that a separate observer closes after `Status().CloseRequested` becomes visible. This preserves the ordering needed by the test while keeping polling off the native callback thread.
+- [ ] Run `TestFileMutationBatchRecoveryLeaseCrashRequiresVerifiedCleanup` on Windows; confirm TempDir cleanup now succeeds.
+- [ ] Run `TestResumeCurrentAndNextDoNotRequireLabels` individually; confirm it terminates and distinguishes a retried runtime error from static label validation.
+- [ ] Run `TestBuildNativeAutomationSafeArrayClosedScopeDefersAndRetriesTemporaryVariantCleanupOnce` individually; confirm close request, deferred retry, and no timeout.
+- [ ] Run adjacent tests and full local suite only after focused tests pass. CI/Actions remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Crash-test parent Store cleanup | Committed | 100% code |
+| Resume retry scenario termination | Committed | 100% code |
+| SAFEARRAY callback synchronization | Committed | 100% code |
+| Windows focused validation | Pending | 0% |
+| Adjacent/full suite | Pending | 0% |
+
+Latest source head before this plan update: `07360bb34e1b56365e4b65a11fd82d762eb40e22`. These changes are test-only; no production behavior change and no test pass claimed.
+
+---
+
 ## 2026-12-26 — Follow-up test correction commits
 
 - [x] Committed the checked lease-release cleanup and two timeout-test corrections. The SAFEARRAY test now requests scope close asynchronously while the construction lease is active; the dispatch fixture always releases its blocked invocation channel on failure; Resume tests use successful, terminating recovery scenarios.
