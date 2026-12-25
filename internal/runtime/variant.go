@@ -1477,7 +1477,7 @@ func (err *ObjectReferenceCallbackPanicError) Error() string {
 	}
 	message := fmt.Sprintf("COM object AddRef panicked: %v", err.Value)
 	if err.Cleanup != nil {
-		return message + "\\n" + err.Cleanup.Error()
+		return message + "\n" + err.Cleanup.Error()
 	}
 	return message
 }
@@ -1521,9 +1521,6 @@ func CloneOwnedObjectReferencesWithSharedReferences(primary, secondary Variant) 
 			recovered := recover()
 			rollbackErr := tx.rollback()
 			if rollbackErr != nil {
-				if cause, ok := recovered.(error); ok {
-					panic(errors.Join(cause, rollbackErr))
-				}
 				panic(&ObjectReferenceCallbackPanicError{Value: recovered, Cleanup: rollbackErr})
 			}
 			panic(recovered)
@@ -1576,9 +1573,6 @@ func cloneOwnedObjectReferencesFor(value Variant, owner *ObjectReferenceOwnerTok
 				}
 			}
 			if rollbackErr != nil {
-				if cause, ok := recovered.(error); ok {
-					panic(errors.Join(cause, rollbackErr))
-				}
 				panic(&ObjectReferenceCallbackPanicError{Value: recovered, Cleanup: rollbackErr})
 			}
 			panic(recovered)
