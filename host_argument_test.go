@@ -10001,7 +10001,7 @@ func TestReceiptAndHostRecoveryConvergeAcrossStoreReopenAfterHostEffect(t *testi
 	if adapter.attempts[mutation.Sequence] != 1 {
 		t.Fatalf("Host apply calls=%d; want only the original mutation after separate successor fencing", adapter.attempts[mutation.Sequence])
 	}
-	key := request.DomainIdentity + "\\x00" + string(request.OperationID)
+	key := request.DomainIdentity + "\x00" + string(request.OperationID)
 	if adapter.acceptedEpochs[key] != secondEpoch {
 		t.Fatalf("Host accepted epoch=%d; want successor epoch %d", adapter.acceptedEpochs[key], secondEpoch)
 	}
