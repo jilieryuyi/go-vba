@@ -15443,11 +15443,23 @@ func TestFileRecoveryLeaseValidatorRejectsDuplicateMarkerFields(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			// The store pins its root directory on Windows. Release the lease
+			// before closing the store so TempDir cleanup can remove the tree.
+			defer func() {
+				if closeErr := store.Close(); closeErr != nil {
+					t.Errorf("close recovery lease store: %v", closeErr)
+				}
+			}()
 			request := newCoordinatorTestRequest(t, "lease-validator-duplicate-fields-"+tc.name)
 			lease, err := store.Acquire(context.Background(), request)
 			if err != nil {
 				t.Fatal(err)
 			}
+			defer func() {
+				if releaseErr := lease.Release(); releaseErr != nil {
+					t.Errorf("release recovery lease: %v", releaseErr)
+				}
+			}()
 			path := store.leasePath(request)
 			data, err := os.ReadFile(path)
 			if err != nil {
