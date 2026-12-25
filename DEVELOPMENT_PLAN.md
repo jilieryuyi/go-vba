@@ -7186,3 +7186,30 @@ Then run:
 go clean -testcache
 go test ./internal/interpreter -run 'TestProcedureFrameCleanupKeepsTokenIdentityAcrossRetry|TestProcedureFrameCleanupFailureDuringPanicIsRetriedByContextClose|TestOptionalByRefNestedMutationUsesIntermediateErrorHandler' -count=1
 ```
+
+
+## 2026-12-26 — Preserve AddRef panic identity through failed rollback; correct LValue and caller-mode fixtures
+
+- [x] `runtime.ObjectReferenceCallbackPanicError` now preserves the original AddRef callback panic payload when rollback also fails, while exposing the rollback error through multi-error unwrapping. Both owner-aware and shared-reference clone transaction panic boundaries use this representation.
+- [x] `cloneEnvironmentOwnedObjectReferencesGuarded` recognizes that runtime panic carrier and reconstructs `InterpreterCallbackPanicError` with operation `COM object AddRef callback panicked`, joined with the original rollback error. This keeps both `errors.As(..., *InterpreterCallbackPanicError)` and `errors.As(..., *runtime.PendingObjectReferenceCleanup)` discoverable, allowing the Environment to retain the exact retry handle.
+- [x] Panic payload formatting uses the runtime's defensive formatter so a hostile Stringer cannot cause a second panic while reporting the AddRef failure.
+- [x] `TestLValueCleanupPreservesReentrantWorkAcrossDetachedBatches` now constructs owned object-reference Variants with `ownedActivationAggregateValue`; its callbacks therefore exercise actual Release behavior instead of a borrowed `ObjectValue`.
+- [x] `TestOptionalByRefNestedMutationUsesIntermediateErrorHandler` now starts with caller `Resume Next` enabled, matching the existing restoration assertion and verifying that nested handler state does not overwrite caller state.
+- [ ] Run the three reported focused tests and the related runtime/interpreter tests; then run the full suite. Ignore CI/Actions.
+- [ ] No local Go tests were executed in this workflow; no pass is claimed.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| AddRef panic type survives failed rollback | Implemented | 100% |
+| Pending rollback handle remains discoverable and retryable | Implemented by preserving cleanup in error unwrap chain | 100% |
+| LValue detached-batch test owns its object graph | Corrected | 100% |
+| Optional ByRef caller error mode fixture | Corrected | 100% |
+| Focused verification | Awaiting runner | 0% |
+| Full verification | Awaiting focused tests | 0% |
+
+Focused verification:
+```bash
+go clean -testcache
+go test ./internal/interpreter -run 'TestProcedureByValCompositeClonePanicRetainsEarlierAcquisition|TestLValueCleanupPreservesReentrantWorkAcrossDetachedBatches|TestOptionalByRefNestedMutationUsesIntermediateErrorHandler' -count=1
+go test ./internal/runtime -run 'Test.*Clone.*Panic|Test.*ObjectReference.*Panic' -count=1
+```
