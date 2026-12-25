@@ -1774,3 +1774,13 @@ Important newly verified contract conflict:
 - Commit: `3b57bc65e536ea15f972b11af600c12b0e2215d3`.
 - Resume 0 remains unresolved. Current parser and frame dispatch indicate ResumeCurrent and saved-PC retry, but the observed result does not match that path's expected behavior. Need exact local HEAD and a focused trace of the parsed Resume node, saved `resumeState.index`, and dispatched statement. No speculative change was made for Resume 0.
 - Tests were not run locally. Next: sync main, run the three retained tests, then inspect any changed failure signature. Ignore CI/Actions.
+
+
+## 2026-12-26 — Current-main Resume follow-up
+
+- Confirmed default branch and active branch are `main`; current tip is `97ef9097eed9ada3c492806e1467a4446f688333`.
+- The latest supplied 268-failure report includes Resume-without-active-error and handler-disable behavior. Both source fixes are present in main at `3b57bc65e536ea15f972b11af600c12b0e2215d3`; regression tests are in the existing `internal/interpreter/on_error_test.go`.
+- No extra test file and no speculative production edit.
+- Still unresolved: `TestResumeZeroLineLabelRetriesFaultingStatement`. Next inspect `resumeExecutionState.takeRecovery` and determine whether it preserves `index`; the procedure loop currently reads `suspendIndex := frame.resumeState.index` immediately after `takeRecovery()`. Trace the parsed Resume mode, saved procedure pc, and actual re-dispatched statement before editing.
+- Run these three focused tests on exact main: `TestResumeStatementWithoutActiveErrorRaisesVBAError20`, `TestOnErrorGoToZeroInsideHandlerDisablesFurtherHandling`, and `TestResumeZeroLineLabelRetriesFaultingStatement`; then adjacent on_error tests, interpreter package, full local suite. Ignore CI/Actions.
+- Go tests cannot be executed through this GitHub source integration. Runtime verification remains pending; no pass is claimed.
