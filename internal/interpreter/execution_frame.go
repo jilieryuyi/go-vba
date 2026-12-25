@@ -371,16 +371,10 @@ func procedureGoSubStatefulTargetTail(target statefulBranchTarget, label string)
 		return nil, false
 	}
 	// A GoSub that enters a For/For Each body without its initializer reaches
-	// one synthetic error-92 boundary per skipped loop. If each boundary is
-	// handled with Resume Next, the borrowed target stream must return to the
-	// suspended caller after the outermost boundary; otherwise execution falls
-	// through into the procedure tail and leaves the GoSub return address live.
-	for _, ancestor := range target.path {
-		switch ancestor.(type) {
-		case *ast.ForStatement, *ast.ForEachStatement:
-			return append(tail, &ast.ReturnStatement{}), true
-		}
-	}
+	// a synthetic error-92 boundary. That boundary represents failure of the
+	// GoSub transfer itself: Resume Next must continue after the skipped loop
+	// in the procedure stream, not execute a synthetic Return and resume the
+	// caller after the failed GoSub statement.
 	return tail, true
 }
 
