@@ -1,3 +1,23 @@
+## 2026-12-26 — UDT array test scope and procedure-frame assertions
+
+The three newly reported failures came from test context setup and an incorrect expected caller error mode:
+
+1. The cross-project array test called `resolveLValue("items(0)")` after `ExecuteModule` had correctly restored the root environment. The test now temporarily selects the owning module's variable environment and `currentModule` for l-value resolution, then restores the root scope.
+2. The mixed ByRef/ByVal forwarding test never enables `On Error Resume Next`. It now uses `assertProcedureFrameRestoredWithoutHandler`, matching the caller's actual initial error mode.
+3. The multidimensional Preserve test had the same root-vs-module scope mistake when resolving the newly preserved `records(1, 2)` element; it now resolves under the owning module scope.
+
+Commit: `a6e9915`. Existing test file only; no production-code change. Focused, adjacent, and full local Go tests remain pending; no test pass is claimed. CI/Actions are ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Cross-project UDT array test scope | Corrected; runtime pending | 85% |
+| Mixed ByRef/ByVal frame-state expectation | Corrected; runtime pending | 85% |
+| Multidimensional UDT Preserve test scope | Corrected; runtime pending | 85% |
+| Focused/adjacent interpreter tests | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+---
+
 ## 2026-12-26 — Host cleanup scheduler sibling-progress correction
 
 The latest failures exposed an over-broad condition introduced in the previous scheduler change: any blocked token caused a helper to return `ErrCleanupDependencyBlocked`, even when another queue entry had successfully completed. This contradicted the helper contract and the multi-layer dependency DAG tests.
