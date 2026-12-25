@@ -1847,3 +1847,12 @@ Important newly verified contract conflict:
 - Next: rerun `TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPreservesDestination`, `TestResumeLabelTargetMustBeDefinedStatically`, `TestResumeStatementWithoutActiveErrorRaisesVBAError20`, `TestGoSubIntoForBodyReportsUninitializedLoopThroughOnError`, nested For/For Each boundary regressions, and procedure-level numeric For behavior. Then interpreter package/full suite. No local tests executed; no pass claimed. Ignore CI/Actions.
 
 - Follow-up commit `2f04e0a2`: `takeRecovery` now transfers and clears the one-shot `goSubReturnOnResumeNext` flag together with the saved GoSub frames, so recovery metadata is not dropped or leaked when procedure recovery state is moved.
+
+
+## 2026-12-26 — Separate malformed dynamic Variant UDT rollback from physical EOF
+
+- Latest user report: 261 failures. Retained cases: dynamic Variant UDT malformed late Long left Binary cursor at 0 (expected 1); fixed-array/nested UDT physical truncation did not set EOF; Resume to a nested If label was rejected.
+- Binary root cause: treating every decoder error as rollback suppressed the incomplete-read state required for a physically truncated fixed-layout UDT. Conversely, committing every error containing "short" incorrectly advanced the malformed dynamic Variant-array case. Current fix classifies declaration layouts: dynamic Variant-array decode errors roll back to the prior boundary; fixed-layout short decode errors that exhaust staged bytes commit physical EOF and set `lastGetIncomplete`, while preserving the destination.
+- Nested Resume: centralized recursive traversal through `nestedStatementBodies` now powers both `statementBlockTailAtLabel` and `nestedBranchTarget`. This avoids the duplicated limited AST switch and ensures nested lexical labels resolve through all supported statement-block forms.
+- Commits: `e23d48ec`, `895ceb84`.
+- Next: run `TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPreservesDestination`, `TestBinaryGetUDTFixedArrayAndNestedUDTTruncationPreservesDestinationAtNonzeroOffset`, `TestResumeLabelTargetsNestedIfLabel`, `TestResumeLabelTargetMustBeDefinedStatically`, and `TestResumeStatementWithoutActiveErrorRaisesVBAError20`; then adjacent file I/O, Resume/GoSub, interpreter package, full suite. No local tests executed; no pass claimed. Ignore CI/Actions.
