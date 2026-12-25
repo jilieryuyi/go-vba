@@ -4197,3 +4197,25 @@ No production or test fix is claimed in this triage entry. This GitHub editing s
 | Local focused/package/full tests | Not run in GitHub-only session | 0% |
 
 No production code was changed in this follow-up. No test pass is claimed; CI/Actions remain ignored.
+
+### Follow-up report: package compile blockers and reduced failure baseline (2026-12-25)
+
+- [x] Recorded the new supplied baseline: full test command exceeded 5m15s; reported failures reduced from 256 to 254. The retained UDT cases now include both `unknown_descriptor/Random` and `truncated_Long_payload` in Binary and Random modes.
+- [x] Recorded three package compilation diagnostics from the supplied checkout: transaction adapter composition does not satisfy `runtime.ArgumentReference`; one WAL test has an unused `path`; one Host adapter test references an undefined `callbackLease`.
+- [x] Re-inspected the current remote `main` source at HEAD `266c477a6819d7b7f8f4d7c3b11ca2eee6683235`. The transaction capability interface in `host_argument.go` embeds `runtime.ArgumentReference`, and the current re-entrant cleanup test declares `callbackLease` in the function scope. The reported compile diagnostics therefore do not line up cleanly with the currently fetched remote-main file contents; they likely originate from a different/local working-tree revision or stale build input. Do not apply speculative edits to remote main based only on mismatched line numbers.
+- [ ] Reconcile the exact failing checkout revision with remote `main` before editing the three compile diagnostics. Capture the exact source around each compiler line from that checkout and compare its blob SHA with remote main.
+- [ ] Once compile input is reconciled, fix the compile blockers first, then resume the UDT decoder and GoSub/owned-reference runtime investigations.
+- [ ] Reproduce UDT `unknown_descriptor` in both Binary and Random modes. Confirm the malformed descriptor is rejected as a malformed stream error (not VBA Type mismatch) and the destination UDT plus file position remain unchanged.
+- [ ] Preserve the nested Caller Resume and owned-reference concurrency investigations from the preceding plan entries.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Record new 254-failure / timeout baseline | Complete | 100% |
+| Reconcile package compile diagnostics against remote main | In progress; source mismatch identified | 50% |
+| UDT unknown-descriptor and truncated-payload failure | In progress; malformed-input cases expanded | 60% |
+| Caller Resume retry-loop root cause | In progress | 40% |
+| Owned-reference concurrent retry root cause | In progress | 45% |
+| Production fixes and regression tests | Blocked on revision reconciliation | 0% |
+| Local focused/package/full verification | Not run in GitHub-only session | 0% |
+
+No production or test code was changed in this follow-up because the supplied compiler diagnostics could not be matched safely to the current remote-main source. No test pass is claimed. CI/Actions are ignored.
