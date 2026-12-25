@@ -1,3 +1,9 @@
+## 2026-12-26 — Repeated Windows lease failure report
+
+The latest report repeats the previous three failure records verbatim, including identical TempDir names and durations. Rechecked main: the two competing-process child branches explicitly call Store.Close(), and all three parent tests register the shared Store cleanup helper. The report therefore cannot yet establish whether commit 0ac3587 was included in the tested checkout.
+
+Next action: rerun the three focused Windows tests after syncing main at 615f9c99b8794ba6a41cd0c35d828dd5ce538043, and include the tested commit SHA. No further speculative source edits are justified until a fresh result confirms the failure. If reproduced, instrument Windows root, gate, and marker handles separately. No test pass claimed; CI/Actions ignored.
+
 ## 2026-12-26 — Child-process recovery Store teardown diagnostics
 
 The latest report still reproduces TempDir cleanup failures in all three Windows lease tests after parent Store cleanup. Added explicit store.Close() calls in the child branches of the two competing-process tests after their gate operation. Child exit codes now distinguish Store.Close failure from the expected contention result. The crash test deliberately does not close its child Store because it tests abrupt process termination with a live lease marker.
