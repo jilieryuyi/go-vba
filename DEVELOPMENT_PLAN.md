@@ -4399,3 +4399,16 @@ No Go test pass is claimed. CI/Actions results are ignored.
 | Verify current local revision and focused Windows tests | Waiting for local revision alignment | 0% |
 
 No Go tests are claimed as passing. CI/Actions results are ignored.
+
+### Follow-up: runtime compile blocker in AutomationOwnedReferenceCell.Close (2026-12-25)
+
+- [x] Recorded the supplied package-level compile failure: `internal/runtime/automation_owned_reference.go:430:3: declared and not used: failed`.
+- [x] Root cause: the short declaration `failed, pendingErr := closeOwnedValueList(pending)` occurred inside the `else` block, creating a new block-local `failed` that shadowed the outer result slice. The new local was never read, while the outer `failed` remained unchanged; this prevented the package from compiling and would also have discarded the cleanup failures if it compiled.
+- [x] Replaced the short declaration with an explicit `var pendingErr error` followed by assignment to the outer `failed` and `pendingErr` variables. This preserves the intended failed-owner queue for the later requeue logic.
+- [ ] Run `go test ./internal/runtime -run 'AutomationOwnedReferenceCell' -count=1` and then `go test ./... -json -timeout=300s` locally. No tests have been run in this GitHub-only session.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Fix Close block-local shadowing / compile error | Committed to main | 100% |
+| Verify owned-reference cleanup retry tests | Pending local execution | 0% |
+| Verify full repository suite | Pending local execution | 0% |
