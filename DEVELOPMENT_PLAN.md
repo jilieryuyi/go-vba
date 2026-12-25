@@ -5070,3 +5070,23 @@ The two cleanup changes modify existing module tests only; no new test files wer
 | Adjacent and full Go test suites | Pending | 0% |
 
 Implementation commits: `e163b050853a382ab40f91cf613efc6f8e314fb8` (UDT identity), `e2c91f379109e0d13cfa2771189802fc9e271bfb` (shared clone graph), `721caeb1bac4dddd16d023a79372e4bd07d78ef3` and `8518996d41ff9434c4dfaa14fd212c15c8fa6631` (shared cleanup state and placement correction), `823a445b0639359d8fe5041ecabbd457639a245e` (ReadArray/StageArray integration). Regression test commit: `d6124bac1d6ebb3b038cae8ea474dc2f115ef060`. No Go tests were executed in this GitHub editing session; no test pass is claimed. CI/Actions ignored.
+
+
+## 2026-12-26 — Reopened Host array ownership regressions after repeated local failures
+
+- [x] Re-read current `main` after the reported rerun. The same three assertions still fail; prior commits did not resolve the reported behavior.
+- [x] Corrected the earlier diagnosis: the UDT identity normalization in `host_array_argument.go` is on the public `HostArrayArgumentMetadata` conversion path, but the failing `StageArray` entry point receives `runtime.ArrayArgumentMetadata` directly and validates that runtime metadata before the public callback conversion. Therefore the prior UDT normalization does not cover this failing validation boundary.
+- [ ] Locate and fix the runtime `ArrayArgumentMetadata.Validate/ValidateValue` identity normalization at the actual StageArray validation boundary. Derive identity from the authoritative UDT element default only when the explicit identity is omitted; preserve rejection of conflicting non-empty identities.
+- [ ] Revisit the shared-reference clone assumptions. The repeated counts (StageArray callback Retain 2 vs 1; ReadArray final Release 3 vs 2) prove the current shared-graph change still acquires an extra native lease in these fixtures. Do not treat comparable Go wrapper equality as proof of native identity; establish the actual object/lease identity contract before deduplicating references.
+- [ ] Add focused assertions for source array default, actual array element, and metadata default separately, recording their native wrapper/lease identity and expected ownership obligations. Keep tests in existing `host_argument_test.go`.
+- [ ] Re-run the three reported tests and the shared-lease retry regression; only then run adjacent Host array tests and `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Actual runtime UDT identity validation boundary | Diagnosis corrected; implementation pending | 35% |
+| StageArray extra Retain | Still failing; native identity contract unproven | 20% |
+| ReadArray extra Release | Still failing; shared ownership graph not validated | 20% |
+| Focused regression verification | User rerun still fails | 0% |
+| Full Go suite | Pending | 0% |
+
+**Verification correction:** The previous entries marked shared ownership and callback cleanup as implemented in code, but those changes are not validated and the user-provided rerun demonstrates that they do not yet satisfy the three reported regressions. No new production commit is made in this recheck; avoid stacking speculative ownership changes until the runtime metadata validator and native reference identity are traced precisely.
