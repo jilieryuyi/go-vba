@@ -5112,3 +5112,26 @@ Implementation commits: `e163b050853a382ab40f91cf613efc6f8e314fb8` (UDT identity
 | Interpreter package and full suite | Pending | 0% |
 
 **Verification boundary:** source/stack audit only. No Go tests were executed in this session; no CI/Actions results were consulted. The report still shows 507 failing tests overall.
+
+
+## 2026-12-26 — With cleanup failure reproduced again; return-slot handoff audit narrowed
+
+- [x] Recorded the repeated 507-failure report: both With cleanup regressions still show exactly two Release attempts and one success before `Context.Close`, instead of one failed attempt and zero successes.
+- [x] Re-read the active `executeWith` path, `invokeProcedureDeclarationWithParent` return extraction, `Environment.takeOwnedValue`, and `Environment.Close`.
+- [x] Confirmed the intended Property Get handoff is conditional on all of: active With receiver evaluation, matching caller call-depth after the callee's call-depth defer, Object return kind, and an owned local return cell. If any gate fails, the fallback clones the return graph and the activation retains its original cleanup responsibility.
+- [ ] Instrument/trace which gate fails for the exact Property Get `Value` invocation and whether the implicit return cell is marked `ownsObjectReferences`. The current stack's enclosing `classInstance.assignPropertyWithArguments` frame must be mapped to the actual statement before assuming the first release is from the Property Get return slot.
+- [ ] If the return cell is owned but the depth gate is false, replace the fragile depth equality with an explicit receiver-evaluation handoff scope/token tied to the exact invocation; preserve nested function temporary cleanup.
+- [ ] If the return cell is not owned or has pending cell cleanup, extend the Environment handoff to move the complete ownership obligation (value plus retryable cell cleanup) without dropping or duplicating it.
+- [ ] Keep the required behavior: body error remains discoverable with `errors.Is`; exactly one pending receiver cleanup; Resume Next continues with stacks restored; Context.Close performs the sole retry.
+- [ ] Keep regressions in `internal/interpreter/with_statement_test.go`. Do not alter Host Array changes while resolving this interpreter regression.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Repeat failure captured | Confirmed by user report | 100% |
+| Return-slot transfer gate audit | Narrowed to four gates; exact failing gate pending | 60% |
+| First Release provenance | Stack reaches activation teardown; exact cell pending | 50% |
+| Single pending With cleanup | Still failing | 0% verified |
+| Resume Next cleanup behavior | Still failing | 0% verified |
+| Focused and full test runs | Pending local execution | 0% |
+
+**Verification boundary:** This was a source/stack audit only. No Go test or compile command was executed, and CI/Actions were not consulted. No production source change is claimed in this entry.
