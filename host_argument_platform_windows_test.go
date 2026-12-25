@@ -51,6 +51,7 @@ func TestWindowsRecoveryGateOpenRejectsReparsePoint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "windows-gate-reparse")
 	target := filepath.Join(t.TempDir(), "outside-lock")
 	const sentinel = "external target must remain unchanged"
