@@ -2136,12 +2136,11 @@ func (o *classInstance) ensureAlive() error {
 // ReadMemberWithNamedArguments invokes a Property Get with host-supplied
 // positional/named indexes and preserves caller references for ByRef parameters.
 func (o *classInstance) ReadMemberWithNamedArguments(name string, supplied []runtime.NamedArgument) (runtime.Variant, []runtime.NamedArgument, error) {
-	// Admit the complete public Host operation before member lookup/access checks.
-	// Nested dispatch helpers take their own leases where required.
-	if err := o.beginInvocation(); err != nil {
+	releaseInvocation, err := o.beginHostInvocation()
+	if err != nil {
 		return runtime.Variant{}, nil, err
 	}
-	defer o.endInvocation()
+	defer releaseInvocation()
 	updated := make([]runtime.NamedArgument, len(supplied))
 	arguments := make([]HostCallArgument, len(supplied))
 	for i, argument := range supplied {
@@ -2168,8 +2167,11 @@ func (o *classInstance) ReadMemberWithNamedArguments(name string, supplied []run
 }
 
 func (o *classInstance) ReadMember(name string) (runtime.Variant, error) {
-	// Admit the complete public Host read before member lookup and access checks.
-	// Property Get dispatch and field access retain their nested leases.
+	releaseInvocation, err := o.beginHostInvocation()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	defer releaseInvocation()
 	return o.readMemberWithTerminationPermit(name, false)
 }
 
@@ -2213,12 +2215,11 @@ func (o *classInstance) readMemberWithTerminationPermit(name string, termination
 }
 
 func (o *classInstance) InvokeMember(name string, arguments []runtime.Variant) (runtime.Variant, error) {
-	// Admit the complete public Host operation before member lookup/access checks.
-	// Nested dispatch helpers take their own leases where required.
-	if err := o.beginInvocation(); err != nil {
+	releaseInvocation, err := o.beginHostInvocation()
+	if err != nil {
 		return runtime.Variant{}, err
 	}
-	defer o.endInvocation()
+	defer releaseInvocation()
 	if err := o.ensureAlive(); err != nil {
 		return runtime.Variant{}, err
 	}
@@ -2237,12 +2238,11 @@ func (o *classInstance) InvokeMember(name string, arguments []runtime.Variant) (
 }
 
 func (o *classInstance) LetMember(name string, value runtime.Variant) error {
-	// Admit the complete public Host operation before member lookup/access checks.
-	// Nested dispatch helpers take their own leases where required.
-	if err := o.beginInvocation(); err != nil {
+	releaseInvocation, err := o.beginHostInvocation()
+	if err != nil {
 		return err
 	}
-	defer o.endInvocation()
+	defer releaseInvocation()
 	if err := o.ensureAlive(); err != nil {
 		return err
 	}
@@ -2289,12 +2289,11 @@ func (o *classInstance) hasDeclaredField(name string) bool {
 }
 
 func (o *classInstance) SetMember(name string, value runtime.Variant) error {
-	// Admit the complete public Host operation before member lookup/access checks.
-	// Nested dispatch helpers take their own leases where required.
-	if err := o.beginInvocation(); err != nil {
+	releaseInvocation, err := o.beginHostInvocation()
+	if err != nil {
 		return err
 	}
-	defer o.endInvocation()
+	defer releaseInvocation()
 	if err := o.ensureAlive(); err != nil {
 		return err
 	}
@@ -2334,12 +2333,11 @@ func (o *classInstance) LetMemberWithArguments(name string, arguments []runtime.
 // positional and/or named index arguments. The final scalar value is separate
 // from the index arguments.
 func (o *classInstance) LetMemberWithNamedArguments(name string, arguments []runtime.NamedArgument, value runtime.Variant) error {
-	// Admit the complete public Host operation before member lookup/access checks.
-	// Nested dispatch helpers take their own leases where required.
-	if err := o.beginInvocation(); err != nil {
+	releaseInvocation, err := o.beginHostInvocation()
+	if err != nil {
 		return err
 	}
-	defer o.endInvocation()
+	defer releaseInvocation()
 	if err := o.ensureAlive(); err != nil {
 		return err
 	}
@@ -2382,12 +2380,11 @@ func (o *classInstance) SetMemberWithArguments(name string, arguments []runtime.
 // positional and/or named index arguments. The final assigned value is kept
 // separate from the index list, matching VBA Property Set call semantics.
 func (o *classInstance) SetMemberWithNamedArguments(name string, arguments []runtime.NamedArgument, value runtime.Variant) error {
-	// Admit the complete public Host operation before member lookup/access checks.
-	// Nested dispatch helpers take their own leases where required.
-	if err := o.beginInvocation(); err != nil {
+	releaseInvocation, err := o.beginHostInvocation()
+	if err != nil {
 		return err
 	}
-	defer o.endInvocation()
+	defer releaseInvocation()
 	if err := o.ensureAlive(); err != nil {
 		return err
 	}
@@ -3743,22 +3740,11 @@ func cloneHostCallArguments(values []HostCallArgument) []HostCallArgument {
 // property's assigned value and participates in the same name binding.
 func (o *classInstance) AssignPropertyWithNamedArguments(name string, supplied []HostCallArgument, kind ast.AssignmentKind) ([]HostCallArgument, error) {
 	updated := cloneHostCallArguments(supplied)
-	if o == nil || o.context == nil {
-		return updated, ErrEvaluationContextClosed
-	}
-	// The instance invocation count protects object disposal, but Context.Close
-	// seals against active Context operations. Hold both admissions for the
-	// complete Host transaction so ByVal argument retention cannot race Context
-	// teardown after the instance has already admitted this invocation.
-	releaseContextOperation, err := o.context.beginOperation()
+	releaseInvocation, err := o.beginHostInvocation()
 	if err != nil {
 		return updated, err
 	}
-	defer releaseContextOperation()
-	if err := o.beginInvocation(); err != nil {
-		return updated, err
-	}
-	defer o.endInvocation()
+	defer releaseInvocation()
 	if err := o.ensureAlive(); err != nil {
 		return updated, err
 	}
@@ -3782,11 +3768,11 @@ func (o *classInstance) AssignPropertyWithNamedArguments(name string, supplied [
 // DefaultMemberName returns the registered VBA default member for host
 // adapters without exposing the class definition.
 func (o *classInstance) DefaultMemberName() (string, error) {
-	// Keep the public Host operation admitted across lookup, binding, dispatch, and publication.
-	if err := o.beginInvocation(); err != nil {
+	releaseInvocation, err := o.beginHostInvocation()
+	if err != nil {
 		return "", err
 	}
-	defer o.endInvocation()
+	defer releaseInvocation()
 	if err := o.ensureAlive(); err != nil {
 		return "", err
 	}
@@ -3799,11 +3785,11 @@ func (o *classInstance) DefaultMemberName() (string, error) {
 // InvokeDefaultMemberWithNamedArguments invokes the class default member using
 // the same Optional, ParamArray, named-argument, and ByRef write-back rules.
 func (o *classInstance) InvokeDefaultMemberWithNamedArguments(arguments []HostCallArgument) (runtime.Variant, []HostCallArgument, error) {
-	// Keep the public Host operation admitted across lookup, binding, dispatch, and publication.
-	if err := o.beginInvocation(); err != nil {
+	releaseInvocation, err := o.beginHostInvocation()
+	if err != nil {
 		return runtime.Variant{}, cloneHostCallArguments(arguments), err
 	}
-	defer o.endInvocation()
+	defer releaseInvocation()
 	name, err := o.DefaultMemberName()
 	if err != nil {
 		return runtime.Variant{}, cloneHostCallArguments(arguments), err
@@ -3814,11 +3800,11 @@ func (o *classInstance) InvokeDefaultMemberWithNamedArguments(arguments []HostCa
 // AssignDefaultPropertyWithNamedArguments assigns through a default Property
 // Let/Set while preserving the unified named-argument and ByRef contract.
 func (o *classInstance) AssignDefaultPropertyWithNamedArguments(arguments []HostCallArgument, kind ast.AssignmentKind) ([]HostCallArgument, error) {
-	// Keep the public Host operation admitted across lookup, binding, dispatch, and publication.
-	if err := o.beginInvocation(); err != nil {
+	releaseInvocation, err := o.beginHostInvocation()
+	if err != nil {
 		return cloneHostCallArguments(arguments), err
 	}
-	defer o.endInvocation()
+	defer releaseInvocation()
 	name, err := o.DefaultMemberName()
 	if err != nil {
 		return cloneHostCallArguments(arguments), err
@@ -3831,11 +3817,11 @@ func (o *classInstance) AssignDefaultPropertyWithNamedArguments(arguments []Host
 // ByRef. The caller can explicitly apply those values to its own storage.
 // InvokeMember remains the simpler value-only API.
 func (o *classInstance) InvokeMemberWithWriteBack(name string, values []runtime.Variant) (runtime.Variant, []runtime.Variant, error) {
-	// Keep the public Host operation admitted across lookup, binding, dispatch, and publication.
-	if err := o.beginInvocation(); err != nil {
+	releaseInvocation, err := o.beginHostInvocation()
+	if err != nil {
 		return runtime.Variant{}, cloneVariants(values), err
 	}
-	defer o.endInvocation()
+	defer releaseInvocation()
 	if err := o.ensureAlive(); err != nil {
 		return runtime.Variant{}, cloneVariants(values), err
 	}
@@ -4133,6 +4119,31 @@ func bindOptionalClassProcedureArgument(caller *EvaluationContext, instance *cla
 		caller.Options, caller.currentModule, caller.currentObject = previousOptions, previousModule, previousObject
 	}()
 	return bindOptionalProcedureArgument(caller, parameter)
+}
+
+// beginHostInvocation holds both Context operation admission and instance
+// invocation admission for a complete public Host-facing class-member call.
+// Context.Close gates on activeOperations, whereas instance disposal gates on
+// activeInvocations; neither counter substitutes for the other.
+func (o *classInstance) beginHostInvocation() (func(), error) {
+	if o == nil || o.context == nil {
+		return nil, ErrEvaluationContextClosed
+	}
+	releaseContextOperation, err := o.context.beginOperation()
+	if err != nil {
+		return nil, err
+	}
+	if err := o.beginInvocation(); err != nil {
+		releaseContextOperation()
+		return nil, err
+	}
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			o.endInvocation()
+			releaseContextOperation()
+		})
+	}, nil
 }
 
 func (o *classInstance) beginInvocation() error {
