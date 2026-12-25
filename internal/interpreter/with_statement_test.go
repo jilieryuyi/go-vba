@@ -2004,7 +2004,12 @@ func TestWithBodyFailurePreservesPrimaryErrorAndRetriesReceiverLeaseCleanup(t *t
 	state.mu.Lock()
 	defer state.mu.Unlock()
 	if state.releaseAttempts-baselineAttempts != 2 || state.releases-baselineReleases != 1 {
-		t.Fatalf("lease cleanup attempts/successes after context retry = %d/%d, want 2/1", state.releaseAttempts, state.releases)
+		t.Fatalf("lease cleanup attempts/successes after context retry = %d/%d, want 2/1; Release stacks after With:
+%s",
+			state.releaseAttempts-baselineAttempts, state.releases-baselineReleases,
+			strings.Join(state.releaseStacks[baselineStacks:], "
+--- subsequent Release ---
+"))
 	}
 	if state.retains != state.releases {
 		t.Fatalf("object references unbalanced after retry: Retain=%d Release=%d", state.retains, state.releases)
@@ -2094,8 +2099,12 @@ func TestWithReceiverCleanupFailureUnderResumeNextContinuesAndRetries(t *testing
 	state.mu.Lock()
 	defer state.mu.Unlock()
 	if state.releaseAttempts-baselineAttempts != 2 || state.releases-baselineReleases != 1 || state.retains != state.releases {
-		t.Fatalf("receiver lease after context retry: attempts=%d releases=%d retains=%d, want 2/1/balanced",
-			state.releaseAttempts, state.releases, state.retains)
+		t.Fatalf("receiver lease after context retry: attempts=%d releases=%d retains=%d, want 2/1/balanced; Release stacks after With:
+%s",
+			state.releaseAttempts-baselineAttempts, state.releases-baselineReleases, state.retains,
+			strings.Join(state.releaseStacks[baselineStacks:], "
+--- subsequent Release ---
+"))
 	}
 }
 
@@ -2191,8 +2200,12 @@ func TestNestedWithCleanupFailureUnderResumeNextRestoresOuterReceiver(t *testing
 	state.mu.Lock()
 	defer state.mu.Unlock()
 	if state.releaseAttempts-baselineAttempts != 2 || state.releases-baselineReleases != 1 || state.retains != state.releases {
-		t.Fatalf("inner receiver lease after context retry: attempts=%d releases=%d retains=%d, want 2/1/balanced",
-			state.releaseAttempts, state.releases, state.retains)
+		t.Fatalf("inner receiver lease after context retry: attempts=%d releases=%d retains=%d, want 2/1/balanced; Release stacks after With:
+%s",
+			state.releaseAttempts-baselineAttempts, state.releases-baselineReleases, state.retains,
+			strings.Join(state.releaseStacks[baselineStacks:], "
+--- subsequent Release ---
+"))
 	}
 }
 
