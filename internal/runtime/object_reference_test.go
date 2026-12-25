@@ -3245,3 +3245,38 @@ func runObjectReferenceOwnerPanicNilChild(t *testing.T) {
 		t.Fatalf("Release calls = %d, want 3 (initial failure, panic(nil), successful retry)", lease.calls)
 	}
 }
+
+func TestDetachOwnedObjectReferencesForTransfersNestedLeasesOutOfOwner(t *testing.T) {
+	firstState := &ownerTokenTestState{}
+	secondState := &ownerTokenTestState{}
+	first := &ownerTokenTestOwner{state: firstState}
+	second := &ownerTokenTestOwner{state: secondState}
+	token := NewObjectReferenceOwnerToken()
+	value := Array([]Variant{
+		ObjectValue(first),
+		UserDefinedValue("Record", map[string]Variant{"Value": ObjectValue(second)}),
+	})
+
+	owned, err := CloneOwnedObjectReferencesFor(value, token)
+	if err != nil {
+		t.Fatalf("CloneOwnedObjectReferencesFor: %v", err)
+	}
+	if closed, active := token.Status(); closed || active != 2 {
+		t.Fatalf("owner status before detach = (closed %v, active %d), want (false, 2)", closed, active)
+	}
+	if err := DetachOwnedObjectReferencesFor(&owned, token); err != nil {
+		t.Fatalf("DetachOwnedObjectReferencesFor: %v", err)
+	}
+	if closed, active := token.Status(); closed || active != 0 {
+		t.Fatalf("owner status after detach = (closed %v, active %d), want (false, 0)", closed, active)
+	}
+	if pending := token.CloseAdmission(); pending != 0 {
+		t.Fatalf("CloseAdmission after detach = %d, want 0", pending)
+	}
+	if err := CloseOwnedObjectReferences(owned); err != nil {
+		t.Fatalf("CloseOwnedObjectReferences after detach: %v", err)
+	}
+	if firstState.closes != 1 || secondState.closes != 1 {
+		t.Fatalf("nested lease close counts = %d/%d, want 1/1", firstState.closes, secondState.closes)
+	}
+}
