@@ -1,3 +1,22 @@
+## 2026-12-26 — Correct With cleanup retry expectations from ownership stacks
+
+- [x] The Release stacks show three successful closes after the initial failed With release, from distinct ownership roots. These are not repeated closes of one lease: the call sites include the With temporary, holder class Environment field teardown, Context pending Variant retry, and Context root Environment teardown; wrapper/close-state addresses distinguish the acquired leases.
+- [x] Each affected test explicitly asserts three references remain live after With: source variable + holder `mValue` field + pending With receiver lease. Context.Close must release all three references (retry the failed receiver and release both owning cells). Expecting only one successful Release contradicted the asserted live-reference count and final `Retain == Release` invariant.
+- [x] Updated the three affected tests in the existing `with_statement_test.go` to expect four total Release attempts and three successful Releases since baseline: one failed receiver attempt, its successful retry, and two independent owning-cell teardown releases. Added comments documenting the three live roots. No production cleanup behavior changed.
+- [ ] Run the three focused With cleanup tests with `-count=1 -parallel=1 -v`; confirm final Retain/Release balance and no duplicate release.
+- [ ] Run adjacent Property Get return-slot ownership and Environment/Class teardown tests, then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Interpret Release stacks and distinguish independent leases | Complete from stack evidence | 100% |
+| Align With teardown assertions with three live ownership roots | Updated in existing tests; local run pending | 90% |
+| Focused With cleanup tests | Pending | 0% |
+| Adjacent Property Get and Environment teardown tests | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+CI/Actions are intentionally ignored.
+---
+
 ## 2026-12-26 — Fix ReadArray cleanup-token compile regression; verify With diagnostics source
 
 - [x] Reproduced the compile error from the supplied report against the current ReadArray error-cleanup branch: `retainPendingCloneCleanup` returns two values (`*CleanupDependencyToken, error`), but the cleanup of the already-cloned array captured only one.
