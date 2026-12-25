@@ -6519,3 +6519,20 @@ Verification note: commits in this pass are source/test corrections only. No Go 
 | Focused/full local Go tests | Not run; CI ignored | 0% |
 
 Verification note: the retry-mode change is source-reviewed but not locally executed. The unchanged diagnostics in the supplied output must not be treated as current-main failures until reproduced from the exact current commit.
+## 2026-12-26 — Recursive Resume / GoSub caller-state regressions (399 failures reported)
+
+- [x] `TestRecursiveResumeRetryInsideGoSubRestoresEachActivation`: the test used `assertProcedureFrameRestored`, whose contract explicitly expects the caller's pre-existing `On Error Resume Next` mode to be restored, but the caller never enabled that mode. Seed the caller state before invoking the recursive procedure. Also read `quotient` as `Float64`: VBA `/` produces a Double, while the test incorrectly required an integral Variant subtype through `Int64`.
+- [x] `TestSelectCaseGoSubErrorHandlerResumeLabelRestoresCaseContinuation`: same fixture inconsistency. Its final `assertProcedureFrameRestored` expects caller Resume Next to be enabled; initialize that caller-owned state before the procedure call.
+- [x] `TestRepeatedResumeSecondSelectorFailurePreservesErrBeforeHandlerRaises`: the expected `Err.Source` was stale. `runtime.WithExecutionContext` deliberately assigns an implicit runtime error's Source to the innermost procedure when no explicit Source was supplied. The faulting statement belongs to procedure `Run`, so assert `Run`, not the context-wide default `GoVBA`. Explicit `Err.Raise` Source remains authoritative.
+- [ ] Run the three focused interpreter tests on the exact current `main` revision, then run the interpreter package suite. No local Go execution is available in this session.
+- [ ] The report omits 396 earlier failures. Obtain a fresh full-suite report from the exact current `main` revision before triaging them. CI/Actions remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Recursive Resume inside GoSub | Test fixture now seeds caller Resume Next and checks `/` as Double; focused verification pending | 95% |
+| Select Case GoSub named Resume continuation | Test fixture now establishes the caller mode it asserts is restored; focused verification pending | 95% |
+| Repeated Resume Err.Source | Assertion aligned with `WithExecutionContext` innermost-procedure source semantics | 100% |
+| Remaining omitted failures | 396 cases not supplied in this report; fresh current-head run needed | 0% |
+| Focused/full local Go tests | Not run; CI ignored | 0% |
+
+Verification note: changes are source-reviewed only. No Go test command was executed locally; do not mark these tests passed until the exact-head commands complete.
