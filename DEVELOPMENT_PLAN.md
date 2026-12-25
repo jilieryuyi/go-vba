@@ -7817,3 +7817,20 @@ NaN
 - [ ] Re-run the three targeted tests, the For/For Each error-92 regression, the GoSub Resume regressions, and finally `go test ./... -json -timeout=300s`. CI/Actions remain ignored.
 
 **Verification boundary:** No Go tests were executed during this investigation. The count values above are from the user-provided test report, not a local reproduction.
+
+
+## 2026-12-26 — Correct GoTo loop numeric assertions and For/For Each Resume Next fallthrough
+
+- [x] Corrected the `total` assertions in `TestOnErrorResumePreservesGoToDoLoopEntryPhase` and `TestOnErrorResumePreservesGoToWhileLoopEntryPhase` to read the result as Float64. VBA's `10 / divisor` expression produces a Double; the reported value 10 was correct, and Int64 caused a test-only Variant subtype mismatch.
+- [x] Corrected procedure-level GoTo entry into an uninitialized For/For Each body: after the synthetic error-92 boundary, the transferred continuation now uses the statements lexically following the source GoTo. Thus Resume Next resumes the GoTo's fallthrough path rather than incorrectly continuing after the skipped loop declaration.
+- [ ] Verify `TestOnErrorResumePreservesGoToDoLoopEntryPhase` and `TestOnErrorResumePreservesGoToWhileLoopEntryPhase`.
+- [ ] Verify `TestGoToIntoForEachReportsUninitializedLoopThroughOnError`, plus the corresponding numeric For and GoSub/For Each regressions.
+- [ ] Re-run the three Do/While continuation-count tests and then `go test ./... -json -timeout=300s`. CI/Actions remain ignored.
+
+| Work item | Source status | Verification |
+|---|---|---|
+| GoTo Do/While numeric result assertions | Double-aware assertions | Not run |
+| GoTo into uninitialized For/For Each | Resume Next uses source-GoTo fallthrough | Not run |
+| Full Go test suite | Not run | Pending |
+
+**Verification boundary:** implementation commits `53f9a55918a42fddf2004d7e35749fa4a0526138` and `b79c8e621a567bf47e7a1dc750e7fe89be71d976`. No Go tests were executed in this pass.
