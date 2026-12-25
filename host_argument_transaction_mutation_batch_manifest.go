@@ -109,6 +109,17 @@ func OpenFileHostArgumentTransactionMutationBatchManifestStore(root string) (*Fi
 	return &FileHostArgumentTransactionMutationBatchManifestStore{root:absolute, rootIdentity:handleInfo, rootHandle:rootHandle}, nil
 }
 
+// Close releases the pinned directory handle. Callers must stop concurrent
+// store operations before closing; capability inspection remains available.
+func (s *FileHostArgumentTransactionMutationBatchManifestStore) Close() error {
+	if s == nil || s.rootHandle == nil {
+		return nil
+	}
+	handle := s.rootHandle
+	s.rootHandle = nil
+	return handle.Close()
+}
+
 // HostArgumentTransactionMutationBatchManifestDurability reports
 // implementation-level persistence capabilities of the immutable manifest store.
 type HostArgumentTransactionMutationBatchManifestDurability struct {
