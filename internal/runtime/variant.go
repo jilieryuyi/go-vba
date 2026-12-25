@@ -1594,7 +1594,7 @@ func retainObjectReferenceForOwnerToken(owner *ObjectReferenceOwnerToken, retain
 
 func cloneOwnedObjectReferences(value Variant, tx *objectReferenceTransaction, ownerToken *ObjectReferenceOwnerToken) (Variant, error) { return cloneOwnedObjectReferencesShared(value, tx, ownerToken, nil) }
 
-func cloneOwnedObjectReferencesShared(value Variant, tx *objectReferenceTransaction, ownerToken *ObjectReferenceOwnerToken, shared map[any]Variant) (Variant, error) {
+func cloneOwnedObjectReferencesShared(value Variant, tx *objectReferenceTransaction, ownerToken *ObjectReferenceOwnerToken, shared map[*objectReferenceCloseState]Variant) (Variant, error) {
 	switch value.Kind() {
 	case ObjectKind:
 		object, err := value.Object()
