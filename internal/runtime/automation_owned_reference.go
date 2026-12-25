@@ -392,13 +392,16 @@ func (cell *AutomationOwnedReferenceCell) Close() error {
 	cell.mu.Unlock()
 
 	var result error
+	ownerPending := false
 	if owner != nil {
 		if closeErr := owner.Close(); closeErr != nil {
 			result = errors.Join(result, closeErr)
 		}
-		if owner.cleanupPendingStatus() {
-			pending = append(pending, owner)
-		}
+		// Keep a failed current-owner release queued for a later explicit
+		// RetryCleanup. Feeding it into closeOwnedValueList here would retry
+		// the same failed Release again inside this Close call, making a
+		// transient failure invisible and allowing callbacks to run twice.
+		ownerPending = owner.cleanupPendingStatus()
 	}
 	failed, pendingErr := closeOwnedValueList(pending)
 	result = errors.Join(result, pendingErr)
@@ -417,8 +420,14 @@ func (cell *AutomationOwnedReferenceCell) Close() error {
 	cell.mu.Lock()
 	// Release callbacks may re-enter and enqueue new work while this detached
 	// batch is closing. Preserve failed older obligations ahead of that work.
-	if len(failed) != 0 {
-		cell.pending = append(failed, cell.pending...)
+	if len(failed) != 0 || ownerPending {
+		queued := make([]*AutomationOwnedValue, 0, len(failed)+len(cell.pending)+1)
+		queued = append(queued, failed...)
+		if ownerPending {
+			queued = append(queued, owner)
+		}
+		queued = append(queued, cell.pending...)
+		cell.pending = queued
 	}
 	if len(failedScopes) != 0 {
 		cell.pendingCleanup = append(failedScopes, cell.pendingCleanup...)
