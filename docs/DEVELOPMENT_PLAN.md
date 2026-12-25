@@ -8733,3 +8733,23 @@ No Go tests were executed through GitHub source access.
 
 
 - [x] Extend nil-result hardening to both transitive Class-signature resolution and unqualified export lookup: a nil symbol no longer gets dereferenced while computing its reference alias.
+
+
+### Repeated cross-project bootstrap failures — local revision gate (2026-12-26)
+
+- [x] Reinspect current main at `69985d664d9b7fd9c85d474745938e6368d9a0ba` and confirm the Enum import/visibility path, underscore-prefixed Implements lookup, qualified-New fixture index, and identity fallback are present.
+- [x] Compare the supplied SEM047 diagnostic with current `requireImplementedMethod`: current source reports `_IRemote_Ping`, while the supplied failure reports `IRemote_Ping`. Treat this as evidence that the reported run is not using the current tracked implementation.
+- [ ] Obtain local `git rev-parse HEAD`, `git status --short`, and the local `requireImplementedMethod` source before further production edits.
+- [ ] Sync the local checkout to main and rerun the three focused tests with `-count=1`.
+- [ ] If failures persist on the exact main revision, capture complete local source and trace Enum import ordering, SEM047 validation, and qualified-New AST dispatch independently.
+- [ ] Run interpreter package tests and the full local Go suite after focused regressions are resolved. Ignore CI/Actions.
+
+| Work item | Source status | Runtime status |
+|---|---|---|
+| Enum signature import | Present on main | Reported failure; revision check required |
+| Cross-project Implements member lookup | Current source expects `_IRemote_Ping`; supplied diagnostic differs | Version mismatch indicated |
+| Qualified New fallback and fixture | Present on main | Reported failure; revision check required |
+| Focused tests | Not run here | Pending |
+| Full suite | Not run here | Pending |
+
+**Verification boundary:** GitHub source inspection only. No Go tests were executed and no passing result is claimed.
