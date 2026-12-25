@@ -6964,10 +6964,8 @@ func (c *EvaluationContext) executeForWithGoSubCursor(statement *ast.ForStatemen
 						retry = append([]ast.Statement(nil), nested.remaining...)
 						remaining = append([]ast.Statement(nil), nested.remaining...)
 					}
-					// An empty payload still requires an advance continuation:
-					// a loop nested in this body already owns the replay of the
-					// recovered statements, so this loop only has to step its
-					// own counter and run the next iteration.
+					// Even when the nested loop owns the retry, this continuation
+					// must run the outer tail before advancing the outer counter.
 					c.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error {
 						return c.resumeLoopStatementTail(retry, remaining, skipFault, cursor, ast.ExitFor, nil, func() error {
 							return advanceAndContinue(cursor)
@@ -7199,9 +7197,8 @@ func (c *EvaluationContext) executeForEachWithGoSubCursor(statement *ast.ForEach
 				retry = append([]ast.Statement(nil), nested.remaining...)
 				remaining = append([]ast.Statement(nil), nested.remaining...)
 			}
-			// An empty payload still requires a continuation so this enumerator
-			// advances: a nested loop already owns the replay of the recovered
-			// statements, so only the next element remains here.
+			// This continuation runs the enclosing body's tail before asking
+			// the same enumerator for its next element.
 			c.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error {
 				return c.resumeLoopStatementTail(retry, remaining, skipFault, cursor, ast.ExitFor, finishEnumerator, func() error {
 					return runRemaining(cursor)
@@ -7400,7 +7397,7 @@ func (c *EvaluationContext) executeResumableLoopBody(body []ast.Statement, exitT
 							// A deeper loop owns the faulting portion. This loop still
 							// has to run the lexical tail after the nested statement
 							// before advancing its own iteration.
-							 schedule(nested.remaining, nested.remaining)
+							schedule(nested.remaining, nested.remaining)
 						} else {
 							schedule(nested.retry, nested.remaining)
 						}
@@ -7425,10 +7422,8 @@ func (c *EvaluationContext) executeResumableLoopBody(body []ast.Statement, exitT
 	}
 	nested := snapshotResumeContinuationError(bodyErr)
 	if nested != nil {
-		// A nested loop may already own the replay payload. In that case this
-		// loop must retain only its iteration continuation, not replay the same
-		// statements again. An empty payload advances this loop after the inner
-		// continuation has completed.
+		// A nested loop may own the faulting replay, while this loop still owns
+		// the lexical tail after the nested statement and its iteration step.
 		if c.loopReplayScheduledSince(generation) {
 			// The nested loop owns its retry payload. Preserve this loop body's
 			// remaining lexical tail so statements after the nested loop are not
