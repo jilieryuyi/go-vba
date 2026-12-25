@@ -1865,3 +1865,12 @@ Important newly verified contract conflict:
 - Nested Resume: replaced the two-stage `nestedBranchTarget` lookup with one recursive lexical walk. At each nesting level it appends statements after the containing nested construct, then appends the procedure suffix at the root. This explicitly preserves the full lexical tail from a nested If/Select/Block target.
 - Commits: `d24bc0c6`, `bc45eff8`.
 - Next: focused tests `TestProcedureGoSubForBoundaryErrorUsesOnErrorHandler`, `TestGoSubIntoForBodyReportsUninitializedLoopThroughOnError`, `TestResumeLabelTargetsNestedIfLabel`, plus the nested GoTo/Resume label tests and For/For Each GoSub boundaries. Then interpreter package/full suite. No local tests executed; no pass claimed. Ignore CI/Actions.
+
+
+## 2026-12-26 — Keep stateful owners out of generic nested label flattening
+
+- Latest user report: 284 failing tests. Three retained failures: `TestGoSubIntoSelectCaseInsideForEachPreservesUninitializedBoundary`, `TestGoSubIntoDoInsideForEachPreservesLoopAndEnumeratorBoundaries`, and `TestGoSubIntoNestedForPreservesEveryUninitializedLoopBoundary`. All observed handler error 92 / afterGoSub / handlerVisits values were zero.
+- Root cause identified in the current GoSub dispatch order: it calls `nestedBranchTarget` before `findStatefulBranchTarget`. The previous recursive implementation of `nestedBranchTarget` traversed all `nestedStatementBodies`, including For Each and nested stateful owners. Thus a label inside Select/Do/For under For Each was flattened as an ordinary lexical tail before the construct-aware path could preserve the outer For Each. This skipped synthetic error-92 boundaries and the final GoSub Return marker.
+- Fix in `execution_frame.go`: generic `nestedBranchTarget` now skips any `isStatefulStatementBlock` (For, For Each, Do, While, With). Ordinary If/Select/Block nesting still resolves there. Stateful labels fall through to `findStatefulBranchTarget` and `procedureGoSubStatefulTargetTail`, which preserve the outermost owner and all nested boundary/tail semantics.
+- Commit: `ec551d12`. Plan update: `27ba895a`.
+- Next focused tests: the three reported cases; direct For Each GoSub boundary; numeric For procedure-level Resume Next regression; ordinary nested If/Select GoSub, GoTo, and Resume labels. Then adjacent interpreter tests and full suite. No Go tests were run via GitHub source access; no pass claimed. Ignore CI/Actions.
