@@ -8397,14 +8397,20 @@ func TestAutomationOwnedReferenceCellWriteAfterCloseRetriesRejectedOwnerCleanup(
 	if err := cell.Write(AutomationValue{VARTYPE: AutomationVTUnknown, Value: rejected}); err == nil {
 		t.Fatal("Write to closed cell unexpectedly succeeded")
 	}
-	if rejected.lastClone == nil || rejected.lastClone.closeCalls != 2 {
-		t.Fatalf("rejected owner Release attempts = %v, want 2", rejected.lastClone)
+	if rejected.lastClone == nil || rejected.lastClone.closeCalls != 1 {
+		t.Fatalf("rejected owner initial Release attempts = %v, want 1", rejected.lastClone)
 	}
 	cell.mu.Lock()
 	pending := len(cell.pending)
 	cell.mu.Unlock()
-	if pending != 0 {
-		t.Fatalf("pending rejected owners = %d, want 0 after terminal retry", pending)
+	if pending != 1 {
+		t.Fatalf("pending rejected owners = %d, want 1 before explicit retry", pending)
+	}
+	if err := cell.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup rejected owner: %v", err)
+	}
+	if rejected.lastClone.closeCalls != 2 {
+		t.Fatalf("rejected owner total Release attempts = %d, want 2", rejected.lastClone.closeCalls)
 	}
 }
 
