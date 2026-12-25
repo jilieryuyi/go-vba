@@ -5676,3 +5676,23 @@ CI/Actions are intentionally ignored.
 | Full local Go suite | Pending local execution | 0% |
 
 CI/Actions are intentionally ignored.
+
+
+## 2026-12-26 — Public Host StageArray callback lease deduplication
+
+- [x] Traced all three Retain-count regressions to CloneOwnedObjectReferencesWithSharedReferences: its shared map only recognized an identical source close-state pointer. Array defaults, populated elements, nested UDT field snapshots, and metadata defaults can reference the same Host object identity while arriving with different or absent source close states; each was therefore retained again.
+- [x] Updated the paired-snapshot clone graph to share one retained callback lease by either source close-state identity or the runtime's safe VBA object identity. If object identity cannot be established (including unsupported/non-pointer-backed objects), cloning keeps the prior per-edge fallback. Ordinary CloneOwnedObjectReferences behavior is unchanged.
+- [x] Updated API documentation to describe callback-graph aliasing across arrays, nested UDT fields, and paired metadata roots. Existing tests in host_argument_test.go already cover value+metadata, nested UDT fields, and metadata-only defaults; no new test file was created.
+- [ ] Run TestPublicHostTransactionAdapterSharesStageArrayLeaseAcrossValueAndMetadata, TestPublicHostTransactionAdapterStageArrayRetainsNativeReferencesInsideUDTFields, and TestPublicHostTransactionAdapterStageArrayRetainsNativeMetadataDefault locally.
+- [ ] Run adjacent StageArray clone rollback, callback panic/error cleanup, failed Release retry, and Host transaction adapter tests.
+- [ ] Run go test ./... -json -timeout=300s locally after focused tests. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Deduplicate StageArray callback leases by Host identity | Implemented in paired snapshot clone path; runtime tests pending | 90% |
+| Preserve distinct-clone behavior outside paired snapshots | Ordinary CloneOwnedObjectReferences path unchanged; tests pending | 90% |
+| Preserve fallback for objects without safe comparable identity | Implemented; edge-case tests pending | 85% |
+| Focused and adjacent Host transaction tests | Pending local execution | 0% |
+| Full local Go suite | Pending local execution | 0% |
+
+CI/Actions are intentionally ignored.
