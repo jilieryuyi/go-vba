@@ -3785,6 +3785,22 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 	if len(arguments) != len(procedure.Parameters) {
 		return runtime.Variant{}, fmt.Errorf("%w: %w: %s expects %d arguments, got %d", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, procedure.Name, len(procedure.Parameters), len(arguments))
 	}
+	// Defend the final invocation boundary as well as the source-call binder:
+	// Project/Host adapters and internal callers may hand us an already-bound
+	// ByRef cell. Fixed-width String storage cannot be represented by a writable
+	// Variant alias regardless of which caller constructed that binding.
+	for i, parameter := range procedure.Parameters {
+		if parameter == nil || parameter.Passing != ast.ByRef || !isVariantParameter(parameter) {
+			continue
+		}
+		if i >= len(arguments) || arguments[i].forcedByVal || arguments[i].missing {
+			continue
+		}
+		cell := arguments[i].cell
+		if cell != nil && (cell.fixedStringLength > 0 || cell.arrayElementFixedStringLength > 0) {
+			return runtime.Variant{}, fmt.Errorf("%w: ByRef Variant parameter %s cannot alias fixed-length String storage", ErrUnsupportedArgument, parameter.Name)
+		}
+	}
 	// Bind and validate every argument before creating persistent procedure
 	// state. A rejected call must not allocate a Static-local environment or
 	// otherwise mutate the callee merely because binding was attempted.
