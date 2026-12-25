@@ -45,7 +45,7 @@ func TestRecursiveActivationsShareProcedureStaticLocal(t *testing.T) {
 				scenario.depth, result, convErr, scenario.want)
 		}
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }
 
 // Same-named Static locals in different procedures are independent storage.
