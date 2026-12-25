@@ -7684,3 +7684,23 @@ Verification boundary: source changes are committed to main; no Go tests were ex
 | Interpreter package / full suite | Not run in this environment | Pending; CI ignored | 0% |
 
 **Verification boundary:** this pass inspected live main source and commit diffs but did not execute Go tests. The supplied report is not evidence that the synthetic error-92 fix failed, because its matching error text is the pre-fix symptom and the fix is already committed. The GoSub and NestedIf failures remain open; no test pass is claimed.
+
+
+## 2026-12-26 — GoSub skipped-loop completion and nested handler continuation
+
+- [x] Reconciled the new report: the failure count decreased from 292 to 289, while the two GoSub caller-continuation failures remain and the prior nested-Do-in-For-Each variant is now also reported. The common symptom is that the caller's statement after GoSub is never resumed (`afterGoSub = 0`, expected 42).
+- [x] Traced the GoSub stateful-target construction. The target stream intentionally emits error 92 at each skipped For/For Each boundary. When each boundary is handled with Resume Next, the flattened borrowed stream previously fell through into the procedure tail without consuming the suspended GoSub return address.
+- [x] Updated `procedureGoSubStatefulTargetTail` to append a Return after the outermost skipped For/For Each boundary sequence. This Return is reached only if the synthetic boundary errors are handled and skipped; an unhandled error still exits through the normal error path, and an explicit Return in the target still takes precedence. This restores the suspended caller after the last boundary rather than falling through the procedure tail.
+- [ ] Run `TestGoSubIntoDoInsideForEachPreservesLoopAndEnumeratorBoundaries`, `TestGoSubIntoNestedForPreservesEveryUninitializedLoopBoundary`, and adjacent GoSub boundary tests on exact current main. Confirm both boundary errors are still observed and the caller continuation runs once.
+- [ ] Diagnose `TestOnErrorGoToResolvesHandlerInsideNestedIfBlock` separately. Current flattening of the nested handler tail shifts the executable statement stream while Resume Next retains the original fault index; determine the intended procedure-level continuation for nested handler labels before changing the resume cursor. Preserve the test's expected `afterHandler = 1` unless the test itself is proven inconsistent with VBA semantics.
+- [ ] Run interpreter package and full `go test ./... -json -timeout=300s` after focused tests. CI/Actions results remain ignored.
+- [x] Keep regression coverage in the existing `internal/interpreter/on_error_test.go`; no new test file was created in this pass.
+
+| Work item | Source status | Verification | Progress |
+|---|---|---|---:|
+| GoSub return after skipped For/For Each boundaries | Appended synthetic Return after outermost skipped-loop boundary sequence | Focused tests not run | 85% source / 0% verification |
+| Nested If error-handler Resume Next | Fault-index vs spliced-stream continuation mismatch isolated for further analysis | Pending focused reproduction | 45% |
+| Synthetic error-92 identity/cause | Existing main fix retained | Pending focused regression | 100% source / 0% verification |
+| Interpreter package / full suite | Not run | Pending; CI ignored | 0% |
+
+**Verification boundary:** the GoSub continuation source fix and this plan update are committed to main. No Go tests were executed in this environment. The supplied count of 289 is user-provided test-run information, not a verification performed in this pass.
