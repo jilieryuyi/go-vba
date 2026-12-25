@@ -1519,16 +1519,17 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 			deferCloneRetry := false
 			if errors.As(err, &cloneErr) && cloneErr != nil && cloneErr.Cleanup != nil {
 				tx.mu.Lock()
-				// CloneOwnedAutomationValue has already made the initial rollback
-				// attempt before returning this error. Keep every retained scope
-				// behind the caller's explicit RetryCleanup boundary, regardless
-				// of whether that first attempt returned an error or panicked.
-				// Retrying only panic-classified scopes here can run a second
-				// Clone Release before this batch releases its earlier candidate
-				// owners, and can consume one of several independent panic
-				// obligations during the initial StageBatch return.
-				deferCloneRetry = true
-				cloneErr.deferFirstRetry = true
+				// CloneOwnedAutomationValue already made the initial rollback
+				// attempt. A normal Release failure remains eligible for the
+				// transaction's immediate retry pass below; only a panic keeps
+				// the scope behind the caller's explicit RetryCleanup boundary.
+				// This distinction lets an independent failed StageBatch finish
+				// its own cleanup while another batch is still cloning, without
+				// turning a panic into an implicit repeated callback.
+				deferCloneRetry = cloneErr.cleanupPanicked()
+				if deferCloneRetry {
+					cloneErr.deferFirstRetry = true
+				}
 				tx.enqueueCloneCleanupWithOrderLocked(cloneErr, sequence)
 				tx.mu.Unlock()
 			}
