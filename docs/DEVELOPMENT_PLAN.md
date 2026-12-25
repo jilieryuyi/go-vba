@@ -7065,3 +7065,22 @@ Test commit: `b9793e7804298212515e44ff99747931ec1a0eca`.
 | Full local Go suite | Pending focused verification | 0% |
 
 **Verification boundary:** GitHub source update only. Go tests were not executed in this editing session; no test pass is claimed. CI/Actions ignored.
+
+
+## 2026-12-25 — Repair test compilation and Variant UDT malformed-element fixture
+
+- [x] Fixed the unused `path` local in the `payload` subtest of `TestHostArgumentTransactionRegistryWALRejectsTrailingSnapshotJSON`; the payload decoder test does not need a filesystem path.
+- [x] Fixed the reentrant cleanup fixture's self-referential closure declaration by declaring `callbackLease` before assigning the closure. This preserves the intended first-call failure / retry callback behavior.
+- [x] Fixed `TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPreservesDestination`: the field is a dynamic Variant array, but its fixture used an Integer element default and then attempted to store a String, so array type enforcement correctly returned VBA error 13 before the malformed stream was read. The fixture now uses `runtime.Empty()` as the Variant element default; malformed wire data remains unchanged.
+- [ ] Run focused interpreter test `go test ./internal/interpreter -count=1 -run '^TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPreservesDestination$' -v -parallel=1 -timeout=1m`.
+- [ ] Run focused root compile/regressions for the two corrected host tests, then adjacent UDT stream tests and full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Remove unused WAL payload-test local | Committed to main; runtime verification pending | 100% code |
+| Correct reentrant cleanup callback declaration | Committed to main; runtime verification pending | 100% code |
+| Correct Variant-array fixture element default | Committed to main; runtime verification pending | 100% code |
+| Focused interpreter and root package tests | Pending local execution | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+**Verification boundary:** source changes committed to `main` and read-back pending; no Go tests were executed in this editing session. The reported 255 failures are not treated as independently diagnosed from the three retained examples. CI/Actions ignored.
