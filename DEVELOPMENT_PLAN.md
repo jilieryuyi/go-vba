@@ -1,3 +1,27 @@
+## 2026-12-26 — Follow-up: nested GoSub Resume fixture and remaining Select/ParamArray failures
+
+- [x] Rechecked the new nested With/For Each/GoSub regression. Unlike the companion Select Case tests, `TestRepeatedResumeRetrySelectInsideGoSubPreservesNestedWithAndForEach` did not initialize the caller-owned `resumeNext` mode before asserting that the procedure activation restores it. This made the caller-state assertion invalid for its own setup.
+- [x] Corrected the existing test in `internal/interpreter/select_case_test.go` by setting `ctx.resumeState.resumeNext = true` immediately after context creation. No new test file was added.
+- [x] Committed the fixture correction directly to `main`: `073c675f9f06cfc2e4c0c667a5d1e9d776c0aa20`.
+- [ ] Run the nested GoSub/With/For Each test and adjacent Select Case repeated-Resume tests locally to verify the fixture and actual restoration behavior.
+- [ ] Investigate why `TestRepeatedResumeSecondSelectorFailurePreservesErrBeforeHandlerRaises` now completes without propagating the handler's `Err.Raise`. Trace the second selector failure, handler-active transition, and error propagation; preserve the intended rule that an error raised while the handler is active escapes rather than being swallowed.
+- [ ] Investigate the Host ParamArray positional-argument planner. The fixture passes three unnamed `HostCallArgument{Value: ...}` values, but the adapter reports argument 1 as named. Trace the planner's positional/ParamArray indexing and fix the input classification without weakening rejection of actual named arguments for ParamArray.
+- [ ] Keep regressions in existing `select_case_test.go` and `standard_procedure_test.go`; no additional test files.
+- [ ] Run focused tests, adjacent interpreter tests, and finally local `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Nested GoSub test caller-state precondition | Corrected and committed; local execution pending | 90% |
+| Verify nested Select/GoSub repeated Resume restoration | Pending local test | 0% |
+| Second selector failure must propagate handler Err.Raise | Root cause not yet isolated | 15% |
+| Host ParamArray positional input classification | Root cause not yet isolated | 15% |
+| Focused and adjacent interpreter tests | Pending local execution | 0% |
+| Full local Go suite | Pending focused tests | 0% |
+
+CI/Actions are intentionally ignored. No production behavior has been changed in this follow-up; the only code change is the missing caller-state setup in the existing regression test.
+
+---
+
 ## 2026-12-26 — Reconcile Select Case and Host ParamArray failures against current main
 
 - [x] Re-fetched the reported test files from `main`. Both Select Case regressions already seed `ctx.resumeState.resumeNext = true` before invoking `Run`; the Host ParamArray fixture already declares a final ByVal Variant array ParamArray and supplies three `HostCallArgument{Value: ...}` literals with empty `Name` fields.
