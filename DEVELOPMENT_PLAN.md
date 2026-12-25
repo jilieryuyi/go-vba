@@ -7961,3 +7961,22 @@ NaN
 | Interpreter/runtime/full suite | Not run here | 0% | Pending |
 
 **Important:** The repeated report is not evidence that the latest commits failed: its compiler diagnostics are inconsistent with the current `main` source. Please ensure the test runner has fetched the latest `main` before treating those same diagnostics as current failures. No tests are claimed to pass.
+
+
+### 2026-12-26 — Follow-up: committed re-entrant cleanup retry failures (49 failures reported)
+
+- [x] Rechecked the two reported interpreter compiler locations in current `main`. Both cursor assertions at the reported lines already compare `position != int64(recordLength)`; the report's `int64` versus `int` diagnostics therefore come from a checkout that does not contain the cursor-type fix commit `19af5b5df9fc0eaf71ddd1a04b5e18a0e4a2c794`. No additional interpreter edit is needed until the runner is confirmed to use this revision.
+- [x] Reproduced the relevant cleanup contracts by reading the current test bodies and implementation. A rejected reentrant Stage is first published to both `pending` and `pendingImmediate`; `closeRejectedStage` deliberately does not synchronously release it while a cleanup callback is active. The outer isolated cleanup currently suppresses `pendingImmediate` draining for committed transactions, so the newly queued owner is left for explicit retry.
+- [ ] Runtime behavior remains unresolved because the current tests demand distinct observable boundaries: `TestAutomationOwnedReferenceCommitRetainsReentrantRejectedStageCleanup` expects only the original owner callback before explicit retry, while `TestAutomationOwnedReferenceCommitMergesReentrantCleanupAcrossConcurrentRetries` requires Commit to start/drain the reentrant candidate callback before returning, and `TestAutomationOwnedReferenceTransactionReentrantStageReleaseFailureIsRetryable` requires Commit to surface the late candidate's first Release failure. Do not paper over this by changing test expectations or blindly enabling/disabling all immediate drains; identify the intended distinction from the complete fixture/helper implementations and call paths first.
+- [ ] Trace the exact owner type/Close implementation used by both reentrant tests, including whether the injected first Release failure occurs before or after its callback, and compare the terminal cleanup entry paths. Then implement one principled distinction (e.g. isolated Commit batch vs concurrent retry-owned callback pass) that preserves reverse acquisition order, no duplicate concurrent Release, and the explicit RetryCleanup acknowledgement contract.
+- [ ] Verify the three named Runtime tests plus neighboring committed cleanup/reentrant retry tests on the latest `main` checkout.
+- [ ] Re-run `go test ./internal/runtime`, `go test ./internal/interpreter`, and `go test ./... -json -timeout=300s` locally after syncing. GitHub source access does not execute Go tests; no passing test is claimed. Ignore CI/Actions.
+
+| Work item | Implementation | Verification | Status |
+|---|---:|---:|---|
+| Interpreter Random cursor type diagnostics | Already corrected on current `main` | 0% local test | Pending runner sync |
+| Commit reentrant candidate cleanup timing | Root path identified; test contracts still require reconciliation | 0% | In progress |
+| RetryCleanup propagation of transient reentrant Release failure | Needs exact fixture Close-order trace | 0% | In progress |
+| Runtime/interpreter/full suite | Not run here | 0% | Pending |
+
+**Verification boundary:** Source inspection only. No Go tests were executed and no pass is claimed.
