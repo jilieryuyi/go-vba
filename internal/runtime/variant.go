@@ -1627,12 +1627,10 @@ func cloneOwnedObjectReferencesShared(value Variant, tx *objectReferenceTransact
 					return Variant{}, errors.New("retain object reference for owner: owner returned a nil lease without an error")
 				}
 				cloned := tx.track(Variant{kind: ObjectKind, object: object, objectLease: lease, objectOwned: true, objectClose: &objectReferenceCloseState{}})
-			if shared != nil {
-				if value.objectClose != nil {
+				if shared != nil && value.objectClose != nil {
 					shared[value.objectClose] = cloned
 				}
-			}
-			return cloned, nil
+				return cloned, nil
 			}
 		}
 		if owner, ok := object.(ObjectReferenceOwner); ok {
@@ -1657,10 +1655,10 @@ func cloneOwnedObjectReferencesShared(value Variant, tx *objectReferenceTransact
 				return Variant{}, fmt.Errorf("retain object reference: owner returned a nil lease without an error")
 			}
 			cloned := tx.track(Variant{kind: ObjectKind, object: object, objectLease: lease, objectOwned: true, objectClose: &objectReferenceCloseState{}})
-				if shared != nil {
-					if value.objectClose != nil { shared[value.objectClose] = cloned }
-				}
-				return cloned, nil
+			if shared != nil && value.objectClose != nil {
+				shared[value.objectClose] = cloned
+			}
+			return cloned, nil
 		}
 		if owned, ok := object.(interface {
 			CloneAutomationObjectReference() (Object, error)
