@@ -414,6 +414,41 @@ func (owner *ObjectReferenceOwnerToken) track(lease ObjectReferenceLease) (Objec
 	return &ownerTokenLease{owner: owner, lease: lease}, nil
 }
 
+// detachFor transfers a live lease out of this owner's accounting without
+// invoking the underlying Host Release callback. The caller assumes the
+// returned lease and must eventually close it.
+func (lease *ownerTokenLease) detachFor(owner *ObjectReferenceOwnerToken) (ObjectReferenceLease, bool, error) {
+	if lease == nil || owner == nil {
+		return nil, false, nil
+	}
+	lease.mu.Lock()
+	if lease.closed {
+		lease.mu.Unlock()
+		return nil, true, nil
+	}
+	if lease.closing {
+		lease.mu.Unlock()
+		return nil, false, ErrObjectReferenceReleaseInProgress
+	}
+	if lease.owner != owner {
+		lease.mu.Unlock()
+		return nil, false, nil
+	}
+	underlying := lease.lease
+	lease.closed = true
+	lease.owner = nil
+	lease.lease = nil
+	lease.mu.Unlock()
+
+	owner.mu.Lock()
+	if owner.active > 0 {
+		owner.active--
+	}
+	owner.closeDoneIfDrainedLocked()
+	owner.mu.Unlock()
+	return underlying, true, nil
+}
+
 func (lease *ownerTokenLease) Close() (result error) {
 	if lease == nil {
 		return nil
