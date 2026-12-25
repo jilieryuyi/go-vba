@@ -5533,3 +5533,22 @@ CI/Actions are intentionally ignored.
 | Full local Go suite | Pending local execution | 0% |
 
 CI/Actions are intentionally ignored.
+
+
+## 2026-12-26 — VBA Variant file codec boundary fixtures and remaining For Each/With replay defect
+
+- [x] Corrected the 96-bit Decimal boundary test: `runtime.Decimal` rejects an out-of-range coefficient before a Variant can reach the file encoder, so the test now asserts that construction-time overflow. It also records the actual scale behavior: values below half of (10^{-28}) normalize to zero at the supported scale 28 and are serializable; the encoder cannot be handed an invalid scale-29 value through the public constructor.
+- [x] Corrected Binary Variant String decode fixtures to pass the corresponding String destination. Binary mode has no payload length prefix and must derive the fixed width from the destination; Random mode remains destination-independent.
+- [x] Added write-value tracing to the existing With test helper and included the trace in the failing For Each/With assertion. This will distinguish duplicated property writes from incorrect loop-variable values on the next focused run without adding a new test file.
+- [ ] Diagnose and fix `TestWithInsideForEachResumeNextPreservesReceiverAndEnumerator` (observed target value 7 instead of 3; body counters currently remain at 2). Inspect the continuation composition and exact write trace from a local focused run.
+- [ ] Run the Decimal and Variant String boundary tests, the For Each/With regression, adjacent With/Resume and For Each continuation tests, then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Decimal and Binary Variant String boundary fixtures | Updated in existing codec test file; local verification pending | 100% |
+| For Each/With write-trace diagnostics | Updated in existing with_statement_test.go; local verification pending | 100% |
+| For Each/With continuation defect | Investigation ongoing; root cause not yet established | 20% |
+| Focused interpreter regressions | Pending local execution | 0% |
+| Adjacent continuation tests and full suite | Pending local execution | 0% |
+
+CI/Actions are intentionally ignored.
