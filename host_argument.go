@@ -748,12 +748,15 @@ func (t *publicHostArgumentTransactionAdapter) ReadArray(ctx context.Context, lo
 	}
 	ownedDefault, defaultCloneErr := runtime.CloneOwnedObjectReferences(metadata.ElementDefault.inner)
 	if defaultCloneErr != nil {
+		// The metadata-default clone was acquired after the array snapshot.
+		// Its partial rollback must finish before the earlier snapshot can be
+		// released, so retain the snapshot in the dependent-stage queue.
+		prerequisite, retainErr := t.retainPendingCloneCleanup(defaultCloneErr)
 		cleanupErr := closeHostStageSnapshot(owned)
 		if cleanupErr != nil {
-			_, retainErr := t.retainPendingCloneCleanup(cleanupErr)
-			cleanupErr = errors.Join(cleanupErr, retainErr)
+			dependentErr := t.retainPendingDependentStageCleanup(owned, prerequisite)
+			cleanupErr = errors.Join(cleanupErr, dependentErr)
 		}
-		_, retainErr := t.retainPendingCloneCleanup(defaultCloneErr)
 		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, errors.Join(fmt.Errorf("clone Host array metadata-default ownership: %w", defaultCloneErr), cleanupErr, retainErr)
 	}
 	resultMetadata := converted.Clone()
@@ -1017,6 +1020,12 @@ func (t *publicHostArgumentTransactionAdapter) Close() error {
 	for t.activeOperations > 0 {
 		t.lifecycleCond.Wait()
 	}
+	// Freeze this Close pass at the queue lengths observed after all active
+	// operations have completed. Cleanup callbacks may register more work,
+	// but those new obligations belong to the next Close attempt.
+	cloneBatch := len(t.pendingCloneCleanup)
+	stageBatch := len(t.pendingStageCleanup)
+	dependentStageBatch := len(t.pendingDependentStageCleanup)
 	t.mu.Unlock()
 
 	// Do not close the underlying Host transaction while callback-snapshot
@@ -1028,17 +1037,17 @@ func (t *publicHostArgumentTransactionAdapter) Close() error {
 	// the first queue fails would starve the other queue indefinitely when
 	// callers stop retrying after observing the first error. Each helper
 	// preserves only its failed entries, so joining both errors is safe.
-	cloneCleanupErr := t.retryPendingCloneCleanup()
+	cloneCleanupErr := t.retryPendingCloneCleanup(cloneBatch)
 	// A Clone Release callback may register Stage cleanup. Continue through
 	// later queues in this pass so work registered ahead of its queue's turn
 	// is drained immediately. Work registered into an already-visited queue
 	// remains pending and is caught by the aggregate check below.
-	stageCleanupErr := t.retryPendingStageCleanup()
+	stageCleanupErr := t.retryPendingStageCleanup(stageBatch)
 	// The dependency registry, rather than the mere presence of a failed
 	// Clone Rollback queue entry, decides which dependent Stage snapshots are
 	// safe to release. This lets independent dependent-stage obligations make
 	// progress while explicitly linked snapshots remain blocked by CanComplete.
-	dependentStageCleanupErr := t.retryPendingDependentStageCleanup()
+	dependentStageCleanupErr := t.retryPendingDependentStageCleanup(dependentStageBatch)
 	if cleanupErr := errors.Join(cloneCleanupErr, stageCleanupErr, dependentStageCleanupErr); cleanupErr != nil {
 		t.mu.Lock()
 		t.closeInProgress = false
@@ -1211,13 +1220,14 @@ func reversePendingStageCleanup(values []runtime.Variant, tokens []*interpreter.
 	}
 }
 
-func (t *publicHostArgumentTransactionAdapter) retryPendingCloneCleanup() error {
+func (t *publicHostArgumentTransactionAdapter) retryPendingCloneCleanup(limit int) error {
 	t.mu.Lock()
-	pending := t.pendingCloneCleanup
-	tokens := append([]*interpreter.CleanupDependencyToken(nil), t.pendingCloneCleanupTokens...)
+	if limit > len(t.pendingCloneCleanup) { limit = len(t.pendingCloneCleanup) }
+	pending := append([]*runtime.PendingObjectReferenceCleanup(nil), t.pendingCloneCleanup[:limit]...)
+	tokens := append([]*interpreter.CleanupDependencyToken(nil), t.pendingCloneCleanupTokens[:min(limit, len(t.pendingCloneCleanupTokens))]...)
 	for len(tokens) < len(pending) { tokens = append(tokens, nil) }
-	t.pendingCloneCleanup = nil
-	t.pendingCloneCleanupTokens = nil
+	t.pendingCloneCleanup = append([]*runtime.PendingObjectReferenceCleanup(nil), t.pendingCloneCleanup[limit:]...)
+	if limit < len(t.pendingCloneCleanupTokens) { t.pendingCloneCleanupTokens = append([]*interpreter.CleanupDependencyToken(nil), t.pendingCloneCleanupTokens[limit:]...) } else { t.pendingCloneCleanupTokens = nil }
 	t.mu.Unlock()
 
 	remaining := make([]*runtime.PendingObjectReferenceCleanup, 0, len(pending))
@@ -1280,13 +1290,14 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingCloneCleanup() error 
 	return result
 }
 
-func (t *publicHostArgumentTransactionAdapter) retryPendingStageCleanup() error {
+func (t *publicHostArgumentTransactionAdapter) retryPendingStageCleanup(limit int) error {
 	t.mu.Lock()
-	pending := t.pendingStageCleanup
-	tokens := append([]*interpreter.CleanupDependencyToken(nil), t.pendingStageCleanupTokens...)
+	if limit > len(t.pendingStageCleanup) { limit = len(t.pendingStageCleanup) }
+	pending := append([]runtime.Variant(nil), t.pendingStageCleanup[:limit]...)
+	tokens := append([]*interpreter.CleanupDependencyToken(nil), t.pendingStageCleanupTokens[:min(limit, len(t.pendingStageCleanupTokens))]...)
 	for len(tokens) < len(pending) { tokens = append(tokens, nil) }
-	t.pendingStageCleanup = nil
-	t.pendingStageCleanupTokens = nil
+	t.pendingStageCleanup = append([]runtime.Variant(nil), t.pendingStageCleanup[limit:]...)
+	if limit < len(t.pendingStageCleanupTokens) { t.pendingStageCleanupTokens = append([]*interpreter.CleanupDependencyToken(nil), t.pendingStageCleanupTokens[limit:]...) } else { t.pendingStageCleanupTokens = nil }
 	t.mu.Unlock()
 
 	remaining := make([]runtime.Variant, 0, len(pending))
@@ -1346,13 +1357,14 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingStageCleanup() error 
 	return result
 }
 
-func (t *publicHostArgumentTransactionAdapter) retryPendingDependentStageCleanup() error {
+func (t *publicHostArgumentTransactionAdapter) retryPendingDependentStageCleanup(limit int) error {
 	t.mu.Lock()
-	pending := t.pendingDependentStageCleanup
-	tokens := append([]*interpreter.CleanupDependencyToken(nil), t.pendingDependentStageCleanupTokens...)
+	if limit > len(t.pendingDependentStageCleanup) { limit = len(t.pendingDependentStageCleanup) }
+	pending := append([]runtime.Variant(nil), t.pendingDependentStageCleanup[:limit]...)
+	tokens := append([]*interpreter.CleanupDependencyToken(nil), t.pendingDependentStageCleanupTokens[:min(limit, len(t.pendingDependentStageCleanupTokens))]...)
 	for len(tokens) < len(pending) { tokens = append(tokens, nil) }
-	t.pendingDependentStageCleanup = nil
-	t.pendingDependentStageCleanupTokens = nil
+	t.pendingDependentStageCleanup = append([]runtime.Variant(nil), t.pendingDependentStageCleanup[limit:]...)
+	if limit < len(t.pendingDependentStageCleanupTokens) { t.pendingDependentStageCleanupTokens = append([]*interpreter.CleanupDependencyToken(nil), t.pendingDependentStageCleanupTokens[limit:]...) } else { t.pendingDependentStageCleanupTokens = nil }
 	t.mu.Unlock()
 
 	remaining := make([]runtime.Variant, 0, len(pending))
