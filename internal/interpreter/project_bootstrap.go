@@ -37,6 +37,7 @@ func NewEvaluationContextFromProject(
 	if err := context.SetProjectIdentity(model.Identity()); err != nil {
 		return nil, analysis, err
 	}
+	registerProjectReferenceIdentityPaths(context, model)
 	targets, err := resolveProjectRuntimeTargets(model, referencedContexts)
 	if err != nil {
 		return nil, analysis, err
@@ -163,4 +164,50 @@ func validateProjectRuntimeGraphCanJoin(root *EvaluationContext) error {
 		return nil
 	}
 	return visit(root)
+}
+
+
+// registerProjectReferenceIdentityPaths retains the semantic owner of each
+// transitive reference path. Autoloaded Class definitions live in the importing
+// context when no runtime context was supplied, so qualified New can still
+// select the exact owner without inventing a runtime project graph.
+func registerProjectReferenceIdentityPaths(context *EvaluationContext, root *project.Project) {
+	if context == nil || root == nil {
+		return
+	}
+	if context.projectReferenceIdentities == nil {
+		context.projectReferenceIdentities = make(map[string]string)
+	}
+	var visit func(*project.Project, []string, map[string]bool)
+	visit = func(owner *project.Project, aliases []string, path map[string]bool) {
+		if owner == nil {
+			return
+		}
+		for _, reference := range owner.References {
+			if reference.Target == nil || strings.TrimSpace(reference.Name) == "" {
+				continue
+			}
+			nextAliases := append(append([]string(nil), aliases...), reference.Name)
+			context.projectReferenceIdentities[projectReferenceIdentityPathKey(nextAliases)] = reference.Target.Identity()
+			identity := reference.Target.Identity()
+			if path[identity] {
+				continue
+			}
+			nextPath := make(map[string]bool, len(path)+1)
+			for existing := range path {
+				nextPath[existing] = true
+			}
+			nextPath[identity] = true
+			visit(reference.Target, nextAliases, nextPath)
+		}
+	}
+	visit(root, nil, map[string]bool{root.Identity(): true})
+}
+
+func projectReferenceIdentityPathKey(aliases []string) string {
+	normalized := make([]string, 0, len(aliases))
+	for _, alias := range aliases {
+		normalized = append(normalized, normalizeIdentifier(strings.TrimSpace(alias)))
+	}
+	return strings.Join(normalized, "\x00")
 }
