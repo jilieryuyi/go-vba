@@ -1,3 +1,22 @@
+## 2026-12-26 — Repeated Windows lease failure report; verify tested revision
+
+- [x] Re-read the current main versions of all three reported tests and the shared Store cleanup helper. The source contains the parent cleanup registration and the explicit child Store.Close calls committed in 0ac3587.
+- [x] Compared the new report with the immediately preceding report: all three TempDir paths, durations, and error text are identical. Treat this as a repeated/stale log until a run against the current main revision is confirmed; it is not evidence that the 0ac3587 child cleanup change was exercised.
+- [ ] Re-run the three focused tests after syncing main at 615f9c99b8794ba6a41cd0c35d828dd5ce538043. Capture the tested commit SHA with the test output. Do not make another speculative cleanup change before that result.
+- [ ] If the focused run on this revision still fails, add Windows-only handle diagnostics that distinguish root directory handles, gate handles, and marker handles; retain the no-FILE_SHARE_DELETE gate invariant unless a safe alternative is proven.
+- [ ] Only after focused tests pass, run adjacent recovery tests and the full local suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Parent and child Store cleanup code | Committed | 100% code |
+| Verify fresh Windows result against current main | Pending | 0% |
+| Identify residual native handle if reproduced | Pending | 0% |
+| Adjacent/full local suite | Pending | 0% |
+
+No source change in this follow-up. No test pass claimed.
+
+---
+
 ## 2026-12-26 — Child-process recovery Store teardown diagnostics
 
 - [x] The latest Windows report reproduces the same TempDir failures in all three lease tests despite parent Store cleanup. The shared cleanup helper closes the parent Store root handle and checks the in-process Gate registry, but the report does not show those helper assertions firing.
