@@ -1413,11 +1413,11 @@ func (c *EvaluationContext) Close() error {
 	// Keep held entries visible in the pending queue, but do not execute them
 	// until the older generation has completed successfully.
 	var remainingLValues []trackedVariantCleanup
-	var cleanupErr error
+	var lvalueCleanupErr error
 	func() {
 		c.lvalueCleanupDraining = true
 		defer func() { c.lvalueCleanupDraining = false }()
-		remainingLValues, cleanupErr = drainContextCleanupBatch(eligibleLValues, func(entry trackedVariantCleanup) error {
+		remainingLValues, lvalueCleanupErr = drainContextCleanupBatch(eligibleLValues, func(entry trackedVariantCleanup) error {
 			if entry.token != nil && entry.token.IsCompleted() {
 				return nil
 			}
@@ -1456,7 +1456,7 @@ func (c *EvaluationContext) Close() error {
 			c.pendingLValueCleanup[i].deferred = false
 		}
 	}
-	result = errors.Join(result, cleanupErr)
+	result = errors.Join(result, lvalueCleanupErr)
 	// Environment retry tokens belong to this phase: they must be retried
 	// here rather than preventing the phase from being entered on a later Close.
 	if c.cleanupPhaseBlocked(cleanupPhasePersistentLValue) || c.hasPendingCleanupOutsideEnvironmentPhase() {
