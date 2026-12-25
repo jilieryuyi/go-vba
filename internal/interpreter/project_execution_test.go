@@ -3153,14 +3153,15 @@ func TestReferencedProjectOptionalDefaultUsesTargetModuleAfterNestedCall(t *test
 			}}, longType, "DefaultValue = fallback"),
 		},
 	}
-	if err := target.RegisterModule(module); err != nil {
-		t.Fatalf("register referenced project module: %v", err)
-	}
-	// Assemble the project-reference graph before execution: coordinator
-	// replacement is deliberately rejected once a project has executed.
+	// Assemble the project-reference graph before registering or executing
+	// the target module. Registration validates nested Optional defaults, and
+	// must not be allowed to observe a coordinator that has already been used.
 	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := caller.RegisterProjectReference("Lib", target); err != nil {
 		t.Fatalf("register project reference: %v", err)
+	}
+	if err := target.RegisterModule(module); err != nil {
+		t.Fatalf("register referenced project module: %v", err)
 	}
 	if err := target.Execute(parseStatementsForContext("OptionalDefaults.SetSeed 40")); err != nil {
 		t.Fatalf("initialize referenced project module: %v", err)
