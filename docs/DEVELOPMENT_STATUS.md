@@ -1,3 +1,24 @@
+## 2026-12-26 — Cross-project Class autoload and Implements fixes
+
+- [x] Made imported Public Enums visible to class declaration type validation through the retained `referencedEnums` imports. This closes the gap where an Enum import succeeded but a Class procedure signature still reported the type as unavailable.
+- [x] Aligned semantic Implements member and property-accessor lookup with VBA's leading-underscore member convention (`_Interface_Member`), matching runtime interface projection and the existing class fixtures.
+- [x] Recorded transitive project-reference alias paths to owning project identities during bootstrap. Qualified `New Alias1.Alias2.ClassName` can now construct an auto-registered Class by exact project identity when no independent runtime EvaluationContext was supplied; normal runtime-context routing remains preferred when available.
+- [x] Reused the existing regression cases in `internal/interpreter/project_bootstrap_test.go`; no new test file was added.
+- [ ] Run the three reported focused bootstrap tests and adjacent interpreter/semantic tests locally.
+- [ ] Run `go test ./... -json -timeout=300s` locally and update the remaining failure baseline.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Imported Enum visibility in Class signatures | Source updated; local test pending | 85% |
+| Cross-project Implements member matching | Source updated; local test pending | 85% |
+| Qualified New without runtime contexts | Source updated; local test pending | 80% |
+| Focused bootstrap regression tests | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+Verification boundary: source changes are committed to `main`, but this environment cannot currently run the local Go test suite. No test pass is claimed. Ignore CI/Actions; use local test output only.
+
+---
+
 ## 2026-12-26 — Repeated runtime failures require exact checkout identification
 
 - [x] Re-inspected the three failing test bodies and the current `main` implementation. The StageBatch path contains the concurrent retry gate (`activeStages > 1 || retryCloneAfterConcurrentCommit`), Commit records the rejected-inflight marker, and Commit runs a separate immediate-owner cleanup pass with error propagation.
