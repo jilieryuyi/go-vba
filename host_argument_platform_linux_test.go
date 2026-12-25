@@ -20,6 +20,7 @@ func TestRecoveryGateOpenRejectsSymlink(t *testing.T) {
 	root := t.TempDir()
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "gate-symlink")
 	target := filepath.Join(t.TempDir(), "outside-lock")
 	if err := os.WriteFile(target, []byte("outside"), 0600); err != nil { t.Fatal(err) }
@@ -38,6 +39,7 @@ func TestRecoveryGateOpenRejectsFIFOWithoutBlocking(t *testing.T) {
 	root := t.TempDir()
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "gate-fifo")
 	path := store.gatePath(request)
 	if err := syscall.Mkfifo(path, 0600); err != nil { t.Skipf("FIFO unavailable: %v", err) }
@@ -66,6 +68,7 @@ func TestFileMutationBatchRecoveryLeaseReleaseRejectsRootReplacementDuringDirect
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-root-replaced-during-release-sync")
 	lease, err := store.Acquire(context.Background(), request)
 	if err != nil {
@@ -149,6 +152,7 @@ func TestRecoveryEpochReaderRejectsSymlinkAndPreservesTarget(t *testing.T) {
 	root := t.TempDir()
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "epoch-reader-symlink")
 	target := filepath.Join(t.TempDir(), "counter")
 	encoded := make([]byte, 8)
@@ -174,6 +178,7 @@ func TestRecoveryEpochReaderRejectsFIFOWithoutBlocking(t *testing.T) {
 	root := t.TempDir()
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "epoch-reader-fifo")
 	path := hostArgumentTransactionMutationBatchRecoveryEpochPath(root, request)
 	if err := syscall.Mkfifo(path, 0600); err != nil { t.Skipf("FIFO unavailable: %v", err) }
@@ -197,6 +202,7 @@ func TestRecoveryEpochReaderAcceptsRegularCounter(t *testing.T) {
 	root := t.TempDir()
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "epoch-reader-regular")
 	path := hostArgumentTransactionMutationBatchRecoveryEpochPath(root, request)
 	encoded := make([]byte, 8)
@@ -212,6 +218,7 @@ func TestRecoveryLeaseMarkerReaderRejectsSymlink(t *testing.T) {
 	root := t.TempDir()
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-marker-reader-symlink")
 	target := filepath.Join(t.TempDir(), "marker")
 	if err := os.WriteFile(target, []byte("foreign marker"), 0600); err != nil { t.Fatal(err) }
@@ -232,6 +239,7 @@ func TestRecoveryLeaseMarkerReaderRejectsFIFOWithoutBlocking(t *testing.T) {
 	root := t.TempDir()
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-marker-reader-fifo")
 	path := store.leasePath(request)
 	if err := syscall.Mkfifo(path, 0600); err != nil { t.Skipf("FIFO unavailable: %v", err) }
@@ -253,6 +261,7 @@ func TestRecoveryLeaseOrphanTempCleanupRejectsSymlink(t *testing.T) {
 	root := t.TempDir()
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-temp-symlink")
 	target := filepath.Join(t.TempDir(), "outside")
 	if err := os.WriteFile(target, []byte("outside data"), 0600); err != nil { t.Fatal(err) }
@@ -273,6 +282,7 @@ func TestRecoveryLeaseOrphanTempCleanupRejectsFIFOWithoutBlocking(t *testing.T) 
 	root := t.TempDir()
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-temp-fifo")
 	name := ".recovery-lease-" + store.operationKey(request) + "-orphan.tmp"
 	path := filepath.Join(root, name)
@@ -1101,6 +1111,7 @@ func TestRecoveryLeaseGateRejectsSymlinkWithoutTouchingTarget(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-gate-symlink")
 	target := filepath.Join(t.TempDir(), "external-target")
 	const sentinel = "do not lock or modify this target"
@@ -2646,6 +2657,7 @@ func TestRecoveryLeaseReleasePreservesQuarantineAfterRestoreCollision(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "recovery-lease-release-quarantine-restore-collision")
 	lease, err := store.Acquire(context.Background(), request)
 	if err != nil {
