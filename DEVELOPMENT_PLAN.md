@@ -4177,3 +4177,23 @@ The change is source-reviewed, but this GitHub editing session cannot execute th
 | Adjacent/package/full local verification | Not started | 0% |
 
 No production or test fix is claimed in this triage entry. This GitHub editing session has not executed Go tests; no test pass is claimed. CI/Actions are ignored.
+
+### Follow-up source findings (2026-12-25)
+
+- [x] Confirmed the reported UDT fixture is testing both Binary and Random modes against the same 26-byte record, with a dynamic Variant array whose second element has a valid Long descriptor but only two of the four required payload bytes. The decoder in `vba_udt_layout.go` walks elements into a temporary slice and only constructs the destination array after all elements decode; this preserves destination atomicity. The outstanding Type mismatch is therefore being traced at the current test's setup/registration/Get boundary, not assumed to be an array-write partial mutation.
+- [x] Confirmed `DecodeRandomWithCodec` dispatches dynamic Variant arrays to `decodeVBAUDTStreamDynamicVariantArrayWithCodec`, and that function returns an element-indexed decode error before committing an array. The current report's test line 7320 must be mapped against the exact current file revision because line drift can point to setup rather than the failing decode.
+- [x] Narrowed the Caller Resume test to the procedure-frame handoff: the callee's first error-handler attempt raises a second error, the caller catches the propagated continuation, and bare `Resume` should replay the original call exactly once. The timeout stack's nested `ExecuteStatement` / `executeWithGoSubFramesMode` chain is consistent with repeated call replay; `snapshotFor` is only attached while wrapping each dispatched error. Next inspection must compare the generated `retryContinuation` and `resumeState.takeRecovery()` contents across the first and second propagation.
+- [x] Confirmed owned-cell `RetryCleanup` uses `cleanupMu.TryLock()` and invokes external Release callbacks after dropping `cell.mu`; the intended concurrent retry behavior is immediate `(false, nil)` rather than waiting. The observed timeout's blocked callback is the first retry's deliberately gated Release; the remaining question is why the test goroutine does not reach/unblock the gate, so inspect the full goroutine dump and callback synchronization before altering the lock protocol.
+- [ ] Map the UDT test failure to the exact current source line and identify the exact operation returning VBA error 13.
+- [ ] Instrument or add focused assertions around Caller Resume continuation ownership/replay count in the existing `on_error_test.go`; do not alter production semantics until the duplicated continuation is identified.
+- [ ] Resolve the owned-cell timeout from the complete goroutine dump; preserve non-blocking concurrent retry and no duplicate Release guarantees.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| UDT malformed Variant payload decoder path | Decoder path inspected; failure boundary still unresolved | 55% |
+| Caller Resume retry continuation | Procedure-level replay branch narrowed; payload ownership unresolved | 40% |
+| Owned-reference concurrent retry | Gate behavior source-confirmed; test-side hang unresolved | 45% |
+| Production fixes and regression assertions | Not started | 0% |
+| Local focused/package/full tests | Not run in GitHub-only session | 0% |
+
+No production code was changed in this follow-up. No test pass is claimed; CI/Actions remain ignored.
