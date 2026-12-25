@@ -328,7 +328,7 @@ func TestParamArrayElementsCanBeForwardedThroughAnotherProcedure(t *testing.T) {
 			{Name: "values", Passing: ast.ByVal, ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 		}, &ast.TypeReference{Name: "Long"}, "CountItems = UBound(values) - LBound(values) + 1"),
 		procedure("ForwardItems", ast.FunctionProcedure, []*ast.Parameter{
-			{Name: "values", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+			{Name: "values", Passing: ast.ByVal, ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 		}, &ast.TypeReference{Name: "Long"}, "ForwardItems = CountItems(values(0), values(1), values(2))"),
 	}}
 	if err := ctx.RegisterModule(module); err != nil {
@@ -1458,7 +1458,7 @@ func TestStandardModuleHostByRefFixedUDTArrayErasePreservesDeclarationIdentity(t
 func TestStandardModuleHostByRefFixedObjectArrayErasePreservesDeclarationAndNothing(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	classModule := &ast.Module{Name: "Range", Kind: ast.ClassModule}
-	if err := ctx.RegisterModule(classModule); err != nil {
+	if err := ctx.RegisterClassModules([]*ast.Module{classModule}); err != nil {
 		t.Fatalf("register object class: %v", err)
 	}
 	module := &ast.Module{
