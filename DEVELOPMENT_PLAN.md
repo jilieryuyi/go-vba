@@ -6536,3 +6536,20 @@ Verification note: the retry-mode change is source-reviewed but not locally exec
 | Focused/full local Go tests | Not run; CI ignored | 0% |
 
 Verification note: changes are source-reviewed only. No Go test command was executed locally; do not mark these tests passed until the exact-head commands complete.
+## 2026-12-26 — Automation StageBatch and terminal cleanup retry boundaries (390 failures reported)
+
+- [x] `TestAutomationOwnedReferenceStageBatchCloneFailureDefersPartialRollbackRetry`: `StageBatch` previously mirrored the direct-provider immediate retry path from single `Stage`, even though its batch contract/test requires the failed partial Clone rollback to remain deferred after `CloneOwnedAutomationValue` has already attempted its initial rollback. `StageBatch` now marks the retained `AutomationCloneError` as deferred, releases successful peers in isolation, and returns without calling `RetryCleanupStatus`; explicit `RetryCleanup` owns the next partial-scope attempt.
+- [x] `TestAutomationOwnedReferenceCellWriteAfterCloseRetriesRejectedOwnerCleanup`: production `retainRejectedOwner` intentionally performs only the initial Release and retains a failed rejected owner. Updated the test to assert one initial attempt and one pending owner, then call `cell.RetryCleanup()` explicitly and assert the second successful attempt and empty queue. This aligns the test with the documented explicit retry boundary rather than adding an implicit retry to Write.
+- [x] `TestAutomationOwnedReferenceTransactionReentrantStageReleaseFailureIsRetryable`: Commit's clone-only terminal retry mode was too restrictive when no concurrent RetryCleanup had overlapped its Release callback: it left a reentrant rejected Stage owner queued and returned nil, losing the cleanup error from Commit's terminal handoff. Commit now checks `cleanupRetryDeferred` after its initial close pass. If a concurrent RetryCleanup overlapped, Commit leaves ordinary reentrant owners queued for that later explicit pass; otherwise Commit drains them and propagates a failed Release as `AutomationOwnedReferenceCommitCleanupError`.
+- [ ] Run the three focused runtime tests on the exact current `main` revision, then run `go test ./internal/runtime -run 'TestAutomationOwnedReference' -count=1`. No local Go execution is available in this session.
+- [ ] The report omits 387 earlier failures. Obtain a fresh full-suite report from the exact current `main` revision before triaging them. CI/Actions remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| StageBatch partial Clone rollback | Changed to retain partial scope for explicit retry; focused verification pending | 95% |
+| Closed-cell rejected Write cleanup | Test now checks initial failure plus explicit RetryCleanup; focused verification pending | 95% |
+| Commit reentrant Stage cleanup failure | Commit retries ordinary reentrant owners only when no overlapping RetryCleanup has deferred the boundary; focused verification pending | 95% |
+| Remaining omitted failures | 387 cases not supplied in this report; fresh current-head run needed | 0% |
+| Focused/full local Go tests | Not run; CI ignored | 0% |
+
+Verification note: source changes have been reviewed against the reported tests, but no Go tests were executed locally. Do not mark the cases passed until the exact-head commands complete.
