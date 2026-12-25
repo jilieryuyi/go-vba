@@ -1472,17 +1472,16 @@ func CloneOwnedObjectReferences(value Variant) (Variant, error) {
 
  
 // CloneOwnedObjectReferencesWithSharedReferences clones two related Variant
-// roots as one ownership graph. Source object leaves that already share the
-// same ownership-close identity share one retained lease and one close state.
-// Equal Host object identities without a shared source lease remain distinct
-// reference edges and each acquire their own Retain. This is intended for
-// paired snapshots such as an array value and its declaration metadata
-// default: callers may close either root first, while closing the other root
-// remains safe and does not release an aliased lease twice. Ordinary
-// CloneOwnedObjectReferences retains its independent-clone semantics.
+// roots as one callback-scoped ownership graph. Leaves that share a source
+// ownership-close identity or resolve to the same comparable Host object
+// identity share one retained lease and one close state, including aliases
+// repeated across arrays, nested UDT fields, and the paired roots. Objects
+// whose identity cannot be established safely retain per-edge cloning.
+// Callers may close either root first, while closing the other remains safe.
+// Ordinary CloneOwnedObjectReferences retains its independent-clone semantics.
 func CloneOwnedObjectReferencesWithSharedReferences(primary, secondary Variant) (Variant, Variant, error) {
 	tx := &objectReferenceTransaction{}
-	shared := make(map[*objectReferenceCloseState]Variant)
+	shared := make(map[any]Variant)
 	completed := false
 	defer func() {
 		if !completed {
@@ -1596,19 +1595,29 @@ func retainObjectReferenceForOwnerToken(owner *ObjectReferenceOwnerToken, retain
 
 func cloneOwnedObjectReferences(value Variant, tx *objectReferenceTransaction, ownerToken *ObjectReferenceOwnerToken) (Variant, error) { return cloneOwnedObjectReferencesShared(value, tx, ownerToken, nil) }
 
-func cloneOwnedObjectReferencesShared(value Variant, tx *objectReferenceTransaction, ownerToken *ObjectReferenceOwnerToken, shared map[*objectReferenceCloseState]Variant) (Variant, error) {
+func cloneOwnedObjectReferencesShared(value Variant, tx *objectReferenceTransaction, ownerToken *ObjectReferenceOwnerToken, shared map[any]Variant) (Variant, error) {
 	switch value.Kind() {
 	case ObjectKind:
 		object, err := value.Object()
 		if err != nil {
 			return Variant{}, err
 		}
-		// Share only when the source leaves already share the same
-		// ownership identity. Equal Host object pointers do not imply equal
-		// leases: two array edges to one COM object each own a distinct Retain.
-		if shared != nil && value.objectClose != nil {
-			if existing, ok := shared[value.objectClose]; ok {
-				return existing, nil
+		// A paired snapshot is one callback-scoped ownership graph. Reuse
+		// a retained view when either the source leaves share an ownership
+		// close state or they resolve to the same Host object identity. This
+		// avoids redundant Retain calls for aliases repeated across an array,
+		// nested UDT fields, and paired metadata roots. Objects whose identity
+		// cannot be established safely retain the per-edge fallback behavior.
+		if shared != nil {
+			if value.objectClose != nil {
+				if existing, ok := shared[value.objectClose]; ok {
+					return existing, nil
+				}
+			}
+			if identity, identityErr := objectIdentity(object); identityErr == nil {
+				if existing, ok := shared[identity]; ok {
+					return existing, nil
+				}
 			}
 		}
 		if ownerToken != nil {
@@ -1626,7 +1635,10 @@ func cloneOwnedObjectReferencesShared(value Variant, tx *objectReferenceTransact
 					return Variant{}, errors.New("retain object reference for owner: owner returned a nil lease without an error")
 				}
 				cloned := tx.track(Variant{kind: ObjectKind, object: object, objectLease: lease, objectOwned: true, objectClose: &objectReferenceCloseState{}})
-				if shared != nil && value.objectClose != nil { shared[value.objectClose] = cloned }
+				if shared != nil {
+					if value.objectClose != nil { shared[value.objectClose] = cloned }
+					if identity, identityErr := objectIdentity(object); identityErr == nil { shared[identity] = cloned }
+				}
 				return cloned, nil
 			}
 		}
@@ -1652,7 +1664,10 @@ func cloneOwnedObjectReferencesShared(value Variant, tx *objectReferenceTransact
 				return Variant{}, fmt.Errorf("retain object reference: owner returned a nil lease without an error")
 			}
 			cloned := tx.track(Variant{kind: ObjectKind, object: object, objectLease: lease, objectOwned: true, objectClose: &objectReferenceCloseState{}})
-				if shared != nil && value.objectClose != nil { shared[value.objectClose] = cloned }
+				if shared != nil {
+					if value.objectClose != nil { shared[value.objectClose] = cloned }
+					if identity, identityErr := objectIdentity(object); identityErr == nil { shared[identity] = cloned }
+				}
 				return cloned, nil
 		}
 		if owned, ok := object.(interface {
@@ -1669,7 +1684,10 @@ func cloneOwnedObjectReferencesShared(value Variant, tx *objectReferenceTransact
 				return Variant{}, fmt.Errorf("clone owned VBA object reference: %w", cloneErr)
 			}
 			cloned := tx.track(Variant{kind: ObjectKind, object: clone, objectOwned: true, objectClose: &objectReferenceCloseState{}})
-			if shared != nil && value.objectClose != nil { shared[value.objectClose] = cloned }
+			if shared != nil {
+					if value.objectClose != nil { shared[value.objectClose] = cloned }
+					if identity, identityErr := objectIdentity(object); identityErr == nil { shared[identity] = cloned }
+				}
 			return cloned, nil
 		}
 		return value.Clone(), nil
