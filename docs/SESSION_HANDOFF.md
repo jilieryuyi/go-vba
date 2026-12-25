@@ -1812,3 +1812,11 @@ Important newly verified contract conflict:
 - Fix: append synthetic `ast.ReturnStatement` after the full tail only when the outermost stateful owner is `*ast.ForEachStatement`. Nested boundaries are retained before this Return. Numeric For behavior is intentionally unchanged to preserve `TestProcedureGoSubForBoundaryErrorUsesOnErrorHandler`'s expected `afterGoSub=0`.
 - Commits: `87798701` initial conditional implementation, `b194cd2c` broadened to direct and nested For Each after checking existing direct regression, `cadf00b2` clarified source comment.
 - Next: run the five For Each-focused tests plus numeric For handler regression; then adjacent GoSub, interpreter package, and full local suite. No Go tests can be run through GitHub connector; no pass claimed. Ignore CI/Actions.
+
+
+## 2026-12-26 — For Each GoSub Resume Next dispatch follow-up
+
+- Latest report: 269 failures; three repeated failures still leave `afterGoSub=0` in Select Case inside For Each, Do inside For Each, and nested For inside For Each.
+- Previous source appended a synthetic Return marker after the final synthetic error-92 boundary for an outer For Each, but that marker was not reliably dispatched after Resume Next in these cases.
+- Commit `2d11628f`: Resume Next now recognizes the exact pair (faulting synthetic ErrorStatement, immediately-following synthetic Return marker) and restores the saved GoSub caller frame directly, including statement stream, labels, swapped-scope flag, return stack, and caller PC. Intermediate nested boundaries continue normally because the next statement is another boundary/tail statement; numeric For has no marker and retains its previous behavior.
+- Next: run the three reported tests, direct For Each baseline, and numeric For regression. Check expected two handler visits and outer tail count in nested For. Then adjacent GoSub, interpreter package, full suite. No local Go tests were run; no pass claimed. Ignore CI/Actions.
