@@ -1,3 +1,25 @@
+## 2026-12-26 — Concurrent cleanup retry regression fixes
+
+Updated `internal/runtime/automation_owned_reference.go` on `main`:
+
+- Failed StageBatch partial Clone scopes now get one transaction retry when a peer StageBatch remains in flight, matching the established concurrent retry boundary without changing ordinary isolated StageBatch failure behavior.
+- A Commit rejected while Stage work is active records a one-shot retry handoff for a later partial Clone failure. The marker is consumed under the transaction mutex and cleared if Stage work quiesces without such an obligation.
+- Commit now isolates and attempts rejected Stage owners queued by its own Release callbacks. Failed late Release errors are returned as committed-with-cleanup errors and remain retryable; successful attempts still leave an explicit follow-up cleanup marker.
+
+Regression tests remain in `internal/runtime/automation_owned_reference_test.go`; no new test file was added.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Concurrent StageBatch clone retry | Source updated; unverified locally | 85% |
+| Rejected Commit retry handoff | Source updated; unverified locally | 85% |
+| Reentrant Commit cleanup error propagation | Source updated; unverified locally | 85% |
+| Focused runtime tests | Pending | 0% |
+| Full local test suite | Pending | 0% |
+
+No local test pass is claimed. GitHub DNS prevents a local checkout in this environment. CI/Actions ignored.
+
+---
+
 ## 2026-12-26 — Repeated failure report is behind current main
 
 The latest supplied run reports the two `localType != nil` compile errors, but current `main` has neither comparison: `project_udt_autoload.go:155` and `:288` now guard only on `localErr == nil` (commit `76f54fdf42554eeba9896aefcff6eb4793e189fc`). Current main also contains the StageBatch and Commit cleanup changes (commit `144b80d9b548c738a186d03413d44f5082bea1ca`). Latest observed main HEAD: `0301470931589a1c719d53a68d3bbc567d073f96`.
