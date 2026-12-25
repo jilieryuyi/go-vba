@@ -1,3 +1,26 @@
+## 2026-12-26 — Correct Host ByRef alias, writeback, and snapshot test contracts
+
+- [x] Corrected the array/Variant alias-preflight test to assert the established `incompatible scalar/array views` diagnostic. This remains a read/write-free preflight rejection; no production behavior was weakened.
+- [x] Corrected the Host array snapshot bounds mismatch assertion to the current stable validation diagnostic: `VBA array value bounds do not match metadata`.
+- [x] Fixed the pre-mutation write-failure fixture: its procedure mutates indices 0 and 1, so its backing array must actually have bounds 0 To 1. The prior -1 To 0 bounds caused an interpreter subscript error before Host writeback was reached. Updated both initialization and restoration expectations to indices 0 and 1, preserving the injected second Host write failure and restoration checks.
+- [x] Kept the separate scalar Long/Double alias test expecting `incompatible declarations`; scalar/array shape conflicts and same-shape declaration conflicts are distinct preflight cases.
+- [x] Updated the existing `internal/interpreter/standard_procedure_test.go`; no new test files and no production code changes.
+- [ ] Run the three focused interpreter tests with `-count=1`.
+- [ ] Run adjacent Host ByRef alias, writeback rollback, and array snapshot metadata tests.
+- [ ] Run full local `go test ./... -json -timeout=300s`; ignore CI/Actions.
+- [ ] Review subsequent failures and update this plan incrementally.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Array/Variant alias preflight assertion | Corrected; local execution pending | 100% |
+| Host array bounds mismatch assertion | Corrected; local execution pending | 100% |
+| Pre-mutation write-failure fixture | Corrected; local execution pending | 100% |
+| Focused interpreter tests | Pending local execution | 0% |
+| Full local Go suite | Pending local execution | 0% |
+
+CI/Actions are intentionally ignored.
+---
+
 ## 2026-12-26 — Fix Windows cleanup-handle read access and StageArray lease accounting
 
 - [x] Traced `TestWindowsRecoveryLeaseCleanupHandleCanReadAndDeleteMarker`: the Windows cleanup-relative open requested DELETE and metadata access but omitted FILE_READ_DATA, while the contract/test reads marker contents through the same pinned handle before unlinking. Added the minimal read-data right; retained DELETE, no-follow, handle-relative open, and sharing semantics.
