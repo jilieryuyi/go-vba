@@ -7017,3 +7017,25 @@ Verification note: the supplied run reports 342 failing cases, but this number a
 | Exact-HEAD focused/interpreter/full local tests | Awaiting local runner | 0% |
 
 Verification note: the reported registration failure is a real declaration-validation mismatch in current `main`, unlike the prior stale assertion report. The two reported `ResumeNext=false` states are expected for these top-level source-call tests; the test helper was corrected rather than changing runtime error state.
+
+
+## 2026-12-26 — Complete the semantic-layer Optional/ParamArray rule
+
+- [x] Reproduced the remaining declaration-registration cause by tracing the live-main validation path: `internal/interpreter/argument_parameter_validation.go` already allowed Optional-before-ParamArray, but `internal/semantic/parameter_signatures.go` still emitted `SEM018` ("ParamArray cannot be combined with Optional parameters").
+- [x] Removed the contradictory semantic diagnostic. The ParamArray itself must still be non-Optional and final; existing type, array-suffix, rank, default-value, ByVal, and property-value-position checks remain.
+- [x] Updated the existing consolidated semantic signature test table: removed the obsolete rejection case and added Optional-before-final-ParamArray to valid forms. No new test file.
+- [x] Committed both changes directly to `main`: `c832817b45a666bae4eec2150b27c46e7fc740c0` and `021dad00d4ccc6eb1d698d6c6358b61ed2e3c117`.
+- [x] Rechecked the two reported ParamArray caller assertions on live `main`: both currently call `assertProcedureFrameRestoredWithoutHandler`, which explicitly expects `ResumeNext=false`. The supplied failure text is produced by the opposite expectation or a different source revision; do not alter the runtime or weaken these assertions.
+- [ ] Synchronize the test runner to the latest exact `origin/main` HEAD and include `git rev-parse HEAD` in the captured output. The repeated `ResumeNext=false` reports do not match the live-main helper contract.
+- [ ] Run focused tests for semantic signature validation and the three reported interpreter cases, then interpreter package tests, then `go test ./... -json -timeout=300s`. Ignore CI/Actions results.
+- [ ] Continue with the first failure reproduced on the exact tested HEAD. No local Go test execution is available in this workflow; no test pass is claimed.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Interpreter declaration validator | Previously corrected | 100% |
+| Semantic declaration validator (SEM018 conflict) | Corrected | 100% |
+| Shared interpreter/semantic validation coverage | Updated in existing test files | 100% |
+| Caller error-mode assertion mismatch | Current main verified; runner revision still unverified | 70% |
+| Exact-HEAD focused and full local test validation | Awaiting runner output | 0% |
+
+Verification note: the current report reduced failures from 340 to 339 but repeated the same registration error, confirming the prior interpreter-only change was incomplete because semantic analysis is a separate validation layer. This round fixes that second layer. The unchanged ResumeNext=false diagnostics should be considered stale-run evidence until the runner proves its exact HEAD.
