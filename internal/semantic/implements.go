@@ -71,7 +71,7 @@ func DiagnoseImplementsDirectives(model *project.Project) []source.Diagnostic {
 				continue
 			}
 			seenNames[key] = true
-			prefixes = append(prefixes, interfacePrefix{name: unqualifiedName, prefix: unqualifiedName + "_"})
+			prefixes = append(prefixes, interfacePrefix{name: unqualifiedName, prefix: "_" + unqualifiedName + "_"})
 			// Qualified names retain their unqualified prefix but are also
 			// resolved below against the referenced project's export surface.
 			var target *project.Module
@@ -290,7 +290,7 @@ func requireImplementedMethod(implementation, interfaceModule *project.Module, r
 	if implementation == nil || implementation.Syntax == nil || required == nil {
 		return nil
 	}
-	name := normalizeName(interfaceModule.Name + "_" + required.Name)
+	name := normalizeName("_" + interfaceModule.Name + "_" + required.Name)
 	for _, declaration := range implementation.Syntax.Declarations {
 		candidate, ok := declaration.(*ast.ProcedureDeclaration)
 		if !ok || candidate == nil || normalizeName(candidate.Name) != name {
@@ -309,7 +309,7 @@ func requireImplementedMethod(implementation, interfaceModule *project.Module, r
 	}
 	return []source.Diagnostic{{
 		Code: diagSEM047, Severity: source.SeverityError,
-		Message: fmt.Sprintf("class %q is missing implemented member %q for interface %q", implementation.Name, interfaceModule.Name+"_"+required.Name, interfaceModule.Name),
+		Message: fmt.Sprintf("class %q is missing implemented member %q for interface %q", implementation.Name, "_"+interfaceModule.Name+"_"+required.Name, interfaceModule.Name),
 		Span: required.GetSpan(),
 	}}
 }
@@ -421,7 +421,7 @@ func requireImplementedVariable(implementation, interfaceModule *project.Module,
 	if implementation == nil || implementation.Syntax == nil || required == nil {
 		return nil
 	}
-	base := normalizeName(interfaceModule.Name + "_" + required.Name)
+	base := normalizeName("_" + interfaceModule.Name + "_" + required.Name)
 	needGet, needLet, needSet := true, false, false
 	if required.Type == nil || required.Type.IsVariant || normalizeName(required.Type.Name) == "variant" {
 		needLet, needSet = true, true
