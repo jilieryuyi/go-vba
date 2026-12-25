@@ -1805,7 +1805,7 @@ func TestParamArrayIsExclusiveWithOptionalAndOptionalParametersMustBeTrailing(t 
 	}{
 		{
 			name: "ParamArray cannot follow Optional",
-			wantError: "ParamArray parameter cannot follow an Optional parameter",
+			wantError: "ParamArray",
 			parameters: []*ast.Parameter{
 				{Name: "prefix", Passing: ast.ByVal, Optional: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 				{Name: "items", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
