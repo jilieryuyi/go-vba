@@ -1170,8 +1170,11 @@ func TestWindowsWALLeaseMarkerRemovalRejectsReplacedMarker(t *testing.T) {
 	if err := os.WriteFile(markerPath, []byte("original-marker"), 0600); err != nil { t.Fatal(err) }
 	directoryInfo, err := os.Stat(root)
 	if err != nil { t.Fatal(err) }
-	markerInfo, err := os.Lstat(markerPath)
+	markerHandle, err := os.Open(markerPath)
 	if err != nil { t.Fatal(err) }
+	markerInfo, statErr := markerHandle.Stat()
+	closeErr := markerHandle.Close()
+	if statErr != nil || closeErr != nil { t.Fatalf("capture original marker identity: stat=%v close=%v", statErr, closeErr) }
 	if err := os.Remove(markerPath); err != nil { t.Fatal(err) }
 	if err := os.WriteFile(markerPath, []byte("replacement-marker"), 0600); err != nil { t.Fatal(err) }
 
