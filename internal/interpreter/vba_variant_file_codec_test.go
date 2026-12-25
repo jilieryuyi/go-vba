@@ -373,6 +373,7 @@ func TestVBAFileVariantDescriptorTableMatchesMSVBAL(t *testing.T) {
 		{"String", runtime.String("x"), 0x0008},
 		{"Error", runtime.ErrorValue(13), 0x0010},
 		{"Boolean", runtime.Boolean(true), 0x0011},
+		{"Byte", runtime.Byte(7), 0x0012},
 		{"Decimal", mustVBAFileTestDecimal(t, "1.5"), 0x0014},
 		{"LongLong", runtime.LongLong(7), 0x0020},
 	}
@@ -512,8 +513,8 @@ func TestVBAFileVariantStringRecordsAdvanceByTheirEncodedByteLength(t *testing.T
 }
 
 func TestVBAFileVariantDescriptorDomainIsExact(t *testing.T) {
-	if len(vbaVariantTypeDescriptors) != 13 {
-		t.Fatalf("descriptor table has %d entries, want 13", len(vbaVariantTypeDescriptors))
+	if len(vbaVariantTypeDescriptors) != 14 {
+		t.Fatalf("descriptor table has %d entries, want 14", len(vbaVariantTypeDescriptors))
 	}
 	if len(vbaVariantDescriptorKinds) != len(vbaVariantTypeDescriptors) {
 		t.Fatalf("reverse descriptor table has %d entries, want %d", len(vbaVariantDescriptorKinds), len(vbaVariantTypeDescriptors))
@@ -613,6 +614,7 @@ func TestVBAFileVariantFixedWidthPayloadTruncation(t *testing.T) {
 		{"Date", 0x0007, 8},
 		{"Error", 0x0010, 4},
 		{"Boolean", 0x0011, 2},
+		{"Byte", 0x0012, 1},
 		{"Decimal", 0x0014, 16},
 		{"LongLong", 0x0020, 8},
 	}
