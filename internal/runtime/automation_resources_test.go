@@ -4730,6 +4730,7 @@ func TestAutomationResourceScopeWaitForCloseObservesDeferredCleanupFailure(t *te
 	if err != nil {
 		t.Fatalf("BeginUse: %v", err)
 	}
+	defer releaseUse()
 	// Close publishes the request and waits for active leases to drain.
 	// Run it asynchronously so this test can release the lease after proving
 	// that WaitForClose observes the in-flight close attempt.
