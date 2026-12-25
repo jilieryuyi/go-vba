@@ -216,6 +216,24 @@ func (r *publicHostArgumentTransactionVersionedAdapter) CompareAndWrite(expected
 	return version, wrapPublicHostCallbackError("CompareAndWrite", err)
 }
 
+type publicHostArgumentTransactionAllCapabilitiesAdapter struct {
+	runtimeHostArgumentTransactionReferenceWithIdentity
+	lease HostArgumentLease
+	versioned VersionedHostArgumentReference
+	identity HostArgumentTransactionIdentity
+}
+func (r *publicHostArgumentTransactionAllCapabilitiesAdapter) AcquireArgumentLease() (func() error, error) { return r.lease.AcquireArgumentLease() }
+func (r *publicHostArgumentTransactionAllCapabilitiesAdapter) ReadWithVersion() (runtime.Variant, string, error) {
+	value, version, err := r.versioned.ReadWithVersion()
+	if err != nil { return runtime.Variant{}, version, wrapPublicHostCallbackError("ReadWithVersion", err) }
+	return value.inner.Clone(), version, nil
+}
+func (r *publicHostArgumentTransactionAllCapabilitiesAdapter) CompareAndWrite(expected string, value runtime.Variant) (string, error) {
+	version, err := r.versioned.CompareAndWrite(expected, Value{inner: value.Clone()})
+	return version, wrapPublicHostCallbackError("CompareAndWrite", err)
+}
+func (r *publicHostArgumentTransactionAllCapabilitiesAdapter) HostArgumentTransactionIdentity() string { return r.identity.HostArgumentTransactionIdentity() }
+
 type publicHostArgumentDescriptorIdentityAdapter struct {
 	runtimeHostArgumentTransactionReferenceWithIdentity
 	identity HostArgumentTransactionIdentity
@@ -721,10 +739,22 @@ func (t *publicHostArgumentTransactionAdapter) ReadArray(ctx context.Context, lo
 	// Clone the value and metadata default as one ownership graph. If the
 	// same native wrapper occurs in both roots (or multiple times within the
 	// array), the returned views share one lease and one idempotent close state.
-	owned, ownedDefault, cloneErr := runtime.CloneOwnedObjectReferencesWithSharedReferences(value.inner, converted.ElementDefault)
+	// The returned array and metadata default are independent ownership roots.
+	// Callers may close them separately, unlike StageArray's shared callback lease.
+	owned, cloneErr := runtime.CloneOwnedObjectReferences(value.inner)
 	if cloneErr != nil {
 		_, retainErr := t.retainPendingCloneCleanup(cloneErr)
-		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, errors.Join(fmt.Errorf("clone Host array snapshot and metadata ownership: %w", cloneErr), retainErr)
+		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, errors.Join(fmt.Errorf("clone Host array snapshot ownership: %w", cloneErr), retainErr)
+	}
+	ownedDefault, defaultCloneErr := runtime.CloneOwnedObjectReferences(metadata.ElementDefault.inner)
+	if defaultCloneErr != nil {
+		cleanupErr := closeHostStageSnapshot(owned)
+		if cleanupErr != nil {
+			retainErr := t.retainPendingCloneCleanup(cleanupErr)
+			cleanupErr = errors.Join(cleanupErr, retainErr)
+		}
+		_, retainErr := t.retainPendingCloneCleanup(defaultCloneErr)
+		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, errors.Join(fmt.Errorf("clone Host array metadata-default ownership: %w", defaultCloneErr), cleanupErr, retainErr)
 	}
 	resultMetadata := converted.Clone()
 	resultMetadata.ElementDefault = ownedDefault
@@ -739,6 +769,10 @@ func (t *publicHostArgumentTransactionAdapter) StageArray(ctx context.Context, l
 	arrayTransaction, ok := t.transaction.(HostArgumentArrayTransaction)
 	if !ok { return fmt.Errorf("%w: transaction does not implement HostArgumentArrayTransaction", ErrInvalidHostArgumentTransaction) }
 	converted := metadata.Clone()
+	// A UDT element default is an authoritative declaration descriptor.
+	if converted.ElementTypeIdentity == "" && converted.ElementDefault.Kind() == runtime.UserDefinedKind {
+		if identity, identityErr := converted.ElementDefault.UserDefinedTypeIdentity(); identityErr == nil { converted.ElementTypeIdentity = identity }
+	}
 	if err := converted.Validate(); err != nil {
 		return fmt.Errorf("%w: staged Host array metadata is invalid: %v", ErrInvalidHostArgumentTransaction, err)
 	}
@@ -1510,14 +1544,18 @@ func adaptPublicHostArgumentReference(reference HostArgumentReference) (adapted 
 		// method set while composing lease/version/transaction-identity
 		// capabilities. Embedding runtime.ArgumentReference would mask them.
 		var composed runtimeHostArgumentTransactionReferenceWithIdentity = base
-		if lease, ok := reference.(HostArgumentLease); ok {
-			composed = &publicHostArgumentTransactionLeaseAdapter{runtimeHostArgumentTransactionReferenceWithIdentity: composed, lease: lease}
-		}
-		if versioned, ok := reference.(VersionedHostArgumentReference); ok {
-			composed = &publicHostArgumentTransactionVersionedAdapter{runtimeHostArgumentTransactionReferenceWithIdentity: composed, versioned: versioned}
-		}
-		if transactionIdentity, ok := reference.(HostArgumentTransactionIdentity); ok {
-			composed = &publicHostArgumentDescriptorIdentityAdapter{runtimeHostArgumentTransactionReferenceWithIdentity: composed, identity: transactionIdentity}
+		lease, hasLease := reference.(HostArgumentLease)
+		versioned, hasVersioned := reference.(VersionedHostArgumentReference)
+		transactionIdentity, hasTransactionIdentity := reference.(HostArgumentTransactionIdentity)
+		if hasLease && hasVersioned && hasTransactionIdentity {
+			composed = &publicHostArgumentTransactionAllCapabilitiesAdapter{
+				runtimeHostArgumentTransactionReferenceWithIdentity: base,
+				lease: lease, versioned: versioned, identity: transactionIdentity,
+			}
+		} else {
+			if hasLease { composed = &publicHostArgumentTransactionLeaseAdapter{runtimeHostArgumentTransactionReferenceWithIdentity: composed, lease: lease} }
+			if hasVersioned { composed = &publicHostArgumentTransactionVersionedAdapter{runtimeHostArgumentTransactionReferenceWithIdentity: composed, versioned: versioned} }
+			if hasTransactionIdentity { composed = &publicHostArgumentDescriptorIdentityAdapter{runtimeHostArgumentTransactionReferenceWithIdentity: composed, identity: transactionIdentity} }
 		}
 		adapted = composed
 	}
