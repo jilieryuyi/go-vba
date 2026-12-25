@@ -15595,7 +15595,11 @@ func TestFileMutationBatchRecoveryLeasePublishesCompleteMarkerAndReapsOrphanTemp
 
 	lease, err := store.Acquire(context.Background(), request)
 	if err != nil { t.Fatal(err) }
-	defer lease.Release()
+	t.Cleanup(func() {
+		if err := lease.Release(); err != nil {
+			t.Errorf("release recovery lease before TempDir cleanup: %v", err)
+		}
+	})
 	if _, err := os.Lstat(orphan); !errors.Is(err, os.ErrNotExist) { t.Fatalf("orphan temp remains: %v", err) }
 	if got, err := os.ReadFile(unrelated); err != nil || string(got) != "belongs to another operation" {
 		t.Fatalf("unrelated temp changed: %q err=%v", got, err)
