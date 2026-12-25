@@ -1,3 +1,15 @@
+## 2026-12-26 — ParamArray declaration fixtures and Host argument diagnostics
+
+- [x] Audited every `ParamArray: true` fixture in `internal/interpreter/standard_procedure_test.go`; added the required `IsArray: true` to the six remaining declarations (`FirstValue`, `SumValues`, `LowerBound`, `UpperBound`, `ParamLower`, `ParamUpper`).
+- [x] Kept the declaration validator strict: ParamArray remains final, ByVal, Variant, array-valued, non-Optional, and without dimensions/defaults.
+- [x] Reordered shared call-planner validation so ParamArray's positional-only rule is checked before generic named/positional ordering. Named arguments in a ParamArray call now get the declaration-specific rejection; non-ParamArray calls retain the generic ordering check.
+- [ ] Re-run `TestStandardProcedureParamArrayBoundsForEmptyAndPopulatedCalls`, `TestParamArrayUsesZeroBasedBoundsUnderOptionBaseOne`, `TestStandardProcedureParamArrayAcceptsZeroOneAndManyValues`, and `TestStandardModuleHostParamArrayCollectsTrailingPositionalArguments` locally.
+- [ ] If the Host test still reports positional-after-named, inspect the actual `HostCallArgument.Name` values at the call boundary; the checked-in test supplies three keyed `Value` fields and the Host adapter forwards `Name` directly into the shared planner.
+- [ ] Run the interpreter package tests, then full `go test ./... -json -timeout=300s` from the exact current commit and report the tested SHA.
+
+No Go tests were executed in this editing pass. CI/Actions remain intentionally ignored.
+---
+
 ## 2026-12-26 — Reconcile reported failures with current main revision
 
 - [x] Verified current `main` HEAD is `ecc9f72b7f6fe84008d947eb8582a36e258321f1`.
