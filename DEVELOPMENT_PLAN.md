@@ -7876,3 +7876,24 @@ NaN
 | Interpreter/full local suite | Not run here | 0% | Pending |
 
 **Verification boundary:** GitHub source access does not run Go tests. The reported VBA error 13 at current line 7213 was confirmed to be a fixture-construction type mismatch, not a decoder regression. The Resume failure remains unresolved. CI/Actions are ignored; no test pass is claimed.
+
+
+### 2026-12-26 — Follow-up: Variant-array fixture still failed; Resume nested-If target remains unresolved (264 failures reported)
+
+- [x] Reproduced the exact current fixture source from live `main`: the previous attempt used `ArrayWithBounds(..., runtime.Empty())` followed by `SetArrayAt(String)`. This still performs declared-element coercion against the Empty default and fails at fixture construction with VBA error 13, before Get runs.
+- [x] Corrected the fixture a second time to construct a Variant array with its String sentinel already populated using `runtime.ArrayWithLowerBound([]runtime.Variant{runtime.String("preserve")}, 2)`. This constructor sets the array's Variant/Empty default and stores the supplied String directly, avoiding the invalid typed assignment. Removed the failing `SetArrayAt` setup line. Existing lower bound and destination-preservation assertions remain.
+- [x] Committed the corrected fixture on `main`: `b28d8f6c03a9dc4f27c0843bd40f08b329c2fb2a`.
+- [x] Confirmed the two malformed-stream subcases exercise the dynamic Variant array decoder only after fixture setup; decoder rejects unknown Variant descriptors and truncated payloads before the UDT destination is committed.
+- [x] Re-read the Resume resolver and frame indexing. `indexLabels` validates nested labels recursively but intentionally indexes only top-level labels; named Resume then searches stateful owners and `nestedBranchTarget` recursively through If/Select/Block bodies. The reported failure therefore indicates the runtime statement stream supplied to the Resume resolver does not contain the expected nested label in the form currently traversed, or the Resume is being consumed by a different owning frame than assumed.
+- [ ] Inspect the actual AST representation produced for the multiline If fixture (including any parser-generated BlockStatement/branch wrapper) and trace which executionFrame consumes Resume. Extend the common label walker to cover the actual AST body shape and ensure the owning procedure frame is used; do not add a test-specific label special case.
+- [ ] Keep Resume regression coverage in existing `internal/interpreter/gosub_test.go`. Add a nearby GoTo nested-If case only if it clarifies the shared lexical label traversal.
+- [ ] Run the two UDT malformed-array subtests and `TestResumeLabelTargetsNestedIfLabel`, then adjacent Resume/GoTo tests, interpreter package, and full local suite. Ignore all CI/Actions results.
+
+| Work item | Implementation | Verification | Status |
+|---|---:|---:|---|
+| Variant-array test fixture | 100% corrected with Variant constructor and preloaded sentinel | 0% local test | Pending |
+| Malformed Variant descriptor/truncated payload rejection | Decoder paths inspected; no production change needed from supplied failure | 0% local test | Pending |
+| Nested If Resume label resolution | Frame/AST mismatch narrowed; exact owner/body shape not yet identified | 0% | In progress |
+| Interpreter/full local suite | Not run here | 0% | Pending |
+
+**Verification boundary:** Source-level diagnosis only; GitHub access does not execute Go tests. The reported line 7213 failure was a test-fixture type mismatch, now corrected by constructing a Variant array with its String element in one call. No test pass is claimed. CI/Actions are ignored.
