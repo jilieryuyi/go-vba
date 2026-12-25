@@ -1676,3 +1676,13 @@ Important newly verified contract conflict:
 
 
 - Follow-up nil guards in `project_udt_autoload.go`: transitive Class type resolution now checks `localType != nil`, and unqualified reference lookup checks `symbol != nil` before reading `ProjectIdentity`. Commit: `576c000e7772e96e107fe7d7271f402441f568e5`.
+
+## Continuation — On Error loop-entry report triage (2026-12-26)
+
+- Current main HEAD after the plan update: `8b1a1daedf7a5ff1b3acbac42338d4c1e096deef` (documentation-only commit).
+- Inspected `internal/interpreter/on_error_test.go`: both current `TestOnErrorResumePreservesGoToDoLoopEntryPhase` and `TestOnErrorResumePreservesGoToWhileLoopEntryPhase` use `Float64()` for the arithmetic Variant `total`. The supplied “subtype mismatch; want 10” output must be checked against the exact tested checkout; do not alter assertions speculatively.
+- Inspected `internal/interpreter/context.go`: GoTo stateful-target handling already appends the GoTo lexical fallthrough after the synthetic uninitialized For/For Each boundary when the target path contains a For/For Each ancestor. The reported `afterGoTo = 0` requires exact-HEAD reproduction and tracing of the error-92/Resume cursor before changing control flow.
+- Plan detail is in `docs/DEVELOPMENT_PLAN.md`, section “On Error loop-entry recovery and uninitialized For Each branch”.
+- Next: sync local checkout to main; capture `git rev-parse HEAD` and `git status --short`; run the three focused tests with `-count=1`. If For Each still fails at exact HEAD, trace synthetic error-92 boundary and Resume Next continuation in the procedure frame. Keep tests in `on_error_test.go`; no new test file.
+- No Go tests were run through GitHub source access. No pass is claimed; ignore CI/Actions.
+
