@@ -8580,3 +8580,19 @@ No Go tests were run through GitHub source access. CI/Actions are ignored.
 | Full suite | Not verified | Pending |
 
 No Go tests were executed through GitHub source access.
+
+
+### Procedure cleanup ownership and nil type-resolution result (2026-12-26)
+
+- [x] Guard `ProjectScopes.ResolveTypeReference` results before dereferencing. A nil resolved type with a nil error is treated as unresolved and falls through to project-reference lookup rather than panicking.
+- [x] Update COM ownership and borrowed-ByRef procedure tests to close the owning `EvaluationContext`, not only `ctx.Variables`. Procedure Static Environments are persistent children owned by the context; closing only the caller Variables Environment correctly refuses while those child scopes remain active.
+- [ ] Run `TestFunctionReturnTransfersCOMOwnershipBeforeFrameCleanup` and `TestProcedureFrameCleanupDoesNotReleaseBorrowedByRefObject` with `-count=1`.
+- [ ] Run `TestNewEvaluationContextFromProjectPreservesIdentityOrderOptionsAndReferences` with `-count=1`.
+- [ ] Run interpreter package and full local suite. Ignore CI/Actions.
+
+| Work item | Code status | Verification |
+|---|---|---|
+| Nil resolved type in referenced-type import | Guarded | Pending |
+| Procedure COM ownership cleanup tests | Correct lifecycle API | Pending |
+| Borrowed ByRef object cleanup test | Correct lifecycle API | Pending |
+| Full suite | Not verified | Pending |
