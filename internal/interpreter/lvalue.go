@@ -195,6 +195,12 @@ func (c *EvaluationContext) resolveLValueCached(expression ast.Expression, cache
 					if cell, handled, cellErr := classArrayFieldElementCell(c, instance, member.Name, node.Arguments); handled {
 						return cell, cellErr
 					}
+					// A zero-index Property Get is a value expression even when a
+					// same-named Property Set exists. Only a getter with declared
+					// index parameters can form an indexed-property l-value.
+					if getter := instance.findProcedure(member.Name, ast.PropertyGetProcedure); getter != nil && len(getter.Parameters) == 0 {
+						return nil, fmt.Errorf("%w: Property Get %s is a value expression, not caller storage", ErrInvalidAssignment, member.Name)
+					}
 					if handled, validationErr := validateClassIndexedPropertyTarget(instance, member.Name, len(node.Arguments)); handled && validationErr != nil {
 						return nil, validationErr
 					}
@@ -280,6 +286,12 @@ func (c *EvaluationContext) resolveLValueCached(expression ast.Expression, cache
 			if instance, ok := object.(*classInstance); ok {
 				if cell, handled, cellErr := classArrayFieldElementCell(c, instance, member.Name, node.Arguments); handled {
 					return cell, cellErr
+				}
+				// A zero-index Property Get is a value expression even when a
+				// same-named Property Set exists. Only a getter with declared
+				// index parameters can form an indexed-property l-value.
+				if getter := instance.findProcedure(member.Name, ast.PropertyGetProcedure); getter != nil && len(getter.Parameters) == 0 {
+					return nil, fmt.Errorf("%w: Property Get %s is a value expression, not caller storage", ErrInvalidAssignment, member.Name)
 				}
 				if handled, validationErr := validateClassIndexedPropertyTarget(instance, member.Name, len(node.Arguments)); handled && validationErr != nil {
 					return nil, validationErr
