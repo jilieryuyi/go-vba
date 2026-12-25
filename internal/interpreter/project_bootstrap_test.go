@@ -1067,5 +1067,15 @@ func TestProjectBootstrapDiscoversQualifiedNewClassDependencies(t *testing.T) {
 	if got, _ := result.Text(); got != "owner" {
 		t.Fatalf("owner method result = %q, want owner", got)
 	}
+	ownerContext := ctx.ownedProjectReferenceContexts[owner.Identity()]
+	if ownerContext == nil || ownerContext == ctx {
+		t.Fatal("compile-time-only reference did not retain an independent owner context")
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close consumer and its lazily owned project context: %v", err)
+	}
+	if !ownerContext.closedState.Load() {
+		t.Fatal("consumer close did not close its lazily owned project context")
+	}
 }
 
