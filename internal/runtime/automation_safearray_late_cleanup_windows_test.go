@@ -20,20 +20,22 @@ func TestBuildNativeAutomationSafeArrayClosedScopeDefersAndRetriesTemporaryVaria
 
 	var scope AutomationResourceScope
 	putCalls, clearCalls := 0, 0
-	closeStarted := make(chan struct{})
+	closeRequested := make(chan struct{})
 	closeDone := make(chan error, 1)
 	safeArrayPutElementCall = func(_ uintptr, _ unsafe.Pointer, _ unsafe.Pointer) uintptr {
 		putCalls++
 		if putCalls == 1 {
-			// Close waits for the construction lease to drain. Start it from
-			// another goroutine, then return from the native callback so Build
-			// can finish and release its lease.
+			// Close waits for the construction lease to drain. Request it from
+			// another goroutine and observe publication off the native callback
+			// thread; then return so Build can release its active-use lease.
+			go func() { closeDone <- scope.Close() }()
 			go func() {
-				close(closeStarted)
-				closeDone <- scope.Close()
+				for !scope.Status().CloseRequested {
+					goruntime.Gosched()
+				}
+				close(closeRequested)
 			}()
-			<-closeStarted
-			goruntime.Gosched()
+			<-closeRequested
 		}
 		return 0
 	}
