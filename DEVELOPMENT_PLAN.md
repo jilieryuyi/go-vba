@@ -7765,3 +7765,4 @@ Verification boundary: source changes are committed to main; no Go tests were ex
 | Full test suite | Not run | Await synchronized checkout |
 
 **Verification boundary:** no Go tests were run in this pass. The 287-failure report is user-provided and does not identify a commit SHA; because its nested-If expected value conflicts with current `main`, it is not evidence against the current committed source.
+NaN
