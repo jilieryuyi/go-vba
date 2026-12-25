@@ -1,3 +1,21 @@
+## 2026-12-26 — Recheck repeated static assertion failures against current main
+
+- [x] Re-fetched `internal/interpreter/procedure_static_recursive_storage_test.go` from live `main` and verified both affected test functions call `assertProcedureFrameRestoredWithoutHandler`.
+- [x] Confirmed the current helper expects `ResumeNext=false`, empty `ErrorLabel`, and `HandlerActive=false`; the reported values therefore match the current test contract.
+- [x] Confirmed current `main` HEAD is `017447c4a24143584052a2c6626bfe1c563b73de`. The repeated report still reflects a test run whose source does not match this revision; no additional code change is warranted.
+- [ ] Before the next test run, force the runner to the exact revision and print the revision alongside the result:
+  ```sh
+  git fetch origin
+  git checkout main
+  git reset --hard origin/main
+  git rev-parse HEAD
+  ```
+  Expected HEAD: `017447c4a24143584052a2c6626bfe1c563b73de`.
+- [ ] Re-run the focused test file/tests and then `go test ./... -json -timeout=300s`; continue only from failures reproduced on this exact source revision.
+- [ ] Test execution remains outstanding; CI/Actions are ignored and no Go test pass is claimed.
+
+---
+
 ## 2026-12-26 — Static procedure isolation/reset caller-mode assertions
 
 - [x] `TestSameNamedStaticLocalsAreIsolatedPerProcedure`: the test invokes both procedures through top-level `Evaluate` without installing an error handler. Its frame-restoration assertion now correctly expects Resume Next to remain disabled.
