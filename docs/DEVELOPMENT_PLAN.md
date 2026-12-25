@@ -8596,3 +8596,6 @@ No Go tests were executed through GitHub source access.
 | Procedure COM ownership cleanup tests | Correct lifecycle API | Pending |
 | Borrowed ByRef object cleanup test | Correct lifecycle API | Pending |
 | Full suite | Not verified | Pending |
+
+
+- [x] Extend nil-result hardening to both transitive Class-signature resolution and unqualified export lookup: a nil symbol no longer gets dereferenced while computing its reference alias.
