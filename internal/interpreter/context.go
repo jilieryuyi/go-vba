@@ -5062,6 +5062,9 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) (resultErr
 		if err != nil {
 			return err
 		}
+		if node.Synthetic && number == 92 {
+			return ErrForLoopNotInitialized
+		}
 		// MS-VBAL §5.4.4.3 requires an Error statement number in
 		// the inclusive range 0..65535 and defines its effect as Err.Raise
 		// with only the Number argument supplied. Reuse Err.Raise so omitted
