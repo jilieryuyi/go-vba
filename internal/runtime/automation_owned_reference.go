@@ -2387,6 +2387,11 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatusMode(allowDefer
 				retainedImmediate = append(retainedImmediate, owner)
 				continue
 			}
+			if _, deferredImmediate := immediateSet[owner]; deferredImmediate {
+				retainedInFlight = append(retainedInFlight, owner)
+				retainedImmediate = append(retainedImmediate, owner)
+				continue
+			}
 			pending = append(pending, owner)
 		}
 		tx.pending = retainedInFlight
