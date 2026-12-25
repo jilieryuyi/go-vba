@@ -4737,3 +4737,7 @@ The two cleanup changes modify existing module tests only; no new test files wer
 
 - [x] Removed the now-unnecessary Commit-time `retryDeferredCloneAtQuiescence` arm: Commit rejects active Stage operations and now performs its own authorized retry synchronously, so leaving the handoff armed could cause an unintended extra retry when an unrelated active Read later quiesced.
 - [ ] Verify exact Release counts for direct StageBatch failure (initial + one transaction retry), Commit (one further terminal retry), and explicit RetryCleanup (final retry), including a blocked peer StageBatch. Runtime verification still pending.
+
+
+- [x] Hardened the authorized-overlap path: an authorized Clone retry claims its own rollback scopes via `inFlightCloneCleanup`, and no longer schedules the generic post-overlap terminal retry after it has already attempted those scopes. This prevents an unintended extra Release attempt while preserving the deferred retry for ordinary overlapping passes.
+- [ ] Local rerun remains required; no release-count assertion is considered verified until executed on the local checkout.
