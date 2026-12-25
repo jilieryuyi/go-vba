@@ -5492,16 +5492,11 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 			return fmt.Errorf("Get: declaration stream UDT requires Random or Binary mode")
 		}
 		if decodeErr != nil {
-			// Binary UDT reads are staged so a failed decode cannot partially
-			// mutate the destination. When the decoder reports a short field,
-			// publish the physical-EOF cursor and incomplete-Get state that a
-			// direct short read would have produced.
-			if file.mode == VBAFileBinary && strings.Contains(strings.ToLower(decodeErr.Error()), "short ") {
-				if !udtBinaryStartValid { return fmt.Errorf("%w (missing staged Binary UDT position)", decodeErr) }
-				if commitErr := c.CommitIncompletePeekedFileBytes(number, udtBinaryStart, len(data)); commitErr != nil {
-					return errors.Join(decodeErr, commitErr)
-				}
-			}
+			// A declaration-stream UDT Get is transactional in Binary mode:
+			// malformed payloads, including truncated Variant elements, leave
+			// the cursor at the original position as well as preserving the
+			// destination. Physical short-read cursor semantics apply to direct
+			// byte reads, not to a staged composite decode that has not committed.
 			return fmt.Errorf("Get: decode UDT stream %s: %w", udtStreamLayout.Name, decodeErr)
 		}
 		if consumed > len(data) {
@@ -8047,7 +8042,7 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 				// without running their initializers, as a branch into the body
 				// must not manufacture initialized loop state.
 				if statefulTarget, found := findStatefulBranchTarget(frame.statements, goSub.label); found {
-					if tail, found := procedureGoSubStatefulTargetTail(statefulTarget, goSub.label); found {
+					if tail, found := procedureGoSubStatefulTargetTail(statefulTarget, goSub.label, c.callDepth == 0); found {
 						nestedTargetIndex = statefulTarget.ownerIndex
 						nestedTargetTail = append(tail, cloneStatementSlice(frame.statements[nestedTargetIndex+1:])...)
 						nestedTargetFound = true
@@ -8066,7 +8061,7 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 					target, ok, scope = procedureIndex, true, c.procedureGoSubScope
 					nestedTargetTail, nestedTargetIndex, nestedTargetFound = procedureTail, procedureIndex, true
 				} else if statefulTarget, found := findStatefulBranchTarget(c.procedureGoSubScope.statements, goSub.label); found {
-					if tail, found := procedureGoSubStatefulTargetTail(statefulTarget, goSub.label); found {
+					if tail, found := procedureGoSubStatefulTargetTail(statefulTarget, goSub.label, c.callDepth == 0); found {
 						target, ok, scope = statefulTarget.ownerIndex, true, c.procedureGoSubScope
 						nestedTargetIndex = statefulTarget.ownerIndex
 						nestedTargetTail = append(tail, cloneStatementSlice(c.procedureGoSubScope.statements[nestedTargetIndex+1:])...)
@@ -8643,6 +8638,11 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 		// is leaving, and the retained state records that Err.Clear did not
 		// re-arm or disable the handler while its handler body was running.
 		return err
+	}
+	if isProcedureLevel {
+		if err := validateProcedureResumeLabelTargets(frame.statements); err != nil {
+			return err
+		}
 	}
 	if frame.swappedScope {
 		// A GoSub issued from a nested block may borrow the procedure stream.
