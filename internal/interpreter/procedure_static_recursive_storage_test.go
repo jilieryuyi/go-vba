@@ -134,7 +134,7 @@ func TestRecursiveStaticLocalsSurviveDeepestErrorUnwind(t *testing.T) {
 		t.Fatalf("result after recursive error = %v, %v; want 4 (three completed recursive increments plus retry)", after, convErr)
 	}
 	assertErrMetadata(t, ctx, 718, "deepest Static activation failed", "recursive.static")
-	assertProcedureFrameRestoredWithoutHandler(t, ctx)
+	assertProcedureFrameRestored(t, ctx)
 	if ctx.resumeState.handlerActive {
 		t.Fatal("Resume Next handler state leaked after recursive Static error unwind")
 	}
