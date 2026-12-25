@@ -1,3 +1,22 @@
+## 2026-12-26 — Repeated runtime failures require exact checkout identification
+
+- [x] Re-inspected the three failing test bodies and the current `main` implementation. The StageBatch path contains the concurrent retry gate (`activeStages > 1 || retryCloneAfterConcurrentCommit`), Commit records the rejected-inflight marker, and Commit runs a separate immediate-owner cleanup pass with error propagation.
+- [x] Confirmed the latest observed repository commit is `0800965d471669cf890eefdf0623359f1d756112`; the production implementation's latest source commit is `b9cf0b95a3af6da1f8806ed1bf5eed41680cd489`.
+- [ ] Before changing cleanup ownership again, reproduce the three failures against this exact checkout and capture `git rev-parse HEAD`. The test output alone does not identify the tested revision, and local execution is unavailable here. If the exact HEAD reproduces, instrument/inspect the cleanup queue transitions and fix the specific gate; do not change expectations or add another broad retry.
+- [ ] Run focused runtime tests, then the package and full local suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| StageBatch concurrent retry source path | Present on main; reported result not yet tied to a revision | 70% |
+| Commit rejected-inflight retry handoff | Present on main; reported result not yet tied to a revision | 70% |
+| Reentrant Commit cleanup error propagation | Present on main; reported result not yet tied to a revision | 70% |
+| Exact-HEAD reproduction | Pending | 0% |
+| Full local test suite | Pending | 0% |
+
+Verification boundary: static source inspection only. No local Go test pass is claimed. The runtime cleanup changes are not considered complete until the failing tests are shown against the exact current main HEAD.
+
+---
+
 - [x] Cleared the one-shot rejected-Commit retry marker on successful Commit/Rollback terminal publication, preventing it from leaking into later post-terminal Stage calls.
 ## 2026-12-26 — Follow-up: terminal retry ownership and marker hygiene
 
