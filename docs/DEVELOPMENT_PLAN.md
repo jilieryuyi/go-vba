@@ -1,3 +1,27 @@
+## 2026-12-26 — Runtime cleanup retry boundaries and UDT autoload compile repair
+
+- [x] Fixed the two compile errors in `internal/interpreter/project_udt_autoload.go`: `semantic.ResolvedType` is a value result, so successful `ResolveTypeReference` calls are checked by `localErr == nil`, not by comparing the value to nil. The existing error handling for unknown types is unchanged.
+- [x] Fixed `StageBatch` partial-clone failure handling in `internal/runtime/automation_owned_reference.go`: the clone operation already performs its initial rollback attempt; the batch now retains the failed cleanup scope and returns without an implicit second Release. The next attempt belongs to explicit `RetryCleanup`. Successful peer owners still receive their one initial isolated cleanup attempt.
+- [x] Fixed Commit cleanup isolation: owners published by Commit are released through `closeOwnersIsolated`; rejected Stage calls made re-entrantly by their Release callbacks remain queued for explicit `RetryCleanup` instead of being consumed by the same Commit cleanup pass.
+- [x] Kept regression cases in the existing `internal/runtime/automation_owned_reference_test.go`; no new test file created.
+- [ ] Run the two reported StageBatch tests and the reentrant Commit/Stage test with `-count=1`.
+- [ ] Run adjacent AutomationOwnedReferenceTransaction Stage/StageBatch/Commit/Rollback/RetryCleanup tests, including panic and nested clone rollback cases.
+- [ ] Run interpreter package tests to verify the UDT autoload compile repair.
+- [ ] Run full local `go test ./... -json -timeout=300s`; triage the next reproducible failure set. Ignore all CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| UDT autoload compile errors | Source corrected; compile not locally verified | 90% |
+| Reentrant Stage during Commit cleanup boundary | Source corrected; regression test not locally verified | 85% |
+| StageBatch duplicate clone rollback attempt | Source corrected; regression tests not locally verified | 85% |
+| Existing-file test consolidation | No new test files | 100% |
+| Focused runtime/interpreter tests | Pending; no local checkout available | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+Execution boundary: GitHub source edits succeeded on `main`, but this environment still cannot resolve GitHub to obtain a local checkout. No local Go test or compile pass is claimed. CI/Actions are excluded by instruction.
+
+---
+
 ## 2026-12-26 — Main-branch continuation checkpoint: Host ByRef fixture corrections
 
 - [x] Reconfirmed the repository default branch is `main`; latest observed main commit is `a7f9aae99c21d11c36934480c7eccef1b3980840` (`docs: record resolver nil guard follow-up`). The preceding source fixes and test updates are present in the current branch.
