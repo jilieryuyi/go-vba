@@ -1825,8 +1825,13 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	ownersToClose = append(ownersToClose, tx.detachPrivateOwnersLocked()...)
 	tx.reserveCleanupOrderLocked(ownersToClose)
 	tx.mu.Unlock()
-	if err := tx.closeOwners(ownersToClose); err != nil {
-		return &AutomationOwnedReferenceCommitCleanupError{Err: err}
+	closeErr := tx.closeOwners(ownersToClose)
+	// Commit is the terminal boundary for a retained partial Clone rollback.
+	// Run the authorized retry now, rather than merely arming the final-
+	// operation handoff (there may be no later Stage operation to trigger it).
+	_, cloneRetryErr := tx.retryCleanupStatus(true)
+	if cleanupErr := errors.Join(closeErr, cloneRetryErr); cleanupErr != nil {
+		return &AutomationOwnedReferenceCommitCleanupError{Err: cleanupErr}
 	}
 	return nil
 }
@@ -2288,7 +2293,7 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 	// must leave deferred clone scopes queued (except cleanup panics, whose
 	// terminal retry remains supported); otherwise Rollback racing an admitted
 	// StageBatch can add an extra Release after that batch's own retry attempt.
-	if overlappedCleanupPass {
+	if overlappedCleanupPass && !allowDeferredCloneRetry {
 		cloneCleanup = nil
 	} else if !allowDeferredCloneRetry {
 		// A final-operation handoff may perform the established terminal
