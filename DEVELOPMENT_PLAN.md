@@ -6374,3 +6374,25 @@ CI/Actions are intentionally ignored.
 | Full local Go suite | Pending focused tests | 0% |
 
 CI/Actions are intentionally ignored.
+
+## 2026-12-26 — Re-investigate GoSub Resume retry, repeated Selector error, and Host ParamArray
+
+- [x] Confirmed the three supplied test bodies on current `main`. The GoSub regression faults on `workerValue = 10 / divisor`, the handler sets `divisor = 2`, and plain `Resume` must replay that exact assignment once; side-effect counters require the surrounding GoSub/Select statements not to repeat.
+- [x] Confirmed the repeated-Selector regression seeds caller Resume Next, enters the label handler for the first selector failure, executes `Resume`, then expects the second selector failure to enter the same configured handler while `handlerActive` is false; the handler's top-level `Err.Raise 777` must escape.
+- [x] Re-read current procedure-local recovery structures in `context.go`: `resumeExecutionState.clone` snapshots retry/continuation slices and GoSub frames; `resumeContinuationError` also carries retry statements, remaining statements, GoSub frames, and a `recovered` marker. `takeRecovery` transfers the procedure recovery cursor as a group. The defect is therefore not a missing field in the clone/transfer structs; focus on the ownership and dispatch of the replayed nested Select/GoSub stream and on the error path after the second handler dispatch.
+- [x] Confirmed the Host entry point in `host_procedure.go` copies each `HostCallArgument.Name` directly into `hostArgumentBindingInput.Name` before calling `planHostProcedureArgumentPositions`. The supplied test literals set only `Value`, so the reported “named arguments” rejection is still inconsistent with the visible call-site data. Preserve the rule that named arguments are invalid for ParamArray; trace the planner's input and the exact exported struct/type construction before changing validation.
+- [ ] Trace the GoSub retry at three points: nested Select/GoSub fault payload creation, handler's `divisor=2` write, and actual redispatch of the saved assignment. Verify the value read by the retried division and whether the retry stream is dispatched more than once. Prefer focused assertions in the existing `select_case_gosub_test.go`; do not create another test file.
+- [ ] Trace repeated Selector error state at first handler entry, after `Resume` consumption, second selector failure, second handler entry, and final `Execute` return. Record `resumeNext`, `errorLabel`, `handlerActive`, `resumePending`, and returned RuntimeError number. Keep tests in existing `select_case_test.go`.
+- [ ] Inspect `planHostProcedureArgumentPositions` and the exact `HostCallArgument` declaration. Assert the supplied and planned names are empty for all three test arguments, then identify any alternate adapter/planner invocation responsible for the non-empty name. Keep coverage in `standard_procedure_test.go`.
+- [ ] Make only evidence-backed production changes after these boundaries are isolated. Run the three focused tests, adjacent interpreter/Host argument tests, and then local `go test ./... -json -timeout=300s` when a Go-capable checkout is available. Ignore CI/Actions.
+- [ ] Record the exact local checkout SHA and worktree state when local test execution is available; remote source inspection alone does not establish that the user's reported test binary was built from current `main`.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| GoSub faulting assignment replay | Recovery payload and transfer structures rechecked; nested stream dispatch still unisolated | 35% |
+| Repeated Selector handler re-entry and Err.Raise propagation | Test flow and handler-state contract confirmed; second dispatch/return boundary unresolved | 35% |
+| Host ParamArray positional argument binding | Host adapter copies Name verbatim; empty test literals conflict with rejection; planner/type boundary unresolved | 45% |
+| Focused regression tests | Existing test files identified; boundary assertions pending | 0% |
+| Adjacent and full local Go tests | Not run in this environment | 0% |
+
+No production code was changed in this pass: the three reports still conflict with at least one visible source-level contract, and changing Resume policy or relaxing ParamArray validation without locating the actual divergence would be speculative. The current branch target is `main`; CI/Actions are intentionally ignored.
