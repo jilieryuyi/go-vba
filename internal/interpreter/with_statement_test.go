@@ -390,7 +390,6 @@ func TestWithUDTImplicitFieldAssignmentWritesBackToOriginalVariable(t *testing.T
 func TestWithUDTResumeNextWritesBackThroughOriginalStorageCell(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	for name, value := range map[string]runtime.Variant{
-		"observed": runtime.Long(0),
 		"observedCount": runtime.Long(0),
 		"after": runtime.Long(0),
 	} {
