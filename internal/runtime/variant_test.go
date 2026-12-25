@@ -32,6 +32,45 @@ func (l *cleanupReentrantLease) Close() error {
 	return nil
 }
 
+// Paired snapshots share a lease only when their source leaves already
+// share the same ownership identity. Equal Host object pointers alone are
+// separate reference edges and must each acquire/release their own lease.
+func TestCloneOwnedObjectReferencesWithSharedReferencesUsesLeaseIdentity(t *testing.T) {
+	owner := &cleanupReentrantOwner{}
+	source, err := CloneOwnedObjectReferences(ObjectValue(owner))
+	if err != nil {
+		t.Fatalf("clone source ownership: %v", err)
+	}
+
+	baseline := owner.closes.Load()
+	first, second, err := CloneOwnedObjectReferencesWithSharedReferences(source, source)
+	if err != nil {
+		t.Fatalf("clone aliased roots: %v", err)
+	}
+	if err := CloseOwnedObjectReferences(CombineOwnedObjectReferenceTrees(first, second)); err != nil {
+		t.Fatalf("close aliased roots: %v", err)
+	}
+	if got := owner.closes.Load() - baseline; got != 1 {
+		t.Fatalf("aliased source roots released %d leases, want 1", got)
+	}
+
+	baseline = owner.closes.Load()
+	first, second, err = CloneOwnedObjectReferencesWithSharedReferences(ObjectValue(owner), ObjectValue(owner))
+	if err != nil {
+		t.Fatalf("clone distinct roots with equal object identity: %v", err)
+	}
+	if err := CloseOwnedObjectReferences(CombineOwnedObjectReferenceTrees(first, second)); err != nil {
+		t.Fatalf("close distinct roots: %v", err)
+	}
+	if got := owner.closes.Load() - baseline; got != 2 {
+		t.Fatalf("distinct object edges released %d leases, want 2", got)
+	}
+
+	if err := CloseOwnedObjectReferences(source); err != nil {
+		t.Fatalf("close source ownership: %v", err)
+	}
+}
+
 func TestVariantCleanupDrainRejectsReentrantDrain(t *testing.T) {
 	state := &objectReferenceCleanupState{}
 	owner := &cleanupReentrantOwner{}
