@@ -1884,16 +1884,25 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	// made re-entrantly by a provider Release callback. Those late candidates
 	// remain queued for the caller's explicit RetryCleanup boundary.
 	closeErr := tx.closeOwnersIsolated(ownersToClose)
-	// Commit is the terminal boundary for an eligible partial Clone rollback.
-	// Run that authorized retry now rather than merely arming the final-
-	// operation handoff (there may be no later Stage operation to trigger it).
-	// Ordinary owner cleanup is deliberately excluded: failed owners from the
-	// publication batch and owners queued before or reentrantly during Commit
-	// belong to a later explicit RetryCleanup call. This keeps Commit's
-	// isolated release batch from consuming unrelated obligations or making
-	// an implicit second Release attempt at an owner it just failed to close.
+	// Commit owns the terminal boundary for rejected Stage candidates created
+	// by its Release callbacks. Decide once, after the original isolated batch
+	// has fully exited, whether those candidates may be merged into this
+	// Commit: successful original cleanup always permits the attempt; failed
+	// original cleanup permits it only when a concurrent caller explicitly
+	// requested RetryCleanup while that callback was in flight.
+	tx.mu.Lock()
+	retryImmediate := tx.retryImmediateAfterTerminalCleanup
+	tx.retryImmediateAfterTerminalCleanup = false
+	tx.mu.Unlock()
+	var immediateErr error
+	if closeErr == nil || retryImmediate {
+		immediateErr = tx.closeImmediateOwnersIsolated()
+	}
+	// Commit is also the terminal boundary for an eligible partial Clone
+	// rollback. This retry remains restricted to clone scopes and never drains
+	// older owner obligations.
 	_, cloneRetryErr := tx.retryCleanupStatusMode(true, false)
-	if cleanupErr := errors.Join(closeErr, cloneRetryErr); cleanupErr != nil {
+	if cleanupErr := errors.Join(closeErr, immediateErr, cloneRetryErr); cleanupErr != nil {
 		return &AutomationOwnedReferenceCommitCleanupError{Err: cleanupErr}
 	}
 	return nil
@@ -2057,20 +2066,14 @@ func (tx *AutomationOwnedReferenceTransaction) closeOwnersIsolated(owners []*Aut
 			delete(tx.pendingOrder, owner)
 		}
 		tx.mu.Unlock()
-		// A committed transaction leaves re-entrant rejected candidates queued
-		// for explicit RetryCleanup. Other isolated cleanup paths retain the
-		// immediate-drain behavior.
+		// Commit drains its immediate queue once, after the complete original
+		// isolated batch has exited. Other isolated cleanup paths retain their
+		// existing immediate-drain behavior.
 		tx.mu.Lock()
 		committed := tx.state == AutomationOwnedReferenceTransactionCommitted
-		retryImmediate := tx.retryImmediateAfterTerminalCleanup
 		tx.mu.Unlock()
 		var immediateErr error
-		// A successful terminal owner release has no failed obligation to
-		// protect, so its reentrant rejected candidate is the next cleanup
-		// item. If that owner failed, retain the candidate for explicit retry
-		// unless a concurrent caller already requested RetryCleanup while the
-		// terminal callback was active.
-		if !committed || closeErr == nil || retryImmediate {
+		if !committed {
 			immediateErr = tx.closeImmediateOwnersIsolated()
 		}
 		cleanupErr = errors.Join(cleanupErr, closeErr, immediateErr)
@@ -2078,9 +2081,6 @@ func (tx *AutomationOwnedReferenceTransaction) closeOwnersIsolated(owners []*Aut
 	tx.mu.Lock()
 	tx.activeTerminalCleanupOperations--
 	tx.activeCleanupOperations--
-	if tx.activeTerminalCleanupOperations == 0 {
-		tx.retryImmediateAfterTerminalCleanup = false
-	}
 	// Isolated batches do not necessarily start a shared retry pass. Reconcile
 	// the ledger here as well, so an owner skipped due to an overlapping claim
 	// cannot leave an orphaned sequence after the other claimant has completed.
