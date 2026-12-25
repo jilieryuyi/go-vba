@@ -7980,3 +7980,21 @@ NaN
 | Runtime/interpreter/full suite | Not run here | 0% | Pending |
 
 **Verification boundary:** Source inspection only. No Go tests were executed and no pass is claimed.
+
+
+### 2026-12-26 — Follow-up: preserve procedure Resume targets and reconcile Commit reentrant cleanup boundaries
+
+- [x] Interpreter root-cause correction: an error-handler/GoSub rewrite can replace a nested lexical owner in the active `executionFrame.statements` stream. Named `Resume <label>` must still resolve against the original procedure-wide statement stream. `executionFrame` now snapshots `procedureStatements` and `procedureLabels` at procedure entry; named Resume resolves stateful and ordinary nested targets against that snapshot and restores it before applying the target. Existing regression: `TestResumeLabelTargetsNestedIfLabel`.
+- [x] Runtime cleanup contract reconciliation: distinguish (1) a terminal owner whose Release succeeds, allowing its newly reentrant rejected Stage candidate to be attempted immediately; (2) a terminal owner whose Release fails, retaining the reentrant candidate for explicit RetryCleanup; and (3) a non-blocking RetryCleanup explicitly requested while Commit's terminal Release callback is active, which authorizes Commit to merge/drain only the newly reentrant candidate after the callback returns. The new `retryImmediateAfterTerminalCleanup` marker records case (3) without consuming older queued owners.
+- [x] Corrected `TestAutomationOwnedReferenceCommitMergesReentrantCleanupAcrossConcurrentRetries` to actually issue its concurrent non-blocking RetryCleanup request while the outer Commit Release callback is blocked, before releasing that callback. Its subsequent retries still verify that the nested in-flight Release is never duplicated. This distinguishes it from `TestAutomationOwnedReferenceCommitRetainsReentrantRejectedStageCleanup`, which deliberately makes no overlapping retry request and expects deferral.
+- [x] Existing `TestAutomationOwnedReferenceTransactionReentrantStageReleaseFailureIsRetryable` exercises case (1): successful outer Release followed by failed first Release of the reentrant candidate, with the failure surfaced from Commit and the next attempt left for explicit RetryCleanup.
+- [ ] Run the focused interpreter and runtime regressions, then package/full suite on a checkout containing these commits. Source inspection only in this environment; Go tests were not executed and no passing result is claimed.
+
+| Work item | Implementation | Verification | Status |
+|---|---:|---:|---|
+| Nested If named Resume target | Original procedure statement/label snapshot retained across handler stream rewrites | 0% local test | Implemented, pending test |
+| Commit reentrant rejected Stage cleanup | Success/failure/explicit-overlap boundaries separated | 0% local test | Implemented, pending test |
+| Concurrent RetryCleanup regression contract | Test now explicitly requests retry while Commit callback is blocked | 0% local test | Implemented, pending test |
+| Runtime/interpreter/full suite | Not run here | 0% | Pending |
+
+**Verification boundary:** No Go tests were executed. Do not infer test success from the source changes; ignore CI/Actions as requested.
