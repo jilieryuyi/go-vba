@@ -1,3 +1,23 @@
+## 2026-12-26 — Runtime transaction cleanup retry and interpreter compile fixes
+
+Three reported issues were addressed in production code:
+
+1. `project_udt_autoload.go` compared the value-type `semantic.ResolvedType` to nil in two places. Both guards now rely on successful error return (`localErr == nil`); unknown-type handling remains unchanged.
+2. `StageBatch` retried a partial Clone rollback immediately after the clone layer had already attempted cleanup. It now retains that failed rollback scope and returns the initial failure without a duplicate Release. An explicit `RetryCleanup` owns the next attempt. Successfully cloned peer owners still receive their one initial cleanup attempt.
+3. Commit previously consumed rejected Stage candidates re-entered from a provider Release callback as part of its own cleanup pass. Commit now cleans its published owners in isolation and leaves those re-entrant rejected candidates queued for explicit `RetryCleanup`, preserving the observable `(committed, false)` intermediate lifecycle state.
+
+All related regression tests remain in the existing `internal/runtime/automation_owned_reference_test.go`; no new test files were added. Changes committed on `main` in the source commits listed in repository history. Focused and full local tests remain pending because the execution environment cannot resolve GitHub to create a local checkout. No test pass is claimed. CI/Actions are ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| UDT autoload compile repair | Corrected; compile pending | 90% |
+| Re-entrant Commit Stage cleanup isolation | Corrected; test pending | 85% |
+| StageBatch clone rollback retry count | Corrected; tests pending | 85% |
+| Focused/adjacent local tests | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+---
+
 ## 2026-12-26 — Interpreter persistent LValue and typed UDT field test corrections
 
 The three reported failures were handled as test-scope/ownership fixture mismatches:
