@@ -9146,3 +9146,20 @@ No Go tests were executed through GitHub source access.
 | Interpreter/full-suite verification | 0% | 0% | Pending |
 
 **Verification boundary:** GitHub source access cannot run Go tests. No pass is claimed. CI/Actions remain ignored.
+
+
+### 2026-12-26 — Scope GoSub boundary return to root execution and harden nested Resume lookup (reported 264 failures)
+
+- [x] Procedure GoSub regression: the previous eligibility predicate used `isProcedureLevel` alone. That flag is true for both a root script frame and a called procedure's root frame, so it incorrectly appended a synthetic Return marker inside procedure activations. The marker is now emitted only when both the current frame is the root execution frame and `callDepth == 0`; procedure-level numeric For retains its existing no-caller-restore behavior.
+- [x] Rewrote `nestedBranchTarget` as a single recursive lexical walk that returns the target's tail plus every enclosing block's remaining siblings and the procedure suffix. This removes the two-stage root-body lookup and makes the returned tail construction explicit at each nesting level.
+- [x] Source commits: `d24bc0c6` (scope GoSub marker to root execution), `bc45eff8` (recursive Resume lexical target walk).
+- [ ] Re-run `TestProcedureGoSubForBoundaryErrorUsesOnErrorHandler` in both Resume Next variants, top-level `TestGoSubIntoForBodyReportsUninitializedLoopThroughOnError`, and `TestResumeLabelTargetsNestedIfLabel`.
+- [ ] Re-run nested GoTo/Resume label tests, For/For Each GoSub boundary regressions, interpreter package, and full suite.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Procedure vs root GoSub caller restoration | 100% candidate fix | 0% | Pending focused test |
+| Nested lexical Resume tail construction | 100% candidate fix | 0% | Pending focused test |
+| Interpreter/full-suite verification | 0% | 0% | Pending |
+
+**Verification boundary:** Go tests were not run through GitHub source access. No pass is claimed. CI/Actions remain ignored.
