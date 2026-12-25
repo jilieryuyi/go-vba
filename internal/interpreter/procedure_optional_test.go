@@ -129,6 +129,8 @@ func TestOptionalByRefNestedMutationUsesIntermediateErrorHandler(t *testing.T) {
 				Body: parseStatementsForContext("target = target + 1\ncaptured = target\nErr.Raise 722, \"nested.optional.byref.intermediate\", \"intermediate handler test\""),
 			},
 			procedure("ReadCaptured", ast.FunctionProcedure, nil, variantType, "ReadCaptured = captured"),
+			procedure("ReadHandledNumber", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "ReadHandledNumber = handledNumber"),
+			procedure("ReadAfterCall", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "ReadAfterCall = afterCall"),
 			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure, Name: "ForwardOptionalByRef",
 				Parameters: []*ast.Parameter{{Name: "value", Type: variantType, Optional: true, Default: parseExpressionForContext("10"), Passing: ast.ByRef}},
@@ -155,8 +157,21 @@ func TestOptionalByRefNestedMutationUsesIntermediateErrorHandler(t *testing.T) {
 	if capturedErr != nil { t.Fatalf("read captured through module accessor: %v", capturedErr) }
 	if got, convErr := capturedValue.Int64(); convErr != nil || got != 31 { t.Fatalf("captured = %v (%v), want 31", capturedValue, convErr) }
 	assertLong("callerValue", 31)
-	assertLong("handledNumber", 722)
-	assertLong("afterCall", 2)
+	for _, check := range []struct {
+		name string
+		want int64
+	}{
+		{name: "ReadHandledNumber()", want: 722},
+		{name: "ReadAfterCall()", want: 2},
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(check.name))
+		if err != nil {
+			t.Fatalf("read module state through %s: %v", check.name, err)
+		}
+		if got, convErr := value.Int64(); convErr != nil || got != check.want {
+			t.Errorf("%s = %v (%v), want %d", check.name, value, convErr, check.want)
+		}
+	}
 	assertProcedureFrameRestored(t, ctx)
 }
 
