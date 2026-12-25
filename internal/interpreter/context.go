@@ -301,6 +301,7 @@ type moduleRuntime struct {
 type trackedVariantCleanup struct {
 	value runtime.Variant
 	token *CleanupDependencyToken
+	deferred bool
 }
 
 type trackedCloneCleanup struct {
@@ -343,8 +344,8 @@ type EvaluationContext struct {
 	pendingVariantCleanup    []trackedVariantCleanup
 	pendingCloneCleanup      []trackedCloneCleanup
 	cloneCleanupRetained     map[*runtime.PendingObjectReferenceCleanup]struct{}
-	pendingLValueCleanup         []trackedVariantCleanup
-	pendingLValueCleanupDeferred []trackedVariantCleanup
+pendingLValueCleanup []trackedVariantCleanup
+	lvalueCleanupDraining bool
 	pendingHostLeaseCleanup  []trackedCleanupObligation
 	pendingEnumeratorCleanup []trackedCleanupObligation
 	pendingTransactionCleanup []trackedCleanupObligation
