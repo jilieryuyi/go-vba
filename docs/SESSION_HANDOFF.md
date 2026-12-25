@@ -1,3 +1,22 @@
+## Continuation — current-main reconciliation (2026-12-26)
+
+- Latest main inspected: `ab95d1a75a13e9b8bf2e0ddb59b0d84be8bb45fa`. The prior source-audit entry's `b66408bf05279f3cc421422fea711266f2fea457` was the pre-documentation HEAD at that checkpoint; subsequent docs-only commits advanced main.
+- Rechecked the GoSub test fixture: `i = 2` is correctly concatenated into the VBA source after End With, preventing the While from remaining true forever. Expected target value remains 11.
+- Rechecked both competing-process child branches: they register Store cleanup assertions, explicitly close Gate and Store, verify context deadline, and return normally through Go testing rather than os.Exit.
+- Rechecked Windows root-relative Gate opening and LockFileEx acquisition. Preserve the no-delete-sharing invariant; no production defect is established by source inspection alone.
+- No fresh test output was supplied and no Go tests were executed. The GoSub and Windows cleanup changes remain runtime-unverified. Ignore CI/Actions.
+- Next run, against one exact checkout:
+  ```powershell
+  git rev-parse HEAD
+  go version
+  go test -count=1 -run='^TestGoSubReturnRestoresNestedLoopAndWithExecutionFrame$' -v -parallel=1 -timeout=30s ./internal/interpreter
+  go test -count=1 -run='^TestRecoveryLeaseGateSerializesCompetingProcess$' -v -parallel=1 -timeout=2m .
+  go test -count=1 -run='^TestRecoveryLeaseGateRootRelativeAcquisitionSerializesCompetingProcess$' -v -parallel=1 -timeout=2m .
+  ```
+  Capture OS/filesystem and complete outputs. If TempDir cleanup fails, inspect the child Store cleanup assertion and registry/root-handle diagnostics before considering further changes.
+
+---
+
 ## Continuation — GoSub loop fixture and Windows child cleanup (2026-12-26)
 
 - Commits: `fab9a6438aa0a0714c3067ade191a5166e0cc1c0` and `1d86541fb7c1b630f16b9442dfb69a3351503d7f`.
