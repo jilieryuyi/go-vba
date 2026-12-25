@@ -9086,3 +9086,22 @@ No Go tests were executed through GitHub source access.
 | Focused / full interpreter verification | 0% | 0% | Pending |
 
 **Verification boundary:** GitHub source connector cannot execute Go tests. No pass is claimed. CI/Actions remain ignored.
+
+
+### 2026-12-26 — Binary UDT rollback, deferred Resume-label validation, and top-level numeric For GoSub (reported 266 failures)
+
+- [x] Binary declaration-stream UDT Get: removed the special incomplete-EOF commit on decoder errors. The staged Binary read now leaves both destination and cursor unchanged for any malformed composite payload, including a truncated Variant element. Direct raw byte reads retain their existing short-read semantics. 
+- [x] Resume labels: added `validateProcedureResumeLabelTargets` as a post-normal-completion validation pass. Reachable Resume statements still execute their runtime active-error check first, so bare/inactive `Resume Recovery` continues to produce VBA error 20; unreachable named Resume labels are still rejected after normal stream completion.
+- [x] Numeric For GoSub: caller restoration is now scoped to direct top-level execution (`callDepth == 0`) and appended after the final synthetic boundary for either For or For Each. Procedure activations retain their established procedure-stream behavior, including `TestProcedureGoSubForBoundaryErrorUsesOnErrorHandler` expecting `afterGoSub=0`. The existing Resume Next marker-dispatch path consumes the return frame only after the final boundary.
+- [x] Source commits: `f6b3b071` (scope GoSub marker), `acbb1660` (Binary UDT and call sites), `8f2069d2` (deferred Resume label validation).
+- [ ] Run focused Binary/Random malformed UDT test; Resume inactive-error and static missing-label tests; top-level numeric For GoSub test; and procedure-level numeric For handler regression.
+- [ ] Then run adjacent file-I/O and GoSub/Resume tests, interpreter package, and full suite.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Malformed Binary UDT cursor rollback | 100% candidate fix | 0% | Pending focused test |
+| Resume static target validation without masking Error 20 | 100% candidate fix | 0% | Pending focused tests |
+| Top-level numeric For GoSub caller restoration | 100% candidate fix | 0% | Pending top-level and procedure regressions |
+| Interpreter/full-suite verification | 0% | 0% | Pending |
+
+**Verification boundary:** GitHub source access cannot execute Go tests. No test pass is claimed. CI/Actions remain ignored.
