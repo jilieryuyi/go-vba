@@ -8403,27 +8403,28 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 				// caller continuation when recovery is nested in a loop/branch.
 				// Numeric For transfers have no marker and retain their distinct
 				// procedure-tail behavior.
-				if c.resumeState.goSubReturnOnResumeNext && len(frame.goSubReturnStack) > 0 ||
-					(suspendIndex >= 0 && suspendIndex+1 < len(frame.statements) && len(frame.goSubReturnStack) > 0) {
+				markerFound := c.resumeState.goSubReturnOnResumeNext
+				if !markerFound && suspendIndex >= 0 && suspendIndex+1 < len(frame.statements) {
 					if boundary, ok := frame.statements[suspendIndex].(*ast.ErrorStatement); ok && boundary != nil && boundary.Synthetic {
-						if _, returnMarker := frame.statements[suspendIndex+1].(*ast.ReturnStatement); returnMarker {
-							returnedFrame := frame.goSubReturnStack[len(frame.goSubReturnStack)-1]
-							frame.goSubReturnStack = frame.goSubReturnStack[:len(frame.goSubReturnStack)-1]
-							frame.statements = returnedFrame.statements
-							frame.labels = returnedFrame.labels
-							frame.pc = returnedFrame.pc
-							frame.swappedScope = returnedFrame.swappedScope
-							if len(continuation) > 0 {
-								frame.resumeState.withStack = savedWithStack
-								frame.resumeState.withCellStack = savedWithCellStack
-								insertAt := frame.pc
-								block := &ast.BlockStatement{Statements: continuation}
-								frame.statements = append(frame.statements[:insertAt], append([]ast.Statement{block}, frame.statements[insertAt:]...)...)
-							}
-							c.resumeState.goSubReturnOnResumeNext = false
-							goto resumeNextComplete
-						}
+						_, markerFound = frame.statements[suspendIndex+1].(*ast.ReturnStatement)
 					}
+				}
+				if markerFound && len(frame.goSubReturnStack) > 0 {
+					returnedFrame := frame.goSubReturnStack[len(frame.goSubReturnStack)-1]
+					frame.goSubReturnStack = frame.goSubReturnStack[:len(frame.goSubReturnStack)-1]
+					frame.statements = returnedFrame.statements
+					frame.labels = returnedFrame.labels
+					frame.pc = returnedFrame.pc
+					frame.swappedScope = returnedFrame.swappedScope
+					if len(continuation) > 0 {
+						frame.resumeState.withStack = savedWithStack
+						frame.resumeState.withCellStack = savedWithCellStack
+						insertAt := frame.pc
+						block := &ast.BlockStatement{Statements: continuation}
+						frame.statements = append(frame.statements[:insertAt], append([]ast.Statement{block}, frame.statements[insertAt:]...)...)
+					}
+					c.resumeState.goSubReturnOnResumeNext = false
+					goto resumeNextComplete
 				}
 				if len(continuation) > 0 {
 					frame.resumeState.withStack = savedWithStack
