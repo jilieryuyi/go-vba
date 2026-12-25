@@ -1,3 +1,23 @@
+## 2026-12-26 — Interpreter UDT module-scope and Err.Source test corrections
+
+The three newly reported failures were traced to test scope restoration and an outdated Err.Source expectation:
+
+1. `TestTypedObjectUDTArrayFieldWholeAssignmentProjectsInterfaceElements` evaluated `source.Items` after `ExecuteModule` restored the root environment. The test now temporarily activates the registered module's variable environment/current module while reading projected interface elements, then restores the root scope.
+2. `TestMultidimensionalUDTArrayNestedFieldMixedByRefAndByVal` had the same issue when reading module-level `observedSnapshot`. It now evaluates the variable with the owning module scope active.
+3. `TestByRefVariantUDTArrayMutationSurvivesForwardedSubscriptError` expected an empty `Err.Source`, but the runtime-generated error is attributed to the innermost failing procedure. The assertion now expects `InnerMutateThenIndexPastEnd`, consistent with the interpreter's runtime error source attribution.
+
+Commits: `4fc99c2`, `2ab7ba3`, `531258c`. Existing test files only; no production code changes. Focused, adjacent, and full Go tests remain pending; no passing result is claimed. CI/Actions are ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Typed object UDT array test scope | Corrected; runtime pending | 85% |
+| Multidimensional UDT snapshot test scope | Corrected; runtime pending | 85% |
+| Forwarded subscript Err.Source expectation | Corrected; runtime pending | 85% |
+| Focused/adjacent interpreter tests | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+---
+
 ## 2026-12-26 — Host cleanup retry and dependency scheduling
 
 The three reported failures were traced to two test-fixture mismatches and one lifecycle-boundary defect:
