@@ -123,7 +123,13 @@ func TestInvokePublicProcedurePreservesPublicUDTIdentityAcrossProjects(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := target.InvokePublicProcedure("Api", "Echo", []ProjectProcedureArgument{{Reference: reference}})
+	// The public bridge models VBA ByVal: read the source value and pass a
+	// detached value, rather than attaching a ByRef storage reference.
+	value, err := reference.cell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := target.InvokePublicProcedure("Api", "Echo", []ProjectProcedureArgument{{Value: value}})
 	if err != nil {
 		t.Fatal(err)
 	}
