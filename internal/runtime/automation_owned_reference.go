@@ -1810,18 +1810,14 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	tx.reserveCleanupOrderLocked(ownersToClose)
 	tx.mu.Unlock()
 	closeErr := tx.closeOwners(ownersToClose)
-	// Commit is the terminal boundary for a retained partial Clone rollback.
-	// Run the authorized retry now, rather than merely arming the final-
+	// Commit is the terminal boundary for an eligible partial Clone rollback.
+	// Run that authorized retry now rather than merely arming the final-
 	// operation handoff (there may be no later Stage operation to trigger it).
-	// A concurrent RetryCleanup that overlapped Commit's Release callback
-	// owns the next ordinary-owner retry boundary. Preserve reentrant Stage
-	// owners for that explicit pass; otherwise Commit itself must drain them
-	// and report any failed Release as a committed cleanup error.
-	// Commit's isolated terminal release batch owns only the owners detached
-	// during publication. A failed Release from that batch is a separate
-	// retry obligation, and owners queued before or reentrantly during Commit
-	// belong to an explicit RetryCleanup call. The terminal handoff here is
-	// therefore limited to partial-Clone rollback scopes.
+	// Ordinary owner cleanup is deliberately excluded: failed owners from the
+	// publication batch and owners queued before or reentrantly during Commit
+	// belong to a later explicit RetryCleanup call. This keeps Commit's
+	// isolated release batch from consuming unrelated obligations or making
+	// an implicit second Release attempt at an owner it just failed to close.
 	_, cloneRetryErr := tx.retryCleanupStatusMode(true, false)
 	if cleanupErr := errors.Join(closeErr, cloneRetryErr); cleanupErr != nil {
 		return &AutomationOwnedReferenceCommitCleanupError{Err: cleanupErr}
