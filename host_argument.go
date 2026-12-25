@@ -718,34 +718,13 @@ func (t *publicHostArgumentTransactionAdapter) ReadArray(ctx context.Context, lo
 	// receive an independent object-reference tree: Variant.Clone intentionally
 	// drops native object leases, while CloneOwnedObjectReferences retains
 	// native owners and preserves ordinary Host object identity.
-	owned, cloneErr := runtime.CloneOwnedObjectReferences(value.inner)
+	// Clone the value and metadata default as one ownership graph. If the
+	// same native wrapper occurs in both roots (or multiple times within the
+	// array), the returned views share one lease and one idempotent close state.
+	owned, ownedDefault, cloneErr := runtime.CloneOwnedObjectReferencesWithSharedReferences(value.inner, converted.ElementDefault)
 	if cloneErr != nil {
 		_, retainErr := t.retainPendingCloneCleanup(cloneErr)
-		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, errors.Join(fmt.Errorf("clone Host array snapshot ownership: %w", cloneErr), retainErr)
-	}
-	// Array metadata is part of the returned value's ownership graph too.
-	// In particular, ElementDefault may contain a native object reference even
-	// when no current array element refers to that object.
-	ownedDefault, defaultCloneErr := runtime.CloneOwnedObjectReferences(converted.ElementDefault)
-	if defaultCloneErr != nil {
-		cloneToken, retainCloneErr := t.retainPendingCloneCleanup(defaultCloneErr)
-		if cleanupErr := closeHostStageSnapshot(owned); cleanupErr != nil {
-			var pending *runtime.PendingObjectReferenceCleanup
-			var retainStageErr error
-			if errors.As(defaultCloneErr, &pending) && pending != nil {
-				// Metadata default cloning follows the array snapshot clone;
-				// rollback must complete before releasing the earlier snapshot.
-				retainStageErr = t.retainPendingDependentStageCleanup(owned, cloneToken)
-			} else {
-				retainStageErr = t.retainPendingStageCleanup(owned)
-			}
-			return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, errors.Join(
-				fmt.Errorf("clone Host array metadata default ownership: %w", defaultCloneErr),
-				fmt.Errorf("cleanup Host array snapshot after metadata clone failure: %w", cleanupErr),
-				retainCloneErr, retainStageErr,
-			)
-		}
-		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, errors.Join(fmt.Errorf("clone Host array metadata default ownership: %w", defaultCloneErr), retainCloneErr)
+		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, errors.Join(fmt.Errorf("clone Host array snapshot and metadata ownership: %w", cloneErr), retainErr)
 	}
 	resultMetadata := converted.Clone()
 	resultMetadata.ElementDefault = ownedDefault
@@ -775,50 +754,29 @@ func (t *publicHostArgumentTransactionAdapter) StageArray(ctx context.Context, l
 	// transaction that keeps the staged value must acquire its own references
 	// before returning. This keeps native wrappers alive during callback
 	// execution without transferring the interpreter's ownership to the Host.
-	staged, cloneErr := runtime.CloneOwnedObjectReferences(value)
+	// Clone the staged array and declaration default as one ownership
+	// graph. Repeated references to the same native wrapper share a lease,
+	// avoiding duplicate Retain calls while keeping metadata-only defaults alive.
+	staged, stagedDefault, cloneErr := runtime.CloneOwnedObjectReferencesWithSharedReferences(value, converted.ElementDefault)
 	if cloneErr != nil {
 		_, retainErr := t.retainPendingCloneCleanup(cloneErr)
-		return errors.Join(fmt.Errorf("clone Host array stage snapshot ownership: %w", cloneErr), retainErr)
+		return errors.Join(fmt.Errorf("clone Host array stage and metadata ownership: %w", cloneErr), retainErr)
 	}
-	stagedDefault, defaultCloneErr := runtime.CloneOwnedObjectReferences(converted.ElementDefault)
-	if defaultCloneErr != nil {
-		cloneToken, retainCloneErr := t.retainPendingCloneCleanup(defaultCloneErr)
-		if closeErr := closeHostStageSnapshot(staged); closeErr != nil {
-			var pending *runtime.PendingObjectReferenceCleanup
-			var retainStageErr error
-			if errors.As(defaultCloneErr, &pending) && pending != nil {
-				// The default clone was acquired after the array snapshot. Its
-				// rollback must complete before the earlier snapshot is released.
-				retainStageErr = t.retainPendingDependentStageCleanup(staged, cloneToken)
-			} else {
-				retainStageErr = t.retainPendingStageCleanup(staged)
-			}
-			defaultCloneErr = errors.Join(defaultCloneErr, fmt.Errorf("release partial Host array stage snapshot: %w", closeErr), retainStageErr)
-		}
-		return fmt.Errorf("clone Host array stage metadata ownership: %w", errors.Join(defaultCloneErr, retainCloneErr))
-	}
-	// Reuse the callback-scoped default snapshot rather than cloning the
-	// converted metadata default and immediately abandoning that extra lease.
 	hostMetadata := hostArrayMetadataFromRuntimeWithDefault(converted, Value{inner: stagedDefault})
 	stageErr := callPublicHostTransactionCallback("StageArray", func() error {
 		return arrayTransaction.StageArray(t.callbackContext(ctx), HostArgumentLocation{identity: location.Identity, handle: location.Handle}, Value{inner: staged}, hostMetadata)
 	})
 
-	// Release in reverse acquisition order: metadata default, then array tree.
-	defaultCloseErr := closeHostStageSnapshot(stagedDefault)
-	arrayCloseErr := closeHostStageSnapshot(staged)
-	// Keep pending values in acquisition order (array first, metadata default
-	// second); Close retries them in reverse acquisition/release order.
-	if arrayCloseErr != nil {
-		// Successful sibling releases are already marked in the Variant tree.
-		retainErr := t.retainPendingStageCleanup(staged)
-		arrayCloseErr = errors.Join(fmt.Errorf("release Host array stage callback snapshot: %w", arrayCloseErr), retainErr)
+	// Both callback arguments may alias the same native lease. Keep them in
+	// one cleanup root so a failed Release is attempted only once per cleanup
+	// pass and remains retryable without double-releasing shared leaves.
+	combinedSnapshot := runtime.CombineOwnedObjectReferenceTrees(staged, stagedDefault)
+	closeErr := closeHostStageSnapshot(combinedSnapshot)
+	if closeErr != nil {
+		retainErr := t.retainPendingStageCleanup(combinedSnapshot)
+		closeErr = errors.Join(fmt.Errorf("release Host array stage callback snapshot: %w", closeErr), retainErr)
 	}
-	if defaultCloseErr != nil {
-		retainErr := t.retainPendingStageCleanup(stagedDefault)
-		defaultCloseErr = errors.Join(fmt.Errorf("release Host array stage metadata snapshot: %w", defaultCloseErr), retainErr)
-	}
-	return errors.Join(stageErr, defaultCloseErr, arrayCloseErr)
+	return errors.Join(stageErr, closeErr)
 }
 
 func callPublicHostTransactionResult[T any](name string, callback func() (T, error), zero T) (value T, err error) {
