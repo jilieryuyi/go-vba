@@ -1,3 +1,13 @@
+## Continuation — recovery-gate source audit checkpoint (2026-12-26)
+
+- Plan/status checkpoint: Windows recovery-gate source audit completed; no source defect established and no code changed. Preserve the production gate's no-`FILE_SHARE_DELETE` behavior.
+- The focused scope is four tests, not only the three fixture/teardown tests: include `TestRecoveryLeaseGateRootRelativeAcquisitionSerializesCompetingProcess`, which was the active test in the last truncated suite excerpt.
+- Run on exact current main: `go test -count=1 -run='^(TestRecoveryGateIdentityRejectsRootRelativeEntryReplacement|TestRecoveryGateRootOpenerRejectsReplacementRoot|TestRecoveryLeaseGateSerializesCompetingProcess|TestRecoveryLeaseGateRootRelativeAcquisitionSerializesCompetingProcess)$' -v -parallel=1 -timeout=2m .`
+- Record `git rev-parse HEAD`, `go version`, OS/filesystem, and complete output. If it fails, isolate the failing test and preserve parent/child output and timeout stack. Do not use CI/Actions.
+- No Go tests executed in this GitHub-only session; runtime status remains pending.
+
+---
+
 ## Continuation — Windows recovery-gate replacement fixture and process cleanup
 
 - Test/source commit: `0d00a180d25f187322dcafbfec07701bbe1818c1`.
