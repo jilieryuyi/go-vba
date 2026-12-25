@@ -2160,8 +2160,8 @@ func TestFunctionReturnTransfersCOMOwnershipBeforeFrameCleanup(t *testing.T) {
 	if err := runtime.CloseOwnedObjectReferences(result); err != nil {
 		t.Fatalf("release returned result: %v", err)
 	}
-	if err := ctx.Variables.Close(); err != nil {
-		t.Fatalf("close caller environment: %v", err)
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close caller context: %v", err)
 	}
 	if state.releases != 4 {
 		t.Fatalf("final COM Release count = %d, want 4", state.releases)
@@ -2191,8 +2191,8 @@ func TestProcedureFrameCleanupDoesNotReleaseBorrowedByRefObject(t *testing.T) {
 	if _, err := ctx.Variables.Get("source"); err != nil {
 		t.Fatalf("caller object became unavailable after ByRef call: %v", err)
 	}
-	if err := ctx.Variables.Close(); err != nil {
-		t.Fatalf("close caller environment: %v", err)
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close caller context: %v", err)
 	}
 	if state.releases != 1 {
 		t.Fatalf("caller environment Release count = %d, want 1", state.releases)
