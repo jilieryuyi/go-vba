@@ -34119,5 +34119,20 @@ func registerFileTransactionStoreCleanup(t *testing.T, store interface{ Close() 
 		if err := store.Close(); err != nil {
 			t.Errorf("close file-backed transaction test store: %v", err)
 		}
+		leaseStore, ok := store.(*FileHostArgumentTransactionMutationBatchRecoveryLeaseStore)
+		if !ok {
+			return
+		}
+		if leaseStore.rootHandle != nil {
+			t.Errorf("recovery lease store root handle remains open after Close")
+		}
+		registry := &hostArgumentTransactionMutationBatchRecoveryGateRegistry
+		registry.Lock()
+		defer registry.Unlock()
+		for gatePath, entry := range registry.entries {
+			if filepath.Dir(gatePath) == leaseStore.root {
+				t.Errorf("recovery lease gate remains registered after test cleanup: path=%q refs=%d", gatePath, entry.refs)
+			}
+		}
 	})
 }
