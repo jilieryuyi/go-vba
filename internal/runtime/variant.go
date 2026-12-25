@@ -1475,7 +1475,7 @@ func (err *ObjectReferenceCallbackPanicError) Error() string {
 	if err == nil {
 		return "COM object AddRef callback panicked"
 	}
-	message := fmt.Sprintf("COM object AddRef panicked: %v", err.Value)
+	message := "COM object AddRef panicked: " + describeAutomationPanicValue(err.Value)
 	if err.Cleanup != nil {
 		return message + "\n" + err.Cleanup.Error()
 	}
