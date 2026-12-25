@@ -1,6 +1,6 @@
 ## Continuation — Windows recovery-lease TempDir cleanup validation
 
-- Current `main` head at handoff: `66ce4c3bd4a7b4ad1fdd4b894c57cc34e1c6ec72`.
+- Code baseline inspected: `66ce4c3bd4a7b4ad1fdd4b894c57cc34e1c6ec72`; the subsequent checkpoint commits modify documentation only.
 - Re-read the three reported tests. Both competing-process children explicitly call `store.Close()`; both parent paths register `registerFileTransactionStoreCleanup`. The crash test parent registers the helper after reopening the Store; the crash child intentionally exits with its Store open.
 - Do not infer the Windows TempDir failure is fixed from source inspection. The remaining question is whether the current main revision was actually tested and, if so, which native handle remains open.
 - This session had GitHub file/commit access but no connected repository shell or Windows Go runtime; shallow clone failed because github.com DNS was unavailable. No Go tests were run.
