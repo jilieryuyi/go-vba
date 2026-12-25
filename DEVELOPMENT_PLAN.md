@@ -1,3 +1,30 @@
+## 2026-12-26 — Restore StageBatch partial-Clone retry and Commit-owned reentrant cleanup
+
+- [x] Traced the two partial-Clone failures to StageBatch: after CloneOwnedAutomationValue made its initial rollback attempt, the batch retained the failed scope but returned without the transaction retry expected by the regression contract. A peer StageBatch may still be in flight; that does not prevent retrying this distinct rollback scope.
+- [x] After releasing successful peer candidates in isolation, StageBatch now invokes retryCleanupStatusMode(true, false). This retries only retained partial-Clone scopes, never unrelated pending owners. A second failure remains queued for Commit or explicit RetryCleanup.
+- [x] Traced the reentrant Commit failure: closeRejectedStage published a rejected owner while Commit's terminal Release callback was active, but Commit's post-publication retry intentionally excluded ordinary owners. Added a narrow Commit-owned handoff: snapshot pendingImmediate before invoking callbacks, mark rejected Stage owners created during terminal callbacks as immediate, then isolate and close only newly published owners after the Commit batch returns.
+- [x] Pre-existing queued owners remain excluded from Commit's callback handoff and remain available to explicit RetryCleanup; failed reentrant owners are retained and their first cleanup error is included in AutomationOwnedReferenceCommitCleanupError.
+- [x] Kept changes in existing internal/runtime/automation_owned_reference.go; no test files added and no assertions weakened. Commit: e69d4e21aaae32a8d8a04788fc28585a807de792.
+- [ ] Run the focused regressions: TestAutomationOwnedReferenceCommitRetainsInflightPartialCloneCleanup, TestAutomationOwnedReferenceFailedStageBatchDoesNotCompleteWhileAnotherBatchIsInFlight, and TestAutomationOwnedReferenceTransactionReentrantStageReleaseFailureIsRetryable.
+- [ ] Also rerun the earlier Commit isolation regressions, especially TestAutomationOwnedReferenceTransactionRetryDoesNotOverlapCommitRelease and TestAutomationOwnedReferenceTransactionReentrantStageDuringCommitQueuesCleanup, to ensure older queued owners are not consumed. Then run all runtime/interpreter tests and go test ./... -json -timeout=300s in a Go-capable environment. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Automation owned-reference StageBatch partial-Clone retry | Batch now retries only clone rollback scopes while preserving unrelated owner queues; focused verification pending | 95% |
+| Automation owned-reference Commit reentrant rejected Stage cleanup | Commit now drains only newly published terminal-callback owners and reports their first cleanup failure; focused verification pending | 95% |
+| Automation owned-reference Commit cleanup isolation | Older independently queued owners remain reserved for explicit RetryCleanup; regression verification pending | 90% |
+| Recursive GoSub caller Resume Next fixture | Remaining direct internal-state setup replaced with actual VBA statement; focused runtime verification pending | 98% |
+| Named Property Set shared-source fixture lifetime | Context-owned fixture root present; focused runtime verification pending | 95% |
+| Public Host class-member Context admission | Shared Context+instance lease applied; runtime verification pending | 90% |
+| GoSub faulting assignment retry | Separate runtime behavior still requires targeted reproduction and tracing | 35% |
+| Second Selector Err.Raise propagation | Separate outstanding issue | 35% |
+| Host ParamArray argument-name discrepancy | Separate outstanding issue | 45% |
+| Focused/full local Go tests | Not run in this environment | 0% |
+
+No local Go tests were run in this environment. The three reported failures have source-level fixes, but the new handoff must be validated against both the newly failing tests and the older Commit isolation tests before considering it complete. CI/Actions remain ignored.
+
+---
+
 ## 2026-12-26 — Establish recursive GoSub retry caller state through VBA
 
 - [x] Audited the remaining recursive GoSub Resume retry fixture `TestRecursiveResumeRetryInsideGoSubRestoresEachActivation` in the existing `internal/interpreter/resume_test.go`.
