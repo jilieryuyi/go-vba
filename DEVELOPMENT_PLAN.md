@@ -4463,3 +4463,22 @@ No Go test pass is claimed by this source-only audit.
 | Local focused/package verification | Pending local Go execution | 0% |
 
 No production code was changed and no Go test pass is claimed by this source-only audit.
+
+
+### Follow-up: partial-Clone retry and terminal lifecycle regression audit (2026-12-25)
+
+- [x] Re-read the current-main StageBatch failure path: a provider-returned partial Clone is first rolled back by CloneOwnedAutomationValue; the transaction retains the cleanup scope with the batch's pre-reserved acquisition sequence. Ordinary Release failures are eligible for the StageBatch-owned retry, while panic-classified cleanup remains deferred to an explicit/terminal retry boundary.
+- [x] Re-read retryCleanupStatus: overlapping cleanup passes may still make progress on independently claimed owners, but do not retry clone rollback scopes while another provider cleanup callback is active. Clone scope identity is tracked separately in inFlightCloneCleanup.
+- [x] Re-read LifecycleStatus: completion requires a terminal business state, no deferred retry marker, no active operations/cleanup callbacks, and empty owner/clone/immediate queues. When cleanupMu is already held, it fails closed with cleanupComplete=false rather than waiting for a provider callback.
+- [x] Confirmed the existing automation_owned_reference_test.go contains focused regressions for Rollback racing a partial Clone, Commit after the admitted StageBatch quiesces, and a failed StageBatch completing while a peer StageBatch remains blocked. These assert exact Release-attempt counts, retained clone scopes, and lifecycle completion.
+- [ ] Execute the three focused regressions and the broader owned-reference runtime tests locally (including race detection where supported); source review is not a substitute for execution.
+- [ ] If a focused test fails on current main, capture the exact assertion and stack before modifying cleanup ordering or retry boundaries.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Partial-Clone failure/retry source-path audit | Complete | 100% |
+| Existing Rollback/Commit/peer-batch regression coverage audit | Complete | 100% |
+| Local focused and race verification | Pending local Go execution | 0% |
+| Full runtime package verification | Pending local Go execution | 0% |
+
+No production code was changed in this follow-up, and no Go test pass is claimed. CI/Actions results remain ignored.
