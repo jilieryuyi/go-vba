@@ -4149,3 +4149,31 @@ The change is source-reviewed, but this GitHub editing session cannot execute th
 
 
 - [x] Follow-up cleanup: removed the obsolete global cleanup-registration version counter and corrected the `Close` comment to describe the actual queue-turn rule. Pending work is now determined by the authoritative three cleanup queues after all eligible queues have run, rather than a version change that cannot distinguish later queues from already-visited queues.
+
+
+## 2026-12-25 — Triage malformed dynamic Variant-array UDT stream and nested Resume / owned-reference timeouts
+
+### Report baseline
+
+- [x] Confirmed the requested target is the repository default branch `main`; current inspected HEAD is `5ed3356713606f33d65d015f70387ecf2ad1227e`.
+- [x] Recorded the supplied failure baseline: 256 failing tests, with the three retained reports covering dynamic Variant-array UDT stream decoding, nested Caller Resume retry, and concurrent owned-reference cleanup.
+- [x] Kept the work grouped in the existing module files: `internal/interpreter/get_put_file_test.go`, `internal/interpreter/on_error_test.go`, and `internal/runtime/automation_owned_reference_test.go`. No new test files are planned.
+
+### Work items
+
+- [ ] **UDT stream decoder — investigate first.** Trace the Random-mode dynamic Variant-array descriptor and per-element payload consumption, including truncated non-final/final elements. Verify that decode failure leaves every destination field unchanged and preserves the Random record cursor/Loc bookkeeping. The supplied report's line number must be reconciled against current `main` before treating it as a current-source location.
+- [ ] **Nested Caller Resume — isolate retry loop.** Trace the first callee handler fault, the outer handler's saved retry continuation, and the second callee invocation. Determine why the caller's `Resume` does not make forward progress. Treat repeated `ProjectExecutionCoordinator.snapshotFor` frames as the error-reporting path observed during the loop, not as proof that snapshot locking is the root cause.
+- [ ] **Owned-reference concurrent retry — isolate gate handoff.** Reproduce the sequence: initial Close retains a failed owner; first RetryCleanup enters the second Release callback and blocks; concurrent RetryCleanup must return non-blockingly without invoking Release again; first retry then completes and drains the queue. Inspect the exact lock/gate ownership and callback boundary before changing synchronization.
+- [ ] Add or adjust regression assertions only in the existing same-module test files. Preserve the current retry, LIFO release, reentrancy, and destination-atomicity contracts.
+- [ ] Run each focused test, adjacent tests in the same module, affected package tests, then `go test ./...` locally when a synchronized Go checkout is available. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Confirm main HEAD and record failure baseline | Complete | 100% |
+| Dynamic Variant-array UDT stream root-cause analysis | In progress; source inspection only | 35% |
+| Caller Resume retry-loop root-cause analysis | In progress; source inspection only | 25% |
+| Owned-reference concurrent retry root-cause analysis | In progress; source inspection only | 30% |
+| Regression fixes and focused verification | Not started | 0% |
+| Adjacent/package/full local verification | Not started | 0% |
+
+No production or test fix is claimed in this triage entry. This GitHub editing session has not executed Go tests; no test pass is claimed. CI/Actions are ignored.
