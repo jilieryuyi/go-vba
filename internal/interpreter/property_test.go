@@ -6197,8 +6197,8 @@ func TestNestedPropertyGetFailurePreventsOuterIndexedSetterDispatch(t *testing.T
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
-				{Name: "letCalls", Type: longType},
-				{Name: "setCalls", Type: longType},
+				{Name: "letCallCount", Type: longType},
+				{Name: "setCallCount", Type: longType},
 			}},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyLetProcedure,
@@ -6207,7 +6207,7 @@ func TestNestedPropertyGetFailurePreventsOuterIndexedSetterDispatch(t *testing.T
 					{Name: "index", Type: longType, Passing: ast.ByVal},
 					{Name: "newValue", Type: longType, Passing: ast.ByVal},
 				},
-				Body: parseStatementsForContext("letCalls = letCalls + 1"),
+				Body: parseStatementsForContext("letCallCount = letCallCount + 1"),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertySetProcedure,
@@ -6216,19 +6216,19 @@ func TestNestedPropertyGetFailurePreventsOuterIndexedSetterDispatch(t *testing.T
 					{Name: "index", Type: longType, Passing: ast.ByVal},
 					{Name: "newValue", Type: variantType, Passing: ast.ByVal},
 				},
-				Body: parseStatementsForContext("setCalls = setCalls + 1"),
+				Body: parseStatementsForContext("setCallCount = setCallCount + 1"),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyGetProcedure,
 				Name: "LetCalls",
 				ReturnType: longType,
-				Body: parseStatementsForContext("LetCalls = letCalls"),
+				Body: parseStatementsForContext("LetCalls = letCallCount"),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyGetProcedure,
 				Name: "SetCalls",
 				ReturnType: longType,
-				Body: parseStatementsForContext("SetCalls = setCalls"),
+				Body: parseStatementsForContext("SetCalls = setCallCount"),
 			},
 		},
 	}
@@ -6444,7 +6444,7 @@ func TestClassPropertyLetByRefValueParameterChecksNumericRangeBeforeRounding(t *
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
-				{Name: "stored", Type: longType},
+				{Name: "storedValue", Type: longType},
 				{Name: "calls", Type: longType},
 			}},
 			&ast.ProcedureDeclaration{
@@ -6457,13 +6457,13 @@ func TestClassPropertyLetByRefValueParameterChecksNumericRangeBeforeRounding(t *
 				Kind: ast.PropertyGetProcedure,
 				Name: "Stored",
 				ReturnType: longType,
-				Body: parseStatementsForContext("Stored = stored"),
+				Body: parseStatementsForContext("Stored = storedValue"),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyLetProcedure,
 				Name: "Value",
 				Parameters: []*ast.Parameter{{Name: "newValue", Type: longType, Passing: ast.ByRef}},
-				Body: parseStatementsForContext("calls = calls + 1\nstored = newValue"),
+				Body: parseStatementsForContext("calls = calls + 1\nstoredValue = newValue"),
 			},
 		},
 	}
