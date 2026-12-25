@@ -169,15 +169,24 @@ func TestBootstrappedTransitiveProjectCallUsesSemanticBindingAndTerminalContext(
 	}
 }
 
-func TestNewEvaluationContextFromProjectRequiresRuntimeContextsForProjectReferences(t *testing.T) {
-	library, _ := project.New("Library")
-	consumer, _ := project.New("Consumer")
+func TestNewEvaluationContextFromProjectAllowsCompileTimeOnlyReferenceWithoutRuntimeContext(t *testing.T) {
+	library, err := project.New("Library")
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumer, err := project.New("Consumer")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := consumer.AddProjectReference("Lib", library); err != nil {
 		t.Fatal(err)
 	}
 	ctx, analysis, err := NewEvaluationContextFromProject(consumer, nil)
-	if err == nil || ctx != nil || analysis == nil {
-		t.Fatalf("context=%v analysis=%v err=%v; want missing-reference failure", ctx, analysis != nil, err)
+	if err != nil || ctx == nil || analysis == nil {
+		t.Fatalf("context=%v analysis=%v err=%v; compile-time-only reference must not require a runtime context", ctx, analysis != nil, err)
+	}
+	if ctx.projectIdentity != consumer.Identity() {
+		t.Fatalf("context project identity = %q, want %q", ctx.projectIdentity, consumer.Identity())
 	}
 }
 
