@@ -281,6 +281,7 @@ func TestWithInsideForEachResumeNextPreservesReceiverAndEnumerator(t *testing.T)
 		"items": runtime.ObjectValue(collection),
 		"item": runtime.Long(0),
 		"count": runtime.Long(0),
+		"tailRuns": runtime.Long(0),
 	} {
 		if err := ctx.DeclareVariable(name, value); err != nil {
 			t.Fatal(err)
@@ -295,6 +296,7 @@ func TestWithInsideForEachResumeNextPreservesReceiverAndEnumerator(t *testing.T)
 			"      missingWithLoopVariable = 1\n" +
 			"    End If\n" +
 			"    .Value = .Value + item\n" +
+			"    tailRuns = tailRuns + 1\n" +
 			"  End With\n" +
 			"Next item\n" +
 			"GoTo Done\n" +
@@ -311,6 +313,13 @@ func TestWithInsideForEachResumeNextPreservesReceiverAndEnumerator(t *testing.T)
 	}
 	if got, valueErr := count.Int64(); valueErr != nil || got != 2 {
 		t.Fatalf("count = %v, %v; want 2", count, valueErr)
+	}
+	tailRuns, err := ctx.Resolve("tailRuns")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := tailRuns.Int64(); valueErr != nil || got != 2 {
+		t.Fatalf("tailRuns = %v, %v; want 2", tailRuns, valueErr)
 	}
 	value, err := object.ReadMember("value")
 	if err != nil {
