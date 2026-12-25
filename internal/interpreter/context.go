@@ -4450,15 +4450,30 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 				return runtime.Variant{}, fmt.Errorf("%s %s return value: %w", returnKind, procedure.Name, err)
 			}
 		}
-		if objectType := c.declaredObjectType(procedure.ReturnType); objectType != "" && value.Kind() == runtime.ObjectKind {
+		objectType := c.declaredObjectType(procedure.ReturnType)
+		if objectType != "" && value.Kind() == runtime.ObjectKind {
 			value, err = interfaceViewValue(value, objectType)
 			if err != nil {
 				return runtime.Variant{}, err
 			}
 		}
-		// frame.Close runs on every exit path. Retain a separate reference
-		// graph now so returning an object (including nested Variant/array
-		// members) cannot expose a wrapper released with the local frame.
+		// An Object return slot has no narrower interface projection. Transfer
+		// its owned graph out of the activation instead of cloning it: otherwise
+		// activation teardown performs a Host Release before the caller can use
+		// the returned object, and a transient Release failure incorrectly turns
+		// an otherwise valid Property Get/Function result into a failed call.
+		// The caller becomes the sole owner and performs the normal release at
+		// its own expression/With boundary, where Resume Next can handle it.
+		if value.Kind() == runtime.ObjectKind &&
+			(objectType == "" || strings.EqualFold(objectType, "Object")) {
+			if transferred, ok, transferErr := frame.takeOwnedValue(procedure.Name); transferErr != nil {
+				return runtime.Variant{}, transferErr
+			} else if ok && runtime.HasOwnedObjectReferences(transferred) {
+				return transferred, nil
+			}
+		}
+		// Typed interface projections and other cases that cannot transfer the
+		// original storage retain an independent graph before frame.Close.
 		returned, err := c.cloneOwnedObjectReferences(value)
 		if err != nil {
 			return runtime.Variant{}, fmt.Errorf("retain %s return value: %w", procedure.Name, err)
