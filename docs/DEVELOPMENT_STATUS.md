@@ -1,3 +1,11 @@
+## 2026-12-25 — Isolate versioned-array compensation conflict
+
+- Failure: `TestPublicSessionReportsVersionedArrayCompensationConflict` expected one rollback error but got two.
+- Root cause: the scalar Host test double failed every write, so its compensation failed too, in addition to the deliberately injected array CAS compensation conflict.
+- Added optional `failAt` to the existing scalar test double; zero preserves always-failing behavior. This test now fails only the forward scalar write and permits scalar compensation, isolating the single array rollback conflict. Production code unchanged.
+- Test commit: `f795985cdf82e86032c3002d748b4e4124821c96`.
+- Focused and adjacent verification pending. No local Go tests executed; CI/Actions ignored.
+
 ## 2026-12-25 — Host array snapshot metadata drift fixture
 
 - Failure: `TestPublicSessionRejectsHostArrayMetadataDriftBeforeExecution`.
