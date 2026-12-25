@@ -70,7 +70,7 @@ func OpenFileHostArgumentTransactionCommitEvidenceStore(root string) (*FileHostA
 	// alone does not pin an inode/file ID: after RemoveAll + Mkdir a filesystem
 	// may immediately recycle the old directory identity, making SameFile
 	// incorrectly accept the replacement.
-	rootHandle, err := os.Open(absolute)
+	rootHandle, err := openHostArgumentTransactionStoreDirectoryPlatform(absolute, rootInfo)
 	if err != nil { return nil, fmt.Errorf("govba: pin commit evidence directory: %w", err) }
 	handleInfo, err := rootHandle.Stat()
 	if err != nil {
