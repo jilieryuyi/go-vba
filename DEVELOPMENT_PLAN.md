@@ -7628,3 +7628,20 @@ Verification boundary: source changes are committed to main; no Go tests were ex
 | Interpreter package / full suite | Not run in this environment | Pending | 0% |
 
 **Verification boundary:** committed source and plan changes only; no Go tests were executed. Do not infer a runtime regression from With / For reports until the test checkout is confirmed to include their already-committed Float64 assertions. CI/Actions remain excluded.
+
+
+## 2026-12-26 — Plain Resume division subtype and nested For boundary
+
+- [x] Corrected `TestOnErrorResumeRetriesFaultingStatement` to inspect `10 / divisor` as Double using `Float64`; its previous `Int64` assertion rejected the correct numeric result 5.
+- [x] Confirmed the reported `TestOnErrorResumeRetriesFaultingStatementInsideNestedIf` already uses `Float64` in current `main`; its reported subtype mismatch is stale/different-checkout output unless the runner is building another revision.
+- [ ] Investigate `TestOnErrorGoToForHandlerRetainsUninitializedNextBoundary`: current test requires `errors.Is(err, runtime.ErrForLoopNotInitialized)`, but supplied output formats an error numbered 92 with the description "Invalid procedure call or argument". This indicates the visible VBA number and underlying Go cause/description are inconsistent. Trace the error object and cause chain before weakening the assertion or changing classification.
+- [ ] Re-run the focused tests on the exact current HEAD and verify the test checkout commit. No local Go execution was available in this pass; CI/Actions remain excluded.
+
+| Work item | Source status | Verification | Progress |
+|---|---|---|---:|
+| Plain Resume division subtype | Assertion now uses Float64 | Pending focused test | 100% source / 0% verification |
+| Nested If division subtype | Current main already uses Float64 | Incoming failure conflicts with source; exact-HEAD rerun pending | 100% source / 0% verification |
+| Uninitialized Next error boundary | Cause chain / metadata mismatch identified from failure output; production fix not yet made | Requires focused trace and test | 45% |
+| Interpreter package / full suite | Not run in this environment | Pending | 0% |
+
+**Verification boundary:** only the Plain Resume assertion was changed in this pass. The nested For error was deliberately not papered over by changing the test: the reported error number is 92, but its description and `errors.Is` cause do not match the expected sentinel. No Go tests were executed. CI/Actions remain excluded.
