@@ -2918,11 +2918,11 @@ type HostCallArgument struct {
 // corresponding original argument entries.
 func (o *classInstance) InvokeMemberWithNamedArguments(name string, supplied []HostCallArgument) (runtime.Variant, []HostCallArgument, error) {
 	updated := cloneHostCallArguments(supplied)
-	// Keep the public Host operation admitted across lookup, binding, dispatch, and publication.
-	if err := o.beginInvocation(); err != nil {
+	releaseInvocation, err := o.beginHostInvocation()
+	if err != nil {
 		return runtime.Variant{}, updated, err
 	}
-	defer o.endInvocation()
+	defer releaseInvocation()
 	if err := o.ensureAlive(); err != nil {
 		return runtime.Variant{}, updated, err
 	}
