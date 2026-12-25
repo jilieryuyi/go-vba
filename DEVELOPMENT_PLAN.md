@@ -5459,3 +5459,19 @@ Implementation commits: `e163b050853a382ab40f91cf613efc6f8e314fb8` (UDT identity
 | Full local Go suite | Pending | 0% |
 
 CI/Actions are intentionally ignored.
+
+
+## 2026-12-26 — Fix nested loop replay multiplication
+
+- [x] Reproduced the diagnostic meaning from the supplied updated failures: `tailRuns` itself reaches 7, proving the statement tail is replayed repeatedly, not merely that the With receiver is detached.
+- [x] Confirmed `executeResumableLoopBody` documented the empty-payload case for an inner loop that already claimed replay, but both the initial body-error path and its retry-error path unconditionally rescheduled `nested.retry/nested.remaining`.
+- [x] Updated both paths to consult `pendingLoopReplay()`: when a deeper loop already owns the replay, schedule an empty continuation so the current loop advances without replaying the same tail again; otherwise preserve the existing retry/remaining payload.
+- [ ] Run the For, Do While, and For Each regressions plus adjacent loop/With continuation tests locally.
+- [ ] Run `go test ./... -json -timeout=300s` locally and record results. CI/Actions remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify duplicate replay owner | Complete | 100% |
+| Prevent enclosing loop from replaying inner-owned payload | Implemented on main; local verification pending | 100% |
+| Focused and adjacent interpreter tests | Pending local execution | 0% |
+| Full local Go suite | Pending local execution | 0% |
