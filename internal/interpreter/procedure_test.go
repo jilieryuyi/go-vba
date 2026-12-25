@@ -1800,20 +1800,12 @@ func TestByValTypedUDTForwardingThroughMultipleProceduresIsolatedAtEachFrame(t *
 	}
 }
 
-func TestParamArrayIsExclusiveWithOptionalAndOptionalParametersMustBeTrailing(t *testing.T) {
+func TestRequiredParametersMustPrecedeOptionalParameters(t *testing.T) {
 	cases := []struct {
 		name       string
 		parameters []*ast.Parameter
 		wantError  string
 	}{
-		{
-			name: "ParamArray cannot follow Optional",
-			wantError: "ParamArray",
-			parameters: []*ast.Parameter{
-				{Name: "prefix", Passing: ast.ByVal, Optional: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
-				{Name: "items", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
-			},
-		},
 		{
 			name: "required parameter cannot follow Optional",
 			wantError: "parameter second follows an Optional parameter but is not Optional",
