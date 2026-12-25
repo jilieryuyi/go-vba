@@ -1,3 +1,23 @@
+## 2026-12-25 — Reconcile duplicate-marker test cleanup failure
+
+- [x] Retrieved the prior local failure context: the escaped-alias subtest report was associated with Windows `t.TempDir()` cleanup failing because the lease/store still held filesystem resources; it was not evidence that the JSON duplicate-key assertion accepted the escaped alias.
+- [x] Verified the cleanup fix is already present on current `main`: commit `9660fc9` adds Store.Close and lease.Release cleanup; commit `de9679b` restores the exact original marker bytes before Release. Current defer registration order is restore+Release first, then Store.Close, so the pinned root directory handle is closed before testing cleanup.
+- [x] Rechecked current parser and validator: JSON keys are decoded by `json.Decoder.Token()`, compared with `strings.EqualFold`, and malformed marker errors are wrapped with `ErrHostArgumentTransactionMutationReceiptStaleEpoch`. No production parser change is justified.
+- [ ] Re-run `TestFileRecoveryLeaseValidatorRejectsDuplicateMarkerFields` on exact current main and capture the complete output, including cleanup diagnostics. If cleanup still fails, identify the exact remaining open path/handle rather than changing duplicate-key logic.
+- [ ] After the grouped test passes, run adjacent recovery-lease marker/ownership/fencing tests, then full local `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify historical failure category | Windows TempDir cleanup / resource lifetime, not proven parser acceptance | 100% diagnosis |
+| Restore marker before lease release | Present in `de9679b` | 100% code |
+| Release lease before closing pinned Store root | Present in `9660fc9` and current defer order | 100% code |
+| Current-main focused runtime verification | Awaiting exact local run | 0% |
+| Adjacent and full local Go tests | Pending focused result | 0% |
+
+No additional source change in this follow-up. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Correct the escaped-alias fixture inspection
 
 - [x] Re-inspected the actual source bytes rather than the escaped JSON/text rendering. The raw Go string literals in `host_argument_test.go` contain ordinary JSON quotes (zero backslashes before quotes); the escaped alias contains exactly one backslash before `u0045`, as required for a JSON Unicode escape. The replacement needle is also the correct literal `"epoch":1`. The earlier suspicion that the fixture used escaped quotes was incorrect.
