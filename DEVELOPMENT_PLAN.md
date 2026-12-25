@@ -7336,3 +7336,27 @@ Verification boundary: source changes are committed to main; no Go tests were ex
 | Full Go suite | Not run in this environment | Pending | 0% |
 
 **Verification boundary:** this update contains source-level follow-up changes only. No Go test command was executed here, so none of the three reported regressions is marked fixed. The supplied 323-failure count is retained as external test evidence; CI/Actions remain excluded.
+
+
+## 2026-12-26 — Follow-up after 61-failure report
+
+- [x] Fixed the interpreter package compile blocker: the persistent-LValue drain now uses its own `lvalueCleanupErr` local instead of redeclaring the function-scoped `cleanupErr` already introduced by earlier Close phases.
+- [x] Isolated reentrant immediate owners from overlapping runtime retry passes. A concurrent pass now leaves owners mirrored in `pendingImmediate` for the callback-owning pass, and overlapping passes do not drain that queue. This preserves the expected non-blocking concurrent RetryCleanup result and prevents a second Release attempt from racing the callback that just published the owner.
+- [x] Reentrant rejected Stage owners now receive their first cleanup attempt after the active callback returns even when the older owner's Release failed. A failed immediate owner is held in the local failed batch and cannot be re-detached for a duplicate attempt during the same pass.
+- [x] Routed Rollback's terminal owner batch through isolated cleanup so a rejected Stage invoked by a Release callback is drained once before Rollback returns. The explicit RetryCleanup boundary then retries retained failures in reverse acquisition order.
+- [x] Preserved a StageBatch partial-Clone retry handoff when that batch was admitted during another cleanup pass. Rollback no longer overwrites the previously armed handoff, and the terminal handoff retries only the retained Clone rollback scope rather than retrying owners that failed in the same terminal batch.
+- [ ] Re-run `TestAutomationOwnedReferenceConcurrentRetryCleanupProcessesReentrantPendingWithoutLoss`; verify the overlapping retry returns nil without consuming the reentrant owner, and the owning pass later attempts it exactly once.
+- [ ] Re-run `TestAutomationOwnedReferenceRollbackRetainsReentrantRejectedStageCleanup`; verify initial event order `[O N]`, then explicit retry order `[N O]`.
+- [ ] Re-run `TestAutomationOwnedReferenceStageBatchQueuesCloneCleanupDuringAnotherCleanupPass`; verify Rollback performs the second partial-clone cleanup attempt and clears the retained clone scope.
+- [ ] Compile and run the interpreter/runtime focused tests, then `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+
+| Work item | Source status | Local verification | Progress |
+|---|---|---|---:|
+| Interpreter Close compile blocker | Fixed local redeclaration | Pending Go compile | 100% |
+| Concurrent RetryCleanup reentrant isolation | Overlap filter + callback-owner drain | Pending focused test | 85% |
+| Rollback rejected-Stage cleanup | Isolated terminal batch + first-attempt drain | Pending focused test | 85% |
+| StageBatch partial-Clone terminal retry | Preserve quiescence marker; clone-only handoff | Pending focused test | 85% |
+| Focused runtime/interpreter tests | Not run in this environment | Pending | 0% |
+| Full Go suite | Not run in this environment | Pending | 0% |
+
+**Verification boundary:** these are source-level corrections based on the three retained runtime failures and the compiler diagnostic. No Go test command was executed in this environment; all runtime regression tests and the full suite remain unverified. The reported 61-failure count is external test evidence, not proof that this update passes. CI/Actions remain excluded.
