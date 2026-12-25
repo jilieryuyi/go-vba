@@ -1853,6 +1853,15 @@ func TestNativeAutomationDispatchCloseWaitsForInFlightInvoke(t *testing.T) {
 		invokeEntered: make(chan struct{}),
 		allowInvokeReturn: make(chan struct{}),
 	}
+	// Do not strand the fixture's native Invoke goroutine if an assertion
+	// fails before the normal release point below.
+	defer func() {
+		select {
+		case <-state.allowInvokeReturn:
+		default:
+			close(state.allowInvokeReturn)
+		}
+	}()
 	object := newNativeAutomationDispatchFixture(state)
 	pointer := uintptr(unsafe.Pointer(object))
 	defer nativeAutomationDispatchFixtureStates.Delete(pointer)
