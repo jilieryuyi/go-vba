@@ -1,3 +1,22 @@
+## 2026-12-26 — Host StageArray nested lease fixtures and cleanup dependency direction
+
+- [x] Corrected `TestStageArrayCommitFailureRetriesHostOwnedNestedGraphReleaseBeforeCloseCompletes`: use four distinct native owner identities for the scalar/array references in the staged element and metadata default. The test now measures eight independent Retains, four callback-snapshot Releases, three successful Host releases before the injected failure retry, and the final balanced twelve Releases.
+- [x] Corrected `TestHostStageCleanupSchedulerRunsReadyTasksAndDefersBlockedPrerequisites`: `AddCleanupDependency(dependent, prerequisite)` means the dependent must clean up before its prerequisite. The fixture now declares the first token dependent on the second, matching its comments and the scheduler's reverse queue traversal.
+- [ ] Investigate `TestPublicHostTransactionAdapterCloseWaitsForActiveStageArray`: after Close waits for the active callback and source cleanup runs, the observed native Release count is 2 rather than 4. Do not weaken the assertion until the ownership path is isolated; add phase-by-phase count checks or reproduce locally before changing runtime behavior.
+- [ ] Run all three focused Host tests and adjacent StageArray/Close scheduler tests.
+- [ ] Run the full local suite `go test ./... -json -timeout=300s`; continue triage of remaining failures. CI/Actions remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| StageArray nested graph lease fixture | Corrected; runtime pending | 85% |
+| Stage cleanup dependency direction | Corrected; runtime pending | 85% |
+| Concurrent Close / StageArray final release mismatch | Investigation pending; assertion preserved | 35% |
+| Focused/adjacent Host tests | Pending | 0% |
+| Full local Go suite / remaining failures | Pending | 0% |
+
+Commit: `6eefe0d`. Existing `host_argument_test.go`; no new test files. No production code changed in this round.
+---
+
 ## 2026-12-26 — Interpreter UDT module-scope and forwarded Err.Source assertions
 
 - [x] Fixed `TestTypedObjectUDTArrayFieldWholeAssignmentProjectsInterfaceElements`: after `ExecuteModule`, temporarily activate the owning standard module's variable environment/current module before evaluating `source.Items(1..2)`; restore the root scope afterward.
