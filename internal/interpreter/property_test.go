@@ -6380,6 +6380,8 @@ func TestNestedPropertyGetReevaluatesWhenOuterPropertyLetIsResumed(t *testing.T)
 		"indexValue": runtime.Long(0),
 		"sourceValue": runtime.Long(42),
 		"captured": runtime.Long(0),
+		"capturedSource": runtime.String(""),
+		"capturedDescription": runtime.String(""),
 		"continued": runtime.Long(0),
 	} {
 		if err := ctx.DeclareVariable(name, value); err != nil {
@@ -6394,6 +6396,8 @@ func TestNestedPropertyGetReevaluatesWhenOuterPropertyLetIsResumed(t *testing.T)
 			"GoTo Done\n" +
 			"Failed:\n" +
 			"captured = Err.Number\n" +
+			"capturedSource = Err.Source\n" +
+			"capturedDescription = Err.Description\n" +
 			"Resume\n" +
 			"Done:",
 	)
@@ -6429,8 +6433,20 @@ func TestNestedPropertyGetReevaluatesWhenOuterPropertyLetIsResumed(t *testing.T)
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	assertErrMetadata(t, ctx, 757, "retry outer setter", "nested.resume.retry")
-	assertProcedureFrameRestored(t, ctx)
+	assertErrClearedAfterResume(t, ctx, 757, "retry outer setter")
+	for name, want := range map[string]string{
+		"capturedSource": "nested.resume.retry",
+		"capturedDescription": "retry outer setter",
+	} {
+		value, evalErr := ctx.Evaluate(parseExpressionForContext(name))
+		if evalErr != nil {
+			t.Fatalf("read %s: %v", name, evalErr)
+		}
+		if got, valueErr := value.Text(); valueErr != nil || got != want {
+			t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want)
+		}
+	}
+	assertProcedureFrameRestoredWithErrorLabel(t, ctx, "Failed")
 	if ctx.resumeState.handlerActive {
 		t.Fatal("handler state leaked after nested Property Get Resume retry")
 	}
