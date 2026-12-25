@@ -1,3 +1,35 @@
+## 2026-12-26 — Late partial-Clone obligation after Rollback
+
+- [x] A second-pass source audit found an ordering gap in the terminal quiescence handoff. Rollback set `retryDeferredCloneAtQuiescence` only from the clone obligations already in `pendingCloneCleanup`. If Rollback won while a Stage/StageBatch provider Clone callback was still blocked, that callback could return a failed partial Clone only after Rollback had inspected the queue; the obligation was then deferred but the final-operation handoff was never armed.
+- [x] Updated `enqueueCloneCleanupWithOrderLocked`: when a clone cleanup obligation is admitted after the transaction is already closed while one or more Stage operations remain active, it arms `retryDeferredCloneAtQuiescence`. The last active Stage operation can then perform the established terminal retry after all admitted Clone callbacks have quiesced.
+- [x] Reused the existing regression `TestAutomationOwnedReferenceRollbackRetainsInflightPartialCloneCleanup`, which deliberately blocks the provider Clone until after Rollback and asserts the terminal handoff's retry count before an explicit retry. No new test file or weakened assertion.
+- [ ] Run the focused in-flight Rollback regression and the StageBatch partial-clone/cleanup regressions locally.
+- [ ] Run adjacent runtime cleanup tests, then the full local suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| StageBatch failed partial-Clone retry isolation | Implemented; runtime pending | 90% |
+| Late partial-Clone terminal handoff after Rollback | Implemented; runtime pending | 90% |
+| WaitForClose test synchronization | Implemented; runtime pending | 90% |
+| Focused runtime verification | Pending | 0% |
+| Adjacent runtime cleanup verification | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+| Earlier GoSub / Recovery Gate verification | Pending | 0% |
+
+Focused commands on current `main`:
+
+```powershell
+go test -count=1 -run='^TestAutomationOwnedReferenceRollbackRetainsInflightPartialCloneCleanup$' -v -parallel=1 -timeout=30s ./internal/runtime
+
+go test -count=1 -run='^(TestAutomationOwnedReferenceStageBatchCloneFailureDefersPartialRollbackRetry|TestAutomationOwnedReferenceTransactionStageBatchRetainsMixedCloneRollbackAndOwnerCleanup|TestAutomationOwnedReferenceStageBatchQueuesCloneCleanupDuringAnotherCleanupPass|TestAutomationOwnedReferenceStageBatchRetainsCleanupPanicWhilePeerBatchIsInFlight)$' -v -parallel=1 -timeout=60s ./internal/runtime
+
+go test -count=1 -run='^TestAutomationResourceScopeWaitForCloseWaitsForLeaseAndCleanup$' -v -parallel=1 -timeout=30s ./internal/runtime
+```
+
+No Go tests were executed in this repository integration. Runtime status remains unverified.
+
+---
+
 ## 2026-12-26 — StageBatch partial-Clone retry boundary and WaitForClose test race
 
 - [x] Investigated the reported StageBatch failures in `TestAutomationOwnedReferenceStageBatchCloneFailureDefersPartialRollbackRetry` and `TestAutomationOwnedReferenceTransactionStageBatchRetainsMixedCloneRollbackAndOwnerCleanup`. Both came from the same behavior: after `NewAutomationOwnedValue` had already attempted rollback for a failed partial Clone, StageBatch sent the shared pending queues through `RetryCleanupStatus`, invoking the failed Clone rollback again before StageBatch returned.
