@@ -579,8 +579,6 @@ func TestRecursiveResumeNextContinuesInsideGoSubAndReturnsPerActivation(t *testi
 // retain its own handler and suspended GoSub continuation.
 func TestRecursiveResumeRetryInsideGoSubRestoresEachActivation(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	// This test verifies that recursive procedure activations restore a caller-owned handler mode.
-	ctx.resumeState.resumeNext = true
 	module := &ast.Module{
 		Name: "RecursiveResumeRetryGoSub",
 		Declarations: []ast.Declaration{
@@ -608,6 +606,10 @@ func TestRecursiveResumeRetryInsideGoSubRestoresEachActivation(t *testing.T) {
 	}
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register recursive procedure: %v", err)
+	}
+	// Establish the caller's handler mode through the VBA statement path.
+	if err := ctx.Execute(parseStatementsForContext("On Error Resume Next")); err != nil {
+		t.Fatalf("configure caller Resume Next: %v", err)
 	}
 	for name, initial := range map[string]runtime.Variant{
 		"handlerCount": runtime.Long(0),
