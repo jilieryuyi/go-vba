@@ -1801,9 +1801,11 @@ func TestParamArrayIsExclusiveWithOptionalAndOptionalParametersMustBeTrailing(t 
 	cases := []struct {
 		name       string
 		parameters []*ast.Parameter
+		wantError  string
 	}{
 		{
 			name: "ParamArray cannot follow Optional",
+			wantError: "ParamArray parameter cannot follow an Optional parameter",
 			parameters: []*ast.Parameter{
 				{Name: "prefix", Passing: ast.ByVal, Optional: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 				{Name: "items", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
@@ -1811,6 +1813,7 @@ func TestParamArrayIsExclusiveWithOptionalAndOptionalParametersMustBeTrailing(t 
 		},
 		{
 			name: "required parameter cannot follow Optional",
+			wantError: "parameter second follows an Optional parameter but is not Optional",
 			parameters: []*ast.Parameter{
 				{Name: "first", Passing: ast.ByVal, Optional: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 				{Name: "second", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
@@ -1823,8 +1826,8 @@ func TestParamArrayIsExclusiveWithOptionalAndOptionalParametersMustBeTrailing(t 
 			err := ctx.RegisterModule(&ast.Module{Declarations: []ast.Declaration{
 				procedure("Invalid", ast.FunctionProcedure, tc.parameters, nil, "Invalid = 0"),
 			}})
-			if !errors.Is(err, ErrUnsupportedArgument) {
-				t.Fatalf("invalid parameter declaration error = %v, want ErrUnsupportedArgument", err)
+			if err == nil || !strings.Contains(err.Error(), tc.wantError) {
+				t.Fatalf("invalid parameter declaration error = %v, want message containing %q", err, tc.wantError)
 			}
 			if _, exists := ctx.procedures[normalizeIdentifier("Invalid")]; exists {
 				t.Fatal("invalid procedure signature was partially registered")
@@ -2037,11 +2040,10 @@ func TestExitFunctionInsideForEachAndNestedWithRestoresProcedureFrame(t *testing
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatal(err)
 	}
-	// Establish the caller's error mode through VBA itself. The frame
-	// restoration assertion below verifies Exit Function preserves it.
-	if err := ctx.Execute(parseStatementsForContext("On Error Resume Next")); err != nil {
-		t.Fatalf("set caller Resume Next mode: %v", err)
-	}
+	// Seed the root caller frame directly: top-level Execute scopes its own
+	// error mode and restores it on return, so it cannot establish a mode for
+	// the subsequent Evaluate call.
+	ctx.resumeState.resumeNext = true
 
 	value, err := ctx.Evaluate(parseExpressionForContext("LeaveFunction()"))
 	if err != nil {
