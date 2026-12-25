@@ -1820,3 +1820,16 @@ Important newly verified contract conflict:
 - Previous source appended a synthetic Return marker after the final synthetic error-92 boundary for an outer For Each, but that marker was not reliably dispatched after Resume Next in these cases.
 - Commit `2d11628f`: Resume Next now recognizes the exact pair (faulting synthetic ErrorStatement, immediately-following synthetic Return marker) and restores the saved GoSub caller frame directly, including statement stream, labels, swapped-scope flag, return stack, and caller PC. Intermediate nested boundaries continue normally because the next statement is another boundary/tail statement; numeric For has no marker and retains its previous behavior.
 - Next: run the three reported tests, direct For Each baseline, and numeric For regression. Check expected two handler visits and outer tail count in nested For. Then adjacent GoSub, interpreter package, full suite. No local Go tests were run; no pass claimed. Ignore CI/Actions.
+
+
+## 2026-12-26 — Binary UDT, Resume label, and numeric For GoSub follow-up
+
+- Latest local report: 266 failures. Three retained cases:
+  - Binary UDT dynamic Variant array with truncated late Long: cursor advanced to 29 but expected to remain at 1.
+  - Unreachable named Resume label was no longer statically rejected.
+  - Top-level GoSub into numeric For body did not restore caller continuation (`afterGoSub=0`, expected 42).
+- Binary UDT root cause: staged decoder error handling treated any decoder message containing `short ` as a physical short read and committed the staged buffer length to the stream. That incorrectly advanced cursor for a malformed composite payload. Removed this commit path: staged Binary UDT decode failures now leave cursor and destination untouched; direct raw Get short-read behavior remains separate.
+- Resume label strategy: named Resume label validation now runs only after normal statement-stream completion. A reachable Resume still checks active/pending error at runtime first (preserving Error 20 for `Resume Recovery` without an active fault); a named Resume skipped by control flow is checked in the deferred pass.
+- Numeric For GoSub: source tests distinguish top-level execution (expects caller continuation after Resume Next) from a GoSub inside a procedure activation (existing regression expects procedure-stream continuation and `afterGoSub=0`). Tail builder now receives `restoreCallerAfterBoundary`, true only when `callDepth == 0`, and appends Return after all nested For/For Each error-92 boundaries. Procedure behavior remains unchanged.
+- Commits: `f6b3b071`, `acbb1660`, `8f2069d2`.
+- Next: focused tests: `TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPreservesDestination`; `TestResumeStatementWithoutActiveErrorRaisesVBAError20`; `TestResumeLabelTargetMustBeDefinedStatically`; `TestGoSubIntoForBodyReportsUninitializedLoopThroughOnError`; and `TestProcedureGoSubForBoundaryErrorUsesOnErrorHandler`. Then adjacent packages and full suite. No local tests executed; no pass claimed. Ignore CI/Actions.
