@@ -1,3 +1,27 @@
+## 2026-12-26 — Follow-up on unchanged three interpreter regressions
+
+- [x] Compared the newest report with the current `main` test source. The GoSub test now reports only the stale `workerValue` Error Variant (11); the previous caller-mode restoration assertion is no longer reported. Keep the caller snapshot work separate from the remaining failed-statement replay.
+- [x] Re-traced the GoSub execution path: a GoSub issued from the nested Select body borrows the procedure-level statement stream (`frame.swappedScope`), and that borrowed frame is allowed to consume the procedure's Resume signal. For a direct assignment fault, the current code stores the procedure-relative fault index and GoSub return frames, then Resume repositions the borrowed frame at that index. This is the narrow path to instrument next; no production change is justified until the actual retry dispatch is observed.
+- [x] Reconfirmed the repeated-Selector test still expects the second handler's top-level `Err.Raise 777` to escape. The procedure-level Resume loop should route the second selector error back to the handler; the failure indicates that either the second fault is not re-entering that handler or the handler's replacement error is not escaping. The exact transition remains unproven.
+- [x] Re-read the current Host ParamArray test source: all three `HostCallArgument` literals set only `Value`, leaving `Name` at its zero value. The public adapter copies `supplied[i].Name` directly into planner input, and the planner rejects only non-empty names. The reported named-argument error is inconsistent with those visible source facts. Do not weaken positional-only ParamArray validation; establish the exact source revision/test binary and inspect argument values at the adapter boundary.
+- [ ] Instrument the borrowed GoSub frame at (a) the fault, (b) Resume consumption, and (c) the first redispatch of the saved fault index; capture statement type, PC, divisor value, and GoSub return depth. Remove diagnostics after identifying the defect.
+- [ ] Add a narrowly scoped regression assertion proving the retry actually dispatches the original assignment after the handler changes `divisor`; preserve existing side-effect counts.
+- [ ] Trace the second Selector failure through the outer procedure frame: handlerActive/errorLabel before dispatch, second handler entry, Err.Raise return, and final Execute return.
+- [ ] Verify the exact checkout revision used for the Host test. Add temporary boundary diagnostics for each supplied argument's index and quoted Name immediately before planning; if names are empty there, trace any alternate planner invocation rather than changing the public argument contract.
+- [ ] Run the three focused tests and then `go test ./... -json -timeout=300s`; ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| GoSub caller error-mode restoration | Previous assertion no longer reported in latest run | 95% |
+| GoSub faulting assignment retry | Borrowed-frame retry path narrowed; Error Variant 11 remains | 30% |
+| Second Selector Err.Raise propagation | Second handler re-entry / propagation still unresolved | 30% |
+| Host ParamArray argument-name discrepancy | Test source and adapter/planner disagree with observed diagnostic | 45% |
+| Focused/full Go tests | Not run in this environment | 0% |
+
+No production change was made in this pass: the current evidence is contradictory for Host ParamArray and insufficient to safely alter the Resume state machine. The latest reported run still has 404 failing cases overall; only the three supplied cases were re-investigated here. No local Go tests were run, and CI/Actions remain ignored.
+
+---
+
 ## 2026-12-26 — Repeated GoSub/Select/Host ParamArray failures
 
 - [x] Confirmed the latest run still reports the same three interpreter regressions; the GoSub caller-mode seed from `1dd263e11032ba1ecdd8a3032080eb76410a76cc` is present in the current `main` source but does not make the assertion pass. The current result (`ResumeNext=false`) is therefore not merely an omitted test precondition; the procedure activation/caller recovery-state boundary must be traced end-to-end.
