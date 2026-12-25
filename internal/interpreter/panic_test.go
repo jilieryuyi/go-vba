@@ -162,7 +162,11 @@ func TestObjectReferenceCallbacksContainPanicNilWithPanicNilCompatibility(t *tes
 		if !errors.As(cloneErr, &clonePanic) {
 			t.Fatalf("clone error = %T (%v), want InterpreterCallbackPanicError", cloneErr, cloneErr)
 		}
-		releaseErr := closeOwnedObjectReferencesSafely(runtime.ObjectValue(panicNilReleaseObject{}))
+		ownedRelease, ownedReleaseErr := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(panicNilReleaseObject{}))
+		if ownedReleaseErr != nil {
+			t.Fatalf("clone release callback fixture: %v", ownedReleaseErr)
+		}
+		releaseErr := closeOwnedObjectReferencesSafely(ownedRelease)
 		var releasePanic *InterpreterCallbackPanicError
 		if !errors.As(releaseErr, &releasePanic) {
 			t.Fatalf("release error = %T (%v), want InterpreterCallbackPanicError", releaseErr, releaseErr)
