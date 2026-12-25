@@ -195,6 +195,26 @@ func TestNestedBranchTargetDoesNotFlattenStatefulStatementBlocks(t *testing.T) {
 	}
 }
 
+func TestNestedBranchTargetResolvesLabelInsideIf(t *testing.T) {
+	label := &ast.LabelStatement{Name: "Recovery"}
+	conditional := &ast.IfStatement{Branches: []*ast.IfBranch{
+		{Body: []ast.Statement{label, &ast.ExpressionStatement{}}},
+	}}
+	procedureTail := &ast.ExpressionStatement{}
+	statements := []ast.Statement{&ast.ExpressionStatement{}, conditional, procedureTail}
+
+	index, tail, found := nestedBranchTarget(statements, "recovery")
+	if !found {
+		t.Fatal("expected nested If label to resolve in procedure statement stream")
+	}
+	if index != 1 {
+		t.Fatalf("nested label owner index = %d, want 1", index)
+	}
+	if len(tail) != 2 || tail[0] != conditional.Branches[0].Body[1] || tail[1] != procedureTail {
+		t.Fatalf("nested label continuation = %#v, want branch tail followed by procedure tail", tail)
+	}
+}
+
 func TestFindStatefulBranchTargetPreservesLoopAndWithOwners(t *testing.T) {
 	label := &ast.LabelStatement{Name: "Inside"}
 	tests := []struct {
