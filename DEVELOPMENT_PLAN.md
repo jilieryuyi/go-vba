@@ -5555,3 +5555,20 @@ CI/Actions are intentionally ignored.
 CI/Actions are intentionally ignored.
 
 | Preserve deepest With receiver/cell stacks through nested Resume continuation wrapping | Implemented on main; local verification pending | 100% |
+
+
+## 2026-12-26 — Host cleanup blocked status must not mask sibling progress
+
+- [x] Updated Clone Rollback, Stage, and dependent-Stage retry passes to distinguish blocked obligations from actual forward progress. A dependency-blocked token remains queued, but a different eligible snapshot that completes in the same pass counts as progress; the pass now returns `ErrCleanupDependencyBlocked` only when it made no successful progress. Real cleanup failures and ownership-transfer errors remain reported.
+- [x] Applied the same rule to all three queues so re-entrant dependency registration and multi-layer DAG retries have consistent semantics.
+- [ ] Run `TestCleanupCompletionBlockDoesNotMaskSiblingProgress` (all subtests), `TestStageCleanupRetriesMultiLayerDependencyDAGInOrderAcrossFailures`, and the fork/join DAG tests locally.
+- [ ] Run adjacent Clone/Stage/dependent-Stage cleanup retry and Close tests, then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Preserve sibling progress when another cleanup token is blocked | Implemented in all three retry queues; local verification pending | 100% |
+| Focused cleanup completion and DAG regressions | Pending local execution | 0% |
+| Adjacent cleanup retry/Close tests | Pending local execution | 0% |
+| Full local Go suite | Pending local execution | 0% |
+
+CI/Actions are intentionally ignored.
