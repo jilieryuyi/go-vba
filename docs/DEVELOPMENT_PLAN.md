@@ -8879,3 +8879,22 @@ No Go tests were executed through GitHub source access.
 
 **Verification boundary:** one production-code change was committed based on source-level control-flow analysis. No Go test execution was available in this pass; this is not a verified test fix.
 
+### Recheck after the next user test run (2026-12-26)
+
+- [x] Record that the reported total moved from 276 to 277, while all three named tests still fail; therefore the previous GoTo suffix adjustment is **not demonstrated to fix** either Do postcondition case.
+- [x] Re-read the current source and confirm the Do test enters a label inside a Do nested in a For; the stateful-target builder trims the Do body and appends the synthetic uninitialized-For boundary. The remaining count/handler duplication is not yet isolated to a single callback or frame transition.
+- [x] Re-read Resume dispatch: literal zero is parsed as `ResumeCurrent`; the no-label/no-loop-continuation branch is intended to restore `frame.pc` from the saved fault index. Source inspection alone does not explain why the assignment is not re-executed.
+- [ ] Instrument or reproduce the procedure-frame `pc`, saved `resumeState.index`, and loop-continuation chain around handler entry/Resume for all three tests. Do not add speculative production changes.
+- [ ] Correct the GoTo/Do continuation ownership so a retried postcondition and a skipped postcondition each execute the expected single continuation; retain the synthetic error-92 boundary for entering the uninitialized For.
+- [ ] Trace why ResumeCurrent's saved fault index does not result in a visible assignment retry; verify AST mode, dispatch branch, and assignment side effect in a focused local run.
+- [ ] Run the three focused tests, neighboring GoTo/Do/For tests, interpreter package, and full Go suite. Ignore CI.
+
+| Rechecked item | Current assessment |
+|---|---|
+| Previous GoTo suffix adjustment | Committed; latest report still shows the two Do tests failing, so not verified as a fix |
+| Do postcondition Resume / Resume Next | Still failing; continuation ownership needs runtime trace |
+| Resume 0 | Parser mapping is correct; runtime symptom remains unexplained |
+| Local Go tests | Not run in this environment |
+
+**Important:** do not mark the earlier GoTo patch as resolving the Do tests. The next code change must be based on an observed runtime trace or a narrowly proven control-flow defect.
+
