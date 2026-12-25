@@ -4180,7 +4180,11 @@ func TestReferencedClassInterfaceConstructionRetainsCallerAndOwnerContexts(t *te
 		Name: "Reader", Kind: ast.ClassModule, Attributes: exposed, Implements: []string{"IReader"},
 		Declarations: []ast.Declaration{
 			procedure("Class_Initialize", ast.SubProcedure, nil, nil, "BlockConstruction()"),
-			procedure("_IReader_Read", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "_IReader_Read = 7"),
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.FunctionProcedure, Name: "_IReader_Read",
+				ReturnType: &ast.TypeReference{Name: "Long"},
+				Body: parseStatementsForContext("_IReader_Read = 7"),
+			},
 		},
 	}
 	if err := owner.RegisterClassModules([]*ast.Module{implementation, contract}); err != nil {
