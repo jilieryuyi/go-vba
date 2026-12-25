@@ -1737,3 +1737,18 @@ Important newly verified contract conflict:
 - No further production change made: the report is demonstrably from a pre-fix source tree, and the runtime behavior must first be retested against the current branch before altering cleanup concurrency again.
 - Required next action: sync the user's checkout to `3ebb6d4c9daa758609ac041f82c3ee919d0cfc80`, rerun the three runtime failures and interpreter package. If runtime failures persist on that exact source, instrument queue ownership (`pending`, `pendingImmediate`, `inFlightOwners`) and operation counters at callback entry/exit. The interpreter Resume 0/Do postcondition failures remain separate, unresolved work.
 - No local Go tests were run; no pass is claimed. CI/Actions remain ignored.
+
+
+
+## Follow-up — nested For Resume Next, Resume 0, and GoTo For Each (2026-12-26)
+
+- Latest report: 271 failing tests. The three named failures are:
+  - `TestResumeNextPreservesNestedForLoopContinuation`: outerCount=7, expected 2.
+  - `TestResumeZeroLineLabelRetriesFaultingStatement`: quotient=0, expected 5.
+  - `TestGoToIntoForEachReportsUninitializedLoopThroughOnError`: afterGoTo=0, expected 42.
+- Current main parser still maps literal `Resume 0` to `ResumeCurrent`. Procedure Resume code selects the current statement by restoring the saved fault index when no loop/retry continuation takes precedence. The failure remains unexplained; runtime trace required.
+- Identified a concrete GoTo/For Each suffix bug: previous fix excluded the replaced ForEach owner by starting the appended lexical suffix after that owner, but this also skipped intervening statements between GoTo and owner. The fixture's `afterGoTo = 42` is one such statement. Updated the splice to append the intervening range first, omit only the replaced owner, and then append the post-owner suffix.
+- Production commit: `079fc3aaf70024a3dd23c1f4263a7e403e6632d8`.
+- Nested For continuation path inspected: inner loop claims the replay; outer loop schedules an empty retry/remaining payload so it advances after the inner loop finishes. This design is plausible but does not prove the observed outerCount=7. Next capture exact callback invocation order, generation changes, and outer counter writes. No speculative code change.
+- Resume 0 parser and dispatch inspected; saved index and active continuation state still need runtime observation. Do not change the test expectation.
+- No Go compiler or tests were run. Re-run focused GoTo For Each test, nested For Resume Next, and Resume 0 against the exact main HEAD; then adjacent and full suites. Ignore CI/Actions.
