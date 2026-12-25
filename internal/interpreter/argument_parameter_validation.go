@@ -28,9 +28,9 @@ func validateProcedureParameters(parameters []*ast.Parameter, allowParamArray bo
 		}
 		seenNames[nameKey] = struct{}{}
 		if parameter.ParamArray {
-			// VBA does not permit Optional and ParamArray in the same
-			// parameter list. ParamArray itself must also be final and ByVal.
-			if !allowParamArray || paramArrayIndex >= 0 || optionalSeen ||
+			// Optional parameters may precede ParamArray; only the ParamArray
+			// parameter itself is non-Optional and must be final and ByVal.
+			if !allowParamArray || paramArrayIndex >= 0 ||
 				i != len(parameters)-1 || parameter.Optional || parameter.Default != nil ||
 				parameter.Passing != ast.ByVal ||
 				len(parameter.Dimensions) != 0 || !isVariantParameter(parameter) {
