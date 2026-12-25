@@ -15455,16 +15455,23 @@ func TestFileRecoveryLeaseValidatorRejectsDuplicateMarkerFields(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer func() {
-				if releaseErr := lease.Release(); releaseErr != nil {
-					t.Errorf("release recovery lease: %v", releaseErr)
-				}
-			}()
 			path := store.leasePath(request)
 			data, err := os.ReadFile(path)
 			if err != nil {
 				t.Fatal(err)
 			}
+			// The test deliberately corrupts the marker. Restore the exact
+			// owner bytes before Release so cleanup does not mistake the
+			// fixture's mutation for an ownership handoff.
+			defer func() {
+				if restoreErr := os.WriteFile(path, data, 0600); restoreErr != nil {
+					t.Errorf("restore recovery lease marker: %v", restoreErr)
+					return
+				}
+				if releaseErr := lease.Release(); releaseErr != nil {
+					t.Errorf("release recovery lease: %v", releaseErr)
+				}
+			}()
 			duplicated := strings.Replace(string(data), `"epoch":1`, tc.duplicate, 1)
 			if duplicated == string(data) {
 				t.Fatal("test fixture did not find epoch field")
