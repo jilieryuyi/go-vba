@@ -1,3 +1,24 @@
+## 2026-12-26 — Host StageArray snapshot ownership and cleanup scheduler
+
+- [x] Diagnosed the partial-Retain test fixture: both array elements used the exact same Host object identity, while `CloneOwnedObjectReferencesWithSharedReferences` intentionally acquires one lease for repeated aliases. The fixture now uses two distinct wrapper identities so the second Retain can fail and exercise partial rollback.
+- [x] Diagnosed the callback-panic Retain-count fixture: its nested UDT and array edges reused the same Host object identity across the staged array and metadata default. The paired snapshot deliberately deduplicates those aliases; the fixture now uses distinct wrapper identities for each edge, preserving the intended four independent Retain/Release obligations.
+- [x] Fixed all three adapter cleanup schedulers (Clone Rollback, Stage snapshot, dependent Stage snapshot): when at least one prerequisite is deferred, they now return `ErrCleanupDependencyBlocked` even if another eligible cleanup completed during the same pass. This prevents `Close` from misreporting a still-pending, newly-unblocked queue entry as cleanup registered reentrantly during Close. A subsequent Close pass drains the prerequisite.
+- [x] Kept regression coverage in the existing root `host_argument_test.go`; no new test file.
+- [ ] Run focused tests: `TestStageArrayPartialRetainRollbackFailureIsRetriedByAdapterClose`, `TestStageArrayCallbackPanicAndSnapshotReleaseFailureRemainRetryable`, and `TestHostStageCleanupSchedulerRunsReadyTasksAndDefersBlockedPrerequisites`.
+- [ ] Run adjacent Host Stage/StageArray callback panic, partial clone rollback, dependency scheduler, and Adapter Close retry tests.
+- [ ] Run `go test ./... -json -timeout=300s` locally and triage the remaining failures. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Partial Retain rollback fixture | Updated for distinct native identities; runtime pending | 85% |
+| Nested callback snapshot Retain/Release fixture | Updated to model four distinct native identities; runtime pending | 85% |
+| Cleanup scheduler deferred-prerequisite reporting | Fix committed across all three queues; runtime pending | 85% |
+| Focused and adjacent Host tests | Pending | 0% |
+| Full local suite / remaining failures | Pending | 0% |
+
+Commits: `4c63484` (scheduler behavior), `dd1fa94` (StageArray fixtures). No CI/Actions results used.
+---
+
 ## 2026-12-26 — Repair ByRef Variant arrays, strict recursive UDT validation, and caller error-mode assertion
 
 - [x] Fixed ByRef array binding in `internal/interpreter/context.go`: a declared Variant storage cell may bind to a Variant ByRef array parameter when its current runtime value is an Array. Non-array Variant values remain rejected, and typed array metadata checks remain in force for declared arrays.
