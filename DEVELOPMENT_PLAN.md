@@ -4686,3 +4686,25 @@ The two cleanup changes modify existing module tests only; no new test files wer
 | Full local Go suite | Pending focused verification | 0% |
 
 **Verification boundary:** this entry records source-level review only. No local Go tests were executed and no CI/Actions result was consulted.
+
+
+## 2026-12-26 — OwnedReference retry-boundary regressions
+
+- [x] Reproduced the three reported failures against the current source paths: closed-cell rejected Write performed an implicit second Release; StageBatch discarded CloneOwnedAutomationValue's `deferFirstRetry` classification; Commit did not provide a terminal retry boundary for retained partial-Clone scopes.
+- [x] Changed rejected-cell Write cleanup to make only its initial Release attempt and retain failures for explicit `RetryCleanup`. This preserves the observable retry boundary and avoids a second Release before Write returns.
+- [x] Changed StageBatch to preserve the clone error's call-local `deferFirstRetry` flag. Direct provider-returned partial clones receive the same single immediate transaction-level retry as Stage; nested rollback and cleanup-panic cases remain deferred.
+- [x] Made successful Commit perform one terminal retry of retained clone rollback scopes after Stage operations have quiesced. Failed cleanup remains observable as `AutomationOwnedReferenceCommitCleanupError` and retryable through `RetryCleanup`.
+- [x] Reused `internal/runtime/automation_owned_reference_test.go`; no new test files or weakened assertions.
+- [ ] Run the three reported focused tests plus `TestAutomationOwnedReferenceStageBatchCloneFailureDefersPartialRollbackRetry`, `TestAutomationOwnedReferenceRollbackRetainsInflightPartialCloneCleanup`, and adjacent cell Close/RetryCleanup tests locally.
+- [ ] Run package-level `go test ./internal/runtime` after focused tests pass; only then retry full `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Rejected Write duplicate Release | Fix committed; local verification pending | 90% |
+| StageBatch direct vs nested partial-Clone retry policy | Fix committed; local verification pending | 90% |
+| Commit terminal partial-Clone retry | Fix committed; local verification pending | 90% |
+| Three reported regressions | Awaiting local focused rerun | 0% runtime verification |
+| Adjacent OwnedReference tests | Pending | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+**Verification boundary:** fixes are committed to `main`, but no Go tests were executed by the GitHub source integration. Do not treat this as a passing test run.
