@@ -8337,3 +8337,23 @@ No production code was changed in this follow-up. No local Go tests were execute
 | Full `go test ./...` and aggregate failure reconciliation | Pending | 0% |
 
 **Verification boundary:** Commit `b4ab7463` consolidates the source-level binding path but has not been executed with Go tests. The write-back failures remain open until the focused tests pass.
+
+
+
+### Follow-up: reconcile Property Set ByRef error-path expectations (2026-12-26)
+
+- [x] Reviewed the two reported object-reference failures against the current test bodies. Both setters explicitly execute `Set newValue = Nothing` before raising an error, and the parameter is declared `ByRef`. The existing success-path regressions already establish that this replacement aliases caller storage; a subsequent setter error does not roll back an ordinary ByRef write.
+- [x] Updated `TestPropertyLetAndSetByRefErrorsFlowThroughCallerResumeNext` and `TestPropertySetByRefErrorResumesCallerAndPreservesErrState` to assert `sourceObject` becomes Nothing, matching the existing ByRef contract and the latter test's own comment. Error propagation, Err metadata, index write-back, and Resume Next continuation assertions remain intact.
+- [x] Rechecked the constant failure against commit `b4ab7463`: the custom direct-l-value binding was replaced by `bindProcedureArgumentValue`, whose shared path rejects a constant cell before invoking the setter. The user's report does not include a local HEAD SHA, so it is not yet established whether this run contains `b4ab7463`. If the constant test still fails on current main, investigate the actual source assignment dispatch and l-value cell identity rather than relaxing the test.
+- [ ] Sync to current `main` and rerun `TestPropertySetByRefConstantValueDoesNotExecuteSetter`, both updated error-path tests, and the success-path ByRef/parenthesized-value tests.
+- [ ] Run the focused Property Set suite, then full `go test ./...`; CI/Actions remain excluded.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Property Set ByRef replacement across setter error | Test expectations aligned with caller-visible ByRef mutation | 100% code/test update / 0% local verification |
+| Constant actual rejection for declared ByRef value | Shared binder path committed in `b4ab7463` | 100% code path / 0% local verification |
+| Parenthesized actual remains temporary | Shared binder behavior retained | 100% code path / 0% local verification |
+| Focused Property Set regressions | Pending synchronized local run | 0% |
+| Full `go test ./...` and failure-count reconciliation | Pending | 0% |
+
+**Verification boundary:** Commit `b623b9fd` changes only two stale test expectations. Commit `b4ab7463` contains the constant-preflight fix. Neither has been validated by a local Go test run in this environment.
