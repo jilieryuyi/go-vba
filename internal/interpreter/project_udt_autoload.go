@@ -152,7 +152,7 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 				}
 				alias = strings.Join(typeReference.ProjectAliases, ".")
 			} else {
-				if localType, localErr := scopes.ResolveTypeReference(module.Name, typeReference); localErr == nil && localType != nil {
+				if localType, localErr := scopes.ResolveTypeReference(module.Name, typeReference); localErr == nil {
 					if localType.ProjectIdentity == model.Identity() {
 						continue
 					}
@@ -285,7 +285,7 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 						continue
 					}
 					var symbol *semantic.Symbol
-					if localType, localErr := sourceAnalysis.Scopes.ResolveTypeReference(classModule.Name, typeReference); localErr == nil && localType != nil && localType.ProjectIdentity == sourceProject.Identity() {
+					if localType, localErr := sourceAnalysis.Scopes.ResolveTypeReference(classModule.Name, typeReference); localErr == nil && localType.ProjectIdentity == sourceProject.Identity() {
 						switch localType.Kind {
 						case semantic.EnumType:
 							if identity == model.Identity() {
