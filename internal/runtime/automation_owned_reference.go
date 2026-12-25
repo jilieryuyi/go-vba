@@ -1118,6 +1118,12 @@ func (tx *AutomationOwnedReferenceTransaction) closeRejectedStage(owner *Automat
 	// During non-terminal cleanup of an active transaction, leave it for retry.
 	cleanupPassActive := tx.activeCleanupOperations != 0
 	commitCleanupActive := tx.state == AutomationOwnedReferenceTransactionCommitted
+	if commitCleanupActive {
+		// Even if Commit's isolated cleanup consumes this owner immediately,
+		// callers must observe the re-entrant terminal obligation as pending
+		// until an explicit RetryCleanup acknowledges the boundary.
+		tx.cleanupRetryDeferred = true
+	}
 	if !immediate && (!cleanupPassActive || commitCleanupActive || tx.activeTerminalCleanupOperations != 0) {
 		tx.pendingImmediate = append(tx.pendingImmediate, owner)
 	}
@@ -1498,6 +1504,11 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 	}
 
 	tx.mu.Lock()
+	// Remember whether cleanup was already in flight when this batch was
+	// admitted. A peer Release may finish before this batch's Clone fails;
+	// that must not retroactively authorize a second partial-Clone cleanup
+	// attempt that was disallowed at admission.
+	cleanupInFlightAtAdmission := tx.activeCleanupOperations != 0
 	// Match Stage's terminal behavior: a non-empty batch still clones the
 	// caller's supplied values after Commit/Rollback, then rejects and releases
 	// every late candidate. This keeps ownership transfer explicit instead of
@@ -1558,7 +1569,8 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 				// explicit retry boundary. Likewise, never start a competing
 				// transaction cleanup pass while another Release callback is
 				// already in flight; the retained scope is queued for RetryCleanup.
-				retryCloneNow = !cloneErr.cleanupPanicked() &&
+				retryCloneNow = !errors.Is(err, ErrAutomationResourceCleanupPanicked) &&
+					!cloneErr.cleanupPanicked() && !cleanupInFlightAtAdmission &&
 					tx.activeCleanupOperations == 0 &&
 					(tx.activeStages > 1 || tx.retryCloneAfterConcurrentCommit)
 				if tx.retryCloneAfterConcurrentCommit {
