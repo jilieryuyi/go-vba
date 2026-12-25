@@ -1705,3 +1705,13 @@ Important newly verified contract conflict:
 - Resume 0 remains unresolved. Parser correctly maps literal `Resume 0` to `ResumeCurrent`; next trace the saved procedure-frame fault index and retry dispatch. Do not change parser semantics without evidence.
 - No Go tests were run in this pass. Re-run the two Do tests and Resume 0 test locally with `-count=1`, then adjacent tests. No test pass is claimed; ignore CI/Actions.
 
+## Recheck — failures persist (2026-12-26)
+
+- User's next local report has 277 failures; the same three latest failures persist: `TestResumeZeroLineLabelRetriesFaultingStatement`, `TestOnErrorResumeRetriesDoPostConditionAfterGoToLabelEntry`, and `TestOnErrorResumeNextSkipsDoPostConditionAfterGoToLabelEntry`.
+- The prior GoTo suffix patch (`8d1e0a7`) is committed but is **not verified as fixing** either Do test. Do not claim otherwise.
+- Current source inspection confirms the test label is inside a Do nested within a For. The stateful-target builder preserves a trimmed Do and adds a synthetic uninitialized-For boundary. The reported extra body/handler executions remain unexplained without observing runtime continuation registration and replay.
+- Resume 0 parsing is unambiguous: zero maps to `ast.ResumeCurrent`; the procedure Resume branch should restore `frame.pc` to `resumeState.index`. The quotient symptom remains unexplained by static inspection.
+- Plan follow-up commit: `8fb267fa14730f0ec4c9212f30d1607e81233ea7`.
+- Next action: obtain a focused local trace of procedure pc, saved fault index, and the loop-continuation chain for the three tests; then make a narrowly supported code change. Do not make speculative changes or adjust test expectations.
+- No Go tests were executed in this environment; CI remains ignored.
+
