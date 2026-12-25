@@ -6416,3 +6416,23 @@ No production code was changed in this pass: the three reports still conflict wi
 | Adjacent and full local Go tests | Not run in this environment | 0% |
 
 Implementation commit: `ca4899b39f8f9eb8e3044c7998250ec9d2f70d3a` (`fix(interpreter): re-enable handler after failed Resume replay`). CI results were not consulted. No claim of test success is made.
+
+## 2026-12-26 — GoSub continuation cursor handoff correction
+
+- [x] Traced the active cursor lifecycle: `executeWithGoSubFramesMode` installs `activeGoSubCursor` while dispatching a statement; `Execute` reuses that cursor for nested execution at the same call depth.
+- [x] Confirmed the remaining mismatch: synthetic `BlockStatement` recovery tails called ordinary `Execute`, which creates a nested frame with `consumeInheritedGoSubFrames=false`. That frame intentionally bubbles a `Return` when it reaches an inherited GoSub depth, even though a synthetic resumed continuation is the stream that owns and must consume the suspended Return address.
+- [x] Updated `ExecuteStatement(BlockStatement)` to route a block through `executeGoSubContinuationFrames` when the active cursor belongs to the current call depth. This retains the same cursor and opts the resumed stream into consuming inherited GoSub Return frames. Ordinary blocks without an active cursor retain the previous `Execute` path.
+- [ ] Verify that the GoSub test now writes Long 5 to `workerValue`, and that Select/GoSub side-effect counters still prove the prefix was not replayed. Local Go test execution is not available in this remote-editing pass.
+- [ ] Re-investigate the repeated-Selector test. The previous `handlerActive` reset is insufficient according to the supplied result; trace procedure activation error-mode restoration and the exact state at the second selector failure before making another production change.
+- [ ] Resolve the Host ParamArray contradiction. The shared planner rejects only a non-empty `hostArgumentBindingInput.Name`, while the test constructs three arguments with only `Value` fields. Inspect the exact `HostCallArgument` declaration and any construction/adapter path that can populate `Name`; do not relax the named-argument rejection.
+- [ ] Run the three focused tests, adjacent tests, and local full Go suite when a Go-capable checkout is available. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| GoSub faulting assignment replay | Synthetic continuation now consumes inherited GoSub cursor; focused behavior not locally verified | 70% |
+| Repeated Selector handler re-entry and Err.Raise propagation | Previous state-reset patch did not resolve supplied failure; state trace required | 45% |
+| Host ParamArray positional argument binding | Planner contract confirmed; exact Host argument type/Name population path still unresolved | 50% |
+| Focused regression tests | Existing tests retained in their current files; no new files added | 10% |
+| Adjacent and full local Go tests | Not run; CI ignored | 0% |
+
+Implementation commit: `5892b7494e77bdacaf6b44c32301a0438549cbe9` (`fix(interpreter): preserve GoSub cursor in resumed blocks`). The Selector change from `ca4899b39f8f9eb8e3044c7998250ec9d2f70d3a` remains unverified and is explicitly not marked complete.
