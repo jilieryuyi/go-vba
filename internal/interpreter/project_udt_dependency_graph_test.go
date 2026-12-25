@@ -620,9 +620,10 @@ func TestReferencedPublicUDTVariantPropertyGetSharesImportedDeclaration(t *testi
 	receiver := &ast.Module{
 		Name: "ReferencedPropertyReceiver", Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
-				Name: "target", Type: &ast.TypeReference{Name: "SharedRecord"}, IsArray: true,
-			}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "target", Type: &ast.TypeReference{Name: "SharedRecord"}, IsArray: true},
+				{Name: "source", Type: &ast.TypeReference{Name: "Variant"}, IsArray: true},
+			}},
 		},
 	}
 	if err := ctx.RegisterClassModule(provider); err != nil {
