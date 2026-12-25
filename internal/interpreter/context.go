@@ -412,6 +412,8 @@ type EvaluationContext struct {
 	activeProjectFrame       *projectExecutionFrame
 	callStack                []runtime.ErrorFrame
 	projectReferences        map[string]*EvaluationContext
+	// projectReferenceIdentities maps semantic alias paths to owning project identities.
+	projectReferenceIdentities map[string]string
 	referencedEnums          []*moduleRuntime
 	externalMembers          map[string]map[string]map[string]*semantic.BoundExternalMember
 	externalMembersByIdentity map[string]map[string]map[string]*semantic.BoundExternalMember
