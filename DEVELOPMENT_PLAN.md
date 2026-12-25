@@ -1,3 +1,15 @@
+## 2026-12-26 — Tighten Select Case caller-state regression setup
+
+- [x] Rechecked `resumeExecutionState`: procedure entry snapshots the caller's full state and restores it in the activation defer; the procedure body starts with a fresh state.
+- [x] The two repeated-Resume Select Case tests assert that the caller returns with `ResumeNext=true`, but neither test previously established that caller precondition. Seeded `ctx.resumeState.resumeNext = true` before execution in both tests, so the assertion now checks preservation of a real caller setting rather than expecting a zero-value context to become Resume Next.
+- [ ] Investigate why the second selector fault is observed with `Err.Source="Run"` although the context default source is `GoVBA`. The current `MapExecutionError` path preserves an existing `RuntimeError.Source`; locate where that source becomes the procedure name and ensure a plain interpreter arithmetic fault retains the project default.
+- [ ] Investigate Host ParamArray argument-name corruption. The fixture uses keyed `Value`-only literals, while the planner receives a non-empty `Name`; trace the `HostCallArgument` declaration and cloning path before changing ParamArray name validation.
+- [ ] Run the two Select Case tests and Host ParamArray test locally, then run the complete package suite. Tests were not executable in this environment; no pass is claimed.
+
+Commit: `3864abd865497173db4c6ce6898020312a8ebd15` (`test: seed caller error mode in Select Case resume regressions`).
+CI/Actions remain intentionally ignored.
+---
+
 ## 2026-12-26 — Select Case repeated-Resume and Host ParamArray triage
 
 - [x] Re-read the reported Select Case regressions and current execution path in `internal/interpreter/context.go`.
