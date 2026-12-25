@@ -35,9 +35,8 @@ func DiagnoseParameterSignatures(declaration ast.Declaration) []source.Diagnosti
 			continue
 		}
 		if parameter.ParamArray {
-			if optionalSeen {
-				add(parameter, "SEM018", "ParamArray cannot be combined with Optional parameters")
-			}
+			// Optional parameters may precede a final ParamArray. The
+			// ParamArray parameter itself remains non-Optional and final.
 			lastParameterListIndex := len(parameters) - 1
 			if procedure, ok := declaration.(*ast.ProcedureDeclaration); ok && isPropertyAccessor(procedure.Kind) && procedure.Kind != ast.PropertyGetProcedure {
 				lastParameterListIndex--
