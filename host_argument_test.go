@@ -7520,6 +7520,7 @@ func TestAtomicHostCommitBeforeReceiptPublicationRecoversAcrossLeaseHandoff(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, manifestStore)
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil {
 		t.Fatal(err)
@@ -7528,6 +7529,7 @@ func TestAtomicHostCommitBeforeReceiptPublicationRecoversAcrossLeaseHandoff(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, leaseStore)
 
 	mutation := atomicLedgerMutation(t, 1, "sheet4!A1", "before", "after")
 	ledger := newAtomicFencedHostLedgerFixture()
@@ -7838,6 +7840,7 @@ func TestFileCommitEvidenceStorePersistsImmutableEvidenceAcrossReopen(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	if err := store.SaveHostArgumentTransactionCommitEvidence(ctx, request, manifest, evidence); err != nil {
 		t.Fatal(err)
 	}
@@ -7848,6 +7851,7 @@ func TestFileCommitEvidenceStorePersistsImmutableEvidenceAcrossReopen(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, reopened)
 	got, err := reopened.LoadHostArgumentTransactionCommitEvidence(ctx, request, manifest, 9)
 	if err != nil {
 		t.Fatal(err)
@@ -7886,6 +7890,7 @@ func TestFileCommitEvidenceStoreRejectsCorruptEnvelopeAndWrongEpoch(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	if err := store.SaveHostArgumentTransactionCommitEvidence(ctx, request, manifest, evidence); err != nil {
 		t.Fatal(err)
 	}
@@ -7936,6 +7941,7 @@ func TestLoadAndVerifyCommitEvidenceRequiresAuthorityApproval(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	if err := store.SaveHostArgumentTransactionCommitEvidence(ctx, request, manifest, evidence); err != nil {
 		t.Fatal(err)
 	}
@@ -7973,6 +7979,7 @@ func TestFileCommitEvidenceStoreRejectsBackingPathReplacedByFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	if err := os.RemoveAll(root); err != nil {
 		t.Fatal(err)
 	}
@@ -8015,6 +8022,7 @@ func TestFileCommitEvidenceStoreReportsRemovedBackingDirectory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	if err := os.RemoveAll(root); err != nil {
 		t.Fatal(err)
 	}
@@ -8035,6 +8043,7 @@ func TestFileCommitEvidenceStoreRejectsBackingDirectoryReplacedByDirectory(t *te
 	root := filepath.Join(parent, "evidence")
 	store, err := OpenFileHostArgumentTransactionCommitEvidenceStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "commit-evidence-directory-replaced-by-directory")
 	manifest, err := NewHostArgumentTransactionMutationBatchManifest(request, []HostArgumentTransactionMutation{newBatchMutation(1, "before", "after")})
 	if err != nil { t.Fatal(err) }
@@ -9120,17 +9129,20 @@ func TestFileDurableStoresCloseConcurrentlyAndIdempotently(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, leases)
 	manifests, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
 	if err != nil {
 		_ = leases.Close()
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, manifests)
 	evidence, err := OpenFileHostArgumentTransactionCommitEvidenceStore(filepath.Join(root, "evidence"))
 	if err != nil {
 		_ = leases.Close()
 		_ = manifests.Close()
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, evidence)
 
 	stores := []struct {
 		name   string
@@ -9207,6 +9219,7 @@ func TestDirectorySyncModeIsExplicitAcrossDurableStores(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, leases)
 	defer func() { if err := leases.Close(); err != nil { t.Errorf("close lease store: %v", err) } }()
 	leaseCapabilities := leases.DurabilityCapabilities()
 	if leases.DirectorySyncSupported() != walSnapshotDirectorySyncSupported() {
@@ -9221,6 +9234,7 @@ func TestDirectorySyncModeIsExplicitAcrossDurableStores(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, manifests)
 	defer func() { if err := manifests.Close(); err != nil { t.Errorf("close manifest store: %v", err) } }()
 	manifestCapabilities := manifests.DurabilityCapabilities()
 	if manifestCapabilities.DirectoryEntrySync != walSnapshotDirectorySyncSupported() {
@@ -9235,6 +9249,7 @@ func TestDirectorySyncModeIsExplicitAcrossDurableStores(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, evidence)
 	defer func() { if err := evidence.Close(); err != nil { t.Errorf("close evidence store: %v", err) } }()
 	evidenceCapabilities := evidence.DurabilityCapabilities()
 	if evidenceCapabilities.DirectoryEntrySync != walSnapshotDirectorySyncSupported() {
@@ -9269,6 +9284,7 @@ func TestInspectHostArgumentTransactionDurability(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, leaseStore)
 	defer func() { if err := leaseStore.Close(); err != nil { t.Errorf("close lease store: %v", err) } }()
 	walRegistry, err := OpenWALHostArgumentTransactionOperationRegistry(filepath.Join(root, "registry.wal"))
 	if err != nil {
@@ -9328,10 +9344,12 @@ func TestInspectHostArgumentTransactionDurabilityWithImmutableStores(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, manifestStore)
 	evidenceStore, err := OpenFileHostArgumentTransactionCommitEvidenceStore(filepath.Join(root, "evidence"))
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, evidenceStore)
 	defer func() {
 		if err := manifestStore.Close(); err != nil { t.Errorf("close manifest store: %v", err) }
 		if err := evidenceStore.Close(); err != nil { t.Errorf("close evidence store: %v", err) }
@@ -9473,10 +9491,13 @@ func TestDurabilityInspectionKeepsConfiguredCapabilitiesAfterBackingRootsDisappe
 	if err != nil { t.Fatal(err) }
 	lease, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(leaseRoot)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, lease)
 	manifest, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(manifestRoot)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, manifest)
 	evidence, err := OpenFileHostArgumentTransactionCommitEvidenceStore(evidenceRoot)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, evidence)
 
 	before := InspectHostArgumentTransactionDurabilityWithStores(receipt, lease, nil, manifest, evidence)
 	if !before.Core.ReceiptJournalConfigured || !before.Core.RecoveryLeaseConfigured ||
@@ -9719,6 +9740,7 @@ func TestEpochGuardedReceiptStoreRejectsDelayedOwnerAfterHandoff(t *testing.T) {
 	request := newCoordinatorTestRequest(t, "receipt-guard-owner-handoff")
 	leaseStore, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(root, "leases"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, leaseStore)
 	defer func() {
 		if err := leaseStore.Close(); err != nil { t.Errorf("close lease store: %v", err) }
 	}()
@@ -9795,6 +9817,7 @@ func TestReceiptHandoffRaceConvergesWhenNewOwnerUpgradesStaleApplyingReceipt(t *
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, leaseStore)
 	defer func() {
 		if err := leaseStore.Close(); err != nil {
 			t.Errorf("close lease store: %v", err)
@@ -9909,6 +9932,7 @@ func TestReceiptAndHostRecoveryConvergeAcrossStoreReopenAfterHostEffect(t *testi
 	request := newCoordinatorTestRequest(t, "receipt-host-reopen-after-effect")
 	leaseStore, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(root, "leases"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, leaseStore)
 	receiptRoot := filepath.Join(root, "receipts")
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(receiptRoot)
 	if err != nil { t.Fatal(err) }
@@ -9983,6 +10007,7 @@ func TestApplyingReceiptRecoversAfterReopenWhenHostEffectNeverStarted(t *testing
 	request := newCoordinatorTestRequest(t, "receipt-host-reopen-before-effect")
 	leaseStore, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(root, "leases"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, leaseStore)
 	receiptRoot := filepath.Join(root, "receipts")
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(receiptRoot)
 	if err != nil { t.Fatal(err) }
@@ -10050,6 +10075,7 @@ func TestTerminalConflictReceiptIsNotSilentlyReopenedBySuccessor(t *testing.T) {
 	request := newCoordinatorTestRequest(t, "terminal-conflict-successor-policy")
 	leaseStore, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(root, "leases"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, leaseStore)
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil { t.Fatal(err) }
 	first, err := leaseStore.Acquire(ctx, request)
@@ -12634,10 +12660,12 @@ func TestAtomicMutationAdapterIntegratesWithLeaseBackedBatchCoordinator(t *testi
 	}
 	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, manifestStore)
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil { t.Fatal(err) }
 	leaseStore, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(root, "leases"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, leaseStore)
 
 	mutation := newBatchMutation(1, "before", "after")
 	host := &atomicMutationStoreTestHost{state: *mutation.ExpectedBefore, outcomes: make(map[string]error), validator: leaseStore}
@@ -12846,6 +12874,7 @@ func TestAtomicMutationAdapterRejectsLeaseRevokedAfterObserveBeforeApply(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, manifestStore)
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil {
 		t.Fatal(err)
@@ -12854,6 +12883,7 @@ func TestAtomicMutationAdapterRejectsLeaseRevokedAfterObserveBeforeApply(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, leaseStore)
 	capturingLeases := &captureRecoveryLeaseStore{FileHostArgumentTransactionMutationBatchRecoveryLeaseStore: leaseStore}
 
 	mutation := newBatchMutation(1, "before", "after")
@@ -12912,6 +12942,7 @@ func TestAuditMutationBatchReportsCommittedWithMissingReceiptsAsInconsistent(t *
 	}
 	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, manifestStore)
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil { t.Fatal(err) }
 	mutations := []HostArgumentTransactionMutation{
@@ -12943,6 +12974,7 @@ func TestAuditMutationBatchReportsIncompleteWithoutChangingState(t *testing.T) {
 	}
 	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, manifestStore)
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil { t.Fatal(err) }
 	mutations := []HostArgumentTransactionMutation{newBatchMutation(1, "before", "after")}
@@ -12987,6 +13019,7 @@ func TestAuditMutationBatchDiscardsRegistrySnapshotWhenCanceled(t *testing.T) {
 	}
 	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, manifestStore)
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil { t.Fatal(err) }
 	mutation := newBatchMutation(1, "before", "after")
@@ -13010,6 +13043,7 @@ func TestMutationBatchProgressRejectsReceiptEpochRegressionAcrossSequences(t *te
 	request := newCoordinatorTestRequest(t, "batch-receipt-epoch-regression")
 	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, manifestStore)
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil { t.Fatal(err) }
 	mutations := []HostArgumentTransactionMutation{
@@ -13059,6 +13093,7 @@ func TestAuditWALRegistryCommitDecisionWithIncompleteReceiptsAfterReopen(t *test
 	defer reopened.Close()
 	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, manifestStore)
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil { t.Fatal(err) }
 	mutations := []HostArgumentTransactionMutation{
@@ -13102,6 +13137,7 @@ func TestAuditFlagsConflictReceiptAfterCommitDecision(t *testing.T) {
 	}
 	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, manifestStore)
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil { t.Fatal(err) }
 	mutation := newBatchMutation(1, "before", "after")
@@ -13149,6 +13185,7 @@ func TestLookupMutationBatchProgressDiscardsResultWhenReceiptReadCancelsContext(
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, manifestStore)
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil {
 		t.Fatal(err)
@@ -13181,6 +13218,7 @@ func TestMutationBatchConflictAfterLeaseTakeoverPersistsSuccessorEpochAndStopsDe
 	request := newCoordinatorTestRequest(t, "mutation-batch-conflict-after-takeover")
 	leases, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(root, "leases"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, leases)
 	receipts, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil { t.Fatal(err) }
 
@@ -13276,6 +13314,7 @@ func TestLookupMutationBatchProgressHonorsPreCanceledContext(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, manifestStore)
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil {
 		t.Fatal(err)
@@ -13312,6 +13351,7 @@ func TestBatchRecoveryCoordinatorResumesPreparedBatchAndAudits(t *testing.T) {
 	}
 	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, manifestStore)
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil { t.Fatal(err) }
 	mutations := []HostArgumentTransactionMutation{
@@ -13345,6 +13385,7 @@ func TestBatchRecoveryCoordinatorRefusesAfterCommitDecision(t *testing.T) {
 		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, ""); err != nil { t.Fatal(err) }
 	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, manifestStore)
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil { t.Fatal(err) }
 	mutation := newBatchMutation(1, "before", "after")
@@ -13368,6 +13409,7 @@ func TestBatchRecoveryCoordinatorRecordsCommitDecisionOnlyAfterAllApplied(t *tes
 	}
 	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, manifestStore)
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil { t.Fatal(err) }
 	mutations := []HostArgumentTransactionMutation{
@@ -13403,6 +13445,7 @@ func TestBatchAuditRejectsCommitDecidedWithMissingReceipt(t *testing.T) {
 		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, ""); err != nil { t.Fatal(err) }
 	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, manifestStore)
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil { t.Fatal(err) }
 	mutation := newBatchMutation(1, "before", "after")
@@ -13441,6 +13484,7 @@ func TestBatchCommitDecisionDoesNotPublishAfterAuditCancellation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, manifestStore)
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil {
 		t.Fatal(err)
@@ -13496,6 +13540,7 @@ func TestBatchCommitDecisionReconcilesConcurrentCASWinner(t *testing.T) {
 	}
 	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, manifestStore)
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil { t.Fatal(err) }
 	mutation := newBatchMutation(1, "before", "after")
@@ -13573,6 +13618,7 @@ func TestDelayedRecoveryWorkerCannotPublishAfterSuccessorConflict(t *testing.T) 
 	request := newCoordinatorTestRequest(t, "delayed-worker-successor-conflict")
 	leases, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(root, "leases"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, leases)
 	receipts, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil { t.Fatal(err) }
 
@@ -13676,6 +13722,7 @@ func TestMutationBatchManifestBindsExactOrderedMutationSet(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "manifests")
 	store, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	mutations := []HostArgumentTransactionMutation{
 		newBatchMutation(1, "before-one", "after-one"),
 		newBatchMutation(2, "before-two", "after-two", 1),
@@ -13686,6 +13733,7 @@ func TestMutationBatchManifestBindsExactOrderedMutationSet(t *testing.T) {
 
 	reopened, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, reopened)
 	persisted, err := reopened.LoadBatchManifest(ctx, request)
 	if err != nil { t.Fatal(err) }
 	if err := persisted.Verify(request, mutations); err != nil { t.Fatalf("persisted manifest rejected original batch: %v", err) }
@@ -13707,6 +13755,7 @@ func TestReconcileMutationBatchWithManifestRejectsChangedBatchBeforeHostAccess(t
 	request := newCoordinatorTestRequest(t, "mutation-batch-manifest-reconcile")
 	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(t.TempDir(), "manifests"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, manifestStore)
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(t.TempDir(), "receipts"))
 	if err != nil { t.Fatal(err) }
 	original := []HostArgumentTransactionMutation{newBatchMutation(1, "before", "after")}
@@ -13734,6 +13783,7 @@ func TestMutationBatchManifestRejectsChecksumCorruption(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "manifests")
 	store, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	manifest := mustBatchManifest(t, request, []HostArgumentTransactionMutation{newBatchMutation(1, "before", "after")})
 	if err := store.SaveBatchManifest(ctx, request, manifest); err != nil { t.Fatal(err) }
 	matches, err := filepath.Glob(filepath.Join(root, "*.manifest"))
@@ -13758,6 +13808,7 @@ func TestLookupMutationBatchProgressDerivesIncompleteAppliedAndConflict(t *testi
 	root := t.TempDir()
 	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, manifestStore)
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil { t.Fatal(err) }
 	mutations := []HostArgumentTransactionMutation{
@@ -13829,6 +13880,7 @@ func TestFileMutationBatchManifestStoreConcurrentIdenticalPublication(t *testing
 			<-start
 			store, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(root)
 			if err != nil { failures.Add(1); return }
+			registerFileTransactionStoreCleanup(t, store)
 			if err := store.SaveBatchManifest(ctx, request, manifest); err != nil { failures.Add(1) }
 		}()
 	}
@@ -13837,6 +13889,7 @@ func TestFileMutationBatchManifestStoreConcurrentIdenticalPublication(t *testing
 	if failures.Load() != 0 { t.Fatalf("identical concurrent publications failed: %d", failures.Load()) }
 	store, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	persisted, err := store.LoadBatchManifest(ctx, request)
 	if err != nil { t.Fatal(err) }
 	if !sameHostArgumentTransactionMutationBatchManifest(persisted, manifest) {
@@ -13862,7 +13915,12 @@ func TestFileMutationBatchManifestStoreConcurrentDifferentPublicationHasSingleWi
 			defer wait.Done()
 			<-start
 			store, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(root)
-			if err == nil { err = store.SaveBatchManifest(ctx, request, candidate) }
+			if err == nil {
+				err = store.SaveBatchManifest(ctx, request, candidate)
+				if closeErr := store.Close(); closeErr != nil {
+					err = errors.Join(err, closeErr)
+				}
+			}
 			results <- err
 		}()
 	}
@@ -13880,6 +13938,7 @@ func TestFileMutationBatchManifestStoreConcurrentDifferentPublicationHasSingleWi
 	if successes != 1 || conflicts != 1 { t.Fatalf("publication results: successes=%d conflicts=%d; want 1 each", successes, conflicts) }
 	store, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	persisted, err := store.LoadBatchManifest(ctx, request)
 	if err != nil { t.Fatal(err) }
 	matches := 0
@@ -13895,6 +13954,7 @@ func TestFileMutationBatchManifestStoreRetriesDirectorySyncAfterPublication(t *t
 	root := filepath.Join(t.TempDir(), "manifests")
 	store, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "mutation-batch-manifest-sync-retry")
 	manifest := mustBatchManifest(t, request, []HostArgumentTransactionMutation{newBatchMutation(1, "before", "after")})
 	injected := errors.New("injected manifest directory sync failure")
@@ -13921,6 +13981,7 @@ func TestReconcileMutationBatchConfirmsManifestDurabilityBeforeApplying(t *testi
 	root := t.TempDir()
 	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, manifestStore)
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil { t.Fatal(err) }
 	request := newCoordinatorTestRequest(t, "mutation-batch-manifest-durable-before-apply")
@@ -13947,6 +14008,7 @@ func TestFileMutationBatchManifestStoreReportsCancellationAfterPublicationSync(t
 	root := filepath.Join(t.TempDir(), "manifests")
 	store, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "mutation-batch-manifest-cancel-after-sync")
 	manifest := mustBatchManifest(t, request, []HostArgumentTransactionMutation{newBatchMutation(1, "before", "after")})
 	ctx, cancel := context.WithCancel(context.Background())
@@ -13985,6 +14047,7 @@ func TestReconcileMutationBatchValidatesDependenciesBeforeManifestPublication(t 
 			root := t.TempDir()
 			manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
 			if err != nil { t.Fatal(err) }
+			registerFileTransactionStoreCleanup(t, manifestStore)
 			receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 			if err != nil { t.Fatal(err) }
 			request := newCoordinatorTestRequest(t, "batch-invalid-dependency-"+tc.name)
@@ -14009,6 +14072,7 @@ func TestFileMutationBatchManifestStoreReportsRemovedBackingDirectory(t *testing
 	root := filepath.Join(t.TempDir(), "manifests")
 	store, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "manifest-directory-removed")
 	manifest, err := NewHostArgumentTransactionMutationBatchManifest(request, []HostArgumentTransactionMutation{
 		newBatchMutation(1, "before", "after"),
@@ -14032,6 +14096,7 @@ func TestFileMutationBatchManifestStoreRejectsBackingPathReplacedByFile(t *testi
 	root := filepath.Join(parent, "manifests")
 	store, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "manifest-directory-replaced")
 	manifest, err := NewHostArgumentTransactionMutationBatchManifest(request, []HostArgumentTransactionMutation{
 		newBatchMutation(1, "before", "after"),
@@ -14057,6 +14122,7 @@ func TestFileMutationBatchManifestStoreRejectsBackingDirectoryReplacedByDirector
 	root := filepath.Join(parent, "manifests")
 	store, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "manifest-directory-replaced-by-directory")
 	manifest := mustBatchManifest(t, request, []HostArgumentTransactionMutation{newBatchMutation(1, "before", "after")})
 	if err := os.RemoveAll(root); err != nil { t.Fatal(err) }
@@ -14311,6 +14377,7 @@ func TestRecoveryEpochPersistsAcrossStoreReopenAndNeverReusesReleasedEpoch(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, firstStore)
 	firstLease, err := firstStore.Acquire(context.Background(), request)
 	if err != nil {
 		t.Fatal(err)
@@ -14330,6 +14397,7 @@ func TestRecoveryEpochPersistsAcrossStoreReopenAndNeverReusesReleasedEpoch(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, reopened)
 	persisted, err := reopened.CurrentFencingEpoch(context.Background(), request)
 	if err != nil {
 		t.Fatal(err)
@@ -14365,6 +14433,7 @@ func TestRecoveryEpochSyncFailureConsumesEpochWithoutPublishingLease(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "epoch-sync-failure-consumes-value")
 
 	var calls atomic.Int32
@@ -14522,6 +14591,7 @@ func TestRecoveryEpochRejectsPersistedZeroHighWater(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		registerFileTransactionStoreCleanup(t, store)
 		request := newCoordinatorTestRequest(t, "epoch-zero-high-water-read")
 		path := hostArgumentTransactionMutationBatchRecoveryEpochPath(store.root, request)
 		zero := make([]byte, 8)
@@ -14538,6 +14608,7 @@ func TestRecoveryEpochRejectsPersistedZeroHighWater(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		registerFileTransactionStoreCleanup(t, store)
 		request := newCoordinatorTestRequest(t, "epoch-zero-high-water-acquire")
 		path := hostArgumentTransactionMutationBatchRecoveryEpochPath(store.root, request)
 		zero := make([]byte, 8)
@@ -14683,6 +14754,7 @@ func TestRecoveryGateRootOpenerCreatesRegularGate(t *testing.T) {
 func TestRecoveryLeaseGateSerializesAcquireAndHonorsCancellation(t *testing.T) {
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-gate-cancellation")
 	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGate(context.Background(), store.gatePath(request))
 	if err != nil { t.Fatal(err) }
@@ -14703,6 +14775,7 @@ func TestRecoveryLeaseGateSerializesAcquireAndHonorsCancellation(t *testing.T) {
 func TestRecoveryLeaseGateUsesSamePathForAcquireAndStaleCleanup(t *testing.T) {
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-gate-shared-path")
 	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGate(context.Background(), store.gatePath(request))
 	if err != nil { t.Fatal(err) }
@@ -14735,6 +14808,7 @@ func TestRecoveryLeaseGateUsesSamePathForAcquireAndStaleCleanup(t *testing.T) {
 func TestRecoveryLeaseReleaseWaitsForOperationGate(t *testing.T) {
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-gate-release")
 	lease, err := store.Acquire(context.Background(), request)
 	if err != nil { t.Fatal(err) }
@@ -14871,6 +14945,7 @@ func TestRecoveryLeaseReleaseRemainsRetryableAfterGateCloseFailure(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-release-gate-close-retry")
 	lease, err := store.Acquire(context.Background(), request)
 	if err != nil {
@@ -14936,10 +15011,12 @@ func TestLeaseBackedRecoveryFailsClosedWhenHostEpochBarrierFails(t *testing.T) {
 	}
 	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, manifestStore)
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil { t.Fatal(err) }
 	leaseStore, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(root, "leases"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, leaseStore)
 
 	barrierErr := errors.New("Host epoch store unavailable")
 	host := &failingHostEpochBarrierAdapter{
@@ -14983,10 +15060,12 @@ func TestLeaseBackedRecoveryPublishesHostEpochWhenAllReceiptsAlreadyApplied(t *t
 	}
 	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, manifestStore)
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil { t.Fatal(err) }
 	leaseStore, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(root, "leases"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, leaseStore)
 
 	mutation := newBatchMutation(1, "before", "after")
 	host := &explicitIdempotencyFencedMutationAdapterFixture{observed: *mutation.ExpectedBefore}
@@ -15023,6 +15102,7 @@ func TestFileMutationBatchRecoveryLeaseExcludesCompetingOwner(t *testing.T) {
 	root := t.TempDir()
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-excludes-owner")
 	first, err := store.Acquire(context.Background(), request)
 	if err != nil { t.Fatal(err) }
@@ -15106,6 +15186,7 @@ func TestFileMutationBatchRecoveryLeaseReleaseRetriesAfterGateOpenFailure(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-release-retry")
 	lease, err := store.Acquire(context.Background(), request)
 	if err != nil {
@@ -15147,6 +15228,7 @@ func TestFileMutationBatchRecoveryLeaseConcurrentReleaseIsIdempotent(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-concurrent-release")
 	lease, err := store.Acquire(context.Background(), request)
 	if err != nil {
@@ -15181,6 +15263,7 @@ func TestFileMutationBatchRecoveryLeaseConcurrentReleaseIsIdempotent(t *testing.
 func TestMutationBatchRecoveryLeaseReleaseRefusesForeignMarker(t *testing.T) {
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-marker-replaced")
 	lease, err := store.Acquire(context.Background(), request)
 	if err != nil { t.Fatal(err) }
@@ -15229,6 +15312,7 @@ func TestMutationBatchRecoveryLeaseCancellationAfterPublicationReleasesMarker(t 
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-canceled-after-publication")
 	ctx := &cancelAfterRecoveryLeasePublicationContext{
 		Context: context.Background(),
@@ -15263,6 +15347,7 @@ func TestMutationBatchRecoveryLeaseCancellationAfterPublicationReleasesMarker(t 
 func TestMutationBatchRecoveryLeaseCancellationDoesNotLeaveMarker(t *testing.T) {
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(t.TempDir(), "leases"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	request := newCoordinatorTestRequest(t, "lease-canceled")
@@ -15277,10 +15362,12 @@ func TestMutationBatchRecoveryCoordinatorUsesLeaseStore(t *testing.T) {
 	if _, _, err := registry.Reserve(request.DomainIdentity, request.OperationID, request.Fingerprint); err != nil { t.Fatal(err) }
 	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, manifestStore)
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil { t.Fatal(err) }
 	leaseStore, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(root, "leases"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, leaseStore)
 	mutation := newBatchMutation(1, "before", "after")
 	adapter := &batchMutationTestAdapter{states: map[uint64]HostArgumentTransactionStateCondition{1: *mutation.ExpectedBefore}}
 	coordinator, err := NewHostArgumentTransactionMutationBatchRecoveryCoordinatorWithLeaseStore(registry, manifestStore, receiptStore, adapter, leaseStore)
@@ -15316,6 +15403,7 @@ func TestFileMutationBatchRecoveryFencingEpochSurvivesVerifiedStaleCleanup(t *te
 	root := t.TempDir()
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "epoch-survives-stale-cleanup")
 	first, err := store.Acquire(context.Background(), request)
 	if err != nil { t.Fatal(err) }
@@ -15334,6 +15422,7 @@ func TestFileMutationBatchRecoveryFencingEpochRejectsCorruptCounter(t *testing.T
 	root := t.TempDir()
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "epoch-corrupt-counter")
 	path := hostArgumentTransactionMutationBatchRecoveryEpochPath(root, request)
 	if err := os.WriteFile(path, []byte("bad"), 0600); err != nil { t.Fatal(err) }
@@ -15344,6 +15433,7 @@ func TestFileMutationBatchRecoveryFencingEpochRejectsCorruptCounter(t *testing.T
 func TestFileRecoveryLeaseValidatorRejectsReleasedOrReplacedOwner(t *testing.T) {
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-validator-active-owner")
 	lease, err := store.Acquire(context.Background(), request)
 	if err != nil { t.Fatal(err) }
@@ -15384,6 +15474,7 @@ func TestRemoveVerifiedStaleRecoveryLeaseRejectsMalformedMarkers(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
 			if err != nil { t.Fatal(err) }
+			registerFileTransactionStoreCleanup(t, store)
 			path := store.leasePath(request)
 			if err := os.WriteFile(path, []byte(tc.data), 0600); err != nil { t.Fatal(err) }
 			if err := RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(store, request, "operator verified former owner stopped"); err == nil {
@@ -15400,6 +15491,7 @@ func TestRemoveVerifiedStaleRecoveryLeaseAcceptsStrictlyValidMarker(t *testing.T
 	request := newCoordinatorTestRequest(t, "lease-strict-valid-marker")
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	path := store.leasePath(request)
 	marker := `{"version":2,"domain":"` + request.DomainIdentity + `","operation_id":"` + string(request.OperationID) + `","fingerprint":"` + request.Fingerprint + `","pid":123,"hostname":"former-owner","token":"former-owner-token","epoch":7,"created_at":"2026-12-10T00:00:00Z"}`
 	if err := os.WriteFile(path, []byte(marker), 0600); err != nil { t.Fatal(err) }
@@ -15443,6 +15535,7 @@ func TestFileRecoveryLeaseValidatorRejectsDuplicateMarkerFields(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			registerFileTransactionStoreCleanup(t, store)
 			// The store pins its root directory on Windows. Release the lease
 			// before closing the store so TempDir cleanup can remove the tree.
 			defer func() {
@@ -15492,6 +15585,7 @@ func TestFileMutationBatchRecoveryLeasePublishesCompleteMarkerAndReapsOrphanTemp
 	root := t.TempDir()
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-atomic-marker-publication")
 	prefix := ".recovery-lease-" + store.operationKey(request) + "-"
 	orphan := filepath.Join(root, prefix+"orphan.tmp")
@@ -15540,6 +15634,7 @@ func TestMutationBatchRecoveryLeaseCancellationWhileWaitingForGateDoesNotLeakWai
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-cancel-while-waiting")
 	owner, err := store.Acquire(context.Background(), request)
 	if err != nil {
@@ -15600,6 +15695,7 @@ func TestFileMutationBatchRecoveryFencingEpochRejectsExhaustedCounter(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "epoch-exhausted-counter")
 	path := hostArgumentTransactionMutationBatchRecoveryEpochPath(root, request)
 	maxEpoch := make([]byte, 8)
@@ -15629,6 +15725,7 @@ func TestPublishReceiptWithActiveRecoveryLeaseRejectsReleasedOwner(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "receipt-rejects-released-owner")
 	lease, err := store.Acquire(context.Background(), request)
 	if err != nil {
@@ -15658,6 +15755,7 @@ func TestPublishReceiptWithActiveRecoveryLeasePublishesForCurrentOwner(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "receipt-current-owner")
 	lease, err := store.Acquire(context.Background(), request)
 	if err != nil {
@@ -15686,6 +15784,7 @@ func TestPublishReceiptWithActiveRecoveryLeaseSerializesConcurrentPublishers(t *
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "receipt-publish-serialization")
 	lease, err := store.Acquire(context.Background(), request)
 	if err != nil {
@@ -15761,6 +15860,7 @@ func TestRecoveryLeaseReleaseWaitsForInFlightReceiptPublication(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "release-waits-for-receipt-publication")
 	lease, err := store.Acquire(context.Background(), request)
 	if err != nil {
@@ -15835,6 +15935,7 @@ func TestVerifiedStaleLeaseCleanupWaitsForInFlightReceiptPublication(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "stale-cleanup-waits-for-receipt-publication")
 	lease, err := store.Acquire(context.Background(), request)
 	if err != nil {
@@ -15910,6 +16011,7 @@ func TestVerifiedStaleLeaseCleanupWaitsForInFlightReceiptPublication(t *testing.
 func TestFileMutationBatchRecoveryLeaseReleaseRetriesDirectorySyncFailure(t *testing.T) {
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-release-directory-sync-retry")
 	lease, err := store.Acquire(context.Background(), request)
 	if err != nil { t.Fatal(err) }
@@ -15937,6 +16039,7 @@ func TestFileMutationBatchRecoveryLeaseReleaseRetriesDirectorySyncFailure(t *tes
 func TestFileRecoveryLeaseStoreDirectorySyncCapability(t *testing.T) {
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	if got, want := store.DirectorySyncSupported(), walSnapshotDirectorySyncSupported(); got != want {
 		t.Fatalf("DirectorySyncSupported()=%v, platform capability=%v", got, want)
 	}
@@ -15951,6 +16054,7 @@ func TestRecoveryLeaseOrphanTempCleanupRetriesDirectorySyncAfterUnlink(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "orphan-cleanup-directory-sync-retry")
 	orphan := filepath.Join(root, ".recovery-lease-"+store.operationKey(request)+"-orphan.tmp")
 	if err := os.WriteFile(orphan, []byte("abandoned temp"), 0600); err != nil {
@@ -15989,6 +16093,7 @@ func TestRecoveryLeaseAcquireUsesInjectedDirectorySyncBoundary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-acquire-directory-sync-boundary")
 
 	calls := 0
@@ -16030,6 +16135,7 @@ func TestRecoveryLeaseEpochSyncFailureConsumesEpochWithoutPublishingLease(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "epoch-sync-failure-no-reuse")
 
 	calls := 0
@@ -16079,6 +16185,7 @@ func TestRecoveryLeaseCleanupRemovesOnlyOperationEpochTemps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "epoch-temp-operation-scope")
 	other := newCoordinatorTestRequest(t, "epoch-temp-other-operation")
 	orphan := filepath.Join(root, ".recovery-epoch-"+store.operationKey(request)+"-abandoned.tmp")
@@ -16112,6 +16219,7 @@ func TestRecoveryLeaseCleanupRemovesOnlyOperationEpochTemps(t *testing.T) {
 func TestFileRecoveryLeaseValidatorRejectsMarkerBehindFencingHighWater(t *testing.T) {
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-validator-high-water")
 	lease, err := store.Acquire(context.Background(), request)
 	if err != nil { t.Fatal(err) }
@@ -16134,6 +16242,7 @@ func TestFileRecoveryLeaseValidatorRejectsMarkerBehindFencingHighWater(t *testin
 func TestPublishReceiptWithActiveRecoveryLeaseRejectsMarkerBehindFencingHighWater(t *testing.T) {
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "receipt-high-water-mismatch")
 	lease, err := store.Acquire(context.Background(), request)
 	if err != nil { t.Fatal(err) }
@@ -16163,6 +16272,7 @@ func TestRecoveryEpochRejectsNonRegularCounterPath(t *testing.T) {
 	t.Run("read", func(t *testing.T) {
 		store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
 		if err != nil { t.Fatal(err) }
+		registerFileTransactionStoreCleanup(t, store)
 		request := newCoordinatorTestRequest(t, "epoch-non-regular-read")
 		if err := os.Mkdir(hostArgumentTransactionMutationBatchRecoveryEpochPath(store.root, request), 0700); err != nil {
 			t.Fatal(err)
@@ -16174,6 +16284,7 @@ func TestRecoveryEpochRejectsNonRegularCounterPath(t *testing.T) {
 	t.Run("acquire", func(t *testing.T) {
 		store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
 		if err != nil { t.Fatal(err) }
+		registerFileTransactionStoreCleanup(t, store)
 		request := newCoordinatorTestRequest(t, "epoch-non-regular-acquire")
 		if err := os.Mkdir(hostArgumentTransactionMutationBatchRecoveryEpochPath(store.root, request), 0700); err != nil {
 			t.Fatal(err)
@@ -16236,6 +16347,7 @@ func TestFileMutationBatchRecoveryLeaseDurabilityCapabilities(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	got := store.DurabilityCapabilities()
 	if !got.AtomicNoReplacePublication {
 		t.Fatal("atomic no-replace publication capability must be reported")
@@ -16261,6 +16373,7 @@ func TestRecoveryLeaseCurrentEpochRejectsRemovedBackingDirectory(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "leases")
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-epoch-directory-removed")
 	lease, err := store.Acquire(context.Background(), request)
 	if err != nil { t.Fatal(err) }
@@ -16277,6 +16390,7 @@ func TestRecoveryLeaseCurrentEpochRejectsBackingPathReplacedByFile(t *testing.T)
 	root := filepath.Join(parent, "leases")
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-epoch-directory-replaced")
 	lease, err := store.Acquire(context.Background(), request)
 	if err != nil { t.Fatal(err) }
@@ -16299,6 +16413,7 @@ func TestRecoveryLeaseLifecycleRejectsUnavailableBackingRoot(t *testing.T) {
 		root := filepath.Join(t.TempDir(), "leases")
 		store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
 		if err != nil { t.Fatal(err) }
+		registerFileTransactionStoreCleanup(t, store)
 		request := newCoordinatorTestRequest(t, "lease-acquire-root-removed")
 		if err := os.RemoveAll(root); err != nil { t.Fatal(err) }
 		lease, err := store.Acquire(context.Background(), request)
@@ -16313,6 +16428,7 @@ func TestRecoveryLeaseLifecycleRejectsUnavailableBackingRoot(t *testing.T) {
 		root := filepath.Join(t.TempDir(), "leases")
 		store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
 		if err != nil { t.Fatal(err) }
+		registerFileTransactionStoreCleanup(t, store)
 		request := newCoordinatorTestRequest(t, "lease-validate-root-removed")
 		lease, err := store.Acquire(context.Background(), request)
 		if err != nil { t.Fatal(err) }
@@ -16329,6 +16445,7 @@ func TestRecoveryLeaseLifecycleRejectsUnavailableBackingRoot(t *testing.T) {
 		root := filepath.Join(parent, "leases")
 		store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
 		if err != nil { t.Fatal(err) }
+		registerFileTransactionStoreCleanup(t, store)
 		request := newCoordinatorTestRequest(t, "lease-release-root-replaced")
 		lease, err := store.Acquire(context.Background(), request)
 		if err != nil { t.Fatal(err) }
@@ -16347,6 +16464,7 @@ func TestRecoveryLeaseLifecycleRejectsUnavailableBackingRoot(t *testing.T) {
 		root := filepath.Join(parent, "leases")
 		store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
 		if err != nil { t.Fatal(err) }
+		registerFileTransactionStoreCleanup(t, store)
 		request := newCoordinatorTestRequest(t, "lease-cleanup-root-replaced")
 		lease, err := store.Acquire(context.Background(), request)
 		if err != nil { t.Fatal(err) }
@@ -16372,6 +16490,7 @@ func TestRecoveryLeaseStoreRejectsBackingDirectoryReplacedByDirectory(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-root-directory-replaced")
 	lease, err := store.Acquire(context.Background(), request)
 	if err != nil {
@@ -16425,6 +16544,7 @@ func TestMutationBatchRecoveryLeaseReleaseRejectsUnexpectedMissingMarker(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-marker-disappeared-before-release")
 	lease, err := store.Acquire(context.Background(), request)
 	if err != nil {
@@ -16469,6 +16589,7 @@ func TestFileMutationBatchRecoveryLeaseReleaseFailsClosedAcrossRootReplacementAn
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-root-replacement-release")
 	lease, err := store.Acquire(context.Background(), request)
 	if err != nil {
@@ -16525,6 +16646,7 @@ func TestFileMutationBatchRecoveryLeaseReleaseRetriesAfterDirectorySyncFailure(t
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-release-directory-sync-retry")
 	lease, err := store.Acquire(context.Background(), request)
 	if err != nil {
@@ -16570,6 +16692,7 @@ func TestRecoveryLeaseAcquirePropagatesGateCloseFailureAndRollsBackLease(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-acquire-gate-close-rollback")
 	closeFailure := errors.New("injected acquire gate close failure")
 	closeCalls := 0
@@ -16613,6 +16736,7 @@ func TestRecoveryLeaseStaleCleanupPropagatesGateCloseFailureAndRetries(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "stale-cleanup-gate-close-retry")
 	marker := `{"version":2,"domain":"` + request.DomainIdentity + `","operation_id":"` + string(request.OperationID) + `","fingerprint":"` + request.Fingerprint + `","pid":123,"hostname":"former-owner","token":"former-token","epoch":1,"created_at":"2026-12-11T00:00:00Z"}`
 	if err := os.WriteFile(store.leasePath(request), []byte(marker), 0600); err != nil {
@@ -16650,6 +16774,7 @@ func TestRecoveryLeaseGateCloseErrorsPropagateFromValidationAndReceiptPublicatio
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-gate-close-validation-publish")
 	lease, err := store.Acquire(context.Background(), request)
 	if err != nil {
@@ -16718,6 +16843,7 @@ func TestVerifiedStaleLeaseCleanupRejectsMalformedOrForeignMarker(t *testing.T) 
 			root := t.TempDir()
 			store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
 			if err != nil { t.Fatal(err) }
+			registerFileTransactionStoreCleanup(t, store)
 			request := newCoordinatorTestRequest(t, "cleanup-reject-invalid-marker")
 			path := store.leasePath(request)
 			if err := os.WriteFile(path, marker, 0600); err != nil { t.Fatal(err) }
@@ -16774,6 +16900,7 @@ func TestPublishReceiptRejectsReplacementRootBeforeCreatingGate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "publish-root-replacement-before-gate")
 	lease, err := store.Acquire(context.Background(), request)
 	if err != nil {
@@ -16826,6 +16953,7 @@ func TestFileRecoveryLeaseReceiptPublicationRejectsSupersededOwner(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "receipt-publication-superseded-owner")
 
 	first, err := store.Acquire(context.Background(), request)
@@ -16884,6 +17012,7 @@ func TestFileRecoveryLeaseReceiptPublicationPropagatesPublisherError(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "receipt-publication-publisher-error")
 	lease, err := store.Acquire(context.Background(), request)
 	if err != nil {
@@ -16918,6 +17047,7 @@ func TestFileRecoveryLeaseFencedReceiptJournalSurvivesReopen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, leaseStore)
 	request := newCoordinatorTestRequest(t, "receipt-publication-journal-reopen")
 	lease, err := leaseStore.Acquire(ctx, request)
 	if err != nil {
@@ -16973,6 +17103,7 @@ func TestFileRecoveryLeaseFencedReceiptJournalReopenRetriesDirectorySyncWithoutD
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, leaseStore)
 	request := newCoordinatorTestRequest(t, "receipt-publication-reopen-sync-retry")
 	lease, err := leaseStore.Acquire(ctx, request)
 	if err != nil {
@@ -17078,6 +17209,7 @@ func TestFileRecoveryLeaseReceiptPublicationCloseErrorRetriesWithoutDuplicateRec
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, leaseStore)
 	request := newCoordinatorTestRequest(t, "receipt-publication-close-error-retry")
 	lease, err := leaseStore.Acquire(ctx, request)
 	if err != nil {
@@ -17174,6 +17306,7 @@ func TestRecoveryLeaseStoreRejectsRenamedRootAndReplacementDirectory(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "root-identity-renamed-replacement")
 	lease, err := store.Acquire(context.Background(), request)
 	if err != nil {
@@ -18285,6 +18418,7 @@ func TestFencingRejectsResumedOldProcessAtHostWriteBoundary(t *testing.T) {
 	request := newCoordinatorTestRequest(t, "fencing-cross-process-host-boundary")
 	leases, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(root, "leases"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, leases)
 	if err := RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(
 		leases, request, "test simulates lease reclamation while a delayed stale Host request is still pending",
 	); err != nil { t.Fatal(err) }
@@ -18399,6 +18533,7 @@ func TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary(t *testing.T) {
 	request := newCoordinatorTestRequest(t, "atomic-host-fence")
 	leases, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(root, "leases"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, leases)
 	receipts, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil { t.Fatal(err) }
 
@@ -18509,6 +18644,7 @@ func TestFencedMutationAppliesOnceForCurrentHostOwner(t *testing.T) {
 	request := newCoordinatorTestRequest(t, "atomic-host-fence-current-owner")
 	leases, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(root, "leases"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, leases)
 	receipts, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil { t.Fatal(err) }
 	owner, err := leases.Acquire(ctx, request)
@@ -18969,6 +19105,7 @@ func TestConcurrentCrossProcessDuplicateMutationAppliesExactlyOnce(t *testing.T)
 	request := newCoordinatorTestRequest(t, "cross-process-idempotency")
 	leases, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(root, "leases"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, leases)
 	lease, err := leases.Acquire(context.Background(), request)
 	if err != nil { t.Fatal(err) }
 	defer func() { if err := lease.Release(); err != nil { t.Errorf("release lease: %v", err) } }()
@@ -19112,6 +19249,7 @@ func TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover(t *testi
 
 	leases, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(root, "leases"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, leases)
 	receipts, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil { t.Fatal(err) }
 
@@ -20293,6 +20431,7 @@ func TestStageAndLoadTypedPayloadWithImmutableManifest(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifest"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, manifestStore)
 	request := newCoordinatorTestRequest(t, "typed-payload-manifest-stage")
 	want := validCoordinatorPayload(request)
 
@@ -20305,6 +20444,7 @@ func TestStageAndLoadTypedPayloadWithImmutableManifest(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	reopenedManifest, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifest"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, reopenedManifest)
 	got, gotManifest, err := LoadHostArgumentTransactionPayloadWithManifest(ctx, reopenedPayload, reopenedManifest, request)
 	if err != nil { t.Fatal(err) }
 	if got.AdapterIdentity != want.AdapterIdentity || len(got.Mutations) != len(want.Mutations) {
@@ -20325,6 +20465,7 @@ func TestStageTypedPayloadRepairsCrashGapBeforeManifestPublication(t *testing.T)
 	if err != nil { t.Fatal(err) }
 	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifest"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, manifestStore)
 	request := newCoordinatorTestRequest(t, "typed-payload-manifest-crash-gap")
 	payload := validCoordinatorPayload(request)
 	encoded, err := MarshalHostArgumentTransactionPayload(request, payload)
@@ -20351,6 +20492,7 @@ func TestLoadTypedPayloadWithManifestRejectsMutationSetMismatch(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifest"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, manifestStore)
 	request := newCoordinatorTestRequest(t, "typed-payload-manifest-mismatch")
 	payload := validCoordinatorPayload(request)
 	encoded, err := MarshalHostArgumentTransactionPayload(request, payload)
@@ -20776,6 +20918,7 @@ func TestReceiptPublicationHoldsRecoveryGateAcrossDurableSave(t *testing.T) {
 	request := newCoordinatorTestRequest(t, "receipt-publication-gate")
 	leaseStore, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(t.TempDir(), "leases"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, leaseStore)
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(t.TempDir(), "receipts"))
 	if err != nil { t.Fatal(err) }
 	lease, err := leaseStore.Acquire(ctx, request)
@@ -20851,6 +20994,7 @@ func TestReceiptPublicationGateSerializesCrossProcessLeaseRelease(t *testing.T) 
 	root := filepath.Join(t.TempDir(), "leases")
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "receipt-publication-cross-process-gate")
 	lease, err := store.Acquire(ctx, request)
 	if err != nil { t.Fatal(err) }
@@ -21339,6 +21483,7 @@ func TestRecoveryCoordinatorWithLeasePublishesEpochBeforeHostRecovery(t *testing
 		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, ""); err != nil { t.Fatal(err) }
 	leases, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(root, "leases"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, leases)
 	coordinator, err := NewHostArgumentTransactionOperationRecoveryCoordinator(registry)
 	if err != nil { t.Fatal(err) }
 
@@ -21389,6 +21534,7 @@ func TestRecoveryCoordinatorWithLeaseRejectsStaleEpochBeforePublishing(t *testin
 	if _, err := fenced.AdvanceFencingEpoch(request.DomainIdentity, request.OperationID, request.Fingerprint, 2); err != nil { t.Fatal(err) }
 	leases, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(root, "leases"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, leases)
 	coordinator, err := NewHostArgumentTransactionOperationRecoveryCoordinator(registry)
 	if err != nil { t.Fatal(err) }
 
@@ -21417,6 +21563,7 @@ func TestRecoveryCoordinatorWithLeaseReleasesLeaseAfterPublishFailure(t *testing
 		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, ""); err != nil { t.Fatal(err) }
 	leases, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(root, "leases"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, leases)
 	coordinator, err := NewHostArgumentTransactionOperationRecoveryCoordinator(registry)
 	if err != nil { t.Fatal(err) }
 	publishFailure := errors.New("temporary Host outage")
@@ -21458,8 +21605,10 @@ func TestRecoveryCoordinatorLeaseFencesDelayedOwnerAcrossWALHandles(t *testing.T
 	leaseRoot := filepath.Join(root, "leases")
 	firstLeases, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(leaseRoot)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, firstLeases)
 	secondLeases, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(leaseRoot)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, secondLeases)
 	firstCoordinator, err := NewHostArgumentTransactionOperationRecoveryCoordinator(firstRegistry)
 	if err != nil { t.Fatal(err) }
 	secondCoordinator, err := NewHostArgumentTransactionOperationRecoveryCoordinator(secondRegistry)
@@ -29984,6 +30133,7 @@ func TestRecoverStagedCommitValidatesPayloadAndPublishesOnce(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifest"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, manifestStore)
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil { t.Fatal(err) }
 	payload := validCoordinatorPayload(request)
@@ -30039,6 +30189,7 @@ func TestRecoverStagedCommitDoesNotPublishIncompleteBatch(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifest"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, manifestStore)
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil { t.Fatal(err) }
 	payload := validCoordinatorPayload(request)
@@ -30071,6 +30222,7 @@ func TestRecoverStagedCommitHonorsCancellationBeforePublication(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifest"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, manifestStore)
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil { t.Fatal(err) }
 
@@ -30114,6 +30266,7 @@ func TestRecoverStagedCommitRechecksCancellationAfterPayloadLoad(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifest"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, manifestStore)
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil { t.Fatal(err) }
 	payload := validCoordinatorPayload(request)
@@ -30171,6 +30324,7 @@ func TestRecoverStagedCommitConcurrentWorkersConvergeOnIdempotentPublication(t *
 	if err != nil { t.Fatal(err) }
 	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifest"))
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, manifestStore)
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil { t.Fatal(err) }
 	payload := validCoordinatorPayload(request)
@@ -32520,6 +32674,7 @@ func TestFileTransactionStoresDetectRootDirectoryReplacement(t *testing.T) {
 		root := filepath.Join(t.TempDir(), "leases")
 		store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
 		if err != nil { t.Fatal(err) }
+		registerFileTransactionStoreCleanup(t, store)
 		replaceTransactionStoreRoot(t, root)
 		if err := store.VerifyRootIdentity(); !errors.Is(err, ErrHostArgumentTransactionStoreRootReplaced) {
 			t.Fatalf("root check error=%v, want replaced", err)
@@ -32536,6 +32691,7 @@ func TestFileTransactionStoresDetectRootDirectoryReplacement(t *testing.T) {
 		root := filepath.Join(t.TempDir(), "manifests")
 		store, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(root)
 		if err != nil { t.Fatal(err) }
+		registerFileTransactionStoreCleanup(t, store)
 		replaceTransactionStoreRoot(t, root)
 		request := newCoordinatorTestRequest(t, "root-replaced-manifest")
 		if _, err := store.path(request); !errors.Is(err, ErrHostArgumentTransactionStoreRootReplaced) {
@@ -32546,6 +32702,7 @@ func TestFileTransactionStoresDetectRootDirectoryReplacement(t *testing.T) {
 		root := filepath.Join(t.TempDir(), "evidence")
 		store, err := OpenFileHostArgumentTransactionCommitEvidenceStore(root)
 		if err != nil { t.Fatal(err) }
+		registerFileTransactionStoreCleanup(t, store)
 		replaceTransactionStoreRoot(t, root)
 		request := newCoordinatorTestRequest(t, "root-replaced-evidence")
 		if _, err := store.path(request, 1); !errors.Is(err, ErrHostArgumentTransactionStoreRootReplaced) {
@@ -33949,4 +34106,15 @@ func TestHostArgumentTransactionRegistryWALTailRepairFailureAfterTruncateRequire
 	if state := reopened.State(); !state.Open || state.Poisoned {
 		t.Fatalf("reopened WAL state=%+v; want healthy open handle", state)
 	}
+}
+
+
+// registerFileTransactionStoreCleanup closes pinned directory handles after each test.
+func registerFileTransactionStoreCleanup(t *testing.T, store interface{ Close() error }) {
+	t.Helper()
+	t.Cleanup(func() {
+		if err := store.Close(); err != nil {
+			t.Errorf("close file-backed transaction test store: %v", err)
+		}
+	})
 }
