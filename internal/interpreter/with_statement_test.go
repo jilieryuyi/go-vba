@@ -1189,13 +1189,15 @@ func TestWithReceiverLeaseReleaseFailureIsRetainedForContextRetry(t *testing.T) 
 	if attemptsAfterWith-baselineAttempts != 1 || releasesAfterWith-baselineReleases != 0 {
 		t.Fatalf("release attempts/successes after With = %d/%d, want 1/0", attemptsAfterWith, releasesAfterWith)
 	}
+// The source variable, holder field, and failed With receiver are three
+	// independent live leases. Context teardown must release all three.
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("context Close should retry the retained With receiver lease: %v", err)
 	}
 	state.mu.Lock()
 	defer state.mu.Unlock()
-	if state.releaseAttempts-baselineAttempts != 2 || state.releases-baselineReleases != 1 {
-		t.Fatalf("release attempts/successes after retry = %d/%d, want 2/1", state.releaseAttempts, state.releases)
+	if state.releaseAttempts-baselineAttempts != 4 || state.releases-baselineReleases != 3 {
+		t.Fatalf("release attempts/successes after retry = %d/%d, want 4/3 (receiver retry plus source and holder-field teardown)", state.releaseAttempts-baselineAttempts, state.releases-baselineReleases)
 	}
 	if state.retains != state.releases {
 		t.Fatalf("object references unbalanced after retry: AddRef=%d Release=%d", state.retains, state.releases)
