@@ -2199,10 +2199,10 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 	deferredRetryAtStart := tx.cleanupRetryDeferred
 	// Cleanup passes detach disjoint batches under tx.mu and then run external
 	// Release callbacks independently. This lets a later retry make progress
-	// while an earlier pass is blocked in a provider callback. A pass that
-	// overlaps another pass must report incomplete even if it happens to
-	// consume the last queued obligation: its observation was made while
-	// cleanup work from another pass was still in flight.
+	// while an earlier pass is blocked in a provider callback. An overlapping
+	// pass reports incomplete even if it consumes the last queued obligation;
+	// an explicitly authorized Clone retry may nevertheless claim its distinct
+	// rollback scopes through inFlightCloneCleanup.
 	overlappedCleanupPass := tx.activeCleanupOperations != 0
 	if overlappedCleanupPass {
 		tx.cleanupRetryDeferred = true
@@ -2489,7 +2489,7 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 	// Terminal cleanup may have overlapped another pass. Clone scopes are
 	// deliberately skipped by overlapping passes; once the final pass exits,
 	// give those retained scopes one terminal retry instead of stranding them.
-	retryTerminalCloneCleanup := overlappedCleanupPass &&
+	retryTerminalCloneCleanup := overlappedCleanupPass && !allowDeferredCloneRetry &&
 		tx.closed && tx.activeOperations == 0 && tx.activeCleanupOperations == 0 &&
 		tx.activeTerminalCleanupOperations == 0 && len(tx.pendingCloneCleanup) != 0
 	tx.mu.Unlock()
