@@ -2481,11 +2481,10 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatusMode(allowDefer
 	failedCloneCleanup := make([]*AutomationCloneError, 0, len(cloneCleanup))
 
 	// A rejected Stage from inside a Release callback is newer than the
-	// remaining detached batch. Drain these immediate obligations after each
-	// successful callback, before releasing older owners, to preserve global
-	// LIFO order. If a callback failed, however, terminal Commit/Rollback must
-	// not turn that failure into an implicit retry of newly reentrant work:
-	// retain the whole newer obligation for the caller's explicit RetryCleanup.
+	// remaining detached batch. Drain each newly published immediate obligation
+	// once after the callback returns, even if the older owner's Release failed:
+	// this is its first attempt, not a retry. A concurrent overlapping pass must
+	// leave these entries to the callback-owning pass.
 	drainImmediate := func() {
 		if !retryOwners || overlappedCleanupPass {
 			return
