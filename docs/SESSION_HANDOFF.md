@@ -1626,3 +1626,13 @@ Important newly verified contract conflict:
 - No production changes and no new test files.
 - Next: run the three focused tests with `-count=1`; if same failures recur, capture local HEAD and compare the three exact test bodies against main before further edits. Then run both test files and full local suite. Ignore CI.
 - No Go tests were run through GitHub source access; verification remains pending.
+
+
+## Continuation — ParamArray and interface dispatch failures
+
+- Fixed ParamArray validation: removed the redundant `!parameter.IsArray` condition because ParamArray itself defines an array parameter. Other legality checks remain intact.
+- Fixed cross-project interface invocation: temporarily set the concrete receiver as `currentObject` in both caller and declaring-project contexts during interface dispatch; restore both contexts in a defer.
+- Commits: `9c5d3ee9145c13b87a651498d09bbb0eee09de0a` (ParamArray) and `f98120e6d06a9c03f1ab92b30bea2df64360a85c` (interface dispatch).
+- No new test files. Existing failing tests cover both regressions.
+- Next: run the two ParamArray tests and referenced interface test with `-count=1`; then run package and full local tests. Ignore CI/Actions.
+- Tests were not executed through GitHub source access; verification is pending.
