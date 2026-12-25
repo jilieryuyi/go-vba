@@ -1,3 +1,25 @@
+## 2026-12-26 — Align Host ByRef regression fixtures with current declaration and value contracts
+
+- [x] Fixed `TestStandardModuleHostByRefFixedObjectArrayErasePreservesDeclarationAndNothing`: the parameter's `Range` type reference now explicitly marks the declaration as an object (`IsObject: true`), matching the registered class module. This resolves module-registration failure without changing type resolution behavior.
+- [x] Updated `TestStandardModuleHostArrayStorageIdentityMustMatchByRefIdentity` to assert the current preflight diagnostic (`must be non-empty and match its ByRef storage identity`). The rejection still occurs before Host Read/Write/ArrayMetadata callbacks.
+- [x] Corrected the ByVal isolation fixture: the Host invocation API accepts `Reference` only for ByRef storage; ByVal parameters are passed as value snapshots. The test now supplies the ByVal value directly and verifies that only the ByRef target participates in identity sampling, read, and write-back. Renamed the test to reflect this contract.
+- [x] Kept all related cases in `internal/interpreter/standard_procedure_test.go`; no new test files and no production behavior changes.
+- [ ] Run the three focused tests with `-count=1`.
+- [ ] Run adjacent Host ByRef alias preflight, array metadata identity, ByVal/ByRef isolation, and fixed object-array Erase tests.
+- [ ] Run full local `go test ./... -json -timeout=300s`; ignore CI/Actions.
+- [ ] Triage the next failure batch and incrementally update this plan.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Fixed object-array declaration fixture | Corrected; execution pending | 85% |
+| Array storage identity diagnostic assertion | Corrected; execution pending | 85% |
+| ByVal value vs Host ByRef reference fixture | Corrected; execution pending | 85% |
+| Focused and adjacent interpreter tests | Pending | 0% |
+| Full local Go suite / remaining failures | Pending | 0% |
+
+CI/Actions are intentionally ignored.
+---
+
 ## 2026-12-26 — Interpreter persistent LValue ownership and typed UDT field scope
 
 - [x] Corrected `TestTypedObjectUDTArrayFieldWholeAssignmentValidatesElements`: after module execution, temporarily activate the owning module's variable environment/current module while reading `source.Items(0)`; restore the root scope afterward.
