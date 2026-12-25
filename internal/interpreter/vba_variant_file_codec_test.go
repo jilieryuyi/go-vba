@@ -888,23 +888,30 @@ func TestVBAFileDecimalEncoderAcceptsMaximum96BitCoefficient(t *testing.T) {
 	}
 }
 
-func TestVBAFileDecimalEncoderRejectsCoefficientBeyond96BitsAndScaleBeyond28(t *testing.T) {
+func TestVBAFileDecimalRejectsCoefficientBeyond96BitsAtConstruction(t *testing.T) {
 	tooLarge := new(big.Int).Lsh(big.NewInt(1), 96)
-	largeValue, err := runtime.Decimal(new(big.Rat).SetInt(tooLarge))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := encodeVBAFileDecimal(largeValue); err == nil {
-		t.Fatal("96-bit coefficient overflow was accepted")
+	if _, err := runtime.Decimal(new(big.Rat).SetInt(tooLarge)); err == nil {
+		t.Fatal("runtime.Decimal accepted a coefficient beyond the 96-bit VBA limit")
 	}
 
+	// Decimal construction normalizes to the greatest supported scale (28),
+	// using banker's rounding. A value smaller than half of 10^-28 therefore
+	// becomes zero and is valid to serialize; the encoder cannot receive an
+	// invalid scale-29 coefficient through the public Variant constructor.
 	tooPrecise := new(big.Rat).SetFrac(big.NewInt(1), new(big.Int).Exp(big.NewInt(10), big.NewInt(29), nil))
 	preciseValue, err := runtime.Decimal(tooPrecise)
 	if err != nil {
+		t.Fatalf("normalize scale-29 Decimal: %v", err)
+	}
+	got, err := preciseValue.DecimalValue()
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := encodeVBAFileDecimal(preciseValue); err == nil {
-		t.Fatal("Decimal requiring scale 29 was accepted")
+	if got.Sign() != 0 {
+		t.Fatalf("scale-29 value normalized to %s, want zero", got.RatString())
+	}
+	if _, err := encodeVBAFileDecimal(preciseValue); err != nil {
+		t.Fatalf("encode normalized scale-28 Decimal: %v", err)
 	}
 }
 
@@ -1535,7 +1542,11 @@ func TestVBAFileVariantEmptyStringAndMalformedANSIStringBoundaries(t *testing.T)
 			}
 			offset := 0
 			for index, want := range values {
-				got, consumed, err := decodeVBAFileVariant(runtime.Empty(), encoded[offset:], mode.random)
+				destination := want
+				if mode.random {
+					destination = runtime.Empty()
+				}
+				got, consumed, err := decodeVBAFileVariant(destination, encoded[offset:], mode.random)
 				if err != nil { t.Fatalf("decode element %d at %d: %v", index, offset, err) }
 				if consumed <= 0 { t.Fatalf("element %d consumed %d bytes", index, consumed) }
 				if equal, equalErr := got.Equal(want); equalErr != nil || !equal {
