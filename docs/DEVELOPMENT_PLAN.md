@@ -1,3 +1,22 @@
+## 2026-12-26 — Corrected placement of outer-loop assertion
+
+- [x] Follow-up review caught that the prior assertion edit had matched an earlier structurally similar GoTo/For test instead of the intended GoSub regression. Removed it from `TestGoToIntoForBodyPreservesNestedWithReceiver` and placed it inside `TestGoSubReturnRestoresNestedLoopAndWithExecutionFrame`, immediately after the `target.Value == 11` assertion.
+- [x] Re-fetched the current test file and verified the assertion occurs exactly once and within the intended test. It checks `i == 3`, the expected value after the single bounded While body and the outer `For i = 1 To 1` executes `Next i`.
+- [x] No production code changed; no extra test file created.
+- [ ] Run the focused GoSub regression on Windows at current `main` HEAD. No local Go test execution is available from this repository integration.
+- [ ] Run the Recovery Gate identity test, adjacent interpreter tests, then the full local suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| GoSub loop assertion placement and source verification | Complete | 100% |
+| GoSub focused runtime verification | Pending | 0% |
+| Recovery Gate focused runtime verification | Pending | 0% |
+| Adjacent and full local suite | Pending | 0% |
+
+The earlier plan entry that described the assertion as already added to the GoSub test is superseded by this correction note. Runtime status remains unverified.
+
+---
+
 ## 2026-12-26 — Nested loop postcondition coverage
 
 - [x] Extended the existing `TestGoSubReturnRestoresNestedLoopAndWithExecutionFrame` in `internal/interpreter/with_statement_test.go` to assert the outer `For` variable `i == 3` after the bounded `While` completes. This supplements the existing `target.Value == 11`, empty With stack, and zero executeDepth checks; it verifies the outer `Next i` continuation as well as the nested GoSub/Return side effects.
