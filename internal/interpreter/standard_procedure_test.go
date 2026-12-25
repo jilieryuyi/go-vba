@@ -119,10 +119,10 @@ func TestStandardProcedureParamArrayAcceptsZeroOneAndManyValues(t *testing.T) {
 			{Name: "values", Passing: ast.ByVal, ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 		}, &ast.TypeReference{Name: "Boolean"}, "HasValues = IsArray(values)"),
 		procedure("FirstValue", ast.FunctionProcedure, []*ast.Parameter{
-			{Name: "values", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+			{Name: "values", Passing: ast.ByVal, ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 		}, &ast.TypeReference{Name: "Long"}, "FirstValue = values(0)"),
 		procedure("SumValues", ast.FunctionProcedure, []*ast.Parameter{
-			{Name: "values", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+			{Name: "values", Passing: ast.ByVal, ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 		}, &ast.TypeReference{Name: "Long"}, "SumValues = values(0) + values(1) + values(2)"),
 	}}
 	if err := ctx.RegisterModule(module); err != nil {
@@ -199,10 +199,10 @@ func TestStandardProcedureParamArrayBoundsForEmptyAndPopulatedCalls(t *testing.T
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{Declarations: []ast.Declaration{
 		procedure("LowerBound", ast.FunctionProcedure, []*ast.Parameter{
-			{Name: "values", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+			{Name: "values", Passing: ast.ByVal, ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 		}, &ast.TypeReference{Name: "Long"}, "LowerBound = LBound(values)"),
 		procedure("UpperBound", ast.FunctionProcedure, []*ast.Parameter{
-			{Name: "values", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+			{Name: "values", Passing: ast.ByVal, ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 		}, &ast.TypeReference{Name: "Long"}, "UpperBound = UBound(values)"),
 	}}
 	if err := ctx.RegisterModule(module); err != nil {
@@ -289,10 +289,10 @@ func TestParamArrayUsesZeroBasedBoundsUnderOptionBaseOne(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true, Base: 1})
 	module := &ast.Module{Declarations: []ast.Declaration{
 		procedure("ParamLower", ast.FunctionProcedure, []*ast.Parameter{
-			{Name: "values", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+			{Name: "values", Passing: ast.ByVal, ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 		}, &ast.TypeReference{Name: "Long"}, "ParamLower = LBound(values)"),
 		procedure("ParamUpper", ast.FunctionProcedure, []*ast.Parameter{
-			{Name: "values", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+			{Name: "values", Passing: ast.ByVal, ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 		}, &ast.TypeReference{Name: "Long"}, "ParamUpper = UBound(values)"),
 	}}
 	if err := ctx.RegisterModule(module); err != nil {
