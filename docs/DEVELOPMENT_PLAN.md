@@ -8399,3 +8399,24 @@ No production code was changed in this follow-up. No local Go tests were execute
 | Focused and full Go test runs | Pending synchronized local checkout | 0% |
 
 **Verification boundary:** Commits `9999874a` and `42f92bc1` change the Property Set binding and l-value classification. No local Go tests were executed here; reference counts and error-unwind cleanup remain unverified until the focused tests run.
+
+
+
+### Follow-up: scalar Property Get parsed through CallExpression (2026-12-26)
+
+- [x] Re-examined the three remaining getter-temporary ownership failures after the prior r-value fix. The source expression `factory.Value` is represented by the parser as a zero-argument `CallExpression` in this path, not necessarily a `MemberExpression`.
+- [x] Found the missed resolver branch: `resolveLValueCached` routed class CallExpressions through `classIndexedPropertyCell`. Because the same member had a Property Set, that helper could manufacture a writable indexed-property proxy even though the Property Get declared zero index parameters. The nested ByRef call therefore still wrote through to the getter's backing field.
+- [x] Updated both explicit and With-receiver CallExpression paths to reject a class Property Get with zero declared parameters as a value expression before indexed-property proxy construction. Getters with declared index parameters retain indexed Property Get ByRef support; class array fields are still resolved first.
+- [ ] Verify `TestIndexedPropertySetGetterTemporaryNestedByRefNormalReturn`, `TestIndexedPropertySetGetterTemporaryNestedByRefReplacementNormalReturn`, and `TestIndexedPropertySetGetterTemporaryNestedByRefReplacementErrorUnwinds` locally, including object identity and reference balance after context close.
+- [ ] Re-run the direct ByRef alias, indexed Property Get l-value, constant rejection, and parenthesized temporary regression tests to ensure the scalar/indexed distinction does not change their contracts.
+- [ ] Run full `go test ./...` after focused tests. CI/Actions remain excluded.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| MemberExpression scalar Property Get classification | Corrected in prior commit | 100% code / 0% local verification |
+| CallExpression scalar Property Get classification | Corrected in this follow-up | 100% code / 0% local verification |
+| Indexed Property Get l-value support | Preserved by requiring declared getter index parameters | 100% code path / 0% local verification |
+| Three nested getter-temporary ownership regressions | Root resolver bypass identified; awaiting test run | 100% code / 0% local verification |
+| Focused and full Go test runs | Pending synchronized local checkout | 0% |
+
+**Verification boundary:** Commit `748bd451` closes the missed CallExpression path that could still expose a zero-index Property Get as writable storage. No Go tests were executed here; object-reference balance and compatibility with indexed Property Get aliases remain unverified.
