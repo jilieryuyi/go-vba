@@ -2753,3 +2753,21 @@ The second failure is a decisive source-version mismatch; the report is therefor
 | Full local Go suite | Pending | 0% |
 
 Required next evidence from the same checkout that produced the failures: `git rev-parse HEAD`, `git status --short`, and the local contents of `internal/semantic/implements.go` around `requireImplementedMethod`. Sync to main before rerunning the focused tests. No Go tests were run here; no pass is claimed. CI/Actions are ignored.
+
+
+## 2026-12-26 — Referenced Class autoload resolver and owner-context follow-up
+
+The newest local report narrows the remaining behavior:
+
+1. Consumer declarations typed as a referenced Class (for example `Worker`) can make `ProjectScopes.ResolveTypeReference` return a non-`ErrUnknownType` diagnostic (`name does not denote a type`) even though the project-reference resolver exports the name as a `ClassSymbol`. The autoload scan previously aborted before consulting that resolver. Updated both the consumer declaration scan and transitive referenced-Class scan to consult `ResolveUnqualified` on this specific path and accept only an exact `ClassSymbol`; other non-type diagnostics remain errors. Commit: `919a4c48`.
+2. The qualified-New test now reaches construction and confirms the semantic identity, but exposes a distinct runtime ownership defect: the compile-time-only fallback finds the right `classDefinition` by identity and then calls `c.newClassInstanceDefinition`, binding the instance to the consumer context. The test requires the declaring project's owner context. The current context stores alias-path identities and imported definitions, but not a corresponding owner `EvaluationContext` for references that were supplied without runtime contexts. This needs an explicit owner-context lifecycle design; do not mask it by rewriting the instance identity or using a name-only lookup.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Referenced Class name fallback in autoload scan | Fixed on main; focused runtime test pending | 100% code / 0% verification |
+| Non-Class local type diagnostics | Still rejected unless resolver returns ClassSymbol | 100% code / 0% verification |
+| Compile-time-only qualified New owner context | Root cause isolated; implementation pending | 40% |
+| Focused three-test rerun | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+No Go tests were run in this source-editing pass. No pass is claimed. CI/Actions are ignored.
