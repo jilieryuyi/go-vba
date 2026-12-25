@@ -1596,3 +1596,13 @@ Important newly verified contract conflict:
 - Root cause: test adapter `batchMutationTestAdapter.AdvanceFencingEpoch` records the epoch before mutation, while `ApplyMutationWithLease` bound the token only when the epoch strictly increased. The same-epoch first mutation therefore never bound the token. This was a fixture modeling gap, not a production forwarding omission.
 - Commit `67d57b500a61285a81d8a89a32e840d7a1b98496` allows the fixture to bind a token at the current epoch only if no token has been bound yet. Same-epoch token replacement and stale epochs remain rejected. Production code unchanged.
 - Validate focused lease-store integration, same-epoch token replacement, stale epoch rejection, and lease handoff tests; then full local suite. Ignore CI/Actions. Tests not executed; status unverified.
+
+
+## Continuation — reconcile three referenced-project failures with main
+
+- The supplied failures are in `TestReferencedClassInterfaceConstructionRetainsCallerAndOwnerContexts`, `TestReferencedPublicUDTVariantPropertyGetSharesImportedDeclaration`, and `TestReferencedUDTGraphImportIsIdempotentAcrossAliases`.
+- Re-fetched the current `main` versions of the existing test files. All three fixture corrections are already present: the Implements member is Private; the `source` initialization/Property Let uses the owning receiver module's `ExecuteModule`; and idempotency imports repeat through the same valid alias.
+- The project model intentionally disallows registering one loaded project under multiple aliases. Do not change production reference uniqueness to satisfy the old fixture.
+- Current tracked source therefore does not reproduce the supplied test bodies. A stale/different local checkout or worktree is the likely cause, but the local HEAD was not supplied and this cannot be proven yet.
+- Next: synchronize local checkout to current `main`; run the three focused tests with `-count=1`, then referenced-project/UDT graph tests, then `go test ./... -json -timeout=300s`. Record the actual `git rev-parse HEAD` with results.
+- No Go tests were executed through GitHub source access. No pass is claimed. CI/Actions remain ignored.
