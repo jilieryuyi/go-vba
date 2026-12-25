@@ -1,3 +1,11 @@
+## 2026-12-25 — Host array snapshot metadata drift fixture
+
+- Failure: `TestPublicSessionRejectsHostArrayMetadataDriftBeforeExecution`.
+- Root cause: the test double returned metadata bounds `[0,2]` but a snapshot Value with bounds `[0,1]`. This malformed snapshot was correctly rejected before the intended preflight/snapshot metadata drift check.
+- Added `snapshotValueOverride` to the existing shared test double; the fixture now returns a valid `[0,2]` snapshot with drifted metadata, while the live Host value remains unchanged. Production validation unchanged.
+- Test commit: `86cf3c93bd7d58ecc3b8a769d1f2dd5f892dc1b6`.
+- Focused and adjacent verification pending. No local Go tests executed; CI/Actions ignored.
+
 ## 2026-12-25 — Referenced-project literal argument passing
 
 - Failure: `TestPublicSessionInvokesReferencedProjectProcedure`.
