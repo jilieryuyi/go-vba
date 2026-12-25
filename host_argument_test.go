@@ -9262,6 +9262,10 @@ func TestInspectHostArgumentTransactionDurabilityWithImmutableStores(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer func() {
+		if err := manifestStore.Close(); err != nil { t.Errorf("close manifest store: %v", err) }
+		if err := evidenceStore.Close(); err != nil { t.Errorf("close evidence store: %v", err) }
+	}()
 
 	got := InspectHostArgumentTransactionDurabilityWithStores(nil, nil, nil, manifestStore, evidenceStore)
 	if !got.ManifestConfigured || !got.CommitEvidenceConfigured {
@@ -9410,6 +9414,11 @@ func TestDurabilityInspectionKeepsConfiguredCapabilitiesAfterBackingRootsDisappe
 		t.Fatalf("stores not reported configured before removal: %+v", before)
 	}
 
+	// Release pinned directory handles before removing their backing roots.
+	// The capability snapshot is immutable and remains inspectable after Close.
+	for _, closeStore := range []func() error{lease.Close, manifest.Close, evidence.Close} {
+		if err := closeStore(); err != nil { t.Fatal(err) }
+	}
 	for _, path := range []string{receiptRoot, leaseRoot, manifestRoot, evidenceRoot} {
 		if err := os.RemoveAll(path); err != nil { t.Fatal(err) }
 	}
@@ -9640,6 +9649,9 @@ func TestEpochGuardedReceiptStoreRejectsDelayedOwnerAfterHandoff(t *testing.T) {
 	request := newCoordinatorTestRequest(t, "receipt-guard-owner-handoff")
 	leaseStore, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(root, "leases"))
 	if err != nil { t.Fatal(err) }
+	defer func() {
+		if err := leaseStore.Close(); err != nil { t.Errorf("close lease store: %v", err) }
+	}()
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
 	if err != nil { t.Fatal(err) }
 
