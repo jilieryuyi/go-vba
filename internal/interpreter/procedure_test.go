@@ -474,11 +474,12 @@ func TestParamArrayMustBeFinalVariantByValParameter(t *testing.T) {
 			{Name: "later", Passing: ast.ByVal},
 		}, nil, ""),
 	}}
-	if err := ctx.RegisterModule(module); err != nil {
-		t.Fatal(err)
+	err := ctx.RegisterModule(module)
+	if err == nil || !strings.Contains(err.Error(), "invalid ParamArray parameter items") {
+		t.Fatalf("non-final ParamArray declaration error = %v, want invalid ParamArray diagnostic", err)
 	}
-	if _, err := ctx.Evaluate(parseExpressionForContext("InvalidParamArray()")); !errors.Is(err, ErrUnsupportedArgument) {
-		t.Fatalf("non-final ParamArray error = %v, want ErrUnsupportedArgument", err)
+	if _, exists := ctx.procedures[normalizeIdentifier("InvalidParamArray")]; exists {
+		t.Fatal("invalid ParamArray declaration was partially registered")
 	}
 }
 
@@ -1258,23 +1259,27 @@ func TestFixedLengthStringFunctionAndPropertyGetResults(t *testing.T) {
 	fixedType := &ast.TypeReference{Name: "String", FixedLength: parseExpressionForContext("3")}
 	module := &ast.Module{Declarations: []ast.Declaration{
 		procedure("FixedResult", ast.FunctionProcedure, nil, fixedType, "FixedResult = \"X\""),
-		procedure("FixedProperty", ast.PropertyGetProcedure, nil, fixedType, "FixedProperty = \"ABCDE\""),
 	}}
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatal(err)
 	}
+	classModule := &ast.Module{Name: "FixedLengthPropertyOwner", Kind: ast.ClassModule, Declarations: []ast.Declaration{
+		&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "FixedProperty", ReturnType: fixedType, Body: parseStatementsForContext("FixedProperty = \"ABCDE\"")},
+	}}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	instance, err := ctx.Evaluate(parseExpressionForContext("New FixedLengthPropertyOwner"))
+	if err != nil { t.Fatalf("create property owner: %v", err) }
+	if err := ctx.DeclareVariable("fixed", instance); err != nil { t.Fatal(err) }
 	for expression, want := range map[string]string{
-		"FixedResult()":   "X  ",
-		"FixedProperty()": "ABC",
+		"FixedResult()": "X  ",
+		"fixed.FixedProperty": "ABC",
 	} {
 		got, err := ctx.Evaluate(parseExpressionForContext(expression))
-		if err != nil {
-			t.Fatalf("%s: %v", expression, err)
-		}
+		if err != nil { t.Fatalf("%s: %v", expression, err) }
 		actual, err := got.Text()
-		if err != nil || actual != want {
-			t.Fatalf("%s = %q, %v; want %q", expression, actual, err, want)
-		}
+		if err != nil || actual != want { t.Fatalf("%s = %q, %v; want %q", expression, actual, err, want) }
 	}
 }
 
@@ -1375,31 +1380,28 @@ func TestByValVariantArrayDeepCopiesNestedUDTValues(t *testing.T) {
 	}
 }
 
-func TestVBARejectsWholeArrayByValParameter(t *testing.T) {
+func TestVBAAllowsWholeArrayByValParameterWithIsolatedCopy(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{Declarations: []ast.Declaration{
-		procedure("RejectArrayByVal", ast.SubProcedure, []*ast.Parameter{
+		procedure("MutateArrayCopy", ast.SubProcedure, []*ast.Parameter{
 			{Name: "items", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}, Dimensions: []*ast.ArrayBound{{}}},
-		}, nil, ""),
+		}, nil, "items(0) = 99"),
 	}}
-	if err := ctx.RegisterModule(module); err != nil {
-		t.Fatal(err)
-	}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
 	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, runtime.Long(1))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := ctx.Variables.Declare("items", array, false); err != nil {
-		t.Fatal(err)
-	}
+	if err != nil { t.Fatal(err) }
+	if err := ctx.Variables.Declare("items", array, false); err != nil { t.Fatal(err) }
 	cell, err := ctx.Variables.findVariable("items")
-	if err != nil {
-		t.Fatal(err)
-	}
+	if err != nil { t.Fatal(err) }
 	cell.arrayDeclared = true
 	cell.arrayElementDefault = runtime.Long(0)
-	if _, err := ctx.Evaluate(parseExpressionForContext("RejectArrayByVal(items)")); !errors.Is(err, ErrUnsupportedArgument) {
-		t.Fatalf("whole array ByVal error = %v, want ErrUnsupportedArgument", err)
+	if _, err := ctx.Evaluate(parseExpressionForContext("MutateArrayCopy(items)")); err != nil {
+		t.Fatalf("whole array ByVal call: %v", err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("items(0)"))
+	if err != nil { t.Fatal(err) }
+	if value, _ := got.Int64(); value != 1 {
+		t.Fatalf("caller array element = %v, want unchanged value 1 after ByVal callee mutation", got)
 	}
 }
 
