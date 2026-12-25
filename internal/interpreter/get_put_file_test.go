@@ -7264,7 +7264,7 @@ func TestRandomGetUDTStreamDynamicVariantArrayMalformedElementPreservesDestinati
 // places a valid Variant element before a malformed later element. It compares
 // Random's full-record advancement with Binary's staged, non-advancing failure.
 func TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPreservesDestination(t *testing.T) {
-	const recordLength = 22
+	const recordLength = 26
 	malformedElements := []struct {
 		name string
 		data []byte
@@ -7276,13 +7276,14 @@ func TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPrese
 		t.Run(malformed.name, func(t *testing.T) {
 			record := make([]byte, recordLength)
 			binary.LittleEndian.PutUint16(record[:2], 0x1234) // Prefix
-			copy(record[2:12], []byte{
+			binary.LittleEndian.PutUint32(record[2:6], 0x12345678) // Tail precedes the variable-length array
+			copy(record[6:16], []byte{
 				1, 0, // one dimension
 				2, 0, 0, 0, // two elements
 				0xff, 0xff, 0xff, 0xff, // lower bound -1
 			})
-			copy(record[12:18], []byte{0x03, 0x00, 0xd2, 0x04, 0x00, 0x00}) // Long(1234)
-			copy(record[18:], malformed.data)
+			copy(record[16:22], []byte{0x03, 0x00, 0xd2, 0x04, 0x00, 0x00}) // Long(1234)
+			copy(record[22:], malformed.data)
 
 		for _, mode := range []struct {
 			name string
@@ -7307,8 +7308,8 @@ func TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPrese
 				module := &ast.Module{Name: "LateMalformedVariant" + mode.name, Declarations: []ast.Declaration{
 					&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{
 						{Name: "Prefix", Type: &ast.TypeReference{Name: "Integer"}},
-						{Name: "Values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, IsArray: true},
 						{Name: "Tail", Type: &ast.TypeReference{Name: "Long"}},
+						{Name: "Values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, IsArray: true},
 					}},
 				}}
 				if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
