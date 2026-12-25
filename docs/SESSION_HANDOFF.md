@@ -1616,3 +1616,13 @@ Important newly verified contract conflict:
 - Changed existing `project_execution_test.go` and `project_udt_dependency_graph_test.go` only; no new test files and no production changes.
 - Next: run the three focused tests with `-count=1`, both complete referenced-project test files, then full `go test ./... -json -timeout=300s`. Capture local `git rev-parse HEAD`; ignore CI/Actions.
 - GitHub source operations do not execute Go tests. All runtime verification remains pending.
+
+
+## Continuation — repeated three-test report
+
+- Latest report repeats the same failures. Re-fetched current main source: interface fixture explicitly sets `ast.PrivateAccess`; UDT receiver declares `source` as `SharedRecord()` array.
+- Tightened the Optional-default fixture further: establish caller/target reference graph before calling `target.RegisterModule(module)`. This is earlier than merely preceding explicit execution and ensures the coordinator is joined before target declaration validation.
+- Commit: `72cfa667de421ba4c70af8958acf249871dda860`.
+- No production changes and no new test files.
+- Next: run the three focused tests with `-count=1`; if same failures recur, capture local HEAD and compare the three exact test bodies against main before further edits. Then run both test files and full local suite. Ignore CI.
+- No Go tests were run through GitHub source access; verification remains pending.
