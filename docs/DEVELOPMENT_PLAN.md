@@ -1,3 +1,23 @@
+## 2026-12-26 — Child-process recovery Store teardown diagnostics
+
+- [x] The latest Windows report reproduces the same TempDir failures in all three lease tests despite parent Store cleanup. The shared cleanup helper closes the parent Store root handle and checks the in-process Gate registry, but the report does not show those helper assertions firing.
+- [x] Added explicit child-process Store.Close calls to the two competing-process tests after their gate operation completes. This removes reliance on process termination alone for those helper children' pinned root-directory handles and gives distinct child exit codes if Store.Close fails. The crash test intentionally retains its child Store through os.Exit because abrupt process death is the behavior under test.
+- [ ] Re-run the two competing-process tests on Windows. If TempDir still fails, investigate open gate-file handle lifetime/LockFileEx teardown and capture native handle diagnostics; do not relax share/delete semantics without proving cross-process serialization remains safe.
+- [ ] Re-run the crash test separately. Its child intentionally exits with an open Store; the parent must close its Store, and the OS must release child handles on process exit. If it still fails while helper assertions remain clean, add Windows-only handle instrumentation around root pinning, gate opens, marker reads/removal, and directory-relative operations.
+- [ ] Run adjacent and full local tests only after the focused Windows tests pass. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Parent Store cleanup in lease tests | Committed | 100% code |
+| Explicit child Store cleanup in competing-process tests | Committed | 100% code |
+| Crash-child residual native handle diagnosis | Pending | 35% |
+| Focused Windows verification | Pending | 0% |
+| Adjacent/full suite | Pending | 0% |
+
+Latest source commit: 0ac3587b2003af4f0d03ed046012916e08870ffc. This batch changes test teardown only; no production fix and no test pass claimed.
+
+---
+
 ## 2026-12-26 — Follow-up: competing-process recovery lease Store teardown
 
 - [x] The latest report's first two failures were parent-process Store cleanup omissions: `TestRecoveryLeaseGateRootRelativeAcquisitionSerializesCompetingProcess` opened a lease Store but never registered its Close; `TestFileMutationBatchRecoveryLeaseExcludesCompetingProcess` likewise retained its Store and also discarded the parent lease Release error. Both now use `registerFileTransactionStoreCleanup`; the competing-process test checks Release errors through `t.Cleanup`.
