@@ -1,3 +1,23 @@
+## 2026-12-26 — Correct handled-error source expectations and ByVal UDT fixture identity
+
+- [x] Confirmed the two handled array-mutation failures are assertion mismatches, not missing error propagation: implicit runtime errors raised inside a standard procedure carry that procedure's name in `Err.Source`. Existing procedure error tests assert the same source-attribution contract. Updated the expected sources to `MutateAliasesThenFail` and `MutateThenFail`.
+- [x] Traced the ByVal Variant-array failure to a synthetic UDT value tagged with the unrelated identity `project.module.record`, while the receiving interpreter validates declaration identity. Added a `Record` declaration to the fixture and construct the value with `ctx.userTypeIdentity("Record")`, preserving strict identity validation instead of weakening production checks.
+- [x] Kept all fixture corrections in the existing `standard_procedure_test.go`; no production code or new test files.
+- [ ] Run the three affected tests locally with `-count=1`.
+- [ ] Run adjacent procedure error-source, ByVal Variant-array, and nested UDT copy tests.
+- [ ] Run the full local `go test ./... -json -timeout=300s`; ignore CI/Actions.
+- [ ] Review subsequent failures and update this plan incrementally.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Handled-error source assertions | Corrected against existing error-source contract; local validation pending | 100% |
+| ByVal UDT fixture declaration identity | Corrected fixture identity; local validation pending | 100% |
+| Focused and adjacent tests | Pending local execution | 0% |
+| Full local Go suite | Pending local execution | 0% |
+
+CI/Actions are intentionally ignored.
+---
+
 ## 2026-12-26 — Correct unhandled-caller assertions in ByRef array allocation regressions
 
 - [x] Confirmed the three newly reported tests never configure `On Error Resume Next` or a named handler. Their calls propagate errors normally, so the caller's restored state is `ResumeNext=false`, empty error label, and inactive handler.
