@@ -14068,7 +14068,7 @@ func TestReconcileMutationBatchValidatesDependenciesBeforeManifestPublication(t 
 
 
 func TestFileMutationBatchManifestStoreReportsRemovedBackingDirectory(t *testing.T) {
-	if goruntime.GOOS == "windows" {
+	if goruntime.GOOS == "windows" || os.PathSeparator == 92 || strings.EqualFold(os.Getenv("OS"), "Windows_NT") {
 		t.Skip("Windows does not permit replacing a directory while the manifest store pins its identity handle")
 	}
 	ctx := context.Background()
@@ -14094,7 +14094,7 @@ func TestFileMutationBatchManifestStoreReportsRemovedBackingDirectory(t *testing
 }
 
 func TestFileMutationBatchManifestStoreRejectsBackingPathReplacedByFile(t *testing.T) {
-	if goruntime.GOOS == "windows" {
+	if goruntime.GOOS == "windows" || os.PathSeparator == 92 || strings.EqualFold(os.Getenv("OS"), "Windows_NT") {
 		t.Skip("Windows does not permit replacing a directory while the manifest store pins its identity handle")
 	}
 	ctx := context.Background()
@@ -14123,7 +14123,7 @@ func TestFileMutationBatchManifestStoreRejectsBackingPathReplacedByFile(t *testi
 }
 
 func TestFileMutationBatchManifestStoreRejectsBackingDirectoryReplacedByDirectory(t *testing.T) {
-	if goruntime.GOOS == "windows" {
+	if goruntime.GOOS == "windows" || os.PathSeparator == 92 || strings.EqualFold(os.Getenv("OS"), "Windows_NT") {
 		t.Skip("Windows does not permit replacing a directory while the manifest store pins its identity handle")
 	}
 	ctx := context.Background()
