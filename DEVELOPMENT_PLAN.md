@@ -1,3 +1,16 @@
+## 2026-12-26 — Correct remaining caller error-mode assertions
+
+- [x] `TestProcedureParamArrayRejectsAllNamedArgumentsBeforeEvaluation`: the test uses a top-level caller without an installed error handler; changed the final frame assertion to `assertProcedureFrameRestoredWithoutHandler`.
+- [x] `TestRecursiveActivationsShareProcedureStaticLocal`: recursive calls are nested inside a top-level `Evaluate` with no caller handler; changed its final assertion to the no-handler helper.
+- [x] `TestRecursiveStaticLocalsSurviveDeepestErrorUnwind`: this test explicitly executes `On Error Resume Next` and successfully handles the raised error. The caller's Resume Next mode must remain enabled after unwinding, so restored the `assertProcedureFrameRestored` assertion (which expects ResumeNext=true and no active handler).
+- [x] Kept changes in the two existing test files; no production implementation or new test files changed.
+- [ ] Run these three focused tests, then the interpreter package and full repository suite against the resulting exact HEAD.
+- [ ] Continue from newly reproduced failures. CI/Actions are ignored; no local Go test pass is claimed.
+
+Verification note: the three reported states map to different caller setups. The first two correctly require ResumeNext=false; the deepest-error test intentionally enabled Resume Next and therefore correctly requires ResumeNext=true after the handler has completed.
+
+---
+
 ## 2026-12-26 — Recheck repeated static assertion failures against current main
 
 - [x] Re-fetched `internal/interpreter/procedure_static_recursive_storage_test.go` from live `main` and verified both affected test functions call `assertProcedureFrameRestoredWithoutHandler`.
