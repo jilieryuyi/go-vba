@@ -2732,3 +2732,24 @@ Commits: `d890c10b` (nil guard), `fee3df46` (nil resolver result handling), `88d
 
 
 Follow-up hardening: `project_udt_autoload.go` also guards the transitive Class-signature `ResolveTypeReference` result and checks an unqualified `ResolveUnqualified` symbol for nil before reading its project identity. Commit: `576c000e`. Runtime verification remains pending.
+
+
+## 2026-12-26 — Repeated cross-project bootstrap failures: source-version gate
+
+The latest report repeats the three failures from the referenced Class/Enum/Implements/qualified-New group (354 failures total). Rechecked GitHub `main` at `69985d664d9b7fd9c85d474745938e6368d9a0ba` and compared the exact test and diagnostic source:
+
+- `TestReferencedClassAutoloadImportsItsReferencedEnumSignature` is present with the public `RunMode` Enum and `Payload` UDT dependency. The bootstrap import path scans discovered referenced Class signatures and installs referenced Enums before Class registration; `hasVisibleEnumType` also checks `context.referencedEnums`.
+- `TestReferencedClassAutoloadResolvesImplementsAcrossProjects` currently declares the implementation member as `_IRemote_Ping`. Current `semantic/implements.go` looks up that exact underscore-prefixed VBA member and its SEM047 diagnostic includes the leading underscore. The supplied error instead reports missing member `IRemote_Ping` without the leading underscore. This diagnostic cannot be produced by the current tracked implementation of `requireImplementedMethod`.
+- `TestProjectBootstrapDiscoversQualifiedNewClassDependencies` currently executes `CreateWidget` at declaration index 2. The current source also retains semantic alias-path-to-project-identity mappings and an identity-safe construction fallback for compile-time-only references.
+
+The second failure is a decisive source-version mismatch; the report is therefore not sufficient evidence to justify another production-code change. A stale or different local checkout/test binary is the leading explanation, but the local HEAD has not been observed and this is not claimed as proven. No production code was changed in this pass.
+
+| Work item | Current-main source | Local runtime status |
+|---|---|---|
+| Referenced Enum signature import | Import and visibility paths present | Reported failure; blocked on exact local revision |
+| Cross-project Implements | Underscore-prefixed member lookup present; reported diagnostic differs | Version mismatch indicated |
+| Qualified multi-hop New | Correct factory procedure fixture and identity fallback present | Reported failure; trace only after revision sync |
+| Focused three-test rerun | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+Required next evidence from the same checkout that produced the failures: `git rev-parse HEAD`, `git status --short`, and the local contents of `internal/semantic/implements.go` around `requireImplementedMethod`. Sync to main before rerunning the focused tests. No Go tests were run here; no pass is claimed. CI/Actions are ignored.
