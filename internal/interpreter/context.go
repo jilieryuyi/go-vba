@@ -5150,7 +5150,7 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	}
 	current, err := cell.currentValue()
 	if err != nil {
-		return err
+		return fmt.Errorf("Get target current value: %w", err)
 	}
 	variantTarget := cell.declaredVariant
 	dynamicArray := current.Kind() == runtime.ArrayKind && cell.arrayDeclared && !cell.arrayFixed
@@ -5163,11 +5163,11 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	if current.Kind() == runtime.UserDefinedKind {
 		typeName, typeErr := current.UserDefinedTypeName()
 		if typeErr != nil {
-			return typeErr
+			return fmt.Errorf("Get UDT type name: %w", typeErr)
 		}
 		identity, identityErr := current.UserDefinedTypeIdentity()
 		if identityErr != nil {
-			return identityErr
+			return fmt.Errorf("Get UDT declaration identity: %w", identityErr)
 		}
 		if streamLayout, exists := c.registeredVBAUDTStreamLayout(identity); exists {
 			udtStreamLayout = &streamLayout
@@ -5362,6 +5362,9 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 		data, err = c.GetFileBytes(number, recordPositionPtr, size)
 	}
 	if err != nil {
+		if udtStreamLayout != nil {
+			return fmt.Errorf("Get: read UDT stream %s: %w", udtStreamLayout.Name, err)
+		}
 		return err
 	}
 	// Random records may be wider than the serialized fixed-size value. Ignore
