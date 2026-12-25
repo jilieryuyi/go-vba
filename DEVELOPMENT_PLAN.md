@@ -4219,3 +4219,27 @@ No production code was changed in this follow-up. No test pass is claimed; CI/Ac
 | Local focused/package/full verification | Not run in GitHub-only session | 0% |
 
 No production or test code was changed in this follow-up because the supplied compiler diagnostics could not be matched safely to the current remote-main source. No test pass is claimed. CI/Actions are ignored.
+
+### Follow-up report: timeout stack and continuation-state inspection (2026-12-25)
+
+- [x] Updated supplied failure baseline to 257; full suite still exceeds 5m15s. The retained failures remain UDT dynamic Variant malformed payload, Caller Resume nested-handler retry timeout, and owned-reference concurrent cleanup timeout.
+- [x] Confirmed the report's local line numbers are not from the currently fetched remote-main blobs: remote `internal/interpreter/get_put_file_test.go:7320` is the dynamic-array layout assertion, not the reported VBA Type mismatch site. The local checkout revision must be identified before attributing the Type mismatch to a particular operation.
+- [x] Inspected the complete remote-main owned-reference regression test. Its intended protocol is: initial Close fails once; first RetryCleanup enters callback #2 and blocks on `release`; second RetryCleanup must return immediately while the cleanup gate is held; then the test closes `release` and joins the first retry. The supplied timeout stack instead shows the test goroutine blocked inside `cell.Close()` at the initial-close statement, meaning callback #2 is reached before the test can start the concurrent retry. This points to an unexpected duplicate Release during initial Close (or a materially different local source revision), not simply a blocked second retry. Preserve the non-blocking TryLock contract; investigate why the same owner/scope is released twice in one Close attempt.
+- [x] Inspected remote-main `resumeContinuationError`: `recovered` is documented and copied by `clone()`, and a forwarding branch checks it, but there is no assignment to `recovered` anywhere in the current `context.go`. This makes the documented recovered-forwarding state unreachable in remote main. Do not set it speculatively: first establish which frame owns the recovery payload and exactly when its handler has saved the replay continuation.
+- [x] Reconfirmed caller test expectation: first callee handler attempt raises a replacement error; caller Resume retries the call once; second callee attempt handles the original error with Resume Next and exits. Current timeout stack shows repeated nested procedure execution, not a lock wait in `snapshotFor`.
+- [ ] Identify the exact local checkout commit/source blobs from the test runner and reconcile them with remote main before code changes. Current report does not provide a commit SHA, and several compiler/test line numbers disagree with remote-main content.
+- [ ] Trace initial `AutomationOwnedReferenceCell.Close` through `AutomationOwnedValue.Close` and `AutomationResourceScope.Close` to find why callback #2 runs synchronously before the initial Close returns; add an assertion that the failed first release is attempted only once per Close pass.
+- [ ] Trace caller/callee `resumeState` save/restore plus nested continuation construction for the test. Add a bounded invocation counter to the existing test if needed; do not alter `snapshotFor` or blindly set `recovered`.
+- [ ] Map the UDT Type mismatch to the actual local statement and check whether malformed decode errors are being converted to VBA Type mismatch at the Binary/Random GET boundary.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Record 257-failure timeout baseline | Complete | 100% |
+| Reconcile local checkout and remote-main revision | Blocked; runner commit SHA unavailable | 50% |
+| Owned-reference duplicate Release during initial Close | Root narrowed to same-pass duplicate cleanup; production fix not yet safe | 60% |
+| Caller Resume continuation state | Unreachable recovered marker identified; ownership/timing unresolved | 55% |
+| UDT malformed payload error mapping | Local failing operation unresolved due source-line mismatch | 55% |
+| Production fixes and regression tests | Not started | 0% |
+| Local focused/package/full verification | Not available in GitHub editing session | 0% |
+
+No production or test code was changed in this follow-up. No test pass is claimed. CI/Actions are ignored.
