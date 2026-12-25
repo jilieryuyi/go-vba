@@ -1,3 +1,24 @@
+## 2026-12-26 — Repair ByRef Variant arrays, strict recursive UDT validation, and caller error-mode assertion
+
+- [x] Fixed ByRef array binding in `internal/interpreter/context.go`: a declared Variant storage cell may bind to a Variant ByRef array parameter when its current runtime value is an Array. Non-array Variant values remain rejected, and typed array metadata checks remain in force for declared arrays.
+- [x] Made `RegisterModule` validate recursive UDT value graphs strictly (`allowRecursive=false`). Recursive value types are invalid even when no variable currently instantiates the declaration.
+- [x] Corrected `TestMixedByRefUDTArrayAliasesAndByValSnapshotAcrossFrames` in the existing `udt_test.go`: the test does not install an error handler, so it must use `assertProcedureFrameRestoredWithoutHandler`, not the helper that requires caller Resume Next.
+- [x] Reused existing tests in `udt_test.go`; no new test files.
+- [ ] Run focused tests: `TestMixedByRefUDTArrayAliasesAndByValSnapshotAcrossFrames`, `TestRegisterModuleValidatesUnusedUDTDeclarations`, and `TestVariantFunctionArrayReturnCanBeAssignedThenPassedByRef`.
+- [ ] Run adjacent ByRef array binding, Variant storage, UDT registration/recursive graph, and procedure error-state tests.
+- [ ] Run `go test ./... -json -timeout=300s` locally and triage remaining failures. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| ByRef Variant-held Array binding | Fix committed; local execution pending | 85% |
+| Recursive UDT declaration validation | Strict validation committed; local execution pending | 85% |
+| Caller error-mode assertion | Correct helper committed; local execution pending | 90% |
+| Focused and adjacent tests | Pending | 0% |
+| Full local suite / remaining 463 failures | Pending | 0% |
+
+Commits: `4700baa` (ByRef Variant array + recursive UDT validation), `b860936` (caller error-mode test assertion). No CI/Actions results used.
+---
+
 ## 2026-12-26 — Repeated regression output: verify tested checkout before further code changes
 
 - [x] Re-read all three failing areas from the current GitHub `main` after the new report.
