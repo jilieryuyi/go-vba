@@ -4243,3 +4243,27 @@ No production or test code was changed in this follow-up because the supplied co
 | Local focused/package/full verification | Not available in GitHub editing session | 0% |
 
 No production or test code was changed in this follow-up. No test pass is claimed. CI/Actions are ignored.
+
+### Follow-up report: 253 failures and compiler-source reconciliation (2026-12-25)
+
+- [x] Updated supplied baseline to 253 reported failing tests; full `go test ./... -json -timeout=300s` still exceeds 5m15s.
+- [x] Captured the exact current remote-main commit: `a809f4edac09aeacb7c22580ff9879e0e1cca719`.
+- [x] Rechecked the three compiler diagnostics against the current remote-main blobs. In `host_argument.go`, `runtimeHostArgumentTransactionReferenceWithIdentity` explicitly embeds `runtime.ArgumentReference`, so the interface includes `Read`; the reported local compile error (missing `Read`) corresponds to an older/different declaration. In `host_argument_test.go`, the WAL process-crash test uses `path` throughout the test body, so the reported unused local at line 25717 is not present in the current blob. The reentrant dependent-registration test declares `callbackLease` before its closure, so the reported undefined identifier is likewise absent from the current blob.
+- [x] Confirmed current remote-main line mapping differs from the supplied local compiler line mapping. Current main has the callback declaration at line 32840 and closure use at 32846; the report's undefined use at 32821 cannot refer to this same source blob.
+- [ ] Synchronize the local checkout to the exact main commit above (or provide its `git rev-parse HEAD` and the three source snippets) before changing compile-blocking code. The three compiler errors are already corrected in remote main; duplicating those fixes without reconciling revisions risks reverting newer code.
+- [ ] Reproduce UDT failure on synchronized main. Inspect the failing subtest operation and the error chain around Binary/Random GET; ensure unknown descriptors and truncated payloads surface as malformed-stream errors while destination and record cursor remain unchanged.
+- [ ] Trace Caller Resume continuation creation/consumption. The `recovered` marker remains unassigned in current main; identify the exact point after the owning frame has selected its handler and stored the retry tail before changing the marker lifecycle.
+- [ ] Trace owned-reference initial Close. The prior timeout stack places the test goroutine inside the deliberately blocking callback during the initial `cell.Close()`; compare local test source and owner/scope queue state against current main before changing retry synchronization.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Record 253-failure baseline | Complete | 100% |
+| Verify compile diagnostics against current main | Complete; all three absent from current blob | 100% |
+| Synchronize local checkout/source revision | Blocked; runner SHA not supplied | 50% |
+| UDT malformed stream error path | In progress; exact local failing operation unavailable | 55% |
+| Caller Resume continuation ownership | In progress; recovered marker lifecycle unresolved | 55% |
+| Owned-reference initial Close duplicate cleanup | In progress; local-vs-main source reconciliation needed | 60% |
+| Production fixes and regression tests | Not started | 0% |
+| Local focused/package/full verification | Not available in GitHub editing session | 0% |
+
+No production or test code was changed in this follow-up because the supplied local compiler diagnostics are not present in the current remote-main source. No test pass is claimed. CI/Actions are ignored.
