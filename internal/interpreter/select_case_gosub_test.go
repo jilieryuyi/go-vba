@@ -290,6 +290,8 @@ func TestResumeNextInsideGoSubCalledFromSelectCasePreservesCaseContinuation(t *t
 // Source: internal/interpreter/select_case_gosub_resume_label_test.go
 func TestSelectCaseGoSubErrorHandlerResumeLabelRestoresCaseContinuation(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	// The procedure must restore this pre-existing caller-owned error mode.
+	ctx.resumeState.resumeNext = true
 	module := &ast.Module{
 		Name: "SelectGoSubResumeLabel",
 		Declarations: []ast.Declaration{
