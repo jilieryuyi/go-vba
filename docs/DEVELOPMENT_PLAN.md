@@ -1,3 +1,24 @@
+## 2026-12-26 — Reconcile latest main and pending runtime evidence
+
+- [x] Re-read the latest main commit: `ab95d1a75a13e9b8bf2e0ddb59b0d84be8bb45fa`. The earlier source-audit note records its then-current pre-documentation HEAD (`b66408bf05279f3cc421422fea711266f2fea457`); later documentation-only commits advanced main. No unrecorded source change was found.
+- [x] Rechecked both subprocess branches: they register Store cleanup, close any acquired Gate, close Store, assert the expected deadline error, and return normally through the test harness. Cleanup registration remains a deliberate second idempotent Close plus root-handle/registry leak assertions.
+- [x] Rechecked the GoSub fixture: `i = 2` is part of the parsed VBA source string after End With, so the While condition changes before its next evaluation. Expected object value remains 11.
+- [x] Re-audited Windows Gate opener and LockFileEx path. The gate omits delete sharing intentionally; no evidence justifies weakening that cross-process identity guarantee.
+- [ ] Obtain fresh local output for the GoSub test and both cross-process tests. Include `git rev-parse HEAD`, `go version`, OS/filesystem, and complete output. No user-provided new test output is present in this checkpoint.
+- [ ] If the Windows TempDir cleanup failure reproduces, use child cleanup assertions and parent cleanup output to identify the remaining handle; do not add speculative Close calls.
+- [ ] After the focused tests pass, run the four-test Windows gate group, adjacent recovery/lease tests, and then the full local suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| GoSub fixture termination | Source verified; runtime pending | 80% |
+| Child-process Gate/Store cleanup | Source verified; Windows runtime pending | 80% |
+| Windows TempDir handle diagnosis | No fresh runtime evidence | 25% |
+| Focused and full local verification | Pending | 0% |
+
+No code changes or test passes in this checkpoint. Current main: `ab95d1a75a13e9b8bf2e0ddb59b0d84be8bb45fa`.
+
+---
+
 
 ## 2026-12-26 — Nested GoSub timeout fixture and Windows child-process teardown
 
