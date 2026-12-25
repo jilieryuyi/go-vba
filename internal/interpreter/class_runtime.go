@@ -2527,13 +2527,18 @@ func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast
 		}
 		valueArgument = bound
 	} else if kind == ast.SetAssignment && valueParameter.Passing == ast.ByRef {
-		// Use the ordinary source argument binder so this final Property Set
-		// slot gets exactly the same l-value, parenthesized-temporary, and
-		// constant checks as any other ByRef argument. Host-facing named setter
-		// calls remain detached because they do not pass through this path.
+		// Use the ordinary source argument binder for assignable actuals so
+		// identifiers and writable storage locations preserve their aliases.
+		// A Property Get/function result is an r-value, however: it has no
+		// caller storage to alias and must be passed through a temporary cell.
+		// The shared binder reports that case as ErrInvalidAssignment; constant
+		// l-values use ErrUnsupportedArgument and must still be rejected.
 		bound, bindErr := bindProcedureArgumentValue(caller, valueParameter, valueExpression, len(parameters))
 		if bindErr != nil {
-			return fmt.Errorf("property value argument %s: %w", valueParameter.Name, bindErr)
+			if !errors.Is(bindErr, ErrInvalidAssignment) {
+				return fmt.Errorf("property value argument %s: %w", valueParameter.Name, bindErr)
+			}
+			bound = procedureArgument{value: value.Clone(), forcedByVal: true}
 		}
 		valueArgument = bound
 	} else {
