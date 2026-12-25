@@ -8069,7 +8069,7 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 				// without running their initializers, as a branch into the body
 				// must not manufacture initialized loop state.
 				if statefulTarget, found := findStatefulBranchTarget(frame.statements, goSub.label); found {
-					if tail, found := procedureGoSubStatefulTargetTail(statefulTarget, goSub.label, c.callDepth == 0); found {
+					if tail, found := procedureGoSubStatefulTargetTail(statefulTarget, goSub.label, isProcedureLevel); found {
 						nestedTargetIndex = statefulTarget.ownerIndex
 						nestedTargetTail = append(tail, cloneStatementSlice(frame.statements[nestedTargetIndex+1:])...)
 						nestedTargetFound = true
@@ -8088,7 +8088,7 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 					target, ok, scope = procedureIndex, true, c.procedureGoSubScope
 					nestedTargetTail, nestedTargetIndex, nestedTargetFound = procedureTail, procedureIndex, true
 				} else if statefulTarget, found := findStatefulBranchTarget(c.procedureGoSubScope.statements, goSub.label); found {
-					if tail, found := procedureGoSubStatefulTargetTail(statefulTarget, goSub.label, c.callDepth == 0); found {
+					if tail, found := procedureGoSubStatefulTargetTail(statefulTarget, goSub.label, isProcedureLevel); found {
 						target, ok, scope = statefulTarget.ownerIndex, true, c.procedureGoSubScope
 						nestedTargetIndex = statefulTarget.ownerIndex
 						nestedTargetTail = append(tail, cloneStatementSlice(c.procedureGoSubScope.statements[nestedTargetIndex+1:])...)
