@@ -1,3 +1,24 @@
+## 2026-12-26 — UDT dynamic-array Preserve and recursive validation test alignment
+
+- [x] Corrected `TestMultidimensionalUDTArrayPreserveRetainsNestedIdentityAndRejectsForeignElement`: its declaration previously supplied declaration-time bounds, making `records` a fixed array. The scenario now declares an unallocated dynamic UDT array, performs an initial two-dimensional `ReDim`, then `ReDim Preserve` on the second dimension.
+- [x] Corrected `TestByRefUDTArrayParameterRejectsForeignNestedDeclaration`: `SetArrayAt` correctly rejects the foreign nested UDT during fixture setup. The test now constructs a deliberately corrupted runtime array payload directly, so the ByRef binder itself is what must reject the foreign nested declaration.
+- [x] Updated `TestBuildVBAUDTStreamLayoutRejectsVariableStringAndRecursiveUDT`: recursive by-value UDTs are now rejected at `RegisterModule`, before a stream layout can be requested. The recursive subtest now asserts that registration error; variable-length String continues to exercise layout rejection.
+- [x] Reused the existing `udt_test.go` and `vba_udt_layout_resolver_test.go`; no new test files and no production-code changes in this round.
+- [ ] Run focused tests: `TestMultidimensionalUDTArrayPreserveRetainsNestedIdentityAndRejectsForeignElement`, `TestByRefUDTArrayParameterRejectsForeignNestedDeclaration`, and `TestBuildVBAUDTStreamLayoutRejectsVariableStringAndRecursiveUDT`.
+- [ ] Run adjacent dynamic UDT array ReDim/Preserve, ByRef UDT array element validation, RegisterModule recursive UDT, and stream layout tests.
+- [ ] Run `go test ./... -json -timeout=300s` locally and triage remaining failures. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Multidimensional dynamic UDT array Preserve fixture | Corrected; runtime pending | 85% |
+| Foreign nested UDT ByRef rejection fixture | Corrected to bypass setter validation intentionally; runtime pending | 85% |
+| Recursive UDT stream-layout test | Aligned with strict RegisterModule validation; runtime pending | 90% |
+| Focused and adjacent interpreter tests | Pending | 0% |
+| Full local suite / remaining failures | Pending | 0% |
+
+Commits: `cf28c34` (UDT array fixtures), `d6c5e2c` (stream layout test). No CI/Actions results used.
+---
+
 ## 2026-12-26 — Host StageArray snapshot ownership and cleanup scheduler
 
 - [x] Diagnosed the partial-Retain test fixture: both array elements used the exact same Host object identity, while `CloneOwnedObjectReferencesWithSharedReferences` intentionally acquires one lease for repeated aliases. The fixture now uses two distinct wrapper identities so the second Retain can fail and exercise partial rollback.
