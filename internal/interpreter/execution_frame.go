@@ -338,31 +338,7 @@ func isStatefulStatementBlock(statement ast.Statement) bool {
 func nestedBranchTarget(statements []ast.Statement, label string) (int, []ast.Statement, bool) {
 	key := statementLabelKey(label)
 	for index, statement := range statements {
-		var bodies [][]ast.Statement
-		switch node := statement.(type) {
-		case *ast.IfStatement:
-			if node != nil {
-				for _, branch := range node.Branches {
-					if branch != nil {
-						bodies = append(bodies, branch.Body)
-					}
-				}
-				bodies = append(bodies, node.ElseBody)
-			}
-		case *ast.SelectStatement:
-			if node != nil {
-				for _, clause := range node.Cases {
-					if clause != nil {
-						bodies = append(bodies, clause.Body)
-					}
-				}
-			}
-		case *ast.BlockStatement:
-			if node != nil {
-				bodies = append(bodies, node.Statements)
-			}
-		}
-		for _, body := range bodies {
+		for _, body := range nestedStatementBodies(statement) {
 			if tail, found := statementBlockTailAtLabel(body, key); found {
 				return index, append(tail, statements[index+1:]...), true
 			}
@@ -507,31 +483,7 @@ func statementBlockTailAtLabel(statements []ast.Statement, key string) ([]ast.St
 			statementLabelKey(label.Name) == key {
 			return cloneStatementSlice(statements[index+1:]), true
 		}
-		var bodies [][]ast.Statement
-		switch node := statement.(type) {
-		case *ast.IfStatement:
-			if node != nil {
-				for _, branch := range node.Branches {
-					if branch != nil {
-						bodies = append(bodies, branch.Body)
-					}
-				}
-				bodies = append(bodies, node.ElseBody)
-			}
-		case *ast.SelectStatement:
-			if node != nil {
-				for _, clause := range node.Cases {
-					if clause != nil {
-						bodies = append(bodies, clause.Body)
-					}
-				}
-			}
-		case *ast.BlockStatement:
-			if node != nil {
-				bodies = append(bodies, node.Statements)
-			}
-		}
-		for _, body := range bodies {
+		for _, body := range nestedStatementBodies(statement) {
 			if tail, found := statementBlockTailAtLabel(body, key); found {
 				return append(tail, statements[index+1:]...), true
 			}
