@@ -83,7 +83,7 @@ func TestSameNamedStaticLocalsAreIsolatedPerProcedure(t *testing.T) {
 				scenario.fn.Name, result, convErr, scenario.want)
 		}
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }
 
 
@@ -134,7 +134,7 @@ func TestRecursiveStaticLocalsSurviveDeepestErrorUnwind(t *testing.T) {
 		t.Fatalf("result after recursive error = %v, %v; want 4 (three completed recursive increments plus retry)", after, convErr)
 	}
 	assertErrMetadata(t, ctx, 718, "deepest Static activation failed", "recursive.static")
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 	if ctx.resumeState.handlerActive {
 		t.Fatal("Resume Next handler state leaked after recursive Static error unwind")
 	}
@@ -184,7 +184,7 @@ func TestStaticResetRejectedDuringProcedureExecution(t *testing.T) {
 				if !errors.Is(resetErr, ErrResetDuringExecution) {
 					t.Fatalf("reset error = %v, want ErrResetDuringExecution", resetErr)
 				}
-				assertProcedureFrameRestored(t, ctx)
+				assertProcedureFrameRestoredWithoutHandler(t, ctx)
 			}
 		})
 	}
