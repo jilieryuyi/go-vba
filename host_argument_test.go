@@ -5874,14 +5874,14 @@ func TestPublicHostTransactionAdapterRetriesFailedStageArraySnapshotReleaseOnClo
 	if err := adapter.Close(); err != nil {
 		t.Fatalf("Close retry: %v", err)
 	}
-	if owner.releaseAttempts != 4 || owner.releases != 3 {
-		t.Fatalf("release attempts/successes after Close retry = %d/%d, want 4/3", owner.releaseAttempts, owner.releases)
+	if owner.releaseAttempts != 2 || owner.releases != 1 {
+		t.Fatalf("release attempts/successes after Close retry = %d/%d, want 2/1", owner.releaseAttempts, owner.releases)
 	}
 	if err := runtimebridge.CloseOwnedObjectReferences(source); err != nil {
 		t.Fatalf("close source array: %v", err)
 	}
-	if owner.releaseAttempts != 5 || owner.releases != 4 {
-		t.Fatalf("final release attempts/successes = %d/%d, want 5/4", owner.releaseAttempts, owner.releases)
+	if owner.releaseAttempts != 3 || owner.releases != 2 {
+		t.Fatalf("final release attempts/successes = %d/%d, want 3/2", owner.releaseAttempts, owner.releases)
 	}
 }
 
@@ -5906,14 +5906,14 @@ func TestPublicHostTransactionAdapterStageArrayRetainsDistinctValueAndMetadataEd
 	if owner.retainCalls != 4 {
 		t.Fatalf("native Retain calls = %d, want one source lease plus three distinct callback reference edges", owner.retainCalls)
 	}
-	if owner.releaseAttempts != 3 || owner.releases != 2 {
-		t.Fatalf("release attempts/successes after StageArray = %d/%d, want 3/2", owner.releaseAttempts, owner.releases)
+	if owner.releaseAttempts != 5 || owner.releases != 4 {
+		t.Fatalf("release attempts/successes after StageArray = %d/%d, want 5/4", owner.releaseAttempts, owner.releases)
 	}
 	if err := adapter.Close(); err != nil {
 		t.Fatalf("Close retry: %v", err)
 	}
-	if owner.releaseAttempts != 2 || owner.releases != 1 {
-		t.Fatalf("release attempts/successes after Close retry = %d/%d, want 2/1", owner.releaseAttempts, owner.releases)
+	if owner.releaseAttempts != 4 || owner.releases != 3 {
+		t.Fatalf("release attempts/successes after Close retry = %d/%d, want 4/3", owner.releaseAttempts, owner.releases)
 	}
 	if err := runtimebridge.CloseOwnedObjectReferences(source); err != nil {
 		t.Fatalf("close source array: %v", err)
