@@ -3228,7 +3228,7 @@ func TestReadArrayPartialNestedCloneRollbackCompletesBeforeHostClose(t *testing.
 }
 
 
-// Metadata-default cloning happens after the array snapshot has already
+// ReadArray metadata-default cloning happens after the array snapshot has already
 // acquired its independent leases. If the metadata clone then fails during
 // recursive Retain and both rollback and snapshot cleanup fail, the adapter
 // must retain both cleanup obligations and drain them before Host Close.
@@ -4059,11 +4059,6 @@ func TestHostAdapterCloseDrainsStageCleanupRegisteredByReleaseCallback(t *testin
 			}
 			if tx.closeCalls != 1 {
 				t.Fatalf("underlying Host Close calls after callback registration = %d, want 1", tx.closeCalls)
-			}
-			switch tc.name {
-			}
-			if tx.closeCalls != 1 {
-				t.Fatalf("underlying Host Close calls = %d, want 1", tx.closeCalls)
 			}
 		})
 	}
