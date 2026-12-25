@@ -4746,7 +4746,7 @@ func TestMixedByRefUDTArrayAliasesAndByValSnapshotAcrossFrames(t *testing.T) {
 			t.Fatalf("records(%d).Count = %v, %v; want %d after mixed UDT array forwarding", index, got, err, want)
 		}
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }
 
 
