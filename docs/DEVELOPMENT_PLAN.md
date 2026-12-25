@@ -7121,3 +7121,19 @@ Test commit: `b9793e7804298212515e44ff99747931ec1a0eca`.
 | Adjacent and full local suite | Pending focused verification | 0% |
 
 **Verification boundary:** two test-only source changes committed to `main`; no local Go tests executed in this session. The supplied 256-failure aggregate is not independently diagnosed from the three retained cases. CI/Actions ignored.
+
+
+## 2026-12-25 — Restore Variant element default in malformed UDT destination fixture
+
+- [x] Re-read the failing Random subtest against current main: the destination array was created with ArrayWithLowerBound, which infers its element default from the first String element. A dynamic Variant array destination must retain an Empty element default even when an individual element currently contains a String.
+- [x] Updated the existing get_put_file_test.go fixture to allocate bounds 4 To 4 with runtime.Empty() as the declared element default, then store "keep" at index 4. This keeps the destination heterogeneous-Variant-compatible while still verifying failed Get leaves its contents unchanged.
+- [ ] Re-run the focused Binary/Random malformed-late-element regression and adjacent dynamic Variant UDT round-trip tests. The reported Type mismatch is not considered resolved until this local run confirms the decoder now reaches the malformed Long payload.
+- [ ] Continue source-level diagnosis of TestCallerResumeRetriesCallAfterNestedHandlerRaisesError and TestAutomationOwnedReferenceCellConcurrentRetrySerializesRelease; neither timeout is addressed by this fixture correction.
+- Commit: 78f401977e9ea45f14270e194b9658bf8af4ed5d. Go tests were not run in this GitHub-only session. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Variant destination default fixture | Updated in existing interpreter test file | 100% code / 0% runtime verification |
+| Nested caller Resume timeout | Still under source diagnosis | 0% verified fix |
+| Owned-reference concurrent retry timeout | Still under source diagnosis | 0% verified fix |
+| Focused and full local Go tests | Pending synchronized checkout | 0% |
