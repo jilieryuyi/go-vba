@@ -6436,3 +6436,28 @@ Implementation commit: `ca4899b39f8f9eb8e3044c7998250ec9d2f70d3a` (`fix(interpre
 | Adjacent and full local Go tests | Not run; CI ignored | 0% |
 
 Implementation commit: `5892b7494e77bdacaf6b44c32301a0438549cbe9` (`fix(interpreter): preserve GoSub cursor in resumed blocks`). The Selector change from `ca4899b39f8f9eb8e3044c7998250ec9d2f70d3a` remains unverified and is explicitly not marked complete.
+## 2026-12-26 — Corrected regression expectations and Host ParamArray forwarding
+
+- [x] Re-evaluated the reported GoSub failure. All control-flow counters and side-effect assertions in the existing test were passing; the sole failure was `Int64()` rejecting the `Double` result of VBA `/`. `ctx.DeclareVariable` seeds a Variant cell and does not declare a Long-typed VBA variable. Updated the existing test to assert the numeric result with `Float64()` while preserving the expected value 5.
+- [x] Reverted the prior synthetic-BlockStatement cursor special case. A BlockStatement is a nested stream owned by the current frame; a Return targeting an inherited GoSub frame must bubble to that owner. Consuming the inherited frame inside the nested block would transfer execution to the caller's stream from the wrong frame.
+- [x] Traced the Host ParamArray failure through both planners. Host preflight correctly maps the original positional inputs, but when forwarding the already-bound arguments into `InvokePublicProcedure`, it incorrectly populated `ProjectProcedureArgument.Name` with the formal parameter name. The downstream planner then treated a positional Host call as named arguments and rejected it for ParamArray.
+- [x] Changed Host forwarding to preserve the caller's original `input.Name` (including empty positional names) for both omitted Optional inputs and ordinary ByVal inputs. This preserves genuine named-argument information while no longer manufacturing names for positional calls.
+- [x] Corrected the repeated-Selector test expectation. The second handler's `Err.Raise` must escape the procedure-local handler, but the test deliberately seeds caller-level `On Error Resume Next`; that caller mode handles the propagated error, so top-level `Execute` should return nil. The existing subsequent assertions still verify handler re-entry, preservation of the original Err values before the second Raise, and final Err metadata 777.
+- [ ] Run the three focused tests and adjacent interpreter tests in a Go-capable local checkout. No local Go execution is available in this remote-editing pass.
+- [ ] Run the local full Go suite when available. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| GoSub faulting assignment replay | Root behavior counters passed; test was incorrectly requiring an Integer subtype for `/`'s Double result; assertion corrected, not locally run | 90% |
+| Repeated Selector handler re-entry and Err.Raise propagation | Caller Resume Next semantics clarified; regression now checks local-handler escape plus caller handling and Err metadata; not locally run | 85% |
+| Host ParamArray positional argument binding | Fixed synthetic formal-name forwarding; positional/named distinction preserved; not locally run | 90% |
+| Focused regression tests | Updated existing test files only; not locally run | 25% |
+| Adjacent and full local Go tests | Not run; CI ignored | 0% |
+
+Commits:
+- `77f0cb913796cb8a99ef6b0e8e4c255f287f2dfe` — bubble resumed GoSub returns to owner frame (reverts the incorrect inherited-frame consumption special case).
+- `52bc0ae5ce6f4e115ca013e0564be18e15a14c67` — assert the VBA division result numerically in the GoSub regression.
+- `fccee5d30512254495ec3cdaf8de298b98adceb1` — preserve original Host argument names when forwarding to project procedure binding.
+- `bb25c69d73135cf5b60e43d7854abf266ccfb7ce` — align repeated-Selector regression with caller Resume Next semantics.
+
+No test success is claimed until the focused and full local suites are executed.
