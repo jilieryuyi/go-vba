@@ -8140,7 +8140,7 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 					// A transfer into an uninitialized For/For Each reaches the
 					// synthetic Next boundary before the source-level GoTo can
 					// continue. If that boundary raises error 92, Resume Next must
-					// continue after the GoTo statement (its lexical lexicalStart),
+					// continue after the GoTo statement (its lexical fallthrough),
 					// not after the skipped loop's declaration.
 					resumeAtGoToFallthrough := false
 					for _, ancestor := range statefulTarget.path {
@@ -8150,7 +8150,7 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 						}
 					}
 					if resumeAtGoToFallthrough {
-						// Preserve the lexical lexicalStart after the GoTo, but do not
+						// Preserve the lexical fallthrough after the GoTo, but do not
 						// append the stateful owner itself when it follows the GoTo.
 						// That owner is being replaced by its target tail; retaining
 						// it here would execute the original For/For Each a second
