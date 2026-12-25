@@ -1533,19 +1533,23 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 		owner, err := NewAutomationOwnedValue(values[cell])
 		if err != nil {
 			// CloneOwnedAutomationValue has already made the initial rollback
-			// attempt. Retain the failed scope without retrying it in this call:
-			// StageBatch failure is observable before the caller chooses the next
-			// cleanup boundary, and RetryCleanup owns the next attempt.
+			// attempt. Retain the failed scope; a concurrent StageBatch or a
+			// rejected Commit may establish one additional transaction retry
+			// boundary below, otherwise RetryCleanup owns the next attempt.
 			var cloneErr *AutomationCloneError
+			retryCloneNow := false
 			if errors.As(err, &cloneErr) && cloneErr != nil && cloneErr.Cleanup != nil {
 				tx.mu.Lock()
 				cloneErr.deferFirstRetry = true
 				tx.enqueueCloneCleanupWithOrderModeLocked(cloneErr, sequence, false)
+				// Read and consume the retry boundary under tx.mu. A peer
+				// StageBatch may finish concurrently, so this decision must be
+				// atomic with the active-stage count and Commit marker.
+				retryCloneNow = tx.activeStages > 1 || tx.retryCloneAfterConcurrentCommit
+				if tx.retryCloneAfterConcurrentCommit {
+					tx.retryCloneAfterConcurrentCommit = false
+				}
 				tx.mu.Unlock()
-			}
-			retryCloneNow := tx.activeStages > 1 || tx.retryCloneAfterConcurrentCommit
-			if tx.retryCloneAfterConcurrentCommit {
-				tx.retryCloneAfterConcurrentCommit = false
 			}
 			owners := ownedValueMapValues(cells, next)
 			// Successful peers are independent of the failed partial Clone.
@@ -1829,9 +1833,9 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	tx.mu.Unlock()
 	// Keep Commit's published-owner cleanup isolated from rejected Stage calls
 	// made re-entrantly by a provider Release callback. Those late candidates
-	// are separate obligations and remain queued for an explicit RetryCleanup;
-	// consuming them here would make LifecycleStatus report complete before the
-	// caller has observed the re-entrant Stage rejection.
+	// are separate obligations and are processed in their own isolated pass
+	// immediately below; a deferred status marker preserves the explicit
+	// follow-up RetryCleanup boundary even when their first Release succeeds.
 	closeErr := tx.closeOwnersIsolated(ownersToClose)
 	// Rejected Stage calls made from Commit's Release callbacks are independent
 	// terminal obligations. Attempt the newly queued immediate owners once and
