@@ -8487,3 +8487,24 @@ No production code was changed in this follow-up. No local Go tests were execute
 | Full local suite / 374-failure reconciliation | Pending | 0% |
 
 **Verification boundary:** Existing test files only; no production runtime semantics changed. GitHub source edits do not execute Go tests. No passing result is claimed.
+
+
+### Repeated failure report: coordinator registration boundary (2026-12-26)
+
+- [x] Rechecked the three reported tests against current `main`; the interface test already sets `implementationMember.Access = ast.PrivateAccess`, and the UDT receiver already declares `source` as `SharedRecord()` array storage.
+- [x] Further tightened `TestReferencedProjectOptionalDefaultUsesTargetModuleAfterNestedCall`: register the caller-to-target project reference before registering the target module, not merely before the first explicit Execute. This guarantees coordinator graph assembly precedes all target declaration validation and any possible nested/default-expression activity.
+- [ ] Run the focused Optional-default test with `-count=1`.
+- [ ] Run the two interface/UDT tests with `-count=1`.
+- [ ] Run both related test files and then local `go test ./... -json -timeout=300s`.
+- [ ] Compare local `git rev-parse HEAD` and exact test source with current main if the same three old assertions still appear. The repeated report alone does not prove the updated source was executed.
+- [ ] Ignore CI/Actions; record local results only.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reference graph before target module registration | Updated on main; runtime pending | 100% code / 0% verification |
+| Interface implementation Private declaration | Already present on main; runtime pending | 100% code / 0% verification |
+| UDT source array declaration | Already present on main; runtime pending | 100% code / 0% verification |
+| Focused three-test verification | Pending | 0% |
+| Related and full test suites | Pending | 0% |
+
+**Verification boundary:** GitHub source changes only; Go tests have not been executed. Do not mark tests passed.
