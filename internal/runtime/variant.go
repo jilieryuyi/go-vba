@@ -1472,12 +1472,14 @@ func CloneOwnedObjectReferences(value Variant) (Variant, error) {
 
  
 // CloneOwnedObjectReferencesWithSharedReferences clones two related Variant
-// roots as one ownership graph. Identical comparable Host object identities
-// encountered in either root share one retained lease and one close state.
-// This is intended for paired snapshots such as an array value and its
-// declaration metadata default: callers may close either root first, while
-// closing the other root remains safe and does not release the lease twice.
-// Ordinary CloneOwnedObjectReferences retains its independent-clone semantics.
+// roots as one ownership graph. Source object leaves that already share the
+// same ownership-close identity share one retained lease and one close state.
+// Equal Host object identities without a shared source lease remain distinct
+// reference edges and each acquire their own Retain. This is intended for
+// paired snapshots such as an array value and its declaration metadata
+// default: callers may close either root first, while closing the other root
+// remains safe and does not release an aliased lease twice. Ordinary
+// CloneOwnedObjectReferences retains its independent-clone semantics.
 func CloneOwnedObjectReferencesWithSharedReferences(primary, secondary Variant) (Variant, Variant, error) {
 	tx := &objectReferenceTransaction{}
 	shared := make(map[*objectReferenceCloseState]Variant)
