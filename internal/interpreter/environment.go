@@ -1518,6 +1518,33 @@ func (e *Environment) Assign(name string, value runtime.Variant, kind ast.Assign
 	return item.assignValue(value, kind)
 }
 
+// takeOwnedValue transfers a local cell's owned Variant graph to its caller.
+// The cell is cleared before the Environment can close, so a function return
+// does not need an AddRef/Release pair merely to cross its activation boundary.
+func (e *Environment) takeOwnedValue(name string) (runtime.Variant, bool, error) {
+	if e == nil {
+		return runtime.Variant{}, false, ErrUnknownVariable
+	}
+	if e.parentErr != nil {
+		return runtime.Variant{}, false, e.parentErr
+	}
+	if !e.dispatchMu.TryLock() {
+		return runtime.Variant{}, false, ErrEnvironmentClosing
+	}
+	defer e.dispatchMu.Unlock()
+	if e.closed || e.closing {
+		return runtime.Variant{}, false, ErrEnvironmentClosed
+	}
+	cell := e.values[normalizeIdentifier(name)]
+	if cell == nil || cell.ownerEnvironment != e || !cell.ownsObjectReferences {
+		return runtime.Variant{}, false, nil
+	}
+	value := cell.value
+	cell.value = runtime.Empty()
+	cell.ownsObjectReferences = false
+	return value, true, nil
+}
+
 // GetOwned returns an independently owned copy of a variable's COM object
 // references. The caller must release it with runtime.CloseOwnedObjectReferences.
 // Get remains a borrowed read whose object references are valid while the
