@@ -8753,3 +8753,21 @@ No Go tests were executed through GitHub source access.
 | Full suite | Not run here | Pending |
 
 **Verification boundary:** GitHub source inspection only. No Go tests were executed and no passing result is claimed.
+
+
+### Referenced Class autoload resolver and qualified-New owner context (2026-12-26)
+
+- [x] Allow the autoload type scan to resolve a referenced Class through the project-reference export resolver when local type-scope resolution returns a non-unknown-type diagnostic; accept only `ClassSymbol` on this fallback. Applied to both direct and transitive scans.
+- [ ] Run `TestReferencedClassAutoloadIncludesImplementsContract` and `TestReferencedClassAutoloadImportsItsReferencedEnumSignature` with `-count=1`.
+- [ ] Design and implement ownership for lazily available referenced-project runtime contexts. A compile-time-only reference currently supplies project identity and imported Class definitions but no owner `EvaluationContext`; qualified-New fallback consequently constructs in the consumer context. Preserve project identity, module state, and cleanup/lifecycle ownership; do not use name-only resolution or fabricate identity on the instance.
+- [ ] Run `TestProjectBootstrapDiscoversQualifiedNewClassDependencies` with `-count=1` after owner-context lifecycle work.
+- [ ] Run interpreter package tests and full local suite. Ignore CI/Actions.
+
+| Work item | Source status | Runtime verification |
+|---|---|---|
+| Referenced Class fallback in type autoload | Fixed on main | Pending |
+| Qualified-New owner context | Root cause isolated; design pending | Pending |
+| Focused tests | Pending | 0% |
+| Full suite | Pending | 0% |
+
+**Verification boundary:** no Go tests were executed in this remote source-editing pass; no test pass is claimed.
