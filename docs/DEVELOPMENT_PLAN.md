@@ -9128,3 +9128,21 @@ No Go tests were executed through GitHub source access.
 **Verification boundary:** GitHub source access cannot run Go tests. No pass is claimed. CI/Actions remain ignored.
 
 - [x] Recovery-state transfer follow-up: `2f04e0a2` includes `goSubReturnOnResumeNext` in `takeRecovery` and clears it when the one-shot recovery payload is transferred, preventing stale boundary intent across activation/recovery handoffs.
+
+
+### 2026-12-26 — Separate malformed dynamic Variant UDT rollback from physical EOF (reported 261 failures)
+
+- [x] Binary declaration-stream UDT decode failures now distinguish descriptor-driven dynamic Variant-array failures from physical short reads in fixed-layout fields. Dynamic Variant-array failures restore the positioned Get's preceding byte boundary and clear incomplete-Get state; fixed-layout short reads that exhaust the staged stream commit the physical EOF boundary and set EOF state, without assigning the partially decoded UDT.
+- [x] Nested Resume target lookup now walks the centralized `nestedStatementBodies` tree in both tail extraction and root-owner resolution, rather than maintaining a narrower duplicate switch for If/Select/Block. This keeps nested lexical labels reachable through the same traversal used by static label validation.
+- [x] Source commits: `e23d48ec` (Binary short-read classification), `895ceb84` (recursive lexical Resume target traversal).
+- [ ] Re-run the late malformed dynamic Variant UDT test, fixed-array/nested UDT physical truncation test, nested If Resume label test, unreachable missing Resume label test, and Error 20 precedence test.
+- [ ] Then run adjacent Binary UDT/file EOF tests, GoSub/Resume tests, interpreter package, and full suite.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Dynamic Variant malformed UDT rollback | 100% candidate fix | 0% | Pending focused test |
+| Fixed-layout physical short UDT EOF | 100% candidate fix | 0% | Pending focused test |
+| Nested lexical Resume label lookup | 100% candidate fix | 0% | Pending focused test |
+| Interpreter/full-suite verification | 0% | 0% | Pending |
+
+**Verification boundary:** GitHub source access cannot run Go tests. No pass is claimed. CI/Actions remain ignored.
