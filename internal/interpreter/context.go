@@ -1290,13 +1290,13 @@ func (c *EvaluationContext) executeWith(statement *ast.WithStatement) (resultErr
 		return ErrUnsupportedStatement
 	}
 	// Object-returning calls evaluated as part of a With receiver expression
-	// transfer their return-slot leases to this expression's caller. Keep the
-	// scope active across nested calls in the receiver expression, then restore
-	// it even when evaluation fails or panics.
+	// transfer their return-slot leases to this expression's caller. Procedure
+	// return handling runs after its activation call-depth decrement, so record
+	// the caller depth here and restore it even if receiver evaluation panics.
 	receiver, err := func() (runtime.Variant, error) {
 		previousCallDepth := c.withReceiverEvaluationCallDepth
 		c.withReceiverEvaluationDepth++
-		c.withReceiverEvaluationCallDepth = c.callDepth + 1
+		c.withReceiverEvaluationCallDepth = c.callDepth
 		defer func() {
 			c.withReceiverEvaluationDepth--
 			c.withReceiverEvaluationCallDepth = previousCallDepth
