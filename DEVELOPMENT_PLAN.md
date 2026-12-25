@@ -4765,3 +4765,24 @@ The two cleanup changes modify existing module tests only; no new test files wer
 | Full local Go suite | Pending focused verification | 0% |
 
 **Verification boundary:** this is a source audit, not a Windows runtime result. No Go tests were executed and no CI/Actions output was consulted.
+
+
+## 2026-12-26 — Dynamic Variant-array UDT decoder audit
+
+- [x] Reconciled the existing malformed-element regression in `internal/interpreter/get_put_file_test.go` with the current stream decoder in `internal/interpreter/vba_udt_layout.go`.
+- [x] Confirmed the dynamic Variant-array decoder validates rank, descriptor length, per-dimension count/lower-bound overflow and aggregate bounds before decoding; it decodes every element into a temporary slice before constructing/publishing the array. A malformed later element therefore returns before the containing UDT value can be returned for destination assignment.
+- [x] Confirmed the existing regression covers both Binary and Random Get, unknown and truncated per-element descriptors, preservation of preceding/following fields and original array contents, stream cursor advancement, source-byte immutability, and Random record completeness. Existing round-trip coverage remains in the same module test file.
+- [ ] Run:
+  `go test -count=1 -run '^(TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPreservesDestination|TestUDTStreamDynamicVariantArrayRoundTripsWithPerElementDescriptors)$' -v -parallel=1 -timeout=1m ./internal/interpreter`
+- [ ] Run adjacent fixed/dynamic Variant array, malformed descriptor, nested UDT array and Binary/Random cursor tests, then the interpreter package. If a failure remains, capture the exact failing subtest and local HEAD before changing decoder semantics.
+- [ ] Caller Resume remains blocked on a synchronized local execution trace; do not change coordinator locks or Resume cursor semantics speculatively.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Dynamic Variant-array decoder source audit | Complete | 100% source review |
+| Malformed late-element destination preservation | Existing regression present; local verification pending | 95% source / 0% runtime |
+| Variant-array round-trip coverage | Existing regression present; local verification pending | 95% source / 0% runtime |
+| Caller Resume repeated error-dispatch trace | Pending synchronized local reproduction | 0% |
+| Interpreter package verification | Pending local Go execution | 0% |
+
+**Verification boundary:** source audit only. No Go tests were executed and CI/Actions remain ignored.
