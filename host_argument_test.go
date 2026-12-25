@@ -5857,6 +5857,42 @@ func TestPublicHostTransactionAdapterRetriesFailedStageArraySnapshotReleaseOnClo
 	}
 }
 
+func TestPublicHostTransactionAdapterSharesStageArrayLeaseAcrossValueAndMetadata(t *testing.T) {
+	location := runtimebridge.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+	owner := &retryableBridgeNativeOwner{failuresRemaining: 1}
+	source, err := runtimebridge.ArrayWithBounds([]runtimebridge.ArrayBound{{Lower: 0, Upper: 0}}, runtimebridge.ObjectValue(owner))
+	if err != nil { t.Fatal(err) }
+	if err := source.SetArrayAt([]int64{0}, runtimebridge.ObjectValue(owner)); err != nil { t.Fatal(err) }
+	metadata := runtimebridge.ArrayArgumentMetadata{
+		ElementDefault: runtimebridge.ObjectValue(owner),
+		Bounds: []runtimebridge.ArrayBound{{Lower: 0, Upper: 0}},
+	}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: &noOpNativeStageTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}}
+
+	if err := adapter.StageArray(context.Background(), location, source, metadata); err == nil {
+		t.Fatal("StageArray error = nil, want shared callback lease Release failure")
+	}
+	if owner.retainCalls != 2 {
+		t.Fatalf("native Retain calls = %d, want one source and one shared callback lease", owner.retainCalls)
+	}
+	if owner.releaseAttempts != 1 || owner.releases != 0 {
+		t.Fatalf("release attempts/successes after StageArray = %d/%d, want 1/0", owner.releaseAttempts, owner.releases)
+	}
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("Close retry: %v", err)
+	}
+	if owner.releaseAttempts != 2 || owner.releases != 1 {
+		t.Fatalf("release attempts/successes after Close retry = %d/%d, want 2/1", owner.releaseAttempts, owner.releases)
+	}
+	if err := runtimebridge.CloseOwnedObjectReferences(source); err != nil {
+		t.Fatalf("close source array: %v", err)
+	}
+	if owner.releaseAttempts != 3 || owner.releases != 2 {
+		t.Fatalf("final release attempts/successes = %d/%d, want 3/2", owner.releaseAttempts, owner.releases)
+	}
+}
+
+
 type udtNativeStageTransaction struct {
 	*bridgeTestTransaction
 	owner *bridgeNativeReferenceOwner
