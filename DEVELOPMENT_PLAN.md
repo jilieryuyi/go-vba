@@ -1,3 +1,25 @@
+## 2026-12-26 — Align StageArray native-reference counts with distinct ownership edges
+
+- [x] Traced the three public Host StageArray failures to stale Retain/Release expectations after the ownership rule was tightened: equal native object identity does not collapse independently cloned reference edges. Sharing is valid only when source leaves carry the same ownership close-state identity.
+- [x] The first fixture has three callback edges (array default, explicitly assigned element, and metadata default) plus one pre-existing source-array lease. Updated expected Retain calls to 4 and callback cleanup/retry/source cleanup accounting to 3/2, 4/3, and 5/4 release attempts/successes.
+- [x] The nested-UDT fixture likewise has three independently cloned native field edges in the callback plus one source lease. Updated callback Retains to 4 and release totals to 3 after callback and 4 after source close.
+- [x] The metadata-default fixture retains both the array's still-present object element default and the independent metadata default; clearing the only array element does not erase the declared array default. Updated callback Retains/releases from 1 to 2.
+- [x] Renamed the misleading value/metadata lease-sharing test and documented why equal Host object identity is not an ownership identity. No production code changed; no new test files.
+- [ ] Run the three StageArray tests and the existing retry-cleanup StageArray regression locally with `-count=1`.
+- [ ] Run adjacent public Host transaction and runtime object-reference ownership tests.
+- [ ] Run the full local `go test ./... -json -timeout=300s`; ignore CI/Actions.
+- [ ] Review subsequent failures and update this plan incrementally.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Distinguish object identity from ownership-edge identity | Confirmed from runtime clone/cleanup implementation | 100% |
+| Correct StageArray test accounting and names | Implemented on main; local validation pending | 100% |
+| Focused and adjacent tests | Pending local execution | 0% |
+| Full local Go suite | Pending local execution | 0% |
+
+CI/Actions are intentionally ignored.
+---
+
 ## 2026-12-26 — Correct handled-error source expectations and ByVal UDT fixture identity
 
 - [x] Confirmed the two handled array-mutation failures are assertion mismatches, not missing error propagation: implicit runtime errors raised inside a standard procedure carry that procedure's name in `Err.Source`. Existing procedure error tests assert the same source-attribution contract. Updated the expected sources to `MutateAliasesThenFail` and `MutateThenFail`.
