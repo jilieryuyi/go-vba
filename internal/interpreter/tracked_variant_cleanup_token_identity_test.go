@@ -10,26 +10,30 @@ import (
 
 var errTrackedVariantReleaseOnce = errors.New("tracked Variant Release failed once")
 
-type trackedVariantRetryObject struct {
+type trackedVariantRetryState struct {
 	attempts int
-	closed   bool
+	closed bool
+}
+
+type trackedVariantRetryObject struct {
+	state *trackedVariantRetryState
 }
 
 func (*trackedVariantRetryObject) VBATypeName() string { return "TrackedVariantRetry" }
 
 func (o *trackedVariantRetryObject) CloneAutomationObjectReference() (runtime.Object, error) {
-	return &trackedVariantRetryObject{}, nil
+	return &trackedVariantRetryObject{state: o.state}, nil
 }
 
 func (o *trackedVariantRetryObject) Close() error {
-	if o.closed {
+	if o.state.closed {
 		return nil
 	}
-	o.attempts++
-	if o.attempts == 1 {
+	o.state.attempts++
+	if o.state.attempts == 1 {
 		return errTrackedVariantReleaseOnce
 	}
-	o.closed = true
+	o.state.closed = true
 	return nil
 }
 
@@ -62,8 +66,17 @@ func TestTrackedVariantCleanupPreservesTokenIdentityAcrossRetry(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			ctx := NewEvaluationContext(semantic.ModuleOptions{})
-			object := &trackedVariantRetryObject{}
-			entry := test.queue(ctx, runtime.ObjectValue(object))
+			state := &trackedVariantRetryState{}
+			object := &trackedVariantRetryObject{state: state}
+			value := runtime.ObjectValue(object)
+			if test.owner == cleanupOwnerLValue {
+				// A persistent LValue owns a retained snapshot, not the caller's
+				// borrowed object value. Give the queue an independent lease.
+				owned, err := runtime.CloneOwnedObjectReferences(value)
+				if err != nil { t.Fatalf("clone persistent LValue snapshot: %v", err) }
+				value = owned
+			}
+			entry := test.queue(ctx, value)
 			if entry.token == nil {
 				t.Fatal("cleanup queue entry has no dependency token")
 			}
@@ -87,8 +100,8 @@ func TestTrackedVariantCleanupPreservesTokenIdentityAcrossRetry(t *testing.T) {
 			if err := ctx.Close(); err != nil {
 				t.Fatalf("second Close should finish cleanup: %v", err)
 			}
-			if object.attempts != 2 || !object.closed {
-				t.Fatalf("Release attempts=%d closed=%v, want 2/true", object.attempts, object.closed)
+			if state.attempts != 2 || !state.closed {
+				t.Fatalf("Release attempts=%d closed=%v, want 2/true", state.attempts, state.closed)
 			}
 			if got := ctx.cleanupDependencies.PendingFor(test.owner); got != 0 {
 				t.Fatalf("pending %s tokens after retry = %d, want 0", test.owner, got)
