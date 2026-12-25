@@ -1752,3 +1752,14 @@ Important newly verified contract conflict:
 - Nested For continuation path inspected: inner loop claims the replay; outer loop schedules an empty retry/remaining payload so it advances after the inner loop finishes. This design is plausible but does not prove the observed outerCount=7. Next capture exact callback invocation order, generation changes, and outer counter writes. No speculative code change.
 - Resume 0 parser and dispatch inspected; saved index and active continuation state still need runtime observation. Do not change the test expectation.
 - No Go compiler or tests were run. Re-run focused GoTo For Each test, nested For Resume Next, and Resume 0 against the exact main HEAD; then adjacent and full suites. Ignore CI/Actions.
+
+
+
+## Follow-up — nested loop lexical-tail preservation (2026-12-26)
+
+- Latest test report adds `TestOnErrorResumeComposesDoAndWhileContinuations` (total=11, counter=7; expected 9 and 4) alongside `TestResumeNextPreservesNestedForLoopContinuation` (outerCount=7; expected 2) and the still-failing `TestResumeZeroLineLabelRetriesFaultingStatement`.
+- The two nested-loop failures share a continuation ownership issue. When an inner loop registered the retry, outer loop code cleared both retry and remaining payloads. This correctly avoided replaying the same faulting statements twice, but also discarded the outer lexical tail following the nested loop (for example, the statement resetting `j` or incrementing `outerCount`).
+- Updated `context.go` so the inner loop owns the faulting retry while the outer continuation preserves and executes its own remaining tail after the inner continuation completes. Applied to For, For Each, the shared resumable loop body, the shared loop-tail helper, and the repeated-fault path.
+- Production commits: `9ed7291549ea1fc74e99226c3462968596c0ae0d`; follow-up repeated-recovery path: `678ed5765d64f78b71baf7790db6281f6d376ef4`.
+- `Resume 0` remains unresolved. Parser maps numeric zero to `ResumeCurrent`; the procedure frame saves the fault pc and ResumeCurrent without a loop/retry continuation restores that pc. Need a focused trace of saved `resumeState.index`, the chosen Resume branch, and the actual statement re-dispatched. No speculative change.
+- No local Go compiler or tests were run. Verify focused nested Do/While and nested For tests, then loop continuation tests and full interpreter/package suite. Ignore CI/Actions.
