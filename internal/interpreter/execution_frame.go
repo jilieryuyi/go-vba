@@ -21,6 +21,11 @@ type goSubFrameCursor struct {
 type executionFrame struct {
 	statements       []ast.Statement
 	labels           map[string]int
+	// procedureStatements/procedureLabels preserve the original procedure-wide
+	// label namespace while an error handler or GoSub rewrites the active stream.
+	// Named Resume targets are resolved against this immutable entry snapshot.
+	procedureStatements []ast.Statement
+	procedureLabels map[string]int
 	pc               int
 	goSubReturnStack []goSubReturnFrame
 	resumeState       *resumeExecutionState
