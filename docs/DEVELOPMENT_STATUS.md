@@ -1,3 +1,23 @@
+## 2026-12-26 — Interpreter persistent LValue and typed UDT field test corrections
+
+The three reported failures were handled as test-scope/ownership fixture mismatches:
+
+1. `TestTypedObjectUDTArrayFieldWholeAssignmentValidatesElements` read `source.Items(0)` after `ExecuteModule` had restored the root environment. It now temporarily activates the owning module scope for the post-execution assertions and restores the original scope with `defer`.
+2. `TestTypedObjectUDTArrayFieldElementByRefPreservesDeclaration` had the same root-scope issue when reading `source.Inner.Items(0)`; it now uses the declaring module's environment for that assertion.
+3. The persistent-LValue subtest supplied a borrowed raw Object Variant to a queue whose contract is to retain and release an owned persistent snapshot. It now clones an independently owned reference graph for the LValue case. The fake object's retry counters are shared across cloned object references, preserving observability of the transient first Release failure and successful retry.
+
+Commits: `e85b3b8`, `7944aa9`. Existing `typed_object_test.go` and `tracked_variant_cleanup_token_identity_test.go` only; no production code changed. Focused and full tests remain pending; no passing result is claimed. CI/Actions are ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Typed UDT whole-assignment module scope | Corrected; runtime pending | 85% |
+| Typed UDT ByRef module scope | Corrected; runtime pending | 85% |
+| Persistent LValue owned-snapshot fixture | Corrected; runtime pending | 85% |
+| Focused/adjacent interpreter tests | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+---
+
 ## 2026-12-26 — Host StageArray lease fixture and cleanup dependency corrections
 
 Two of the three newly reported failures were confirmed as test-fixture errors:
