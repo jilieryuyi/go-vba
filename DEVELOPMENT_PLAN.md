@@ -5203,3 +5203,22 @@ Implementation commits: `e163b050853a382ab40f91cf613efc6f8e314fb8` (UDT identity
 | Local tests | Not run in this environment | 0% |
 
 **Verification boundary:** Repository source audit plus the user's failing test output. No Go tests or compilation were run; CI/Actions were not consulted. No production-code fix is claimed.
+
+
+## 2026-12-26 — Corrected With cleanup test baselines
+
+- [x] Identified why the reported first Release stack points at `assignPropertyWithArguments`: each affected test initializes the holder with `Set holder.Value = probe` before injecting `releaseFailures = 1`. The Property Set's ByVal activation legitimately releases its argument lease during setup.
+- [x] Confirmed the tests previously asserted absolute Release attempt/success totals as though setup had made no releases. This conflated the setup setter's successful Release with the later With receiver cleanup failure.
+- [x] Updated the existing `internal/interpreter/with_statement_test.go` cases for standalone retry, body-failure primary-error preservation, Resume Next continuation, and nested-With restoration to snapshot attempt/release counters before failure injection and assert deltas. Release stack diagnostics now include only entries added after that baseline. Lifetime balance checks remain absolute.
+- [ ] Obtain the user's focused and full local Go test results; if the counters still show unexpected deltas, continue tracing the actual cleanup path.
+- [ ] Revisit Host Array metadata/default/shared-lease failures tracked above after With cleanup tests are green.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Explain first setter activation Release | Confirmed as setup ByVal argument cleanup | 100% |
+| Correct With cleanup test accounting | Updated and fetched back from main | 100% |
+| Focused With tests | Awaiting local execution | 0% verified |
+| Full test suite | Awaiting local execution | 0% verified |
+| Host Array follow-up | Pending | 0% |
+
+**Verification boundary:** Test source change was committed and fetched back successfully. Go tests and compilation were not run in this environment; CI/Actions were not consulted.
