@@ -5408,8 +5408,11 @@ func TestOnErrorGoToResolvesHandlerInsideNestedIfBlock(t *testing.T) {
 	if err := ctx.Execute(program); err != nil {
 		t.Fatalf("On Error GoTo nested handler: %v", err)
 	}
+	// Resume Next continues immediately after Err.Raise: it executes the
+	// assignment, then the following GoTo reaches Finished and executes the
+	// final increment as well.
 	for name, want := range map[string]int64{
-		"beforeFault": 1, "handlerRuns": 1, "handlerError": 5, "afterHandler": 1,
+		"beforeFault": 1, "handlerRuns": 1, "handlerError": 5, "afterHandler": 2,
 	} {
 		value, err := ctx.Variables.Get(name)
 		if err != nil {
