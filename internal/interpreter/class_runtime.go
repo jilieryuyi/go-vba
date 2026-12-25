@@ -1396,6 +1396,11 @@ func hasVisibleEnumType(context *EvaluationContext, currentModule *ast.Module, t
 			return true
 		}
 	}
+	for _, imported := range context.referencedEnums {
+		if imported != nil && checkModule(imported.module, false) {
+			return true
+		}
+	}
 	for _, referenced := range context.projectReferences {
 		if hasVisibleEnumType(referenced, nil, typeName, visited) {
 			return true
