@@ -91,6 +91,6 @@ func TestByRefVariantUDTArrayMutationSurvivesForwardedSubscriptError(t *testing.
 		t.Fatalf("caller Variant UDT array element = %d, %v; want 889 after partial write and caller continuation", got, err)
 	}
 
-	assertErrMetadata(t, ctx, 9, "Subscript out of range", "")
+	assertErrMetadata(t, ctx, 9, "Subscript out of range", "InnerMutateThenIndexPastEnd")
 	assertProcedureFrameRestored(t, ctx)
 }
