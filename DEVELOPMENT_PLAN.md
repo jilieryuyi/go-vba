@@ -4809,3 +4809,12 @@ The two cleanup changes modify existing module tests only; no new test files wer
 | Full local Go suite | Pending | 0% |
 
 **Verification boundary:** source changes only. No Go tests were executed in this environment; no CI/Actions results were used.
+
+
+### Follow-up — extend Windows pinned-root sharing to commit evidence
+
+- [x] A repository-wide audit found the same `os.Open(root)` pinning pattern in `FileHostArgumentTransactionCommitEvidenceStore`. It would retain the same Windows share-mode defect even though the manifest and lease stores were fixed.
+- [x] Switched commit-evidence root pinning to `openHostArgumentTransactionStoreDirectoryPlatform(root, expected)`, preserving identity verification while granting Windows delete sharing consistently.
+- [ ] Add/run focused commit-evidence backing-path replacement tests (if not already covered by the existing store-root replacement suite), then rerun manifest/lease/evidence replacement tests together.
+- [ ] Continue investigating the separate Caller Resume retry regression after the Windows focused tests; no speculative interpreter change made.
+- Follow-up commit: `1cb78a7f5fad2067ec6bf0018aa262b81bf98b65`. Tests not run; CI/Actions ignored.
