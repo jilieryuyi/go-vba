@@ -166,9 +166,9 @@ func validateProcedureLabelTargets(statements []ast.Statement) error {
 					!statementLabelExists(statements, node.Label) {
 					return fmt.Errorf("error-handler label not found: %s", node.Label)
 				}
-            // Resume labels are resolved only when the Resume executes.
-            // An inactive Resume must raise VBA error 20 before any label
-            // lookup, so static validation here would incorrectly mask it.
+			// Named Resume targets are checked after normal completion, not in
+			// this preflight pass: a reachable inactive Resume must raise VBA
+			// error 20 before any label lookup.
 			}
 			for _, body := range nestedStatementBodies(statement) {
 				if err := visit(body); err != nil {
