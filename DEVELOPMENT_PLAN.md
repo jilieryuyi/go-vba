@@ -5773,3 +5773,21 @@ CI/Actions are intentionally ignored.
 | Adjacent and full local Go suite | Pending focused tests | 0% |
 
 CI/Actions are intentionally ignored.
+## 2026-12-26 — Correct Random array boundary and fixed String array regression fixtures
+
+- [x] Extreme VBA Long bound fixture: use SetArrayAt with the declared logical index. SetElement is a zero-based ordinal accessor and cannot address a one-element array whose sole logical index is MaxInt32.
+- [x] Rank-above-60 fixture: the runtime's ArrayWithBounds constructor already rejects rank 61, so the previous test incorrectly treated allocation rejection as a test setup failure. Renamed the test to assert the actual allocation boundary; encoder-side rank validation remains defensive for valid runtime arrays.
+- [x] Fixed String array fixture: each element is exactly three bytes. The LONG input is correctly truncated to LON, and the next element starts immediately; corrected expected bytes from A  LON XYZ to A  LONXYZ.
+- [ ] Run the three corrected focused tests locally with -count=1.
+- [ ] Run adjacent dynamic-array descriptor, array index/bounds, fixed String array, and UDT layout tests.
+- [ ] Run go test ./... -json -timeout=300s locally after focused tests. CI/Actions remain intentionally ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Extreme Long bound test indexing | Corrected to use logical array index; local execution pending | 90% |
+| Rank 61 test setup | Corrected to assert runtime allocation rejection | 90% |
+| Fixed String array encoded bytes expectation | Corrected to exact contiguous 3-byte elements | 90% |
+| Focused and adjacent regression tests | Pending local execution | 0% |
+| Full local Go suite | Pending focused tests | 0% |
+
+CI/Actions are intentionally ignored.
