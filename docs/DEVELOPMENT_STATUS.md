@@ -2621,3 +2621,6 @@ Commits: `d890c10b` (nil guard), `fee3df46` (nil resolver result handling), `88d
 | Referenced-type nil result handling | Fixed in source | 100% code / 0% test |
 | Procedure frame COM ownership tests | Corrected cleanup boundary | 100% code / 0% test |
 | Focused and full tests | Pending | 0% |
+
+
+Follow-up hardening: `project_udt_autoload.go` also guards the transitive Class-signature `ResolveTypeReference` result and checks an unqualified `ResolveUnqualified` symbol for nil before reading its project identity. Commit: `576c000e`. Runtime verification remains pending.
