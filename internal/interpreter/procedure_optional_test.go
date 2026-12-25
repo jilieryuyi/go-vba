@@ -141,6 +141,9 @@ func TestOptionalByRefNestedMutationUsesIntermediateErrorHandler(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.RegisterModule(module); err != nil { t.Fatalf("register module: %v", err) }
 	if err := ctx.DeclareVariable("callerValue", runtime.Long(30)); err != nil { t.Fatal(err) }
+	// The caller owns Resume Next before entering the intermediate procedure;
+	// its handler must be restored after both nested failures are consumed.
+	ctx.resumeState.resumeNext = true
 
 	if err := ctx.Execute(parseStatementsForContext("ForwardOptionalByRef\nForwardOptionalByRef callerValue")); err != nil {
 		t.Fatalf("intermediate handlers should consume both nested errors: %v", err)
