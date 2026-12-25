@@ -1664,3 +1664,12 @@ Important newly verified contract conflict:
 - Commits: `f8c724b5cd724eaaf46f3a283827065653f89946`, `2e7496a05c38041c316a0f51977924b6af4e2784`, `51b3695dca1f4e85eb353c715487faed85da96a6`.
 - Next: run `TestReferencedClassAutoloadImportsItsReferencedEnumSignature`, `TestReferencedClassAutoloadResolvesImplementsAcrossProjects`, and `TestProjectBootstrapDiscoversQualifiedNewClassDependencies` with `-count=1`; then run `go test ./internal/interpreter`, followed by `go test ./... -json -timeout=300s`. Ignore CI/Actions.
 - No Go tests were executed in this environment. Do not claim a pass until local results are supplied.
+
+
+## Continuation — procedure cleanup ownership and nil type-resolution result
+
+- `internal/interpreter/project_udt_autoload.go`: the resolver may return `(nil, nil)`. Guard `localType != nil` before dereferencing `ProjectIdentity`; when nil, fall through to referenced-project lookup. Only wrap local resolution errors when `localErr != nil`.
+- `internal/interpreter/procedure_test.go`: the two COM ownership/ByRef cleanup tests now call `ctx.Close()` instead of `ctx.Variables.Close()`. Procedure Static Environments are persistent children owned by `EvaluationContext`; closing only the Variables parent is expected to return `ErrEnvironmentCleanupPending`. Context teardown owns and closes the full tree.
+- Commits: `d890c10b3b0995a9b5f38cca4bc2d7afbd4a52e2`, `fee3df460666f9291b39a9ca97917aa9bb3de102`, `88d7e748ec2bd641704b6d2c41490ecde5371efe`.
+- Next: run `TestFunctionReturnTransfersCOMOwnershipBeforeFrameCleanup`, `TestProcedureFrameCleanupDoesNotReleaseBorrowedByRefObject`, and `TestNewEvaluationContextFromProjectPreservesIdentityOrderOptionsAndReferences` individually with `-count=1`; then `go test ./internal/interpreter`, then `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+- No Go tests were executed in this environment. Do not claim a pass until local results are supplied.
