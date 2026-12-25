@@ -9117,15 +9117,24 @@ func assertDirectorySyncModeMatchesCapability(t *testing.T, supported bool, mode
 func TestFileDurableStoresCloseConcurrentlyAndIdempotently(t *testing.T) {
 	root := t.TempDir()
 	leases, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(root, "leases"))
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	manifests, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
-	if err != nil { _ = leases.Close(); t.Fatal(err) }
+	if err != nil {
+		_ = leases.Close()
+		t.Fatal(err)
+	}
 	evidence, err := OpenFileHostArgumentTransactionCommitEvidenceStore(filepath.Join(root, "evidence"))
-	if err != nil { _ = leases.Close(); _ = manifests.Close(); t.Fatal(err) }
+	if err != nil {
+		_ = leases.Close()
+		_ = manifests.Close()
+		t.Fatal(err)
+	}
 
 	stores := []struct {
-		name string
-		close func() error
+		name   string
+		close  func() error
 		closed func() bool
 	}{
 		{"lease", leases.Close, func() bool { return leases.rootHandle == nil }},
@@ -9150,13 +9159,21 @@ func TestFileDurableStoresCloseConcurrentlyAndIdempotently(t *testing.T) {
 			wg.Wait()
 			close(errs)
 			for err := range errs {
-				if err != nil { t.Errorf("concurrent Close: %v", err) }
+				if err != nil {
+					t.Errorf("concurrent Close: %v", err)
+				}
 			}
-			if !store.closed() { t.Fatal("Close did not detach the pinned directory handle") }
-			if err := store.close(); err != nil { t.Fatalf("idempotent Close: %v", err) }
+			if !store.closed() {
+				t.Fatal("Close did not detach the pinned directory handle")
+			}
+			if err := store.close(); err != nil {
+				t.Fatalf("idempotent Close: %v", err)
+			}
 		})
 	}
-	if err := os.RemoveAll(root); err != nil { t.Fatalf("remove closed store roots: %v", err) }
+	if err := os.RemoveAll(root); err != nil {
+		t.Fatalf("remove closed store roots: %v", err)
+	}
 }
 
 func TestDirectorySyncModeIsExplicitAcrossDurableStores(t *testing.T) {
