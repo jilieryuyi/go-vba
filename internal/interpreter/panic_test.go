@@ -122,6 +122,10 @@ func (panicNilCloneObject) CloneAutomationObjectReference() (runtime.Object, err
 
 type panicNilReleaseObject struct{}
 
+func (panicNilReleaseObject) CloneAutomationObjectReference() (runtime.Object, error) {
+	return panicNilReleaseObject{}, nil
+}
+
 func (panicNilReleaseObject) Close() error {
 	panic(nil)
 }
@@ -136,7 +140,11 @@ func TestObjectReferenceCallbacksContainPanicNil(t *testing.T) {
 		t.Fatalf("clone panic operation = %q", clonePanic.Operation)
 	}
 
-	releaseErr := closeOwnedObjectReferencesSafely(runtime.ObjectValue(panicNilReleaseObject{}))
+	ownedRelease, ownedReleaseErr := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(panicNilReleaseObject{}))
+	if ownedReleaseErr != nil {
+		t.Fatalf("clone release callback fixture: %v", ownedReleaseErr)
+	}
+	releaseErr := closeOwnedObjectReferencesSafely(ownedRelease)
 	var releasePanic *InterpreterCallbackPanicError
 	if !errors.As(releaseErr, &releasePanic) {
 		t.Fatalf("release error = %T (%v), want InterpreterCallbackPanicError", releaseErr, releaseErr)
