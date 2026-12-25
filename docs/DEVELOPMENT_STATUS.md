@@ -2551,3 +2551,20 @@ No production code was weakened or changed. Runtime verification remains pending
 | Full suite | Pending | 0% |
 
 CI/Actions are ignored.
+
+
+## 2026-12-26 — ParamArray and interface dispatch
+
+The new failures exposed two runtime-contract mismatches:
+
+1. ParamArray is intrinsically an array parameter. The declaration validator incorrectly required the separate ordinary `IsArray` bit as well, rejecting legal ParamArray AST declarations. Removed only that redundant requirement; all other signature restrictions remain.
+2. Cross-project interface dispatch evaluates arguments in the caller context but the implementation's Private access check reads `currentObject` from the declaring project's context. The interface-view call now temporarily marks the concrete receiver current in both contexts and restores both values on return. This preserves Private visibility for direct calls while allowing dispatch through the declared interface contract.
+
+Both fixes are committed to main. Focused and full Go tests remain unrun; no pass is claimed. CI/Actions remain out of scope.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| ParamArray signature validation | Fixed | 100% code / 0% test |
+| Cross-project interface dispatch | Fixed | 100% code / 0% test |
+| Focused tests | Pending | 0% |
+| Full suite | Pending | 0% |
