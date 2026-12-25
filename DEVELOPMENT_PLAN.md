@@ -1,3 +1,23 @@
+## 2026-12-26 — Propagate blocked cleanup dependencies and correct native lease accounting
+
+- [x] Traced `TestHostStageCleanupSchedulerRunsReadyTasksAndDefersBlockedPrerequisites`: the scheduler completed an independent ready task, retained its blocked prerequisite, then suppressed `ErrCleanupDependencyBlocked` because some work progressed. `Close` consequently reported the residual queue as a generic “cleanup registered during Close” error.
+- [x] Updated Clone, Stage, and dependent-Stage cleanup schedulers to return `ErrCleanupDependencyBlocked` whenever any prerequisite remains blocked, even if independent tasks completed in the same pass. Progress is preserved; the caller now receives the correct retryable state and a later Close can drain the prerequisite.
+- [x] Corrected `TestPublicHostTransactionAdapterStageScalarNestedUDTRetainsPartialCloneRollback`: its injected failing Retain increments the fixture's attempt counter but returns no lease. Final accounting now compares Releases with successful Retain attempts (total attempts minus the one deliberately failed call).
+- [x] Corrected `TestPublicHostTransactionAdapterReadArrayRetainsNativeMetadataDefault`: the returned array snapshot owns a separate clone of its array ElementDefault in addition to the independent returned metadata default; closing the snapshot releases that third lease alongside the Host source default.
+- [ ] Run the three supplied focused tests with `-count=1 -parallel=1 -v`; verify blocked retry behavior and exact native lease balance.
+- [ ] Run adjacent Host Stage/Clone cleanup scheduler, scalar nested UDT, and ReadArray ownership tests, then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Cleanup scheduler blocked-state propagation | Implemented; local test pending | 90% |
+| Partial clone failed-Retain accounting | Test corrected; local test pending | 90% |
+| ReadArray array-default ownership accounting | Test corrected; local test pending | 90% |
+| Focused Host regression tests | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+CI/Actions are intentionally ignored.
+---
+
 ## 2026-12-26 — Correct With cleanup retry expectations from ownership stacks
 
 - [x] The Release stacks show three successful closes after the initial failed With release, from distinct ownership roots. These are not repeated closes of one lease: the call sites include the With temporary, holder class Environment field teardown, Context pending Variant retry, and Context root Environment teardown; wrapper/close-state addresses distinguish the acquired leases.
