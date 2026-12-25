@@ -128,6 +128,7 @@ func TestOptionalByRefNestedMutationUsesIntermediateErrorHandler(t *testing.T) {
 				Parameters: []*ast.Parameter{{Name: "target", Type: variantType, Passing: ast.ByRef}},
 				Body: parseStatementsForContext("target = target + 1\ncaptured = target\nErr.Raise 722, \"nested.optional.byref.intermediate\", \"intermediate handler test\""),
 			},
+			procedure("ReadCaptured", ast.FunctionProcedure, nil, variantType, "ReadCaptured = captured"),
 			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure, Name: "ForwardOptionalByRef",
 				Parameters: []*ast.Parameter{{Name: "value", Type: variantType, Optional: true, Default: parseExpressionForContext("10"), Passing: ast.ByRef}},
