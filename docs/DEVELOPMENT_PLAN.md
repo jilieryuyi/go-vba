@@ -1,3 +1,22 @@
+## 2026-12-26 — Interpreter persistent LValue ownership and typed UDT field scope
+
+- [x] Corrected `TestTypedObjectUDTArrayFieldWholeAssignmentValidatesElements`: after module execution, temporarily activate the owning module's variable environment/current module while reading `source.Items(0)`; restore the root scope afterward.
+- [x] Corrected `TestTypedObjectUDTArrayFieldElementByRefPreservesDeclaration` with the same module-scope activation before reading `source.Inner.Items(0)`.
+- [x] Corrected `TestTrackedVariantCleanupPreservesTokenIdentityAcrossRetry/persistent_LValue`: persistent LValue snapshots now use an independently cloned owned-reference graph instead of passing a borrowed raw Object Variant. The test object shares retry-observation state across its cloned reference, so first-release failure and second-release success remain observable while exercising the persistent snapshot's real ownership contract.
+- [ ] Run the three focused interpreter tests and adjacent tracked Variant/LValue and typed-object array tests.
+- [ ] Run the full local suite `go test ./... -json -timeout=300s`; continue triage of remaining failures. CI/Actions remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Typed UDT whole-assignment test scope | Corrected; runtime pending | 85% |
+| Typed UDT ByRef field test scope | Corrected; runtime pending | 85% |
+| Persistent LValue owned-snapshot fixture | Corrected; runtime pending | 85% |
+| Focused/adjacent interpreter tests | Pending | 0% |
+| Full local Go suite / remaining failures | Pending | 0% |
+
+Commits: `e85b3b8`, `7944aa9`. Existing test files only; no production code changed in this round.
+---
+
 ## 2026-12-26 — Host StageArray nested lease fixtures and cleanup dependency direction
 
 - [x] Corrected `TestStageArrayCommitFailureRetriesHostOwnedNestedGraphReleaseBeforeCloseCompletes`: use four distinct native owner identities for the scalar/array references in the staged element and metadata default. The test now measures eight independent Retains, four callback-snapshot Releases, three successful Host releases before the injected failure retry, and the final balanced twelve Releases.
