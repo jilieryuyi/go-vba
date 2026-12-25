@@ -4057,6 +4057,16 @@ func TestHostAdapterCloseDrainsStageCleanupRegisteredByReleaseCallback(t *testin
 			if got := tc.queueLen(adapter); got != 0 {
 				t.Fatalf("callback-registered queue length after Close = %d, want 0", got)
 			}
+			switch tc.name {
+			case "stage":
+				if len(adapter.pendingStageCleanupTokens) != 0 {
+					t.Fatalf("Stage cleanup tokens after Close = %d, want 0", len(adapter.pendingStageCleanupTokens))
+				}
+			case "dependent-stage":
+				if len(adapter.pendingDependentStageCleanupTokens) != 0 {
+					t.Fatalf("dependent Stage cleanup tokens after Close = %d, want 0", len(adapter.pendingDependentStageCleanupTokens))
+				}
+			}
 			if tx.closeCalls != 1 {
 				t.Fatalf("underlying Host Close calls after callback registration = %d, want 1", tx.closeCalls)
 			}
