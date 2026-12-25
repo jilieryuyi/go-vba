@@ -4383,3 +4383,19 @@ No Go test pass is claimed. CI/Actions results are ignored.
 | Local focused/package/full verification | Not available in this GitHub-only session | 0% |
 
 No Go test pass is claimed. CI/Actions results are ignored.
+
+### Follow-up: latest Windows failure report is from an older local source tree (2026-12-25)
+
+- [x] Compared the reported source locations against current remote `main` after the Close-lifecycle commits. The current `TestDurabilityInspectionKeepsConfiguredCapabilitiesAfterBackingRootsDisappear` begins at line 9395; it explicitly closes the lease, manifest, and evidence stores at lines 9417-9421 before `os.RemoveAll`. The reported local `host_argument_test.go:9414` still identifies the old `os.RemoveAll` loop, so that source is not the current main version.
+- [x] Current `TestEpochGuardedReceiptStoreRejectsDelayedOwnerAfterHandoff` begins at line 9646 and registers `leaseStore.Close()` immediately after opening the store. The reported test begins at line 9637, nine lines earlier, independently confirming a stale test file.
+- [x] Current `TestInspectHostArgumentTransactionDurabilityWithImmutableStores` registers deferred Close calls for both manifest and evidence stores. The remaining TempDir cleanup report cannot validate the current fix until the local checkout includes these defer calls.
+- [ ] Obtain the local `git rev-parse HEAD` and synchronize the working tree to the current `main` commit `a7f4bff031f4b6fcdf9237c98c60e9260b819988` (or a descendant), then rerun the three focused tests on Windows.
+- [ ] If the tests still fail on the synchronized tree, capture the exact current source lines and identify any additional open handles (including receipt-store lifecycle) before changing production code.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Pinned-store Close lifecycle | Implemented on main | 90% |
+| Windows durability-test cleanup | Implemented in current test source; local source is stale | 90% |
+| Verify current local revision and focused Windows tests | Waiting for local revision alignment | 0% |
+
+No Go tests are claimed as passing. CI/Actions results are ignored.
