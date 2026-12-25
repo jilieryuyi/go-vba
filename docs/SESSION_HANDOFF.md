@@ -1646,3 +1646,11 @@ Important newly verified contract conflict:
 - Required local main HEAD for comparison: `4eaa766aacbf24e5facca120ef8a16d262d713d3`.
 - Next: fetch/pull main, print `git rev-parse HEAD`, inspect the two changed files, then rerun the three focused tests. If still failing at this exact HEAD, capture complete call stack and investigate further.
 - No local Go tests were run; CI ignored.
+
+
+## Continuation — compile-time references and ByVal UDT
+
+- `project_bootstrap.go`: missing runtime contexts no longer abort bootstrap for semantic project references. These can be used only for compile-time type imports and referenced Class discovery. Supplied runtime contexts retain identity and coordinator preflight checks and are registered normally.
+- `project_execution_test.go`: changed `TestInvokePublicProcedurePreservesPublicUDTIdentityAcrossProjects` to pass a detached value to its ByVal parameter, rather than an invalid `VariableReference`. This aligns the fixture with `InvokePublicProcedure`'s contract and keeps the UDT identity assertion.
+- Commits: `bd94a5a5a9ac5c2b3668ef9084335ff11c57af1c`, `d33ef24c94b737cbd2ba8229d7a378e07ea6eeec`.
+- Pending: focused bootstrap tests, focused UDT bridge test, interpreter package, full local suite. No local Go tests run; CI ignored.
