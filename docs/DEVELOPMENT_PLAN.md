@@ -1,3 +1,31 @@
+## 2026-12-26 — Windows recovery test cleanup and identity fixtures
+
+- [x] Fixed `TestAppliedReceiptSurvivesProcessExitBeforeWALCommitDecision` to close its reopened file-backed manifest store before the test's TempDir is removed. The manifest store intentionally pins its root directory handle; leaving it open caused Windows/Cygwin cleanup to fail with `TempDir RemoveAll ... manifests: file is being used by another process`. This is a test resource-lifecycle fix; production store behavior is unchanged.
+- [x] Fixed `TestRecoveryEpochIncrementRejectsReplacementRoot` to keep the original directory identity pinned across rename/replacement, then pass the identity from that live handle. A bare `FileInfo` snapshot does not prevent Windows from recycling a directory file ID after the original directory is renamed, which made this test nondeterministic and could let the replacement compare equal.
+- [x] Fixed `TestRecoveryGateIdentityRejectsPathReplacement` to close the ordinary file handle before renaming, create the replacement, and reopen the moved original for identity comparison. Windows/Cygwin may reject renaming an open file even when the test's ordinary handle is not the production gate handle; the root-relative counterpart already uses this close-then-reopen pattern.
+- [ ] Run these three focused regressions locally on Windows, then the related recovery-gate / epoch / receipt-manifest tests.
+- [ ] Run the full local Go suite after focused tests. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Applied receipt crash-window test handle cleanup | Implemented; runtime pending | 90% |
+| Recovery epoch replacement-root fixture pinning | Implemented; runtime pending | 90% |
+| Recovery gate replacement fixture Windows compatibility | Implemented; runtime pending | 90% |
+| Focused Windows recovery verification | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+Focused commands on current `main`:
+
+```powershell
+go test -count=1 -run='^(TestAppliedReceiptSurvivesProcessExitBeforeWALCommitDecision|TestRecoveryEpochIncrementRejectsReplacementRoot|TestRecoveryGateIdentityRejectsPathReplacement)$' -v -parallel=1 -timeout=60s .
+
+go test -count=1 -run='^(TestRecoveryEpochReadUsesOpenedRootAndRejectsSymlink|TestRecoveryGateIdentityRejectsRootRelativeEntryReplacement|TestRecoveryGateRootOpenerRejectsReplacementRoot|TestRecoveryGateRootOpenerCreatesRegularGate)$' -v -parallel=1 -timeout=60s .
+```
+
+Go tests were not executed through this repository integration. Treat all three fixes as unverified until the local Windows run completes.
+
+---
+
 ## 2026-12-26 — Late partial-Clone obligation after Rollback
 
 - [x] A second-pass source audit found an ordering gap in the terminal quiescence handoff. Rollback set `retryDeferredCloneAtQuiescence` only from the clone obligations already in `pendingCloneCleanup`. If Rollback won while a Stage/StageBatch provider Clone callback was still blocked, that callback could return a failed partial Clone only after Rollback had inspected the queue; the obligation was then deferred but the final-operation handoff was never armed.
