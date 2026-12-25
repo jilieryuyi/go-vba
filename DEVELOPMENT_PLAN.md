@@ -7402,3 +7402,22 @@ Verification boundary: source changes are committed to main; no Go tests were ex
 | Full Go suite | Not run in this environment | Pending | 0% |
 
 **Verification boundary:** these are test-fixture corrections based on the reported failures. No Go compiler or test command was run here; do not interpret the source/test edits as passing. The reported 316-failure count remains the last external test result. CI/Actions remain excluded.
+
+
+## 2026-12-26 — Follow-up after repeated 310-failure report
+
+- [x] Corrected the recursive-handler test's caller-mode expectation. The test invokes the procedure through top-level `ctx.Execute` without a caller-side `On Error Resume Next`; that caller's initial mode is therefore the default disabled mode. Removed the ineffective direct mutation of `ctx.resumeState` (top-level execution establishes its own execution state) and changed the final assertion to `assertProcedureFrameRestoredWithoutHandler`. This keeps the intended assertion: recursive callees must not leak their handler state into the top-level caller.
+- [x] Reworked the panic-nil Release fixture to exercise the exact owned-reference lease callback path. The object now implements `runtime.ObjectReferenceOwner` and returns a `runtime.ObjectReferenceLease` whose `Close` panics with nil. This avoids relying on an object-level `Close` method after a clone callback and directly tests the Release callback invoked by the runtime's owned lease.
+- [x] The normal and `GODEBUG=panicnil=1` subprocess tests both use `runtime.CloneOwnedObjectReferences` to acquire that owned lease before calling `closeOwnedObjectReferencesSafely`.
+- [ ] Re-run `TestRecursiveHandlersEscalateSecondaryErrorsOneActivationAtATime`; expected caller state is `ResumeNext=false`, empty error label, and inactive handler after the uncaught outermost secondary error.
+- [ ] Re-run `TestObjectReferenceCallbacksContainPanicNil` and `TestObjectReferenceCallbacksContainPanicNilWithPanicNilCompatibility`; expected Release panic errors must be `InterpreterCallbackPanicError` in both runtime modes.
+- [ ] Run `go test ./internal/interpreter -run 'TestRecursiveHandlersEscalateSecondaryErrorsOneActivationAtATime|TestObjectReferenceCallbacksContainPanicNil' -count=1`, then `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+
+| Work item | Source/test status | Verification | Progress |
+|---|---|---|---:|
+| Recursive handler caller-mode assertion | Test now asserts the actual default caller mode for top-level Execute | Pending focused test | 95% |
+| panic(nil) owned Release callback | Fixture now panics from ObjectReferenceLease.Close | Pending normal + panicnil subprocess tests | 95% |
+| Interpreter focused tests | Not run in this environment | Pending | 0% |
+| Full Go suite | Not run in this environment | Pending | 0% |
+
+**Verification boundary:** no Go compiler or test command was run here. These edits correct the test contract and callback fixture based on source inspection; they are not evidence of passing tests. The user's latest external report remains 310 failures. CI/Actions remain excluded.
