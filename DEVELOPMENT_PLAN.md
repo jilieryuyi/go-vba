@@ -7704,3 +7704,23 @@ Verification boundary: source changes are committed to main; no Go tests were ex
 | Interpreter package / full suite | Not run | Pending; CI ignored | 0% |
 
 **Verification boundary:** the GoSub continuation source fix and this plan update are committed to main. No Go tests were executed in this environment. The supplied count of 289 is user-provided test-run information, not a verification performed in this pass.
+
+
+## 2026-12-26 — Reassessment after the 291-failure run
+
+- [x] Rechecked current `main` after the user-reported run. The latest report still shows both GoSub caller-continuation failures and the nested-If handler assertion; the aggregate failure count is now 291 (up from 289 in the preceding report). No claim is made that the previous GoSub Return insertion fixed these cases.
+- [x] Re-traced the GoSub target construction against the actual AST path. For the reported cases, the outermost stateful owner is the `For Each`; the generated target tail retains the nested `Do` / inner `For`, inserts one synthetic error-92 boundary per skipped loop, and appends the GoSub `Return` after those boundaries. The reported caller value remaining zero means the unresolved defect is later in execution/recovery (or the report predates the latest commit), not simply a missing target-tail Return. Keep the source change provisional until a focused run on exact HEAD confirms it.
+- [x] Audited the nested-If fixture's literal statement order: `Err.Raise 5`, then `afterHandler = 1`, then `GoTo Finished`, then the nested handler, and finally `Finished:` followed by `afterHandler = afterHandler + 1`. A conventional Resume Next to the statement after Err.Raise executes both the assignment and the GoTo target's increment, producing 2. The fixture's expected value 1 therefore needs semantic clarification or a corrected control-flow arrangement; do not alter interpreter continuation logic solely to force 1 without establishing the intended VBA behavior.
+- [ ] Reproduce the nested-If case with a fixture whose post-fault continuation has an unambiguous single side effect (keep regression in `on_error_test.go`), then assert the intended Resume Next position and handler execution count.
+- [ ] Add temporary focused observability or a narrowly targeted regression around the GoSub boundary sequence to establish whether each synthetic error is handled, whether the appended Return is dispatched, and whether its return frame restores the original caller pc. Remove any temporary instrumentation before finalizing.
+- [ ] Run the three reported focused tests against the exact latest main, then the interpreter package and full `go test ./... -json -timeout=300s`. CI/Actions remain ignored.
+
+| Work item | Current assessment | Verification | Progress |
+|---|---|---|---:|
+| GoSub through Do inside For Each | Target tail and Return are present; failure remains reported, execution/recovery stage unresolved | Not run locally | 55% |
+| GoSub through nested For / For Each | Per-loop boundaries and trailing Return are present; caller continuation remains unresolved | Not run locally | 55% |
+| Nested If handler Resume Next | Fixture's expected count conflicts with its visible continuation sequence; establish intended semantics before source change | Not run locally | 40% |
+| Synthetic error-92 identity/cause | Existing source fix retained | Not run locally | 100% source / 0% verification |
+| Interpreter package / full suite | Not run | Pending; CI ignored | 0% |
+
+**Verification boundary:** this pass inspected the current source and the exact test fixture through GitHub. No Go test command was executed. The 291-failure result is supplied by the user.
