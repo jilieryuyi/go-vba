@@ -1605,8 +1605,13 @@ func (p *Parser) parseStatementMemberTarget(target ast.Expression) ast.Expressio
 }
 
 func (p *Parser) hasSeparatedArgumentParenthesis(target ast.Expression) bool {
-	if target == nil || p.peek().Kind != token.LeftParen ||
-		p.peek().Span.Start.Offset <= target.GetSpan().End.Offset {
+	if target == nil || p.peek().Kind != token.LeftParen {
+		return false
+	}
+	targetEnd, argumentStart := target.GetSpan().End, p.peek().Span.Start
+	separated := argumentStart.Offset > targetEnd.Offset ||
+		(argumentStart.Line == targetEnd.Line && argumentStart.Column > targetEnd.Column)
+	if !separated {
 		return false
 	}
 	// Keep an array/member expression on the assignment path when the group is
