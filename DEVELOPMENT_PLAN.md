@@ -1,3 +1,23 @@
+## 2026-12-26 — Align interpreter regression fixtures with current VBA/project contracts
+
+- [x] Updated `TestParamArrayIsExclusiveWithOptionalAndOptionalParametersMustBeTrailing` to assert that invalid procedure signatures are rejected atomically by `RegisterModule`, rather than expecting registration to succeed and the later call to fail. The production registration boundary already emits the reported unsupported-argument error; the test expectation was stale.
+- [x] Updated `TestExitFunctionInsideForEachAndNestedWithRestoresProcedureFrame` to establish the caller's `On Error Resume Next` state by executing the VBA statement before invoking the function. The existing frame-restoration assertion now tests preservation of a real caller state instead of expecting an uninitialized context to have Resume Next enabled.
+- [x] Updated the project bootstrap regression to cover the documented compile-time-only reference contract: a project reference that is not used for runtime dispatch must not require a referenced EvaluationContext. The assertion still requires a valid context, analysis result, and correct project identity.
+- [x] Kept all changes in the existing `procedure_test.go` and `project_bootstrap_test.go`; no new test files and no weakened assertions. Commits: `1e30f6924ec61bdefaf01283f3573636e1afe880`, `2eb76575a23cd666d7a7f6f960de35e329db75e8`.
+- [ ] Run the three reported focused interpreter tests on the exact current `main` HEAD. In particular, verify the error wrapping from `RegisterModule` still matches `ErrUnsupportedArgument`, and verify caller Resume Next survives the Exit Function path.
+- [ ] Run all `internal/interpreter` tests, then full local `go test ./... -json -timeout=300s`. Ignore CI/Actions completely. No local Go execution is claimed in this pass.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Optional/ParamArray declaration validation regression | Test now asserts atomic registration rejection at the correct boundary; focused verification pending | 95% |
+| Exit Function frame/error-mode restoration regression | Caller Resume Next is established through VBA before the call; focused verification pending | 95% |
+| Project bootstrap compile-time-only reference regression | Test now matches the documented runtime-context requirement; focused verification pending | 95% |
+| Focused/interpreter/full local tests | Not run in this pass; CI ignored | 0% |
+
+Verification note: these changes correct regression setup/expectations based on current production contracts; no test success is claimed. The current project bootstrap implementation explicitly allows compile-time-only references without a runtime context. The separate runtime-reference execution path remains covered by the existing project-reference execution tests.
+
+---
+
 ## 2026-12-26 — Rollback reentrant owner and in-flight StageBatch clone retry boundaries
 
 - [x] Rechecked the reported interpreter compile diagnostics against current `main`. The cited `project_udt_autoload.go` lines now use scoped `resolveErr` variables; the reported undefined-`err` diagnostics are from an older source revision and were not reproduced by current source inspection. No speculative compiler edit was made.
