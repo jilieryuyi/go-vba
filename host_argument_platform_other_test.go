@@ -128,6 +128,7 @@ func TestRecoveryGateOpenPortableRejectsSymlink(t *testing.T) {
 	root := t.TempDir()
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "gate-portable-symlink")
 	target := filepath.Join(t.TempDir(), "outside-lock")
 	if err := os.WriteFile(target, []byte("outside"), 0600); err != nil { t.Fatal(err) }
