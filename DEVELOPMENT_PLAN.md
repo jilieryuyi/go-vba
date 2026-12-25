@@ -7645,3 +7645,21 @@ Verification boundary: source changes are committed to main; no Go tests were ex
 | Interpreter package / full suite | Not run in this environment | Pending | 0% |
 
 **Verification boundary:** only the Plain Resume assertion was changed in this pass. The nested For error was deliberately not papered over by changing the test: the reported error number is 92, but its description and `errors.Is` cause do not match the expected sentinel. No Go tests were executed. CI/Actions remain excluded.
+
+
+## 2026-12-26 — Synthetic uninitialized-For boundary error identity
+
+- [x] Traced the nested For Next boundary mismatch: the interpreter represented its synthetic error-92 boundary as an ordinary parsed Error 92 statement. That path calls Err.Raise with only the number, intentionally reusing the existing Err description; when the handler was already processing error 5, error 92 inherited "Invalid procedure call or argument" and lost the ErrForLoopNotInitialized cause.
+- [x] Added an AST ErrorStatement.Synthetic marker for interpreter-generated boundaries. The uninitialized-For boundary builder sets it, and execution now returns ErrForLoopNotInitialized directly for that synthetic error 92. User-authored Error 92 statements continue through normal VBA Err.Raise semantics.
+- [ ] Run TestOnErrorGoToForHandlerRetainsUninitializedNextBoundary, the GoSub/GoTo uninitialized-For boundary tests, and the runtime error mapping tests against the exact latest HEAD.
+- [ ] The supplied Plain Resume subtype failure is stale relative to current main: TestOnErrorResumeRetriesFaultingStatement already uses Float64(). The NestedIf failure should likewise be rechecked from exact HEAD before changing its control flow; the report includes the stale Plain Resume assertion in the same batch.
+- [ ] Investigate the NestedIf Resume Next continuation only if it reproduces on current HEAD. No local Go test execution was available in this pass; CI/Actions remain excluded.
+
+| Work item | Source status | Verification | Progress |
+|---|---|---|---:|
+| Synthetic uninitialized-For error identity/cause | AST marker and direct sentinel propagation committed | Pending focused tests | 100% source / 0% verification |
+| User-authored Error 92 behavior | Synthetic path is explicitly separated; normal Err.Raise path unchanged | Pending regression suite | 100% source / 0% verification |
+| Nested If Resume Next continuation | Not changed; supplied run may be stale | Exact-HEAD focused rerun required | 35% |
+| Interpreter package / full suite | Not run in this environment | Pending | 0% |
+
+**Verification boundary:** AST, interpreter, and boundary-builder source changes are committed, but no Go tests were executed. The latest report still contains the pre-Float64 Plain Resume assertion, so it does not establish that the current branch has the same failures. CI/Actions remain excluded.
