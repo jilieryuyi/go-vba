@@ -1,6 +1,25 @@
 ## 2026-12-26 — Restore Host cleanup helper compatibility; narrow With loop replay regression
 
 - [x] Fixed the newly exposed package compile break: the three Host cleanup retry helpers now accept an optional batch limit. Existing in-package tests and internal callers that invoke them with no arguments retain the historical behavior of processing the current queue snapshot; `Close` still passes its frozen batch count to isolate re-entrant registrations.
+- [x] Corrected the UDT regression fixture's case-insensitive identifier collision: its UDT type was named `Record` while the module variable was named `record`. Renamed the type to `RecordType`; the private module variable remains `record` and is still observed through caller-owned cells.
+- [x] The latest interpreter failure output reaches the receiver-value assertions after the Do While `errorsSeen == 2` and For Each `count == 2` assertions. Thus both loop bodies/fault handlers run the expected number of times; the excess receiver total (7 instead of 3) is in the resumed With tail/leading-dot assignment path, not an extra loop iteration.
+- [ ] Trace the nested `resumeContinuationError` payload for a fault in a With body owned by Do While and For Each. Establish whether the With-tail statements are included in both the nested loop continuation and the procedure-frame continuation, then fix the single owner without changing Resume Next's skip-fault semantics.
+- [ ] Run package compile and the three focused interpreter tests after syncing latest main. Then run adjacent Host cleanup helper/Close batch tests, interpreter Resume Next loop tests, and full local suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Preserve no-argument Host cleanup helper compatibility | Implemented; local compile pending | 90% |
+| Correct UDT type/variable identifier collision | Updated in existing test; local verification pending | 90% |
+| Locate duplicate With tail replay across nested loops | Counters narrow failure to resumed With tail; source trace pending | 55% |
+| Focused Host and interpreter tests | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+CI/Actions are intentionally ignored.
+---
+
+## 2026-12-26 — Restore Host cleanup helper compatibility; narrow With loop replay regression
+
+- [x] Fixed the newly exposed package compile break: the three Host cleanup retry helpers now accept an optional batch limit. Existing in-package tests and internal callers that invoke them with no arguments retain the historical behavior of processing the current queue snapshot; `Close` still passes its frozen batch count to isolate re-entrant registrations.
 - [x] The latest interpreter failure output reaches the receiver-value assertions after the Do While `errorsSeen == 2` and For Each `count == 2` assertions. Thus both loop bodies/fault handlers run the expected number of times; the excess receiver total (7 instead of 3) is in the resumed With tail/leading-dot assignment path, not an extra loop iteration.
 - [ ] Trace the nested `resumeContinuationError` payload for a fault in a With body owned by Do While and For Each. Establish whether the With-tail statements are included in both the nested loop continuation and the procedure-frame continuation, then fix the single owner without changing Resume Next's skip-fault semantics.
 - [ ] Reconcile the reported UDT `unknown VBA identifier: record` with the current main test source. Current source declares `record` in the module and uses it only while executing that module; confirm the local checkout includes the caller-observation test update before changing module visibility behavior.
