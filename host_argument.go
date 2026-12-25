@@ -1066,8 +1066,27 @@ func (t *publicHostArgumentTransactionAdapter) Close() error {
 	pendingStageCleanup := len(t.pendingStageCleanup)
 	pendingDependentStageCleanup := len(t.pendingDependentStageCleanup)
 	if pendingCloneCleanup != 0 || pendingStageCleanup != 0 || pendingDependentStageCleanup != 0 {
+		blocked := false
+		for _, tokens := range [][]*interpreter.CleanupDependencyToken{
+			t.pendingCloneCleanupTokens,
+			t.pendingStageCleanupTokens,
+			t.pendingDependentStageCleanupTokens,
+		} {
+			for _, token := range tokens {
+				if token != nil && !token.CanComplete() {
+					blocked = true
+					break
+				}
+			}
+			if blocked {
+				break
+			}
+		}
 		t.closeInProgress = false
 		t.mu.Unlock()
+		if blocked {
+			return interpreter.ErrCleanupDependencyBlocked
+		}
 		return fmt.Errorf("%w: transaction adapter has cleanup registered during Close (clone=%d, stage=%d)", ErrInvalidHostArgumentTransaction, pendingCloneCleanup, pendingStageCleanup+pendingDependentStageCleanup)
 	}
 	t.mu.Unlock()
