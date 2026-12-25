@@ -644,15 +644,12 @@ func TestRepeatedResumeSecondSelectorFailurePreservesErrBeforeHandlerRaises(t *t
 	}
 
 	err := ctx.Execute(parseStatementsForContext("Run"))
-	if err == nil {
-		t.Fatal("expected the second handler's Err.Raise to escape")
-	}
-	var raised *runtime.RuntimeError
-	if !errors.As(err, &raised) {
-		t.Fatalf("execution error = %T %v, want RuntimeError", err, err)
-	}
-	if raised.Number != 777 {
-		t.Errorf("escaped error number = %d, want 777", raised.Number)
+	// The second Err.Raise must escape the procedure-local handler, but the
+	// caller deliberately has On Error Resume Next enabled. The caller handles
+	// that propagated error, so the top-level Execute returns nil while Err
+	// retains the replacement error metadata for inspection below.
+	if err != nil {
+		t.Fatalf("caller Resume Next should handle the second handler's Err.Raise: %v", err)
 	}
 
 	for name, want := range map[string]int64{
