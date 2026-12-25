@@ -1,3 +1,23 @@
+## 2026-12-26 — Host StageArray ownership and Close scheduler fixes
+
+The three reported Host transaction failures have been addressed on `main`:
+
+1. The partial-Retain rollback test used the same Host object identity twice. Paired StageArray snapshot cloning intentionally deduplicates repeated object identities, so the second Retain was never attempted. The fixture now uses distinct wrapper identities, making the injected second-Retain failure deterministic.
+2. The callback-panic test expected four Retains from four nested edges that all represented the same Host object identity. Paired snapshot cloning intentionally shares one lease per repeated identity. The fixture now gives each edge a distinct wrapper identity so it continues to test four independent leases and one failed Release.
+3. The cleanup scheduler previously returned nil when one prerequisite was blocked but another cleanup made progress. The subsequent `Close` check then saw a remaining now-ready token and incorrectly reported “cleanup registered during Close”. Clone, Stage, and dependent-Stage retry helpers now report `ErrCleanupDependencyBlocked` whenever any obligation remains deferred, regardless of progress; the next Close pass retries it.
+
+Commits: `4c63484`, `dd1fa94`. Tests remain in the existing root `host_argument_test.go`. No local Go tests were executed through the GitHub source connector; focused, adjacent, and full-suite verification remain pending. CI/Actions are ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Partial Retain rollback fixture | Updated; runtime pending | 85% |
+| Nested callback snapshot fixture | Updated; runtime pending | 85% |
+| Deferred prerequisite reporting across cleanup queues | Committed; runtime pending | 85% |
+| Focused/adjacent Host tests | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+---
+
 ## 2026-12-26 — Latest interpreter fixes on main
 
 Three newly reported failures have been addressed:
