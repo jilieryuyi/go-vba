@@ -4451,7 +4451,7 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 			}
 		}
 		objectType := c.declaredObjectType(procedure.ReturnType)
-		if objectType != "" && value.Kind() == runtime.ObjectKind {
+		if objectType != "" && !strings.EqualFold(objectType, "Object") && value.Kind() == runtime.ObjectKind {
 			value, err = interfaceViewValue(value, objectType)
 			if err != nil {
 				return runtime.Variant{}, err
