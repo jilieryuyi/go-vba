@@ -4443,3 +4443,23 @@ No Go tests are claimed as passing. CI/Actions results are ignored.
 | UDT Random focused and interpreter package verification | Pending local execution | 0% |
 
 No Go test pass is claimed by this source-only audit.
+
+
+### Follow-up: Caller Resume coordinator contention lock-scope audit (2026-12-25)
+
+- [x] Re-read `internal/interpreter/project_coordinator.go` and all coordinator call sites in `context.go`.
+- [x] Confirmed the coordinator mutex protects only `depthValue`, `frames`, and `frozen`; `enter`/ `leave` do not invoke callbacks, execute VBA, or perform I/O while holding the mutex. The procedure body runs after `enter` returns and before deferred `leave` acquires the lock.
+- [x] Confirmed `snapshotFor` is called while annotating an execution error in the statement execution path, not on every successful Resume iteration. It currently allocates and populates an active-frame map and builds the selected ancestry while holding the coordinator mutex. This is the largest identifiable critical section in the coordinator, but source inspection alone does not establish that it is the reported lock owner or a deadlock.
+- [x] Reviewed existing coordinator tests: exact out-of-order frame removal, selected-lineage snapshots, stale ancestor rejection, cross-project Resume Next, Resume retry at the caller call site, and panic unwinding are covered in the existing `project_execution_test.go`.
+- [ ] Obtain the exact timeout stack / goroutine dump for the reported Caller Resume contention. In particular, identify the goroutine holding `ProjectExecutionCoordinator.mu` and its call stack, plus the blocked goroutine's stack. Do not change lock ordering or coordinator state based only on a suspected hotspot.
+- [ ] If the holder is `snapshotFor`, profile/measure the active-frame-map critical section and add a focused concurrent regression to the existing `project_execution_test.go` before changing its representation. If the holder is elsewhere, follow the actual lock chain instead.
+- [ ] Run the focused cross-project Resume tests, the coordinator concurrency regression, and the interpreter package tests locally after the change. CI/Actions results remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Coordinator call-site and lock-scope audit | Complete | 100% |
+| Identify actual mutex holder from timeout stack | Awaiting local goroutine dump | 0% |
+| Evidence-based coordinator fix and regression | Pending lock-owner identification | 0% |
+| Local focused/package verification | Pending local Go execution | 0% |
+
+No production code was changed and no Go test pass is claimed by this source-only audit.
