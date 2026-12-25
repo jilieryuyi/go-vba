@@ -4617,3 +4617,24 @@ No production code was changed in this follow-up. No Go tests were executed here
 | UDT malformed decode / destination preservation follow-up | Pending source/test reconciliation | 0% |
 
 No Go tests were executed through the GitHub source interface. CI/Actions results remain ignored.
+
+
+### Follow-up: 391-test report — lease fixture cleanup, scope wait contract, and unresolved Caller Resume loop (2026-12-25)
+
+- [x] Reconciled the new report against current `main`. The Caller Resume test still times out after the prior `errorLabel` change, so that change is not a verified fix and the earlier same-activation-loop explanation is incomplete. Do not mark Caller Resume resolved.
+- [x] Re-read the exact current error-dispatch path around `context.go:8245-8437`. The stack sample at `recordRuntimeErrorAt` / `errors.As` is consistent with repeated error-dispatch iterations; a single runnable sample does not prove that the error's Unwrap chain is cyclic. Avoid changing error-chain traversal without a reproducible chain or trace.
+- [x] Identified a deterministic test-contract deadlock in `TestAutomationResourceScopeWaitForCloseObservesDeferredCleanupFailure`: it acquired an active-use lease and called `scope.Close()` synchronously before releasing that lease, while the documented/current `Close` implementation waits for active uses to drain. The test could never reach `releaseUse()`. Reworked the existing test to run Close asynchronously, wait for the close request to publish, then release the lease and assert that both Close and WaitForClose observe the deferred cleanup failure. Commit: `27ce6cebf8f9f56c9def934b24d154c45757149c`.
+- [x] Identified missing teardown in `TestFileRecoveryLeaseValidatorRejectsDuplicateMarkerFields`: each subtest opened a file-backed lease store (which pins the root directory on Windows), acquired a lease, then returned without releasing the lease or closing the store. Added ordered deferred lease Release and store Close so TempDir cleanup runs after both handles/ownership markers are discharged. Commit: `9660fc9d92597356b644789b19891a1dd977a670`.
+- [ ] Re-run the two corrected cleanup tests individually on Windows. The changes are source-reviewed only; no local Go execution was available in this session.
+- [ ] For Caller Resume, synchronize the local checkout to current main and provide `git rev-parse HEAD` plus the complete goroutine dump if it still times out. Add bounded diagnostics at the child/caller error-dispatch and Resume branches: `calleeAttempts`, current procedure, statement type/span, `frame.pc`, `executeDepth`, `resumeState.index`, `handlerActive`, `resumePending`, `resumeNext`, `errorLabel`, and Err.Number/Source. Determine whether the child handler runs twice, whether the second attempt reaches `Resume Next`, and which procedure repeatedly re-enters error dispatch before changing interpreter semantics.
+- [ ] Re-run the focused Caller Resume regression and adjacent On Error tests after the first repeated state transition is identified; only then decide whether to retain, narrow, or revise commit `cc6fea040ff0a98e612d239e9564995ac804dc35`.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Correct deferred Close/WaitForClose test sequencing | Committed to main; local test pending | 90% |
+| Close lease/store in duplicate-marker Windows fixture | Committed to main; local Windows test pending | 90% |
+| Explain Caller Resume repeated error dispatch | Unresolved; previous hypothesis insufficient | 35% |
+| Verify or revise prior Caller Resume production change | Pending synchronized local reproduction | 0% |
+| Full repository tests | Pending local Go execution | 0% |
+
+The two cleanup changes modify existing module tests only; no new test files were added. No Go tests were executed through the GitHub source interface. CI/Actions results remain ignored.
