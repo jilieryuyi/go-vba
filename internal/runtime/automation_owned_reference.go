@@ -2080,9 +2080,15 @@ func (tx *AutomationOwnedReferenceTransaction) closeOwnersIsolated(owners []*Aut
 		tx.state != AutomationOwnedReferenceTransactionCommitted &&
 		tx.activeOperations == 0 && tx.activeCleanupOperations == 0 &&
 		tx.activeTerminalCleanupOperations == 0 && tx.hasTerminalRetryEligibleCloneLocked()
+	if retryTerminalCloneCleanup {
+		tx.retryDeferredCloneAtQuiescence = false
+	}
 	tx.mu.Unlock()
 	if retryTerminalCloneCleanup {
-		_, retryErr := tx.retryCleanupStatus(true)
+		// The terminal handoff is specifically for the retained partial Clone
+		// rollback. Do not use it as an implicit retry of owners whose Release
+		// failed in the just-finished isolated batch.
+		_, retryErr := tx.retryCleanupStatusMode(true, false)
 		cleanupErr = errors.Join(cleanupErr, retryErr)
 	}
 	return cleanupErr
@@ -2170,6 +2176,9 @@ func (tx *AutomationOwnedReferenceTransaction) closeOwners(owners []*AutomationO
 // RetryCleanup call and must not be promoted merely because Rollback races
 // with the admitted batch. tx.mu must be held.
 func (tx *AutomationOwnedReferenceTransaction) hasTerminalRetryEligibleCloneLocked() bool {
+	if tx.retryDeferredCloneAtQuiescence && tx.activeStages == 0 {
+		return true
+	}
 	for _, cloneErr := range tx.pendingCloneCleanup {
 		if cloneErr != nil && (!cloneErr.deferFirstRetry || cloneErr.cleanupPanicked()) {
 			return true
@@ -2478,7 +2487,7 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatusMode(allowDefer
 	// not turn that failure into an implicit retry of newly reentrant work:
 	// retain the whole newer obligation for the caller's explicit RetryCleanup.
 	drainImmediate := func() {
-		if !retryOwners {
+		if !retryOwners || overlappedCleanupPass {
 			return
 		}
 		for {
