@@ -1,3 +1,23 @@
+## 2026-12-26 — UDT array Preserve and recursive stream-layout test fixes
+
+The three newly reported interpreter failures were test-fixture/expectation mismatches with the current semantics, not new runtime regressions:
+
+1. The multidimensional UDT array test declared explicit bounds, which marks the array fixed. It now declares an unallocated dynamic array, performs `ReDim records(0 To 1, 0 To 1)`, initializes an element, then preserves it while extending the second dimension.
+2. The foreign nested UDT ByRef test attempted to inject a foreign nested declaration through `SetArrayAt`, which correctly rejects the invalid value immediately. It now constructs the deliberately corrupted Array Variant directly, then verifies that ByRef binding rejects the stored foreign nested identity.
+3. Recursive by-value UDT declarations are rejected during `RegisterModule` validation. The stream-layout test previously expected registration to succeed and layout construction to fail; its recursive case now asserts the earlier registration rejection. The variable-length String case still exercises layout validation.
+
+Commits: `cf28c34`, `d6c5e2c`. Existing test files only; no production-code change this round. Focused, adjacent, and full local Go tests remain pending. CI/Actions are ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Dynamic multidimensional UDT Preserve fixture | Corrected; runtime pending | 85% |
+| Foreign nested UDT ByRef fixture | Corrected; runtime pending | 85% |
+| Recursive UDT stream-layout expectation | Corrected; runtime pending | 90% |
+| Focused/adjacent interpreter tests | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+---
+
 ## 2026-12-26 — Host StageArray ownership and Close scheduler fixes
 
 The three reported Host transaction failures have been addressed on `main`:
