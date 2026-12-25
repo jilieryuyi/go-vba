@@ -97,7 +97,7 @@ func OpenFileHostArgumentTransactionMutationBatchManifestStore(root string) (*Fi
 	// Pin the original directory identity. A FileInfo snapshot alone does not
 	// keep the underlying file ID alive; after RemoveAll + Mkdir, some
 	// filesystems may recycle that ID and SameFile can accept the replacement.
-	rootHandle, err := os.Open(absolute)
+	rootHandle, err := openHostArgumentTransactionStoreDirectoryPlatform(absolute, rootInfo)
 	if err != nil { return nil, fmt.Errorf("govba: pin mutation batch manifest directory: %w", err) }
 	handleInfo, err := rootHandle.Stat()
 	if err != nil {
