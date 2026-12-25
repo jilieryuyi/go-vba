@@ -1654,3 +1654,13 @@ Important newly verified contract conflict:
 - `project_execution_test.go`: changed `TestInvokePublicProcedurePreservesPublicUDTIdentityAcrossProjects` to pass a detached value to its ByVal parameter, rather than an invalid `VariableReference`. This aligns the fixture with `InvokePublicProcedure`'s contract and keeps the UDT identity assertion.
 - Commits: `bd94a5a5a9ac5c2b3668ef9084335ff11c57af1c`, `d33ef24c94b737cbd2ba8229d7a378e07ea6eeec`.
 - Pending: focused bootstrap tests, focused UDT bridge test, interpreter package, full local suite. No local Go tests run; CI ignored.
+
+
+## Continuation — referenced Class signature imports, Implements, and New fixture
+
+- `internal/interpreter/project_udt_autoload.go`: corrected the local-type fast path. A successful `ResolveTypeReference` is considered local only when `ProjectIdentity == model.Identity()`; external resolved Enum/UDT symbols continue through reference import. This addresses Class signatures such as `RunMode` and `Payload` in a project that itself references the type library.
+- `internal/semantic/implements.go`: unqualified `Implements` resolution now preserves local class precedence, then checks loaded referenced-project exports, resolves the exported ClassSymbol to its owning project/module, and continues through the existing interface contract checks. This addresses a class implementing an unqualified interface class imported from another project.
+- `internal/interpreter/project_bootstrap_test.go`: corrected the qualified-New test to execute `CreateWidget` at declaration index 2, not `EchoWidget` at index 1. The old fixture did not run construction and read an uninitialized Variant.
+- Commits: `f8c724b5cd724eaaf46f3a283827065653f89946`, `2e7496a05c38041c316a0f51977924b6af4e2784`, `51b3695dca1f4e85eb353c715487faed85da96a6`.
+- Next: run `TestReferencedClassAutoloadImportsItsReferencedEnumSignature`, `TestReferencedClassAutoloadResolvesImplementsAcrossProjects`, and `TestProjectBootstrapDiscoversQualifiedNewClassDependencies` with `-count=1`; then run `go test ./internal/interpreter`, followed by `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+- No Go tests were executed in this environment. Do not claim a pass until local results are supplied.
