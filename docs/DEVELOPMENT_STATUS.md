@@ -1951,3 +1951,10 @@
 - UDT wire inspection: dynamic Variant elements are decoded sequentially using their descriptors. The reported truncated Long payload should produce a short scalar-buffer decode error if the registered stream layout path is reached. The next test run will reveal whether the existing VBA Type mismatch is from decoding or assignment/coercion.
 - `TestCallerResumeRetriesCallAfterNestedHandlerRaisesError`: inspected nested execution and procedure activation save/restore. A nested branch can return a continuation while the callee's handler is active; the procedure frame clears the handler-active marker and forwards the error. The `recovered` field is read but no write site was found, so no speculative flag mutation was made. The new stack still suggests repeated nested statement/call replay; further payload tracing is required.
 - No OwnedReference timeout was included in this report. No Go tests executed here; CI/Actions ignored.
+
+
+## 2026-12-25 — UDT early decode error wrapping and stale checkout reconciliation
+
+- `internal/interpreter/context.go`: the UDT stream decoder's early error return now wraps the cause with `Get: decode UDT stream <type>`, preserving the original error via `%w`. The earlier wrapper did not cover this branch. Commit `6084557c5ad76f2f7ffbacf5fb4ee4531b2c37da`.
+- Root package diagnostics were checked against current `main`: the composed Host argument interface embeds `runtime.ArgumentReference`; the reported WAL `path` is used after declaration; `callbackLease` is declared before its closure. The current file SHAs are `host_argument.go` `d7f158413181f8aa5b6ecb47a78bc42358dcdcce` and `host_argument_test.go` `e2cf43f76ce9105a88d4b1fa0be249b74cf60f38`. The user's build output therefore appears to come from a stale/different local checkout, not these current blobs.
+- Resume timeout remains open; no unsupported change to `recovered` semantics was made. No Go tests executed here. CI/Actions ignored.
