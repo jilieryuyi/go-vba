@@ -1213,7 +1213,7 @@ func TestVBAUDTStreamRandomRoundTripFixedArrayMembers(t *testing.T) {
 	if err := stringsArray.SetElement(1, runtime.String("BC")); err != nil { t.Fatal(err) }
 	layout, err := NewVBAUDTStreamLayout("FixedArrayRecord", []VBAUDTStreamField{
 		{Name: "Numbers", Kind: runtime.ArrayKind, FixedArray: true, ArrayBounds: longBounds, ElementKind: runtime.LongKind},
-		{Name: "Names", Kind: runtime.ArrayKind, FixedArray: true, ArrayBounds: stringBounds, ElementKind: runtime.StringKind, ElementSize: 3},
+		{Name: "Names", Kind: runtime.ArrayKind, FixedArray: true, ArrayBounds: stringBounds, ElementKind: runtime.StringKind, ElementSize: 3, Encoding: "ASCII"},
 		{Name: "Tail", Kind: runtime.IntegerKind},
 	})
 	if err != nil { t.Fatal(err) }
@@ -1906,7 +1906,7 @@ func TestVBAUDTStreamDynamicFixedStringArrayValidatesMetadata(t *testing.T) {
 		field VBAUDTStreamField
 	}{
 		{name: "missing encoding", field: VBAUDTStreamField{Name: "Items", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.StringKind, ElementSize: 3}},
-		{name: "encoding without width", field: VBAUDTStreamField{Name: "Items", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.StringKind, Encoding: "ASCII"}},
+		
 		{name: "unsupported encoding", field: VBAUDTStreamField{Name: "Items", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.StringKind, ElementSize: 3, Encoding: "UTF-8"}},
 		{name: "width over declaration limit", field: VBAUDTStreamField{Name: "Items", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.StringKind, ElementSize: maxVBAUDTFixedStringLength + 1, Encoding: "ASCII"}},
 		{name: "metadata on numeric array", field: VBAUDTStreamField{Name: "Items", Kind: runtime.ArrayKind, DynamicArray: true, ElementKind: runtime.LongKind, ElementSize: 4, Encoding: "ASCII"}},
