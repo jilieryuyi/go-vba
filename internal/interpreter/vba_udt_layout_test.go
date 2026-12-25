@@ -1321,9 +1321,12 @@ func TestVBAUDTStreamRandomRejectsInvalidFixedArrayMembers(t *testing.T) {
 	if _, err := NewVBAUDTStreamLayout("MissingBounds", []VBAUDTStreamField{
 		{Name: "Values", Kind: runtime.ArrayKind, FixedArray: true, ElementKind: runtime.LongKind},
 	}); err == nil { t.Fatal("expected fixed array without bounds to be rejected") }
+	// Fixed Variant arrays are supported: each element carries its own
+	// Random Put descriptor. Their round-trip and truncation coverage lives
+	// with TestVBAUDTStreamFixedVariantArrayRoundTrip and its adjacent cases.
 	if _, err := NewVBAUDTStreamLayout("VariantElements", []VBAUDTStreamField{
 		{Name: "Values", Kind: runtime.ArrayKind, FixedArray: true, ArrayBounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}}, ElementKind: runtime.EmptyKind},
-	}); err == nil { t.Fatal("expected fixed Variant array to be rejected") }
+	}); err != nil { t.Fatalf("fixed Variant array layout: %v", err) }
 	layout, err := NewVBAUDTStreamLayout("Record", []VBAUDTStreamField{
 		{Name: "Values", Kind: runtime.ArrayKind, FixedArray: true, ArrayBounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}}, ElementKind: runtime.LongKind},
 	})
