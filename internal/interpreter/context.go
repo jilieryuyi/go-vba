@@ -8333,6 +8333,13 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 				c.resumeState.handlerActive = false
 				continue
 			}
+			// Resume has consumed the previous fault's recovery cursor. If
+			// replaying the faulting statement fails again, that is a new fault
+			// and the configured handler must be eligible to receive it. Keeping
+			// handlerActive set here would make the dispatch below treat the
+			// second failure as an error raised by the handler itself and bypass
+			// the handler (notably for a Selector that still fails on retry).
+			c.resumeState.handlerActive = false
 		}
 		// Detach a nested recovery payload before the outer handler mutates
 		// its cursor or transfers the continuation into procedure state.
