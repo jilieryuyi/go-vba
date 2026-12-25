@@ -8147,10 +8147,15 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 				}
 				if body != nil {
 					if tail, found := statefulLoopBodyTailAtLabel(body, statementLabelKey(jump.label)); found {
+						// Execute the transferred body in a nested stream, but let
+						// its failure return to this procedure frame. The nested
+						// stream does not own procedure-level handler labels, so
+						// returning directly here would bypass On Error GoTo.
 						if tailErr := c.executeWithGoSubFrames(tail, cursor); tailErr != nil {
-							return tailErr
+							err = tailErr
+						} else {
+							err = c.raiseUninitializedForLoopError()
 						}
-						err = c.raiseUninitializedForLoopError()
 						statefulLoopEntryHandled = true
 					}
 				}
