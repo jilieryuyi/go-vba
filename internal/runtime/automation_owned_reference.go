@@ -1527,10 +1527,14 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 				// This distinction lets an independent failed StageBatch finish
 				// its own cleanup while another batch is still cloning, without
 				// turning a panic into an implicit repeated callback.
-				deferCloneRetry = cloneErr.cleanupPanicked()
-				if deferCloneRetry {
-					cloneErr.deferFirstRetry = true
-				}
+				// CloneOwnedAutomationValue has already attempted rollback. Keep
+				// every failed partial-Clone scope behind the caller's explicit
+				// RetryCleanup boundary, regardless of whether its first Release
+				// returned an error or panicked. StageBatch must not retry that
+				// same scope while it is independently releasing successful peers:
+				// doing so repeats provider callbacks before the batch returns.
+				deferCloneRetry = true
+				cloneErr.deferFirstRetry = true
 				tx.enqueueCloneCleanupWithOrderLocked(cloneErr, sequence)
 				tx.mu.Unlock()
 			}
@@ -1569,16 +1573,11 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 				cleanupErr := tx.closeOwnersIsolated(owners)
 				return errors.Join(stageErr, cleanupErr)
 			}
-			// Drain the shared queue now so an ordinary failed partial Clone
-			// gets its transaction retry before this StageBatch returns. If that
-			// retry also fails, defer any terminal final-operation handoff until
-			// the caller's next explicit cleanup boundary.
-			_, cleanupErr := tx.RetryCleanupStatus()
-			if cloneErr != nil {
-				tx.mu.Lock()
-				cloneErr.deferFirstRetry = true
-				tx.mu.Unlock()
-			}
+			// The partial Clone rollback has already had its initial attempt.
+			// Release only the successful peers in isolation; the retained Clone
+			// scope stays queued for an explicit RetryCleanup call. A shared retry
+			// pass here would consume that retry boundary prematurely.
+			cleanupErr := tx.closeOwnersIsolated(owners)
 			return errors.Join(stageErr, cleanupErr)
 		}
 		tx.mu.Lock()
