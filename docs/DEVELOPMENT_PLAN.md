@@ -1,3 +1,22 @@
+## 2026-12-26 — UDT array test module-scope and frame-state assertions
+
+- [x] Fixed `TestSameNamedUDTArrayElementsRejectValuesFromDifferentProjects`: after `ExecuteModule` returns, the context correctly restores its root scope. The test now temporarily re-enters the owning `Common` module scope before resolving the module-level `items(0)` l-value, then restores the prior scope.
+- [x] Fixed `TestMultidimensionalUDTArrayPreserveRetainsNestedIdentityAndRejectsForeignElement` the same way: resolve `records(1, 2)` with the owning module's variable environment/current module active, not the root environment.
+- [x] Corrected `TestMixedByRefAndByValNestedUDTArrayForwardingAcrossFrames` to assert restoration of a caller with no error handler via `assertProcedureFrameRestoredWithoutHandler`. The test does not install `On Error Resume Next`; expecting ResumeNext=true was inconsistent with its setup.
+- [ ] Run the three focused tests, then adjacent UDT array identity, ByRef/ByVal forwarding, and frame restoration tests.
+- [ ] Run `go test ./... -json -timeout=300s` locally and continue triage. CI/Actions remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Cross-project same-named UDT array test scope | Corrected; runtime pending | 85% |
+| Mixed ByRef/ByVal frame-state expectation | Corrected; runtime pending | 85% |
+| Multidimensional UDT Preserve test scope | Corrected; runtime pending | 85% |
+| Focused/adjacent interpreter tests | Pending | 0% |
+| Full local suite / remaining failures | Pending | 0% |
+
+Commit: `a6e9915`. Existing `udt_test.go` only; no production-code change.
+---
+
 ## 2026-12-26 — Cleanup scheduler sibling-progress semantics
 
 - [x] Fixed all three cleanup retry helpers (Clone Rollback, Stage snapshot, dependent Stage snapshot): return `ErrCleanupDependencyBlocked` only when blocked work remains and the pass made no successful cleanup progress.
