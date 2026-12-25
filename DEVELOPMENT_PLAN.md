@@ -7439,3 +7439,23 @@ Verification boundary: source changes are committed to main; no Go tests were ex
 | Full Go suite | Not run in this environment | Pending | 0% |
 
 **Verification boundary:** no Go compiler or test command was run here. The latest user-reported external result remains 306 failures. The two assertion corrections are based on the test's own recursive execution sequence; the nil-error escalation failure remains unresolved pending the new diagnostic output. CI/Actions remain excluded.
+
+
+## 2026-12-26 — Follow-up after 307-failure report
+
+- [x] Corrected `TestOnErrorResumeNextSkipsFaultingStatementInsideWhile` to compare `faultResult` by numeric value using `Float64`. The expression uses VBA's `/` operator, whose result is Double; comparing the result with `Int64` incorrectly rejects a numerically correct zero solely because of subtype promotion.
+- [x] Re-checked the two recursive tests reported with old expectations. Current `main` already expects `lastNumber == 733` and uses `assertProcedureFrameRestoredWithoutHandler` in both tests. The reported `want 731` and caller-mode failure therefore do not match the current committed source; confirm the test runner is using the latest `main` commit before interpreting those two failures as current.
+- [ ] Re-run `TestOnErrorResumeNextSkipsFaultingStatementInsideWhile` on current HEAD and confirm the promoted Double value is numerically zero.
+- [ ] Re-run both recursive tests on current HEAD. If they still fail, provide the exact checkout commit and fresh output because the reported expectations are stale relative to current source.
+- [ ] Continue investigating recursive secondary-error propagation using the diagnostic added in the previous commit if that test remains failing.
+- [ ] Run interpreter package and full test suite after focused tests. Ignore CI/Actions.
+
+| Work item | Source status | Verification | Progress |
+|---|---|---|---:|
+| While Resume Next numeric result assertion | Updated to accept numeric subtype promotion | Pending focused test | 95% |
+| Recursive Err.Clear test expectations | Current main expects 733 and disabled caller mode | Report appears from stale source; pending fresh run | 90% |
+| Recursive handler isolation expectation | Current main uses disabled-caller helper | Report appears from stale source; pending fresh run | 90% |
+| Secondary-error escalation | Diagnostic present; production behavior not changed | Pending fresh diagnostic output | 60% |
+| Full Go suite | Not run in this environment | Pending | 0% |
+
+**Verification boundary:** no Go compiler or test command was run here. Latest user-reported external result remains 307 failures, but two reported recursive failures conflict with the current source at HEAD. CI/Actions remain excluded.
