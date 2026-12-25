@@ -7203,3 +7203,21 @@ Test commit: `b9793e7804298212515e44ff99747931ec1a0eca`.
 | UDT early decoder error context | Fixed early-return bypass | 100% code / 0% runtime verification |
 | Host root-package compile diagnostics | Current `main` source is correct; local revision mismatch indicated | 100% source check / local sync pending |
 | Caller Resume nested retry | Root cause not proven | 40% diagnosis / 0% runtime verification |
+
+
+## 2026-12-25 — Defer OwnedReference older cleanup and localize UDT pre-decode failures
+
+- [x] `AutomationOwnedReferenceCell.Close`: when the current published owner still has a failed cleanup obligation, defer draining older pending owners and scopes until an explicit `RetryCleanup`. The published owner is the newest LIFO obligation; advancing the queue in the same pass can re-enter an aliased/re-entrant Release before the first failure is observable. Preserve older queues ahead of newly registered work. Commit `a24731b040cf0a189e935d92a548a2d023f9dd66`.
+- [x] `executeGetFile`: label failures reading the current target value, resolving UDT name/identity, and reading the UDT stream record. Existing decoder and assignment labels remain. This addresses the latest report where all malformed UDT cases still returned a bare Type mismatch despite decoder-stage wrapping; the next focused run will identify whether the failure precedes decoding. Commit `f0d2bf5fe7acd31782f0464fe4212c7fd4468df2`.
+- [ ] Run `TestAutomationOwnedReferenceCellConcurrentRetrySerializesRelease` and adjacent ownership tests. Expected behavior is one callback in initial Close and one callback in explicit RetryCleanup; no local Go test runner is available in this session.
+- [ ] Run the UDT malformed-element test in Binary and Random modes and follow the new pre-decode stage label. Do not alter decoder or fixture until the stage is known.
+- [ ] `TestCallerResumeRetriesCallAfterNestedHandlerRaisesError` still times out. Resume currently consumes an empty direct-frame retry continuation by resetting the procedure PC to the original call site; no proven incorrect cursor transition has yet been isolated. Continue tracing why the retried callee re-enters instead of reaching its second-attempt non-error branch. Do not weaken the test or increase timeout.
+- [ ] Root package compiler output still does not match current `main`: `runtime.ArgumentReference` explicitly declares `Read`/`Write`, the composed interface embeds it, and the reported test locals are in scope and used. The current `main` head after this batch is `f0d2bf5fe7acd31782f0464fe4212c7fd4468df2`; obtain the local `git rev-parse HEAD` and sync before treating those diagnostics as source defects.
+- Go tests were not run here. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| OwnedReference Close retry ordering | Code updated; focused runtime verification pending | 85% diagnosis / 0% runtime verification |
+| UDT Get pre-decode stage | Added boundary context; focused output pending | 70% diagnosis / 0% runtime verification |
+| Caller Resume retry | Root cause still open | 45% diagnosis / 0% runtime verification |
+| Root package compile diagnostics | Current `main` contradicts reported source errors | 100% source inspection / local sync pending |
