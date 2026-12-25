@@ -4360,3 +4360,26 @@ No Go test pass is claimed. CI/Actions results are ignored.
 
 - [x] Follow-up source review caught that the first change still set deferFirstRetry immediately before RetryCleanupStatus, which would have filtered out the intended ordinary-error retry. Moved that marker assignment after the synchronous transaction retry. Thus the initial Clone rollback is followed by one transaction retry; if it remains pending, the marker prevents the final-operation handoff from silently making a third attempt. Panic-classified cleanup remains deferred without the ordinary retry.
 - [ ] Verify attempt counts and pending queue state in the three focused tests. This refinement has not been executed locally.
+
+### Follow-up: Windows temporary-directory locks in durability tests (2026-12-25)
+
+- [x] Recorded the supplied 315-failure baseline: `TestInspectHostArgumentTransactionDurabilityWithImmutableStores`, `TestDurabilityInspectionKeepsConfiguredCapabilitiesAfterBackingRootsDisappear`, and `TestEpochGuardedReceiptStoreRejectsDelayedOwnerAfterHandoff` fail while removing `evidence` / `leases` directories on Windows.
+- [x] Traced the affected file-backed stores. The lease, immutable manifest, and commit-evidence stores pin their configured directory identity with a long-lived `*os.File` handle. The affected tests previously had no way to release these handles before `testing.TempDir` cleanup or explicit `os.RemoveAll`.
+- [x] Added idempotent `Close()` methods to `FileHostArgumentTransactionMutationBatchRecoveryLeaseStore`, `FileHostArgumentTransactionMutationBatchManifestStore`, and `FileHostArgumentTransactionCommitEvidenceStore`. Their durability capability snapshots remain queryable after Close; operations requiring the pinned identity fail closed after the handle is released. The lease store now validates its pinned handle before filesystem operations as well.
+- [x] Updated the existing `host_argument_test.go` tests in place: close immutable stores before TempDir cleanup, close pinned stores before explicit backing-root removal, and close the lease store after releasing its final lease. No new test file was added.
+- [ ] Run the three reported tests on Windows, then the root package tests. Confirm TempDir cleanup succeeds and post-Close capability inspection remains unchanged.
+- [ ] Run the runtime package tests affected by the preceding partial-Clone retry change.
+- [ ] Continue tracking the prior UDT Random malformed payload and Caller Resume coordinator contention reports; neither is covered by this Windows handle-lifecycle change.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Record 315-failure baseline | Complete | 100% |
+| Pinned-store Close lifecycle | Implemented on main; Windows verification pending | 90% |
+| Lease operations after Close fail closed | Implemented on main; Windows verification pending | 90% |
+| Windows durability-test cleanup | Updated in existing test file; verification pending | 90% |
+| Partial Clone retry regression | Previous source fix; focused tests pending | 90% |
+| UDT Random malformed payload | Local verification pending | 95% |
+| Caller Resume coordinator contention | Lock owner unresolved | 55% |
+| Local focused/package/full verification | Not available in this GitHub-only session | 0% |
+
+No Go test pass is claimed. CI/Actions results are ignored.
