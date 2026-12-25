@@ -742,7 +742,7 @@ type AutomationOwnedReferenceTransaction struct {
 	activeTerminalCleanupOperations int
 	// retryDeferredCloneAtQuiescence is set only when Rollback races an already-retained partial-Clone cleanup while admitted Stage operations are still active. A later final-operation handoff may then perform the terminal retry.
 	retryDeferredCloneAtQuiescence bool
-	// retryCloneAfterConcurrentCommit records a Commit attempt rejected while a Stage/StageBatch Clone is in flight. The admitted StageBatch performs the corresponding retry when it publishes a partial-Clone rollback scope.
+	// retryCloneAfterConcurrentCommit records a Commit attempt rejected while a Stage/StageBatch Clone is in flight. The admitted operation performs its normal transaction retry when it publishes a partial-Clone rollback scope.
 	retryCloneAfterConcurrentCommit bool
 	inFlightOwners map[*AutomationOwnedValue]struct{}
 	state AutomationOwnedReferenceTransactionState
@@ -1033,6 +1033,9 @@ func (tx *AutomationOwnedReferenceTransaction) Stage(cell *AutomationOwnedRefere
 			// implicit attempt at the same failed partial Clone rollback.
 			tx.mu.Lock()
 			cloneErr.deferFirstRetry = true
+			// Stage already performs its own immediate transaction retry;
+			// consume any marker left by a Commit rejected during this Clone.
+			tx.retryCloneAfterConcurrentCommit = false
 			tx.mu.Unlock()
 			_, cleanupErr := tx.RetryCleanupStatus()
 			return errors.Join(err, cleanupErr)
