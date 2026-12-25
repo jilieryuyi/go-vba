@@ -1,3 +1,25 @@
+## 2026-12-26 — Latest local-suite report: timeout with recovery-gate test active
+
+- [x] Recorded the newest supplied local test report: `go test ./... -json -timeout=300s` did not complete within 5m15s and exited 1; the report summarizes 500 failures and retains only the last three. The visible retained test is `TestRecoveryLeaseGateRootRelativeAcquisitionSerializesCompetingProcess`, which had reached `=== RUN`.
+- [x] Kept this separate from GitHub Actions/CI; CI results remain excluded from decisions.
+- [ ] Obtain the complete isolated output for `TestRecoveryLeaseGateRootRelativeAcquisitionSerializesCompetingProcess` on the same OS/runtime as the failure, with a short explicit timeout and process/stack diagnostics if it hangs. The summarized full-suite report does not include the test's terminal failure, so it cannot distinguish a test deadlock, a child-process wait, or suite-level contention.
+- [ ] Run the other two recovery-lease tests individually after the root-relative gate test is understood. Capture OS, Go version, exact tested SHA, and full output.
+- [ ] If the isolated test passes but the full suite stalls, investigate parallel/global recovery-gate registry interactions and test subprocess coordination; do not change production lock semantics based only on a suite timeout.
+- [ ] If the isolated test reproduces a Windows TempDir sharing violation, continue the planned Windows-only root/gate/marker native-handle diagnosis. Preserve the gate no-delete-sharing invariant.
+- [ ] After focused recovery-lease tests pass, run adjacent recovery tests, then the full local Go suite.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Record latest full-suite report and visible failing test | Complete | 100% |
+| Isolated root-relative gate test with full output | Pending | 0% |
+| Isolated companion lease tests | Pending | 0% |
+| Distinguish isolated failure from suite contention | Pending | 0% |
+| Adjacent/full local suite | Pending | 0% |
+
+This report is not a verified root-cause diagnosis: the output is truncated and contains no terminal assertion/stack trace for the retained test. No source/test change or test pass is claimed in this checkpoint.
+
+---
+
 ## 2026-12-26 — Continuation checkpoint: Windows lease validation remains blocked
 
 - [x] Confirmed the current `main` head is `66ce4c3bd4a7b4ad1fdd4b894c57cc34e1c6ec72`; the latest plan/status entries and the three reported test bodies were re-read from that branch.
