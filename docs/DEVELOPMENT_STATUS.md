@@ -1935,3 +1935,11 @@
 - `get_put_file_test.go`: the Random record's dynamic Variant array bounds are -1 To 0, so the destination fixture now uses the same bounds and stores the sentinel String at index -1. This isolates the intended truncated later Long element from array-shape compatibility. Commit `211056690b89e72f434096c92d09ebd8a0c526fa`.
 - `automation_owned_reference.go`: `AutomationOwnedReferenceCell.Close` now removes an exact duplicate of its active owner from the detached pending batch before draining older queued owners. This prevents one terminal Close pass from releasing the same owner through both active-owner and pending-queue paths. Commit `684354d34abaa5e5c29963fc516df7a62323beaf`.
 - Resume timeout remains unresolved; current stack repeatedly evaluates the nested procedure call. UDT, OwnedReference, Resume, adjacent and full Go tests have not been run in this GitHub-only session. CI/Actions ignored.
+
+
+## 2026-12-25 — Host adapter compile fix and UDT layout precondition
+
+- `host_argument.go`: `runtimeHostArgumentTransactionReferenceWithIdentity` now embeds `runtime.ArgumentReference`, so composed wrappers satisfy the full runtime reference interface (`Read` and `Write`) while retaining transaction descriptor and identity capabilities. Commit `d0f9035a48c0c8fef32ed0f22c064e13eccca304`.
+- `get_put_file_test.go`: the malformed UDT fixture now explicitly checks that `Values` resolved to a dynamic Variant array before exercising malformed payload cases. Commit `6a0bc6eb800f8bf682b1bfc89a8fb163e79e5d52`.
+- Rechecked current `host_argument_test.go`: the WAL helper's `path` variable is used and `callbackLease` is declared within its own test. The reported test compile errors appear to refer to a different/stale local source revision; synchronize with latest `main` before diagnosing further.
+- UDT `VBA error 13` remains unresolved pending the new precondition result and focused local run. No Go tests executed here. CI/Actions ignored.
