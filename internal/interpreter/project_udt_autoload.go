@@ -161,7 +161,7 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 				alias = strings.Join(typeReference.ProjectAliases, ".")
 			} else {
 				localType, localErr := scopes.ResolveTypeReference(module.Name, typeReference)
-				if localErr == nil && localType != nil && localType.ProjectIdentity == model.Identity() {
+				if localErr == nil && localType.Kind != semantic.InvalidType && localType.ProjectIdentity == model.Identity() {
 					continue
 				}
 				if localErr != nil && !errors.Is(localErr, semantic.ErrUnknownType) {
@@ -304,7 +304,7 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 					}
 					var symbol *semantic.Symbol
 					localType, localErr := sourceAnalysis.Scopes.ResolveTypeReference(classModule.Name, typeReference)
-					if localErr == nil && localType != nil && localType.ProjectIdentity == sourceProject.Identity() {
+					if localErr == nil && localType.Kind != semantic.InvalidType && localType.ProjectIdentity == sourceProject.Identity() {
 						switch localType.Kind {
 						case semantic.EnumType:
 							if identity == model.Identity() {
@@ -381,7 +381,7 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 						if symbol == nil || symbol.Kind != semantic.ClassSymbol {
 							return fmt.Errorf("resolve local Class dependency %s in %s.%s: %w", typeName, sourceProject.Name, classModule.Name, localErr)
 						}
-					} else if localErr == nil && localType != nil {
+					} else if localErr == nil && localType.Kind != semantic.InvalidType {
 						// ResolveTypeReference can return an imported declaration from
 						// this project's reference scope. Preserve that exact symbol
 						// rather than resolving the name against a different project.
