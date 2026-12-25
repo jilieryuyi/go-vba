@@ -7918,3 +7918,27 @@ NaN
 | Interpreter/full local suite | Not run here | 0% | Pending |
 
 **Verification boundary:** The two new descriptor failures are explained by the test's 64-byte zero padding and have been corrected in the fixtures. GitHub source access does not execute Go tests. No tests are claimed to pass. CI/Actions are ignored.
+
+
+### 2026-12-26 — Follow-up: runtime cleanup boundary regressions and interpreter compile error (48 failures reported)
+
+- [x] Fixed the interpreter package compile error in `TestRandomGetUDTStreamDynamicVariantArrayMalformedElementPreservesDestination`: `runtime.ArrayWithLowerBound` returns one `runtime.Variant`, not a (value, error) pair. The fixture now assigns its single return value. Commit: `f247e462613a5f76bf1803bdfecb9333f5dc1785`.
+- [x] Fixed the terminal cleanup boundary in `AutomationOwnedReferenceTransaction.Commit`: a single in-flight `Stage` is allowed to finish after Commit and its late candidate is rejected; an in-flight `StageBatch` remains atomic and still blocks Commit until the caller retries. This matches the distinct single-stage and batch concurrency contracts exercised by the tests.
+- [x] Kept re-entrant rejected candidates created during committed-owner Release callbacks queued for explicit `RetryCleanup`, rather than draining them inside the Commit cleanup pass. The committed isolated cleanup path no longer consumes `pendingImmediate` as a side effect.
+- [x] Narrowed terminal quiescence retry so it runs only when Commit/Rollback actually detached ordinary transaction owners while an admitted operation was active, or when the dedicated partial-Clone retry marker was armed. A StageBatch admitted only after an already-completed Rollback no longer causes its failed rejected-candidate Release to be implicitly retried by the final-operation defer; its next attempt remains explicit.
+- [x] Committed runtime lifecycle changes on `main`: `365b1fad4400a455bad385d44beae933a0b17ade`.
+- [ ] Verify `TestAutomationOwnedReferenceCommitRetainsReentrantRejectedStageCleanup`, `TestAutomationOwnedReferenceStageBatchAfterRollbackRetainsRejectedCleanup`, both subtests of `TestAutomationOwnedReferenceStageConcurrentTerminalRejectsLateCandidate`, and neighboring transaction cleanup/concurrency tests.
+- [ ] Verify the corrected UDT Variant-array fixture compiles and its malformed-element subtests run.
+- [ ] Re-run `TestResumeLabelTargetsNestedIfLabel` once interpreter package compiles; this remains an unresolved prior report item and was not addressed in this runtime-focused pass.
+- [ ] Run `go test ./internal/runtime`, `go test ./internal/interpreter`, then `go test ./... -json -timeout=300s` locally. Ignore CI/Actions results.
+
+| Work item | Implementation | Verification | Status |
+|---|---:|---:|---|
+| Variant-array fixture constructor signature | 100% corrected to one return value | 0% local test | Pending |
+| Commit vs in-flight Stage/StageBatch admission | 100% implementation updated by operation type | 0% local test | Pending |
+| Re-entrant committed cleanup deferral | 100% implementation updated; explicit retry boundary preserved | 0% local test | Pending |
+| Rollback final-operation cleanup handoff | 100% implementation gated by terminal-operation admission | 0% local test | Pending |
+| Nested If named Resume | No new implementation in this pass | 0% | In progress |
+| Runtime/interpreter/full suite | Not run here | 0% | Pending |
+
+**Verification boundary:** Source-level diagnosis and edits only. GitHub connector access does not execute Go tests. No passing test result is claimed. CI/Actions remain ignored.
