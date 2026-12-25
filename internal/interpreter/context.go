@@ -8284,36 +8284,57 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 			var resumeStatefulTargetFound bool
 			resumeStatements := frame.statements
 			resumeLabels := frame.labels
-			// Resolve procedure-wide Resume labels from the active procedure
-			// owner, not from a nested/borrowed frame's potentially stale copy.
-			// The owner snapshot survives handler-tail rewrites and nested
-			// execution-frame creation for the complete procedure activation.
-			if scope := c.procedureGoSubScope; scope != nil && scope.procedureStatements != nil {
-				resumeStatements = scope.procedureStatements
-				resumeLabels = scope.procedureLabels
-			} else if frame.procedureStatements != nil {
-				resumeStatements = frame.procedureStatements
-				resumeLabels = frame.procedureLabels
-			}
 			if resume.label != "" {
-				var ok bool
-				resumeLabelTarget, ok = resumeLabels[statementLabelKey(resume.label)]
-				if !ok {
-					// Match GoTo's stateful-loop entry semantics before using
-					// the generic lexical-block tail transfer.
-					resumeStatefulTarget, resumeStatefulTargetFound =
-						findStatefulBranchTarget(resumeStatements, resume.label)
-					if !resumeStatefulTargetFound {
-						// Procedure labels may be nested in If/Select or other
-						// lexical statement blocks. Resolve active Resume targets
-						// through the same block-tail transfer used by GoTo; this
-						// lookup is deliberately deferred until an error is active.
-						resumeLabelTarget, resumeNestedTargetTail, resumeNestedTargetFound =
-							nestedBranchTarget(resumeStatements, resume.label)
-					}
-					ok = resumeStatefulTargetFound || resumeNestedTargetFound
+				// Different execution paths can leave the procedure owner and
+				// the current handler frame with different snapshots (for
+				// example, a nested procedure activation temporarily replaces
+				// procedureGoSubScope). Probe each immutable procedure snapshot
+				// and retain the exact stream that supplied the target; restoring
+				// a different snapshot after lookup would invalidate its index.
+				type resumeSource struct {
+					statements []ast.Statement
+					labels     map[string]int
 				}
-				if !ok {
+				sources := make([]resumeSource, 0, 3)
+				if frame.procedureStatements != nil {
+					sources = append(sources, resumeSource{frame.procedureStatements, frame.procedureLabels})
+				}
+				if scope := c.procedureGoSubScope; scope != nil && scope.procedureStatements != nil {
+					same := len(sources) > 0 && &sources[0].statements[0] == &scope.procedureStatements[0]
+					if !same {
+						sources = append(sources, resumeSource{scope.procedureStatements, scope.procedureLabels})
+					}
+				}
+				sources = append(sources, resumeSource{frame.statements, frame.labels})
+				found := false
+				for _, source := range sources {
+					target, ok := source.labels[statementLabelKey(resume.label)]
+					if ok {
+						resumeStatements, resumeLabels = source.statements, source.labels
+						resumeLabelTarget = target
+						found = true
+					} else {
+						statefulTarget, statefulFound := findStatefulBranchTarget(source.statements, resume.label)
+						if statefulFound {
+							resumeStatements, resumeLabels = source.statements, source.labels
+							resumeStatefulTarget, resumeStatefulTargetFound = statefulTarget, true
+							found = true
+						} else {
+							nestedTarget, nestedTail, nestedFound := nestedBranchTarget(source.statements, resume.label)
+							if nestedFound {
+								resumeStatements, resumeLabels = source.statements, source.labels
+								resumeLabelTarget = nestedTarget
+								resumeNestedTargetTail = nestedTail
+								resumeNestedTargetFound = true
+								found = true
+							}
+						}
+					}
+					if found {
+						break
+					}
+				}
+				if !found {
 					return fmt.Errorf("resume label not found: %s", resume.label)
 				}
 			}
@@ -8341,10 +8362,11 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 				// Error-handler dispatch may have replaced a nested lexical owner
 				// with its handler tail. A named Resume is procedure-wide, so
 				// restore the original stream before applying the resolved target.
-				if frame.procedureStatements != nil {
-					frame.statements = cloneStatementSlice(frame.procedureStatements)
-					frame.labels = cloneStatementLabels(frame.procedureLabels)
-				}
+				// Continue from the same procedure stream that actually
+				// resolved the target. Do not restore a stale frame-local
+				// snapshot after resolving against the active procedure owner.
+				frame.statements = cloneStatementSlice(resumeStatements)
+				frame.labels = cloneStatementLabels(resumeLabels)
 				if resumeStatefulTargetFound {
 					// Entering a For/For Each body by label bypasses its
 					// initializer. Execute from the target through its
@@ -8394,7 +8416,7 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 					}
 				}
 				if resumeNestedTargetFound {
-					frame.statements = spliceStatementTail(frame.statements, resumeLabelTarget, resumeNestedTargetTail)
+					frame.statements = spliceStatementTail(resumeStatements, resumeLabelTarget, resumeNestedTargetTail)
 					frame.labels = make(map[string]int)
 					if err := frame.indexLabels(); err != nil {
 						return err
