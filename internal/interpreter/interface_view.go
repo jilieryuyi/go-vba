@@ -427,9 +427,20 @@ func (v *classInterfaceView) invokeCall(name string, call *ast.CallExpression, c
 	if err != nil {
 		return runtime.Variant{}, err
 	}
-	previousObject := caller.currentObject
+	// Argument expressions execute in the caller's context, while the
+	// Private implementation member's access check runs in the declaring
+	// project's context. Mark the receiver as current in both contexts so
+	// cross-project interface dispatch receives the same internal-caller
+	// privilege as same-project interface dispatch.
+	previousCallerObject := caller.currentObject
 	caller.currentObject = runtime.ObjectValue(v.instance)
-	defer func() { caller.currentObject = previousObject }()
+	ownerContext := v.instance.context
+	previousOwnerObject := ownerContext.currentObject
+	ownerContext.currentObject = runtime.ObjectValue(v.instance)
+	defer func() {
+		ownerContext.currentObject = previousOwnerObject
+		caller.currentObject = previousCallerObject
+	}()
 	return v.instance.invokeCall(actual.Name, &forwarded, caller)
 }
 
