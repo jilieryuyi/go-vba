@@ -2291,13 +2291,14 @@ func TestGoSubReturnRestoresNestedLoopAndWithExecutionFrame(t *testing.T) {
 	program := parseStatementsForContext(
 		"For i = 1 To 1\n" +
 			"While i = 1\n" +
+			// Change the loop condition before entering the nested With/GoSub
+			// continuation. The loop then has one bounded iteration even when
+			// the resumed body is re-entered while unwinding its nested frames.
+			"i = 2\n" +
 			"With target\n" +
 			"GoSub Handler\n" +
 			".Value = .Value + 1\n" +
 			"End With\n" +
-			// Change the While condition before its next check; otherwise the
-			// enclosing For counter cannot advance and this fixture loops forever.
-			"i = 2\n" +
 			"Wend\n" +
 			"Next i\n" +
 			"GoTo Done\n" +
