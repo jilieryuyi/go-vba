@@ -8092,6 +8092,10 @@ func TestRecursiveHandlersEscalateSecondaryErrorsOneActivationAtATime(t *testing
 		}
 	}
 
+	// Seed a non-default caller policy so the recursive activation unwind
+	// proves that each callee restores the caller's Resume Next mode.
+	ctx.resumeState.resumeNext = true
+
 	err := ctx.Execute(parseStatementsForContext("RecurseAndEscalate 3"))
 	if err == nil {
 		t.Fatal("outermost activation should propagate its handler's secondary error")
