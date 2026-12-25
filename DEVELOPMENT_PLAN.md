@@ -8065,3 +8065,20 @@ NaN
 | Nested branch helper regression | Added direct If-tail lookup test | 0% local test | Added, pending test |
 
 **Verification boundary:** Source/test edits only; latest report does not include these commits. Ignore CI/Actions.
+
+
+### 2026-12-26 — Follow-up: bind procedure label namespace to pending Resume recovery
+
+- [x] Added an immutable procedure statement/label snapshot to `resumeExecutionState`. When a procedure-level error handler is entered, capture the owning frame's original procedure namespace (falling back to the active owner). Named Resume now probes this recovery-owned snapshot before frame-local candidates, so nested/borrowed handler frames cannot lose the procedure labels needed by Resume.
+- [x] Clone the saved namespace with resume-state snapshots and clear it when a named Resume consumes the pending recovery.
+- [ ] Re-run `TestResumeLabelTargetsNestedIfLabel` and the related Resume/On Error interpreter tests.
+- [ ] Re-run `TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPreservesDestination`. The supplied failure still says `want 1`, while current `main` has the Binary raw `io.Seeker` expectation set to zero and separately checks VBA `Seek == 1`; that report therefore appears to come from a checkout predating commit `45b57393`.
+- [ ] Run `go test ./internal/interpreter` and `go test ./... -json -timeout=300s`. No Go tests were executed in this environment; no pass is claimed.
+
+| Work item | Implementation | Verification | Status |
+|---|---:|---:|---|
+| Resume recovery namespace | Snapshot procedure labels alongside pending recovery and use them for named Resume | 0% local test | Implemented, pending test |
+| Binary cursor assertion | Raw zero-based stream offset plus separate one-based VBA Seek assertion | Report is stale relative to main | Implemented, pending current-checkout test |
+| Interpreter/full suite | Not run here | 0% | Pending |
+
+**Verification boundary:** GitHub source edits only. The latest supplied report does not include the current Binary cursor assertion change. Ignore CI/Actions.
