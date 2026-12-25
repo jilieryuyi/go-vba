@@ -1,3 +1,27 @@
+## 2026-12-26 — Control-flow trace refinement (406 failures)
+
+- [x] Rechecked the latest report: all three previously tracked interpreter failures remain; total failures increased from 405 to 406.
+- [x] Traced the current GoSub/Resume implementation in `context.go` and `execution_frame.go`. A nested Select-body GoSub borrows the procedure stream by pushing a return frame, swapping the nested frame's statement/label stream, and marking `swappedScope`. A direct fault in that borrowed stream saves the live GoSub stack and the current procedure-relative PC; Resume takes that recovery payload and, for a plain `Resume`, parks the borrowed frame at the saved PC. The static control-flow path therefore appears to support retry; the remaining failure requires runtime evidence about whether the handler's repair assignment is visible in the retried expression and whether the assignment dispatch is reached again.
+- [x] Verified `takeRecovery` transfers `index`, retry/continuation slices, GoSub frames, and With snapshots together, then clears only the one-shot payload. This rules out a simple omission of GoSub frames from the transfer helper.
+- [x] Traced the second-Selector handler path: after a Resume is consumed, `handlerActive` is cleared; a subsequent selector fault should be eligible for the still-configured error label. If the handler itself raises while active, the final error path clears the handler configuration and returns that error. The observed nil result means the next selector fault is not reaching that expected path, or its error is being consumed earlier; the next diagnostic must capture `resumeNext`, `errorLabel`, and `handlerActive` at the selector-fault boundary and handler entry.
+- [x] Reconfirmed the ParamArray planner intentionally rejects any non-empty argument Name, and the host adapter copies `HostCallArgument.Name` without normalization beyond the planner's trim. The source-level test's value-only literals still conflict with the reported rejection. No rule change is appropriate until the actual Name values at runtime are observed.
+- [ ] Add narrowly scoped test diagnostics (prefer test-local hooks/helpers over permanent production logging) for the GoSub retry dispatch and handler repair visibility; remove diagnostic scaffolding after isolating the state transition.
+- [ ] Add narrowly scoped assertions around the second selector fault and second handler entry, including the three error-mode fields and the returned error number.
+- [ ] Locate the public `HostCallArgument` declaration and instrument the exact host adapter/planner boundary in a focused test to identify why a zero-value Name is observed as non-empty.
+- [ ] Apply only root-cause fixes, then run focused and full Go tests in a Go-capable environment; ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| GoSub caller error-mode restoration | Not present in latest failure; prior fixture remains | 95% |
+| GoSub faulting assignment retry | Static borrowed-frame path traced; runtime retry/repair visibility unresolved | 35% |
+| Second Selector Err.Raise propagation | Expected error-handler transition traced; earlier consumption point unresolved | 35% |
+| Host ParamArray argument-name discrepancy | Adapter/planner contract confirmed; actual argument Name unexplained | 45% |
+| Focused/full Go tests | Not run in this environment | 0% |
+
+No production-code change is made in this pass: the source inspection narrows the expected transitions but does not yet identify which runtime state/value diverges. Do not weaken positional-only ParamArray validation or alter handler policy based on the current evidence. No local Go tests were run; CI/Actions remain ignored.
+
+---
+
 ## 2026-12-26 — Repeated regression report (405 failures)
 
 - [x] Compared the new report with the preceding run: the same three interpreter failures remain. The total reported failures changed from 404 to 405; this count change alone does not establish that any particular regression was fixed or introduced.
