@@ -14697,21 +14697,22 @@ func TestRecoveryGateIdentityRejectsRootRelativeEntryReplacement(t *testing.T) {
 	if err := os.WriteFile(path, []byte("original gate"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	// This test exercises identity comparison after an adversarial replacement.
-	// Use the ordinary shared-delete file open rather than the production gate
-	// opener, whose deliberate omission of FILE_SHARE_DELETE must prevent rename
-	// while a cooperating process holds the gate.
-	locked, err := os.OpenFile(path, os.O_RDWR, 0600)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer locked.Close()
+	// Rename only after closing the original pathname handle. Windows filesystems
+	// may reject the rename even for an ordinary Go file handle, independently
+	// of the production gate's stricter no-delete-sharing contract.
 	if err := os.Rename(path, filepath.Join(root, "old.gate")); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(path, []byte("replacement"), 0600); err != nil {
 		t.Fatal(err)
 	}
+	// Reopen the moved original entry so validation compares its pinned identity
+	// with the replacement now occupying operation.gate.
+	locked, err := os.OpenFile(filepath.Join(root, "old.gate"), os.O_RDWR, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer locked.Close()
 	if err := validateHostArgumentTransactionMutationBatchRecoveryGateIdentityAtRoot(root, identity, "operation.gate", locked); err == nil {
 		t.Fatal("identity validation accepted a replacement gate inode")
 	}
