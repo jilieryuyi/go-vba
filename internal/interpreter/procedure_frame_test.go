@@ -672,32 +672,38 @@ func TestContextCloseRetainsActivationEnqueuedDuringDetachedCleanup(t *testing.T
 // Source: internal/interpreter/procedure_frame_cleanup_token_identity_test.go
 var errProcedureFrameTokenRetry = errors.New("procedure frame release failed once")
 
-type procedureFrameTokenRetryObject struct {
+type procedureFrameTokenRetryState struct {
 	attempts int
 	closed   bool
+}
+
+type procedureFrameTokenRetryObject struct {
+	state  *procedureFrameTokenRetryState
+	closed bool
 }
 
 func (*procedureFrameTokenRetryObject) VBATypeName() string { return "ProcedureFrameTokenRetry" }
 
 func (o *procedureFrameTokenRetryObject) CloneAutomationObjectReference() (runtime.Object, error) {
-	return &procedureFrameTokenRetryObject{}, nil
+	return &procedureFrameTokenRetryObject{state: o.state}, nil
 }
 
 func (o *procedureFrameTokenRetryObject) Close() error {
 	if o.closed {
 		return nil
 	}
-	o.attempts++
-	if o.attempts == 1 {
+	o.state.attempts++
+	if o.state.attempts == 1 {
 		return errProcedureFrameTokenRetry
 	}
 	o.closed = true
+	o.state.closed = true
 	return nil
 }
 
 func TestProcedureFrameCleanupKeepsTokenIdentityAcrossRetry(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	object := &procedureFrameTokenRetryObject{}
+	object := &procedureFrameTokenRetryObject{state: &procedureFrameTokenRetryState{}}
 	frame := NewEnvironment()
 	if err := frame.Declare("owned", runtime.ObjectValue(object), false); err != nil {
 		t.Fatalf("declare owned object: %v", err)
@@ -751,8 +757,8 @@ func TestProcedureFrameCleanupKeepsTokenIdentityAcrossRetry(t *testing.T) {
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("second Close should complete retained frame cleanup: %v", err)
 	}
-	if object.attempts != 2 || !object.closed {
-		t.Fatalf("object cleanup attempts=%d closed=%v, want 2/true", object.attempts, object.closed)
+	if object.state.attempts != 2 || !object.state.closed {
+		t.Fatalf("object cleanup attempts=%d closed=%v, want 2/true", object.state.attempts, object.state.closed)
 	}
 	if frame.contextCleanupToken != nil {
 		t.Fatal("successful frame cleanup retained its Environment token")
@@ -857,8 +863,8 @@ func TestProcedureFrameCleanupFailureDuringPanicIsRetriedByContextClose(t *testi
 	if len(ctx.pendingFrameCleanup) != 1 {
 		t.Fatalf("pending activation cleanup scopes after failed Close = %d, want 1", len(ctx.pendingFrameCleanup))
 	}
-	if state.releases != 1 {
-		t.Fatalf("successful Releases after first context Close = %d, want 1 (caller reference only)", state.releases)
+	if state.releases != 0 {
+		t.Fatalf("successful Releases after first context Close = %d, want 0 while the failed activation still blocks parent Environment teardown", state.releases)
 	}
 
 	if err := ctx.Close(); err != nil {
