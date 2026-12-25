@@ -1,3 +1,4 @@
+- [x] Cleared the one-shot rejected-Commit retry marker on successful Commit/Rollback terminal publication, preventing it from leaking into later post-terminal Stage calls.
 ## 2026-12-26 — Follow-up: terminal retry ownership and marker hygiene
 
 - [x] Prevented Commit's isolated owner batches from independently triggering the generic terminal clone retry. Commit now owns exactly one explicit clone-only retry pass, avoiding a duplicate attempt when the isolated cleanup batch also finishes.
