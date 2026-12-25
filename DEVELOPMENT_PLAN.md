@@ -4502,3 +4502,22 @@ No production code was changed in this follow-up, and no Go test pass is claimed
 | Full repository verification | Pending local execution | 0% |
 
 No Go tests were executed in this GitHub-only session. The source changes are committed, not yet locally verified. CI/Actions results remain ignored.
+
+
+### Follow-up: owned-reference initial Close duplicate-Release path re-audit (2026-12-25)
+
+- [x] Traced `AutomationOwnedReferenceCell.Close` through `AutomationOwnedValue.Close`, `AutomationResourceScope.Close`, and `AutomationResource.Close` on current `main`.
+- [x] Confirmed the simple one-owner/one-scope path detaches the owner's primary cleanup scope once; `AutomationOwnedValue.Close` invokes each detached scope once, and the scope schedules each registered resource once.
+- [x] Confirmed `AutomationResource.Close` serializes a resource attempt and returns without invoking its cleanup callback again while that same resource is already closing. A failed callback remains attached for a later explicit Close/retry.
+- [x] Re-read `TestAutomationOwnedReferenceCellConcurrentRetrySerializesRelease`: its callback blocks on callback #2, while the initial `cell.Close()` is expected to produce only callback #1. The test setup adopts one initial VT_UNKNOWN owner and does not intentionally seed a pending owner/scope before Close.
+- [ ] The observed second callback before the initial Close returns is not explained by the current simple path. Obtain the exact local `git rev-parse HEAD`, `git status --short`, and current local blobs for `automation_owned_reference.go`, `automation_owned_value.go`, `automation_resources.go`, plus the complete all-goroutine timeout dump. Include callback count and resource/scope identity if the runner can instrument them.
+- [ ] Only after reproducing the duplicate on the exact current-main source, add a focused regression in the existing `internal/runtime/automation_owned_reference_test.go` and fix the duplicate admission/queue source without weakening non-blocking retry, LIFO order, or failed-Release retention.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Current-main Close/owner/scope/resource call-chain audit | Complete | 100% |
+| Explain second callback during initial Close | Unresolved; simple path does not reproduce by source inspection | 60% |
+| Evidence-backed regression/fix | Pending exact local reproduction | 0% |
+| Local runtime and race verification | Pending local Go execution | 0% |
+
+No code or test changes were made for this item. This is a source audit only; no Go test pass is claimed. CI/Actions results remain ignored.
