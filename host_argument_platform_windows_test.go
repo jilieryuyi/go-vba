@@ -555,8 +555,8 @@ func TestWindowsTransactionStorePublicationStageFailuresAreObservable(t *testing
 			if tt.failStage == "unlink" && unlinkCalls != 2 {
 				t.Fatalf("unlink calls=%d, want initial failure plus deferred cleanup retry", unlinkCalls)
 			}
-			if _, statErr := temp.Stat(); !errors.Is(statErr, os.ErrClosed) {
-				t.Fatalf("staging handle stat error=%v, want closed handle", statErr)
+			if _, statErr := temp.Stat(); !errors.Is(statErr, os.ErrClosed) && !errors.Is(statErr, syscall.ERROR_INVALID_HANDLE) {
+				t.Fatalf("staging handle stat error=%v, want closed handle (os.ErrClosed or Windows ERROR_INVALID_HANDLE)", statErr)
 			}
 			if _, statErr := os.Stat(path); !errors.Is(statErr, os.ErrNotExist) {
 				t.Fatalf("staging path stat error=%v, want staging entry removed by cleanup", statErr)
@@ -1148,8 +1148,11 @@ func TestWindowsWALLeaseMarkerRemovalUsesVerifiedEntryHandle(t *testing.T) {
 	if err := os.WriteFile(markerPath, []byte("owned-marker"), 0600); err != nil { t.Fatal(err) }
 	directoryInfo, err := os.Stat(root)
 	if err != nil { t.Fatal(err) }
-	markerInfo, err := os.Lstat(markerPath)
+	markerHandle, err := os.Open(markerPath)
 	if err != nil { t.Fatal(err) }
+	markerInfo, statErr := markerHandle.Stat()
+	closeErr := markerHandle.Close()
+	if statErr != nil || closeErr != nil { t.Fatalf("capture original marker identity: stat=%v close=%v", statErr, closeErr) }
 
 	if err := removeHostArgumentTransactionWALLeaseMarker(markerPath, directoryInfo, markerInfo); err != nil {
 		t.Fatalf("remove marker through verified entry handle: %v", err)
@@ -1357,9 +1360,14 @@ func TestWindowsRecoveryTempCleanupRejectsReplacementAfterEnumeration(t *testing
 	if err := os.WriteFile(path, payload, 0600); err != nil {
 		t.Fatal(err)
 	}
-	originalInfo, err := os.Lstat(path)
+	originalHandle, err := os.Open(path)
 	if err != nil {
 		t.Fatal(err)
+	}
+	originalInfo, statErr := originalHandle.Stat()
+	closeErr := originalHandle.Close()
+	if statErr != nil || closeErr != nil {
+		t.Fatalf("capture enumerated temp identity: stat=%v close=%v", statErr, closeErr)
 	}
 
 	err = cleanupRecoveryTempsAtRootWithEnumerationHook(root, rootInfo, []string{".recovery-lease-key-"}, func() error {
@@ -1375,9 +1383,14 @@ func TestWindowsRecoveryTempCleanupRejectsReplacementAfterEnumeration(t *testing
 	if err != nil || !bytes.Equal(replacement, payload) {
 		t.Fatalf("replacement temp changed: data=%q err=%v", replacement, err)
 	}
-	movedInfo, err := os.Lstat(displaced)
-	if err != nil || !os.SameFile(originalInfo, movedInfo) {
-		t.Fatalf("enumerated original temp identity was not preserved: info=%v err=%v", movedInfo, err)
+	movedHandle, err := os.Open(displaced)
+	if err != nil {
+		t.Fatalf("open displaced original temp: %v", err)
+	}
+	movedInfo, statErr := movedHandle.Stat()
+	closeErr = movedHandle.Close()
+	if statErr != nil || closeErr != nil || !os.SameFile(originalInfo, movedInfo) {
+		t.Fatalf("enumerated original temp identity was not preserved: info=%v stat=%v close=%v", movedInfo, statErr, closeErr)
 	}
 }
 
