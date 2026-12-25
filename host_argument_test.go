@@ -8794,6 +8794,9 @@ func TestWALLeaseReceiptCrashReopenPreservesPreparedRecoveryBoundary(t *testing.
 
 	leases, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(root, "leases"))
 	if err != nil { t.Fatal(err) }
+	defer func() {
+		if err := leases.Close(); err != nil { t.Errorf("close reopened recovery lease store: %v", err) }
+	}()
 	if _, err := leases.Acquire(context.Background(), request); !errors.Is(err, ErrHostArgumentTransactionMutationBatchRecoveryOwned) {
 		t.Fatalf("lease acquisition after crash=%v; want stale owner marker to fail closed", err)
 	}
@@ -9141,6 +9144,7 @@ func TestDirectorySyncModeIsExplicitAcrossDurableStores(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer func() { if err := leases.Close(); err != nil { t.Errorf("close lease store: %v", err) } }()
 	leaseCapabilities := leases.DurabilityCapabilities()
 	if leases.DirectorySyncSupported() != walSnapshotDirectorySyncSupported() {
 		t.Fatalf("lease and WAL directory-sync capability differ: lease=%t WAL=%t", leases.DirectorySyncSupported(), walSnapshotDirectorySyncSupported())
@@ -9154,6 +9158,7 @@ func TestDirectorySyncModeIsExplicitAcrossDurableStores(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer func() { if err := manifests.Close(); err != nil { t.Errorf("close manifest store: %v", err) } }()
 	manifestCapabilities := manifests.DurabilityCapabilities()
 	if manifestCapabilities.DirectoryEntrySync != walSnapshotDirectorySyncSupported() {
 		t.Fatalf("manifest and WAL directory-sync capability differ: manifest=%t WAL=%t", manifestCapabilities.DirectoryEntrySync, walSnapshotDirectorySyncSupported())
@@ -9167,6 +9172,7 @@ func TestDirectorySyncModeIsExplicitAcrossDurableStores(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer func() { if err := evidence.Close(); err != nil { t.Errorf("close evidence store: %v", err) } }()
 	evidenceCapabilities := evidence.DurabilityCapabilities()
 	if evidenceCapabilities.DirectoryEntrySync != walSnapshotDirectorySyncSupported() {
 		t.Fatalf("evidence and WAL directory-sync capability differ: evidence=%t WAL=%t", evidenceCapabilities.DirectoryEntrySync, walSnapshotDirectorySyncSupported())
@@ -9200,6 +9206,7 @@ func TestInspectHostArgumentTransactionDurability(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer func() { if err := leaseStore.Close(); err != nil { t.Errorf("close lease store: %v", err) } }()
 	walRegistry, err := OpenWALHostArgumentTransactionOperationRegistry(filepath.Join(root, "registry.wal"))
 	if err != nil {
 		t.Fatal(err)
