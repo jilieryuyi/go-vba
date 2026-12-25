@@ -14534,6 +14534,17 @@ func TestRecoveryEpochIncrementRejectsReplacementRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Pin the original directory identity so Windows cannot recycle its file
+	// ID after the rename and make the replacement appear to be the same root.
+	pinnedRoot, err := openHostArgumentTransactionStoreDirectory(root, info)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pinnedRoot.Close()
+	info, err = pinnedRoot.Stat()
+	if err != nil {
+		t.Fatal(err)
+	}
 	original := filepath.Join(parent, "leases-original")
 	if err := os.Rename(root, original); err != nil {
 		t.Fatal(err)
