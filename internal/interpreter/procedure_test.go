@@ -1801,7 +1801,6 @@ func TestParamArrayIsExclusiveWithOptionalAndOptionalParametersMustBeTrailing(t 
 	cases := []struct {
 		name       string
 		parameters []*ast.Parameter
-		call       string
 	}{
 		{
 			name: "ParamArray cannot follow Optional",
@@ -1809,7 +1808,6 @@ func TestParamArrayIsExclusiveWithOptionalAndOptionalParametersMustBeTrailing(t 
 				{Name: "prefix", Passing: ast.ByVal, Optional: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 				{Name: "items", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 			},
-			call: "Invalid(1)",
 		},
 		{
 			name: "required parameter cannot follow Optional",
@@ -1817,7 +1815,6 @@ func TestParamArrayIsExclusiveWithOptionalAndOptionalParametersMustBeTrailing(t 
 				{Name: "first", Passing: ast.ByVal, Optional: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 				{Name: "second", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
 			},
-			call: "Invalid(1, 2)",
 		},
 	}
 	for _, tc := range cases {
