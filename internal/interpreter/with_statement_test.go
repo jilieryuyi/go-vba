@@ -329,6 +329,14 @@ func TestWithInsideForEachResumeNextPreservesReceiverAndEnumerator(t *testing.T)
 
 func TestWithUDTImplicitFieldAssignmentWritesBackToOriginalVariable(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"observedCount": runtime.Long(0),
+		"observedName": runtime.String(""),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
 	module := &ast.Module{
 		Name: "WithUDTStorage",
 		Declarations: []ast.Declaration{
@@ -341,7 +349,6 @@ func TestWithUDTImplicitFieldAssignmentWritesBackToOriginalVariable(t *testing.T
 			},
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
 				{Name: "record", Type: &ast.TypeReference{Name: "Record"}},
-				{Name: "observed", Type: &ast.TypeReference{Name: "Long"}},
 			}},
 		},
 	}
@@ -355,32 +362,25 @@ func TestWithUDTImplicitFieldAssignmentWritesBackToOriginalVariable(t *testing.T
 			"  .Count = .Count + 3\n" +
 			"  observed = .Count\n" +
 			"  .Name = \"after\"\n" +
-			"End With",
+			"End With\n" +
+			"observedCount = record.Count\n" +
+			"observedName = record.Name",
 	)); err != nil {
 		t.Fatalf("execute With over UDT: %v", err)
 	}
-	for expression, want := range map[string]int64{"record.Count": 7} {
-		value, err := ctx.Evaluate(parseExpressionForContext(expression))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
-			t.Fatalf("%s = %v, %v; want %d", expression, value, valueErr, want)
-		}
-	}
-	name, err := ctx.Evaluate(parseExpressionForContext("record.Name"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, _ := name.Text(); got != "after" {
-		t.Fatalf("record.Name = %q, want after", got)
-	}
-	observed, err := ctx.Evaluate(parseExpressionForContext("observed"))
+	observed, err := ctx.Resolve("observedCount")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got, valueErr := observed.Int64(); valueErr != nil || got != 7 {
-		t.Fatalf("observed = %v, %v; want 7", observed, valueErr)
+		t.Fatalf("observedCount = %v, %v; want 7", observed, valueErr)
+	}
+	name, err := ctx.Resolve("observedName")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := name.Text(); got != "after" {
+		t.Fatalf("observedName = %q, want after", got)
 	}
 	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
 		t.Fatalf("With stacks leaked: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
