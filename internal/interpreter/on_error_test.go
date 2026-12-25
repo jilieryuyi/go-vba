@@ -5809,7 +5809,7 @@ func TestOnErrorResumeRetriesFaultingStatementInsideNestedIf(t *testing.T) {
 		if err != nil {
 			t.Fatalf("resolve %s: %v", name, err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v (%v); want %d", name, value, valueErr, want)
 		}
 	}
