@@ -1,3 +1,18 @@
+## 2026-12-26 — Reconcile repeated static/Optional failures against current main
+
+- [x] Verified live `main` HEAD: `cd49e997ef2d05fa32651961f3b9138ee22c3ba1`.
+- [x] Re-read both current test files and confirmed all three reported failures are from the pre-correction test bodies:
+  - `TestInvalidFunctionReturnTypeDoesNotAllocateStaticEnvironment` now expects the registration-time diagnostic with message prefix `register invalid return type`; the report still shows the old `register module` fatal path.
+  - `TestStaticFunctionPanicUnwindsFrameAndPreservesStaticLocals` now calls `assertProcedureFrameRestoredWithoutHandler` after both invocations. The report's two failures correspond to the old ResumeNext-required helper.
+  - `TestOptionalTypedParameterRequiresDefault` now expects registration-time validation with `typed Optional declaration error`; the report still shows the old `module declarations` registration fatal path.
+- [x] No further source change is appropriate: the submitted failures do not reproduce the current `main` source and changing production behavior to satisfy them would contradict the existing declaration validation contract.
+- [ ] Test runner must fetch/reset to the exact current main revision and print `git rev-parse HEAD` before running tests. Expected revision: `cd49e997ef2d05fa32651961f3b9138ee22c3ba1`.
+- [ ] Once a current-HEAD run is available, continue with the first genuinely new failing test. Focused, package, and full local tests remain unexecuted; CI/Actions are ignored.
+
+Verification: this is a stale-checkout/source-version mismatch, not evidence of a new regression in the current test source. No Go test pass is claimed.
+
+---
+
 ## 2026-12-26 — Follow-up: static setup and Optional declaration test corrections
 
 - [x] `TestInvalidFunctionReturnTypeDoesNotAllocateStaticEnvironment`: unknown return types are rejected during `RegisterModule`, before a module runtime or procedure is published. The test now asserts the declaration diagnostic, atomic registration, and unchanged execution/caller state instead of expecting an invalid declaration to become callable and fail during invocation.
