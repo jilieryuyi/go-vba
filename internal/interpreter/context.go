@@ -403,6 +403,7 @@ type EvaluationContext struct {
 	currentObject            runtime.Variant
 	withStack                []runtime.Variant
 	withReceiverEvaluationDepth int
+	withReceiverEvaluationCallDepth int
 	withCellStack            []*variable
 	errState                 *errState
 	callDepth                int
@@ -1293,8 +1294,13 @@ func (c *EvaluationContext) executeWith(statement *ast.WithStatement) (resultErr
 	// scope active across nested calls in the receiver expression, then restore
 	// it even when evaluation fails or panics.
 	receiver, err := func() (runtime.Variant, error) {
+		previousCallDepth := c.withReceiverEvaluationCallDepth
 		c.withReceiverEvaluationDepth++
-		defer func() { c.withReceiverEvaluationDepth-- }()
+		c.withReceiverEvaluationCallDepth = c.callDepth + 1
+		defer func() {
+			c.withReceiverEvaluationDepth--
+			c.withReceiverEvaluationCallDepth = previousCallDepth
+		}()
 		return c.Evaluate(statement.Receiver)
 	}()
 	if err != nil {
@@ -4461,7 +4467,7 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 		}
 		objectType := c.declaredObjectType(procedure.ReturnType)
 		if objectType != "" && value.Kind() == runtime.ObjectKind &&
-			!(c.withReceiverEvaluationDepth > 0 && strings.EqualFold(objectType, "Object")) {
+			!(c.withReceiverEvaluationDepth > 0 && c.callDepth == c.withReceiverEvaluationCallDepth && strings.EqualFold(objectType, "Object")) {
 			value, err = interfaceViewValue(value, objectType)
 			if err != nil {
 				return runtime.Variant{}, err
@@ -4474,7 +4480,7 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 		// an otherwise valid Property Get/Function result into a failed call.
 		// The caller becomes the sole owner and performs the normal release at
 		// its own expression/With boundary, where Resume Next can handle it.
-		if c.withReceiverEvaluationDepth > 0 && value.Kind() == runtime.ObjectKind &&
+		if c.withReceiverEvaluationDepth > 0 && c.callDepth == c.withReceiverEvaluationCallDepth && value.Kind() == runtime.ObjectKind &&
 			(objectType == "" || strings.EqualFold(objectType, "Object")) {
 			if transferred, ok, transferErr := frame.takeOwnedValue(procedure.Name); transferErr != nil {
 				return runtime.Variant{}, transferErr
