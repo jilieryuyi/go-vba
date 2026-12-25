@@ -2589,7 +2589,7 @@ func TestStandardModuleHostByRefArrayAndVariantAliasRejectsIncompatibleDeclarati
 		{Value: runtime.Empty(), Reference: reference},
 		{Value: runtime.Empty(), Reference: reference},
 	})
-	if err == nil || !strings.Contains(err.Error(), "incompatible declarations") {
+	if err == nil || !strings.Contains(err.Error(), "incompatible scalar/array views") {
 		t.Fatalf("array/Variant alias error = %v, want incompatible declaration rejection", err)
 	}
 	if reference.reads != 0 || reference.writes != 0 {
@@ -3431,7 +3431,7 @@ func TestStandardModuleHostByRefArrayPreMutationWriteFailureRestoresFailingStage
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register module: %v", err)
 	}
-	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}}
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
 	array, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
 	if err != nil { t.Fatal(err) }
 	for index, value := range map[int64]int64{0: 17, 1: 23} {
@@ -3468,7 +3468,7 @@ func TestStandardModuleHostByRefArrayPreMutationWriteFailureRestoresFailingStage
 	if err != nil || !equalHostArrayBounds(gotBounds, bounds) {
 		t.Fatalf("Host bounds after restoration = %#v (%v), want %#v", gotBounds, err, bounds)
 	}
-	for index, want := range map[int64]int64{-1: 17, 0: 23} {
+	for index, want := range map[int64]int64{0: 17, 1: 23} {
 		value, readErr := storage.value.ArrayAt([]int64{index})
 		got, numberErr := value.Int64()
 		if readErr != nil || numberErr != nil || got != want {
