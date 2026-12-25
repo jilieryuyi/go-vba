@@ -16,8 +16,10 @@ import (
 // succeeds, so a local runtime-registration error cannot mutate target graphs.
 //
 // referencedContexts is keyed by the importing project's reference alias.
-// References that point to type libraries rather than loaded VBA Projects do
-// not require an EvaluationContext.
+// Runtime contexts are required only for references used for execution. A
+// loaded project may be referenced solely for compile-time type imports or
+// auto-registered Class dependencies, in which case no runtime context is
+// necessary.
 func NewEvaluationContextFromProject(
 	model *project.Project,
 	referencedContexts map[string]*EvaluationContext,
@@ -111,7 +113,12 @@ func resolveProjectRuntimeTargets(model *project.Project, supplied map[string]*E
 		key := normalizeIdentifier(strings.TrimSpace(reference.Name))
 		target := targets[key]
 		if target == nil {
-			return nil, fmt.Errorf("VBA project %q reference %q has no runtime context", model.Name, reference.Name)
+			// Semantic project references also serve compile-time purposes:
+			// imported UDT/Enum declarations and discovered Class dependencies
+			// are materialized into this context by importReferencedTypesUsedByProject.
+			// Do not require a separately bootstrapped runtime context unless
+			// the caller actually supplied one for executable project dispatch.
+			continue
 		}
 		// Contexts created through NewEvaluationContextFromProject carry an
 		// immutable project identity. When supplied, it must agree with the
