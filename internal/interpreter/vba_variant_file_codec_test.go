@@ -211,9 +211,13 @@ func TestVBAFileVariantStringArraysRemainAdjacentRecords(t *testing.T) {
 			secondBytes, err := encodeVBAFileVariantArrayElements(second, random)
 			if err != nil { t.Fatal(err) }
 			stream := append(append([]byte(nil), firstBytes...), secondBytes...)
-			gotFirst, err := decodeVBAFileVariantArrayInto(makeArray("x", "y"), stream[:len(firstBytes)], random)
+			// Binary Variant Strings have no per-value length prefix: Get uses
+			// each destination String's declared width. Keep the destination
+			// element widths aligned with the encoded record while Random mode
+			// continues to use its on-stream length descriptors.
+			gotFirst, err := decodeVBAFileVariantArrayInto(makeArray("xxxxx", "xxxxxx"), stream[:len(firstBytes)], random)
 			if err != nil { t.Fatalf("decode first adjacent record: %v", err) }
-			gotSecond, err := decodeVBAFileVariantArrayInto(makeArray("a", "b", "c"), stream[len(firstBytes):], random)
+			gotSecond, err := decodeVBAFileVariantArrayInto(makeArray("xxxx", "xxxxxx", "xxxxxxx"), stream[len(firstBytes):], random)
 			if err != nil { t.Fatalf("decode second adjacent record: %v", err) }
 			for _, check := range []struct{ value runtime.Variant; want []string }{
 				{gotFirst, []string{"first", "record"}},
