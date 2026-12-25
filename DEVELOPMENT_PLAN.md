@@ -5716,3 +5716,22 @@ CI/Actions are intentionally ignored.
 | Full local Go suite | Pending local execution | 0% |
 
 CI/Actions are intentionally ignored.
+
+
+## 2026-12-26 — Reconcile repeated UDT failures against current main
+
+- [x] Re-fetched the exact current-main sources after the repeated failure report. `TestVBAUDTStreamRandomRejectsInvalidFixedArrayMembers` no longer contains the reported `expected fixed Variant array to be rejected` assertion; it now accepts the fixed Variant layout and retains the bounds rejection check.
+- [x] Confirmed current `NewVBAUDTStreamLayout` rejects dynamic String metadata with `ElementSize == 0 && Encoding != ""`.
+- [x] Confirmed current `VBAASCIIFileTextCodec.Encode` emits `non-ASCII character at byte offset ...`, matching the current test's `non-ASCII` assertion. The reported legacy wording `character at byte offset ...` is absent from the current codec implementation; the old `fixed String ANSI encoding` wrapper is also absent from the current UDT layout encoder.
+- [ ] User must synchronize local checkout to current main commit `5a1da2d94eba1c9fcb45ac05f00168ff872626c8` and rerun the three focused tests. The supplied output matches pre-fix source behavior and cannot validate the current-main changes.
+- [ ] After focused rerun, inspect any genuinely new failure against the exact commit tested; then run adjacent and full local Go suites. CI/Actions remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reconcile reported Variant assertion | Current main corrected; user's run still reports legacy assertion | 90% |
+| Reconcile dynamic String metadata validation | Current main contains the guard; rerun against synchronized checkout pending | 90% |
+| Reconcile ASCII diagnostic and wrapper | Current main contains corrected diagnostic; rerun pending | 90% |
+| Focused tests on current main | Awaiting synchronized local run | 0% |
+| Full local Go suite | Pending focused tests | 0% |
+
+CI/Actions are intentionally ignored.
