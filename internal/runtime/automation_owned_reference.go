@@ -318,14 +318,12 @@ func (cell *AutomationOwnedReferenceCell) retainRejectedOwner(owner *AutomationO
 			}
 		}
 	}
-	closed := cell.closed
 	cell.mu.Unlock()
 
 	// A rejected Write owns only the initial Release attempt. Even when Close
 	// has already made the cell terminal, retain a failed candidate for the
 	// caller's explicit RetryCleanup boundary; an implicit second Release here
 	// would make the rejection path perform two attempts before returning.
-	_ = closed
 	return errors.Join(cause, closeErr)
 }
 // Close releases the cell's currently owned value.
@@ -1815,6 +1813,13 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	}
 	for i := len(cells)-1; i >= 0; i-- { cells[i].mu.Unlock() }
 	automationOwnedReferenceCommitMu.Unlock()
+	// A successful Commit is a terminal cleanup boundary. Any deferred
+	// partial-Clone rollback retained by an earlier StageBatch gets one final
+	// attempt now that all admitted Stage operations have quiesced. Failed
+	// scopes remain queued for the caller's explicit RetryCleanup.
+	if len(tx.pendingCloneCleanup) != 0 {
+		tx.retryDeferredCloneAtQuiescence = true
+	}
 	tx.closed = true
 	tx.state = AutomationOwnedReferenceTransactionCommitted
 	ownersToClose = append(ownersToClose, tx.detachPrivateOwnersLocked()...)
