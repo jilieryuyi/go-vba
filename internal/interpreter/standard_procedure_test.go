@@ -3503,7 +3503,7 @@ func TestStandardModuleHostArrayReadSnapshotMustMatchMetadata(t *testing.T) {
 			actualBounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}},
 			metadataDefault: runtime.Long(0),
 			actualDefault: runtime.Double(0),
-			wantError: "storage element declaration differs from declared metadata",
+			wantError: "VBA array element declaration does not match metadata",
 		},
 	}
 	for _, tc := range cases {
@@ -3588,7 +3588,7 @@ func TestStandardModuleHostByRefArrayReadRejectsEnumIdentityDriftBeforeProcedure
 	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostArrayEnumReadSnapshotMismatch", "Mutate", []HostCallArgument{
 		{Value: runtime.Empty(), Reference: storage},
 	})
-	if err == nil || !strings.Contains(err.Error(), "storage element declaration differs from declared metadata") {
+	if err == nil || !strings.Contains(err.Error(), "VBA array element declaration does not match metadata") {
 		t.Fatalf("Host Enum identity drift error = %v", err)
 	}
 	if storage.reads != 1 || storage.writes != 0 {
@@ -3846,7 +3846,7 @@ func TestStandardModuleHostByRefScalarArrayIdentityCollisionRejectsBeforeRead(t 
 		{Value: runtime.Empty(), Reference: scalar},
 		{Value: runtime.Empty(), Reference: arrayRef},
 	})
-	if err == nil || !strings.Contains(err.Error(), "incompatible declarations") {
+	if err == nil || !strings.Contains(err.Error(), "incompatible scalar/array views") {
 		t.Fatalf("invoke error = %v, want incompatible scalar/array alias declaration", err)
 	}
 	if scalar.reads != 0 || scalar.writes != 0 || arrayRef.reads != 0 || arrayRef.writes != 0 {
