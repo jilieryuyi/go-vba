@@ -7093,3 +7093,22 @@ go test ./internal/interpreter -run 'TestOptionalDefaultsEvaluateAfterExplicitAr
 | Continue with next genuine failure | Blocked on synchronized test output | 0% |
 
 Verification note: the new report repeats the exact pre-fix source symptoms after commits `4eea5a59` and `2d2e4728` were already present on main. The contradictory source evidence is sufficient to identify stale checkout/build input; changing runtime behavior or weakening validation would be incorrect.
+
+
+## 2026-12-26 — Repair Optional ByRef test fixture isolation and frame assertions
+
+- [x] Fixed the class fixture collision in `TestOptionalByRefAccessorNestedMutationBeforeErrorRespectsStorageBoundary`: renamed its backing field from `captured` to `capturedState`, because VBA member names are case-insensitive and the class also exposes a `Captured` Property Get.
+- [x] Fixed `TestOptionalByRefNestedMutationUsesIntermediateErrorHandler` to observe its Standard Module private/module-level `captured` variable through a declared `ReadCaptured()` function instead of attempting to resolve that module variable as a root-context identifier.
+- [x] Made the caller error-mode precondition explicit in `TestOptionalDefaultsEvaluateAfterExplicitArgumentsInDeclarationOrder` by setting the caller's Resume Next state before invocation. The frame-restoration assertion checks restoration of that pre-existing caller state; this test is not intended to test the default error mode.
+- [ ] Run the three affected focused tests and the interpreter package on exact current `main`, then rerun the full suite. Ignore CI/Actions.
+- [ ] No local Go tests were executed in this workflow; no pass is claimed.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Class field/property name collision | Corrected in test fixture | 100% |
+| Module-level variable observation | Corrected via module accessor | 100% |
+| Caller Resume Next precondition | Explicitly initialized | 100% |
+| Focused local verification | Awaiting runner | 0% |
+| Full local verification | Awaiting focused tests | 0% |
+
+Verification note: these are test-fixture and assertion-precondition corrections. No production behavior was changed; the ByRef storage-boundary and nested-handler assertions remain intact.
