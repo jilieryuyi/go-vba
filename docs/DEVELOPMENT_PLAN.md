@@ -1,3 +1,24 @@
+## 2026-12-26 — Repeated regression output: verify tested checkout before further code changes
+
+- [x] Re-read all three failing areas from the current GitHub `main` after the new report.
+- [x] Confirmed `context.go` on main branches on `isArrayParameter` before scalar UDT validation and validates UDT array elements. The reported message `expected UDT TransferRecord, got Array` is emitted only by the scalar branch, so it cannot be emitted by this code when the test's `IsArray: true` is in effect.
+- [x] Confirmed the existing panic-handoff test on main expects cumulative attempts `first:2 second:1`; the report's `want 2/0` is from an older test body.
+- [x] Confirmed the year-9999 fixture on main is OA serial `2958465`. Current `DateFromOADate` accepts that serial and maps it to 9999-12-31; a repeat overflow therefore also indicates the tested runtime source is not the current main version (or that the test ran against a different checkout).
+- [ ] Before changing these fixes again, sync the local checkout to the exact main commit `ef736d62bdd406327a4eccabff03205c0da0e82f`, verify `git rev-parse HEAD`, and rerun the focused tests. Do not rewrite the already-correct main fixes based on output from an older checkout.
+- [ ] If the exact commit is present and the focused tests still fail, capture the full test output plus `git status --short` and investigate the new reproducible failure.
+- [ ] After focused tests pass, run adjacent module tests and then the full local suite; ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| UDT ByVal array binding | Main source fix confirmed; stale-checkout evidence in latest report | 90% |
+| Clone cleanup panic attempt accounting | Main assertion confirmed as 2/1; stale test evidence in latest report | 90% |
+| OA Date 9999 endpoint | Main fixture and runtime conversion inspected; local verification pending | 85% |
+| Exact-checkout synchronization and focused tests | Required before further code edits | 0% |
+| Adjacent and full local tests | Pending | 0% |
+
+Latest verified main commit at review time: `ef736d62bdd406327a4eccabff03205c0da0e82f`. CI/Actions were not consulted.
+---
+
 ## 2026-12-26 — Reconcile UDT ByVal array binding, clone-cleanup panic fixture, and OA Date endpoint
 
 - [x] Fixed typed UDT-array ByVal binding in `internal/interpreter/context.go`: array parameters now validate each element against the callee's UDT declaration identity instead of checking the Array container as a scalar UDT. Scalar UDT ByVal validation remains unchanged.
