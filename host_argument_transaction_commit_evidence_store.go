@@ -2,6 +2,7 @@ package govba
 
 import (
 	"bytes"
+	"sync"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -40,6 +41,7 @@ type HostArgumentTransactionCommitEvidenceStore interface {
 }
 
 type FileHostArgumentTransactionCommitEvidenceStore struct {
+	closeMu       sync.Mutex
 	root          string
 	rootIdentity  os.FileInfo
 	rootHandle    *os.File
@@ -85,7 +87,12 @@ func OpenFileHostArgumentTransactionCommitEvidenceStore(root string) (*FileHostA
 // Close releases the pinned directory handle. Callers must stop concurrent
 // store operations before closing; capability inspection remains available.
 func (s *FileHostArgumentTransactionCommitEvidenceStore) Close() error {
-	if s == nil || s.rootHandle == nil {
+	if s == nil {
+		return nil
+	}
+	s.closeMu.Lock()
+	defer s.closeMu.Unlock()
+	if s.rootHandle == nil {
 		return nil
 	}
 	handle := s.rootHandle
