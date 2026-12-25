@@ -1,3 +1,27 @@
+## 2026-12-26 — Windows transaction staging cleanup test seam
+
+- [x] Traced the reported Windows-only failures to the failure-injection test callback in root-level `host_argument_platform_windows_test.go`. The test substitutes the production handle-relative NT delete operation with path-based `os.Remove(path)`.
+- [x] Updated that test callback to retry path-based removal only after closing the staging handle when the first path removal fails. The production Windows unlink implementation remains handle-relative and unchanged; no transaction publication semantics were weakened.
+- [x] Kept the regression in the existing Windows platform test file; no new test file.
+- [x] Committed directly to `main`: `1fbe549825da289cfba0ae5ec7b5726ea2be8fd7`.
+- [ ] Run `TestWindowsTransactionStorePublicationStageFailuresAreObservable` on Windows and confirm sync/link/unlink-after-link cleanup removes the path while preserving the injected publication error.
+- [ ] Check whether the close-before-path-remove fallback causes an expected repeated-close cleanup diagnostic; if so, refine the test seam to use an idempotent close callback or a Windows handle-based test operation rather than weakening production error reporting.
+- [ ] Continue resolving the outstanding Select Case error propagation and Host ParamArray name-classification failures in their existing module files.
+- [ ] Run focused Windows tests, then the local full `go test ./... -json -timeout=300s`; ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify Windows staging cleanup failure mechanism | Test seam identified; production native unlink unchanged | 100% |
+| Correct path-based Windows test cleanup fallback | Committed; Windows execution pending | 85% |
+| Verify Windows publication stage failure matrix | Pending Windows run | 0% |
+| Select Case handler Err.Raise propagation | Pending | 15% |
+| Host ParamArray positional argument classification | Pending | 15% |
+| Focused and full local Go tests | Pending | 0% |
+
+No CI/Actions result was used. No production code change is claimed in this pass; Windows test execution is still required before marking the cleanup regression complete.
+
+---
+
 ## 2026-12-26 — Follow-up: nested GoSub Resume fixture and remaining Select/ParamArray failures
 
 - [x] Rechecked the new nested With/For Each/GoSub regression. Unlike the companion Select Case tests, `TestRepeatedResumeRetrySelectInsideGoSubPreservesNestedWithAndForEach` did not initialize the caller-owned `resumeNext` mode before asserting that the procedure activation restores it. This made the caller-state assertion invalid for its own setup.
