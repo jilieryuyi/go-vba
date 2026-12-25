@@ -1224,7 +1224,6 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingCloneCleanup() error 
 	remainingTokens := make([]*interpreter.CleanupDependencyToken, 0, len(pending))
 	var result error
 	blocked := false
-	progressed := false
 	for i := len(pending) - 1; i >= 0; i-- {
 		handle := pending[i]
 		var token *interpreter.CleanupDependencyToken
@@ -1266,10 +1265,9 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingCloneCleanup() error 
 			remaining = append(remaining, handle)
 			remainingTokens = append(remainingTokens, token)
 		} else {
-			progressed = true
 		}
 	}
-	if blocked && !progressed {
+	if blocked {
 		result = errors.Join(result, interpreter.ErrCleanupDependencyBlocked)
 	}
 	reversePendingCloneCleanup(remaining, remainingTokens)
@@ -1295,7 +1293,6 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingStageCleanup() error 
 	remainingTokens := make([]*interpreter.CleanupDependencyToken, 0, len(pending))
 	var result error
 	blocked := false
-	progressed := false
 	for i := len(pending) - 1; i >= 0; i-- {
 		value := pending[i]
 		var token *interpreter.CleanupDependencyToken
@@ -1334,10 +1331,9 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingStageCleanup() error 
 			remaining = append(remaining, value)
 			remainingTokens = append(remainingTokens, token)
 		} else {
-			progressed = true
 		}
 	}
-	if blocked && !progressed {
+	if blocked {
 		result = errors.Join(result, interpreter.ErrCleanupDependencyBlocked)
 	}
 	reversePendingStageCleanup(remaining, remainingTokens)
@@ -1363,7 +1359,6 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingDependentStageCleanup
 	remainingTokens := make([]*interpreter.CleanupDependencyToken, 0, len(pending))
 	var result error
 	blocked := false
-	progressed := false
 	for i := len(pending) - 1; i >= 0; i-- {
 		value := pending[i]
 		var token *interpreter.CleanupDependencyToken
@@ -1402,10 +1397,9 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingDependentStageCleanup
 			remaining = append(remaining, value)
 			remainingTokens = append(remainingTokens, token)
 		} else {
-			progressed = true
 		}
 	}
-	if blocked && !progressed {
+	if blocked {
 		result = errors.Join(result, interpreter.ErrCleanupDependencyBlocked)
 	}
 	reversePendingStageCleanup(remaining, remainingTokens)
