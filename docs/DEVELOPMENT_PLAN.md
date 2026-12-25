@@ -9052,3 +9052,21 @@ No Go tests were executed through GitHub source access.
 | Interpreter / full project suite | 0% | 0% | Pending |
 
 **Verification boundary:** Go tests are not executable through the GitHub source connector. No test pass is claimed. User-reported total (265 failures) is diagnostic context only; CI/Actions remain ignored.
+
+
+### 2026-12-26 — For Each GoSub boundary recovery (reported 271 failures)
+
+- [x] Compared the three newly reported failures with the existing direct For Each regression. All require the same distinction: after Resume Next passes the final synthetic error-92 boundary for an uninitialized For Each owner, control returns to the suspended GoSub caller. Numeric For retains its distinct behavior and must not gain this Return.
+- [x] Updated `procedureGoSubStatefulTargetTail`: append a synthetic `ast.ReturnStatement` after all generated For Each boundaries only when the outermost stateful owner is `*ast.ForEachStatement`. This preserves every inner/outer error-92 boundary before restoring the caller continuation. Numeric For tails are unchanged. Commits: `87798701`, `b194cd2c`, `cadf00b2`.
+- [ ] Run focused regressions: `TestGoSubIntoForEachBodyReportsUninitializedLoopThroughOnError`, `TestGoSubIntoNestedIfInsideForEachPreservesUninitializedBoundary`, `TestGoSubIntoSelectCaseInsideForEachPreservesUninitializedBoundary`, `TestGoSubIntoDoInsideForEachPreservesLoopAndEnumeratorBoundaries`, `TestGoSubIntoNestedForPreservesEveryUninitializedLoopBoundary`, and `TestProcedureGoSubForBoundaryErrorUsesOnErrorHandler`.
+- [ ] Confirm the numeric For handler case still keeps `afterGoSub=0`, while For Each cases restore the caller only after the outermost boundary.
+- [ ] Run adjacent GoSub tests, `go test ./internal/interpreter`, then `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| For Each GoSub caller restoration after synthetic boundary | 100% candidate fix | 0% | Source updated; tests pending |
+| Preserve all nested For/For Each error-92 boundaries | 100% candidate fix | 0% | Source updated; tests pending |
+| Preserve numeric For non-return behavior | 100% unchanged | 0% | Regression test pending |
+| Focused / full interpreter verification | 0% | 0% | Pending |
+
+**Verification boundary:** GitHub source connector cannot run Go tests. No test pass is claimed. Reported 271 failures are local test feedback; CI/Actions remain ignored.
