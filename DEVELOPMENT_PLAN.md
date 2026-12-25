@@ -5572,3 +5572,20 @@ CI/Actions are intentionally ignored.
 | Full local Go suite | Pending local execution | 0% |
 
 CI/Actions are intentionally ignored.
+
+
+## 2026-12-26 — Variant file descriptor domain and Binary String destination
+
+- [x] Removed `ByteKind` from the declared-Variant file descriptor table. Byte remains a supported runtime scalar kind, but it is not part of this codec's supported MS-VBAL Variant subtype domain; encoding it now follows the existing unsupported-subtype error path. This restores the exact 13-entry descriptor domain and reverse map.
+- [x] Corrected the descriptor round-trip test to supply the matching String destination in Binary mode. Random mode continues to use Empty because its String payload carries an explicit length prefix. This aligns the fixture with Binary Get's fixed-width destination contract rather than weakening the decoder.
+- [ ] Run `TestVBAFileVariantDescriptorTableMatchesMSVBAL`, `TestVBAFileVariantRejectsByteAndUnsupportedValueKinds`, `TestVBAFileVariantDescriptorDomainIsExact`, and `TestVBAFileVariantDecoderRecognizesOnlyDeclaredDescriptors` locally.
+- [ ] Run adjacent Variant String boundary/record-position tests and the full local interpreter/package suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Remove unsupported Byte Variant descriptor | Implemented; local verification pending | 100% |
+| Correct Binary Variant String descriptor fixture | Implemented in existing codec test file; local verification pending | 100% |
+| Focused descriptor-domain and round-trip tests | Pending local execution | 0% |
+| Adjacent codec and full Go tests | Pending local execution | 0% |
+
+CI/Actions are intentionally ignored.
