@@ -2646,7 +2646,7 @@ Open "random-variant-array-malformed.dat" For Random Access Read As #136 Len = 2
 		t.Fatalf("array bounds after failed Get = %#v, want -1 To 0", bounds)
 	}
 	position, err := ctx.openFiles[136].stream.Seek(0, io.SeekCurrent)
-	if err != nil || position != recordLength {
+	if err != nil || position != int64(recordLength) {
 		t.Fatalf("stream position after malformed Random Get = %d, %v; want %d", position, err, recordLength)
 	}
 	if err := ctx.CloseAllFiles(); err != nil {
@@ -2728,7 +2728,7 @@ Open "random-multidimensional-variant-array-malformed.dat" For Random Access Rea
 		}
 	}
 	position, err := ctx.openFiles[139].stream.Seek(0, io.SeekCurrent)
-	if err != nil || position != recordLength {
+	if err != nil || position != int64(recordLength) {
 		t.Fatalf("stream position after malformed multidimensional Random Get = %d, %v; want %d", position, err, recordLength)
 	}
 	if err := ctx.CloseAllFiles(); err != nil {
@@ -5695,7 +5695,7 @@ func TestRandomGetDynamicUDTArrayMalformedDescriptorMatrixPreservesDestination(t
 			if err != nil {
 				t.Fatal(err)
 			}
-			if position != recordLength {
+			if position != int64(recordLength) {
 				t.Fatalf("stream position after malformed Get = %d, want record boundary %d", position, recordLength)
 			}
 		})
@@ -7088,7 +7088,7 @@ func TestRandomGetUDTStreamDynamicArrayMalformedDescriptorPreservesDestinationAn
 			}
 			position, err := ctx.openFiles[210].stream.Seek(0, io.SeekCurrent)
 			if err != nil { t.Fatal(err) }
-			if position != recordLength { t.Fatalf("Random cursor after malformed full record = %d, want %d", position, recordLength) }
+			if position != int64(recordLength) { t.Fatalf("Random cursor after malformed full record = %d, want %d", position, recordLength) }
 			if ctx.openFiles[210].lastGetIncomplete { t.Fatal("complete malformed record must not be marked as an incomplete physical Get") }
 		})
 	}
@@ -7165,7 +7165,7 @@ func TestRandomGetUDTStreamVariantBeforeMalformedDynamicArrayPreservesDestinatio
 			if equal, err := tail.Equal(runtime.Byte(91)); err != nil || !equal { t.Fatalf("failed Get changed Tail: %v (equal=%v err=%v)", tail, equal, err) }
 			position, err := ctx.openFiles[211].stream.Seek(0, io.SeekCurrent)
 			if err != nil { t.Fatal(err) }
-			if position != recordLength { t.Fatalf("Random cursor after malformed record = %d, want %d", position, recordLength) }
+			if position != int64(recordLength) { t.Fatalf("Random cursor after malformed record = %d, want %d", position, recordLength) }
 		})
 	}
 }
@@ -7247,7 +7247,7 @@ func TestRandomGetUDTStreamDynamicVariantArrayMalformedElementPreservesDestinati
 			}
 			position, err := ctx.openFiles[212].stream.Seek(0, io.SeekCurrent)
 			if err != nil { t.Fatal(err) }
-			if position != recordLength {
+			if position != int64(recordLength) {
 				t.Fatalf("Random cursor after malformed full record = %d, want %d", position, recordLength)
 			}
 			if ctx.openFiles[212].lastGetIncomplete {
@@ -7458,7 +7458,7 @@ Open "random-variant-extended-length.dat" For Random Access Read As #143 Len = 8
 	if err != nil {
 		t.Fatal(err)
 	}
-	if position != recordLength {
+	if position != int64(recordLength) {
 		t.Fatalf("Random cursor after malformed complete record = %d, want %d", position, recordLength)
 	}
 	if ctx.openFiles[143].lastGetIncomplete {
