@@ -7663,3 +7663,24 @@ Verification boundary: source changes are committed to main; no Go tests were ex
 | Interpreter package / full suite | Not run in this environment | Pending | 0% |
 
 **Verification boundary:** AST, interpreter, and boundary-builder source changes are committed, but no Go tests were executed. The latest report still contains the pre-Float64 Plain Resume assertion, so it does not establish that the current branch has the same failures. CI/Actions remain excluded.
+
+
+## 2026-12-26 — Reconcile nested GoSub / nested handler failures with current main
+
+- [x] Confirmed the three named regression tests are present in the current `internal/interpreter/on_error_test.go`; their source has not been removed or renamed.
+- [x] Confirmed current `main` contains the synthetic uninitialized-For boundary fix: `uninitializedForBoundary` sets `ast.ErrorStatement.Synthetic`, and `ExecuteStatement` returns `ErrForLoopNotInitialized` for that interpreter-generated error 92. User-authored Error 92 continues through the ordinary Err.Raise path. Commits: `e7174f95e759bdc6d3ea57eaca54298bc502becf`, `b9a95555102ef9e3ac7b6cff14dd44c37a8831ee`; plan entry: `deb8e62940943c11192a9e5232cce3a4656ef678`.
+- [x] Re-read the current GoSub stateful-target builder. It deliberately keeps the outermost stateful owner and recursively adds a synthetic error-92 boundary for each skipped For/For Each initializer. This confirms the first failure must be debugged as a GoSub/recovery continuation ordering issue, not by dropping either loop boundary.
+- [ ] Trace `TestGoSubIntoNestedForPreservesEveryUninitializedLoopBoundary` through GoSub entry, the two synthetic boundaries, and Resume Next continuation. Preserve both expected handler visits and the final caller continuation (`afterGoSub = 42`).
+- [ ] Trace `TestOnErrorGoToResolvesHandlerInsideNestedIfBlock` through nested-label dispatch and Resume Next. The expected flow must execute the statement following the original fault exactly once; do not weaken the expected `afterHandler = 1`.
+- [x] Retain `TestOnErrorGoToForHandlerRetainsUninitializedNextBoundary` as an identity/cause regression: expected `errors.Is(err, runtime.ErrForLoopNotInitialized)`, not merely error number 92. Its production fix is present on current main, but the supplied test output predates or does not include that fix.
+- [ ] Run the three focused tests on the exact latest main revision, then the interpreter package and full `go test ./... -json -timeout=300s` suite. CI/Actions results are explicitly excluded.
+- [ ] Keep any new regression coverage in the existing `internal/interpreter/on_error_test.go`; do not create another test file.
+
+| Work item | Source status | Verification | Progress |
+|---|---|---|---:|
+| Synthetic uninitialized-For error identity/cause | Fix committed on main | Focused test still required on exact HEAD | 100% source / 0% verification |
+| Nested GoSub through For Each + For | Builder preserves both skipped-loop boundaries; caller continuation remains unresolved | Reproduce and trace exact execution order | 55% |
+| Nested If error-handler Resume Next | Existing nested-label dispatch requires continuation audit | Focused exact-HEAD reproduction pending | 35% |
+| Interpreter package / full suite | Not run in this environment | Pending; CI ignored | 0% |
+
+**Verification boundary:** this pass inspected live main source and commit diffs but did not execute Go tests. The supplied report is not evidence that the synthetic error-92 fix failed, because its matching error text is the pre-fix symptom and the fix is already committed. The GoSub and NestedIf failures remain open; no test pass is claimed.
