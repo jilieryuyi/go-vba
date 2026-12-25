@@ -1268,6 +1268,7 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingCloneCleanup(limits .
 	remainingTokens := make([]*interpreter.CleanupDependencyToken, 0, len(pending))
 	var result error
 	blocked := false
+	progress := false
 	for i := len(pending) - 1; i >= 0; i-- {
 		handle := pending[i]
 		var token *interpreter.CleanupDependencyToken
@@ -1309,13 +1310,13 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingCloneCleanup(limits .
 			remaining = append(remaining, handle)
 			remainingTokens = append(remainingTokens, token)
 		} else {
+			progress = true
 		}
 	}
-	if blocked {
-		// Any retained prerequisite requires a later cleanup pass, even when
-		// another eligible task completed during this pass. Returning nil here
-		// would make Close misclassify the now-unblocked remainder as a new
-		// registration during Close instead of reporting deferred work.
+	if blocked && !progress {
+		// Report dependency blocking only when this pass made no successful
+		// cleanup progress. Close separately inspects retained queue tokens,
+		// so it can still defer its Host Close boundary when siblings advanced.
 		result = errors.Join(result, interpreter.ErrCleanupDependencyBlocked)
 	}
 	reversePendingCloneCleanup(remaining, remainingTokens)
@@ -1355,6 +1356,7 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingStageCleanup(limits .
 	remainingTokens := make([]*interpreter.CleanupDependencyToken, 0, len(pending))
 	var result error
 	blocked := false
+	progress := false
 	for i := len(pending) - 1; i >= 0; i-- {
 		value := pending[i]
 		var token *interpreter.CleanupDependencyToken
@@ -1393,13 +1395,13 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingStageCleanup(limits .
 			remaining = append(remaining, value)
 			remainingTokens = append(remainingTokens, token)
 		} else {
+			progress = true
 		}
 	}
-	if blocked {
-		// Any retained prerequisite requires a later cleanup pass, even when
-		// another eligible task completed during this pass. Returning nil here
-		// would make Close misclassify the now-unblocked remainder as a new
-		// registration during Close instead of reporting deferred work.
+	if blocked && !progress {
+		// Report dependency blocking only when this pass made no successful
+		// cleanup progress. Close separately inspects retained queue tokens,
+		// so it can still defer its Host Close boundary when siblings advanced.
 		result = errors.Join(result, interpreter.ErrCleanupDependencyBlocked)
 	}
 	reversePendingStageCleanup(remaining, remainingTokens)
@@ -1439,6 +1441,7 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingDependentStageCleanup
 	remainingTokens := make([]*interpreter.CleanupDependencyToken, 0, len(pending))
 	var result error
 	blocked := false
+	progress := false
 	for i := len(pending) - 1; i >= 0; i-- {
 		value := pending[i]
 		var token *interpreter.CleanupDependencyToken
@@ -1477,13 +1480,13 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingDependentStageCleanup
 			remaining = append(remaining, value)
 			remainingTokens = append(remainingTokens, token)
 		} else {
+			progress = true
 		}
 	}
-	if blocked {
-		// Any retained prerequisite requires a later cleanup pass, even when
-		// another eligible task completed during this pass. Returning nil here
-		// would make Close misclassify the now-unblocked remainder as a new
-		// registration during Close instead of reporting deferred work.
+	if blocked && !progress {
+		// Report dependency blocking only when this pass made no successful
+		// cleanup progress. Close separately inspects retained queue tokens,
+		// so it can still defer its Host Close boundary when siblings advanced.
 		result = errors.Join(result, interpreter.ErrCleanupDependencyBlocked)
 	}
 	reversePendingStageCleanup(remaining, remainingTokens)
