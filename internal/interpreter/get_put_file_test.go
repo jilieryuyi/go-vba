@@ -7289,7 +7289,7 @@ func TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPrese
 			recordLength int
 			wantPosition int64
 		}{
-			{name: "Binary", open: "For Binary Access Read", wantPosition: 1},
+			{name: "Binary", open: "For Binary Access Read", wantPosition: 0},
 			{name: "Random", open: "For Random Access Read", recordLength: recordLength, wantPosition: recordLength},
 		} {
 			t.Run(malformed.name+"/"+mode.name, func(t *testing.T) {
@@ -7362,6 +7362,13 @@ func TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPrese
 				if err != nil { t.Fatal(err) }
 				if position != mode.wantPosition {
 					t.Fatalf("%s cursor after malformed UDT Get = %d, want %d", mode.name, position, mode.wantPosition)
+				}
+				if mode.name == "Binary" {
+					// io.Seeker exposes a zero-based byte offset. VBA Seek
+					// exposes the same unchanged initial position as one-based 1.
+					if vbaPosition, seekErr := ctx.SeekFileNumber(213, nil); seekErr != nil || vbaPosition != 1 {
+						t.Fatalf("Binary VBA Seek after malformed UDT Get = %d, err=%v; want 1", vbaPosition, seekErr)
+					}
 				}
 				if !bytes.Equal(fs.files[path].data, streamData) {
 					t.Fatalf("%s failed Get modified source bytes: %x", mode.name, fs.files[path].data)
