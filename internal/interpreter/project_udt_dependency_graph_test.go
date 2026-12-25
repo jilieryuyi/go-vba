@@ -622,7 +622,7 @@ func TestReferencedPublicUDTVariantPropertyGetSharesImportedDeclaration(t *testi
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
 				{Name: "target", Type: &ast.TypeReference{Name: "SharedRecord"}, IsArray: true},
-				{Name: "source", Type: &ast.TypeReference{Name: "Variant"}, IsArray: true},
+				{Name: "source", Type: &ast.TypeReference{Name: "SharedRecord"}, IsArray: true},
 			}},
 		},
 	}
