@@ -1,3 +1,11 @@
+## 2026-12-26 — Child-process recovery Store teardown diagnostics
+
+The latest report still reproduces TempDir cleanup failures in all three Windows lease tests after parent Store cleanup. Added explicit store.Close() calls in the child branches of the two competing-process tests after their gate operation. Child exit codes now distinguish Store.Close failure from the expected contention result. The crash test deliberately does not close its child Store because it tests abrupt process termination with a live lease marker.
+
+This is a diagnostic narrowing step, not a confirmed fix. If the two competing-process tests still fail, investigate native gate handle lifetime and LockFileEx teardown; if the crash test still fails with parent cleanup assertions clean, instrument Windows root/gate/marker handles. No production code changed and no test pass claimed.
+
+Commit: 0ac3587. Focused Windows verification remains pending; CI/Actions ignored.
+
 ## 2026-12-26 — Competing-process recovery lease cleanup
 
 The latest report's first two failures exposed missing parent-process Store teardown:
