@@ -1636,3 +1636,13 @@ Important newly verified contract conflict:
 - No new test files. Existing failing tests cover both regressions.
 - Next: run the two ParamArray tests and referenced interface test with `-count=1`; then run package and full local tests. Ignore CI/Actions.
 - Tests were not executed through GitHub source access; verification is pending.
+
+
+## Continuation — unchanged failures require local source identity check
+
+- Rechecked current main's ParamArray validator and module-registration call site: the supplied test declaration is valid under the committed rules (`allowParamArray=true`; final, ByVal, Variant; no dimensions).
+- Rechecked expression dispatch: class-interface receivers route to `classInterfaceView.invokeCall`, which sets the declaring project's `currentObject` before invoking the Private implementation.
+- The repeated output therefore conflicts with the source paths on current main. Do not add another permission bypass or weaken ParamArray validation until local source identity is established.
+- Required local main HEAD for comparison: `4eaa766aacbf24e5facca120ef8a16d262d713d3`.
+- Next: fetch/pull main, print `git rev-parse HEAD`, inspect the two changed files, then rerun the three focused tests. If still failing at this exact HEAD, capture complete call stack and investigate further.
+- No local Go tests were run; CI ignored.
