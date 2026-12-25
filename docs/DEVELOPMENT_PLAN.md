@@ -8562,3 +8562,21 @@ No Go tests were run through GitHub source access. CI/Actions are ignored.
 | Full suite | Not verified | Pending |
 
 No Go tests were run through GitHub source access. CI/Actions are ignored.
+
+
+### Referenced Class signature imports, cross-project Implements, and New fixture (2026-12-26)
+
+- [x] When a type scope resolves a declaration to a referenced-project type, do not mistake it for a local declaration and skip import. Continue through the project-reference resolver and import referenced Enum/UDT dependencies before Class registration.
+- [x] Resolve unqualified `Implements` names against local classes first, then loaded referenced-project exports. Preserve the existing class-kind and interface-signature checks.
+- [x] Correct the qualified-New regression fixture to execute the `CreateWidget` procedure declaration (index 2), rather than the `EchoWidget` function declaration (index 1). The previous fixture never executed either `New` statement and then read an uninitialized Variant.
+- [ ] Run the three reported tests individually with `-count=1`.
+- [ ] Run the interpreter package tests and full local suite. Ignore CI/Actions.
+
+| Work item | Code status | Verification |
+|---|---|---|
+| Referenced Enum/UDT in local Class signatures | Import path corrected | Pending |
+| Unqualified cross-project Implements | Semantic resolver corrected | Pending |
+| Qualified New object ownership test | Fixture executes factory procedure | Pending |
+| Full suite | Not verified | Pending |
+
+No Go tests were executed through GitHub source access.
