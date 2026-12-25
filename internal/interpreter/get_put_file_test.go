@@ -7316,9 +7316,9 @@ func TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPrese
 				layout, err := ctx.BuildVBAUDTStreamLayout(module.Name, "Record")
 				if err != nil { t.Fatal(err) }
 				if err := ctx.RegisterVBAUDTStreamLayout(layout); err != nil { t.Fatal(err) }
-				values, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 4, Upper: 4}}, runtime.Empty())
+				values, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: 0}}, runtime.Empty())
 				if err != nil { t.Fatal(err) }
-				if err := values.SetArrayAt([]int64{4}, runtime.String("keep")); err != nil { t.Fatal(err) }
+				if err := values.SetArrayAt([]int64{-1}, runtime.String("keep")); err != nil { t.Fatal(err) }
 				original := runtime.UserDefinedValueWithIdentity("Record", layout.TypeIdentity, map[string]runtime.Variant{
 					"Prefix": runtime.Integer(77), "Values": values, "Tail": runtime.Long(0x12345678),
 				})
@@ -7344,13 +7344,13 @@ func TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPrese
 				if err != nil { t.Fatal(err) }
 				bounds, err := gotValues.ArrayBounds()
 				if err != nil { t.Fatal(err) }
-				if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: 4, Upper: 4}) {
+				if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: -1, Upper: 0}) {
 					t.Fatalf("failed Get changed Values bounds: %#v", bounds)
 				}
-				value, err := gotValues.ArrayAt([]int64{4})
+				value, err := gotValues.ArrayAt([]int64{-1})
 				if err != nil { t.Fatal(err) }
 				if equal, err := value.Equal(runtime.String("keep")); err != nil || !equal {
-					t.Fatalf("failed Get changed Values(4): %v (equal=%v err=%v)", value, equal, err)
+					t.Fatalf("failed Get changed Values(-1): %v (equal=%v err=%v)", value, equal, err)
 				}
 				tail, err := got.Field("Tail")
 				if err != nil { t.Fatal(err) }
