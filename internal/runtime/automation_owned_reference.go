@@ -713,6 +713,11 @@ type AutomationOwnedReferenceTransaction struct {
 	// cleanupRetryDeferred records a retry invoked while another pass was active.
 	// LifecycleStatus stays incomplete until a later non-overlapping pass verifies quiescence.
 	cleanupRetryDeferred bool
+	// retryImmediateAfterTerminalCleanup records an explicit RetryCleanup
+	// request made while Commit's isolated Release callback is in flight.
+	// Commit may then drain only reentrant rejected Stage candidates after
+	// the callback returns, without consuming unrelated queued owners.
+	retryImmediateAfterTerminalCleanup bool
 	snapshots map[*AutomationOwnedReferenceCell]automationOwnedReferenceSnapshot
 	staged map[*AutomationOwnedReferenceCell]*AutomationOwnedValue
 	pending []*AutomationOwnedValue
@@ -2057,9 +2062,15 @@ func (tx *AutomationOwnedReferenceTransaction) closeOwnersIsolated(owners []*Aut
 		// immediate-drain behavior.
 		tx.mu.Lock()
 		committed := tx.state == AutomationOwnedReferenceTransactionCommitted
+		retryImmediate := tx.retryImmediateAfterTerminalCleanup
 		tx.mu.Unlock()
 		var immediateErr error
-		if !committed {
+		// A successful terminal owner release has no failed obligation to
+		// protect, so its reentrant rejected candidate is the next cleanup
+		// item. If that owner failed, retain the candidate for explicit retry
+		// unless a concurrent caller already requested RetryCleanup while the
+		// terminal callback was active.
+		if !committed || closeErr == nil || retryImmediate {
 			immediateErr = tx.closeImmediateOwnersIsolated()
 		}
 		cleanupErr = errors.Join(cleanupErr, closeErr, immediateErr)
@@ -2067,6 +2078,9 @@ func (tx *AutomationOwnedReferenceTransaction) closeOwnersIsolated(owners []*Aut
 	tx.mu.Lock()
 	tx.activeTerminalCleanupOperations--
 	tx.activeCleanupOperations--
+	if tx.activeTerminalCleanupOperations == 0 {
+		tx.retryImmediateAfterTerminalCleanup = false
+	}
 	// Isolated batches do not necessarily start a shared retry pass. Reconcile
 	// the ledger here as well, so an owner skipped due to an overlapping claim
 	// cannot leave an orphaned sequence after the other claimant has completed.
@@ -2315,6 +2329,12 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatusMode(allowDefer
 	// previously queued obligations. Reentrant or concurrent retries wait for
 	// that batch to finish rather than consuming the older queue out of order.
 	if tx.activeTerminalCleanupOperations != 0 {
+		if tx.state == AutomationOwnedReferenceTransactionCommitted {
+			// A non-blocking retry attempted during Commit's terminal callback
+			// is an explicit request to merge any reentrant rejected Stage
+			// cleanup into that same terminal boundary once it becomes safe.
+			tx.retryImmediateAfterTerminalCleanup = true
+		}
 		tx.mu.Unlock()
 		return false, nil
 	}
