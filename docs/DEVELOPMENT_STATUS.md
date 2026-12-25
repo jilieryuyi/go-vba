@@ -2511,3 +2511,22 @@ No production validation or project-reference uniqueness behavior was weakened. 
 | Full local `go test ./...` and failure-count reconciliation | Pending | 0% |
 
 No local Go tests were run through GitHub source access. No passing result is claimed. CI/Actions are ignored.
+
+
+## 2026-12-26 — Referenced-project test fixture corrections
+
+Three additional failures from the referenced-project test group were reconciled against current `main`:
+
+1. The Optional-default test attempted to register a project reference after executing the target project. Coordinator replacement is deliberately forbidden after execution starts. The fixture now registers the reference first, then initializes the target module state; it continues to assert target-scoped default evaluation (80) and caller isolation (7).
+2. A second exposed-interface test, `TestNewReferencedClassInterfaceProjectsDeclaringProjectContract`, had independently left `_IReader_Read` Public. Its procedure access is now explicitly `Private`, matching the VBA Implements contract.
+3. The referenced UDT Property Get test used `source` without declaring it. The receiver module now declares `source` as an array of the imported `SharedRecord` UDT alongside `target`, so the setup exercises the intended UDT field and shared declaration identity.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Optional-default project graph setup | Corrected; runtime pending | 100% code / 0% verification |
+| Second interface implementation fixture | Corrected; runtime pending | 100% code / 0% verification |
+| UDT source array fixture | Corrected; runtime pending | 100% code / 0% verification |
+| Focused and adjacent test groups | Pending | 0% |
+| Full local suite | Pending | 0% |
+
+No production code changed. Go tests were not executed through GitHub editing; no pass is claimed. CI/Actions are ignored.
