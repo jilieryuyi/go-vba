@@ -4267,3 +4267,23 @@ No production or test code was changed in this follow-up. No test pass is claime
 | Local focused/package/full verification | Not available in GitHub editing session | 0% |
 
 No production or test code was changed in this follow-up because the supplied local compiler diagnostics are not present in the current remote-main source. No test pass is claimed. CI/Actions are ignored.
+
+### Follow-up report: 255-failure baseline and Random UDT fixture correction (2026-12-25)
+
+- [x] Recorded the supplied full-suite baseline: 255 reported failures; `go test ./... -json -timeout=300s` exceeds 5m15s.
+- [x] Reconfirmed the three package compiler diagnostics are still inconsistent with the current remote-main declarations: the transaction capability interface embeds `runtime.ArgumentReference`; the WAL test's `path` is used; and `callbackLease` is declared before its closure. The local compiler output therefore still appears to come from a different source revision.
+- [x] Found and corrected a concrete malformed-input fixture defect in `internal/interpreter/get_put_file_test.go`: the test built 24 bytes of meaningful UDT field data (2-byte Prefix + 4-byte Tail + 10-byte dynamic-array descriptor + 6-byte valid Long element + 2-byte malformed element), but declared a 26-byte Random record. The two implicit zero-padding bytes could complete the supposedly truncated Long payload. Changed `recordLength` from 26 to 24 so Random mode receives the genuinely truncated payload and the record boundary matches the fixture bytes.
+- [ ] Run the focused UDT regression on the synchronized local checkout; confirm both malformed descriptors fail without mutating destination fields, and confirm Random advances exactly one 24-byte record while Binary remains non-advancing.
+- [ ] Obtain the local runner commit SHA and reconcile the reported compiler errors before making any changes to `host_argument.go` or `host_argument_test.go`.
+- [ ] Continue Caller Resume continuation ownership and Owned Reference duplicate-release investigations after source revision alignment.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Record 255-failure baseline | Complete | 100% |
+| Fix Random UDT malformed-payload fixture padding | Implemented on main; focused test not yet run | 85% |
+| Reconcile local compile diagnostics with main | Blocked; local runner SHA unavailable | 50% |
+| Caller Resume continuation ownership | In progress; no production change | 55% |
+| Owned-reference initial Close duplicate cleanup | In progress; no production change | 60% |
+| Focused/package/full local verification | Not run in this GitHub-only session | 0% |
+
+The only code change in this follow-up is the UDT test-fixture record length. No production behavior change or passing test is claimed. CI/Actions are ignored.
