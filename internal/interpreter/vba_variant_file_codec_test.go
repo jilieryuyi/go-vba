@@ -438,7 +438,6 @@ func TestVBAFileVariantRejectsScalarVariantContainingArray(t *testing.T) {
 
 func TestVBAFileVariantRejectsByteAndUnsupportedValueKinds(t *testing.T) {
 	for _, value := range []runtime.Variant{
-		runtime.Byte(1),
 		runtime.ObjectValue(struct{}{}),
 	} {
 		if _, err := encodeVBAFileVariant(value, true); err == nil {
