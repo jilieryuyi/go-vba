@@ -5047,3 +5047,26 @@ The two cleanup changes modify existing module tests only; no new test files wer
 | Full local Go suite | Pending | 0% |
 
 **Verification boundary:** commit `e163b050853a382ab40f91cf613efc6f8e314fb8` updates `host_array_argument.go` on `main`. No Go tests were executed here. CI/Actions were not consulted.
+
+
+## 2026-12-26 — Shared native leases across Host array value and metadata
+
+- [x] Normalized omitted public Host UDT array element identity from the UDT `ElementDefault` before runtime metadata validation. This preserves strict identity checks and fixes `module.Record` versus empty metadata identity.
+- [x] Added `runtime.CloneOwnedObjectReferencesWithSharedReferences`: paired Variant roots are cloned as one ownership graph. Repeated comparable Host object identities across the array tree and metadata default share one retained lease and one close state; ordinary `CloneOwnedObjectReferences` semantics remain unchanged.
+- [x] Updated public transaction `ReadArray` and `StageArray` to clone array values and metadata defaults through the shared-graph path. This preserves metadata-only defaults while avoiding duplicate Retain calls when the same native wrapper is already represented in the array.
+- [x] Added a combined cleanup root for callback-scoped StageArray snapshots. Runtime cleanup now tracks shared close states within one cleanup pass, so a failed Release is attempted once per pass and remains retryable rather than being retried immediately through an alias.
+- [x] Added `TestPublicHostTransactionAdapterSharesStageArrayLeaseAcrossValueAndMetadata` beside the existing Host array transaction ownership tests in `host_argument_test.go`. It checks one shared callback lease, one failed Release attempt, and a successful later Close retry.
+- [ ] Run the three reported tests: `TestPublicHostTransactionAdapterStageArrayRetainsNativeReferencesInsideUDTFields`, `TestPublicHostTransactionAdapterStageArrayRetainsNativeMetadataDefault`, and `TestPublicHostTransactionAdapterReadArrayRetainsNativeMetadataDefault`.
+- [ ] Run the new shared-lease retry regression and adjacent StageArray/ReadArray panic, error, and Release-retry tests.
+- [ ] Run the root package tests, then `go test ./... -json -timeout=300s`; ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| UDT metadata identity normalization | Committed to main; local verification pending | 100% code |
+| Shared ownership graph for array + metadata | Implemented and committed to main; local verification pending | 100% code |
+| Retry-safe combined StageArray cleanup | Implemented and committed to main; local verification pending | 100% code |
+| Focused three-test regression group | Pending local execution | 0% |
+| Shared-lease Release retry regression | Added to existing test file; pending local execution | 100% code / 0% runtime |
+| Adjacent and full Go test suites | Pending | 0% |
+
+Implementation commits: `e163b050853a382ab40f91cf613efc6f8e314fb8` (UDT identity), `e2c91f379109e0d13cfa2771189802fc9e271bfb` (shared clone graph), `721caeb1bac4dddd16d023a79372e4bd07d78ef3` and `8518996d41ff9434c4dfaa14fd212c15c8fa6631` (shared cleanup state and placement correction), `823a445b0639359d8fe5041ecabbd457639a245e` (ReadArray/StageArray integration). Regression test commit: `d6124bac1d6ebb3b038cae8ea474dc2f115ef060`. No Go tests were executed in this GitHub editing session; no test pass is claimed. CI/Actions ignored.
