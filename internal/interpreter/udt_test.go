@@ -995,6 +995,13 @@ func TestMultidimensionalUDTArrayNestedFieldMixedByRefAndByVal(t *testing.T) {
 		t.Fatalf("records(1, -1).Payload.Value = %v, %v; want 8 after aliased ByRef writes", value, valueErr)
 	}
 
+	// ExecuteModule restores the root scope; observedSnapshot belongs to
+	// the module's declared variable environment.
+	previousVariables, previousModule := ctx.Variables, ctx.currentModule
+	ctx.Variables, ctx.currentModule = state.variables, state
+	defer func() {
+		ctx.Variables, ctx.currentModule = previousVariables, previousModule
+	}()
 	snapshot, err := ctx.Evaluate(parseExpressionForContext("observedSnapshot"))
 	if err != nil {
 		t.Fatal(err)
