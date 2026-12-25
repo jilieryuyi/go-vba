@@ -1,3 +1,15 @@
+## Continuation — latest full-suite timeout and recovery-gate test
+
+- Latest user-supplied local report: `go test ./... -json -timeout=300s` exceeded 5m15s, exited 1, and summarized 500 failures.
+- Only retained test excerpt: `TestRecoveryLeaseGateRootRelativeAcquisitionSerializesCompetingProcess` at `=== RUN`. The terminal failure/stack is not present, so the report does not prove whether this test deadlocked, waited for its child, or was affected by suite contention.
+- First action: isolate this exact test with full verbose output and an explicit short timeout; capture OS, Go version, and `git rev-parse HEAD`.
+- If isolated pass: investigate suite-only contention/global recovery-gate registry and subprocess coordination. If isolated failure: use its actual assertion/stack to direct the fix.
+- Then isolate the other two recovery-lease tests; only after all focused tests pass, run adjacent recovery tests and full local suite.
+- Preserve the Windows recovery gate's no-delete-sharing invariant. Ignore CI/Actions.
+- No source/test changes or test passes are claimed for this checkpoint.
+
+---
+
 ## Continuation — Windows recovery-lease TempDir cleanup validation
 
 - Code baseline inspected: `66ce4c3bd4a7b4ad1fdd4b894c57cc34e1c6ec72`; the subsequent checkpoint commits modify documentation only.
