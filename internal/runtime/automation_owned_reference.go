@@ -997,6 +997,9 @@ func (tx *AutomationOwnedReferenceTransaction) Stage(cell *AutomationOwnedRefere
 		tx.mu.Lock()
 		tx.activeOperations--
 		tx.activeStages--
+		if tx.activeStages == 0 && len(tx.pendingCloneCleanup) == 0 {
+			tx.retryCloneAfterConcurrentCommit = false
+		}
 		tx.mu.Unlock()
 		resultErr = errors.Join(resultErr, tx.retryCleanupAfterFinalOperation())
 	}()
@@ -1505,6 +1508,9 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 		tx.activeOperations--
 		tx.activeStages--
 		tx.activeStageBatches--
+		if tx.activeStages == 0 && len(tx.pendingCloneCleanup) == 0 {
+			tx.retryCloneAfterConcurrentCommit = false
+		}
 		tx.mu.Unlock()
 		resultErr = errors.Join(resultErr, tx.retryCleanupAfterFinalOperation())
 	}()
