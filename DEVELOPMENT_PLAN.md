@@ -7805,3 +7805,15 @@ NaN
 | Full test suite | Not run | Pending |
 
 **Verification boundary:** implementation commits `d1d729f14327eb280a7d8b5c6693f42d40e37fa9`, `6eae94cfd9eef7eb9e921fe18b01014466226af3`, and `30889023df924365577bfbde28d5ecd9c2fd81f0`. No Go tests were executed in this pass; the 281-failure report is user-provided.
+
+
+## 2026-12-26 — Follow-up: stateful GoTo transfer now reaches handlers, but loop continuation counts remain incorrect
+
+- [x] Reviewed the latest report for `TestOnErrorResumeNextPreservesGoToWhileLoopEntryPhase`, `TestOnErrorResumeRetriesDoPostConditionAfterGoToLabelEntry`, and `TestOnErrorResumeNextSkipsDoPostConditionAfterGoToLabelEntry`.
+- [x] Confirmed the reported failure mode has changed from an escaping division-by-zero error to incorrect execution/handler counts. The latest user report shows While: `handlerCalls=1` (expected 2); Do Resume: `count=4, handlerCalls=1` (expected 2, 2); Do Resume Next: `count=3, handlerCalls=3` (expected 1, 2).
+- [x] Inspected the current main-branch GoTo rewrite and the loop continuation / Resume dispatch paths. The rewrite now preserves the stateful owner in the procedure frame, but the count mismatches indicate that continuation scheduling or the synthetic skipped-For boundary is still not behaving as intended.
+- [ ] Reproduce the three failures against the exact checkout SHA before changing continuation semantics. The test report did not include `git rev-parse HEAD`; confirm it contains commit `30889023df924365577bfbde28d5ecd9c2fd81f0` (or a descendant).
+- [ ] Trace whether a Resume callback is replaying the Do body more than once and whether the synthetic error-92 boundary is reached after Resume Next; add narrowly scoped regression assertions before changing shared loop-continuation behavior.
+- [ ] Re-run the three targeted tests, the For/For Each error-92 regression, the GoSub Resume regressions, and finally `go test ./... -json -timeout=300s`. CI/Actions remain ignored.
+
+**Verification boundary:** No Go tests were executed during this investigation. The count values above are from the user-provided test report, not a local reproduction.
