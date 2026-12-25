@@ -8412,6 +8412,12 @@ func TestAutomationOwnedReferenceCellWriteAfterCloseRetriesRejectedOwnerCleanup(
 	if rejected.lastClone.closeCalls != 2 {
 		t.Fatalf("rejected owner total Release attempts = %d, want 2", rejected.lastClone.closeCalls)
 	}
+	cell.mu.Lock()
+	pending = len(cell.pending)
+	cell.mu.Unlock()
+	if pending != 0 {
+		t.Fatalf("pending rejected owners after explicit retry = %d, want 0", pending)
+	}
 }
 
 func TestAutomationOwnedReferenceCellCloseFailureCanBeRetried(t *testing.T) {
