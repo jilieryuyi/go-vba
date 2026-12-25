@@ -1,3 +1,17 @@
+## 2026-12-26 — Reconcile reported failures with current main revision
+
+- [x] Verified current `main` HEAD is `ecc9f72b7f6fe84008d947eb8582a36e258321f1`.
+- [x] Verified `host_argument_platform_windows_test.go` at current `main` uses `syscall.Errno(6)`; the reported `undefined: syscall.ERROR_INVALID_HANDLE` cannot come from this revision.
+- [x] Verified both `CountItems` and `ForwardItems` ParamArray literals in `TestParamArrayElementsCanBeForwardedThroughAnotherProcedure` set `ParamArray: true`, `IsArray: true`, `Passing: ast.ByVal`, and a Variant type. The reported invalid-ParamArray error is inconsistent with the current checked-in declaration and validator contract.
+- [x] Verified `TestStandardModuleHostParamArrayCollectsTrailingPositionalArguments` supplies three unnamed Host arguments; the current Host slot planner only reports positional-after-named when an earlier input has a non-empty `Name`.
+- [x] Verified `Range` is registered through `RegisterClassModules` before the standard module and identity lookup.
+- [ ] Re-run tests from a clean checkout explicitly pinned to `ecc9f72b7f6fe84008d947eb8582a36e258321f1`; retain the `git rev-parse HEAD` output with the test report.
+- [ ] If any of the three interpreter failures reproduce on that exact revision, capture the complete failing test source and inspect the actual runtime parameter/Host argument values before changing validation behavior.
+- [ ] Continue with the next failure batch only after reconciling the tested revision.
+
+The supplied failure report is not consistent with the current `main` source snapshot (including a removed Windows symbol and already-corrected test fixtures). No production validation was weakened and no speculative changes were made in this reconciliation pass. CI/Actions remain intentionally ignored.
+---
+
 ## 2026-12-26 — Fix remaining interpreter fixtures and Windows test compilation
 
 - [x] Corrected both `CountItems` and `ForwardItems` in `TestParamArrayElementsCanBeForwardedThroughAnotherProcedure` to declare the ParamArray as an array (`IsArray: true`). The prior correction had updated only the first declaration; the forwarding procedure was still invalid.
