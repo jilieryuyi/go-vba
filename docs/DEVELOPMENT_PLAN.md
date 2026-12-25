@@ -9163,3 +9163,20 @@ No Go tests were executed through GitHub source access.
 | Interpreter/full-suite verification | 0% | 0% | Pending |
 
 **Verification boundary:** Go tests were not run through GitHub source access. No pass is claimed. CI/Actions remain ignored.
+
+
+### 2026-12-26 — Preserve stateful owners during nested GoSub label lookup (reported 284 failures)
+
+- [x] Root cause for all three newly reported cases: the recursive `nestedBranchTarget` lookup traversed every `nestedStatementBodies` entry, including stateful `For`/`For Each`/`Do`/`While`/`With` owners. Since GoSub checks this generic lookup before `findStatefulBranchTarget`, labels inside a For Each were flattened as ordinary lexical blocks. That bypassed the outer For Each/inner loop owner and discarded the synthetic error-92 boundaries, so neither the handler nor caller continuation ran.
+- [x] `nestedBranchTarget` now descends only through ordinary lexical blocks. It skips stateful owners so the existing stateful-target path can preserve the outermost owner, construct nested loop tails, and append all required uninitialized-loop boundaries before the root caller-return marker.
+- [x] Source commit: `ec551d12`.
+- [ ] Re-run `TestGoSubIntoSelectCaseInsideForEachPreservesUninitializedBoundary`, `TestGoSubIntoDoInsideForEachPreservesLoopAndEnumeratorBoundaries`, and `TestGoSubIntoNestedForPreservesEveryUninitializedLoopBoundary`.
+- [ ] Also re-run ordinary nested If/Select GoSub/GoTo/Resume labels, direct For Each and numeric For boundary regressions, then interpreter package/full suite.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Keep stateful owners on construct-aware transfer path | 100% candidate fix | 0% | Pending focused tests |
+| Ordinary lexical nested label lookup | 100% candidate fix | 0% | Pending regression tests |
+| Interpreter/full-suite verification | 0% | 0% | Pending |
+
+**Verification boundary:** Go tests were not run through GitHub source access. No pass is claimed. CI/Actions remain ignored.
