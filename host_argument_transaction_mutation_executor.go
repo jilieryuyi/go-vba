@@ -217,18 +217,19 @@ func ReconcileHostArgumentTransactionMutation(
 	}
 
 	if observed == *mutation.ExpectedAfter {
-		// A successor lease must reach the Host boundary even when the target
-		// already has ExpectedAfter. The fenced Host call is a no-op for the
-		// business state, but it advances the Host's fencing high-water and
-		// durably reconciles the idempotency receipt. Without this call, a
-		// delayed request from the previous owner could still carry an epoch
-		// the Host has never learned to reject.
-		if fencingEpoch > 0 {
-			if err := callHostArgumentTransactionMutationApply(adapter, ctx, request, mutation); err != nil {
-				return receipt, err
-			}
-			if err := ctx.Err(); err != nil {
-				return receipt, err
+		// A lease-backed adapter without a separate epoch-advance operation
+		// must still cross its atomic Host fence before the receipt is finalized.
+		// Do not infer that capability from a bare FencingEpoch provider: a
+		// legacy adapter may expose the epoch for receipt metadata while its
+		// ApplyMutation method is not a fenced/no-op operation.
+		if fenced, ok := adapter.(hostArgumentTransactionFencedMutationAdapter); ok {
+			if _, hasAdvancer := fenced.adapter.(HostArgumentTransactionFencingEpochAdvancer); !hasAdvancer && fencingEpoch > 0 {
+				if err := callHostArgumentTransactionMutationApply(adapter, ctx, request, mutation); err != nil {
+					return receipt, err
+				}
+				if err := ctx.Err(); err != nil {
+					return receipt, err
+				}
 			}
 		}
 		return persistMutationReceiptState(ctx, store, request, receipt, HostArgumentTransactionMutationReceiptApplied, observed)
