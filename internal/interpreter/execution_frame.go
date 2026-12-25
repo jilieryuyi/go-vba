@@ -357,7 +357,7 @@ func nestedBranchTarget(statements []ast.Statement, label string) (int, []ast.St
 // bodies skips initialization, so reaching their implicit Next boundary
 // without executing Return must raise VBA error 92. Return transfers control
 // before the synthetic boundary statement and restores the suspended caller.
-func procedureGoSubStatefulTargetTail(target statefulBranchTarget, label string) ([]ast.Statement, bool) {
+func procedureGoSubStatefulTargetTail(target statefulBranchTarget, label string, restoreCallerAfterBoundary bool) ([]ast.Statement, bool) {
 	if target.owner == nil {
 		return nil, false
 	}
@@ -370,17 +370,12 @@ func procedureGoSubStatefulTargetTail(target statefulBranchTarget, label string)
 	if !found {
 		return nil, false
 	}
-	// A GoSub that enters a For/For Each body without its initializer reaches
-	// a synthetic error-92 boundary. For a numeric For owner, Resume Next
-	// continues in the procedure stream after that boundary; it must not
-	// manufacture a successful Return from the failed GoSub.
-	//
-	// A For Each owner differs from a numeric For owner: after Resume Next
-	// passes the final uninitialized-enumerator boundary, the GoSub transfer
-	// returns to its suspended caller. Put that Return after all nested
-	// boundaries so nested For/For Each tails still raise each required error
-	// 92 before the caller continuation is restored.
-	if _, outerForEach := target.owner.(*ast.ForEachStatement); outerForEach {
+	// A direct top-level GoSub transfer into an uninitialized For/For Each
+	// body resumes at its suspended caller after Resume Next passes the final
+	// synthetic error-92 boundary. Procedure activations deliberately retain
+	// their procedure-stream continuation semantics instead. Put the marker
+	// after all nested boundaries so every skipped initializer is reported.
+	if restoreCallerAfterBoundary {
 		tail = append(tail, &ast.ReturnStatement{})
 	}
 	return tail, true
