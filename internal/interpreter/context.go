@@ -8014,6 +8014,12 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 	}
 	inheritedGoSubDepth := len(cursor.frames)
 	frame := newExecutionFrame(statements, cursor.frames, &c.resumeState)
+	// Nested frames that borrow the procedure's GoSub stream must also retain
+	// its immutable label namespace. Resume may be consumed by such a frame.
+	if c.procedureGoSubScope != nil {
+		frame.procedureStatements = c.procedureGoSubScope.procedureStatements
+		frame.procedureLabels = cloneStatementLabels(c.procedureGoSubScope.procedureLabels)
+	}
 	c.executeDepth++
 	isProcedureLevel := c.executeDepth == 1
 	previousScope := c.procedureGoSubScope
