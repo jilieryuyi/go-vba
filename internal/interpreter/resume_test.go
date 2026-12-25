@@ -306,6 +306,8 @@ func TestRecursiveResumeNextGoSubCalleeFailurePreservesWithAndForEach(t *testing
 		runtime.Long(1), runtime.Long(2),
 	}}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	// Preserve the caller's pre-existing Resume Next policy across the recursive call.
+	ctx.resumeState.resumeNext = true
 	module := &ast.Module{
 		Name: "RecursiveResumeNextGoSubWithForEach",
 		Declarations: []ast.Declaration{
@@ -413,6 +415,8 @@ func TestRecursiveResumeNextGoSubForEachPreservesErrErl(t *testing.T) {
 		runtime.Long(1), runtime.Long(2),
 	}}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	// Preserve the caller's pre-existing Resume Next policy across the recursive call.
+	ctx.resumeState.resumeNext = true
 	module := &ast.Module{
 		Name: "RecursiveResumeNextGoSubForEachErrErl",
 		Declarations: []ast.Declaration{
@@ -495,6 +499,8 @@ func TestRecursiveResumeNextGoSubForEachPreservesErrErl(t *testing.T) {
 // the correct activation-local GoSub frame.
 func TestRecursiveResumeNextContinuesInsideGoSubAndReturnsPerActivation(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	// Preserve the caller's pre-existing Resume Next policy across the recursive call.
+	ctx.resumeState.resumeNext = true
 	module := &ast.Module{
 		Name: "RecursiveResumeNextGoSub",
 		Declarations: []ast.Declaration{
