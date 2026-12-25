@@ -1026,12 +1026,12 @@ func TestValidateProcedureParametersSharedRules(t *testing.T) {
 			wantParamArray: -1, wantErr: true,
 		},
 		{
-			name: "Optional parameter cannot be combined with ParamArray",
+			name: "Optional parameter before final ParamArray",
 			parameters: []*ast.Parameter{
 				{Name: "offset", Type: longType, Optional: true, Default: parseExpressionForContext("7"), Passing: ast.ByVal},
 				{Name: "rest", Type: variantType, ParamArray: true, Passing: ast.ByVal, IsArray: true},
 			},
-			allowParamArray: true, wantParamArray: -1, wantErr: true,
+			allowParamArray: true, wantRequired: 0, wantParamArray: 1,
 		},
 		{
 			name: "final ParamArray Variant",
