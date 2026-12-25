@@ -8292,3 +8292,27 @@ No production code was changed in this follow-up. No local Go tests were execute
 | Full `go test ./...` and aggregate reconciliation | Pending synchronized local checkout; CI excluded | 0% |
 
 **Verification boundary:** Commit `d3da42e2` changes tests only. No local Go tests were executed; no test is marked passed.
+
+
+
+### Follow-up: source Property Set final ByRef object argument (2026-12-26)
+
+- [x] Reconciled the latest report against current `main`: the reported `calls` field collision and old three-frame handler/Err expectations are absent from current `property_test.go`. Current tests use `callCount`, disable the setter handler before raising the caller-level error, capture Err metadata before Resume Next, and assert Err clearing afterward. The report therefore came from a checkout that did not include the earlier test commits.
+- [x] Investigated the remaining source-level failure `TestPropertySetMixedByValByRefObjectParametersKeepSlotsIndependent`. `assignPropertyWithArguments` preserved ByRef for index slots but unconditionally detached every scalar/object final Property Set value into a ByVal temporary, so `Set newValue = Nothing` could not replace the caller's `assignedObject`.
+- [x] Changed only source-level `SetAssignment`: when the final Property Set value parameter is declared ByRef and the RHS is not parenthesized, resolve and bind its caller l-value cell. Parenthesized RHS expressions remain forced temporaries. Property Let final values, ByVal Property Set values, and host-facing named setter final values retain their existing detached-value behavior. This keeps `TestHostNamedPropertySetTreatsFinalByRefValueAsByVal`'s host API contract separate from source-language assignment semantics.
+- [ ] Run focused tests `TestPropertySetMixedByValByRefObjectParametersKeepSlotsIndependent`, `TestHostNamedPropertySetTreatsFinalByRefValueAsByVal`, Property Let final-value tests, and adjacent Property Set/ByRef tests.
+- [ ] Add/confirm a source-level parenthesized-RHS regression if the current suite does not already cover forced-temporary semantics for a ByRef Property Set value.
+- [ ] Sync local checkout to current `main` before rerunning the three previously reported stale failures.
+- [ ] Run local `go test ./...` after focused tests. Ignore CI/Actions. No local Go test execution is available through the GitHub source interface.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Source Property Set final ByRef object alias | Bound caller l-value for unparenthesized source RHS | 100% code / 0% local verification |
+| Host named Property Set final value behavior | Preserved detached ByVal behavior | 100% code preservation / 0% local verification |
+| Property Set mixed ByVal/ByRef slot independence | Existing regression retained | 100% test present / 0% local verification |
+| Stale three-frame and field-collision report | Current main differs from reported checkout | 100% source reconciliation / 0% local rerun |
+| Parenthesized Property Set RHS boundary | Verify/add regression | 0% |
+| Focused and adjacent property tests | Pending local execution | 0% |
+| Full `go test ./...` and aggregate reconciliation | Pending synchronized local checkout; CI excluded | 0% |
+
+**Verification boundary:** Commit `4eb5136b` changes the source-level Property Set argument binding path only. No Go tests were executed here; do not mark any test as passed until the synchronized local run confirms it.
