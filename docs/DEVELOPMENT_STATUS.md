@@ -1958,3 +1958,12 @@
 - `internal/interpreter/context.go`: the UDT stream decoder's early error return now wraps the cause with `Get: decode UDT stream <type>`, preserving the original error via `%w`. The earlier wrapper did not cover this branch. Commit `6084557c5ad76f2f7ffbacf5fb4ee4531b2c37da`.
 - Root package diagnostics were checked against current `main`: the composed Host argument interface embeds `runtime.ArgumentReference`; the reported WAL `path` is used after declaration; `callbackLease` is declared before its closure. The current file SHAs are `host_argument.go` `d7f158413181f8aa5b6ecb47a78bc42358dcdcce` and `host_argument_test.go` `e2cf43f76ce9105a88d4b1fa0be249b74cf60f38`. The user's build output therefore appears to come from a stale/different local checkout, not these current blobs.
 - Resume timeout remains open; no unsupported change to `recovered` semantics was made. No Go tests executed here. CI/Actions ignored.
+
+
+## 2026-12-25 — OwnedReference retry ordering and UDT Get boundary diagnostics
+
+- `internal/runtime/automation_owned_reference.go`: if the currently published owner remains pending after its Release attempt, `Close` now defers older pending owners/scopes rather than draining them in the same pass. This preserves LIFO order and prevents a second Release callback from blocking before the first failure is returned. Commit `a24731b040cf0a189e935d92a548a2d023f9dd66`.
+- `internal/interpreter/context.go`: added explicit context for failures while reading the target's current value, resolving UDT name/identity, and reading the UDT record. Existing decoder and assignment contexts remain. Commit `f0d2bf5fe7acd31782f0464fe4212c7fd4468df2`.
+- Resume retry timeout remains unresolved; the direct caller Resume path retries the original call site when no nested retry continuation exists. Further tracing is needed to explain why the callee does not finish its second activation.
+- Current `main` head: `f0d2bf5fe7acd31782f0464fe4212c7fd4468df2`. The root compile errors reported by the local run remain inconsistent with the current source; verify local HEAD and sync before editing those files.
+- No Go tests executed in this GitHub-only session. CI/Actions ignored.
