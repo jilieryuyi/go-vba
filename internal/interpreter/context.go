@@ -5428,9 +5428,18 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 		value, _, err = decodeVBAFileValue(current.Kind(), data)
 	}
 	if err != nil {
+		if udtStreamLayout != nil {
+			return fmt.Errorf("Get: decode UDT stream %s: %w", udtStreamLayout.Name, err)
+		}
 		return err
 	}
-	return cell.assignValue(value, ast.LetAssignment)
+	if err := cell.assignValue(value, ast.LetAssignment); err != nil {
+		if udtStreamLayout != nil {
+			return fmt.Errorf("Get: assign decoded UDT %s: %w", udtStreamLayout.Name, err)
+		}
+		return err
+	}
+	return nil
 }
 
 // validateVBAUDTArrayDeclarationIdentity prevents values with the same
