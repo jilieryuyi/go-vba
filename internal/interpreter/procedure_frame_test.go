@@ -347,8 +347,8 @@ func TestLValueCleanupPreservesReentrantWorkAcrossDetachedBatches(t *testing.T) 
 
 	firstState := &activationAggregateCleanupState{}
 	secondState := &activationAggregateCleanupState{}
-	firstValue := runtime.ObjectValue(&activationAggregateCleanupObject{state: firstState})
-	secondValue := runtime.ObjectValue(&activationAggregateCleanupObject{state: secondState})
+	firstValue := ownedActivationAggregateValue(t, firstState)
+	secondValue := ownedActivationAggregateValue(t, secondState)
 	firstEntry := ctx.trackLValueCleanup(firstValue)
 	if firstEntry.token == nil {
 		t.Fatal("initial LValue cleanup should have a dependency token")
