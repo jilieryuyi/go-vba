@@ -1,3 +1,21 @@
+## 2026-12-25 — Isolate versioned-array compensation conflict
+
+- [x] Diagnosed `TestPublicSessionReportsVersionedArrayCompensationConflict`: the scalar Host test double failed every write, so its own compensation failed in addition to the deliberately injected versioned-array CAS compensation conflict. The observed two rollback errors were consistent with that fixture.
+- [x] Extended the existing `publicFailingHostScalarCell` with an optional `failAt` write number. Default zero preserves its prior always-fail behavior for existing tests; when configured, only the selected write fails and later compensation writes restore the value.
+- [x] Configured this test's scalar cell to fail its first forward write and accept the compensating write, isolating the intended single array CAS compensation conflict. Production rollback behavior unchanged.
+- [ ] Run `go test -count=1 -run='^TestPublicSessionReportsVersionedArrayCompensationConflict$' -v -parallel=1 -timeout=1m0s .`.
+- [ ] Run adjacent scalar-write compensation, array CAS conflict, multi-array reverse rollback, and multiple rollback-error tests.
+- [ ] Run broader package tests. CI/Actions ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Compensation conflict fixture isolation | Committed | 100% code |
+| Focused and adjacent verification | Not run in this GitHub editing session | 0% |
+
+Test commit: `f795985cdf82e86032c3002d748b4e4124821c96`. No local Go tests executed; CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Host array snapshot metadata drift fixture
 
 - [x] Diagnosed `TestPublicSessionRejectsHostArrayMetadataDriftBeforeExecution`: its snapshot metadata override advertised bounds `[0,2]` while the snapshot Value still had bounds `[0,1]`. The snapshot was internally malformed, so validation correctly rejected it before reaching the intended preflight-vs-snapshot drift comparison.
