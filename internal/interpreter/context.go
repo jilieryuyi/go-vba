@@ -7397,11 +7397,10 @@ func (c *EvaluationContext) executeResumableLoopBody(body []ast.Statement, exitT
 						nested := snapshotResumeContinuationError(err)
 					if nested != nil {
 						if c.loopReplayScheduledSince(generation) {
-							// A deeper loop has already claimed this replay payload.
-							// Keep this loop's continuation only to advance its own
-							// iteration; replaying the same tail here multiplies it
-							// by the enclosing loop's remaining iterations.
-							schedule(nil, nil)
+							// A deeper loop owns the faulting portion. This loop still
+							// has to run the lexical tail after the nested statement
+							// before advancing its own iteration.
+							 schedule(nested.remaining, nested.remaining)
 						} else {
 							schedule(nested.retry, nested.remaining)
 						}
