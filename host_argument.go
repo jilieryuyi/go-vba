@@ -792,8 +792,9 @@ func (t *publicHostArgumentTransactionAdapter) StageArray(ctx context.Context, l
 	// before returning. This keeps native wrappers alive during callback
 	// execution without transferring the interpreter's ownership to the Host.
 	// Clone the staged array and declaration default as one ownership
-	// graph. Repeated references to the same native wrapper share a lease,
-	// avoiding duplicate Retain calls while keeping metadata-only defaults alive.
+	// graph. Repeated source leaves that already share one ownership close
+	// state share a lease; distinct reference edges to the same native object
+	// each acquire their own lease. Metadata-only defaults remain alive too.
 	staged, stagedDefault, cloneErr := runtime.CloneOwnedObjectReferencesWithSharedReferences(value, converted.ElementDefault)
 	if cloneErr != nil {
 		_, retainErr := t.retainPendingCloneCleanup(cloneErr)
