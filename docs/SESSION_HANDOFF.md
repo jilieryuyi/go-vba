@@ -1833,3 +1833,5 @@ Important newly verified contract conflict:
 - Numeric For GoSub: source tests distinguish top-level execution (expects caller continuation after Resume Next) from a GoSub inside a procedure activation (existing regression expects procedure-stream continuation and `afterGoSub=0`). Tail builder now receives `restoreCallerAfterBoundary`, true only when `callDepth == 0`, and appends Return after all nested For/For Each error-92 boundaries. Procedure behavior remains unchanged.
 - Commits: `f6b3b071`, `acbb1660`, `8f2069d2`.
 - Next: focused tests: `TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPreservesDestination`; `TestResumeStatementWithoutActiveErrorRaisesVBAError20`; `TestResumeLabelTargetMustBeDefinedStatically`; `TestGoSubIntoForBodyReportsUninitializedLoopThroughOnError`; and `TestProcedureGoSubForBoundaryErrorUsesOnErrorHandler`. Then adjacent packages and full suite. No local tests executed; no pass claimed. Ignore CI/Actions.
+
+- Follow-up comment clarification commit: `fc33c0e6` documents that all synthetic For/For Each boundaries must execute before the caller-return marker.
