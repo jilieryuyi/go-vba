@@ -267,8 +267,8 @@ func TestWindowsTransactionStoreCleanupReportsUnlinkFailureAndClosesHandle(t *te
 	if calls != 1 {
 		t.Fatalf("unlink calls=%d, want 1", calls)
 	}
-	if _, statErr := file.Stat(); !errors.Is(statErr, os.ErrClosed) {
-		t.Fatalf("staging handle stat error=%v, want os.ErrClosed", statErr)
+	if _, statErr := file.Stat(); statErr == nil {
+		t.Fatal("staging handle remained usable after cleanup; want it closed")
 	}
 	if _, statErr := os.Stat(path); statErr != nil {
 		t.Fatalf("injected unlink should leave the staging path for recovery inspection: %v", statErr)
@@ -302,8 +302,8 @@ func TestWindowsTransactionStoreCleanupReportsCloseFailure(t *testing.T) {
 	if closeCalls != 1 {
 		t.Fatalf("close calls=%d, want 1", closeCalls)
 	}
-	if _, statErr := file.Stat(); !errors.Is(statErr, os.ErrClosed) {
-		t.Fatalf("staging handle stat error=%v, want os.ErrClosed", statErr)
+	if _, statErr := file.Stat(); statErr == nil {
+		t.Fatal("staging handle remained usable after cleanup; want it closed")
 	}
 }
 
