@@ -1,3 +1,23 @@
+## 2026-12-26 — Continuation checkpoint: Windows lease validation remains blocked
+
+- [x] Confirmed the current `main` head is `66ce4c3bd4a7b4ad1fdd4b894c57cc34e1c6ec72`; the latest plan/status entries and the three reported test bodies were re-read from that branch.
+- [x] Confirmed both competing-process test children explicitly close their Store, both parent tests register the shared Store cleanup helper, and the crash test parent registers the helper after reopening the Store. The crash child intentionally exits without closing its Store.
+- [x] Confirmed the reported cleanup investigation remains a Windows-specific runtime question; source inspection alone cannot establish that all native directory/gate/marker handles are released.
+- [ ] Execute the three focused tests on a Windows Go runtime against the exact head `66ce4c3bd4a7b4ad1fdd4b894c57cc34e1c6ec72`, recording the tested SHA and complete output. This session has GitHub file/commit access but no connected repository shell or Windows Go runner; the attempted shallow clone could not resolve github.com. No test result is inferred.
+- [ ] If the fresh Windows run reproduces TempDir cleanup failure, add narrowly scoped Windows handle diagnostics for root, gate, and marker operations; preserve the no-FILE_SHARE_DELETE invariant.
+- [ ] After focused Windows tests pass, run adjacent recovery tests and then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Current-main source/fixture inspection | Complete | 100% |
+| Fresh Windows focused validation | Blocked on Windows runtime | 0% |
+| Residual native handle diagnosis | Not started; conditional on reproduction | 0% |
+| Adjacent/full local suite | Pending focused validation | 0% |
+
+No source or test code changed in this checkpoint. No Go test pass is claimed. The repository task checklist currently contains 1450 completed and 912 open items (61.39% by the documented checkbox formula); this is task-list completion only, not VBA compatibility or release readiness.
+
+---
+
 ## 2026-12-26 — Repeated Windows lease failure report; verify tested revision
 
 - [x] Re-read the current main versions of all three reported tests and the shared Store cleanup helper. The source contains the parent cleanup registration and the explicit child Store.Close calls committed in 0ac3587.
