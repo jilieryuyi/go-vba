@@ -1,3 +1,26 @@
+## 2026-12-26 — Repeated regression report (405 failures)
+
+- [x] Compared the new report with the preceding run: the same three interpreter failures remain. The total reported failures changed from 404 to 405; this count change alone does not establish that any particular regression was fixed or introduced.
+- [x] Confirmed the GoSub test still reaches the value assertion with Error Variant 11. The caller error-mode assertion remains absent from this report, so keep caller-state restoration distinct from replaying the failed assignment.
+- [x] Confirmed the second-Selector test still returns nil from `ctx.Execute` where the test expects the second handler's `Err.Raise 777` to escape.
+- [x] Confirmed the Host ParamArray test still constructs three value-only `HostCallArgument` entries, while the adapter shown on `main` copies each argument's `Name` unchanged before calling the planner. The reported named-argument rejection remains inconsistent with that source path.
+- [ ] Trace the GoSub borrowed statement stream with focused instrumentation: record the faulting statement PC, current divisor, resume cursor, and whether the original assignment is dispatched again. Ensure any diagnostic change is removed after root cause identification.
+- [ ] Trace the second Selector error from selector evaluation through handler activation, `Err.Raise` dispatch, and outer Execute return; assert handler-entry count and escaped error number in a focused regression.
+- [ ] Resolve the Host ParamArray source/runtime mismatch by checking the exact checkout and the concrete public `HostCallArgument` declaration. Record the three argument names at the adapter boundary and immediately before planner invocation. Do not weaken rejection of named ParamArray arguments.
+- [ ] Run focused tests and `go test ./... -json -timeout=300s` in a Go-capable environment; ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| GoSub caller error-mode restoration | Not present in latest failure; prior fixture remains | 95% |
+| GoSub faulting assignment retry | Error Variant 11 persists; borrowed-frame replay not instrumented | 30% |
+| Second Selector Err.Raise propagation | Execute still returns nil; transition not isolated | 30% |
+| Host ParamArray argument-name discrepancy | Test/adapter source still conflicts with diagnostic | 45% |
+| Focused/full Go tests | Not run in this environment | 0% |
+
+No production-code change is justified by this report alone. In particular, changing Resume dispatch or accepting named ParamArray arguments without observing the actual runtime values would be speculative and could weaken VBA semantics. The reported total is 405 failing cases; only the three supplied cases were inspected. No local Go tests were run, and CI/Actions remain ignored.
+
+---
+
 ## 2026-12-26 — Follow-up on unchanged three interpreter regressions
 
 - [x] Compared the newest report with the current `main` test source. The GoSub test now reports only the stale `workerValue` Error Variant (11); the previous caller-mode restoration assertion is no longer reported. Keep the caller snapshot work separate from the remaining failed-statement replay.
