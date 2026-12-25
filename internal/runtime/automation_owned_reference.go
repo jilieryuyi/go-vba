@@ -1821,7 +1821,14 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	// Commit is the terminal boundary for a retained partial Clone rollback.
 	// Run the authorized retry now, rather than merely arming the final-
 	// operation handoff (there may be no later Stage operation to trigger it).
-	_, cloneRetryErr := tx.retryCleanupStatusMode(true, false)
+	// A concurrent RetryCleanup that overlapped Commit's Release callback
+	// owns the next ordinary-owner retry boundary. Preserve reentrant Stage
+	// owners for that explicit pass; otherwise Commit itself must drain them
+	// and report any failed Release as a committed cleanup error.
+	tx.mu.Lock()
+	retryReentrantOwners := !tx.cleanupRetryDeferred
+	tx.mu.Unlock()
+	_, cloneRetryErr := tx.retryCleanupStatusMode(true, retryReentrantOwners)
 	if cleanupErr := errors.Join(closeErr, cloneRetryErr); cleanupErr != nil {
 		return &AutomationOwnedReferenceCommitCleanupError{Err: cleanupErr}
 	}
