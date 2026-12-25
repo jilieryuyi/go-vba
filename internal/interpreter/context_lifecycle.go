@@ -1436,9 +1436,19 @@ func (c *EvaluationContext) Close() error {
 			return nil
 		})
 	}()
-	reentrantLValues := c.pendingLValueCleanup
-	c.pendingLValueCleanup = append(remainingLValues, heldLValues...)
-	c.pendingLValueCleanup = append(c.pendingLValueCleanup, reentrantLValues...)
+	// Copy callback-created work before rebuilding the queue. The callback
+	// may have appended into a backing array shared with another detached
+	// snapshot; never let append reuse that storage and overwrite a retry.
+	reentrantLValues := append([]trackedVariantCleanup(nil), c.pendingLValueCleanup...)
+	for i := range reentrantLValues {
+		reentrantLValues[i].deferred = true
+	}
+	nextLValues := make([]trackedVariantCleanup, 0,
+		len(remainingLValues)+len(heldLValues)+len(reentrantLValues))
+	nextLValues = append(nextLValues, remainingLValues...)
+	nextLValues = append(nextLValues, heldLValues...)
+	nextLValues = append(nextLValues, reentrantLValues...)
+	c.pendingLValueCleanup = nextLValues
 	// Promote only the held generation. Work registered by callbacks in this
 	// pass remains deferred until the next older-generation success boundary.
 	if len(remainingLValues) == 0 {
