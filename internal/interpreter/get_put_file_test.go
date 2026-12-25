@@ -7315,6 +7315,9 @@ func TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPrese
 				if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
 				layout, err := ctx.BuildVBAUDTStreamLayout(module.Name, "Record")
 				if err != nil { t.Fatal(err) }
+				if len(layout.Fields) != 3 || !layout.Fields[2].DynamicArray || layout.Fields[2].ElementKind != runtime.EmptyKind {
+					t.Fatalf("Values stream layout = %+v, want a dynamic Variant array field", layout.Fields)
+				}
 				if err := ctx.RegisterVBAUDTStreamLayout(layout); err != nil { t.Fatal(err) }
 				values, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: 0}}, runtime.Empty())
 				if err != nil { t.Fatal(err) }
