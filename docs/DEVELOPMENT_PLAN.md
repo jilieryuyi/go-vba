@@ -8466,3 +8466,24 @@ No production code was changed in this follow-up. No local Go tests were execute
 | Full local suite and 374-failure reconciliation | Pending | 0% |
 
 **Verification boundary:** GitHub source inspection confirms the corrected test bodies on `main`; it does not execute Go tests. No test is marked passed. CI/Actions are ignored.
+
+
+### Follow-up: referenced-project setup, interface visibility, and UDT source fixture (2026-12-26)
+
+- [x] Fixed `TestReferencedProjectOptionalDefaultUsesTargetModuleAfterNestedCall`: assemble the caller/target project-reference graph before executing the target project. `RegisterProjectReference` must replace/join the target execution coordinator before execution begins; attempting it after the target has run is correctly rejected with `ErrResetDuringExecution`. The test still initializes target module state to 40 and verifies the nested Optional default evaluates in the target module (80), without leaking the caller's `seed=7`.
+- [x] Fixed the separate `TestNewReferencedClassInterfaceProjectsDeclaringProjectContract` fixture: explicitly set the `_IReader_Read` implementation procedure's access to `ast.PrivateAccess`. This is distinct from the earlier similarly named caller/owner-context test; both fixtures now obey the same VBA Implements convention.
+- [x] Fixed `TestReferencedPublicUDTVariantPropertyGetSharesImportedDeclaration`: declare both `target` and `source` as arrays of the imported `SharedRecord` UDT in `ReferencedPropertyReceiver`. The source is now module storage and its elements have the required UDT `Value` field; the test setup no longer refers to an undeclared identifier or a Variant scalar.
+- [ ] Run the three focused tests with `-count=1`.
+- [ ] Run the complete `project_execution_test.go` and `project_udt_dependency_graph_test.go` suites.
+- [ ] Run local `go test ./... -json -timeout=300s`, then reconcile all reported failures against the synchronized `main` checkout. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Project-reference coordinator setup ordering | Fixture corrected; runtime pending | 100% code / 0% verification |
+| Referenced Implements member access | Fixture corrected; runtime pending | 100% code / 0% verification |
+| Referenced UDT source array declaration and type | Fixture corrected; runtime pending | 100% code / 0% verification |
+| Three focused interpreter regressions | Pending | 0% |
+| Adjacent referenced-project/UDT suites | Pending | 0% |
+| Full local suite / 374-failure reconciliation | Pending | 0% |
+
+**Verification boundary:** Existing test files only; no production runtime semantics changed. GitHub source edits do not execute Go tests. No passing result is claimed.
