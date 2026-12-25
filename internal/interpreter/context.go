@@ -7752,10 +7752,24 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 	if err := c.ensureOpen(); err != nil {
 		return err
 	}
+	// A borrowed procedure-scope GoSub can legitimately branch out of a
+	// structured body and reach the end of the enclosing statement stream.
+	// At the root Execute boundary this is normal completion; procedure
+	// invocations consume the same signal in their activation wrapper.
+	topLevel := c.executeDepth == 0 && c.callDepth == 0
+	var err error
 	if c.activeGoSubCursor != nil && c.activeGoSubCursorCallDepth == c.callDepth {
-		return c.executeWithGoSubFrames(statements, c.activeGoSubCursor)
+		err = c.executeWithGoSubFrames(statements, c.activeGoSubCursor)
+	} else {
+		err = c.executeWithGoSubFrames(statements, &goSubFrameCursor{})
 	}
-	return c.executeWithGoSubFrames(statements, &goSubFrameCursor{})
+	if topLevel {
+		var procedureEnd *procedureEndSignal
+		if errors.As(err, &procedureEnd) {
+			return nil
+		}
+	}
+	return err
 }
 
 // isBranchStatement reports whether a statement dispatches its body as a
