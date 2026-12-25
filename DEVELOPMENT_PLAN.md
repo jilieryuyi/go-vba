@@ -7594,3 +7594,21 @@ Verification boundary: source changes are committed to main; no Go tests were ex
 | Interpreter package / full suite | Not run in this environment | Pending | 0% |
 
 **Verification boundary:** committed source changes only; no Go tests were executed. Before making further changes based on the Do-loop subtype reports, ensure the test runner is building the same commit as current `main`. CI/Actions remain excluded.
+
+
+## 2026-12-26 — With / For Resume-retry result subtypes
+
+- [x] Corrected `TestOnErrorResumeRetriesFaultingStatementInsideWith`: the failed member assignment evaluates `10 / divisor`, so the stored Variant is Double; assert its numeric value with `Float64`, not `Int64`.
+- [x] Corrected `TestOnErrorResumeRetriesFaultingStatementInsideFor` for the same VBA division result subtype.
+- [x] Rechecked `TestOnErrorResumeRetriesFaultingStatementInsideForEach`: current `main` already uses `Float64`, despite the supplied failure still reporting a subtype mismatch at that test. Treat that For Each failure as output from a stale/different checkout until the runner's commit is confirmed.
+- [ ] Run the With / For / For Each focused tests from the exact current HEAD and confirm the test binary includes the latest source.
+- [ ] Continue with the remaining latest-HEAD failures; no local Go test execution was available in this pass. CI/Actions remain excluded.
+
+| Work item | Source status | Verification | Progress |
+|---|---|---|---:|
+| With Resume retry assignment subtype | Assertion uses Float64 | Pending focused test | 100% source / 0% verification |
+| For Resume retry expression subtype | Assertion uses Float64 | Pending focused test | 100% source / 0% verification |
+| For Each Resume retry expression subtype | Already uses Float64 | Incoming report contradicts current source; exact-HEAD rerun pending | 100% source / 0% verification |
+| Interpreter package / full suite | Not run in this environment | Pending | 0% |
+
+**Verification boundary:** source and plan updates are committed; no Go tests were executed. The recurring For Each report still matches the pre-fix assertion despite current `main` containing the fix, so confirm `git rev-parse HEAD` in the test checkout before treating that line as a new defect. CI/Actions remain excluded.
