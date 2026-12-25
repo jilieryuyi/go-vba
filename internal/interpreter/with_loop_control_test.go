@@ -169,6 +169,7 @@ func TestWithInsideDoWhileRepeatedResumeNextFaultsPreservesLoopAndReceiver(t *te
 		"target":     runtime.ObjectValue(object),
 		"i":          runtime.Long(0),
 		"errorsSeen": runtime.Long(0),
+		"tailRuns": runtime.Long(0),
 	} {
 		if err := ctx.DeclareVariable(name, value); err != nil {
 			t.Fatal(err)
@@ -201,14 +202,14 @@ func TestWithInsideDoWhileRepeatedResumeNextFaultsPreservesLoopAndReceiver(t *te
 	if got, valueErr := errorsSeen.Int64(); valueErr != nil || got != 2 {
 		t.Fatalf("errorsSeen = %v, %v; want 2", errorsSeen, valueErr)
 	}
+
 	value, err := object.ReadMember("value")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got, valueErr := value.Int64(); valueErr != nil || got != 3 {
 		t.Fatalf("target.Value = %v, %v; want 3", value, valueErr)
-	}
-	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
+	}	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
 		t.Fatalf("With stacks leaked after Resume Next: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
 	}
 }
