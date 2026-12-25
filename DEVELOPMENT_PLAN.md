@@ -5514,3 +5514,22 @@ CI/Actions are intentionally ignored.
 | Full local Go suite | Pending local execution | 0% |
 
 CI/Actions are intentionally ignored.
+
+
+## 2026-12-26 — Reconcile Host cleanup queue tests with ReadArray ownership and forward-drain semantics
+
+- [x] Corrected the metadata-default partial-clone regression to exercise `ReadArray`, not `StageArray`. The dependency-blocked queue is created by ReadArray's two independent ownership roots (array snapshot first, metadata default second); StageArray intentionally clones the array and metadata default as one shared-reference graph and cannot produce that dependency edge. The test now supplies the Host ReadArray value/metadata fixture and asserts the dependency queue, retry ordering, and Host Close barrier on the correct path.
+- [x] Kept the forward-drain behavior introduced for Close: Clone cleanup callbacks may register Stage work, and Stage cleanup callbacks may register dependent-Stage work; each later queue is snapshotted after its predecessor has run and drained before Host Close.
+- [x] Resolved contradictory legacy expectations in `TestHostAdapterCloseDefersStageCleanupRegisteredByReleaseCallback`: it asserted that forward-queue registrations must be deferred, which conflicts with `TestPublicHostTransactionCloseDrainsLaterQueueRegisteredByEarlierQueue` and the intended forward-drain contract. Renamed/reworked it to verify that callback-registered Stage and dependent-Stage payloads and dependency tokens are drained in the same Close pass.
+- [ ] Run `TestReadArrayMetadataDefaultCloneFailureRetainsBothCleanupQueues`, `TestPublicHostTransactionCloseDrainsLaterQueueRegisteredByEarlierQueue`, and `TestHostAdapterCloseDrainsStageCleanupRegisteredByReleaseCallback` locally.
+- [ ] Run adjacent ReadArray/StageArray ownership and Host Close cleanup dependency/reentrancy tests, then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Correct metadata-default dependency test to ReadArray | Updated in existing host_argument_test.go; local verification pending | 100% |
+| Align forward-queue cleanup tests and assert token drainage | Updated in existing host_argument_test.go; local verification pending | 100% |
+| Focused ReadArray/Host Close regressions | Pending local execution | 0% |
+| Adjacent ownership and cleanup scheduler tests | Pending local execution | 0% |
+| Full local Go suite | Pending local execution | 0% |
+
+CI/Actions are intentionally ignored.
