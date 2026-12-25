@@ -5548,7 +5548,7 @@ CI/Actions are intentionally ignored.
 |---|---|---:|
 | Decimal and Binary Variant String boundary fixtures | Updated in existing codec test file; local verification pending | 100% |
 | For Each/With write-trace diagnostics | Updated in existing with_statement_test.go; local verification pending | 100% |
-| For Each/With continuation defect | Investigation ongoing; root cause not yet established | 20% |
+| For Each/With continuation defect | Nested With scope preservation implemented; local verification pending | 80% |
 | Focused interpreter regressions | Pending local execution | 0% |
 | Adjacent continuation tests and full suite | Pending local execution | 0% |
 
