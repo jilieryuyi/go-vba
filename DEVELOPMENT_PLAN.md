@@ -1,3 +1,27 @@
+## 2026-12-26 — Reconcile Select Case and Host ParamArray failures against current main
+
+- [x] Re-fetched the reported test files from `main`. Both Select Case regressions already seed `ctx.resumeState.resumeNext = true` before invoking `Run`; the Host ParamArray fixture already declares a final ByVal Variant array ParamArray and supplies three `HostCallArgument{Value: ...}` literals with empty `Name` fields.
+- [x] Rechecked `invokeProcedureDeclarationWithParent`: it clones the caller's complete `resumeExecutionState`, initializes a fresh procedure-local state, and restores the saved caller state in the execution-frame defer. The reported `ResumeNext=false` therefore does not match the current fixture + activation-boundary source without an additional caller-side mutation or a different tested revision.
+- [x] Rechecked the Host adapter: it copies `HostCallArgument.Name` directly into `hostArgumentBindingInput.Name` before calling `planHostProcedureArgumentPositions`. With the checked-in unnamed literals, the reported "named arguments ... (argument 1)" diagnostic cannot be produced by that fixture unless the actual runtime input differs.
+- [x] The second selector failure's `Err.Source = "Run"` is a separate potentially real runtime attribution defect; do not overwrite an explicit `RuntimeError.Source` or change source attribution until the exact error-mapping/recording path is reproduced.
+- [ ] Obtain the exact local checkout provenance for the failing run: `git rev-parse HEAD`, `git branch --show-current`, `git log -1 --oneline`, and `git status --short`. Also confirm the test binary is built from this repository root and no generated/alternate test files are shadowing the checked-in files.
+- [ ] On the exact tested SHA, run only `go test ./internal/interpreter -run '^(TestSelectCaseResumeRetriesSelectorUntilHandlerRepairsState|TestRepeatedResumeSecondSelectorFailurePreservesErrBeforeHandlerRaises|TestStandardModuleHostParamArrayCollectsTrailingPositionalArguments)$' -count=1 -v`. If any failure reproduces, capture the live caller `resumeState`, `RuntimeError.Source` before/after error mapping, and each Host argument's `Name` at the planner boundary.
+- [ ] Fix only the reproduced runtime defect; keep named-argument rejection for ParamArray strict and keep all regression coverage in the existing `select_case_test.go` and `standard_procedure_test.go`.
+- [ ] Run adjacent Select Case/Resume and Host ParamArray binding tests, then the full local `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Verify current Select Case test preconditions and activation save/restore | Confirmed correct in current main; local report conflicts | 100% |
+| Verify Host ParamArray fixture and Host name-forwarding path | Confirmed unnamed fixture; runtime input discrepancy unresolved | 100% |
+| Reproduce `Err.Source = "Run"` on exact tested SHA | Pending exact checkout and focused rerun | 0% |
+| Reconcile local checkout/build provenance | Blocked awaiting local Git provenance | 25% |
+| Focused and adjacent interpreter tests | Pending exact-revision reproduction | 0% |
+| Full local Go suite | Pending focused tests | 0% |
+
+No production code was changed in this pass: the caller-state and Host argument failures contradict the checked-in main fixtures/path, and speculative changes would weaken or destabilize the existing contracts. CI/Actions remain intentionally ignored.
+
+---
+
 ## 2026-12-26 — Tighten Select Case caller-state regression setup
 
 - [x] Rechecked `resumeExecutionState`: procedure entry snapshots the caller's full state and restores it in the activation defer; the procedure body starts with a fresh state.
