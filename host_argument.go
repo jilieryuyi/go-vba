@@ -1038,15 +1038,13 @@ func (t *publicHostArgumentTransactionAdapter) Close() error {
 	// callers stop retrying after observing the first error. Each helper
 	// preserves only its failed entries, so joining both errors is safe.
 	cloneCleanupErr := t.retryPendingCloneCleanup(cloneBatch)
-	// A Clone Release callback may register Stage cleanup. Continue through
-	// later queues in this pass so work registered ahead of its queue's turn
-	// is drained immediately. Work registered into an already-visited queue
-	// remains pending and is caught by the aggregate check below.
+	// Queue limits were captured before invoking any Release callback. Thus
+	// re-entrant registrations remain queued for the next Close pass even when
+	// their destination queue has not yet been visited.
 	stageCleanupErr := t.retryPendingStageCleanup(stageBatch)
-	// The dependency registry, rather than the mere presence of a failed
-	// Clone Rollback queue entry, decides which dependent Stage snapshots are
-	// safe to release. This lets independent dependent-stage obligations make
-	// progress while explicitly linked snapshots remain blocked by CanComplete.
+	// The dependency registry, rather than queue order, decides which captured
+	// dependent Stage snapshots are safe to release. New registrations are
+	// excluded by dependentStageBatch and will be retried by the next Close.
 	dependentStageCleanupErr := t.retryPendingDependentStageCleanup(dependentStageBatch)
 	if cleanupErr := errors.Join(cloneCleanupErr, stageCleanupErr, dependentStageCleanupErr); cleanupErr != nil {
 		t.mu.Lock()
