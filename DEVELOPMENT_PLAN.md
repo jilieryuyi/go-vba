@@ -7459,3 +7459,24 @@ Verification boundary: source changes are committed to main; no Go tests were ex
 | Full Go suite | Not run in this environment | Pending | 0% |
 
 **Verification boundary:** no Go compiler or test command was run here. Latest user-reported external result remains 307 failures, but two reported recursive failures conflict with the current source at HEAD. CI/Actions remain excluded.
+
+
+## 2026-12-26 — Follow-up: reconcile nested GoSub Resume and While numeric result failures
+
+- [x] Confirmed live `main` before this pass at `f6de9e55b242171b46bad7c2981126ed8a044eeb`; the prior While `Resume Next` numeric-promotion correction is already present there.
+- [x] Updated `TestOnErrorResumeRetriesFaultingStatementInsideWhile` in the existing `internal/interpreter/on_error_test.go`: compare the `result` expression numerically with `Float64`, because VBA `/` yields Double even when the value is mathematically integral. Other Long-valued loop counters and metadata retain strict `Int64` checks.
+- [x] Committed the test correction directly to `main`: `deb4138ff4cb9bb4014ad74c66497f7f485567a8`.
+- [x] Re-read `TestOnErrorResumeLabelUnwindsInnerGoSubAndRestoresOuterReturn`: its required behavior is to discard the inner GoSub return frame while preserving the outer GoSub return address. The reported `outerAfter` mismatch remains a genuine candidate control-flow defect; no expected value was weakened.
+- [x] Confirmed `TestOnErrorResumeNextSkipsFaultingStatementInsideWhile` already uses `Float64` for `faultResult` on current `main`; the supplied failure reflects an earlier test revision and must be re-run against the new HEAD.
+- [ ] Trace the production Resume-label/GoSub-frame unwinding path for the outer-return regression and make the smallest runtime correction in the existing interpreter implementation file.
+- [ ] Run the three focused tests on exact HEAD `deb4138ff4cb9bb4014ad74c66497f7f485567a8`; then run `go test ./internal/interpreter` and `go test ./... -json -timeout=300s`.
+- [ ] Continue from failures reproduced on that exact source. CI/Actions are intentionally ignored.
+
+| Work item | Source status | Verification | Progress |
+|---|---|---|---:|
+| While bare Resume numeric subtype assertion | Updated to compare Double-compatible numeric value | Pending focused local test | 95% |
+| While Resume Next numeric subtype assertion | Already corrected on current main | Incoming report is stale for this assertion; re-run pending | 95% |
+| Nested GoSub Resume-label outer return | Regression isolated to preservation of outer return frame; runtime root cause not yet proven | Pending implementation trace and focused test | 45% |
+| Interpreter package and full Go suite | Not run in this environment | Pending exact-HEAD test output | 0% |
+
+**Verification boundary:** source/test change is committed to `main`; no local Go test was run here. The supplied 304-failure count is not treated as a current-main measurement because at least one reported assertion is already fixed in the pre-pass HEAD. CI/Actions remain excluded.
