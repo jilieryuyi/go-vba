@@ -111,6 +111,11 @@ type resumeExecutionState struct {
 	loopContinuation  func(skipFault bool, cursor *goSubFrameCursor) error
 	loopContinuationGeneration uint64
 	goSubFrames       []goSubReturnFrame
+	// procedureStatements/procedureLabels preserve the owning procedure's
+	// label namespace with the pending error, even when handler dispatch
+	// moves execution into a borrowed or nested frame.
+	procedureStatements []ast.Statement
+	procedureLabels map[string]int
 	goSubReturnOnResumeNext bool
 	withStack         []runtime.Variant
 	withCellStack     []*variable
@@ -184,6 +189,8 @@ func (s resumeExecutionState) clone() resumeExecutionState {
 	s.continuation = cloneStatementSlice(s.continuation)
 	s.retryContinuation = cloneStatementSlice(s.retryContinuation)
 	s.goSubFrames = cloneGoSubReturnFrames(s.goSubFrames)
+	s.procedureStatements = cloneStatementSlice(s.procedureStatements)
+	s.procedureLabels = cloneStatementLabels(s.procedureLabels)
 	s.withStack = cloneWithReceiverStack(s.withStack)
 	s.withCellStack = append([]*variable(nil), s.withCellStack...)
 	return s
@@ -8295,7 +8302,10 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 					statements []ast.Statement
 					labels     map[string]int
 				}
-				sources := make([]resumeSource, 0, 4)
+				sources := make([]resumeSource, 0, 5)
+				if len(frame.resumeState.procedureStatements) > 0 {
+					sources = append(sources, resumeSource{frame.resumeState.procedureStatements, frame.resumeState.procedureLabels})
+				}
 				if frame.procedureStatements != nil {
 					sources = append(sources, resumeSource{frame.procedureStatements, frame.procedureLabels})
 				}
@@ -8347,6 +8357,8 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 			// Accepting Resume consumes the post-GoTo--1 permission as well
 			// as the ordinary active-handler state.
 			frame.resumeState.resumePending = false
+			frame.resumeState.procedureStatements = nil
+			frame.resumeState.procedureLabels = nil
 			continuation := recovery.continuation
 			retryContinuation := recovery.retryContinuation
 			savedGoSubFrames := cloneGoSubReturnFrames(recovery.goSubFrames)
@@ -8729,6 +8741,23 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 				frame.resumeState.goSubFrames = cloneGoSubReturnFrames(frame.goSubReturnStack)
 			}
 			if nestedHandlerFound {
+				// Pin the owning procedure namespace to the pending recovery.
+				// Handler execution can subsequently run through borrowed frames
+				// whose local statement snapshots no longer identify the caller's
+				// complete procedure stream.
+				if len(frame.resumeState.procedureStatements) == 0 {
+					if len(frame.procedureStatements) > 0 {
+						frame.resumeState.procedureStatements = cloneStatementSlice(frame.procedureStatements)
+						frame.resumeState.procedureLabels = cloneStatementLabels(frame.procedureLabels)
+					} else if scope := c.procedureGoSubScope; scope != nil {
+						frame.resumeState.procedureStatements = cloneStatementSlice(scope.procedureStatements)
+						frame.resumeState.procedureLabels = cloneStatementLabels(scope.procedureLabels)
+						if len(frame.resumeState.procedureStatements) == 0 {
+							frame.resumeState.procedureStatements = cloneStatementSlice(scope.statements)
+							frame.resumeState.procedureLabels = cloneStatementLabels(scope.labels)
+						}
+					}
+				}
 				frame.statements = spliceStatementTail(frame.statements, target, nestedHandlerTail)
 				frame.labels = make(map[string]int)
 				if err := frame.indexLabels(); err != nil {
