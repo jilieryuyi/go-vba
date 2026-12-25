@@ -7696,6 +7696,15 @@ func TestOnErrorResumeNextSkipsFaultingStatementInsideWhile(t *testing.T) {
 		if err != nil {
 			t.Fatalf("resolve %s: %v", name, err)
 		}
+		if name == "faultResult" {
+			// The expression contains VBA's floating-point division operator,
+			// so a successful assignment may promote the destination value to
+			// Double even when its numeric result is zero.
+			if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
+				t.Errorf("%s = %v, %v; want numeric value %d", name, value, valueErr, want)
+			}
+			continue
+		}
 		if got, valueErr := value.Int64(); valueErr != nil || got != want {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
