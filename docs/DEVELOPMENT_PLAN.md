@@ -1,3 +1,24 @@
+## 2026-12-25 — Close pinned durable stores across test lifetimes
+
+- [x] Traced the Windows `TempDir RemoveAll` failures to the new explicit pinned-root lifecycle: file-backed lease, manifest, and commit-evidence stores own directory handles and expose idempotent `Close()`, but many existing tests opened them without closing them.
+- [x] Added one shared `registerFileTransactionStoreCleanup` helper in the existing root `host_argument_test.go`; registered cleanup immediately after successful construction throughout the root tests and platform-specific recovery tests. No new test files were created.
+- [x] Audited every direct constructor call in the root and platform test files: no unclosed file-backed lease/manifest/commit-evidence store remains in a test function. Also added cleanup to the shared `prepareFencedStagedCommitRecovery` fixture and closed stores promptly in concurrent manifest publisher workers.
+- [x] Preserved tests that deliberately close stores early or exercise backing-root replacement; the additional cleanup is idempotent and runs after each test.
+- [ ] Run the focused duplicate-marker test, durability-inspection cleanup tests, and concurrent manifest publication tests on Windows. Then run adjacent recovery-lease tests and full local `go test ./... -json -timeout=300s`.
+- [ ] Inspect any remaining Windows cleanup errors after these test-lifecycle fixes; do not infer test success from static inspection. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Audit file-backed pinned-store constructor/Close pairing in tests | Complete for root and platform test files | 100% |
+| Register deterministic cleanup for lease/manifest/evidence stores | Implemented across existing tests; no new files | 100% code |
+| Close concurrent manifest publisher stores | Implemented before goroutine exit | 100% code |
+| Windows focused runtime verification | Blocked: this environment cannot resolve `github.com` to clone/run the checkout | 0% |
+| Adjacent and full local Go tests | Pending Windows focused result | 0% |
+
+Current source head at time of audit: `e5bef67b49f9a8b89a1608640aad640ee2286f30`. No production code changed. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Reconcile duplicate-marker test cleanup failure
 
 - [x] Retrieved the prior local failure context: the escaped-alias subtest report was associated with Windows `t.TempDir()` cleanup failing because the lease/store still held filesystem resources; it was not evidence that the JSON duplicate-key assertion accepted the escaped alias.
