@@ -5135,3 +5135,25 @@ Implementation commits: `e163b050853a382ab40f91cf613efc6f8e314fb8` (UDT identity
 | Focused and full test runs | Pending local execution | 0% |
 
 **Verification boundary:** This was a source/stack audit only. No Go test or compile command was executed, and CI/Actions were not consulted. No production source change is claimed in this entry.
+
+
+## 2026-12-26 — With failure stack narrowed to property-assignment activation
+
+- [x] Re-examined the repeated failure stacks against current source. The first Release is initiated by `Environment.Close` during `invokeProcedureDeclarationWithParent` activation teardown; its caller chain includes `classInstance.invokeBound` and `classInstance.assignPropertyWithArguments`.
+- [x] Distinguished this from the second Release, which is initiated independently by `EvaluationContext.executeWith` when the With receiver scope exits. The two close-state identities remain distinct.
+- [x] Narrowed the next investigation: identify which Property Let/Set activation and which parameter/return cell owns the first lease. Do not assume it is the Property Get return slot merely because the outer expression is `With holder.Value`.
+- [ ] Map the `assignPropertyWithArguments` frame to the exact AST assignment executed while evaluating the With receiver; inspect the getter's return-variable resolution and setter dispatch.
+- [ ] Trace the object-reference owner token on the activation cell and determine whether the activation owns a legitimate independent setter argument or an accidental second copy of the With receiver.
+- [ ] Apply a targeted ownership handoff only after that distinction is proven; retain independent setter argument obligations and failed-release retry semantics.
+- [ ] Add regression assertions in existing `internal/interpreter/with_statement_test.go`; preserve the primary body error, Resume Next continuation, and exactly one pending receiver cleanup.
+- [ ] Run focused With tests, interpreter package, and full suite locally; separately resume the outstanding Host Array failures.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| First Release call chain | Confirmed through property assignment activation teardown | 70% |
+| Exact Property Let/Set activation and cell | Pending | 35% |
+| Accidental duplicate vs legitimate setter argument | Pending | 20% |
+| Single pending With cleanup / retry | Still failing | 0% verified |
+| Focused and full tests | Pending local execution | 0% |
+
+**Verification boundary:** Source and supplied stack audit only. No Go test/compile command was executed; CI/Actions were ignored as requested. No production code change is claimed.
