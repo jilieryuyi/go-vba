@@ -1,3 +1,21 @@
+## 2026-12-25 — Host array snapshot metadata drift fixture
+
+- [x] Diagnosed `TestPublicSessionRejectsHostArrayMetadataDriftBeforeExecution`: its snapshot metadata override advertised bounds `[0,2]` while the snapshot Value still had bounds `[0,1]`. The snapshot was internally malformed, so validation correctly rejected it before reaching the intended preflight-vs-snapshot drift comparison.
+- [x] Added an optional snapshot-value override to the existing shared `publicVersionedHostArrayCell` test double and made this fixture return a valid array with bounds `[0,2]` alongside the drifted metadata. The live Host value remains unchanged.
+- [x] Kept production snapshot validation unchanged; the test now isolates the intended metadata-drift path.
+- [ ] Run `go test -count=1 -run='^TestPublicSessionRejectsHostArrayMetadataDriftBeforeExecution$' -v -parallel=1 -timeout=1m0s .`.
+- [ ] Run adjacent invalid snapshot shape/default, metadata drift, no-execution, and CAS-not-called tests.
+- [ ] Run broader package tests. CI/Actions ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Internally consistent metadata-drift fixture | Committed | 100% code |
+| Focused and adjacent verification | Not run in this GitHub editing session | 0% |
+
+Test commit: `86cf3c93bd7d58ecc3b8a769d1f2dd5f892dc1b6`. No local Go tests executed; CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Referenced-project literal argument passing
 
 - [x] Diagnosed `TestPublicSessionInvokesReferencedProjectProcedure`: the source-level call passes literal `21` to `Twice(value As Long)`, whose omitted passing mode defaults to VBA `ByRef`. A literal is not an assignable ByRef argument; the runtime rejection is correct.
