@@ -7111,6 +7111,13 @@ func TestOnErrorResumeRetriesFaultInsideGoSubAndReturnsToCaller(t *testing.T) {
 		if err != nil {
 			t.Fatalf("resolve %s: %v", name, err)
 		}
+		if name == "workerAfter" {
+			// VBA's / operator returns Double, even for an integral quotient.
+			if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
+				t.Errorf("%s = %v, %v; want numeric value %d", name, value, valueErr, want)
+			}
+			continue
+		}
 		if got, valueErr := value.Int64(); valueErr != nil || got != want {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
