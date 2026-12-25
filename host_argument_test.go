@@ -5885,12 +5885,15 @@ func TestPublicHostTransactionAdapterRetriesFailedStageArraySnapshotReleaseOnClo
 	}
 }
 
-func TestPublicHostTransactionAdapterSharesStageArrayLeaseAcrossValueAndMetadata(t *testing.T) {
+func TestPublicHostTransactionAdapterStageArrayRetainsDistinctValueAndMetadataEdges(t *testing.T) {
 	location := runtimebridge.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
 	owner := &retryableBridgeNativeOwner{failuresRemaining: 1}
 	source, err := runtimebridge.ArrayWithBounds([]runtimebridge.ArrayBound{{Lower: 0, Upper: 0}}, runtimebridge.ObjectValue(owner))
 	if err != nil { t.Fatal(err) }
 	if err := source.SetArrayAt([]int64{0}, runtimebridge.ObjectValue(owner)); err != nil { t.Fatal(err) }
+	// The array default, assigned element, and metadata default are three
+	// independently cloned reference edges. Equal native object identity does
+	// not merge their Retain/Release ownership.
 	metadata := runtimebridge.ArrayArgumentMetadata{
 		ElementDefault: runtimebridge.ObjectValue(owner),
 		Bounds: []runtimebridge.ArrayBound{{Lower: 0, Upper: 0}},
@@ -5951,6 +5954,8 @@ func TestPublicHostTransactionAdapterStageArrayRetainsNativeReferencesInsideUDTF
 	if owner.retains != 1 { t.Fatalf("source UDT retains = %d, want 1", owner.retains) }
 	underlying := &udtNativeStageTransaction{bridgeTestTransaction: &bridgeTestTransaction{}, owner: owner}
 	adapter := &publicHostArgumentTransactionAdapter{transaction: underlying}
+	// ArrayWithBounds, SetArrayAt, and metadata each carry an independently
+	// cloned UDT field edge even though all three fields wrap the same Host object.
 	metadata := runtimebridge.ArrayArgumentMetadata{ElementDefault: udt, Bounds: []runtimebridge.ArrayBound{{Lower: 0, Upper: 0}}}
 	if err := adapter.StageArray(context.Background(), location, source, metadata); err != nil { t.Fatalf("StageArray: %v", err) }
 	if underlying.retainsDuringCallback != 4 { t.Fatalf("retains during callback = %d, want one source lease plus three distinct callback UDT-field reference edges (4)", underlying.retainsDuringCallback) }
@@ -5985,6 +5990,8 @@ func TestPublicHostTransactionAdapterStageArrayRetainsNativeMetadataDefault(t *t
 	if err := source.SetArrayAt([]int64{0}, runtimebridge.Nothing()); err != nil { t.Fatalf("clear object array element: %v", err) }
 	underlying := &metadataDefaultNativeStageTransaction{bridgeTestTransaction: &bridgeTestTransaction{}, owner: owner}
 	adapter := &publicHostArgumentTransactionAdapter{transaction: underlying}
+	// The array default remains an object reference after its only element is
+	// cleared; metadata contributes a second, independently owned edge.
 	metadata := runtimebridge.ArrayArgumentMetadata{ElementDefault: runtimebridge.ObjectValue(owner), Bounds: []runtimebridge.ArrayBound{{Lower: 0, Upper: 0}}}
 	if err := adapter.StageArray(context.Background(), location, source, metadata); err != nil { t.Fatalf("StageArray: %v", err) }
 	if underlying.retainsDuringCallback != 2 { t.Fatalf("retains during callback = %d, want separate array-default and metadata-default leases", underlying.retainsDuringCallback) }
