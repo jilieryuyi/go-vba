@@ -396,7 +396,11 @@ func TestVBAFileVariantDescriptorTableMatchesMSVBAL(t *testing.T) {
 					if got := binary.LittleEndian.Uint16(encoded[:2]); got != test.want {
 						t.Fatalf("descriptor = 0x%04x, want 0x%04x", got, test.want)
 					}
-					decoded, consumed, err := decodeVBAFileVariant(runtime.Empty(), encoded, mode.random)
+					destination := test.value
+					if mode.random {
+						destination = runtime.Empty()
+					}
+					decoded, consumed, err := decodeVBAFileVariant(destination, encoded, mode.random)
 					if err != nil {
 						t.Fatal(err)
 					}
