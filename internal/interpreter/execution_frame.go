@@ -570,6 +570,7 @@ func (s *resumeExecutionState) takeRecovery() resumeExecutionState {
 		retryContinuation: s.retryContinuation,
 		loopContinuation: s.loopContinuation,
 		goSubFrames:       s.goSubFrames,
+		goSubReturnOnResumeNext: s.goSubReturnOnResumeNext,
 		withStack:         s.withStack,
 		withCellStack:     s.withCellStack,
 	}
@@ -577,6 +578,7 @@ func (s *resumeExecutionState) takeRecovery() resumeExecutionState {
 	s.retryContinuation = nil
 	s.loopContinuation = nil
 	s.goSubFrames = nil
+	s.goSubReturnOnResumeNext = false
 	s.withStack = nil
 	s.withCellStack = nil
 	return recovery
