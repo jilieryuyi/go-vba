@@ -4311,3 +4311,25 @@ The only code change in this follow-up is the UDT test-fixture record length. No
 | Local focused/package/full verification | Not available in this GitHub-only session | 0% |
 
 No production behavior change or passing test is claimed in this follow-up. CI/Actions are ignored.
+
+### Follow-up: 257-failure report and repeatable main-branch fixture correction (2026-12-25)
+
+- [x] Recorded the new 257-failure report. The same three areas remain: Random UDT malformed payload, nested Caller Resume timeout in `ProjectExecutionCoordinator.snapshotFor`, and concurrent owned-reference retry test.
+- [x] Re-fetched current `main` and found the UDT test still had `recordLength = 24`, despite the prior correction commit. The actual record layout is 2-byte Prefix + 4-byte Tail + 10-byte dynamic-array descriptor + 6-byte valid Long element + 4-byte malformed Long element = 26 bytes. Re-applied `recordLength = 26` against the latest blob SHA. This time the source was fetched in full (436 KB) and the exact replacement was checked before writing.
+- [x] Confirmed `ProjectExecutionCoordinator.snapshotFor` holds its mutex only while copying the active frame ancestry. Its lock acquisition is reached from `context.go` while attaching execution context to an error. The `Gosched` stack establishes mutex contention/spinning, but does not identify the goroutine holding the lock; no safe lock rewrite can be justified without the complete goroutine dump or local source revision.
+- [x] Confirmed the current `AutomationOwnedReferenceCell.Close` avoids draining the current owner twice when `cleanupPendingStatus()` is true; `AutomationOwnedValue.Close` retains substantive failed scope cleanup in `pendingCleanup`. The supplied stack still proves the callback is reached a second time before initial Close returns, but does not include the full first callback/resource-scope history needed to locate the duplicate owner/resource admission. Need capture callback count, resource count, owner cleanup scope identity, and complete goroutine dump from the local runner.
+- [ ] Run `TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPreservesDestination` against the exact fixture commit; confirm Random record length and returned error classification. The supplied local line 7320 does not match the current remote source line mapping.
+- [ ] Reproduce Caller Resume with full goroutine dump (all goroutines, not only the running stack), and record `git rev-parse HEAD` plus local `project_coordinator.go` and `context.go` hashes before changing coordinator synchronization.
+- [ ] Reproduce Owned Reference initial Close with a trace of `automationValueCleanupScope` resource registrations and `AutomationOwnedValue.Close` scope batches; add the regression to the existing `automation_owned_reference_test.go` only after identifying the duplicate path.
+- [ ] Verify all three focused tests and package tests in the local Go environment.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Record 257-failure baseline | Complete | 100% |
+| Restore UDT Random record length to 26 | Re-applied on main; test not run | 95% |
+| Caller Resume mutex contention | Root lock holder unresolved | 55% |
+| Owned Reference duplicate Release during initial Close | Duplicate callback confirmed by stack; origin unresolved | 60% |
+| Focused regression tests and production fixes | Pending reproducible local traces | 0% |
+| Local focused/package/full verification | Not available in this GitHub-only session | 0% |
+
+CI/Actions results are ignored. No test pass is claimed.
