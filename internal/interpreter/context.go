@@ -8300,10 +8300,7 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 					sources = append(sources, resumeSource{frame.procedureStatements, frame.procedureLabels})
 				}
 				if scope := c.procedureGoSubScope; scope != nil && scope.procedureStatements != nil {
-					same := len(sources) > 0 && &sources[0].statements[0] == &scope.procedureStatements[0]
-					if !same {
-						sources = append(sources, resumeSource{scope.procedureStatements, scope.procedureLabels})
-					}
+					sources = append(sources, resumeSource{scope.procedureStatements, scope.procedureLabels})
 				}
 				sources = append(sources, resumeSource{frame.statements, frame.labels})
 				found := false
