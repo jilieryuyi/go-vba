@@ -1309,10 +1309,18 @@ func cloneEnvironmentOwnedObjectReferencesGuarded(owner *Environment, value runt
 		recovered := recover()
 		cloned = runtime.Variant{}
 		if cause, ok := recovered.(error); ok {
+			var callbackPanic *runtime.ObjectReferenceCallbackPanicError
+			if errors.As(cause, &callbackPanic) {
+				err = errors.Join(
+					interpreterCallbackPanic("COM object AddRef callback panicked", callbackPanic.Value),
+					callbackPanic.Cleanup,
+				)
+				return
+			}
 			err = cause
 			return
 		}
-		err = interpreterCallbackPanic("COM object AddRef panicked", recovered)
+		err = interpreterCallbackPanic("COM object AddRef callback panicked", recovered)
 	}()
 	if owner == nil {
 		cloned, err = runtime.CloneOwnedObjectReferences(value)
