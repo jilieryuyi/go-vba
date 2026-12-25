@@ -5090,3 +5090,25 @@ Implementation commits: `e163b050853a382ab40f91cf613efc6f8e314fb8` (UDT identity
 | Full Go suite | Pending | 0% |
 
 **Verification correction:** The previous entries marked shared ownership and callback cleanup as implemented in code, but those changes are not validated and the user-provided rerun demonstrates that they do not yet satisfy the three reported regressions. No new production commit is made in this recheck; avoid stacking speculative ownership changes until the runtime metadata validator and native reference identity are traced precisely.
+
+
+## 2026-12-26 — Reopened With receiver lease cleanup after duplicate Release attempts
+
+- [x] Grouped the new user-reported failures under the existing With Property Get receiver ownership work, not the Public Host Array transaction work.
+- [x] Read both failing test bodies and the current cleanup/return-transfer paths. Both tests require the first failed Release to remain the sole pending obligation until `EvaluationContext.Close`; the Resume Next case must also continue execution and preserve empty With/call stacks.
+- [x] Compared the two reported release stacks: the first attempt comes from `Environment.Close -> ownerTokenLease.Close` during procedure activation teardown; the subsequent attempt comes from `executeWith -> CloseOwnedObjectReferences` at With receiver scope exit. They use distinct `objectReferenceCloseState` instances, so the runtime's per-tree seen-state map cannot deduplicate them.
+- [ ] Trace the first activation-owned lease to the exact local cell/argument that acquired it, and prove whether it is the Property Get return slot, a member receiver temporary, or a nested Property Set activation temporary. The stack's `classInstance.assignPropertyWithArguments` frame means this must be established from the concrete call path before changing return transfer.
+- [ ] Ensure one ownership handoff for the Property Get receiver: if the activation lease is the return-slot lease, move it out of the activation and do not independently clone it; if it is a separate member/argument temporary, retain that independent obligation but do not let its failure be silently followed by a second Release of the same logical receiver.
+- [ ] Preserve the primary With body error while reporting cleanup failure; keep exactly one pending cleanup entry; make Resume Next continue after the With; retry exactly once on Context.Close.
+- [ ] Add/adjust tests in existing `internal/interpreter/with_statement_test.go`; do not create a new test file. Run the three With cleanup regressions and the existing Property Get object-return ownership group before the interpreter package and full `go test ./...`.
+- [ ] Separately resume the still-open Host Array metadata/default ownership work recorded above; do not mix its changes into this With fix.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| First activation-owned Release provenance | Stack narrowed to activation cleanup; exact owner cell not yet proven | 45% |
+| Duplicate With receiver Release | Two distinct close-state identities confirmed | 40% |
+| Primary error and Resume Next semantics | Existing tests specify expected behavior; new run still fails | 0% verified |
+| Focused With regression group | Pending local execution | 0% |
+| Interpreter package and full suite | Pending | 0% |
+
+**Verification boundary:** source/stack audit only. No Go tests were executed in this session; no CI/Actions results were consulted. The report still shows 507 failing tests overall.
