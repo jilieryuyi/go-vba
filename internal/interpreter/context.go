@@ -8021,6 +8021,7 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 		// GoSub and Return labels belong to the procedure's statement stream.
 		// Nested bodies below this frame look their target up here.
 		c.procedureGoSubScope = frame
+		frame.procedureStatements = cloneStatementSlice(frame.statements)
 	}
 	defer func() {
 		if isProcedureLevel {
@@ -8033,6 +8034,7 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 		return err
 	}
 	if isProcedureLevel {
+		frame.procedureLabels = cloneStatementLabels(frame.labels)
 		if err := validateProcedureLabelTargets(frame.statements); err != nil {
 			return err
 		}
@@ -8273,21 +8275,27 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 			var resumeNestedTargetFound bool
 			var resumeStatefulTarget statefulBranchTarget
 			var resumeStatefulTargetFound bool
+			resumeStatements := frame.statements
+			resumeLabels := frame.labels
+			if frame.procedureStatements != nil {
+				resumeStatements = frame.procedureStatements
+				resumeLabels = frame.procedureLabels
+			}
 			if resume.label != "" {
 				var ok bool
-				resumeLabelTarget, ok = frame.labels[statementLabelKey(resume.label)]
+				resumeLabelTarget, ok = resumeLabels[statementLabelKey(resume.label)]
 				if !ok {
 					// Match GoTo's stateful-loop entry semantics before using
 					// the generic lexical-block tail transfer.
 					resumeStatefulTarget, resumeStatefulTargetFound =
-						findStatefulBranchTarget(frame.statements, resume.label)
+						findStatefulBranchTarget(resumeStatements, resume.label)
 					if !resumeStatefulTargetFound {
 						// Procedure labels may be nested in If/Select or other
 						// lexical statement blocks. Resolve active Resume targets
 						// through the same block-tail transfer used by GoTo; this
 						// lookup is deliberately deferred until an error is active.
 						resumeLabelTarget, resumeNestedTargetTail, resumeNestedTargetFound =
-							nestedBranchTarget(frame.statements, resume.label)
+							nestedBranchTarget(resumeStatements, resume.label)
 					}
 					ok = resumeStatefulTargetFound || resumeNestedTargetFound
 				}
@@ -8316,6 +8324,13 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 				// GoSub. In that case the GoSub whose return address is being
 				// resumed has been abandoned; retain only its enclosing frames.
 				frame.goSubReturnStack = goSubFramesAtResumeLabel(savedGoSubFrames, resume.label)
+				// Error-handler dispatch may have replaced a nested lexical owner
+				// with its handler tail. A named Resume is procedure-wide, so
+				// restore the original stream before applying the resolved target.
+				if frame.procedureStatements != nil {
+					frame.statements = cloneStatementSlice(frame.procedureStatements)
+					frame.labels = cloneStatementLabels(frame.procedureLabels)
+				}
 				if resumeStatefulTargetFound {
 					// Entering a For/For Each body by label bypasses its
 					// initializer. Execute from the target through its
