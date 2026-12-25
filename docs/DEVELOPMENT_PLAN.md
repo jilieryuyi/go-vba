@@ -1,3 +1,25 @@
+## 2026-12-26 — Windows recovery-gate replacement fixtures and subprocess teardown
+
+- [x] Updated `TestRecoveryGateIdentityRejectsRootRelativeEntryReplacement`: the production gate intentionally omits `FILE_SHARE_DELETE`, so renaming its live handle is expected to fail on Windows. The test now opens the fixture with the ordinary shared-delete `os.OpenFile` handle and independently verifies that root-relative identity validation rejects a replacement entry.
+- [x] Updated `TestRecoveryGateRootOpenerRejectsReplacementRoot`: keep the original directory handle pinned across rename/recreate, and derive the expected identity from that handle. This prevents rapid directory-ID reuse on filesystems from making a replacement root appear identical after the original directory has been removed.
+- [x] Updated `TestRecoveryLeaseGateSerializesCompetingProcess`: register parent Store cleanup and explicitly close the child Store before `os.Exit`. The prior child path bypassed testing cleanup and retained its pinned root handle; the parent also had no cleanup registration.
+- [ ] Run the three affected tests on Windows with `-count=1 -parallel=1 -v`, recording exact SHA, OS, Go version, and complete output. These fixture/teardown corrections are source-inspected but not runtime-verified in this session.
+- [ ] If the replacement-root test still accepts the new root while the original directory handle is pinned, investigate Windows filesystem identity reporting and replace path-based `os.SameFile` assumptions with a pinned-handle identity comparison that remains valid on the target filesystem.
+- [ ] If TempDir cleanup still fails, isolate remaining root/gate/marker handles after confirming child Store.Close and parent cleanup assertions run.
+- [ ] After focused tests pass, run adjacent recovery-gate tests, then the full local suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Correct gate-entry replacement fixture for no-delete-sharing contract | Implemented; Windows run pending | 80% |
+| Pin original root identity in replacement-root fixture | Implemented; Windows run pending | 80% |
+| Parent/child Store teardown in competing-process test | Implemented; Windows run pending | 80% |
+| Focused Windows runtime verification | Pending | 0% |
+| Adjacent/full local suite | Pending | 0% |
+
+Source/test commit: `0d00a180d25f187322dcafbfec07701bbe1818c1`. This changes test fixtures and teardown only; no production lock or sharing semantics were weakened. No test pass is claimed.
+
+---
+
 ## 2026-12-26 — Latest local-suite report: timeout with recovery-gate test active
 
 - [x] Recorded the newest supplied local test report: `go test ./... -json -timeout=300s` did not complete within 5m15s and exited 1; the report summarizes 500 failures and retains only the last three. The visible retained test is `TestRecoveryLeaseGateRootRelativeAcquisitionSerializesCompetingProcess`, which had reached `=== RUN`.
