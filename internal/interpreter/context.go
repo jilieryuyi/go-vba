@@ -8225,7 +8225,10 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 			suspendIndex := frame.resumeState.index
 			resumeFailed := false
 			if resume.label != "" {
-				frame.goSubReturnStack = cloneGoSubReturnFrames(savedGoSubFrames)
+				// A named Resume can target the exact return address of an active
+				// GoSub. In that case the GoSub whose return address is being
+				// resumed has been abandoned; retain only its enclosing frames.
+				frame.goSubReturnStack = goSubFramesAtResumeLabel(savedGoSubFrames, resume.label)
 				if resumeStatefulTargetFound {
 					// Entering a For/For Each body by label bypasses its
 					// initializer. Execute from the target through its
