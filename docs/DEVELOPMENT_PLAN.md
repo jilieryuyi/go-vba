@@ -8377,3 +8377,25 @@ No production code was changed in this follow-up. No local Go tests were execute
 | Focused and full Go test runs | Pending synchronized local checkout | 0% |
 
 **Verification boundary:** Commit `648d1951` changes the test fixture only; it does not weaken the UDT identity assertion or alter production behavior. No local Go tests were executed here.
+
+
+
+### Follow-up: preserve Property Get r-value boundaries for Property Set ByRef (2026-12-26)
+
+- [x] Investigated `TestIndexedPropertySetGetterTemporaryNestedByRefReplacementNormalReturn` and `TestIndexedPropertySetGetterTemporaryNestedByRefReplacementErrorUnwinds`. Their RHS is `factory.Value`, a class Property Get, not a caller variable. The l-value resolver previously represented every class member as a writable `memberCell`, even when the member was implemented by a Property Get. The shared ByRef binder consequently aliased the getter result back to the factory member, allowing a nested setter's ByRef replacement to overwrite the original field and perturb object-reference ownership.
+- [x] Updated class-member l-value resolution to classify a declared Property Get as an r-value and return `ErrInvalidAssignment`, in both explicit and With-receiver paths. The getter is still evaluated once by the assignment evaluator; it is not re-run during binding.
+- [x] Updated source-level scalar Property Set ByRef binding to use a temporary ByVal cell when the actual is a non-assignable r-value (`ErrInvalidAssignment`). Assignable identifiers/storage still use the shared ByRef binder. Constant l-values remain rejected because their binder error is not `ErrInvalidAssignment`. Array-valued Property Set binding remains on its existing dedicated path.
+- [ ] Verify both indexed Property Set getter-temporary ownership tests, the direct ByRef write-back tests, constant rejection, and parenthesized temporary tests locally.
+- [ ] The latest user report still shows the old UDT fixture setup failure at the `SetArrayAt` injection line. Current `main` changed that fixture in `648d1951` to construct raw Variant array storage; confirm the tested checkout/worktree is at or beyond current HEAD before diagnosing it again.
+- [ ] Run focused interpreter property tests, then full `go test ./...`; CI/Actions remain excluded.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Class Property Get is not treated as writable caller storage | Resolver corrected | 100% code / 0% local verification |
+| Property Set ByRef receives temporary for r-value RHS | Fallback added; aliases retained for actual l-values | 100% code / 0% local verification |
+| Nested getter temporary object ownership (normal return) | Production path corrected; regression pending | 100% code / 0% local verification |
+| Nested getter temporary object ownership (error unwind) | Production path corrected; regression pending | 100% code / 0% local verification |
+| Direct ByRef write-back / constant rejection / parentheses | Existing shared binder retained | 100% code path / 0% local verification |
+| Focused and full Go test runs | Pending synchronized local checkout | 0% |
+
+**Verification boundary:** Commits `9999874a` and `42f92bc1` change the Property Set binding and l-value classification. No local Go tests were executed here; reference counts and error-unwind cleanup remain unverified until the focused tests run.
