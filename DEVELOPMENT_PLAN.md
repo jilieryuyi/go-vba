@@ -1,3 +1,26 @@
+## 2026-12-26 — Stabilize Windows cleanup regression identity assertions
+
+- [x] Updated the closed staging-handle assertion to accept both Go's `os.ErrClosed` and Windows' native `ERROR_INVALID_HANDLE` result from `File.Stat`; the test still requires the handle to be unusable.
+- [x] Fixed the replaced WAL lease-marker regression fixture to capture the original marker identity through an opened file handle's `Stat`, rather than path-based `Lstat`. The production removal path still compares identities and refuses deletion on mismatch.
+- [x] Fixed the recovery-temp post-rename identity assertion to capture both original and displaced file metadata through opened handles. This avoids relying on path metadata that may not expose a stable Windows file ID.
+- [x] Reviewed `cleanupRecoveryTempsAtRootWithEnumerationHook`: production already opens each candidate relative to the pinned directory and captures identity with `file.Stat()` before the replacement hook; no production weakening is needed for this failure batch.
+- [x] Kept all changes in the existing `host_argument_platform_windows_test.go`; no new test files.
+- [ ] Run the three focused Windows tests with `-count=1` on Windows.
+- [ ] Run adjacent Windows transaction-store publication cleanup, WAL marker replacement/removal, and recovery temp cleanup tests.
+- [ ] Run full local `go test ./... -json -timeout=300s`; ignore CI/Actions.
+- [ ] Continue triaging the next failure batch.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Closed-handle error portability | Updated; Windows execution pending | 100% |
+| WAL marker identity fixture | Updated to use handle metadata; execution pending | 100% |
+| Recovery temp identity fixture | Updated to use handle metadata; execution pending | 100% |
+| Focused and adjacent Windows tests | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+CI/Actions are intentionally ignored.
+---
+
 ## 2026-12-26 — Make Windows WAL directory-identity regressions portable without weakening identity checks
 
 - [x] Confirmed the two rename failures occur before the assertions under test: the active WAL/pinned directory handles are intentionally kept open, but the Cygwin-backed Windows temp filesystem can reject renaming an open directory with Access Denied. The tests now skip only this explicitly unsupported filesystem operation (ERROR_ACCESS_DENIED / os.ErrPermission); all other rename errors remain fatal. Other Windows directory-replacement assertions still run on filesystems that support the operation.
