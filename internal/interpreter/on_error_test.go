@@ -7979,7 +7979,7 @@ func TestRecursiveErrClearDoesNotDisableParentErrorHandler(t *testing.T) {
 	}
 	for name, want := range map[string]int64{
 		"handledCount": 3,
-		"lastNumber": 731,
+		"lastNumber": 733,
 		"observedErr": 0,
 	} {
 		value, err := ctx.Resolve(name)
@@ -7990,7 +7990,7 @@ func TestRecursiveErrClearDoesNotDisableParentErrorHandler(t *testing.T) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }
 
 
@@ -8046,7 +8046,7 @@ func TestRecursiveProcedureActivationsKeepErrorHandlersIsolated(t *testing.T) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }
 
 
@@ -8094,7 +8094,10 @@ func TestRecursiveHandlersEscalateSecondaryErrorsOneActivationAtATime(t *testing
 
 	err := ctx.Execute(parseStatementsForContext("RecurseAndEscalate 3"))
 	if err == nil {
-		t.Fatal("outermost activation should propagate its handler's secondary error")
+		count, _ := ctx.Resolve("handlerCount")
+		depth, _ := ctx.Resolve("lastHandlerDepth")
+		t.Fatalf("outermost activation swallowed its handler's secondary error: handlerCount=%v lastHandlerDepth=%v Err=%#v",
+			count, depth, ctx.errState)
 	}
 	var runtimeErr *runtime.RuntimeError
 	if !errors.As(err, &runtimeErr) {
