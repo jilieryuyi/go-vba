@@ -14690,12 +14690,28 @@ func TestRecoveryGateIdentityAcceptsUnchangedPath(t *testing.T) {
 func TestRecoveryGateIdentityRejectsRootRelativeEntryReplacement(t *testing.T) {
 	root := t.TempDir()
 	identity, err := os.Stat(root)
-	if err != nil { t.Fatal(err) }
-	locked, err := openHostArgumentTransactionMutationBatchRecoveryGateAtRoot(root, identity, "operation.gate")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "operation.gate")
+	if err := os.WriteFile(path, []byte("original gate"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	// This test exercises identity comparison after an adversarial replacement.
+	// Use the ordinary shared-delete file open rather than the production gate
+	// opener, whose deliberate omission of FILE_SHARE_DELETE must prevent rename
+	// while a cooperating process holds the gate.
+	locked, err := os.OpenFile(path, os.O_RDWR, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer locked.Close()
-	if err := os.Rename(filepath.Join(root, "operation.gate"), filepath.Join(root, "old.gate")); err != nil { t.Fatal(err) }
-	if err := os.WriteFile(filepath.Join(root, "operation.gate"), []byte("replacement"), 0600); err != nil { t.Fatal(err) }
+	if err := os.Rename(path, filepath.Join(root, "old.gate")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("replacement"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	if err := validateHostArgumentTransactionMutationBatchRecoveryGateIdentityAtRoot(root, identity, "operation.gate", locked); err == nil {
 		t.Fatal("identity validation accepted a replacement gate inode")
 	}
@@ -14709,6 +14725,18 @@ func TestRecoveryGateRootOpenerRejectsReplacementRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	identity, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Keep the original directory identity pinned while replacing its pathname.
+	// This prevents filesystems that rapidly recycle directory IDs from making
+	// the replacement appear identical to the just-removed directory.
+	pinnedRoot, err := openHostArgumentTransactionStoreDirectory(root, identity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pinnedRoot.Close()
+	identity, err = pinnedRoot.Stat()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -14837,26 +14865,50 @@ func TestRecoveryLeaseReleaseWaitsForOperationGate(t *testing.T) {
 func TestRecoveryLeaseGateSerializesCompetingProcess(t *testing.T) {
 	if root := os.Getenv("GOVBA_RECOVERY_GATE_PROCESS_ROOT"); root != "" {
 		store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
-		if err != nil { os.Exit(2) }
+		if err != nil {
+			os.Exit(2)
+		}
 		request := newCoordinatorTestRequest(t, "lease-gate-cross-process")
 		ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
-		defer cancel()
 		gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGate(ctx, store.gatePath(request))
-		if gate != nil { _ = gate.Close() }
-		if errors.Is(err, context.DeadlineExceeded) { os.Exit(0) }
+		cancel()
+		if gate != nil {
+			if closeErr := gate.Close(); closeErr != nil {
+				_ = store.Close()
+				os.Exit(3)
+			}
+		}
+		// os.Exit skips testing cleanup; explicitly release the child's pinned
+		// root handle so the parent's TempDir can be removed on Windows.
+		if closeErr := store.Close(); closeErr != nil {
+			os.Exit(4)
+		}
+		if errors.Is(err, context.DeadlineExceeded) {
+			os.Exit(0)
+		}
 		os.Exit(1)
 	}
 	root := t.TempDir()
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-gate-cross-process")
 	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGate(context.Background(), store.gatePath(request))
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	cmd := exec.Command(os.Args[0], "-test.run=^TestRecoveryLeaseGateSerializesCompetingProcess$")
 	cmd.Env = append(os.Environ(), "GOVBA_RECOVERY_GATE_PROCESS_ROOT="+root)
 	output, runErr := cmd.CombinedOutput()
-	if runErr != nil { _ = gate.Close(); t.Fatalf("competing process did not observe held gate (output %q): %v", output, runErr) }
-	if err := gate.Close(); err != nil { t.Fatal(err) }
+	if runErr != nil {
+		_ = gate.Close()
+		t.Fatalf("competing process did not observe held gate (output %q): %v", output, runErr)
+	}
+	if err := gate.Close(); err != nil {
+		t.Fatal(err)
+	}
 }
 
 
