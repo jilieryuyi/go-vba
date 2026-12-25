@@ -7766,3 +7766,22 @@ Verification boundary: source changes are committed to main; no Go tests were ex
 
 **Verification boundary:** no Go tests were run in this pass. The 287-failure report is user-provided and does not identify a commit SHA; because its nested-If expected value conflicts with current `main`, it is not evidence against the current committed source.
 NaN
+
+## 2026-12-26 — Procedure-frame dispatch for GoTo into For Each
+
+- [x] Traced the remaining For Each failure to the nested target-tail execution in the GoTo signal branch. The nested statement stream does not contain the procedure-level `Handler` label. Returning its error directly from that branch therefore bypassed the owning procedure frame's common `recordRuntimeErrorAt` / `On Error GoTo` dispatch.
+- [x] Changed the branch to retain the nested tail error in the owning frame's `err` variable and fall through to the common error pipeline. If the nested tail completes without an error, the owning frame still raises the synthetic uninitialized-loop error 92. This preserves execution of the target body while ensuring the procedure-level handler can be found.
+- [x] Reconfirmed both GoSub Resume tests in current `main` use `Variant.Float64()` at their result assertions. The supplied report still shows the old strict-subtype mismatch message at those assertions, so it was produced from a checkout that does not contain commit `7c7c6209e204b6d2a2b3d94dc05c49066081f750`, or it predates that commit. No additional GoSub production change is justified by that stale output.
+- [ ] Run `TestGoToIntoForEachReportsUninitializedLoopThroughOnError` against commit `102222f2c106c3096a9871cfc5b47f4ee3defb6a`; verify handler captures 92 and Resume Next reaches `afterGoTo = 42`.
+- [ ] Run both GoSub Resume retry tests against the same SHA; confirm they no longer fail at the old `Int64()` subtype assertion and that GoSub frame/depth checks pass.
+- [ ] Require the test report to include `git rev-parse HEAD`; otherwise identical pre-fix output cannot distinguish a current regression from an old checkout.
+- [ ] After focused tests, run interpreter package and full `go test ./... -json -timeout=300s`. CI/Actions remain ignored.
+
+| Work item | Source status | Verification |
+|---|---|---|
+| GoTo into uninitialized For Each | Nested tail error now bubbles into procedure-level On Error dispatch | Not run |
+| GoSub Resume numeric assertions | Current main uses Float64; no new production change | Supplied failure conflicts with source; exact SHA required |
+| GoSub return-address restoration | Existing zero-leak/depth assertions retained | Not run |
+| Full test suite | Not run | Pending |
+
+**Verification boundary:** source change commit `102222f2c106c3096a9871cfc5b47f4ee3defb6a`; prior assertion correction commit `7c7c6209e204b6d2a2b3d94dc05c49066081f750`. No Go tests were executed in this pass. User-supplied failure count remains 284 and is not a result from this environment.
