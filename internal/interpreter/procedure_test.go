@@ -421,11 +421,12 @@ func TestOptionalTypedParameterRequiresDefault(t *testing.T) {
 			{Name: "value", Passing: ast.ByVal, Optional: true, Type: &ast.TypeReference{Name: "Long"}},
 		}, nil, ""),
 	}}
-	if err := ctx.RegisterModule(module); err != nil {
-		t.Fatal(err)
+	err := ctx.RegisterModule(module)
+	if err == nil || !strings.Contains(err.Error(), "Optional parameter value without a default must be Variant") {
+		t.Fatalf("typed Optional declaration error = %v, want declaration-time Optional diagnostic", err)
 	}
-	if _, err := ctx.Evaluate(parseExpressionForContext("InvalidOptional()")); !errors.Is(err, ErrUnsupportedArgument) {
-		t.Fatalf("typed Optional without default error = %v, want ErrUnsupportedArgument", err)
+	if _, exists := ctx.procedures[normalizeIdentifier("InvalidOptional")]; exists {
+		t.Fatal("invalid Optional procedure was partially registered")
 	}
 }
 
