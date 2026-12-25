@@ -5654,3 +5654,25 @@ CI/Actions are intentionally ignored.
 | Full local Go suite | Pending | 0% |
 
 CI/Actions are intentionally ignored.
+
+
+## 2026-12-26 — UDT nested identity fixture, ANSI fixed-width expectations, and dynamic Enum arrays
+
+- [x] Traced TestVBAUDTStreamRejectsForeignNestedDeclarationIdentity to test setup rather than encoder behavior: foreignHomes used a local-identity UDT as its array default, then attempted to assign a foreign declaration into that typed array. The runtime correctly rejected the assignment immediately with VBA error 13. Changed the array default to the foreign UDT so the test reaches the intended EncodeRandom rejection path.
+- [x] Traced the two Host Codec padding assertions to a fixture mismatch: Items and FixedItems declare ElementSize=4 bytes. Windows-1252 encodes the Euro sign as one byte, so the decoded fixed-width value correctly contains three trailing spaces. Updated both expected values to the declared four-byte width; production padding behavior is unchanged.
+- [x] Enabled ElementEnumName/ElementEnumID metadata for both fixed and dynamic Long arrays in NewVBAUDTStreamLayout. The dynamic encoder already validates every element's Enum declaration identity, and the dynamic decoder already constructs a tagged Long default before decoding array contents; the constructor's fixed-only guard was the blocker.
+- [x] Updated the existing malformed-metadata test to continue rejecting scalar, Variant, and dynamic non-Long metadata while allowing dynamic Long arrays. Kept coverage in vba_udt_layout_test.go; no new test files.
+- [ ] Run TestVBAUDTStreamRejectsForeignNestedDeclarationIdentity, TestVBAUDTStreamLayoutUsesHostCodecForStringsAndArrays, TestVBAUDTStreamDynamicEnumArrayRoundTripAndDeclarationIdentity, and malformed Enum metadata tests locally.
+- [ ] Run adjacent UDT nested declaration identity, fixed/dynamic array Enum, and Host codec fixed-width array tests.
+- [ ] Run go test ./... -json -timeout=300s locally after focused tests. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Foreign nested UDT identity regression fixture | Corrected; local execution pending | 90% |
+| Host ANSI fixed-width array expectations | Corrected to declared 4-byte element width; local execution pending | 90% |
+| Dynamic Long array Enum metadata | Constructor validation updated; round-trip test retained; local execution pending | 90% |
+| Malformed Enum metadata boundaries | Fixed/dynamic non-Long and scalar rejection retained; local execution pending | 90% |
+| Focused and adjacent UDT/codec tests | Pending local execution | 0% |
+| Full local Go suite | Pending local execution | 0% |
+
+CI/Actions are intentionally ignored.
