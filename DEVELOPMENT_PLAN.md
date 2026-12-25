@@ -7290,3 +7290,27 @@ go test ./internal/runtime -run 'Test.*Clone.*Panic|Test.*ObjectReference.*Panic
 The supplied 325-failure report was produced after the first source-call guard was added and still reports both Variant ByRef failures. Therefore those two items remain **unresolved**, despite the defensive invocation-boundary guard added in this follow-up. The next investigation must establish whether the failing argument is arriving as a forced temporary, whether the resolved cell lacks fixed-width metadata, or whether a distinct statement-call path bypasses the source binder. Add temporary focused assertions/diagnostics in the existing `procedure_byref_variant_storage_test.go` if needed, then fix the actual boundary. Do not count the ByRef items as complete based only on the presence of guards.
 
 Current source/test HEAD for the next verification is `37a27f0ad1dd8e67ea246369c59c80ceddcc91db`. The LValue generation fix is source-complete but also awaits the focused run.
+
+
+## 2026-12-26 — ByRef class-field metadata, forced-parentheses parsing, and LValue retry generations
+
+- [x] Analyzed the latest supplied 322-failure report. The three retained failures are: TestAsNewFieldPassedByRefCanBeClearedAndRecreated, TestParenthesizedVariantTypedByRefUsesConvertedTemporary, and TestLValueCleanupPreservesReentrantWorkAcrossDetachedBatches.
+- [x] Root cause for the As New ByRef failure: classInstance.memberCell created a callback proxy without copying the backing class field's declared object type and project identity. The callee therefore saw an empty declared type even though the field was declared AsNewProcedureChild. Updated the proxy to preserve declaration metadata from its backing field cell.
+- [x] Root cause for the parenthesized Variant ByRef failure: statement parsing consumed the whitespace-separated group in Assign (value) as the call's argument-list delimiters. The inner value therefore lost its ParenthesizedExpression wrapper and was bound as a true ByRef alias. Updated simple and explicit Call statement parsing to distinguish a separated argument group from Assign(value), preserving forced-temporary semantics. The existing TestParenthesizedVariantTypedByRefUsesConvertedTemporary covers numeric conversion and caller isolation.
+- [x] Reworked LValue generation isolation. The previous separate deferred queue did not preserve the existing public pending-queue snapshot contract. Reentrant entries are now kept in pendingLValueCleanup and marked deferred; each Close drains only the eligible generation. A held generation is promoted only after older retries succeed, while fresh callback work remains deferred. This preserves visible queue/token accounting and the intended first/second/third/fourth Close behavior.
+- [x] Updated context.go, context_lifecycle.go, class_runtime.go, and parser/statements.go. Reused existing regression tests in procedure_as_new_ownership_test.go, procedure_byref_variant_storage_test.go, and procedure_frame_test.go; no new test files were added.
+- [ ] Run TestAsNewFieldPassedByRefCanBeClearedAndRecreated against exact current main HEAD 27c0c25206b1786749239a5ccefb25d0534a9ae4.
+- [ ] Run TestParenthesizedVariantTypedByRefUsesConvertedTemporary plus neighboring ByRef tests against the same HEAD.
+- [ ] Run TestLValueCleanupPreservesReentrantWorkAcrossDetachedBatches and adjacent cleanup retry tests against the same HEAD.
+- [ ] Run the full interpreter package and go test ./... -json -timeout=300s. Ignore CI/Actions.
+
+| Work item | Source status | Local verification | Progress |
+|---|---|---|---:|
+| Preserve declared object metadata for class-field ByRef proxies | Implemented in classInstance.memberCell | Pending focused test | 90% |
+| Preserve forced ByVal parentheses in statement calls | Parser distinguishes whitespace-separated argument expression from call delimiters | Pending focused test | 90% |
+| LValue cleanup generation boundary | In-queue generation marker; older retries gate promotion | Pending focused test | 90% |
+| Earlier fixed-length String Variant ByRef rejections | Guards remain in source; absent from latest three retained failures, but no local pass confirmation | Pending adjacent ByRef tests | 80% |
+| Focused interpreter verification | Not run in this environment | Pending | 0% |
+| Full local Go suite | Not run in this environment | Pending | 0% |
+
+Verification boundary: source changes are committed to main; no Go tests were executed here. The 322-failure report is treated as the user's external test result, not as proof that any new fix passes. CI/Actions remain excluded.
