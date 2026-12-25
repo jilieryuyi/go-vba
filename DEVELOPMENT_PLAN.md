@@ -6498,3 +6498,24 @@ Audit note: this entry does not mark any test as passing. The reported failure t
 | Focused and full local Go tests | Not run; CI ignored | 0% |
 
 Verification note: commits in this pass are source/test corrections only. No Go test result is claimed.
+## 2026-12-26 — Reentrant Stage cleanup consumed by Commit's clone-only terminal pass
+
+- [x] Reproduced the new failure from the current test source: `TestAutomationOwnedReferenceTransactionReentrantStageDuringCommitQueuesCleanup` expects a rejected Stage owner published by an in-flight Commit Release callback to remain pending until explicit `RetryCleanup`.
+- [x] Root cause: `Commit` first calls `closeOwners`, whose retry pass executes provider Release callbacks. A reentrant rejected Stage correctly queues its owner in `pending` (not `pendingImmediate`) while cleanup is active. Commit then unconditionally called `retryCleanupStatus(true)` to authorize the terminal partial-Clone rollback retry; that second pass also detached and released ordinary owners, silently consuming the reentrant Stage obligation before the caller's explicit retry.
+- [x] Added `retryCleanupStatusMode(allowDeferredCloneRetry, retryOwners)`. The normal retry path retains its existing behavior; Commit's terminal partial-Clone handoff now processes clone rollback scopes without detaching ordinary owner queues or draining immediate owner work. Reentrant rejected Stage owners therefore remain visible and retryable after Commit returns.
+- [x] Kept recursive terminal clone retry in the same mode so an overlapping clone-only pass cannot accidentally consume ordinary owner obligations.
+- [x] Rechecked current `main` sources against the accompanying report. The other three reported diagnostics are stale relative to current source: the Release-failure test now expects Commit to return the cleanup error; the SAFEARRAY test is now named `TestBuildNativeAutomationSafeArrayRejectsClosedScopeBeforeAllocation`; and `select_case_test.go` no longer imports `errors`. The current Host ByRef forwarding code also uses `input.Name`. Do not reapply those already-landed changes based on the old output.
+- [ ] Run `TestAutomationOwnedReferenceTransactionReentrantStageDuringCommitQueuesCleanup`, `TestAutomationOwnedReferenceTransactionReentrantStageReleaseFailureIsRetryable`, and the Automation transaction cleanup test group on the exact current `main` revision. No local Go execution is available in this session.
+- [ ] Re-run the Windows SAFEARRAY focused test on Windows, then triage the 71 omitted cases from a fresh run built from current `main`. CI/Actions remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reentrant rejected Stage cleanup after Commit | Fixed Commit's clone-only retry mode so it cannot consume ordinary reentrant owners; focused test pending | 90% |
+| Commit cleanup failure retryability | Current test and implementation agree on committed-with-cleanup-error semantics; supplied diagnostic is stale | 95% |
+| Closed-scope SAFEARRAY construction | Current test rejects before allocation; supplied diagnostic names the superseded test | 95% |
+| Interpreter compile error | Current source has no unused `errors` import; supplied diagnostic is stale | 100% |
+| Host ByRef positional argument forwarding | Current source preserves `input.Name`; exact-head runtime verification pending | 95% |
+| Remaining omitted failures | 71 cases not supplied in this report; fresh current-head run needed | 0% |
+| Focused/full local Go tests | Not run; CI ignored | 0% |
+
+Verification note: the retry-mode change is source-reviewed but not locally executed. The unchanged diagnostics in the supplied output must not be treated as current-main failures until reproduced from the exact current commit.
