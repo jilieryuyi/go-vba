@@ -152,7 +152,7 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 				}
 				alias = strings.Join(typeReference.ProjectAliases, ".")
 			} else {
-				if localType, localErr := scopes.ResolveTypeReference(module.Name, typeReference); localErr == nil {
+				if localType, localErr := scopes.ResolveTypeReference(module.Name, typeReference); localErr == nil && localType != nil {
 					if localType.ProjectIdentity == model.Identity() {
 						continue
 					}
