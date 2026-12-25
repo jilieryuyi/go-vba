@@ -1,3 +1,23 @@
+## 2026-12-26 — Instrument repeated With-tail replay and reconcile stale Host build output
+
+- [x] Re-verified current `main`: `retryPendingCloneCleanup`, `retryPendingStageCleanup`, and `retryPendingDependentStageCleanup` all have variadic optional limits (`limits ...int`). Therefore the reported no-argument compile errors (`want (int)`) come from a local checkout that does not contain the compatibility commit; synchronize to the current `main` HEAD before interpreting those diagnostics.
+- [x] Added a `tailRuns` counter to the For-in-With regression, incremented immediately after the leading-dot receiver assignment, and assert both the error-handler count and tail count before asserting the receiver's accumulated value.
+- [x] Added the same `tailRuns` instrumentation to Do-While-in-With and For-Each-in-With regressions. This separates duplicated execution of the resumed With tail from incorrect receiver arithmetic and confirms the intended number of loop-body visits independently.
+- [ ] Run the three focused interpreter tests on current `main`. Use the first failing diagnostic (`errorsSeen` / `count`, then `tailRuns`, then `target.Value`) to determine whether duplicate work occurs in the loop body or in the tail after Resume Next.
+- [ ] If `tailRuns` exceeds 2, trace the retry/remaining slices across `resumeLoopStatementTail`, `executeResumableLoopBody`, and the procedure-frame Resume path; fix the duplicate continuation owner while preserving enumerator and loop-counter state.
+- [ ] Run focused Host cleanup helper tests and the full local Go suite after the checkout is synchronized. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Verify optional Host retry helper compatibility on current main | Confirmed in source; local checkout synchronization required | 95% |
+| Instrument For, Do While, and For Each With-tail replay | Updated existing tests; local verification pending | 90% |
+| Locate and fix duplicate resumed tail ownership | Instrumentation ready; runtime evidence pending | 55% |
+| Focused interpreter and Host tests | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+CI/Actions are intentionally ignored.
+---
+
 ## 2026-12-26 — Restore Host cleanup helper compatibility; narrow With loop replay regression
 
 - [x] Fixed the newly exposed package compile break: the three Host cleanup retry helpers now accept an optional batch limit. Existing in-package tests and internal callers that invoke them with no arguments retain the historical behavior of processing the current queue snapshot; `Close` still passes its frozen batch count to isolate re-entrant registrations.
