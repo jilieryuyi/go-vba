@@ -6996,3 +6996,24 @@ Verification note: source changes have been reviewed against the reported tests,
 | Exact-HEAD focused/interpreter/full local test validation | Awaiting synchronized local runner output | 0% |
 
 Verification note: the supplied run reports 342 failing cases, but this number alone does not establish that current main has those failures. The three named assertions already have the corrected source form on main. Do not make speculative changes to runtime error-mode restoration based on this report. CI/Actions are intentionally excluded.
+
+
+## 2026-12-26 — Restore Optional-before-ParamArray declaration support
+
+- [x] Traced `TestProcedureOptionalOmissionBeforeParamArray` to `validateProcedureParameters`: it rejected a valid final ParamArray whenever an earlier parameter was Optional (`optionalSeen` guard).
+- [x] Corrected the declaration rule: Optional parameters may precede ParamArray; ParamArray itself remains final, non-Optional, no-default, ByVal, Variant, and an unsized array. Property index validation still rejects ParamArray through `allowParamArray=false`.
+- [x] Updated the shared validation matrix in the existing `argument_binding_test.go` to assert that an Optional typed parameter with a default followed by final ParamArray is valid. No new test file.
+- [x] Corrected caller-frame assertions in the existing `procedure_optional_test.go` and `procedure_paramarray_evaluation_order_test.go`: these source-call tests execute under a top-level caller without Resume Next, so they must use `assertProcedureFrameRestoredWithoutHandler`.
+- [x] Changes committed directly to `main`: `907390a1c35bd96f06ae872f1c83261182d3d509`, `c432860f2c28cd03d9af0b890640bef5a3c9eed7`, `ffffafda4ade58ef42c4db4d2c5d6e1c94c45018`, `349b4193c6114352aca1a21aacc0fa6b3a9dc407`.
+- [ ] Run focused Optional/ParamArray validation and source-call tests on the exact resulting `main` HEAD.
+- [ ] Run `go test ./internal/interpreter -count=1`, then `go test ./... -json -timeout=300s`; ignore CI/Actions results.
+- [ ] Continue from the first failure reproduced on that exact HEAD. No local Go test execution is available in this workflow; no test pass is claimed.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Optional-before-ParamArray declaration validation | Corrected; focused execution pending | 90% |
+| Optional-before-ParamArray integration coverage | Existing test retained; caller assertion corrected | 90% |
+| ParamArray evaluation-order/omission caller-state assertions | Corrected in existing test file | 90% |
+| Exact-HEAD focused/interpreter/full local tests | Awaiting local runner | 0% |
+
+Verification note: the reported registration failure is a real declaration-validation mismatch in current `main`, unlike the prior stale assertion report. The two reported `ResumeNext=false` states are expected for these top-level source-call tests; the test helper was corrected rather than changing runtime error state.
