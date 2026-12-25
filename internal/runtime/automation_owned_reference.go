@@ -2228,7 +2228,7 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatusMode(allowDefer
 	pending := make([]*AutomationOwnedValue, 0)
 	ownerSequences := make(map[*AutomationOwnedValue]uint64)
 	if retryOwners {
-		pending := make([]*AutomationOwnedValue, 0, len(tx.pending)+len(tx.pendingImmediate))
+		pending = make([]*AutomationOwnedValue, 0, len(tx.pending)+len(tx.pendingImmediate))
 		retainedInFlight := make([]*AutomationOwnedValue, 0)
 		retainedImmediate := make([]*AutomationOwnedValue, 0)
 		pendingSet := make(map[*AutomationOwnedValue]struct{}, len(tx.pending)+len(tx.pendingImmediate))
@@ -2266,7 +2266,7 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatusMode(allowDefer
 		}
 		tx.pending = retainedInFlight
 		tx.pendingImmediate = retainedImmediate
-		ownerSequences := make(map[*AutomationOwnedValue]uint64, len(pending))
+		ownerSequences = make(map[*AutomationOwnedValue]uint64, len(pending))
 		for _, owner := range pending {
 			tx.assignPendingOrderLocked(owner)
 			if owner != nil {
