@@ -4,7 +4,7 @@
 - [x] Traced procedure activation in `context.go`: each callee snapshots `previousResumeState := c.resumeState.clone()`, installs a fresh procedure-local state, and restores the snapshot in the activation defer. Therefore the caller's initial `resumeNext=false` is correctly restored as false; the failing expectation requires the caller fixture to seed its intended pre-existing Resume Next policy.
 - [x] Seeded `ctx.resumeState.resumeNext = true` in the three existing recursive GoSub tests in `resume_test.go`. Kept the tests consolidated in the existing module file; no new test files and no production behavior changes.
 - [x] Committed directly to `main`: `cfa6af4e97e6f189a5909d8a270b7fa3f8e35521`.
-- [ ] Re-fetch the updated test file and verify all three seeds landed in the intended functions; inspect the caller-mode assertions from the exact failing checkout if they are not present on remote `main`.
+- [x] Re-fetched the updated test file and verified all three seeds landed in the intended functions. The caller-mode assertion text remains absent from remote `main`, so any additional local-only assertion still needs its exact source revision reconciled.
 - [ ] Run the three focused tests and the interpreter package tests in a Go-capable local environment. Then run `go test ./... -json -timeout=300s`; ignore CI/Actions.
 - [ ] Continue the remaining independent GoSub fault-retry, second-selector Err.Raise, and Host ParamArray source/runtime discrepancy work items; do not conflate them with caller-state fixture seeding.
 
