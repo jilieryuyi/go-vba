@@ -111,6 +111,7 @@ type resumeExecutionState struct {
 	loopContinuation  func(skipFault bool, cursor *goSubFrameCursor) error
 	loopContinuationGeneration uint64
 	goSubFrames       []goSubReturnFrame
+	goSubReturnOnResumeNext bool
 	withStack         []runtime.Variant
 	withCellStack     []*variable
 }
@@ -8402,8 +8403,8 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 				// caller continuation when recovery is nested in a loop/branch.
 				// Numeric For transfers have no marker and retain their distinct
 				// procedure-tail behavior.
-				if suspendIndex >= 0 && suspendIndex+1 < len(frame.statements) &&
-					len(frame.goSubReturnStack) > 0 {
+				if c.resumeState.goSubReturnOnResumeNext && len(frame.goSubReturnStack) > 0 ||
+					(suspendIndex >= 0 && suspendIndex+1 < len(frame.statements) && len(frame.goSubReturnStack) > 0) {
 					if boundary, ok := frame.statements[suspendIndex].(*ast.ErrorStatement); ok && boundary != nil && boundary.Synthetic {
 						if _, returnMarker := frame.statements[suspendIndex+1].(*ast.ReturnStatement); returnMarker {
 							returnedFrame := frame.goSubReturnStack[len(frame.goSubReturnStack)-1]
@@ -8419,6 +8420,7 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 								block := &ast.BlockStatement{Statements: continuation}
 								frame.statements = append(frame.statements[:insertAt], append([]ast.Statement{block}, frame.statements[insertAt:]...)...)
 							}
+							c.resumeState.goSubReturnOnResumeNext = false
 							goto resumeNextComplete
 						}
 					}
@@ -8655,6 +8657,16 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 			}
 			frame.resumeState.index, c.resumeState.handlerActive = frame.pc, true
 			frame.resumeState.resumePending = false
+			// Remember the exact synthetic boundary/Return pair at fault time.
+			// Resume Next may later replay through a rewritten continuation
+			// stream, so rediscovering this marker from the mutable PC is fragile.
+			frame.resumeState.goSubReturnOnResumeNext = false
+			if boundary, ok := statement.(*ast.ErrorStatement); ok && boundary != nil && boundary.Synthetic &&
+				frame.pc+1 < len(frame.statements) && len(frame.goSubReturnStack) > 0 {
+				if _, returnMarker := frame.statements[frame.pc+1].(*ast.ReturnStatement); returnMarker {
+					frame.resumeState.goSubReturnOnResumeNext = true
+				}
+			}
 			frame.pc = target
 			continue
 		}
