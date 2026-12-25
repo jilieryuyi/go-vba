@@ -7221,3 +7221,24 @@ Test commit: `b9793e7804298212515e44ff99747931ec1a0eca`.
 | UDT Get pre-decode stage | Added boundary context; focused output pending | 70% diagnosis / 0% runtime verification |
 | Caller Resume retry | Root cause still open | 45% diagnosis / 0% runtime verification |
 | Root package compile diagnostics | Current `main` contradicts reported source errors | 100% source inspection / local sync pending |
+
+
+
+### Follow-up: reconcile latest aggregate failure report with current main (2026-12-25)
+
+- [x] Rechecked the current branch head: latest main is `604ad330ef48917a8006e7944509997fa1d188e0`; the development plan blob read for this update is `214d77d2325fa56b0e0529a3b5635401d7c04993`.
+- [x] Compared the reported receipt-handoff timeout with current source history. Commit `600e576dd18aed6393cb0fda568695a0b8fa4f93` replaced the reentrant `handoffDuringHighWaterRead` fixture with a channel-gated concurrent publication/release test. The later local stack naming the removed helper is therefore not evidence against the current main implementation.
+- [x] Kept the receipt test diagnosis separate from the unresolved nested Caller Resume timeout. The latter still requires a synchronized reproduction and bounded state-transition trace; no interpreter semantic change is justified by the available stack alone.
+- [ ] Synchronize the local checkout to exactly `604ad330ef48917a8006e7944509997fa1d188e0`; verify `git rev-parse HEAD` and confirm the obsolete `handoffDuringHighWaterRead` helper is absent before interpreting the reported aggregate of 313 failures.
+- [ ] Run the current receipt handoff regression and the nested Caller Resume regression individually on that exact checkout. For Caller Resume, capture the bounded transition fields specified above; do not infer 313 independent failures from the aggregate or weaken assertions.
+- [ ] After focused results, run the adjacent receipt/recovery/fencing group and On Error/Resume group, then the full local Go suite. Ignore all CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Current main and plan revision reconciliation | Verified | 100% |
+| Receipt handoff stale-helper mismatch | Confirmed; current source uses the concurrent gate fixture | 100% source comparison / 0% local rerun |
+| Caller Resume nested retry root cause | Still unproven; needs synchronized bounded trace | 40% diagnosis / 0% fix |
+| Focused local verification | Pending synchronized checkout | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+No production code was changed in this follow-up. No local Go tests were executed through the GitHub source interface. CI/Actions results remain ignored.
