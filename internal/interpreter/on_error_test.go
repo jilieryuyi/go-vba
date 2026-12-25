@@ -7630,6 +7630,14 @@ func TestOnErrorResumeRetriesFaultingStatementInsideWhile(t *testing.T) {
 		if err != nil {
 			t.Fatalf("resolve %s: %v", name, err)
 		}
+		if name == "result" {
+			// VBA's floating-point division operator promotes the expression
+			// to Double, including when the recovered result is an integer.
+			if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
+				t.Errorf("%s = %v, %v; want numeric value %d", name, value, valueErr, want)
+			}
+			continue
+		}
 		if got, valueErr := value.Int64(); valueErr != nil || got != want {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
