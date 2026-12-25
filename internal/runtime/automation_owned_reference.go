@@ -1521,17 +1521,11 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 		sequence := sequences[cell]
 		owner, err := NewAutomationOwnedValue(values[cell])
 		if err != nil {
-			// A failed Clone may retain a partial rollback scope. Its initial
-			// rollback attempt already ran inside NewAutomationOwnedValue; mirror
-			// Stage's classification so direct partial-provider failures receive
-			// one immediate transaction retry while nested/panic cleanup remains
-			// deferred to an explicit retry boundary.
-			var cloneErr *AutomationCloneError
 			// CloneOwnedAutomationValue has already made the initial rollback
-			// attempt. StageBatch retains a failed partial scope for the caller's
-			// explicit RetryCleanup boundary; do not repeat Release while unwinding
-			// the same batch operation.
-			deferCloneRetry := true
+			// attempt. Keep a failed partial scope for the caller's explicit
+			// RetryCleanup boundary; a second Release in this same StageBatch
+			// would violate the batch's deferred-cleanup contract.
+			var cloneErr *AutomationCloneError
 			if errors.As(err, &cloneErr) && cloneErr != nil && cloneErr.Cleanup != nil {
 				tx.mu.Lock()
 				cloneErr.deferFirstRetry = true
@@ -1547,17 +1541,7 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 			tx.mu.Unlock()
 			stageErr := fmt.Errorf("stage owned Automation cell %q: %w", cell.identity, err)
 			cleanupErr := tx.closeOwnersIsolated(owners)
-			if cloneErr == nil || cloneErr.Cleanup == nil || deferCloneRetry {
-				return errors.Join(stageErr, cleanupErr)
-			}
-			// Match Stage's one immediate transaction-level retry for a direct
-			// partial provider Clone. Mark the obligation before retrying so a
-			// concurrent terminal handoff cannot add an unrequested third pass.
-			tx.mu.Lock()
-			cloneErr.deferFirstRetry = true
-			tx.mu.Unlock()
-			_, retryErr := tx.RetryCleanupStatus()
-			return errors.Join(stageErr, cleanupErr, retryErr)
+			return errors.Join(stageErr, cleanupErr)
 		}
 		tx.mu.Lock()
 		tx.assignPendingOrderSequenceLocked(owner, sequence)
