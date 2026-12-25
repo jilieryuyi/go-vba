@@ -7171,3 +7171,19 @@ Test commit: `b9793e7804298212515e44ff99747931ec1a0eca`.
 | WAL test `path` / cleanup test `callbackLease` diagnostics | Current `main` source rechecked; not present as reported | 100% source inspection / local sync pending |
 | UDT dynamic Variant field diagnosis | Layout precondition added; Type mismatch still unresolved | 50% diagnosis / 0% runtime verification |
 | Focused and full local Go tests | Pending | 0% |
+
+
+## 2026-12-25 — UDT Get stage diagnostics and nested Resume follow-up
+
+- [x] Added stage-specific context to declaration-stream UDT Get failures: decoder failures are labeled `Get: decode UDT stream <type>`, and post-decode assignment failures are labeled `Get: assign decoded UDT <type>`. This preserves the original error identity while identifying which boundary emits the reported VBA Type mismatch. Commit `9067ea35f17f2dbc5f064f9c3e56a488a8d74a80`.
+- [x] Reconfirmed the dynamic Variant array decoder reads each element descriptor and payload sequentially; a truncated Long should surface as `short scalar buffer`, while an unknown descriptor should surface as an unknown-descriptor decode error. The fixture's 26-byte Random record contains a complete descriptor and first Long, then a 2-byte-short second Long.
+- [ ] Use the next focused UDT run's new error context to determine whether the Type mismatch occurs during stream decode or the final UDT assignment/coercion. Do not change fixture bounds again without that evidence.
+- [ ] Nested Resume timeout remains open. Current control flow shows procedure activations reset/restore their own `resumeState`; the nested branch frame can produce a continuation while the callee handler is active, then the procedure frame clears `handlerActive` and forwards it. `resumeContinuationError.recovered` has no observed write site, so do not set it speculatively. Next inspect the exact continuation payload and call replay boundary; the stack shows repeated nested `If`/call execution with temporary Variant cleanup active.
+- [ ] The latest report does not include an OwnedReference timeout, so leave that item unchanged pending a new failure report.
+- Go tests were not run in this GitHub-only session. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| UDT Get error-stage identification | Contextual error wrapping committed; focused run needed | 75% diagnosis / 0% runtime verification |
+| Nested caller Resume retry | Continuation propagation narrowed; root cause unresolved | 35% diagnosis / 0% runtime verification |
+| Host adapter compile blocker | Previously fixed in source | 100% code / compile verification pending |
