@@ -1,3 +1,11 @@
+## 2026-12-25 — Escaped duplicate recovery lease marker report
+
+- Located the regression in the existing root `host_argument_test.go`; its escaped alias subtest remains colocated with the other duplicate marker field cases.
+- Current `main` parser source in `host_argument_transaction_mutation_batch_recovery_lease.go` reads JSON keys with `json.Decoder.Token()` and compares decoded names using `strings.EqualFold`. The JSON escape `\\u0045` is decoded to `E`, so the supplied `\\u0045POCH` key should collide with the preceding `epoch` key. The validator also classifies malformed active markers as `ErrHostArgumentTransactionMutationReceiptStaleEpoch`.
+- No production edit made: current source already implements the required escaped/case-insensitive duplicate rejection. The reported local failure needs exact-SHA reproduction before any parser change; stale checkout or stale test binary remains possible but is not yet proven.
+- Next: run `TestFileRecoveryLeaseValidatorRejectsDuplicateMarkerFields/escaped-case-insensitive-alias` with `-count=1 -v` on synchronized main, record HEAD, then run the whole duplicate-marker validator group and adjacent recovery lease validation tests. Full local suite follows. CI/Actions ignored.
+- Test file count unchanged; no new files. No test pass claimed.
+
 ## 2026-12-25 — Isolate versioned-array compensation conflict
 
 - Failure: `TestPublicSessionReportsVersionedArrayCompensationConflict` expected one rollback error but got two.
