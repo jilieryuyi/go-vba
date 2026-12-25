@@ -3761,7 +3761,7 @@ func (o *classInstance) AssignPropertyWithNamedArguments(name string, supplied [
 	if err := o.checkProcedureAccess(procedure); err != nil {
 		return updated, err
 	}
-	_, updated, err := o.invokeNamedProcedure(procedure, supplied)
+	_, updated, err = o.invokeNamedProcedure(procedure, supplied)
 	return updated, err
 }
 
