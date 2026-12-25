@@ -1218,9 +1218,21 @@ func reversePendingStageCleanup(values []runtime.Variant, tokens []*interpreter.
 	}
 }
 
-func (t *publicHostArgumentTransactionAdapter) retryPendingCloneCleanup(limit int) error {
+func (t *publicHostArgumentTransactionAdapter) retryPendingCloneCleanup(limits ...int) error {
 	t.mu.Lock()
-	if limit > len(t.pendingCloneCleanup) { limit = len(t.pendingCloneCleanup) }
+	limit := len(t.pendingCloneCleanup)
+	if len(limits) > 0 {
+		limit = limits[0]
+	}
+	if limit < 0 {
+		limit = 0
+	}
+	if limit > len(t.pendingCloneCleanup) {
+		limit = len(t.pendingCloneCleanup)
+	}
+	// No explicit limit preserves the historical helper behavior: process
+	// the entire queue snapshot. Close supplies a frozen batch size so
+	// re-entrant registrations remain queued for the next Close pass.
 	pending := append([]*runtime.PendingObjectReferenceCleanup(nil), t.pendingCloneCleanup[:limit]...)
 	tokens := append([]*interpreter.CleanupDependencyToken(nil), t.pendingCloneCleanupTokens[:min(limit, len(t.pendingCloneCleanupTokens))]...)
 	for len(tokens) < len(pending) { tokens = append(tokens, nil) }
@@ -1288,9 +1300,21 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingCloneCleanup(limit in
 	return result
 }
 
-func (t *publicHostArgumentTransactionAdapter) retryPendingStageCleanup(limit int) error {
+func (t *publicHostArgumentTransactionAdapter) retryPendingStageCleanup(limits ...int) error {
 	t.mu.Lock()
-	if limit > len(t.pendingStageCleanup) { limit = len(t.pendingStageCleanup) }
+	limit := len(t.pendingStageCleanup)
+	if len(limits) > 0 {
+		limit = limits[0]
+	}
+	if limit < 0 {
+		limit = 0
+	}
+	if limit > len(t.pendingStageCleanup) {
+		limit = len(t.pendingStageCleanup)
+	}
+	// No explicit limit preserves the historical helper behavior: process
+	// the entire queue snapshot. Close supplies a frozen batch size so
+	// re-entrant registrations remain queued for the next Close pass.
 	pending := append([]runtime.Variant(nil), t.pendingStageCleanup[:limit]...)
 	tokens := append([]*interpreter.CleanupDependencyToken(nil), t.pendingStageCleanupTokens[:min(limit, len(t.pendingStageCleanupTokens))]...)
 	for len(tokens) < len(pending) { tokens = append(tokens, nil) }
@@ -1355,9 +1379,21 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingStageCleanup(limit in
 	return result
 }
 
-func (t *publicHostArgumentTransactionAdapter) retryPendingDependentStageCleanup(limit int) error {
+func (t *publicHostArgumentTransactionAdapter) retryPendingDependentStageCleanup(limits ...int) error {
 	t.mu.Lock()
-	if limit > len(t.pendingDependentStageCleanup) { limit = len(t.pendingDependentStageCleanup) }
+	limit := len(t.pendingDependentStageCleanup)
+	if len(limits) > 0 {
+		limit = limits[0]
+	}
+	if limit < 0 {
+		limit = 0
+	}
+	if limit > len(t.pendingDependentStageCleanup) {
+		limit = len(t.pendingDependentStageCleanup)
+	}
+	// No explicit limit preserves the historical helper behavior: process
+	// the entire queue snapshot. Close supplies a frozen batch size so
+	// re-entrant registrations remain queued for the next Close pass.
 	pending := append([]runtime.Variant(nil), t.pendingDependentStageCleanup[:limit]...)
 	tokens := append([]*interpreter.CleanupDependencyToken(nil), t.pendingDependentStageCleanupTokens[:min(limit, len(t.pendingDependentStageCleanupTokens))]...)
 	for len(tokens) < len(pending) { tokens = append(tokens, nil) }
