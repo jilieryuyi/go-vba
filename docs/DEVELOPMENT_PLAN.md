@@ -1,3 +1,21 @@
+## 2026-12-26 — Windows commit-evidence path tests and revoked-lease receipt expectation
+
+- [x] Added the existing Windows identity-handle platform guard to `TestFileCommitEvidenceStoreRejectsBackingPathReplacedByFile` and `TestFileCommitEvidenceStoreReportsRemovedBackingDirectory`. Both tests remove a directory while the evidence store pins its identity handle, which Windows does not permit; the directory-replaced-by-directory test already had the same guard.
+- [x] Corrected `TestAtomicMutationAdapterRejectsLeaseRevokedAfterObserveBeforeApply`: reconciliation observes Host state before creating the first Applying receipt. If the lease is revoked during Observe, the epoch-guarded receipt Save is rejected, leaving no receipt. This is safe because Apply was never reached; a successor must perform a fresh Host observation. The test now asserts receipt-not-found while retaining stale-lease rejection and zero Host side effects.
+- [ ] Run the three focused tests on Windows and the related commit-evidence path tests.
+- [ ] Run the focused lease/recovery tests, adjacent mutation receipt tests, and then `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+- [ ] Review the three With receiver duplicate-Release stack traces from the previously added diagnostic instrumentation; no root cause is claimed until those outputs are available.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Windows commit-evidence path test applicability | Guards added; local Windows execution pending | 75% |
+| Revoked lease / Applying receipt expectation | Test now matches safe pre-apply rejection semantics; local execution pending | 75% |
+| With duplicate Release root cause | Awaiting diagnostic stacks | 50% |
+| Focused and full local Go tests | Pending | 0% |
+
+No local Go tests were executed through the GitHub source interface.
+---
+
 ## 2026-12-26 — Diagnose duplicate With receiver Release attempts
 
 - [x] Compared the three latest failures with current `main`: all are in the existing Property Get receiver lease tests in `internal/interpreter/with_statement_test.go`, not a checkout/source mismatch.
