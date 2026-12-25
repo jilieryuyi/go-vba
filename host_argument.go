@@ -1020,9 +1020,9 @@ func (t *publicHostArgumentTransactionAdapter) Close() error {
 	for t.activeOperations > 0 {
 		t.lifecycleCond.Wait()
 	}
-	// Freeze this Close pass at the queue lengths observed after all active
-	// operations have completed. Cleanup callbacks may register more work,
-	// but those new obligations belong to the next Close attempt.
+	// Freeze the first cleanup batch after all active operations complete.
+	// Later queues are snapshotted immediately before their turn so callbacks
+	// may hand work forward to a queue that has not yet been visited.
 	cloneBatch := len(t.pendingCloneCleanup)
 	t.mu.Unlock()
 
@@ -1036,7 +1036,7 @@ func (t *publicHostArgumentTransactionAdapter) Close() error {
 	// callers stop retrying after observing the first error. Each helper
 	// preserves only its failed entries, so joining both errors is safe.
 	cloneCleanupErr := t.retryPendingCloneCleanup(cloneBatch)
-	// Capture each later queue only after the preceding queue has drained.
+	// Capture each later queue after the preceding queue has been processed.
 	// Release callbacks in Clone Rollback may register Stage snapshots, and
 	// those obligations can safely be processed in this same pass. Registrations
 	// into an already-visited queue remain pending for the next Close attempt.
