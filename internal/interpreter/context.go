@@ -8263,7 +8263,7 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 			// continuation runs nested frames that re-arm the shared recovery
 			// state with body-relative indexes, so capture the procedure-level
 			// index before they can overwrite it.
-			suspendIndex := frame.resumeState.index
+			suspendIndex := recovery.index
 			resumeFailed := false
 			if resume.label != "" {
 				// A named Resume can target the exact return address of an active
