@@ -3729,12 +3729,12 @@ func TestNewReferencedClassInterfaceProjectsDeclaringProjectContract(t *testing.
 			procedure("Read", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, ""),
 		},
 	}
+	implementationMember := procedure("_IReader_Read", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "_IReader_Read = 314")
+	implementationMember.Access = ast.PrivateAccess
 	implementation := &ast.Module{
 		Name: "Reader", Kind: ast.ClassModule, Attributes: exposed(),
 		Implements: []string{"IReader"},
-		Declarations: []ast.Declaration{
-			privateProcedure("_IReader_Read", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "_IReader_Read = 314"),
-		},
+		Declarations: []ast.Declaration{implementationMember},
 	}
 	if err := owner.RegisterClassModules([]*ast.Module{implementation, contract}); err != nil {
 		t.Fatalf("register exposed interface and implementation: %v", err)
