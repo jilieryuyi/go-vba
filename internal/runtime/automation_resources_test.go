@@ -4825,6 +4825,7 @@ func TestAutomationResourceScopeWaitForCloseWaitsForLeaseAndCleanup(t *testing.T
 
 	closeDone := make(chan error, 1)
 	go func() { closeDone <- scope.Close() }()
+	waitForAutomationScopeClosing(t, &scope)
 	waitDone := make(chan error, 1)
 	go func() { waitDone <- scope.WaitForClose() }()
 
