@@ -343,7 +343,8 @@ type EvaluationContext struct {
 	pendingVariantCleanup    []trackedVariantCleanup
 	pendingCloneCleanup      []trackedCloneCleanup
 	cloneCleanupRetained     map[*runtime.PendingObjectReferenceCleanup]struct{}
-	pendingLValueCleanup     []trackedVariantCleanup
+	pendingLValueCleanup         []trackedVariantCleanup
+	pendingLValueCleanupDeferred []trackedVariantCleanup
 	pendingHostLeaseCleanup  []trackedCleanupObligation
 	pendingEnumeratorCleanup []trackedCleanupObligation
 	pendingTransactionCleanup []trackedCleanupObligation
