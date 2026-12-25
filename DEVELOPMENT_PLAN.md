@@ -7480,3 +7480,24 @@ Verification boundary: source changes are committed to main; no Go tests were ex
 | Interpreter package and full Go suite | Not run in this environment | Pending exact-HEAD test output | 0% |
 
 **Verification boundary:** source/test change is committed to `main`; no local Go test was run here. The supplied 304-failure count is not treated as a current-main measurement because at least one reported assertion is already fixed in the pre-pass HEAD. CI/Actions remain excluded.
+
+
+## 2026-12-26 — Follow-up: Resume-label GoSub unwinding and While Resume Next iteration count
+
+- [x] Reconciled the repeated While failures against current test semantics. `TestOnErrorResumeRetriesFaultingStatementInsideWhile` uses bare `Resume`: the failed division is retried after the handler changes the divisor, and the second iteration also succeeds, so the expected numeric result remains 10.
+- [x] Corrected `TestOnErrorResumeNextSkipsFaultingStatementInsideWhile`: Resume Next skips the first failed division only. The loop then continues for two later iterations with divisor 2, each adding 5; `faultResult` must therefore be numerically 10, not 0. The test continues to use `Float64` so it validates VBA's Double result without subtype mismatch.
+- [x] Fixed named Resume at an active GoSub return address. When the Resume label equals a suspended GoSub frame's saved return PC, that GoSub invocation is abandoned; only frames enclosing that invocation remain available to subsequent Return statements.
+- [x] Kept the runtime helper in existing `internal/interpreter/execution_frame.go`, the dispatch change in `internal/interpreter/context.go`, and all related regressions in existing `internal/interpreter/on_error_test.go`. No new test files created.
+- [ ] Run the three focused tests on the exact latest `main` HEAD; verify nested Resume Label reaches `outerAfter` and then the caller, bare Resume produces 10, and Resume Next produces 10 while preserving prefix/tail counts.
+- [ ] Run `go test ./internal/interpreter`, then `go test ./... -json -timeout=300s`; ignore CI/Actions.
+- [ ] If the focused GoSub test still fails, capture the exact saved GoSub frame PCs/label targets and refine the frame-unwind boundary rather than weakening the assertion.
+
+| Work item | Source status | Local verification | Progress |
+|---|---|---|---:|
+| Resume Label at inner GoSub return address | Runtime now discards the matching inner return frame while preserving enclosing frames | Pending focused test | 80% |
+| While bare Resume numeric assertion | Compares Double-compatible numeric value; expected 10 retained | Pending focused test | 95% |
+| While Resume Next numeric expectation | Corrected from 0 to 10 based on two successful post-handler loop iterations | Pending focused test | 95% |
+| Interpreter package | Not run in this environment | Pending | 0% |
+| Full Go suite | Not run in this environment | Pending | 0% |
+
+**Verification boundary:** changes are committed directly to `main`; no Go compiler or local test command was executed in this pass. The incoming 304-failure output includes assertions/expectations that differ from the corrected current source; it is not treated as a fresh current-HEAD test result. CI/Actions remain excluded.
