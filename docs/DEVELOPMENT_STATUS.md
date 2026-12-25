@@ -1928,3 +1928,10 @@
 - Replaced the fixture with ArrayWithBounds([{Lower:4,Upper:4}], runtime.Empty()) followed by SetArrayAt(4, runtime.String("keep")). This preserves the desired current element while retaining Variant-array assignment semantics.
 - Commit: 78f401977e9ea45f14270e194b9658bf8af4ed5d.
 - Not yet verified: focused UDT test, nested caller Resume timeout, and owned-reference concurrent retry timeout. No local Go tests executed; CI/Actions ignored.
+
+
+## 2026-12-25 — UDT bounds alignment and duplicate cleanup owner guard
+
+- `get_put_file_test.go`: the Random record's dynamic Variant array bounds are -1 To 0, so the destination fixture now uses the same bounds and stores the sentinel String at index -1. This isolates the intended truncated later Long element from array-shape compatibility. Commit `211056690b89e72f434096c92d09ebd8a0c526fa`.
+- `automation_owned_reference.go`: `AutomationOwnedReferenceCell.Close` now removes an exact duplicate of its active owner from the detached pending batch before draining older queued owners. This prevents one terminal Close pass from releasing the same owner through both active-owner and pending-queue paths. Commit `684354d34abaa5e5c29963fc516df7a62323beaf`.
+- Resume timeout remains unresolved; current stack repeatedly evaluates the nested procedure call. UDT, OwnedReference, Resume, adjacent and full Go tests have not been run in this GitHub-only session. CI/Actions ignored.
