@@ -8126,7 +8126,6 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 				continue
 			}
 			statefulTarget, statefulTargetFound := findStatefulBranchTarget(frame.statements, jump.label)
-			statefulLoopEntryHandled := false
 			if statefulTargetFound &&
 				statefulTarget.ownerIndex >= 0 && statefulTarget.ownerIndex < len(frame.statements) {
 				// Keep the outermost stateful owner in the procedure frame.
@@ -8145,25 +8144,22 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 						return err
 					}
 					frame.pc = statefulTarget.ownerIndex
-					statefulLoopEntryHandled = true
 					continue
 				}
 			}
-			if !statefulLoopEntryHandled {
-				if nestedIndex, nestedTail, found := nestedBranchTarget(frame.statements, jump.label); found {
+			if nestedIndex, nestedTail, found := nestedBranchTarget(frame.statements, jump.label); found {
 					frame.statements = spliceStatementTail(frame.statements, nestedIndex, nestedTail)
 					frame.labels = make(map[string]int)
 					if err := frame.indexLabels(); err != nil {
 						return err
 					}
-					frame.pc = nestedIndex
-					continue
-				}
-				if c.executeDepth > 1 {
-					return err
-				}
-				return fmt.Errorf("label not found: %s", jump.label)
+				frame.pc = nestedIndex
+				continue
 			}
+			if c.executeDepth > 1 {
+				return err
+			}
+			return fmt.Errorf("label not found: %s", jump.label)
 		}
 
 		var resume *resumeSignal
