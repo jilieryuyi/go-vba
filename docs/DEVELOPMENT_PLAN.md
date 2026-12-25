@@ -8316,3 +8316,24 @@ No production code was changed in this follow-up. No local Go tests were execute
 | Full `go test ./...` and aggregate reconciliation | Pending synchronized local checkout; CI excluded | 0% |
 
 **Verification boundary:** Commit `4eb5136b` changes the source-level Property Set argument binding path only. No Go tests were executed here; do not mark any test as passed until the synchronized local run confirms it.
+
+
+
+### Follow-up: Property Set ByRef value binding preflight (2026-12-26)
+
+- [x] Reproduced the failure pattern from the latest report against the committed implementation: the source-level Property Set branch called `resolveLValue` directly for its final ByRef value argument. That bypassed the shared `bindProcedureArgumentValue` contract, which rejects constants and handles explicit parentheses as forced temporaries.
+- [x] Replaced the custom l-value branch with `bindProcedureArgumentValue(caller, valueParameter, valueExpression, len(parameters))`. This unifies Property Set's final ByRef argument with ordinary VBA ByRef binding for l-value resolution, current-value capture, constant rejection, and parenthesized actual handling. Host named setter behavior remains separate and unchanged.
+- [ ] Re-run `TestClassPropertySetByRefIndexAndObjectValueWriteBack`, `TestPropertySetByRefConstantValueDoesNotExecuteSetter`, `TestPropertySetMixedByValByRefObjectParametersKeepSlotsIndependent`, and `TestClassPropertySetParenthesizedByRefValueDoesNotMutateCaller` on synchronized `main`.
+- [ ] If caller object write-back still fails, trace the resolved RHS cell through `frame.BindReference` and the setter's `Set newValue = Nothing` execution; do not infer success from the constant-preflight fix.
+- [ ] Run adjacent Property Set/ByRef object ownership tests, then the full `go test ./...`. CI/Actions remain out of scope.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Final Property Set ByRef binder consistency | Shared binder installed | 100% code / 0% local verification |
+| Constant RHS rejection before setter entry | Shared binder now enforces it | 100% code path / 0% local verification |
+| Parenthesized RHS temporary semantics | Shared binder preserves it | 100% code path / 0% local verification |
+| Caller object variable write-back | Root cause not yet verified | 0% verified |
+| Focused Property Set regression suite | Pending synchronized local execution | 0% |
+| Full `go test ./...` and aggregate failure reconciliation | Pending | 0% |
+
+**Verification boundary:** Commit `b4ab7463` consolidates the source-level binding path but has not been executed with Go tests. The write-back failures remain open until the focused tests pass.
