@@ -178,6 +178,9 @@ func registerProjectReferenceIdentityPaths(context *EvaluationContext, root *pro
 	if context.projectReferenceIdentities == nil {
 		context.projectReferenceIdentities = make(map[string]string)
 	}
+	if context.projectReferenceProjects == nil {
+		context.projectReferenceProjects = make(map[string]*project.Project)
+	}
 	var visit func(*project.Project, []string, map[string]bool)
 	visit = func(owner *project.Project, aliases []string, path map[string]bool) {
 		if owner == nil {
@@ -188,8 +191,9 @@ func registerProjectReferenceIdentityPaths(context *EvaluationContext, root *pro
 				continue
 			}
 			nextAliases := append(append([]string(nil), aliases...), reference.Name)
-			context.projectReferenceIdentities[projectReferenceIdentityPathKey(nextAliases)] = reference.Target.Identity()
 			identity := reference.Target.Identity()
+			context.projectReferenceIdentities[projectReferenceIdentityPathKey(nextAliases)] = identity
+			context.projectReferenceProjects[identity] = reference.Target
 			if path[identity] {
 				continue
 			}
