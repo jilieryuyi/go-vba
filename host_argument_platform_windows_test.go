@@ -1620,6 +1620,9 @@ func TestWindowsWALVerifyPathIdentityRejectsReplacedParentDirectory(t *testing.T
 	}()
 
 	if err := os.Rename(root, moved); err != nil {
+		if errors.Is(err, syscall.ERROR_ACCESS_DENIED) || errors.Is(err, os.ErrPermission) {
+			t.Skipf("filesystem does not permit renaming an open WAL directory: %v", err)
+		}
 		t.Fatalf("rename WAL parent directory: %v", err)
 	}
 	if err := os.Mkdir(root, 0700); err != nil {
@@ -1658,6 +1661,9 @@ func TestWindowsWALWriterLeaseMarkerCreationUsesPinnedDirectory(t *testing.T) {
 	}
 	if err := os.Rename(root, moved); err != nil {
 		_ = marker.Close()
+		if errors.Is(err, syscall.ERROR_ACCESS_DENIED) || errors.Is(err, os.ErrPermission) {
+			t.Skipf("filesystem does not permit renaming an open pinned directory: %v", err)
+		}
 		t.Fatalf("rename pinned directory: %v", err)
 	}
 	if err := os.Mkdir(root, 0700); err != nil {
@@ -1719,9 +1725,17 @@ func TestWindowsWALWriterLeaseRemovalUsesRetainedDirectoryAfterPathReplacement(t
 	if err := marker.Close(); err != nil {
 		t.Fatal(err)
 	}
-	markerInfo, err := os.Lstat(filepath.Join(root, filepath.Base(markerPath)))
+	// Capture identity from a handle opened relative to the retained directory.
+	// A path-based Lstat does not provide a stable file ID on every Windows
+	// filesystem implementation, which makes os.SameFile unsuitable here.
+	markerIdentityHandle, err := openHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory, markerPath)
 	if err != nil {
 		t.Fatal(err)
+	}
+	markerInfo, statErr := markerIdentityHandle.Stat()
+	closeErr := markerIdentityHandle.Close()
+	if statErr != nil || closeErr != nil {
+		t.Fatalf("capture pinned marker identity: stat=%v close=%v", statErr, closeErr)
 	}
 
 	displaced := root + ".original"
