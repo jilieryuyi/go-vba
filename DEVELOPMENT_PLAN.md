@@ -7942,3 +7942,22 @@ NaN
 | Runtime/interpreter/full suite | Not run here | 0% | Pending |
 
 **Verification boundary:** Source-level diagnosis and edits only. GitHub connector access does not execute Go tests. No passing test result is claimed. CI/Actions remain ignored.
+
+
+### 2026-12-26 — Follow-up: reconcile repeated 48-failure report with current main and fix cursor type errors
+
+- [x] Corrected both malformed Random-record cursor assertions in `internal/interpreter/get_put_file_test.go`: stream `Seek` returns `int64`, while the fixture's `recordLength` is `int`; assertions now compare against `int64(recordLength)`. Commit: `19af5b5df9fc0eaf71ddd1a04b5e18a0e4a2c794`.
+- [x] Re-checked the reported `ArrayWithLowerBound` compile error against current `main`: the fixture already has the corrected single-result assignment. The two-result form is absent from the current file.
+- [x] Re-checked the three runtime failures against current `main` and the associated test bodies. The current implementation has the intended split: `Commit` blocks only on `activeStageBatches`, not an individual in-flight `Stage`; committed re-entrant candidates remain queued because clone-only retry passes do not drain owner queues; a StageBatch admitted after an already completed Rollback does not arm terminal owner handoff.
+- [ ] The supplied report still contains the previous `ArrayWithLowerBound` two-result compiler error and both cursor type errors, although the first is already fixed in current `main` and the latter two are now fixed by this commit. This strongly indicates the report was produced from a checkout predating the current commits. Re-run from an updated checkout before changing runtime logic further.
+- [ ] Verify the three named runtime tests and the two UDT malformed-record tests against the latest `main` commit.
+- [ ] Re-run `go test ./internal/runtime`, `go test ./internal/interpreter`, and `go test ./... -json -timeout=300s` locally. No Go tests were executed through GitHub source access; no pass is claimed. CI/Actions remain ignored.
+
+| Work item | Implementation | Verification | Status |
+|---|---:|---:|---|
+| Random Get cursor assertion types | 100% | 0% local test | Pending |
+| Variant array constructor signature | Already corrected in current `main` | 0% local test | Pending |
+| Runtime terminal cleanup semantics | Current source matches the three reported test contracts | 0% local test | Pending; rerun required against updated checkout |
+| Interpreter/runtime/full suite | Not run here | 0% | Pending |
+
+**Important:** The repeated report is not evidence that the latest commits failed: its compiler diagnostics are inconsistent with the current `main` source. Please ensure the test runner has fetched the latest `main` before treating those same diagnostics as current failures. No tests are claimed to pass.
