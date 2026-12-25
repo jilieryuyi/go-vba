@@ -46,7 +46,7 @@ func TestProcedureParamArrayEvaluatesExpressionsOnceInSourceOrder(t *testing.T) 
 	if number, valueErr := counter.Int64(); valueErr != nil || number != 3 {
 		t.Fatalf("counter = %v (%v), want 3 (each expression exactly once)", counter, valueErr)
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close context: %v", err)
 	}
@@ -85,7 +85,7 @@ func TestParamArrayOmittedPlaceholderSkipsElement(t *testing.T) {
 	if got, valueErr := sequence.Int64(); valueErr != nil || got != 2 {
 		t.Fatalf("supplied argument expressions ran %v (%v), want exactly twice", sequence, valueErr)
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }
 
 // Project and Host invocation bridges use the same ParamArray placeholder
