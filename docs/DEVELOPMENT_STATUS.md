@@ -1,3 +1,19 @@
+## 2026-12-26 — Host cleanup scheduler sibling-progress correction
+
+The latest failures exposed an over-broad condition introduced in the previous scheduler change: any blocked token caused a helper to return `ErrCleanupDependencyBlocked`, even when another queue entry had successfully completed. This contradicted the helper contract and the multi-layer dependency DAG tests.
+
+Updated `retryPendingCloneCleanup`, `retryPendingStageCleanup`, and `retryPendingDependentStageCleanup` to track successful cleanup progress and report dependency blocking only when blocked work remains with no successful progress in that pass. The adapter's separate pre-Host-Close queue/token inspection remains responsible for preventing Host Close while deferred cleanup is still pending.
+
+Commit: `5aa8aa9`. Focused, adjacent, and full local Go tests are not yet run; no test pass is claimed. CI/Actions are ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Clone/Stage/dependent-Stage scheduler correction | Implemented; runtime pending | 85% |
+| Focused and adjacent Host cleanup tests | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+---
+
 ## 2026-12-26 — UDT array Preserve and recursive stream-layout test fixes
 
 The three newly reported interpreter failures were test-fixture/expectation mismatches with the current semantics, not new runtime regressions:
