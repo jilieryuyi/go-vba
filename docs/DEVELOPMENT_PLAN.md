@@ -1,3 +1,22 @@
+## 2026-12-26 — Interpreter UDT module-scope and forwarded Err.Source assertions
+
+- [x] Fixed `TestTypedObjectUDTArrayFieldWholeAssignmentProjectsInterfaceElements`: after `ExecuteModule`, temporarily activate the owning standard module's variable environment/current module before evaluating `source.Items(1..2)`; restore the root scope afterward.
+- [x] Fixed `TestMultidimensionalUDTArrayNestedFieldMixedByRefAndByVal`: read module-level `observedSnapshot` under the module's scope after `ExecuteModule` has restored the root environment.
+- [x] Corrected `TestByRefVariantUDTArrayMutationSurvivesForwardedSubscriptError`: runtime-generated subscript errors carry the innermost procedure as `Err.Source`; assert `InnerMutateThenIndexPastEnd` instead of an empty source.
+- [ ] Run these three focused tests, then adjacent typed-object/UDT array and forwarded error-state tests.
+- [ ] Run the full local suite `go test ./... -json -timeout=300s`; continue triage of remaining failures. CI/Actions remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Typed object UDT array interface projection test scope | Corrected; runtime pending | 85% |
+| Multidimensional UDT mixed passing snapshot test scope | Corrected; runtime pending | 85% |
+| Forwarded subscript error Err.Source expectation | Corrected; runtime pending | 85% |
+| Focused/adjacent interpreter tests | Pending | 0% |
+| Full local suite / remaining failures | Pending | 0% |
+
+Commits: `4fc99c2`, `2ab7ba3`, `531258c`. Existing test files only; no production code changed.
+---
+
 ## 2026-12-26 — Host transaction cleanup retry and dependency scheduling
 
 - [x] Corrected `TestPublicHostTransactionAdapterRetriesCloneRollbackAfterReleasePanic`: `PendingObjectReferenceCleanup.Retry` converts a Release panic into the retryable error `COM object Release panicked during clone rollback`; the test now asserts the actual contract instead of expecting a panic to escape Retry.
