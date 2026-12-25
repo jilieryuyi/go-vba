@@ -7213,3 +7213,26 @@ go clean -testcache
 go test ./internal/interpreter -run 'TestProcedureByValCompositeClonePanicRetainsEarlierAcquisition|TestLValueCleanupPreservesReentrantWorkAcrossDetachedBatches|TestOptionalByRefNestedMutationUsesIntermediateErrorHandler' -count=1
 go test ./internal/runtime -run 'Test.*Clone.*Panic|Test.*ObjectReference.*Panic' -count=1
 ```
+
+
+
+## 2026-12-26 — Reconcile the 327-failure report against current main
+
+- [x] Identified the current `main` tree head as `b7b4ff18f97dc631873e0f1d720864276f9f44ba`; the supplied test report does not include `git rev-parse HEAD`, so it cannot establish that the failures were produced by this revision.
+- [x] Rechecked `TestProcedureByValCompositeClonePanicRetainsEarlierAcquisition` and its production path. Current `internal/runtime/variant.go` preserves an AddRef panic in `ObjectReferenceCallbackPanicError` while retaining the rollback error in its unwrap chain; current `internal/interpreter/environment.go` reconstructs `InterpreterCallbackPanicError` and joins the rollback cleanup error. This preserves both panic identity and the pending cleanup handle. Related fixes are in commits `87bf47f` and `561a948`.
+- [x] Rechecked `TestLValueCleanupPreservesReentrantWorkAcrossDetachedBatches`: current `internal/interpreter/procedure_frame_test.go` uses `ownedActivationAggregateValue` for both values, so the callbacks exercise owned object-reference Release rather than borrowed `ObjectValue` cleanup. Fixture correction is in commit `5ab0632`.
+- [x] Rechecked `TestOptionalByRefNestedMutationUsesIntermediateErrorHandler`: current `internal/interpreter/procedure_optional_test.go` initializes the caller's `resumeNext` state before entering the intermediate procedure, matching the caller-state restoration assertion. Fixture correction is in commit `a105571`.
+- [x] All related tests remain in the existing interpreter test files; no additional test file was introduced.
+- [ ] Run the three focused tests against the exact current main HEAD with `-count=1`, recording `git rev-parse HEAD` alongside the result. If the failures reproduce on `b7b4ff18f97dc631873e0f1d720864276f9f44ba`, inspect the current runtime/error-state path rather than reverting these fixes or weakening assertions.
+- [ ] Run the relevant runtime AddRef/clone panic tests, then `go test ./internal/interpreter -count=1`, then `go test ./... -json -timeout=300s`. Ignore CI/Actions entirely.
+
+| Work item | Current main source status | Local verification | Progress |
+|---|---|---|---:|
+| Preserve AddRef panic identity when rollback fails | Implemented; both panic and pending-cleanup errors remain discoverable | Pending exact-HEAD focused run | 90% |
+| Retry retained partial clone cleanup | Implemented through the retained pending cleanup handle | Pending exact-HEAD focused run | 90% |
+| LValue reentrant detached-batch fixture | Corrected in existing `procedure_frame_test.go` | Pending exact-HEAD focused run | 90% |
+| Optional ByRef caller error-mode fixture | Corrected in existing `procedure_optional_test.go` | Pending exact-HEAD focused run | 90% |
+| Focused interpreter/runtime tests | Not executed in this environment | Pending | 0% |
+| Full local Go suite / remaining failure baseline | Not executed in this environment | Pending | 0% |
+
+**Verification boundary:** GitHub main source and test fixtures were inspected. This environment did not execute Go tests. The reported 327 failures are not marked fixed-by-test or passed; they are treated as revision-unverified because the report omits its tested HEAD. No CI/Actions result is used.
