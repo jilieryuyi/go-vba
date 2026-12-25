@@ -1,3 +1,26 @@
+## 2026-12-26 — Rollback reentrant owner and in-flight StageBatch clone retry boundaries
+
+- [x] Rechecked the reported interpreter compile diagnostics against current `main`. The cited `project_udt_autoload.go` lines now use scoped `resolveErr` variables; the reported undefined-`err` diagnostics are from an older source revision and were not reproduced by current source inspection. No speculative compiler edit was made.
+- [x] Fixed isolated terminal cleanup so a rejected Stage published from a Release callback is drained immediately after that callback, before older owners continue. The nested owner remains independently retryable if its first Release fails.
+- [x] Restricted the isolated cleanup final handoff to terminally eligible partial-Clone scopes. A StageBatch rollback scope marked `deferFirstRetry` is no longer retried merely because an unrelated Rollback cleanup batch exits.
+- [x] Recorded the in-flight Clone case at Rollback time. If Rollback races an admitted Stage/StageBatch operation, its partial-Clone obligation may receive the one terminal quiescence retry after that operation exits; Rollback after all Stage work has completed remains explicit-retry-only.
+- [ ] Run the three reported focused runtime regressions against the resulting exact `main` HEAD, then the Automation Owned Reference test group and runtime package. No local Go execution was available in this pass; do not mark tests passed.
+- [ ] Run interpreter package compile/tests and full local `go test ./... -json -timeout=300s` after focused runtime results. Ignore CI/Actions entirely.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reentrant rejected Stage cleanup during Rollback | Isolated Release now drains newly queued immediate owners in callback order; focused test pending | 90% |
+| StageBatch nested Clone rollback after ordinary Rollback | Deferred partial-Clone scope excluded from unrelated terminal cleanup pass; focused test pending | 90% |
+| In-flight partial Clone when Rollback wins | Rollback records the active-operation handoff; final Stage operation may retry the scope once; focused test pending | 90% |
+| Interpreter `project_udt_autoload.go` compile diagnostics | Current main source uses scoped `resolveErr`; supplied undefined-`err` report is revision-stale by source inspection | 95% |
+| Focused/runtime/interpreter/full local tests | Not run in this pass; CI ignored | 0% |
+
+Implementation commit: `b2ebc092c38683c531d4d77eb0317fb50697f10d`.
+
+Verification note: these are source-level changes only. No test success is claimed. Keep all Automation ownership regressions in the existing `internal/runtime/automation_owned_reference_test.go`; no new test files were added.
+
+---
+
 ## 2026-12-26 — Classify rejected Stage by committed lifecycle state
 
 - [x] Revisited the repeated `TestAutomationOwnedReferenceTransactionReentrantStageReleaseFailureIsRetryable` failure against the current remote source. The earlier handoff relied on `activeTerminalCleanupOperations`, but Commit can execute its Release callback through a regular retry pass that increments `activeCleanupOperations` without incrementing the terminal counter.
