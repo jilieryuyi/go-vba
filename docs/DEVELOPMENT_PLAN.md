@@ -7187,3 +7187,19 @@ Test commit: `b9793e7804298212515e44ff99747931ec1a0eca`.
 | UDT Get error-stage identification | Contextual error wrapping committed; focused run needed | 75% diagnosis / 0% runtime verification |
 | Nested caller Resume retry | Continuation propagation narrowed; root cause unresolved | 35% diagnosis / 0% runtime verification |
 | Host adapter compile blocker | Previously fixed in source | 100% code / compile verification pending |
+
+
+## 2026-12-25 — Preserve early UDT decode context; reconcile stale build diagnostics
+
+- [x] Fixed an uncovered early-return path in `executeGetFile`: `DecodeRandomWithCodec` / `DecodeBinaryWithCodec` failures previously returned `decodeErr` directly from inside the UDT branch, bypassing the stage wrapper added earlier. They now return `Get: decode UDT stream <type>: <cause>` while preserving `%w`. Commit `6084557c5ad76f2f7ffbacf5fb4ee4531b2c37da`.
+- [x] Re-read current `main` at exact reported compile locations. `runtimeHostArgumentTransactionReferenceWithIdentity` explicitly embeds `runtime.ArgumentReference` (and the transaction descriptor and identity interfaces); therefore its method set includes `Read` and `Write`. The current `host_argument_test.go` declares and uses the WAL `path` variable, and declares `callbackLease` before its closure. Current file SHAs: `host_argument.go` `d7f158413181f8aa5b6ecb47a78bc42358dcdcce`, `host_argument_test.go` `e2cf43f76ce9105a88d4b1fa0be249b74cf60f38`. Reported diagnostics are from a source tree that is not synchronized to these current `main` blobs; do not paper over them with unused-variable hacks or duplicate declarations.
+- [ ] Sync local checkout to latest `main` and rerun compile before interpreting any remaining root-package errors. Verify local `git rev-parse HEAD` matches latest `main` and inspect the two exact files if errors persist.
+- [ ] Run the focused UDT test again. Its previous `VBA error 13` output did not include the newly added stage prefix because the early decoder-error return bypassed the wrapper; this commit closes that path, but runtime verification is still pending.
+- [ ] Caller Resume retry timeout remains unresolved. The full latest stack shows repeated `evaluateCallAt` and nested `Execute` frames plus temporary object cleanup. Continuation inspection confirms `recovered` is only copied/read and has no assignment site; no speculative semantic change made. Continue with a minimal trace/test around child handler failure and caller Resume before changing continuation state.
+- Go tests were not run in this GitHub-only session. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| UDT early decoder error context | Fixed early-return bypass | 100% code / 0% runtime verification |
+| Host root-package compile diagnostics | Current `main` source is correct; local revision mismatch indicated | 100% source check / local sync pending |
+| Caller Resume nested retry | Root cause not proven | 40% diagnosis / 0% runtime verification |
