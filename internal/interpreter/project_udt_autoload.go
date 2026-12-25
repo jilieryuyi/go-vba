@@ -156,7 +156,7 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 					if localType.ProjectIdentity == model.Identity() {
 						continue
 					}
-				} else if !errors.Is(localErr, semantic.ErrUnknownType) {
+				} else if localErr != nil && !errors.Is(localErr, semantic.ErrUnknownType) {
 					return fmt.Errorf("resolve local type %s in module %s: %w", name, module.Name, localErr)
 				}
 				var resolveErr error
