@@ -1,3 +1,24 @@
+## 2026-12-26 — Correct StageArray nested UDT native lease identity
+
+- [x] Confirmed the three supplied failures share one cause in `CloneOwnedObjectReferencesWithSharedReferences`: the shared-clone map deduplicated by Host object identity, even when distinct source leaves represented independent native reference edges.
+- [x] Confirmed the intended contract in the existing runtime regression test: paired snapshots share a lease only when source leaves already share an ownership close state; equal Host object pointers alone must retain/release independently.
+- [x] Updated the shared clone path to deduplicate only by the source leaf's shared close-state identity. Distinct scalar/nested-array UDT references and metadata roots that point to the same native object now each acquire an independent lease.
+- [x] Updated the StageArray adapter comment to document lease identity accurately. Kept all StageArray regressions in the existing `host_argument_test.go`; no new test file created.
+- [ ] Run the three supplied Host StageArray/Close tests and the runtime shared-reference identity regression locally.
+- [ ] Run adjacent Host Stage/ReadArray/Close cleanup tests, then the full local `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+- [ ] Review remaining failures from the local run and incrementally update this plan.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify incorrect native object-identity deduplication | Complete from source and existing regression contract | 100% |
+| Correct shared lease identity semantics | Implemented on main; local tests pending | 90% |
+| Update StageArray ownership documentation | Implemented on main | 100% |
+| Focused Host and runtime tests | Pending local execution | 0% |
+| Full local Go suite | Pending local execution | 0% |
+
+CI/Actions are intentionally ignored.
+---
+
 ## 2026-12-26 — Instrument repeated With-tail replay and reconcile stale Host build output
 
 - [x] Re-verified current `main`: `retryPendingCloneCleanup`, `retryPendingStageCleanup`, and `retryPendingDependentStageCleanup` all have variadic optional limits (`limits ...int`). Therefore the reported no-argument compile errors (`want (int)`) come from a local checkout that does not contain the compatibility commit; synchronize to the current `main` HEAD before interpreting those diagnostics.
