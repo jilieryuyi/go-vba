@@ -1236,8 +1236,8 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingCloneCleanup(limits .
 		limit = len(t.pendingCloneCleanup)
 	}
 	// No explicit limit preserves the historical helper behavior: process
-	// the entire queue snapshot. Close supplies a frozen batch size so
-	// re-entrant registrations remain queued for the next Close pass.
+	// the entire queue snapshot. Close freezes the Clone batch before invoking
+	// callbacks, so Clone work registered reentrantly waits for the next pass.
 	pending := append([]*runtime.PendingObjectReferenceCleanup(nil), t.pendingCloneCleanup[:limit]...)
 	tokens := append([]*interpreter.CleanupDependencyToken(nil), t.pendingCloneCleanupTokens[:min(limit, len(t.pendingCloneCleanupTokens))]...)
 	for len(tokens) < len(pending) { tokens = append(tokens, nil) }
@@ -1318,8 +1318,9 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingStageCleanup(limits .
 		limit = len(t.pendingStageCleanup)
 	}
 	// No explicit limit preserves the historical helper behavior: process
-	// the entire queue snapshot. Close supplies a frozen batch size so
-	// re-entrant registrations remain queued for the next Close pass.
+	// the entire queue snapshot. Close freezes this queue immediately before
+	// its turn: registrations from earlier queues are included, while work
+	// registered reentrantly during this queue's callbacks waits for next pass.
 	pending := append([]runtime.Variant(nil), t.pendingStageCleanup[:limit]...)
 	tokens := append([]*interpreter.CleanupDependencyToken(nil), t.pendingStageCleanupTokens[:min(limit, len(t.pendingStageCleanupTokens))]...)
 	for len(tokens) < len(pending) { tokens = append(tokens, nil) }
@@ -1397,8 +1398,9 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingDependentStageCleanup
 		limit = len(t.pendingDependentStageCleanup)
 	}
 	// No explicit limit preserves the historical helper behavior: process
-	// the entire queue snapshot. Close supplies a frozen batch size so
-	// re-entrant registrations remain queued for the next Close pass.
+	// the entire queue snapshot. Close freezes this queue immediately before
+	// its turn: registrations from earlier queues are included, while work
+	// registered reentrantly during this queue's callbacks waits for next pass.
 	pending := append([]runtime.Variant(nil), t.pendingDependentStageCleanup[:limit]...)
 	tokens := append([]*interpreter.CleanupDependencyToken(nil), t.pendingDependentStageCleanupTokens[:min(limit, len(t.pendingDependentStageCleanupTokens))]...)
 	for len(tokens) < len(pending) { tokens = append(tokens, nil) }
