@@ -1856,3 +1856,12 @@ Important newly verified contract conflict:
 - Nested Resume: centralized recursive traversal through `nestedStatementBodies` now powers both `statementBlockTailAtLabel` and `nestedBranchTarget`. This avoids the duplicated limited AST switch and ensures nested lexical labels resolve through all supported statement-block forms.
 - Commits: `e23d48ec`, `895ceb84`.
 - Next: run `TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPreservesDestination`, `TestBinaryGetUDTFixedArrayAndNestedUDTTruncationPreservesDestinationAtNonzeroOffset`, `TestResumeLabelTargetsNestedIfLabel`, `TestResumeLabelTargetMustBeDefinedStatically`, and `TestResumeStatementWithoutActiveErrorRaisesVBAError20`; then adjacent file I/O, Resume/GoSub, interpreter package, full suite. No local tests executed; no pass claimed. Ignore CI/Actions.
+
+
+## 2026-12-26 — Root GoSub marker scope and recursive nested Resume lookup
+
+- Latest report: 264 failures. New GoSub regressions: both procedure-level `TestProcedureGoSubForBoundaryErrorUsesOnErrorHandler` Resume Next variants now ran `afterGoSub=1` instead of 0. Nested If Resume label still reports missing `Recovery`.
+- GoSub root cause: `isProcedureLevel` is true for a procedure activation's root execution frame as well as the outer script frame. Using it alone to append a synthetic Return marker therefore restores the caller inside a called procedure. New predicate is `isProcedureLevel && c.callDepth == 0`: the marker applies only to the root script frame; procedure activations preserve their procedure-stream continuation semantics.
+- Nested Resume: replaced the two-stage `nestedBranchTarget` lookup with one recursive lexical walk. At each nesting level it appends statements after the containing nested construct, then appends the procedure suffix at the root. This explicitly preserves the full lexical tail from a nested If/Select/Block target.
+- Commits: `d24bc0c6`, `bc45eff8`.
+- Next: focused tests `TestProcedureGoSubForBoundaryErrorUsesOnErrorHandler`, `TestGoSubIntoForBodyReportsUninitializedLoopThroughOnError`, `TestResumeLabelTargetsNestedIfLabel`, plus the nested GoTo/Resume label tests and For/For Each GoSub boundaries. Then interpreter package/full suite. No local tests executed; no pass claimed. Ignore CI/Actions.
