@@ -291,6 +291,14 @@ func TestTypedObjectUDTArrayFieldWholeAssignmentProjectsInterfaceElements(t *tes
 		t.Fatalf("assign compatible interface array to UDT field: %v", err)
 	}
 
+	// ExecuteModule restores the root environment on return. Evaluate
+	// module-level UDT fields with their owning module scope active.
+	previousVariables, previousModule := ctx.Variables, ctx.currentModule
+	state := ctx.modules[normalizeIdentifier(module.Name)]
+	ctx.Variables, ctx.currentModule = state.variables, state
+	defer func() {
+		ctx.Variables, ctx.currentModule = previousVariables, previousModule
+	}()
 	for _, index := range []string{"1", "2"} {
 		value, err := ctx.Evaluate(parseExpressionForContext("source.Items(" + index + ")"))
 		if err != nil {
