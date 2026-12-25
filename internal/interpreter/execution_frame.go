@@ -58,6 +58,25 @@ func cloneGoSubReturnFrames(frames []goSubReturnFrame) []goSubReturnFrame {
 	return cloned
 }
 
+// goSubFramesAtResumeLabel drops the GoSub activation whose suspended return
+// address is exactly the requested Resume label. The enclosing GoSub frames
+// remain active, so a subsequent Return still reaches the correct caller.
+func goSubFramesAtResumeLabel(frames []goSubReturnFrame, label string) []goSubReturnFrame {
+	key := statementLabelKey(label)
+	for index := len(frames) - 1; index >= 0; index-- {
+		frame := frames[index]
+		target, ok := frame.labels[key]
+		if !ok {
+			// Nested lexical labels resume at the owning top-level statement.
+			target, _, ok = nestedBranchTarget(frame.statements, label)
+		}
+		if ok && frame.pc == target {
+			return cloneGoSubReturnFrames(frames[:index])
+		}
+	}
+	return cloneGoSubReturnFrames(frames)
+}
+
 func newExecutionFrame(statements []ast.Statement, inheritedGoSubFrames []goSubReturnFrame, resumeState *resumeExecutionState) *executionFrame {
 	return &executionFrame{
 		statements:       cloneStatementSlice(statements),
