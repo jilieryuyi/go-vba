@@ -1,3 +1,25 @@
+## 2026-12-26 — Surface With receiver cleanup failures to VBA error handling
+
+- [x] Diagnosed the three supplied interpreter failures as one scope-exit ordering defect in `EvaluationContext.executeWith`: receiver Release ran only in a defer, after the enclosing statement frame had already completed its `On Error Resume Next` dispatch. A failed Release therefore could not be handled as a With-statement error, and nested With execution could advance with the wrong recovery boundary.
+- [x] Moved ordinary With receiver cleanup to the explicit end of `executeWith`, before returning to the containing statement frame. Cleanup errors are joined with the body error, preserving `errors.Is` visibility of the primary body failure.
+- [x] Kept the deferred cleanup path as a fallback for invalid receiver values and panics. When a nested Resume continuation owns the receiver snapshot, its reference lease is still transferred to the tracked Context cleanup queue rather than released early.
+- [x] Production change committed in `internal/interpreter/context.go`; existing focused regression tests remain grouped in `with_statement_test.go`. No new test file.
+- [ ] Run the three supplied tests individually with `-count=1 -parallel=1 -v`; verify primary body error discoverability, retained retry obligation under Resume Next, and nested receiver value/outer receiver restoration.
+- [ ] Run all `internal/interpreter` tests, then `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+- [ ] If any focused test still fails, capture complete output and inspect cleanup attempts, pending queue count, and receiver value before changing ownership rules.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Root-cause diagnosis | Complete | 100% |
+| With cleanup ordering fix | Committed; runtime pending | 90% |
+| Primary-error preservation path | Implemented; runtime pending | 90% |
+| Resume Next retained cleanup path | Implemented; runtime pending | 90% |
+| Nested With receiver restoration | Code path updated; runtime pending | 80% |
+| Focused and full local verification | Pending | 0% |
+
+No local Go tests were executed through the GitHub source interface. Do not mark the three failures resolved until the focused tests pass on the user's checkout. CI/Actions ignored.
+---
+
 ## 2026-12-26 — Harden Windows-host detection for manifest replacement fixtures
 
 - [x] Reconciled the repeated report against current `main`: the three tests already had a `runtime.GOOS == "windows"` skip from commit `0e627658a2da34e64f1f79249e8485effb974c20`, but the supplied output still showed those test bodies executing. The report therefore does not demonstrate that the current skip was active in the test process.
