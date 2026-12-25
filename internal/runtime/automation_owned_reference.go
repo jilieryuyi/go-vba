@@ -2037,6 +2037,7 @@ func (tx *AutomationOwnedReferenceTransaction) closeOwnersIsolated(owners []*Aut
 	// Complete that handoff here, after the last terminal cleanup claimant has
 	// exited, so deferred partial-Clone scopes cannot be stranded.
 	retryTerminalCloneCleanup := tx.closed &&
+		tx.state != AutomationOwnedReferenceTransactionCommitted &&
 		tx.activeOperations == 0 && tx.activeCleanupOperations == 0 &&
 		tx.activeTerminalCleanupOperations == 0 && len(tx.pendingCloneCleanup) != 0
 	tx.mu.Unlock()
