@@ -1597,6 +1597,10 @@ func cloneOwnedObjectReferences(value Variant, tx *objectReferenceTransaction, o
 func cloneOwnedObjectReferencesShared(value Variant, tx *objectReferenceTransaction, ownerToken *ObjectReferenceOwnerToken, shared map[any]Variant) (Variant, error) {
 	switch value.Kind() {
 	case ObjectKind:
+		if value.objectClose != nil {
+			if _, ok := seen[value.objectClose]; ok { return result }
+			seen[value.objectClose] = struct{}{}
+		}
 		object, err := value.Object()
 		if err != nil {
 			return Variant{}, err
@@ -1826,10 +1830,25 @@ func CloseOwnedObjectReferences(value Variant) error {
 	return closeOwnedObjectReferencesInPlace(&value)
 }
 
+// CombineOwnedObjectReferenceTrees creates one cleanup root for related Variant
+// snapshots. It is useful when two callback arguments share native leases and
+// must be cleaned up as one retryable obligation.
+func CombineOwnedObjectReferenceTrees(first, second Variant) Variant {
+	return Variant{
+		cleanup: &objectReferenceCleanupState{},
+		kind: UserDefinedKind,
+		fields: map[string]Variant{"first": first, "second": second},
+	}
+}
+
 // closeOwnedObjectReferencesInPlace clears each successfully released leaf
 // from the supplied tree. Failed leaves retain their ownership metadata so a
 // deferred cleanup retry never releases already-closed siblings twice.
 func closeOwnedObjectReferencesInPlace(value *Variant) error {
+	return closeOwnedObjectReferencesInPlaceSeen(value, make(map[*objectReferenceCloseState]struct{}))
+}
+
+func closeOwnedObjectReferencesInPlaceSeen(value *Variant, seen map[*objectReferenceCloseState]struct{}) error {
 	if value == nil {
 		return nil
 	}
@@ -1839,10 +1858,10 @@ func closeOwnedObjectReferencesInPlace(value *Variant) error {
 		}
 		defer value.cleanup.endClose()
 	}
-	return closeOwnedObjectReferencesInPlaceBody(value)
+	return closeOwnedObjectReferencesInPlaceBody(value, seen)
 }
 
-func closeOwnedObjectReferencesInPlaceBody(value *Variant) error {
+func closeOwnedObjectReferencesInPlaceBody(value *Variant, seen map[*objectReferenceCloseState]struct{}) error {
 	if value == nil {
 		return nil
 	}
@@ -1878,12 +1897,12 @@ func closeOwnedObjectReferencesInPlaceBody(value *Variant) error {
 		}
 	case ArrayKind:
 		for i := len(value.array)-1; i >= 0; i-- {
-			if err := closeOwnedObjectReferencesInPlace(&value.array[i]); err != nil {
+			if err := closeOwnedObjectReferencesInPlaceSeen(&value.array[i], seen); err != nil {
 				result = errors.Join(result, fmt.Errorf("close array element %d: %w", i, err))
 			}
 		}
 		if value.arrayDefault != nil {
-			if err := closeOwnedObjectReferencesInPlace(value.arrayDefault); err != nil {
+			if err := closeOwnedObjectReferencesInPlaceSeen(value.arrayDefault, seen); err != nil {
 				result = errors.Join(result, fmt.Errorf("close array default: %w", err))
 			}
 		}
@@ -1899,7 +1918,7 @@ func closeOwnedObjectReferencesInPlaceBody(value *Variant) error {
 		for i := len(fieldNames) - 1; i >= 0; i-- {
 			name := fieldNames[i]
 			field := value.fields[name]
-			if err := closeOwnedObjectReferencesInPlace(&field); err != nil {
+			if err := closeOwnedObjectReferencesInPlaceSeen(&field, seen); err != nil {
 				result = errors.Join(result, fmt.Errorf("close UDT field %s: %w", name, err))
 			}
 			value.fields[name] = field
