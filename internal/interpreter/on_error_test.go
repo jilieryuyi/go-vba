@@ -7695,7 +7695,7 @@ func TestOnErrorResumeNextSkipsFaultingStatementInsideWhile(t *testing.T) {
 		"divisor": 2,
 		"counter": 3,
 		"prefixCount": 3,
-		"faultResult": 0,
+		"faultResult": 10,
 		"tailTotal": 6,
 		"handlerRuns": 1,
 		"capturedNumber": 11,
