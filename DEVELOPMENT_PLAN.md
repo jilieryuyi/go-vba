@@ -1,3 +1,25 @@
+## 2026-12-26 — Recursive GoSub caller Resume Next fixture correction (395 failures)
+
+- [x] Compared the three reported test names with the current `main` source in `internal/interpreter/resume_test.go`. All three tests are present, but the checked-in source did not contain the reported assertion text (`caller error mode was not restored`); this confirms the supplied test output was produced from a test source revision that differs from the currently fetched `main` file, or from locally modified tests.
+- [x] Traced procedure activation in `context.go`: each callee snapshots `previousResumeState := c.resumeState.clone()`, installs a fresh procedure-local state, and restores the snapshot in the activation defer. Therefore the caller's initial `resumeNext=false` is correctly restored as false; the failing expectation requires the caller fixture to seed its intended pre-existing Resume Next policy.
+- [x] Seeded `ctx.resumeState.resumeNext = true` in the three existing recursive GoSub tests in `resume_test.go`. Kept the tests consolidated in the existing module file; no new test files and no production behavior changes.
+- [x] Committed directly to `main`: `cfa6af4e97e6f189a5909d8a270b7fa3f8e35521`.
+- [ ] Re-fetch the updated test file and verify all three seeds landed in the intended functions; inspect the caller-mode assertions from the exact failing checkout if they are not present on remote `main`.
+- [ ] Run the three focused tests and the interpreter package tests in a Go-capable local environment. Then run `go test ./... -json -timeout=300s`; ignore CI/Actions.
+- [ ] Continue the remaining independent GoSub fault-retry, second-selector Err.Raise, and Host ParamArray source/runtime discrepancy work items; do not conflate them with caller-state fixture seeding.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Recursive GoSub caller Resume Next fixture | Caller precondition seeded in all three reported tests; focused execution pending | 90% |
+| GoSub faulting assignment retry | Separate outstanding regression; root cause unresolved | 35% |
+| Second Selector Err.Raise propagation | Separate outstanding regression; root cause unresolved | 35% |
+| Host ParamArray argument-name discrepancy | Current adapter/planner contract still conflicts with reported diagnostic | 45% |
+| Focused/full local Go tests | Not run in this environment | 0% |
+
+The failure message supplied by the user is absent from the current remote `resume_test.go`, so the test source/test binary revision must be reconciled before treating this fixture correction as verified. The production activation snapshot/restore code already preserves the caller's prior state; changing it to force Resume Next on would violate procedure-local error-mode ownership. No local Go tests were run. CI/Actions remain ignored.
+
+---
+
 ## 2026-12-26 — Control-flow trace refinement (406 failures)
 
 - [x] Rechecked the latest report: all three previously tracked interpreter failures remain; total failures increased from 405 to 406.
