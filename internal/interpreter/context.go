@@ -4602,18 +4602,11 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) (resultErr
 		// a resumed tail preserve their own remaining statements while unwinding.
 		var err error
 		err = c.withWithContext(savedWithStack, savedWithCellStack, func() error {
-			var blockErr error
-			// A synthetic continuation block is executed while its owning
-			// statement frame has installed the active GoSub cursor. Unlike an
-			// ordinary nested branch, the block is the resumed statement stream
-			// itself and must be allowed to consume Return addresses inherited
-			// from the suspended GoSub. Reusing Execute here would create a
-			// nested frame that deliberately refuses to consume those addresses.
-			if c.activeGoSubCursor != nil && c.activeGoSubCursorCallDepth == c.callDepth {
-				blockErr = c.executeGoSubContinuationFrames(node.Statements, c.activeGoSubCursor)
-			} else {
-				blockErr = c.Execute(node.Statements)
-			}
+			// The synthetic block is a nested statement stream owned by the
+			// current execution frame. Keep ordinary Execute semantics so a
+			// Return targeting an inherited GoSub frame bubbles to that owner;
+			// only the owning frame may consume its suspended Return address.
+			blockErr := c.Execute(node.Statements)
 			var continuation *resumeContinuationError
 			if errors.As(blockErr, &continuation) {
 				if len(continuation.withStack) == 0 && len(continuation.withCellStack) == 0 {
