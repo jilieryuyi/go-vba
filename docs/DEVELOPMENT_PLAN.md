@@ -8949,3 +8949,25 @@ No Go tests were executed through GitHub source access.
 | Focused / package / full Go tests | Not run | 0% |
 
 **Verification boundary:** only the GoTo suffix correction is committed this round. No local compiler or Go tests were executed; no test pass is claimed.
+
+
+
+### Nested loop recovery — preserve enclosing lexical tails (2026-12-26)
+
+- Latest report: 271 failures. The retained failures include `TestOnErrorResumeComposesDoAndWhileContinuations` (total=11 vs 9; counter=7 vs 4), `TestResumeNextPreservesNestedForLoopContinuation` (outerCount=7 vs 2), and `TestResumeZeroLineLabelRetriesFaultingStatement` (quotient=0 vs 5).
+- [x] Trace nested-loop continuation composition in `executeForWithGoSubCursor`, `executeForEachWithGoSubCursor`, `resumeLoopStatementTail`, and `executeResumableLoopBody`.
+- [x] Correct the case where a deeper loop has already registered the faulting replay. The outer loop must not replay the same retry payload, but it still owns the lexical statements after the nested loop. Previously both `retry` and `remaining` were cleared, discarding that outer tail. Preserve the outer tail in both Resume and Resume Next slots, so it executes once after the inner continuation completes.
+- [x] Apply the same rule both on the initial nested fault and when a replay faults again and registers a deeper continuation.
+- Production commits: `9ed7291549ea1fc74e99226c3462968596c0ae0d` and `678ed5765d64f78b71baf7790db6281f6d376ef4`.
+- [ ] Verify `TestOnErrorResumeComposesDoAndWhileContinuations`, `TestResumeNextPreservesNestedForLoopContinuation`, nested For/Do/While/For Each combinations, and existing loop continuation stack/tail tests on exact current main.
+- [ ] Continue `Resume 0` investigation. Parser maps literal zero to `ResumeCurrent`; the procedure frame captures the faulting pc when routing to the handler, and the no-continuation ResumeCurrent branch restores that pc. The observed failure is not yet explained; instrument the saved index, selected Resume branch, and retried statement before changing code.
+- [ ] Full interpreter and repository test suites remain unrun locally. CI/Actions remain ignored.
+
+| Work item | Implementation | Verification |
+|---|---:|---:|
+| Preserve enclosing lexical tails after nested-loop recovery | 100% | Pending focused tests |
+| Repeated nested-loop recovery preserves outer tail | 100% | Pending focused tests |
+| Resume 0 faulting statement retry | Not fixed | 0% |
+| Focused / package / full Go tests | Not run | 0% |
+
+**Verification boundary:** the two continuation fixes are committed but unverified by Go tests in this environment. No test pass is claimed.
