@@ -5475,3 +5475,22 @@ CI/Actions are intentionally ignored.
 | Prevent enclosing loop from replaying inner-owned payload | Implemented on main; local verification pending | 100% |
 | Focused and adjacent interpreter tests | Pending local execution | 0% |
 | Full local Go suite | Pending local execution | 0% |
+
+
+## 2026-12-26 — Preserve StageArray clone errors and drain later cleanup queues in the same Close pass
+
+- [x] Traced the two StageArray assertion failures to the regression fixture: `CloneOwnedObjectReferencesWithSharedReferences` intentionally deduplicates repeated references to the same object identity. The fixtures used one owner in both nested fields and therefore no longer reached the intended second/fourth Retain failure; execution proceeded to callback-snapshot Release and reported the injected Release error instead.
+- [x] Added a small test-only wrapper with distinct object identities backed by one shared failure counter, and a nested UDT fixture helper that accepts separate scalar/array owners. Updated only the two affected StageArray rollback tests so their intended partial-clone failures remain deterministic under shared-reference deduplication.
+- [x] Fixed Close queue batching: capture Clone Rollback count after active operations quiesce, then capture the ordinary Stage queue after Clone cleanup callbacks finish, and capture dependent Stage after ordinary Stage cleanup callbacks finish. This drains obligations registered into a later queue during an earlier queue's Release callback in the same pass, while registrations into an already-visited queue remain for the next Close attempt.
+- [ ] Run the two StageArray partial-clone tests and the later-queue Close test locally with `-count=1 -parallel=1 -v`.
+- [ ] Run adjacent Clone/Stage/dependent-Stage scheduler, cleanup dependency, and Host Close reentrancy tests, then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Correct shared-reference partial-clone fixtures | Updated in existing host_argument_test.go; local verification pending | 100% |
+| Drain newly registered later cleanup queues during Close | Implemented in host_argument.go; local verification pending | 100% |
+| Focused Host regression tests | Pending local execution | 0% |
+| Adjacent cleanup scheduler and dependency tests | Pending local execution | 0% |
+| Full local Go suite | Pending local execution | 0% |
+
+CI/Actions are intentionally ignored.
