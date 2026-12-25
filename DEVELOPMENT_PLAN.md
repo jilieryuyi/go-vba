@@ -7383,3 +7383,22 @@ Verification boundary: source changes are committed to main; no Go tests were ex
 | Full Go suite | Not run in this environment | Pending | 0% |
 
 **Verification boundary:** source changes were committed, but no Go test or compiler was run here. The user's reported 61-failure count remains the last external test result; the semantic fixes and current compile state require a fresh run. CI/Actions remain excluded.
+
+
+## 2026-12-26 — Follow-up after 316-failure report
+
+- [x] Recursive handler regression test now explicitly seeds the caller's non-default `Resume Next` policy before entering the recursive procedure. The assertion checks restoration of a real caller policy instead of expecting a default mode that the test never installed. Production activation save/restore remains unchanged.
+- [x] Panic-nil Release regression fixture now obtains an owned object-reference graph through `runtime.CloneOwnedObjectReferences` before invoking cleanup. A plain `runtime.ObjectValue` is borrowed and intentionally does not call the object's `Close` method; the previous fixture therefore never reached the Release callback and could only return nil.
+- [x] Applied the same owned Release fixture in the `GODEBUG=panicnil=1` subprocess path, so both normal and compatibility modes exercise the actual panic(nil) callback boundary.
+- [ ] Re-run `TestRecursiveHandlersEscalateSecondaryErrorsOneActivationAtATime`; verify the preinstalled caller Resume Next policy survives all three recursive activation unwinds.
+- [ ] Re-run `TestObjectReferenceCallbacksContainPanicNil` and `TestObjectReferenceCallbacksContainPanicNilWithPanicNilCompatibility`; verify both Clone and owned Release panic(nil) callbacks surface as `InterpreterCallbackPanicError`.
+- [ ] Run `go test ./internal/interpreter -run 'TestRecursiveHandlersEscalateSecondaryErrorsOneActivationAtATime|TestObjectReferenceCallbacksContainPanicNil' -count=1`, then `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+
+| Work item | Source/test status | Verification | Progress |
+|---|---|---|---:|
+| Recursive caller error-mode restoration regression | Test now installs the caller policy it asserts; no production change made without evidence of a runtime save/restore defect | Pending focused test | 90% |
+| panic(nil) Release callback regression | Fixture now owns a cloned object reference before Close | Pending normal + panicnil subprocess tests | 90% |
+| Full interpreter suite | Not run in this environment | Pending | 0% |
+| Full Go suite | Not run in this environment | Pending | 0% |
+
+**Verification boundary:** these are test-fixture corrections based on the reported failures. No Go compiler or test command was run here; do not interpret the source/test edits as passing. The reported 316-failure count remains the last external test result. CI/Actions remain excluded.
