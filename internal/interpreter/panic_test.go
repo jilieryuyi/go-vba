@@ -122,11 +122,13 @@ func (panicNilCloneObject) CloneAutomationObjectReference() (runtime.Object, err
 
 type panicNilReleaseObject struct{}
 
-func (panicNilReleaseObject) CloneAutomationObjectReference() (runtime.Object, error) {
-	return panicNilReleaseObject{}, nil
+type panicNilReleaseLease struct{}
+
+func (panicNilReleaseObject) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	return panicNilReleaseLease{}, nil
 }
 
-func (panicNilReleaseObject) Close() error {
+func (panicNilReleaseLease) Close() error {
 	panic(nil)
 }
 
