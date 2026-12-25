@@ -370,7 +370,8 @@ func procedureGoSubStatefulTargetTail(target statefulBranchTarget, label string)
 // enters a For/For Each body without executing that loop's initializer.
 func uninitializedForBoundary() ast.Statement {
 	return &ast.ErrorStatement{
-		Number: &ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "92"}},
+		Number:    &ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "92"}},
+		Synthetic: true,
 	}
 }
 
