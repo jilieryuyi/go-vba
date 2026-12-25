@@ -742,6 +742,9 @@ type AutomationOwnedReferenceTransaction struct {
 	activeTerminalCleanupOperations int
 	// retryDeferredCloneAtQuiescence is set only when Rollback races an already-retained partial-Clone cleanup while admitted Stage operations are still active. A later final-operation handoff may then perform the terminal retry.
 	retryDeferredCloneAtQuiescence bool
+	// retryOwnersAtQuiescence is armed only when terminal publication detached
+	// ordinary owners while an admitted operation was still using them.
+	retryOwnersAtQuiescence bool
 	// retryCloneAfterConcurrentCommit records a Commit attempt rejected while a Stage/StageBatch Clone is in flight. The admitted operation performs its normal transaction retry when it publishes a partial-Clone rollback scope.
 	retryCloneAfterConcurrentCommit bool
 	inFlightOwners map[*AutomationOwnedValue]struct{}
@@ -957,10 +960,14 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupAfterFinalOperation()
 	}
 	tx.mu.Lock()
 	retry := tx.closed && tx.activeOperations == 0 && tx.activeTerminalCleanupOperations == 0 &&
-		(len(tx.pending) != 0 || len(tx.pendingImmediate) != 0 || len(tx.pendingCloneCleanup) != 0)
+		(tx.retryOwnersAtQuiescence || tx.retryDeferredCloneAtQuiescence)
 	allowDeferredCloneRetry := retry && tx.retryDeferredCloneAtQuiescence
+	allowOwnerRetry := retry && tx.retryOwnersAtQuiescence
 	if allowDeferredCloneRetry {
 		tx.retryDeferredCloneAtQuiescence = false
+	}
+	if allowOwnerRetry {
+		tx.retryOwnersAtQuiescence = false
 	}
 	tx.mu.Unlock()
 	if !retry {
@@ -969,7 +976,11 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupAfterFinalOperation()
 	// Final-operation handoff normally drains ordinary owners only. It may
 	// retry deferred Clone scopes solely when Rollback observed such a retained
 	// scope while another admitted Stage operation was still active.
-	_, err := tx.retryCleanupStatus(allowDeferredCloneRetry)
+	if allowOwnerRetry {
+		_, err := tx.retryCleanupStatus(allowDeferredCloneRetry)
+		return err
+	}
+	_, err := tx.retryCleanupStatusMode(allowDeferredCloneRetry, false)
 	return err
 }
 
@@ -1806,19 +1817,15 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 		tx.mu.Unlock()
 		return fmt.Errorf("owned Automation transaction is closed")
 	}
-	if tx.activeStages != 0 {
-		// Remember the rejected terminal attempt. If the in-flight StageBatch
-		// later returns a partial Clone rollback scope, that scope gets its
-		// transaction retry before Commit is attempted again.
+	if tx.activeStageBatches != 0 {
+		// StageBatch is an atomic multi-cell admission. Commit must wait until
+		// every member has either published or rolled back.
 		tx.retryCloneAfterConcurrentCommit = true
 		tx.mu.Unlock()
 		return fmt.Errorf("owned Automation transaction has Stage operations in progress")
 	}
-	// Commit is rejected while any admitted Stage/StageBatch is still cloning.
-	// This keeps the transaction active and lets the caller retry Commit after
-	// the staging operation has either published its candidate or returned an
-	// error. Read operations are independent and retain their existing pinning
-	// behavior across terminal publication.
+	// A single Stage may finish after terminal publication; its late candidate
+	// is rejected and released without modifying the committed cell.
 	automationOwnedReferenceCommitMu.Lock()
 	cells := make([]*AutomationOwnedReferenceCell, 0, len(tx.snapshots))
 	for cell := range tx.snapshots { cells = append(cells, cell) }
@@ -1862,23 +1869,16 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	tx.closed = true
 	tx.state = AutomationOwnedReferenceTransactionCommitted
 	tx.retryCloneAfterConcurrentCommit = false
+	if tx.activeOperations != 0 {
+		tx.retryOwnersAtQuiescence = true
+	}
 	ownersToClose = append(ownersToClose, tx.detachPrivateOwnersLocked()...)
 	tx.reserveCleanupOrderLocked(ownersToClose)
 	tx.mu.Unlock()
 	// Keep Commit's published-owner cleanup isolated from rejected Stage calls
 	// made re-entrantly by a provider Release callback. Those late candidates
-	// are separate obligations and are processed in their own isolated pass
-	// immediately below; a deferred status marker preserves the explicit
-	// follow-up RetryCleanup boundary even when their first Release succeeds.
+	// remain queued for the caller's explicit RetryCleanup boundary.
 	closeErr := tx.closeOwnersIsolated(ownersToClose)
-	// Rejected Stage calls made from Commit's Release callbacks are independent
-	// terminal obligations. Attempt the newly queued immediate owners once and
-	// surface their failures, while retaining the retry-deferred marker so the
-	// caller can explicitly confirm cleanup even when this attempt succeeds.
-	tx.mu.Lock()
-	hadImmediateCleanup := len(tx.pendingImmediate) != 0
-	tx.mu.Unlock()
-	immediateErr := tx.closeImmediateOwnersIsolated()
 	// Commit is the terminal boundary for an eligible partial Clone rollback.
 	// Run that authorized retry now rather than merely arming the final-
 	// operation handoff (there may be no later Stage operation to trigger it).
@@ -1888,15 +1888,7 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	// isolated release batch from consuming unrelated obligations or making
 	// an implicit second Release attempt at an owner it just failed to close.
 	_, cloneRetryErr := tx.retryCleanupStatusMode(true, false)
-	if hadImmediateCleanup {
-		// The clone-only terminal retry above may observe an empty owner queue
-		// and clear the deferred marker. Re-entrant rejected Stage ownership
-		// still requires a caller-visible RetryCleanup acknowledgement.
-		tx.mu.Lock()
-		tx.cleanupRetryDeferred = true
-		tx.mu.Unlock()
-	}
-	if cleanupErr := errors.Join(closeErr, immediateErr, cloneRetryErr); cleanupErr != nil {
+	if cleanupErr := errors.Join(closeErr, cloneRetryErr); cleanupErr != nil {
 		return &AutomationOwnedReferenceCommitCleanupError{Err: cleanupErr}
 	}
 	return nil
@@ -2060,10 +2052,16 @@ func (tx *AutomationOwnedReferenceTransaction) closeOwnersIsolated(owners []*Aut
 			delete(tx.pendingOrder, owner)
 		}
 		tx.mu.Unlock()
-		// A rejected Stage may be published by this owner's Release callback.
-		// Drain that newer obligation before moving on to older owners, even
-		// when the current Release failed; its own failure remains retryable.
-		immediateErr := tx.closeImmediateOwnersIsolated()
+		// A committed transaction leaves re-entrant rejected candidates queued
+		// for explicit RetryCleanup. Other isolated cleanup paths retain the
+		// immediate-drain behavior.
+		tx.mu.Lock()
+		committed := tx.state == AutomationOwnedReferenceTransactionCommitted
+		tx.mu.Unlock()
+		var immediateErr error
+		if !committed {
+			immediateErr = tx.closeImmediateOwnersIsolated()
+		}
 		cleanupErr = errors.Join(cleanupErr, closeErr, immediateErr)
 	}
 	tx.mu.Lock()
@@ -2207,6 +2205,7 @@ func (tx *AutomationOwnedReferenceTransaction) Rollback() error {
 	tx.retryDeferredCloneAtQuiescence = tx.retryDeferredCloneAtQuiescence || tx.activeStages != 0
 	owners := tx.detachPrivateOwnersLocked()
 	if tx.activeOperations != 0 {
+		tx.retryOwnersAtQuiescence = true
 		// An admitted Stage/Read may still be using transaction-owned
 		// state. Keep the detached snapshots/staged owners reachable, and
 		// let the final operation hand them to the ordinary retry drain once
