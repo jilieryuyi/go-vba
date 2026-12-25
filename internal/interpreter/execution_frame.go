@@ -337,11 +337,26 @@ func isStatefulStatementBlock(statement ast.Statement) bool {
 // nested block, as required by MS-VBAL statement-block transfer semantics.
 func nestedBranchTarget(statements []ast.Statement, label string) (int, []ast.Statement, bool) {
 	key := statementLabelKey(label)
-	for index, statement := range statements {
-		for _, body := range nestedStatementBodies(statement) {
-			if tail, found := statementBlockTailAtLabel(body, key); found {
-				return index, append(tail, statements[index+1:]...), true
+	var walk func([]ast.Statement) ([]ast.Statement, bool)
+	walk = func(current []ast.Statement) ([]ast.Statement, bool) {
+		for index, statement := range current {
+			if definition, ok := statement.(*ast.LabelStatement); ok && definition != nil &&
+				statementLabelKey(definition.Name) == key {
+				return cloneStatementSlice(current[index+1:]), true
 			}
+			for _, body := range nestedStatementBodies(statement) {
+				if tail, found := walk(body); found {
+					// Preserve the lexical tail after each enclosing nested
+					// statement, then let the caller append the procedure tail.
+					return append(tail, cloneStatementSlice(current[index+1:])...), true
+				}
+			}
+		}
+		return nil, false
+	}
+	for rootIndex, statement := range statements {
+		if tail, found := walk([]ast.Statement{statement}); found {
+			return rootIndex, append(tail, cloneStatementSlice(statements[rootIndex+1:])...), true
 		}
 	}
 	return 0, nil, false
