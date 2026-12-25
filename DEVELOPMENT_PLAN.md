@@ -4818,3 +4818,12 @@ The two cleanup changes modify existing module tests only; no new test files wer
 - [ ] Add/run focused commit-evidence backing-path replacement tests (if not already covered by the existing store-root replacement suite), then rerun manifest/lease/evidence replacement tests together.
 - [ ] Continue investigating the separate Caller Resume retry regression after the Windows focused tests; no speculative interpreter change made.
 - Follow-up commit: `1cb78a7f5fad2067ec6bf0018aa262b81bf98b65`. Tests not run; CI/Actions ignored.
+
+
+### Follow-up — WAL writer lease pinned-directory sharing
+
+- [x] Extended the Windows pinned-root audit to `host_argument_transaction_registry_wal_writer_lease.go`. Both the acquisition path and the verified stale-cleanup directory opener retained long-lived directory handles through `os.Open`, which could block Windows directory replacement/deletion.
+- [x] Both paths now use `openHostArgumentTransactionStoreDirectoryPlatform`, preserving expected-directory identity checks and Windows `FILE_SHARE_DELETE` semantics. Existing tests already cover replacement refusal, verified directory opening, and cleanup through the pinned directory; no new test file added.
+- [ ] Run focused WAL writer lease replacement/acquisition/release tests on Windows alongside the Manifest, Lease, and Commit Evidence replacement tests.
+- [ ] Re-run SAFEARRAY closing-scope and OwnedReference concurrent cleanup tests; no local Go execution is available here.
+- Follow-up commit: `ae5b2019fd2bb56606ce5fbe1e446bf3c719fd2e`. CI/Actions ignored.
