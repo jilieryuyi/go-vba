@@ -1,3 +1,14 @@
+## Continuation — Windows recovery-gate replacement fixture and process cleanup
+
+- Test/source commit: `0d00a180d25f187322dcafbfec07701bbe1818c1`.
+- `TestRecoveryGateIdentityRejectsRootRelativeEntryReplacement` now uses an ordinary shared-delete test handle for the adversarial rename. Production gate handles deliberately omit `FILE_SHARE_DELETE`; attempting to rename one while held is expected to fail and must not be used as a replacement-validation fixture.
+- `TestRecoveryGateRootOpenerRejectsReplacementRoot` pins the original directory handle across rename/recreate and derives expected identity from that handle, preventing rapid filesystem directory-ID reuse from confusing the fixture.
+- `TestRecoveryLeaseGateSerializesCompetingProcess` now explicitly closes child Store before `os.Exit`, and registers parent Store cleanup. The previous child bypassed testing cleanup and leaked its pinned root handle.
+- No production code or gate sharing semantics changed. These changes are not runtime-verified yet.
+- Next: run each affected test individually on Windows with `-count=1 -parallel=1 -v`, record tested SHA, OS, Go version and full output. If root replacement still passes, investigate filesystem identity reporting with the pinned original directory handle. If TempDir still fails, isolate remaining native handles. Then adjacent recovery tests and full local suite. Ignore CI/Actions.
+
+---
+
 ## Continuation — latest full-suite timeout and recovery-gate test
 
 - Latest user-supplied local report: `go test ./... -json -timeout=300s` exceeded 5m15s, exited 1, and summarized 500 failures.
