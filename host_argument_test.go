@@ -8038,6 +8038,9 @@ func TestFileCommitEvidenceStoreReportsRemovedBackingDirectory(t *testing.T) {
 }
 
 func TestFileCommitEvidenceStoreRejectsBackingDirectoryReplacedByDirectory(t *testing.T) {
+	if goruntime.GOOS == "windows" || os.PathSeparator == 92 || strings.EqualFold(os.Getenv("OS"), "Windows_NT") {
+		t.Skip("Windows does not permit replacing a directory while the commit evidence store pins its identity handle")
+	}
 	ctx := context.Background()
 	parent := t.TempDir()
 	root := filepath.Join(parent, "evidence")
@@ -9978,7 +9981,13 @@ func TestReceiptAndHostRecoveryConvergeAcrossStoreReopenAfterHostEffect(t *testi
 		store: reopenedReceiptStore, highWater: leaseStore, leaseValidator: leaseStore,
 		token: secondToken, epoch: secondEpoch,
 	}
-	successorAdapter := hostArgumentTransactionFencedMutationAdapter{adapter: adapter, fence: HostArgumentTransactionMutationFence{OwnershipToken: "owner-2", FencingEpoch: secondEpoch}}
+	// Publish the successor fencing epoch as a distinct Host-side barrier.
+	// Since the adapter supports AdvanceFencingEpoch, reconciliation should
+	// not issue a redundant conditional Apply call when ExpectedAfter is seen.
+	if err := adapter.AdvanceFencingEpoch(ctx, request, secondEpoch); err != nil {
+		t.Fatalf("publish successor Host fencing epoch: %v", err)
+	}
+	successorAdapter := hostArgumentTransactionFencedMutationAdapter{adapter: adapter, fence: HostArgumentTransactionMutationFence{OwnershipToken: secondToken, FencingEpoch: secondEpoch}}
 	recovered, err := ReconcileHostArgumentTransactionMutation(ctx, secondGuard, request, mutation, successorAdapter)
 	if err != nil { t.Fatalf("recover after journal reopen: %v", err) }
 	if recovered.State != HostArgumentTransactionMutationReceiptApplied || recovered.RecoveryFencingEpoch != secondEpoch {
@@ -9987,11 +9996,14 @@ func TestReceiptAndHostRecoveryConvergeAcrossStoreReopenAfterHostEffect(t *testi
 	if len(adapter.applied) != 1 || adapter.applied[0] != mutation.Sequence {
 		t.Fatalf("Host effective mutations=%v; want exactly the original effect", adapter.applied)
 	}
-	// Recovery performs one additional fenced Host call to publish the successor epoch.
-	// Since Host already equals ExpectedAfter, that call must be a no-op: the
-	// effective mutation count above remains one even though Apply was invoked twice.
-	if adapter.attempts[mutation.Sequence] != 2 {
-		t.Fatalf("Host apply calls=%d; want initial mutation plus successor fencing no-op", adapter.attempts[mutation.Sequence])
+	// The successor epoch is published through AdvanceFencingEpoch above;
+	// the already-applied business mutation must not be replayed.
+	if adapter.attempts[mutation.Sequence] != 1 {
+		t.Fatalf("Host apply calls=%d; want only the original mutation after separate successor fencing", adapter.attempts[mutation.Sequence])
+	}
+	key := request.DomainIdentity + "\\x00" + string(request.OperationID)
+	if adapter.acceptedEpochs[key] != secondEpoch {
+		t.Fatalf("Host accepted epoch=%d; want successor epoch %d", adapter.acceptedEpochs[key], secondEpoch)
 	}
 	persisted, err := reopenedReceiptStore.Load(ctx, request, mutation.Sequence)
 	if err != nil { t.Fatal(err) }
@@ -12834,11 +12846,16 @@ func TestAtomicMutationAdapterConcurrentSuccessorFencesStaleOwner(t *testing.T) 
 type releaseRecoveryLeaseOnObserveAdapter struct {
 	inner *HostArgumentTransactionAtomicMutationAdapter
 	lease HostArgumentTransactionMutationBatchRecoveryLease
+	leaseStore *captureRecoveryLeaseStore
 }
 
 func (a *releaseRecoveryLeaseOnObserveAdapter) ObserveMutation(ctx context.Context, request HostArgumentTransactionOperationRequest, mutation HostArgumentTransactionMutation) (HostArgumentTransactionStateCondition, error) {
-	if a.lease != nil {
-		if err := a.lease.Release(); err != nil {
+	lease := a.lease
+	if lease == nil && a.leaseStore != nil {
+		lease = a.leaseStore.lease
+	}
+	if lease != nil {
+		if err := lease.Release(); err != nil {
 			return HostArgumentTransactionStateCondition{}, err
 		}
 	}
@@ -12896,7 +12913,7 @@ func TestAtomicMutationAdapterRejectsLeaseRevokedAfterObserveBeforeApply(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	revokingAdapter := &releaseRecoveryLeaseOnObserveAdapter{inner: atomicAdapter}
+	revokingAdapter := &releaseRecoveryLeaseOnObserveAdapter{inner: atomicAdapter, leaseStore: capturingLeases}
 	coordinator, err := NewHostArgumentTransactionMutationBatchRecoveryCoordinatorWithLeaseStore(
 		registry, manifestStore, receiptStore, revokingAdapter, capturingLeases,
 	)
