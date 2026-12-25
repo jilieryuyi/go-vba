@@ -14239,6 +14239,13 @@ func TestAppliedReceiptSurvivesProcessExitBeforeWALCommitDecision(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The manifest store pins its root directory handle on Windows. Close it
+	// before TempDir cleanup so RemoveAll can remove the manifests directory.
+	defer func() {
+		if err := reopenedManifests.Close(); err != nil {
+			t.Errorf("close reopened manifest store: %v", err)
+		}
+	}()
 	if err := reopenedManifests.SaveBatchManifest(context.Background(), request, manifest); err != nil {
 		t.Fatal(err)
 	}
@@ -14353,6 +14360,17 @@ func TestRecoveryEpochReadRejectsReplacementRootIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	info, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Keep the original directory identity alive across the rename. FileInfo
+	// alone does not pin a Windows directory ID against immediate reuse.
+	pinnedRoot, err := openHostArgumentTransactionStoreDirectory(root, info)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pinnedRoot.Close()
+	info, err = pinnedRoot.Stat()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -14646,7 +14664,6 @@ func TestRecoveryGateIdentityRejectsPathReplacement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer file.Close()
 	if _, err := file.Write([]byte("original gate")); err != nil {
 		t.Fatal(err)
 	}
@@ -14654,6 +14671,12 @@ func TestRecoveryGateIdentityRejectsPathReplacement(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Close before renaming: Windows filesystems (including Cygwin-backed
+	// temp directories) may reject rename of an open file regardless of the
+	// sharing flags used by this ordinary test handle.
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
 	moved := path + ".held"
 	if err := os.Rename(path, moved); err != nil {
 		t.Fatal(err)
@@ -14661,6 +14684,11 @@ func TestRecoveryGateIdentityRejectsPathReplacement(t *testing.T) {
 	if err := os.WriteFile(path, []byte("replacement gate"), 0600); err != nil {
 		t.Fatal(err)
 	}
+	file, err = os.OpenFile(moved, os.O_RDWR, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
 	if err := validateHostArgumentTransactionMutationBatchRecoveryGateIdentity(path, file); err == nil {
 		t.Fatal("identity validation accepted a replaced gate path")
 	}
