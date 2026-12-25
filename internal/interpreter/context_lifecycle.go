@@ -725,7 +725,8 @@ func (c *EvaluationContext) hasPendingCleanupObligations() bool {
 		len(c.pendingCloneCleanup) > 0 ||
 		len(c.pendingVariantCleanup) > 0 ||
 		len(c.pendingFrameCleanup) > 0 ||
-		len(c.pendingLValueCleanup) > 0 {
+		len(c.pendingLValueCleanup) > 0 ||
+		len(c.pendingLValueCleanupDeferred) > 0 {
 		return true
 	}
 	// A dependency token is itself an outstanding ownership obligation even
@@ -814,7 +815,8 @@ func (c *EvaluationContext) hasPendingCleanupOutsideEnvironmentPhase() bool {
 		len(c.pendingCloneCleanup) > 0 ||
 		len(c.pendingVariantCleanup) > 0 ||
 		len(c.pendingFrameCleanup) > 0 ||
-		len(c.pendingLValueCleanup) > 0 {
+		len(c.pendingLValueCleanup) > 0 ||
+		len(c.pendingLValueCleanupDeferred) > 0 {
 		return true
 	}
 	if c.cleanupDependencies == nil {
@@ -917,7 +919,7 @@ func (c *EvaluationContext) cleanupPhaseBlockers(phase cleanupPhase) []cleanupPh
 		addTrackedQueue(cleanupOwnerProcedureFrame, "queue:procedure-frame", len(c.pendingFrameCleanup))
 	case cleanupPhaseEnvironment:
 		blockers = append(blockers, c.cleanupPhaseBlockers(cleanupPhasePersistentLValue)...)
-		addTrackedQueue(cleanupOwnerLValue, "queue:persistent-lvalue", len(c.pendingLValueCleanup))
+		addTrackedQueue(cleanupOwnerLValue, "queue:persistent-lvalue", len(c.pendingLValueCleanup)+len(c.pendingLValueCleanupDeferred))
 		addToken(cleanupOwnerEnvironment)
 		addToken(cleanupOwnerEnvironmentLValue)
 		addToken(cleanupOwnerEnvironmentRetry)
@@ -1417,7 +1419,18 @@ func (c *EvaluationContext) Close() error {
 		}
 		return nil
 	})
-	c.pendingLValueCleanup = prependContextCleanupRetries(remainingLValues, c.pendingLValueCleanup)
+	// Entries registered by callbacks during this detached pass belong to a
+	// later generation. Keep them separate from failed entries in the detached
+	// batch: retries must not absorb fresh reentrant work on the next Close.
+	reentrantLValues := c.pendingLValueCleanup
+	c.pendingLValueCleanup = prependContextCleanupRetries(remainingLValues, nil)
+	c.pendingLValueCleanupDeferred = append(c.pendingLValueCleanupDeferred, reentrantLValues...)
+	// Once the current generation has drained successfully, promote the
+	// deferred generation for the *next* Close call, never this one.
+	if len(c.pendingLValueCleanup) == 0 && len(c.pendingLValueCleanupDeferred) > 0 {
+		c.pendingLValueCleanup = c.pendingLValueCleanupDeferred
+		c.pendingLValueCleanupDeferred = nil
+	}
 	result = errors.Join(result, cleanupErr)
 	// Environment retry tokens belong to this phase: they must be retried
 	// here rather than preventing the phase from being entered on a later Close.
@@ -1684,7 +1697,7 @@ func (c *EvaluationContext) Close() error {
 		len(c.pendingCloneCleanup) > 0 ||
 		len(c.pendingVariantCleanup) > 0 ||
 		len(c.pendingFrameCleanup) > 0 ||
-		len(c.pendingLValueCleanup) > 0 ||
+		len(c.pendingLValueCleanup) > 0 || len(c.pendingLValueCleanupDeferred) > 0 ||
 		(c.cleanupDependencies != nil && (c.cleanupDependencies.PendingFor(cleanupOwnerLValue) > 0 ||
 			c.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentLValue) > 0)) {
 		result = errors.Join(result, errors.New("cleanup obligations were registered during context teardown; call Close again"))
@@ -1744,6 +1757,7 @@ func (c *EvaluationContext) Close() error {
 	c.pendingVariantCleanup = nil
 	c.pendingCloneCleanup = nil
 	c.pendingLValueCleanup = nil
+	c.pendingLValueCleanupDeferred = nil
 	c.pendingHostLeaseCleanup = nil
 	c.pendingEnumeratorCleanup = nil
 	c.pendingTransactionCleanup = nil
@@ -2043,7 +2057,7 @@ func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
 		"clone-rollback": len(c.pendingCloneCleanup),
 		"variant": len(c.pendingVariantCleanup),
 		"procedure-frame": len(c.pendingFrameCleanup),
-		"persistent-lvalue": len(c.pendingLValueCleanup),
+		"persistent-lvalue": len(c.pendingLValueCleanup) + len(c.pendingLValueCleanupDeferred),
 	}
 	for owner, count := range queues {
 		if count > 0 {
@@ -2163,6 +2177,9 @@ func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
 	}
 	for i, entry := range c.pendingLValueCleanup {
 		recordQueueToken("persistent-lvalue", cleanupOwnerLValue, i, entry.token)
+	}
+	for i, entry := range c.pendingLValueCleanupDeferred {
+		recordQueueToken("persistent-lvalue", cleanupOwnerLValue, len(c.pendingLValueCleanup)+i, entry.token)
 	}
 	for i, frame := range c.pendingFrameCleanup {
 		var token *CleanupDependencyToken
