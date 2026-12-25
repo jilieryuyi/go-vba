@@ -1837,6 +1837,7 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	automationOwnedReferenceCommitMu.Unlock()
 	tx.closed = true
 	tx.state = AutomationOwnedReferenceTransactionCommitted
+	tx.retryCloneAfterConcurrentCommit = false
 	ownersToClose = append(ownersToClose, tx.detachPrivateOwnersLocked()...)
 	tx.reserveCleanupOrderLocked(ownersToClose)
 	tx.mu.Unlock()
@@ -2145,6 +2146,7 @@ func (tx *AutomationOwnedReferenceTransaction) Rollback() error {
 	}
 	tx.closed = true
 	tx.state = AutomationOwnedReferenceTransactionRolledBack
+	tx.retryCloneAfterConcurrentCommit = false
 	// A previously retained partial-Clone rollback may be retried after
 	// admitted Stage operations quiesce, but Rollback after all Stage work has
 	// completed is not itself an implicit retry boundary.
