@@ -7039,3 +7039,23 @@ Verification note: the reported registration failure is a real declaration-valid
 | Exact-HEAD focused and full local test validation | Awaiting runner output | 0% |
 
 Verification note: the current report reduced failures from 340 to 339 but repeated the same registration error, confirming the prior interpreter-only change was incomplete because semantic analysis is a separate validation layer. This round fixes that second layer. The unchanged ResumeNext=false diagnostics should be considered stale-run evidence until the runner proves its exact HEAD.
+
+
+## 2026-12-26 — Correct Optional default-order and ParamArray integration tests
+
+- [x] Investigated `TestOptionalDefaultsEvaluateAfterExplicitArgumentsInDeclarationOrder`: its test declaration placed a required `explicitValue` after two Optional parameters, which correctly violates the required-before-Optional signature rule. Reordered the declaration to put `explicitValue` first while retaining the named-argument call and the intended evaluation-order assertion.
+- [x] Investigated `TestProcedureOptionalOmissionBeforeParamArray`: ParamArray elements are zero-based; corrected the body to read `values(0)` and `values(1)` for the two supplied values. Expected result remains 57.
+- [x] Investigated `TestParamArrayIsExclusiveWithOptionalAndOptionalParametersMustBeTrailing`: its "ParamArray cannot follow Optional" case is no longer invalid under the corrected VBA rule. Removed that obsolete rejection case and renamed the test to focus on the still-invalid required-after-Optional declaration. The separate positive Optional-before-ParamArray integration test remains.
+- [x] Changes committed directly to `main`: `4eea5a594d2ed16e0c032012eacd6848e96c7d3a` and `2d2e4728545635af967699e0d879431f97ef22ae`.
+- [ ] Run focused Optional/default/ParamArray tests and semantic signature tests on exact current `main`, then interpreter package and full Go suite. Ignore CI/Actions.
+- [ ] No local Go tests were executed in this workflow; no pass is claimed.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Optional defaults declaration-order test signature | Corrected | 100% |
+| ParamArray element index expectation | Corrected to zero-based indexing | 100% |
+| Obsolete Optional-before-ParamArray rejection test | Removed; valid case retained elsewhere | 100% |
+| Focused local verification | Awaiting exact-HEAD runner | 0% |
+| Full local verification | Awaiting focused tests | 0% |
+
+Verification note: these three failures were test/expectation defects exposed after the earlier semantic-layer fix. No production runtime change was justified by this batch. The required-before-Optional validation remains intentionally strict; Optional-before-final-ParamArray remains accepted.
