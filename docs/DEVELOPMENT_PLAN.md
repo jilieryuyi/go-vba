@@ -8805,3 +8805,16 @@ No Go tests were executed through GitHub source access.
 - [ ] Run focused interpreter autoload tests and then the full `go test ./... -json -timeout=300s` suite.
 
 **Verification boundary:** source edits only; local Go tests were not executed here. No pass is claimed.
+
+
+### Repeated StageBatch cleanup and autoload compile regressions (2026-12-26)
+
+- [x] Use value-safe `ResolvedType.Kind` checks and scoped resolver error variables in referenced-type dependency discovery.
+- [x] Capture whether a cleanup callback was active at StageBatch admission, so its completion during Clone cannot authorize a duplicate partial rollback.
+- [x] Suppress StageBatch's implicit clone retry when the returned error chain or retained cleanup scope records a cleanup panic.
+- [x] Keep Commit's clone-only terminal retry from clearing the explicit RetryCleanup marker for re-entrant rejected Stage owners.
+- [ ] Run the three reported runtime regressions with `-count=1`.
+- [ ] Run the three referenced-Class bootstrap tests with `-count=1`.
+- [ ] Run `go test ./internal/runtime -count=1`, `go test ./internal/interpreter -count=1`, then `go test ./... -json -timeout=300s`.
+
+**Verification boundary:** code and documentation commits only; local Go tests were not executed here. No pass is claimed.
