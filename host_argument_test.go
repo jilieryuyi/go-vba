@@ -909,6 +909,14 @@ func (tx *nestedUDTArrayStageTransaction) StageArray(_ context.Context, _ HostAr
 }
 
 func makeNestedOwnedUDT(owner runtimebridge.Object) runtimebridge.Variant {
+	return makeNestedOwnedUDTWithReferences(owner, owner)
+}
+
+// makeNestedOwnedUDTWithReferences deliberately permits distinct object
+// identities in the scalar and array fields. Shared-reference cloning must
+// deduplicate aliases, so rollback tests need distinct owners to exercise a
+// successful first Retain followed by a failing second Retain.
+func makeNestedOwnedUDTWithReferences(scalarOwner, arrayOwner runtimebridge.Object) runtimebridge.Variant {
 	bounds := []runtimebridge.ArrayBound{{Lower: 0, Upper: 0}}
 	arrayDefault, err := runtimebridge.ArrayWithBounds(bounds, runtimebridge.Nothing())
 	if err != nil {
@@ -922,14 +930,14 @@ func makeNestedOwnedUDT(owner runtimebridge.Object) runtimebridge.Variant {
 		"Reference":  runtimebridge.Nothing(),
 		"References": arrayDefault,
 	})
-	if err := innerValue.SetField("Reference", runtimebridge.ObjectValue(owner)); err != nil {
+	if err := innerValue.SetField("Reference", runtimebridge.ObjectValue(scalarOwner)); err != nil {
 		panic(err)
 	}
 	nestedArray, err := runtimebridge.ArrayWithBounds(bounds, runtimebridge.Nothing())
 	if err != nil {
 		panic(err)
 	}
-	if err := nestedArray.SetArrayAt([]int64{0}, runtimebridge.ObjectValue(owner)); err != nil {
+	if err := nestedArray.SetArrayAt([]int64{0}, runtimebridge.ObjectValue(arrayOwner)); err != nil {
 		panic(err)
 	}
 	if err := innerValue.SetField("References", nestedArray); err != nil {
@@ -971,14 +979,20 @@ func TestPublicHostTransactionAdapterStageArrayRetainsNestedUDTObjectGraph(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	element := makeNestedOwnedUDT(owner)
+	element := makeNestedOwnedUDTWithReferences(
+		&partialCloneFailureObject{owner: owner, id: 1},
+		&partialCloneFailureObject{owner: owner, id: 2},
+	)
 	if err := source.SetArrayAt([]int64{0}, element); err != nil {
 		t.Fatalf("set nested UDT element: %v", err)
 	}
 	if err := runtimebridge.CloseOwnedObjectReferences(element); err != nil {
 		t.Fatalf("close temporary nested UDT element: %v", err)
 	}
-	metadataDefault := makeNestedOwnedUDT(owner)
+	metadataDefault := makeNestedOwnedUDTWithReferences(
+		&partialCloneFailureObject{owner: owner, id: 3},
+		&partialCloneFailureObject{owner: owner, id: 4},
+	)
 	metadata := HostArrayArgumentMetadata{
 		ElementDefault:      Value{inner: metadataDefault},
 		Bounds:              []ArrayBound{{Lower: 0, Upper: 0}},
@@ -1022,6 +1036,15 @@ type partialCloneFailureOwner struct {
 	releaseFailures int
 	releasePanics   int
 	releases        int
+}
+
+type partialCloneFailureObject struct {
+	owner *partialCloneFailureOwner
+	id    int
+}
+
+func (object *partialCloneFailureObject) RetainObjectReference() (runtimebridge.ObjectReferenceLease, error) {
+	return object.owner.RetainObjectReference()
 }
 
 type partialCloneFailureLease struct {
@@ -3227,7 +3250,10 @@ func TestStageArrayMetadataDefaultCloneFailureRetainsBothCleanupQueues(t *testin
 	if err != nil {
 		t.Fatalf("construct source array: %v", err)
 	}
-	element := makeNestedOwnedUDT(owner)
+	element := makeNestedOwnedUDTWithReferences(
+		&partialCloneFailureObject{owner: owner, id: 5},
+		&partialCloneFailureObject{owner: owner, id: 6},
+	)
 	if err := source.SetArrayAt([]int64{0}, element); err != nil {
 		t.Fatalf("set nested source element: %v", err)
 	}
@@ -3235,7 +3261,10 @@ func TestStageArrayMetadataDefaultCloneFailureRetainsBothCleanupQueues(t *testin
 		t.Fatalf("close temporary nested element: %v", err)
 	}
 
-	metadataDefault := makeNestedOwnedUDT(owner)
+	metadataDefault := makeNestedOwnedUDTWithReferences(
+		&partialCloneFailureObject{owner: owner, id: 7},
+		&partialCloneFailureObject{owner: owner, id: 8},
+	)
 	metadata := HostArrayArgumentMetadata{
 		ElementDefault:      Value{inner: metadataDefault},
 		Bounds:              []ArrayBound{{Lower: 0, Upper: 0}},
