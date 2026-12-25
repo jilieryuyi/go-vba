@@ -1,3 +1,27 @@
+## 2026-12-26 — Triage latest Windows run: recovery lease + two timeout tests
+
+- [x] Reconciled the 399-failure run: the three retained failures are from distinct classes (Windows TempDir cleanup, interpreter Resume test timeout, and AutomationResourceScope wait timeout). The total count is not treated as 399 independent root causes.
+- [x] The recovery-lease test already closes Store and checks root handle/Gate registry. Added an explicit checked cleanup for `lease.Release()` in `TestFileMutationBatchRecoveryLeasePublishesCompleteMarkerAndReapsOrphanTemps`, so a failed gate/lease release is no longer silently discarded. The remaining TempDir failure still needs the next local diagnostic output.
+- [x] Identified a deterministic self-deadlock in `TestBuildNativeAutomationSafeArrayClosedScopeDefersAndRetriesTemporaryVariantCleanupOnce`: it called `scope.Close()` synchronously from the SAFEARRAY insertion callback while `BuildNativeAutomationSafeArray` held a BeginUse lease; Close correctly waits for that lease, so the callback could never return. Changed the test to request Close on a separate goroutine, wait until CloseRequested is published, let Build release its lease, then check the close result.
+- [x] Hardened `TestNativeAutomationDispatchCloseWaitsForInFlightInvoke` so its fixture's blocked native Invoke channel is always released on assertion failure; prevents a failed test from leaving a goroutine blocked in native fixture code and contaminating later tests.
+- [x] Corrected `TestResumeCurrentAndNextDoNotRequireLabels` so it tests terminating semantics: Resume retries a faulting statement after the handler repairs its input; Resume Next skips the faulting statement and completes. The previous test retried an unconditional `Err.Raise 5` forever under Resume and incorrectly required a non-nil result for Resume Next.
+- [ ] Run the three recovery lease tests on Windows and capture both explicit lease-release diagnostics and TempDir cleanup result.
+- [ ] Run the two affected interpreter/runtime timeout tests individually on Windows; then adjacent tests and full local suite. Do not infer success from code review. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Recovery lease release diagnostics | Added | 100% code |
+| SAFEARRAY test self-deadlock correction | Added | 100% code |
+| Native Invoke fixture failure cleanup | Added | 100% code |
+| Resume tests use terminating recovery scenarios | Added | 100% code |
+| Remaining Windows lease root-handle diagnosis | Pending local rerun | 50% |
+| Focused Windows runtime verification | Pending | 0% |
+| Adjacent and full Go tests | Pending focused results | 0% |
+
+Current main before this plan update: `bf533bcec1122a5999e055293321de2a5eab23d7`. No production runtime changes in this batch; no test pass claimed. CI/Actions ignored.
+
+---
+
 ## 2026-12-26 — Add explicit recovery Gate teardown diagnostics
 
 - [x] Extended the existing shared test cleanup helper to assert that a recovery-lease Store's pinned `rootHandle` is nil after `Close()`.
