@@ -4708,3 +4708,7 @@ The two cleanup changes modify existing module tests only; no new test files wer
 | Full local Go suite | Pending focused verification | 0% |
 
 **Verification boundary:** fixes are committed to `main`, but no Go tests were executed by the GitHub source integration. Do not treat this as a passing test run.
+
+
+- [x] Follow-up hardening: consume `retryDeferredCloneAtQuiescence` when the terminal cleanup path claims it, so the Commit/Rollback handoff is one-shot. A later Stage admitted after terminal publication can still arm a fresh handoff for its own in-flight partial Clone.
+- [ ] Local test execution remains outstanding; the source commits are not considered verified until the reported three regressions and the adjacent explicit-defer test pass.
