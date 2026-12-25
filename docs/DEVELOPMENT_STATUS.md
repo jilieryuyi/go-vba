@@ -1,3 +1,7 @@
+## 2026-12-25 — Correction: duplicate-marker test fixture is correctly quoted
+
+A byte-level recheck corrected the previous visual-reading hypothesis: Go raw string literals in `host_argument_test.go` contain literal JSON quotes with no preceding backslashes; the escaped alias contains exactly one backslash for the JSON `\\u0045` escape. The `strings.Replace` needle is likewise the correct `"epoch":1` literal. No test-source change was made (the attempted file updates retained the same blob SHA `1cb5a5e64eb794353c0f7cccc09f0aac162c6b68`). The parser's decoded-key plus `strings.EqualFold` path is statically consistent with rejecting the alias. Need exact-SHA local subtest output before making changes. Focused and full local tests remain unverified; CI/Actions ignored.
+
 ## 2026-12-25 — Escaped duplicate recovery lease marker report
 
 - Located the regression in the existing root `host_argument_test.go`; its escaped alias subtest remains colocated with the other duplicate marker field cases.
