@@ -7785,3 +7785,23 @@ NaN
 | Full test suite | Not run | Pending |
 
 **Verification boundary:** source change commit `102222f2c106c3096a9871cfc5b47f4ee3defb6a`; prior assertion correction commit `7c7c6209e204b6d2a2b3d94dc05c49066081f750`. No Go tests were executed in this pass. User-supplied failure count remains 284 and is not a result from this environment.
+
+
+## 2026-12-26 — Preserve the owning loop frame for nested GoTo transfers
+
+- [x] Investigated the three newly reported failures involving GoTo into a label nested inside an outer For and an inner While/Do loop. The GoTo handler previously selected an inner For/For Each ancestor when one existed, then executed the transferred tail using a separate nested statement stream. That detached the inner loop's Resume continuation from the procedure-level error handler and caused division-by-zero errors to escape.
+- [x] Changed stateful GoTo transfer to retain the outermost stateful owner returned by `findStatefulBranchTarget`, build the target tail with `statefulLoopBodyTailAtLabel`, append the owning procedure's remaining statements, and splice the result into the current procedure frame. Nested Do/While/With wrappers therefore retain their iteration/postcondition semantics, and skipped For/For Each initializers still receive synthetic error-92 boundaries from the tail builder.
+- [x] Removed the previous nested execution path for stateful GoTo targets; errors and loop continuations now remain in the frame that owns the procedure-level `On Error` handler.
+- [ ] Verify `TestOnErrorResumeNextPreservesGoToWhileLoopEntryPhase`.
+- [ ] Verify `TestOnErrorResumeRetriesDoPostConditionAfterGoToLabelEntry` and `TestOnErrorResumeNextSkipsDoPostConditionAfterGoToLabelEntry`.
+- [ ] Re-run the For/For Each error-92 GoTo regression and the GoSub Resume tests after this change, ensuring no regressions in return-address restoration.
+- [ ] Run interpreter package tests and then `go test ./... -json -timeout=300s`. CI/Actions remain ignored.
+
+| Work item | Source status | Verification |
+|---|---|---|
+| GoTo into nested While inside For | Transfer tail now runs in owning procedure frame | Not run |
+| GoTo into nested Do inside For | Do wrapper/postcondition remains in owning frame | Not run |
+| For/For Each skipped initializer | Synthetic error-92 boundaries retained | Not run |
+| Full test suite | Not run | Pending |
+
+**Verification boundary:** implementation commits `d1d729f14327eb280a7d8b5c6693f42d40e37fa9`, `6eae94cfd9eef7eb9e921fe18b01014466226af3`, and `30889023df924365577bfbde28d5ecd9c2fd81f0`. No Go tests were executed in this pass; the 281-failure report is user-provided.
