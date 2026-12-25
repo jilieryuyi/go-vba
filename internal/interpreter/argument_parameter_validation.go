@@ -32,7 +32,7 @@ func validateProcedureParameters(parameters []*ast.Parameter, allowParamArray bo
 			// parameter list. ParamArray itself must also be final and ByVal.
 			if !allowParamArray || paramArrayIndex >= 0 || optionalSeen ||
 				i != len(parameters)-1 || parameter.Optional || parameter.Default != nil ||
-				parameter.Passing != ast.ByVal || !parameter.IsArray ||
+				parameter.Passing != ast.ByVal ||
 				len(parameter.Dimensions) != 0 || !isVariantParameter(parameter) {
 				return 0, -1, fmt.Errorf("%w: invalid ParamArray parameter %s", ErrUnsupportedArgument, parameter.Name)
 			}
