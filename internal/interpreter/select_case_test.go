@@ -516,6 +516,9 @@ func TestRepeatedResumeRetrySelectInsideGoSubPreservesNestedWithAndForEach(t *te
 // Source: internal/interpreter/select_case_repeated_resume_retry_test.go
 func TestSelectCaseResumeRetriesSelectorUntilHandlerRepairsState(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	// Model a caller that already has On Error Resume Next enabled. The
+	// procedure-local On Error GoTo/Resume sequence must not replace it.
+	ctx.resumeState.resumeNext = true
 	module := &ast.Module{
 		Name: "SelectRepeatedResumeRetry",
 		Declarations: []ast.Declaration{
@@ -591,6 +594,9 @@ func TestSelectCaseResumeRetriesSelectorUntilHandlerRepairsState(t *testing.T) {
 // Source: internal/interpreter/select_case_repeated_resume_unrecoverable_test.go
 func TestRepeatedResumeSecondSelectorFailurePreservesErrBeforeHandlerRaises(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	// Model a caller that already has On Error Resume Next enabled. The
+	// procedure-local On Error GoTo/Resume sequence must not replace it.
+	ctx.resumeState.resumeNext = true
 	module := &ast.Module{
 		Name: "RepeatedResumeUnrecoverableSelector",
 		Declarations: []ast.Declaration{
