@@ -6078,6 +6078,7 @@ func TestNestedPropertyAccessorHandlersRemainIsolatedAcrossThreeFrames(t *testin
 						"Err.Clear\n" +
 						"Resume Next\n" +
 						"SetterDone:\n" +
+						"On Error GoTo 0\n" +
 						"Err.Raise 756, \"outer.after.handler\", \"failure after setter handler\"",
 				),
 			},
@@ -6098,6 +6099,8 @@ func TestNestedPropertyAccessorHandlersRemainIsolatedAcrossThreeFrames(t *testin
 					"GoTo Done\n"+
 					"CallerFailed:\n"+
 					"callerError = Err.Number\n"+
+					"callerErrorSource = Err.Source\n"+
+					"callerErrorDescription = Err.Description\n"+
 					"Resume Next\n"+
 					"Done:"),
 		},
@@ -6120,6 +6123,8 @@ func TestNestedPropertyAccessorHandlersRemainIsolatedAcrossThreeFrames(t *testin
 		"innerError": runtime.Long(0),
 		"outerError": runtime.Long(0),
 		"callerError": runtime.Long(0),
+		"callerErrorSource": runtime.String(""),
+		"callerErrorDescription": runtime.String(""),
 		"clearedInnerNumber": runtime.Long(int32(-1)),
 		"observed": runtime.Long(int32(-1)),
 		"afterInner": runtime.Long(0),
@@ -6155,8 +6160,20 @@ func TestNestedPropertyAccessorHandlersRemainIsolatedAcrossThreeFrames(t *testin
 		}
 	}
 
-	assertErrMetadata(t, ctx, 756, "failure after setter handler", "outer.after.handler")
-	assertProcedureFrameRestored(t, ctx)
+	assertErrClearedAfterResume(t, ctx, 756, "failure after setter handler")
+	for name, want := range map[string]string{
+		"callerErrorSource": "outer.after.handler",
+		"callerErrorDescription": "failure after setter handler",
+	} {
+		value, evalErr := ctx.Evaluate(parseExpressionForContext(name))
+		if evalErr != nil {
+			t.Fatalf("read %s: %v", name, evalErr)
+		}
+		if got, valueErr := value.Text(); valueErr != nil || got != want {
+			t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want)
+		}
+	}
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 	if ctx.resumeState.handlerActive {
 		t.Fatal("nested accessor/caller handler state leaked after completion")
 	}
@@ -6461,13 +6478,13 @@ func TestClassPropertyLetByRefValueParameterChecksNumericRangeBeforeRounding(t *
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
 				{Name: "storedValue", Type: longType},
-				{Name: "calls", Type: longType},
+				{Name: "callCount", Type: longType},
 			}},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyGetProcedure,
 				Name: "Calls",
 				ReturnType: longType,
-				Body: parseStatementsForContext("Calls = calls"),
+				Body: parseStatementsForContext("Calls = callCount"),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyGetProcedure,
@@ -6479,7 +6496,7 @@ func TestClassPropertyLetByRefValueParameterChecksNumericRangeBeforeRounding(t *
 				Kind: ast.PropertyLetProcedure,
 				Name: "Value",
 				Parameters: []*ast.Parameter{{Name: "newValue", Type: longType, Passing: ast.ByRef}},
-				Body: parseStatementsForContext("calls = calls + 1\nstoredValue = newValue"),
+				Body: parseStatementsForContext("callCount = callCount + 1\nstoredValue = newValue"),
 			},
 		},
 	}
