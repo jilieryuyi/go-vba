@@ -2021,6 +2021,12 @@ func (tx *AutomationOwnedReferenceTransaction) closeOwners(owners []*AutomationO
 	hadPendingCleanup := len(tx.pending) != 0 || len(tx.pendingImmediate) != 0 || len(tx.pendingCloneCleanup) != 0
 	pendingOwners := len(tx.pending) != 0
 	terminalCloneRetry := tx.closed && tx.retryDeferredCloneAtQuiescence && tx.activeStages == 0
+	if terminalCloneRetry {
+		// Consume the terminal handoff exactly once. A later Stage admitted
+		// after terminal publication may independently arm a new handoff when
+		// its in-flight Clone returns a deferred rollback obligation.
+		tx.retryDeferredCloneAtQuiescence = false
+	}
 	eligibleCloneCleanup := false
 	for _, cloneErr := range tx.pendingCloneCleanup {
 		if cloneErr == nil { continue }
