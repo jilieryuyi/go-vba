@@ -1,3 +1,24 @@
+## 2026-12-26 — Correct interpreter ParamArray and object declaration test fixtures
+
+- [x] Updated `TestParamArrayElementsCanBeForwardedThroughAnotherProcedure`: its ParamArray declaration now sets both `ParamArray: true` and `IsArray: true`, matching the AST representation required by procedure signature validation.
+- [x] Updated `TestStandardModuleHostParamArrayCollectsTrailingPositionalArguments` with the same explicit array declaration flag. ParamArray remains a Variant array passed ByVal; production validation is unchanged.
+- [x] Updated `TestStandardModuleHostByRefFixedObjectArrayErasePreservesDeclarationAndNothing` to query `declaredObjectIdentity` with `TypeReference.IsObject: true`, consistent with the registered `Range` class declaration.
+- [x] Kept all changes in the existing `internal/interpreter/standard_procedure_test.go`; no new test files and no production behavior changes.
+- [ ] Run the three focused tests with `-count=1`.
+- [ ] Run adjacent ParamArray forwarding/omitted-placeholder/Host bridge tests and fixed object-array Host ByRef Erase tests.
+- [ ] Run full local `go test ./... -json -timeout=300s`; ignore CI/Actions.
+- [ ] Continue triaging the next failure batch.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| ParamArray AST declaration fixtures | Corrected; execution pending | 100% |
+| Object declaration identity fixture | Corrected; execution pending | 100% |
+| Focused and adjacent interpreter tests | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+CI/Actions are intentionally ignored.
+---
+
 ## 2026-12-26 — Stabilize Windows cleanup regression identity assertions
 
 - [x] Updated the closed staging-handle assertion to accept both Go's `os.ErrClosed` and Windows' native `ERROR_INVALID_HANDLE` result from `File.Stat`; the test still requires the handle to be unusable.
