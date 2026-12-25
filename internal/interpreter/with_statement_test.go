@@ -2216,6 +2216,13 @@ func TestGoToIntoForBodyPreservesNestedWithReceiver(t *testing.T) {
 	if got, valueErr := value.Int64(); valueErr != nil || got != 11 {
 		t.Fatalf("target.Value = %v, %v; want 11", value, valueErr)
 	}
+	loopIndex, err := ctx.Resolve("i")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, indexErr := loopIndex.Int64(); indexErr != nil || got != 3 {
+		t.Fatalf("i = %v, %v; want 3 after the bounded While and outer For", loopIndex, indexErr)
+	}
 	if len(ctx.withStack) != 0 {
 		t.Fatalf("With receiver stack leaked %d entries after error 92", len(ctx.withStack))
 	}
