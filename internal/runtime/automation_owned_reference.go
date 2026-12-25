@@ -2594,7 +2594,10 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatusMode(allowDefer
 	if complete && tx.cleanupRetryDeferred && !deferredRetryAtStart {
 		complete = false
 	}
-	if complete {
+	if complete && retryOwners {
+		// Only a full owner-and-clone retry pass can acknowledge deferred
+		// re-entrant Stage cleanup. Commit's clone-only terminal handoff
+		// (retryOwners=false) must not erase that caller-visible obligation.
 		tx.cleanupRetryDeferred = false
 	}
 	// Terminal cleanup may have overlapped another pass. Clone scopes are
