@@ -3277,7 +3277,7 @@ func TestReadArrayMetadataDefaultCloneFailureRetainsBothCleanupQueues(t *testing
 	}
 	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
 
-	// The array snapshot has two nested object references. Let both Retains
+	// The ReadArray snapshot has two nested object references. Let both Retains
 	// succeed, then fail the second Retain in the metadata-default clone.
 	// Its rollback Release, both snapshot leaves, and the first adapter retry
 	// fail once. The earlier array snapshot waits for metadata rollback.
@@ -3358,7 +3358,6 @@ func TestReadArrayMetadataDefaultCloneFailureRetainsBothCleanupQueues(t *testing
 	if pending := adapter.cleanupDependencies.Pending(); pending != 0 {
 		t.Fatalf("cleanup dependency registry pending obligations = %d, want 0", pending)
 	}
-
 
 	if err := runtimebridge.CloseOwnedObjectReferences(source); err != nil {
 		t.Fatalf("close source array: %v", err)
@@ -4011,7 +4010,7 @@ func TestHostAdapterCloseDrainsStageCleanupRegisteredByReleaseCallback(t *testin
 		name string
 		register func(*publicHostArgumentTransactionAdapter)
 		queueLen func(*publicHostArgumentTransactionAdapter) int
-			}{
+	}{
 		{
 			name: "stage",
 			register: func(adapter *publicHostArgumentTransactionAdapter) {
