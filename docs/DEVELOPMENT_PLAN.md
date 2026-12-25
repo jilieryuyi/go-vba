@@ -1,3 +1,25 @@
+## 2026-12-26 — Reconcile UDT ByVal array binding, clone-cleanup panic fixture, and OA Date endpoint
+
+- [x] Fixed typed UDT-array ByVal binding in `internal/interpreter/context.go`: array parameters now validate each element against the callee's UDT declaration identity instead of checking the Array container as a scalar UDT. Scalar UDT ByVal validation remains unchanged.
+- [x] Corrected `TestVariableCloneCleanupBatchPreservesDistinctReentrantHandleAfterPanic` in its existing test file. The second handle has already attempted and failed Release once during initial clone rollback; the post-panic queue assertion must therefore expect the cumulative baseline `first:2 second:1`, not `2/0`. The later retry expectation remains `3/2`.
+- [x] Corrected the year-9999 endpoint fixture in the existing `vba_binary_codec_test.go`: OLE Automation serial `2958465` is 9999-12-31; `2958466` is 10000-01-01 and must overflow.
+- [x] Kept tests in the existing module test files; no new test files.
+- [ ] Run the three supplied focused tests locally with `-count=1 -parallel=1 -v`.
+- [ ] Run adjacent UDT ByVal/ByRef array tests, clone-cleanup batch/reentrancy tests, and Date codec/runtime boundary tests.
+- [ ] Run `go test ./... -json -timeout=300s` locally and reconcile the remaining failures. Ignore CI/Actions.
+- [ ] Review any remaining failures from the reported 470-case set; do not infer that unrelated failures are resolved by these three fixes.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Typed UDT array ByVal parameter validation | Fix committed; local runtime verification pending | 85% |
+| Clone cleanup panic test attempt accounting | Test expectation corrected; local runtime verification pending | 85% |
+| Year-9999 OA Date endpoint fixture | Test serial corrected; adjacent runtime boundary verification pending | 85% |
+| Focused and adjacent local tests | Pending; GitHub source interface cannot execute Go tests | 0% |
+| Full local Go suite and remaining failure triage | Pending | 0% |
+
+Commits: `d226ee5` (UDT ByVal array binding), `0e70bce` (clone cleanup attempt baseline), `58ee180` (OA Date endpoint fixture). No CI/Actions results were used.
+---
+
 ## 2026-12-26 — Windows commit-evidence path tests and revoked-lease receipt expectation
 
 - [x] Added the existing Windows identity-handle platform guard to `TestFileCommitEvidenceStoreRejectsBackingPathReplacedByFile` and `TestFileCommitEvidenceStoreReportsRemovedBackingDirectory`. Both tests remove a directory while the evidence store pins its identity handle, which Windows does not permit; the directory-replaced-by-directory test already had the same guard.
