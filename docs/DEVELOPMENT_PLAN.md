@@ -1,3 +1,21 @@
+
+## 2026-12-26 — Recovery-gate source audit and verification scope reconciliation
+
+- [x] Reconciled the latest recorded full-suite excerpt with the current source: the retained active test is `TestRecoveryLeaseGateRootRelativeAcquisitionSerializesCompetingProcess`, which is distinct from the three replacement/teardown tests. The previous handoff already listed it as the next isolated test; include it in the same focused Windows verification command to avoid losing coverage.
+- [x] Re-read the Windows native gate opener, root-relative `NtCreateFile` path, `LockFileEx` acquisition, root directory handle validation, and lease marker relative-open/remove helpers. The gate deliberately shares read/write but not delete; Root and child operations remain relative to verified directory handles. No source-level defect was established that justifies changing these safety properties.
+- [x] Confirmed the current `main` HEAD remains `b66408bf05279f3cc421422fea711266f2fea457`. No source changes made in this audit.
+- [ ] Windows runtime verification remains blocked on a local test result. Run all four focused gate tests on the exact HEAD, capture OS, Go version, and complete output. If root-relative cross-process test fails alone, preserve the complete child output and parent timeout/stack; do not infer deadlock from a truncated `=== RUN` excerpt.
+- [ ] After all four pass, run adjacent recovery-gate/lease tests and then the full local suite. CI/Actions ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Windows gate/root/marker source audit | Source-reviewed; no justified code change | 100% audit |
+| Focused four-test Windows verification | Blocked on local Windows runner output | 0% |
+| Adjacent recovery tests and full local suite | Pending focused verification | 0% |
+
+No production or test code changed. No Go tests executed in this GitHub-only session; no runtime pass is claimed.
+
+---
 ## 2026-12-26 — Windows recovery-gate replacement fixtures and subprocess teardown
 
 - [x] Updated `TestRecoveryGateIdentityRejectsRootRelativeEntryReplacement`: the production gate intentionally omits `FILE_SHARE_DELETE`, so renaming its live handle is expected to fail on Windows. The test now opens the fixture with the ordinary shared-delete `os.OpenFile` handle and independently verifies that root-relative identity validation rejects a replacement entry.
