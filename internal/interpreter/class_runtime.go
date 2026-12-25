@@ -4334,7 +4334,14 @@ func (o *classInstance) invokeDefault(call *ast.CallExpression, caller *Evaluati
 }
 
 func (o *classInstance) memberCell(name string) *variable {
-	return o.context.attachProxyRevision(&variable{
+	// The proxy must carry the field declaration contract as well as its
+	// getter/setter callbacks. In particular, ByRef object parameters validate
+	// the declared class/interface type on the resolved cell before binding.
+	var storage *variable
+	if o.fields != nil {
+		storage, _ = o.fields.findVariable(name)
+	}
+	cell := &variable{
 		name: name,
 		readValue: func() (runtime.Variant, error) {
 			return o.ReadMember(name)
@@ -4345,7 +4352,27 @@ func (o *classInstance) memberCell(name string) *variable {
 			}
 			return o.LetMember(name, value)
 		},
-	})
+	}
+	if storage != nil {
+		cell.declaredKind = storage.declaredKind
+		cell.hasDeclaredKind = storage.hasDeclaredKind
+		cell.declaredVariant = storage.declaredVariant
+		cell.declaredObjectType = storage.declaredObjectType
+		cell.declaredObjectIdentity = storage.declaredObjectIdentity
+		cell.declaredUDTType = storage.declaredUDTType
+		cell.declaredUDTIdentity = storage.declaredUDTIdentity
+		cell.allowIdentitylessUDT = storage.allowIdentitylessUDT
+		cell.declaredEnumType = storage.declaredEnumType
+		cell.declaredEnumIdentity = storage.declaredEnumIdentity
+		cell.fixedStringLength = storage.fixedStringLength
+		cell.arrayDeclared = storage.arrayDeclared
+		cell.arrayFixed = storage.arrayFixed
+		cell.arrayElementDefault = storage.arrayElementDefault
+		cell.arrayElementObjectType = storage.arrayElementObjectType
+		cell.arrayElementObjectIdentity = storage.arrayElementObjectIdentity
+		cell.arrayElementFixedStringLength = storage.arrayElementFixedStringLength
+	}
+	return o.context.attachProxyRevision(cell)
 }
 
 func (o *classInstance) className() string {
