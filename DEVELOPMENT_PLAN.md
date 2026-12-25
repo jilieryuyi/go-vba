@@ -7520,3 +7520,22 @@ Verification boundary: source changes are committed to main; no Go tests were ex
 | Full Go suite | Not run in this environment | Pending | 0% |
 
 **Verification boundary:** quotient assertion fix committed directly to `main`; no local Go test was run. The reported 303-failure count is not accepted as a current-main measurement because the reported While expected value conflicts with the current committed test. CI/Actions remain excluded.
+
+
+## 2026-12-26 — Follow-up: GoSub division subtype and active handler propagation
+
+- [x] Corrected `TestOnErrorResumeRetriesFaultInsideGoSubAndReturnsToCaller` in the existing `internal/interpreter/on_error_test.go`: `workerAfter` is compared with `Float64`, because `10 / divisor` uses VBA Double semantics. The expected numeric result remains 5; no behavior expectation was weakened.
+- [x] Fixed the terminal error path when an error is raised while the procedure's own handler is active. It now propagates the error without clearing `handlerActive` or erasing the configured `errorLabel`. The handler cannot re-enter because this execution frame returns immediately; the active marker remains truthful after `Err.Clear` and a subsequent unhandled handler-body error.
+- [ ] Re-run `TestErrClearDoesNotRearmActiveErrorHandler`, `TestOnErrorResumeRetriesFaultInsideGoSubAndReturnsToCaller`, and nearby recursive/procedure-handler restoration tests on exact HEAD. Verify parent procedure state is still restored independently.
+- [ ] Re-run the existing Err.Clear retry test. Current `main` already compares `quotient` with `Float64`; the incoming report's subtype mismatch is inconsistent with this committed source and must be treated as stale until reproduced on exact HEAD.
+- [ ] Continue diagnosing the unresolved nested GoSub Resume-label outer-return case using actual frame snapshots. No local Go tests were run in this pass; CI/Actions remain ignored.
+
+| Work item | Source status | Verification | Progress |
+|---|---|---|---:|
+| GoSub retry division subtype | Test now accepts Double numeric result 5 | Pending focused test | 95% |
+| Err.Clear + unhandled handler-body error | Runtime retains active marker and configured label while propagating | Pending focused and nested restoration tests | 75% |
+| Err.Clear retry quotient subtype | Double-compatible assertion is already on main | Incoming report conflicts with current source; exact-HEAD rerun pending | 95% |
+| Nested GoSub Resume-label outer return | Still unresolved; prior stack-trimming implementation is not verified | Pending frame-level diagnosis | 55% |
+| Interpreter package / full suite | Not run in this environment | Pending | 0% |
+
+**Verification boundary:** source changes committed directly to `main`; no local Go test command was executed. Do not infer current failure totals from reports whose assertion code conflicts with current `main`. CI/Actions remain excluded.
