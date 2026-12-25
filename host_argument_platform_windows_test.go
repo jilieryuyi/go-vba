@@ -555,7 +555,7 @@ func TestWindowsTransactionStorePublicationStageFailuresAreObservable(t *testing
 			if tt.failStage == "unlink" && unlinkCalls != 2 {
 				t.Fatalf("unlink calls=%d, want initial failure plus deferred cleanup retry", unlinkCalls)
 			}
-			if _, statErr := temp.Stat(); !errors.Is(statErr, os.ErrClosed) && !errors.Is(statErr, syscall.ERROR_INVALID_HANDLE) {
+			if _, statErr := temp.Stat(); !errors.Is(statErr, os.ErrClosed) && !errors.Is(statErr, syscall.Errno(6)) {
 				t.Fatalf("staging handle stat error=%v, want closed handle (os.ErrClosed or Windows ERROR_INVALID_HANDLE)", statErr)
 			}
 			if _, statErr := os.Stat(path); !errors.Is(statErr, os.ErrNotExist) {
