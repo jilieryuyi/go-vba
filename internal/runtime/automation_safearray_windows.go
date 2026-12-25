@@ -210,17 +210,10 @@ func BuildNativeAutomationSafeArray(value AutomationValue, scope *AutomationReso
 	// Close must not begin cleanup between their allocation and registration.
 	releaseUse, err := scope.BeginUse()
 	if err != nil {
-		// Wait until any close pass has finished. Late registration is safe
-		// only when the scope has no outstanding cleanup obligations.
-		waitErr := scope.WaitForClose()
-		status := scope.Status()
-		if waitErr != nil || !status.CleanupComplete {
-			return nil, errors.Join(
-				fmt.Errorf("begin SAFEARRAY construction scope use: %w", err),
-				waitErr,
-			)
-		}
-		releaseUse = func() {}
+		// A close request is a terminal admission boundary. Do not wait for
+		// cleanup callbacks here: they may be waiting on the caller that is
+		// attempting this construction, and no allocation has begun.
+		return nil, fmt.Errorf("begin SAFEARRAY construction scope use: %w", err)
 	}
 	defer releaseUse()
 	if err := procSafeArrayCreate.Find(); err != nil {
