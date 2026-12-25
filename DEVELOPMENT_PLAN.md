@@ -4355,3 +4355,8 @@ CI/Actions results are ignored. No test pass is claimed.
 | Runtime focused/package/race verification | Not available in this GitHub-only session | 0% |
 
 No Go test pass is claimed. CI/Actions results are ignored.
+
+#### Retry ordering refinement
+
+- [x] Follow-up source review caught that the first change still set deferFirstRetry immediately before RetryCleanupStatus, which would have filtered out the intended ordinary-error retry. Moved that marker assignment after the synchronous transaction retry. Thus the initial Clone rollback is followed by one transaction retry; if it remains pending, the marker prevents the final-operation handoff from silently making a third attempt. Panic-classified cleanup remains deferred without the ordinary retry.
+- [ ] Verify attempt counts and pending queue state in the three focused tests. This refinement has not been executed locally.
