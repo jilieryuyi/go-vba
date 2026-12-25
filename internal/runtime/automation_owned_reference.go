@@ -1522,10 +1522,10 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 		owner, err := NewAutomationOwnedValue(values[cell])
 		if err != nil {
 			// A failed Clone may retain a partial rollback scope. Its initial
-			// rollback attempt already ran inside NewAutomationOwnedValue; keep
-			// any remaining obligation behind the caller's explicit RetryCleanup
-			// boundary rather than retrying provider Release before StageBatch
-			// returns.
+			// rollback attempt already ran inside NewAutomationOwnedValue; mirror
+			// Stage's classification so direct partial-provider failures receive
+			// one immediate transaction retry while nested/panic cleanup remains
+			// deferred to an explicit retry boundary.
 			var cloneErr *AutomationCloneError
 			deferCloneRetry := false
 			if errors.As(err, &cloneErr) && cloneErr != nil && cloneErr.Cleanup != nil {
