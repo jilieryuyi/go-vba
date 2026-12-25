@@ -1,3 +1,13 @@
+## 2026-12-26 — Follow-up test corrections committed
+
+Committed test-only corrections after the latest Windows report:
+- `f68a910`: check `lease.Release()` in the orphan-temp Acquire test rather than discarding its error.
+- `3653957` and `c83ab59`: request SAFEARRAY scope Close asynchronously while Build holds its active-use lease; this removes the test's synchronous self-deadlock and formats imports.
+- `b521ff8`: always release the native Invoke fixture's blocking channel if the dispatch close test fails early.
+- `f08b026` and `bf533bc`: make Resume/Resume Next tests use terminating scenarios; Resume repairs the denominator before retrying, and Resume Next skips the raised error.
+
+These are test corrections, not production fixes. Windows TempDir cleanup remains unresolved until the checked lease Release and TempDir cleanup are rerun. Interpreter and SAFEARRAY timeout corrections also await focused runtime validation. No test pass claimed. CI/Actions ignored.
+
 ## 2026-12-26 — Latest Windows run triage and test corrections
 
 Latest local run retained three distinct failures: recovery-lease TempDir cleanup, interpreter Resume test timeout, and AutomationResourceScope/SAFEARRAY timeout. Added checked `lease.Release()` cleanup to the affected lease test so release failures are visible. Fixed a deterministic test self-deadlock: the SAFEARRAY test synchronously called `scope.Close()` inside a callback while Build held an active-use lease; it now requests close asynchronously and waits for the published close request before allowing construction to release the lease. Added failure-path release of the blocked native Invoke fixture channel to prevent leaked test goroutines. Reworked the Resume no-label test to use terminating semantics: Resume repairs the input then retries; Resume Next skips the failing statement. The prior test used an unconditional Err.Raise under Resume (non-terminating only if handler logic changes state) and incorrectly expected a non-nil result for Resume Next. Commits: SAFEARRAY correction `3653957`, native fixture cleanup `b521ff8`, lease release diagnostics `f68a910`, Resume test correction `f08b026` + API compatibility follow-up `bf533bc`. Windows lease TempDir root-handle cause remains unresolved. No test pass claimed; local runtime verification still required. CI/Actions ignored.
