@@ -5266,6 +5266,8 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	var udtArrayLayout *VBAUDTLayout
 	var udtBinaryStart int64
 	var udtBinaryStartValid bool
+	var udtBinaryOriginalPosition int64
+	var udtBinaryOriginalPositionValid bool
 	if current.Kind() == runtime.UserDefinedKind {
 		typeName, typeErr := current.UserDefinedTypeName()
 		if typeErr != nil {
@@ -5364,8 +5366,16 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	if file.mode == VBAFileRandom {
 		data, err = c.GetFileRecord(number, recordPosition)
 	} else if file.mode == VBAFileBinary && udtStreamLayout != nil {
-		data, udtBinaryStart, err = c.PeekFileBytes(number, recordPositionPtr)
-		udtBinaryStartValid = err == nil
+		// Keep the caller's stream cursor separately from the requested Get
+		// position. A malformed composite decode is transactional: even when
+		// staging/size providers disturb the stream cursor, failure restores
+		// the position that was current before this Get began.
+		udtBinaryOriginalPosition, err = seekVBAStreamCurrent(file.stream)
+		udtBinaryOriginalPositionValid = err == nil
+		if err == nil {
+			data, udtBinaryStart, err = c.PeekFileBytes(number, recordPositionPtr)
+			udtBinaryStartValid = err == nil
+		}
 	} else if file.mode == VBAFileBinary && binaryVariantArray {
 		position := recordPositionPtr
 		// Binary Variant arrays have no array bounds descriptor. The caller's
@@ -5494,9 +5504,14 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 		if decodeErr != nil {
 			// A declaration-stream UDT Get is transactional in Binary mode:
 			// malformed payloads, including truncated Variant elements, leave
-			// the cursor at the original position as well as preserving the
-			// destination. Physical short-read cursor semantics apply to direct
-			// byte reads, not to a staged composite decode that has not committed.
+			// the cursor at the position that preceded Get, and preserve the
+			// destination. Restore explicitly here as a final transaction guard
+			// rather than relying only on the staging helper's restoration.
+			if file.mode == VBAFileBinary && udtBinaryOriginalPositionValid {
+				if restoreErr := seekVBAStreamStart(file.stream, udtBinaryOriginalPosition); restoreErr != nil {
+					return errors.Join(fmt.Errorf("Get: decode UDT stream %s: %w", udtStreamLayout.Name, decodeErr), fmt.Errorf("Get: restore Binary cursor: %w", restoreErr))
+				}
+			}
 			return fmt.Errorf("Get: decode UDT stream %s: %w", udtStreamLayout.Name, decodeErr)
 		}
 		if consumed > len(data) {
@@ -7778,9 +7793,11 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 	// At the root Execute boundary this is normal completion; procedure
 	// invocations consume the same signal in their activation wrapper.
 	// Procedure activations increment callDepth and consume this signal in
-	// their activation wrapper. Root Execute owns the signal even if it is
-	// entered while another internal statement frame is suspended.
+	// their activation wrapper. Only a genuinely outermost Execute owns
+	// procedure-wide post-completion validation; nested Execute calls may
+	// represent a structured body whose labels belong to its parent stream.
 	topLevel := c.callDepth == 0
+	outermostExecution := topLevel && c.executeDepth == 0
 	var err error
 	if c.activeGoSubCursor != nil && c.activeGoSubCursorCallDepth == c.callDepth {
 		err = c.executeWithGoSubFrames(statements, c.activeGoSubCursor)
@@ -7790,7 +7807,16 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 	if topLevel {
 		var procedureEnd *procedureEndSignal
 		if errors.As(err, &procedureEnd) {
-			return nil
+			err = nil
+		}
+	}
+	// The procedure frame's normal fall-through validator is not reached by
+	// every root control-flow completion path. Run the named Resume check at
+	// the public outermost boundary as well; runtime Resume errors are returned
+	// unchanged and therefore retain precedence over this deferred static pass.
+	if outermostExecution && err == nil {
+		if validationErr := validateProcedureResumeLabelTargets(statements); validationErr != nil {
+			return validationErr
 		}
 	}
 	return err
