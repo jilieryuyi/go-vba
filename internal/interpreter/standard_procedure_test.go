@@ -1466,7 +1466,7 @@ func TestStandardModuleHostByRefFixedObjectArrayErasePreservesDeclarationAndNoth
 		Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
 			procedure("Clear", ast.SubProcedure, []*ast.Parameter{
-				{Name: "items", Type: &ast.TypeReference{Name: "Range"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "items", Type: &ast.TypeReference{Name: "Range", IsObject: true}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
 			}, nil, "Erase items"),
 		},
 	}
@@ -2091,7 +2091,7 @@ func TestStandardModuleHostArrayStorageIdentityMustMatchByRefIdentity(t *testing
 	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostArrayStorageIdentityMismatch", "Mutate", []HostCallArgument{
 		{Value: runtime.Empty(), Reference: reference},
 	})
-	if err == nil || !strings.Contains(err.Error(), "does not match its ByRef storage identity") {
+	if err == nil || !strings.Contains(err.Error(), "must be non-empty and match its ByRef storage identity") {
 		t.Fatalf("identity mismatch error = %v, want explicit storage identity rejection", err)
 	}
 	if storage.reads != 0 || storage.writes != 0 || base.metadataReads != 0 {
@@ -2127,7 +2127,7 @@ func (r *hostIdentityCountingReference) ArgumentReferenceIdentity() string {
 	return r.identity
 }
 
-func TestStandardModuleHostByValReferenceDoesNotJoinByRefAliasGroup(t *testing.T) {
+func TestStandardModuleHostByValValueDoesNotJoinByRefAliasGroup(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{
 		Name: "HostByValAliasIsolation",
@@ -2143,23 +2143,22 @@ func TestStandardModuleHostByValReferenceDoesNotJoinByRefAliasGroup(t *testing.T
 		t.Fatalf("register module: %v", err)
 	}
 
-	// The wrappers deliberately advertise the same storage identity. ByVal
-	// must nevertheless be copied as a value and must not participate in the
-	// ByRef alias preflight/staging protocol.
-	byVal := &hostIdentityCountingReference{identity: "shared-location", value: runtime.Long(5)}
+	// ByVal parameters receive a value snapshot, not a Host storage
+	// reference. Even when that value originated from the same host location
+	// as the ByRef target, it must not join the ByRef alias/staging group.
 	byRef := &hostIdentityCountingReference{identity: "shared-location", value: runtime.Long(5)}
 	_, updated, err := ctx.InvokePublicProcedureWithHostArguments("HostByValAliasIsolation", "AddSnapshot", []HostCallArgument{
-		{Value: runtime.Empty(), Reference: byVal},
+		{Value: runtime.Long(5)},
 		{Value: runtime.Empty(), Reference: byRef},
 	})
 	if err != nil {
 		t.Fatalf("invoke Host procedure: %v", err)
 	}
-	if byVal.identityCalls != 0 || byRef.identityCalls != 1 {
-		t.Fatalf("identity calls ByVal=%d ByRef=%d, want 0/1", byVal.identityCalls, byRef.identityCalls)
+	if byRef.identityCalls != 1 {
+		t.Fatalf("identity calls ByRef=%d, want exactly 1", byRef.identityCalls)
 	}
-	if byVal.reads != 1 || byVal.writes != 0 || byRef.reads != 1 || byRef.writes != 1 {
-		t.Fatalf("Host I/O ByVal=%d/%d ByRef=%d/%d, want ByVal 1/0 and ByRef 1/1", byVal.reads, byVal.writes, byRef.reads, byRef.writes)
+	if byRef.reads != 1 || byRef.writes != 1 {
+		t.Fatalf("Host I/O ByRef=%d/%d, want 1/1", byRef.reads, byRef.writes)
 	}
 	got, valueErr := byRef.value.Int64()
 	if valueErr != nil || got != 10 {
