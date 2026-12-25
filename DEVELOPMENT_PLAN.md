@@ -1,3 +1,23 @@
+## 2026-12-26 — Restore ReadArray dependency ownership and isolate Close cleanup batches
+
+- [x] Traced the ReadArray failure: when metadata-default cloning failed, the earlier array snapshot was being closed immediately and any failed release was incorrectly placed in the Clone Rollback queue. This lost the required dependency edge from the earlier array snapshot to the later metadata-default Clone Rollback.
+- [x] Changed ReadArray failure cleanup to retain the metadata-default partial Clone Rollback first, then register the earlier array snapshot in the dependent-Stage queue with that Clone token as its prerequisite. The snapshot remains retryable without being mislabeled as a Clone obligation.
+- [x] Traced both reentrant Close failures: Close drained the Clone queue and only afterward detached Stage/dependent-Stage queues, allowing Release callbacks to register new obligations that were accidentally included in the same Close pass.
+- [x] Close now captures all three queue lengths after active operations quiesce. Each retry helper detaches only that pass's captured prefix; callbacks may append new obligations, but they remain queued and trigger the existing retryable “cleanup registered during Close” result. Existing dependency readiness and reverse cleanup ordering remain in force.
+- [ ] Run `TestReadArrayMetadataDefaultCloneFailureBlocksEarlierSnapshotCleanup` and both `TestHostAdapterCloseDefersStageCleanupRegisteredByReleaseCallback` subtests with `-count=1 -parallel=1 -v`.
+- [ ] Run adjacent ReadArray clone/metadata ownership, Host Close reentrancy, and cleanup dependency scheduler tests, then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Preserve ReadArray Clone-to-dependent-Stage dependency edge | Implemented; local verification pending | 90% |
+| Freeze Host Close cleanup queue batch boundaries | Implemented; local verification pending | 90% |
+| Focused ReadArray and reentrant Close tests | Pending | 0% |
+| Adjacent Host cleanup and dependency tests | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+CI/Actions are intentionally ignored.
+---
+
 ## 2026-12-26 — Fix With/UDT Resume Next test visibility assumptions
 
 - [x] Traced the three supplied failures to assertions evaluating private module variables after `ExecuteModule` returns. `ExecuteModule` deliberately restores the caller's `Variables` and `currentModule`; unqualified private module members are therefore not visible through a later top-level `ctx.Evaluate`. This is module visibility behavior, not evidence that `Resume Next` lost the UDT storage cell.
