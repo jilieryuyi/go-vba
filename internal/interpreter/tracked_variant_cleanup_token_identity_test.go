@@ -69,13 +69,12 @@ func TestTrackedVariantCleanupPreservesTokenIdentityAcrossRetry(t *testing.T) {
 			state := &trackedVariantRetryState{}
 			object := &trackedVariantRetryObject{state: state}
 			value := runtime.ObjectValue(object)
-			if test.owner == cleanupOwnerLValue {
-				// A persistent LValue owns a retained snapshot, not the caller's
-				// borrowed object value. Give the queue an independent lease.
-				owned, err := runtime.CloneOwnedObjectReferences(value)
-				if err != nil { t.Fatalf("clone persistent LValue snapshot: %v", err) }
-				value = owned
-			}
+			// Both cleanup queues own a retained snapshot, not the caller's
+			// borrowed object value. Give each queue an independent lease so
+			// the transient Release failure is exercised for both owners.
+			owned, err := runtime.CloneOwnedObjectReferences(value)
+			if err != nil { t.Fatalf("clone tracked cleanup snapshot: %v", err) }
+			value = owned
 			entry := test.queue(ctx, value)
 			if entry.token == nil {
 				t.Fatal("cleanup queue entry has no dependency token")
