@@ -1,3 +1,23 @@
+## 2026-12-25 — Reconcile escaped case-alias recovery lease marker regression
+
+- [x] Located `TestFileRecoveryLeaseValidatorRejectsDuplicateMarkerFields` in the existing root `host_argument_test.go`; the escaped alias case is grouped with exact, uppercase, and mixed-case duplicate-key cases. No new test file is needed.
+- [x] Inspected the current `main` implementation in `host_argument_transaction_mutation_batch_recovery_lease.go`. `decodeHostArgumentTransactionMutationBatchRecoveryLeaseRecord` reads object keys through `json.Decoder.Token()` (which returns the decoded key, including JSON Unicode escapes) and compares prior keys with `strings.EqualFold`; the escaped `\\u0045POCH` spelling therefore normalizes to `EPOCH` and should be rejected as a duplicate of `epoch`. Active-lease validation wraps malformed marker errors with `ErrHostArgumentTransactionMutationReceiptStaleEpoch`.
+- [ ] Re-run the exact subtest against the synchronized current `main` SHA with `-count=1 -v`; record `git rev-parse HEAD` and confirm the test binary is rebuilt from this checkout. The supplied failure summary alone does not establish that current-main source still reproduces.
+- [ ] If it still fails, capture the decoded second key and complete returned error, then trace the exact validation path before changing the parser. Preserve rejection of escaped/case-folded duplicate keys; do not weaken the assertion.
+- [ ] After the focused test passes, run the complete duplicate-marker validator test and adjacent recovery-lease marker validation tests, then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Locate and inspect duplicate-marker regression | Complete; test remains grouped in `host_argument_test.go` | 100% |
+| Static audit of escaped-key decoding and case-folding | Current `main` source contains the required rejection path | 100% source review |
+| Exact-SHA focused reproduction | Pending synchronized local run | 0% |
+| Adjacent recovery-lease validation tests | Pending focused result | 0% |
+| Full local Go suite | Pending focused result | 0% |
+
+No production change is justified by the current-main source inspection alone. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Align StageArray native metadata-default fixture with array declaration
 
 - [x] Traced `TestPublicHostTransactionAdapterStageArrayRetainsNativeMetadataDefault`: its source array declared `Nothing()` as the element default while the supplied `HostArrayArgumentMetadata.ElementDefault` was `ObjectValue(owner)`. The adapter correctly rejects this inconsistent declaration before reaching the native metadata lease callback.
