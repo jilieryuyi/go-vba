@@ -5393,7 +5393,7 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 					return errors.Join(decodeErr, commitErr)
 				}
 			}
-			return decodeErr
+			return fmt.Errorf("Get: decode UDT stream %s: %w", udtStreamLayout.Name, decodeErr)
 		}
 		if consumed > len(data) {
 			return fmt.Errorf("Get: UDT stream decoder consumed %d bytes from %d-byte buffer", consumed, len(data))
