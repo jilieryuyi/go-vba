@@ -464,6 +464,21 @@ func (c *EvaluationContext) NewReferencedClassInstance(aliases []string, classNa
 	if identity == "" {
 		return runtime.Variant{}, err
 	}
+	// When the reference was used only for compile-time discovery, there is
+	// no caller-supplied runtime context. Bootstrap and retain one owner
+	// context lazily so the instance's module state and lifecycle belong to
+	// the declaring project rather than the consumer.
+	target, targetErr := c.referencedProjectRuntimeContext(identity)
+	if targetErr != nil {
+		return runtime.Variant{}, fmt.Errorf("bootstrap referenced project %s runtime context: %w", identity, targetErr)
+	}
+	releaseTarget, targetErr := target.beginExternalOperation()
+	if targetErr != nil {
+		return runtime.Variant{}, targetErr
+	}
+	defer releaseTarget()
+	return newReferencedClassInstanceInTarget(target, className)
+	/*
 	c.classRegistrationMu.Lock()
 	definition := c.classesByIdentity[classDefinitionIdentityKey(identity, className)]
 	c.classRegistrationMu.Unlock()
@@ -480,6 +495,35 @@ func (c *EvaluationContext) NewReferencedClassInstance(aliases []string, classNa
 		return runtime.Variant{}, fmt.Errorf("%w: class %s belongs to project %q, reference path resolves to %q", ErrSemanticBindingMismatch, className, definition.projectIdentity, identity)
 	}
 	return c.newClassInstanceDefinition(definition)
+	*/
+}
+
+func (c *EvaluationContext) referencedProjectRuntimeContext(identity string) (*EvaluationContext, error) {
+	if c == nil || strings.TrimSpace(identity) == "" || strings.EqualFold(identity, c.projectIdentity) {
+		return nil, ErrUnknownProcedure
+	}
+	c.projectReferenceContextMu.Lock()
+	defer c.projectReferenceContextMu.Unlock()
+	if target := c.ownedProjectReferenceContexts[identity]; target != nil {
+		return target, nil
+	}
+	model := c.projectReferenceProjects[identity]
+	if model == nil || !strings.EqualFold(model.Identity(), identity) {
+		return nil, fmt.Errorf("%w: no loaded project model for identity %s", ErrUnknownProcedure, identity)
+	}
+	target, _, err := NewEvaluationContextFromProject(model, nil)
+	if err != nil {
+		return nil, err
+	}
+	if !strings.EqualFold(target.projectIdentity, identity) {
+		_ = target.Close()
+		return nil, fmt.Errorf("%w: bootstrapped owner identity %q does not match %q", ErrSemanticBindingMismatch, target.projectIdentity, identity)
+	}
+	if c.ownedProjectReferenceContexts == nil {
+		c.ownedProjectReferenceContexts = make(map[string]*EvaluationContext)
+	}
+	c.ownedProjectReferenceContexts[identity] = target
+	return target, nil
 }
 
 func newReferencedClassInstanceInTarget(target *EvaluationContext, className string) (runtime.Variant, error) {
