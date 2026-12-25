@@ -8295,12 +8295,20 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 					statements []ast.Statement
 					labels     map[string]int
 				}
-				sources := make([]resumeSource, 0, 3)
+				sources := make([]resumeSource, 0, 4)
 				if frame.procedureStatements != nil {
 					sources = append(sources, resumeSource{frame.procedureStatements, frame.procedureLabels})
 				}
-				if scope := c.procedureGoSubScope; scope != nil && scope.procedureStatements != nil {
-					sources = append(sources, resumeSource{scope.procedureStatements, scope.procedureLabels})
+				if scope := c.procedureGoSubScope; scope != nil {
+					if scope.procedureStatements != nil {
+						sources = append(sources, resumeSource{scope.procedureStatements, scope.procedureLabels})
+					}
+					// GoSub resolves procedure-wide nested labels against the
+					// live owner statement stream. Keep the same fallback for
+					// Resume: an owner can retain the correct executable stream
+					// even when its immutable snapshot was inherited from a
+					// different activation or is stale after a scope swap.
+					sources = append(sources, resumeSource{scope.statements, scope.labels})
 				}
 				sources = append(sources, resumeSource{frame.statements, frame.labels})
 				found := false
