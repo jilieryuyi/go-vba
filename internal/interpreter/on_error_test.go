@@ -3900,7 +3900,7 @@ func TestOnErrorResumePreservesGoToDoLoopEntryPhase(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
@@ -4004,7 +4004,7 @@ func TestOnErrorResumePreservesGoToWhileLoopEntryPhase(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+		if got, valueErr := value.Float64(); valueErr != nil || got != float64(want) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
