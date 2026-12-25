@@ -5494,3 +5494,23 @@ CI/Actions are intentionally ignored.
 | Full local Go suite | Pending local execution | 0% |
 
 CI/Actions are intentionally ignored.
+
+
+## 2026-12-26 — Refine Resume Next replay ownership for With nested in For/Do/For Each
+
+- [x] Confirmed the earlier `pendingLoopReplay()` predicate was too broad: a non-nil continuation may belong to a caller or an already-running recovery, and does not prove that the current nested body registered the continuation which owns its payload.
+- [x] Replaced the non-nil predicate with a monotonically increasing per-procedure continuation-registration generation. Loop/body and statement-frame paths compare the generation captured before execution with the value after a fault, so only a continuation newly registered by a nested construct claims that replay.
+- [x] Applied the generation check to resumable Do/While bodies, For bodies, For Each bodies, replay-tail retries, and nested statement-frame recovery construction.
+- [x] Corrected the truncated-With recovery split: Resume re-enters the With block at the faulting statement, while Resume Next re-enters it at the first remaining statement. The two paths now preserve the receiver and do not conflate the retry tail with the skip-fault tail.
+- [ ] Run the three reported regressions: `TestWithInsideForRepeatedResumeNextFaultsPreservesLoopAndReceiver`, `TestWithInsideDoWhileRepeatedResumeNextFaultsPreservesLoopAndReceiver`, and `TestWithInsideForEachResumeNextPreservesReceiverAndEnumerator`.
+- [ ] Run adjacent With/Resume/loop continuation tests and then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Scope replay ownership to continuations registered by the current nested execution | Implemented on main; local verification pending | 100% |
+| Preserve With receiver and split Resume vs Resume Next tails | Implemented on main; local verification pending | 100% |
+| Three reported regression tests | Pending local execution | 0% |
+| Adjacent interpreter continuation tests | Pending local execution | 0% |
+| Full local Go suite | Pending local execution | 0% |
+
+CI/Actions are intentionally ignored.
