@@ -8927,3 +8927,25 @@ No Go tests were executed through GitHub source access.
 - [ ] Continue the unresolved Resume 0 and Do postcondition work only after the interpreter package compiles from the current commit.
 
 **Important:** the repeated report is stale relative to current `main` because its compiler diagnostic contradicts the checked-in source. The runtime fixes remain unverified: no local Go compiler or tests were run here. Do not mark these tests passing. CI/Actions remain ignored.
+
+
+
+### Interpreter regressions — nested For, Resume 0, and GoTo For Each fallthrough (2026-12-26)
+
+- Latest user report: 271 failing tests. Latest three are `TestResumeNextPreservesNestedForLoopContinuation` (outerCount observed 7, expected 2), `TestResumeZeroLineLabelRetriesFaultingStatement` (quotient remains 0), and `TestGoToIntoForEachReportsUninitializedLoopThroughOnError` (afterGoTo remains 0). No local Go tests were run in this environment.
+- [x] Reconfirm `Resume 0` parser behavior on current main: numeric zero maps to `ast.ResumeCurrent`, with an empty label. Runtime dispatch returns a Resume signal with `next=false`; this still does not explain why the assignment retry is not observed.
+- [x] Trace the GoTo-into-ForEach stream splice. The prior suffix adjustment removed the replaced ForEach owner by advancing the suffix start to `ownerIndex+1`, but also discarded lexical statements between the GoTo and that owner. In the reported fixture, this drops `afterGoTo = 42`, so Resume Next after the synthetic error-92 boundary proceeds directly to the suffix after ForEach.
+- [x] Correct `context.go`: preserve the statements in `[frame.pc+1:ownerIndex]`, omit only the replaced stateful owner, then append statements after the owner. Commit: `079fc3aaf70024a3dd23c1f4263a7e403e6632d8`.
+- [ ] Run `TestGoToIntoForEachReportsUninitializedLoopThroughOnError` and neighboring GoTo-into-For/For Each tests on the exact current main commit.
+- [ ] Trace nested For continuation composition for `TestResumeNextPreservesNestedForLoopContinuation`: record continuation generation at inner/outer loop entry, payload retry/remaining lengths, callback invocation order, and each loop variable update. The source shows the outer loop deliberately schedules an empty payload when an inner loop has claimed replay; no exact source-level proof yet explains outerCount=7. Do not change loop scheduling speculatively.
+- [ ] Trace `TestResumeZeroLineLabelRetriesFaultingStatement` at the procedure frame: confirm saved `resumeState.index`, selected Resume dispatch branch, presence/absence of loopContinuation and retryContinuation, and actual statement at the restored pc. Do not change parser semantics or expected quotient.
+- [ ] Run the three focused tests, adjacent nested-loop/Resume/GoTo tests, interpreter package, and full suite. CI/Actions remain ignored.
+
+| Work item | Implementation | Verification |
+|---|---:|---:|
+| GoTo For Each lexical fallthrough between GoTo and owner | 100% | Pending focused test |
+| Nested For Resume Next continuation duplication | Not fixed | 0% |
+| Resume 0 faulting statement retry | Not fixed | 0% |
+| Focused / package / full Go tests | Not run | 0% |
+
+**Verification boundary:** only the GoTo suffix correction is committed this round. No local compiler or Go tests were executed; no test pass is claimed.
