@@ -1,3 +1,22 @@
+## 2026-12-26 — Cleanup scheduler sibling-progress semantics
+
+- [x] Fixed all three cleanup retry helpers (Clone Rollback, Stage snapshot, dependent Stage snapshot): return `ErrCleanupDependencyBlocked` only when blocked work remains and the pass made no successful cleanup progress.
+- [x] Preserve the independent `Close` boundary check: even when a helper returns nil after sibling progress, retained queue entries and their dependency tokens are still inspected before Host Close. This keeps deferred prerequisites retryable without making helper-level progress tests fail.
+- [x] Addressed the reported regressions in `TestCleanupCompletionBlockDoesNotMaskSiblingProgress/{stage,dependent-stage}` and `TestStageCleanupRetriesMultiLayerDependencyDAGInOrderAcrossFailures` by restoring progress-sensitive reporting.
+- [ ] Run focused tests for the three reported cases plus Clone sibling-progress and cleanup DAG/fork-join coverage.
+- [ ] Run adjacent Host cleanup scheduler / adapter Close tests, then local `go test ./... -json -timeout=300s`. CI/Actions remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Clone cleanup progress-sensitive blocking | Implemented; runtime pending | 85% |
+| Stage cleanup progress-sensitive blocking | Implemented; runtime pending | 85% |
+| Dependent Stage cleanup progress-sensitive blocking | Implemented; runtime pending | 85% |
+| Focused/adjacent Host cleanup tests | Pending | 0% |
+| Full local Go suite and remaining failures | Pending | 0% |
+
+Commit: `5aa8aa9`. No new test files.
+---
+
 ## 2026-12-26 — UDT dynamic-array Preserve and recursive validation test alignment
 
 - [x] Corrected `TestMultidimensionalUDTArrayPreserveRetainsNestedIdentityAndRejectsForeignElement`: its declaration previously supplied declaration-time bounds, making `records` a fixed array. The scenario now declares an unallocated dynamic UDT array, performs an initial two-dimensional `ReDim`, then `ReDim Preserve` on the second dimension.
