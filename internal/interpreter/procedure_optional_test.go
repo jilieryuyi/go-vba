@@ -389,7 +389,7 @@ func TestProcedureOptionalOmissionBeforeParamArray(t *testing.T) {
 	if number, valueErr := empty.Int64(); valueErr != nil || number != 11 {
 		t.Fatalf("DefaultWithEmptyValues() = %v (%v), want 11", empty, valueErr)
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }
 
 // Source: internal/interpreter/procedure_optional_variant_missing_byref_forwarding_test.go
