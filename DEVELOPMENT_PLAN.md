@@ -7314,3 +7314,25 @@ Current source/test HEAD for the next verification is `37a27f0ad1dd8e67ea246369c
 | Full local Go suite | Not run in this environment | Pending | 0% |
 
 Verification boundary: source changes are committed to main; no Go tests were executed here. The 322-failure report is treated as the user's external test result, not as proof that any new fix passes. CI/Actions remain excluded.
+
+
+## 2026-12-26 — Follow-up after 323-failure report
+
+- [x] Re-read the latest report. The retained failures remain the As New class-field ByRef type mismatch, parenthesized Variant-to-Integer ByRef conversion, and the first-Close LValue queue snapshot.
+- [x] Strengthened class member LValue metadata sourcing: `classInstance.memberCell` now obtains the backing cell through `fieldsEnvironment()` and falls back to the class module's field declaration to recover the declared object type and project identity. This avoids constructing an untyped proxy when the Environment lookup is temporarily unavailable.
+- [x] Strengthened separated-parenthesis detection in the statement parser to compare both byte offsets and source columns. The parser still preserves the explicit ParenthesizedExpression node by routing the separated group through the unparenthesized-call argument parser.
+- [x] Rebuilt the persistent LValue queue from an independent copy of callback-created work after the detached drain. Every callback-created entry is explicitly marked deferred; failed detached entries remain ahead of it. This avoids append/backing-array aliasing while preserving token identities and pending-queue visibility.
+- [ ] Re-run `TestAsNewFieldPassedByRefCanBeClearedAndRecreated` against source commit `bc09dbd82c81a2a647f26a7e3070d46074ebc0d1`. The previous metadata-copy implementation did not resolve the user's reported failure; this fallback is a new source change and is not yet verified.
+- [ ] Re-run `TestParenthesizedVariantTypedByRefUsesConvertedTemporary` against the same source commit. The previous parser change did not resolve the reported failure; verify that the parsed call argument is a ParenthesizedExpression before treating this fix as complete.
+- [ ] Re-run `TestLValueCleanupPreservesReentrantWorkAcrossDetachedBatches`. The latest failure moved to the first-Close queue snapshot, so verify both queue entries and the deferred marker, not just the third-Close timing.
+- [ ] Run adjacent ByRef/parser and cleanup tests, then the interpreter package and full `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+
+| Work item | Source status | Local verification | Progress |
+|---|---|---|---:|
+| As New field ByRef declared object type | Backing-cell lookup plus declaration fallback | Pending; previous implementation failed | 70% |
+| Parenthesized Variant → typed ByRef temporary | Offset/column separated-group detection | Pending; previous implementation failed | 65% |
+| LValue detached-batch retry + reentrant queue | Independent queue rebuild; callback work explicitly deferred | Pending first-Close snapshot and full sequence | 70% |
+| Focused regression tests | Not run in this environment | Pending | 0% |
+| Full Go suite | Not run in this environment | Pending | 0% |
+
+**Verification boundary:** this update contains source-level follow-up changes only. No Go test command was executed here, so none of the three reported regressions is marked fixed. The supplied 323-failure count is retained as external test evidence; CI/Actions remain excluded.
