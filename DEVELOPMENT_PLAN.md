@@ -7259,3 +7259,26 @@ go test ./internal/runtime -run 'Test.*Clone.*Panic|Test.*ObjectReference.*Panic
 | Full local Go suite | Not run in this environment | Pending | 0% |
 
 **Verification boundary:** source-level fix committed; this environment did not execute Go tests. The two Variant ByRef failures are not marked test-passing. The LValue failure remains open and must be fixed without weakening its retry-order assertions. CI/Actions results are ignored.
+
+
+
+## 2026-12-26 — Follow-up: invocation-boundary validation and LValue generation isolation
+
+- [x] Rechecked the latest 325-failure report against the current source. The report still shows the same two fixed-length String Variant ByRef cases and the third-Close reentrant LValue case; the report does not identify the tested commit.
+- [x] Kept the original source-call validation in `argument_value_binding.go` and added a second defensive check in `invokeProcedureDeclarationWithParent` for already-bound ByRef cells. This covers direct/internal/adapter invocation paths as well as ordinary source calls, and rejects fixed-width storage before frame allocation or callee execution.
+- [x] Added `pendingLValueCleanupDeferred` to `EvaluationContext` and isolated reentrant registrations from retries belonging to the detached batch. Failed entries remain in the active retry generation; callback-created entries are promoted only after the current generation drains, so each subsequent Close handles one generation at a time.
+- [x] Updated cleanup blockers, pending-obligation checks, final teardown validation, queue diagnostics, token-index diagnostics, and final reset to include the deferred LValue generation. Existing `TestLValueCleanupPreservesReentrantWorkAcrossDetachedBatches` already asserts the required first/second/third/fourth Close sequence; no extra test file was created.
+- [ ] Run `TestVariantByRefRejectsFixedLengthStringArrayElementStorage`, `TestVariantByRefRejectsFixedLengthStringUDTFieldStorage`, and `TestLValueCleanupPreservesReentrantWorkAcrossDetachedBatches` against exact current main HEAD `c570e36070e0d5bd147d5a3eff68ba1eeef80205`.
+- [ ] If either Variant ByRef case still returns nil, inspect the resolved argument cell's declared storage metadata at the call boundary and trace the parser/resolver path; do not weaken the rejection contract.
+- [ ] Run adjacent ByRef storage tests, the interpreter package, and the full Go suite. Ignore CI/Actions.
+
+| Work item | Source status | Local verification | Progress |
+|---|---|---|---:|
+| Fixed-length String array element → Variant ByRef rejection | Source-call and invocation-boundary guards implemented | Pending exact-HEAD run | 95% |
+| Fixed-length String UDT field → Variant ByRef rejection | Source-call and invocation-boundary guards implemented | Pending exact-HEAD run | 95% |
+| Keep rejected calls from entering callee / mutating caller storage | Existing regression assertions retained | Pending exact-HEAD run | 90% |
+| Reentrant LValue cleanup generation isolation | Deferred generation queue, blockers, diagnostics, and promotion implemented | Pending exact-HEAD run | 90% |
+| Focused interpreter regression tests | Not run in this environment | Pending | 0% |
+| Full local Go suite | Not run in this environment | Pending | 0% |
+
+**Verification boundary:** production changes are committed to main, but Go tests were not executable in this environment. No test is marked passed until a local run against the recorded HEAD confirms it. CI/Actions results remain excluded.
