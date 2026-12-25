@@ -8157,6 +8157,12 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 						// time after the synthetic uninitialized-loop boundary.
 						lexicalStart := frame.pc + 1
 						if statefulTarget.ownerIndex >= lexicalStart {
+							// Keep statements between the GoTo and the replaced owner:
+							// Resume Next from the synthetic error-92 boundary must
+							// continue at the GoTo's lexical successor, not after the
+							// owner. Exclude only the owner itself, which the target tail
+							// has already replaced.
+							tail = append(tail, cloneStatementSlice(frame.statements[lexicalStart:statefulTarget.ownerIndex])...)
 							lexicalStart = statefulTarget.ownerIndex + 1
 						}
 						tail = append(tail, cloneStatementSlice(frame.statements[lexicalStart:])...)
