@@ -1,3 +1,17 @@
+## 2026-12-26 — Select Case repeated-Resume and Host ParamArray triage
+
+- [x] Re-read the reported Select Case regressions and current execution path in `internal/interpreter/context.go`.
+- [x] Confirmed `executeSelect` evaluates the selector before entering any Case body. A selector fault therefore cannot be repaired by branch-body truncation; the replay path must preserve the whole Select statement and retry selector evaluation, without replaying unrelated statements.
+- [x] Confirmed the failing Select tests exercise both successful repeated Resume and a second selector failure whose original VBA error metadata must remain intact. The observed `Err.Source = "Run"` indicates the retried failure is being remapped/attributed while unwinding the procedure call; do not overwrite an existing explicit/runtime source with the caller procedure name.
+- [x] Traced procedure activation save/restore: `invokeProcedureDeclarationWithParent` snapshots `resumeExecutionState`, resets it for the callee, and restores it in the activation defer. The failing helper assertion means the actual tested execution is not observing the caller snapshot after unwind; inspect the exact tested revision and defer/unwind path before changing this boundary.
+- [x] Rechecked the Host ParamArray test fixture on current `main`: it constructs three arguments using keyed `Value:` fields only, with no `Name` supplied. The Host entry maps `input.Name` directly to the planner, which now rejects non-empty names for ParamArray. Thus the new “named arguments ... (argument 1)” diagnostic proves the runtime input differs from the checked-in fixture or the test is running a different revision/build.
+- [ ] Obtain `git rev-parse HEAD` from the failing local checkout. The current main source and the reported Host argument-1 named status cannot both describe the same compiled source without an intervening mutation or a different tested revision.
+- [ ] On the exact tested SHA, run the three failing tests individually with `-count=1 -v`; inspect the caller's saved `resumeState`, selector retry payload, and Host argument names at the planner boundary.
+- [ ] Fix Select selector replay and error-source preservation only after reproducing the exact state transition; retain existing branch-body Resume semantics and strict ParamArray named-argument rejection.
+
+No production code was changed in this triage pass because the supplied Host failure contradicts the current checked-in fixture and a speculative change to the shared recovery state could regress other Resume paths. Tests were not executed in this environment. CI/Actions remain intentionally ignored.
+---
+
 ## 2026-12-26 — Recheck repeated ParamArray failures against current source
 
 - [x] Re-read `main` at `1bc48876d5981526dcf02732d70f78d84e5e9988` after the new report.
