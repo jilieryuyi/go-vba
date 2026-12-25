@@ -5607,4 +5607,6 @@ CI/Actions are intentionally ignored.
 | Focused StageArray and scheduler regressions | Pending local execution | 0% |
 | Adjacent cleanup and full Go tests | Pending local execution | 0% |
 
+
+- [x] Added `TestCloneOwnedObjectReferencesWithSharedReferencesUsesLeaseIdentity` to the existing `internal/runtime/variant_test.go`, covering both genuinely aliased source leases (one Retain/Release) and repeated object identity with distinct source edges (two Retain/Releases).
 CI/Actions are intentionally ignored.
