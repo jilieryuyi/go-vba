@@ -3,6 +3,7 @@
 - [x] Confirmed the three newly reported tests never configure `On Error Resume Next` or a named handler. Their calls propagate errors normally, so the caller's restored state is `ResumeNext=false`, empty error label, and inactive handler.
 - [x] Replaced the four inappropriate `assertProcedureFrameRestored` calls in the three affected tests with the existing `assertProcedureFrameRestoredWithoutHandler` helper. This is a test-contract correction; no production interpreter behavior was changed.
 - [x] Kept all changes in the existing `standard_procedure_test.go`; no new test file.
+- [x] Performed a static audit of the remaining `assertProcedureFrameRestored(t, ctx)` call sites in `standard_procedure_test.go`: no additional test without an explicit Resume Next/error-handler setup was found. This audit does not replace execution of the focused tests.
 - [ ] Run the three affected ByRef allocation/binding tests locally with `-count=1`.
 - [ ] Run adjacent standard-procedure error-state and ByRef alias tests.
 - [ ] Run the full local `go test ./... -json -timeout=300s`; ignore CI/Actions.
