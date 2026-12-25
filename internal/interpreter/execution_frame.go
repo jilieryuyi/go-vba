@@ -344,9 +344,17 @@ func nestedBranchTarget(statements []ast.Statement, label string) (int, []ast.St
 				statementLabelKey(definition.Name) == key {
 				return cloneStatementSlice(current[index+1:]), true
 			}
+			// Stateful owners (For/For Each/Do/While/With) must be
+			// resolved by findStatefulBranchTarget. Flattening one here
+			// bypasses its initializer/iterator/condition semantics and, for
+			// For and For Each, loses the synthetic error-92 boundary used by
+			// GoSub and Resume transfers.
+			if isStatefulStatementBlock(statement) {
+				continue
+			}
 			for _, body := range nestedStatementBodies(statement) {
 				if tail, found := walk(body); found {
-					// Preserve the lexical tail after each enclosing nested
+					// Preserve the lexical tail after each ordinary nested
 					// statement, then let the caller append the procedure tail.
 					return append(tail, cloneStatementSlice(current[index+1:])...), true
 				}
