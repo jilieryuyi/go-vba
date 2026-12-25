@@ -1606,3 +1606,13 @@ Important newly verified contract conflict:
 - Current tracked source therefore does not reproduce the supplied test bodies. A stale/different local checkout or worktree is the likely cause, but the local HEAD was not supplied and this cannot be proven yet.
 - Next: synchronize local checkout to current `main`; run the three focused tests with `-count=1`, then referenced-project/UDT graph tests, then `go test ./... -json -timeout=300s`. Record the actual `git rev-parse HEAD` with results.
 - No Go tests were executed through GitHub source access. No pass is claimed. CI/Actions remain ignored.
+
+
+## Continuation — three additional referenced-project fixture failures
+
+- `TestReferencedProjectOptionalDefaultUsesTargetModuleAfterNestedCall`: register the project reference before executing the target. The coordinator is immutable once execution begins; the prior order violated that API contract. Target initialization and the 80-vs-caller-7 assertions remain intact.
+- `TestNewReferencedClassInterfaceProjectsDeclaringProjectContract`: the separate test fixture also declared `_IReader_Read` Public. Set its access to `ast.PrivateAccess`, preserving interface validation.
+- `TestReferencedPublicUDTVariantPropertyGetSharesImportedDeclaration`: declare `source` in `ReferencedPropertyReceiver` as an array of `SharedRecord`, matching the UDT element field access in the setup and keeping it in the module scope used by `ExecuteModule`.
+- Changed existing `project_execution_test.go` and `project_udt_dependency_graph_test.go` only; no new test files and no production changes.
+- Next: run the three focused tests with `-count=1`, both complete referenced-project test files, then full `go test ./... -json -timeout=300s`. Capture local `git rev-parse HEAD`; ignore CI/Actions.
+- GitHub source operations do not execute Go tests. All runtime verification remains pending.
