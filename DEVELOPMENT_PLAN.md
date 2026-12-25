@@ -4287,3 +4287,27 @@ No production or test code was changed in this follow-up because the supplied lo
 | Focused/package/full local verification | Not run in this GitHub-only session | 0% |
 
 The only code change in this follow-up is the UDT test-fixture record length. No production behavior change or passing test is claimed. CI/Actions are ignored.
+
+### Follow-up report: 256-failure baseline and correction of UDT record sizing (2026-12-25)
+
+- [x] Recorded the supplied baseline: 256 failing tests; full `go test ./... -json -timeout=300s` exits 1 after the timeout window.
+- [x] Corrected the prior follow-up's UDT record-length change. The malformed Long element consists of a 2-byte Variant descriptor plus 2 bytes of its 4-byte payload; after the 22-byte prefix/layout/valid-element portion, the fixture must contain all 4 malformed-element bytes, for a total Random record length of 26. A 24-byte record truncated the fixture itself to only the 2-byte descriptor and did not exercise a partially present Long payload. Restored `recordLength` to 26. The original 26-byte record contains no implicit padding because `copy(record[22:], malformed.data)` fills the four-byte tail exactly.
+- [x] Confirmed the latest remote-main test fixture at lines 7266-7383 and the corresponding record construction; the latest report's `get_put_file_test.go:7320` error text does not map to the current remote-main line 7320 (currently a plain layout assertion), so local test source still differs from the current remote blob.
+- [x] Re-read the Caller Resume error path and confirmed the `resumeContinuationError.recovered` guard is only read, not assigned. The timeout stack shows a blocked `snapshotFor` mutex acquisition during nested execution, but current `ProjectExecutionCoordinator.enter/leave/snapshotFor` hold the mutex only for short in-memory operations; without the runner's exact source revision and complete goroutine dump, changing this lock or marking continuations recovered would be speculative.
+- [x] Re-read the Owned Reference cleanup path. `cell.Close` calls the active owner once and deliberately avoids draining its queued owner again when `cleanupPendingStatus` is true. The test's second callback during the initial Close would therefore need to be explained by the exact owner/scope/resource state or a different local implementation; no safe production change is justified from the truncated stack alone.
+- [ ] Run the UDT focused test against this exact main commit; verify Random record length/cursor and malformed-stream error classification.
+- [ ] Obtain local runner `git rev-parse HEAD` and source around `get_put_file_test.go:7320`, `project_coordinator.go:113`, and `automation_owned_reference.go:403`; also capture all goroutines in the Caller Resume timeout to identify the coordinator mutex owner.
+- [ ] Reproduce and fix Caller Resume replay/handler propagation with a focused regression test in `on_error_test.go`.
+- [ ] Reproduce the initial Close double callback with a focused state/identity trace in `automation_owned_reference_test.go`; keep the test in the existing runtime test file.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Record 256-failure baseline | Complete | 100% |
+| Correct UDT Random record length (26 bytes) | Corrected on main; test not run | 90% |
+| Reconcile local test/source revision | Blocked; local runner SHA unavailable | 50% |
+| Caller Resume nested-handler retry | Investigated; deadlock owner unresolved | 55% |
+| Owned Reference initial Close duplicate callback | Investigated; callback duplication not reproduced from current-main path | 60% |
+| Production fixes and focused regression tests | Not started for these three reported failures | 0% |
+| Local focused/package/full verification | Not available in this GitHub-only session | 0% |
+
+No production behavior change or passing test is claimed in this follow-up. CI/Actions are ignored.
