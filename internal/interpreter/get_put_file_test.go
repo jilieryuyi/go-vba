@@ -5645,7 +5645,7 @@ func TestRandomGetDynamicUDTArrayMalformedDescriptorMatrixPreservesDestination(t
 			cell.arrayFixed = false
 			cell.arrayElementDefault = defaultPoint
 
-			const recordLength = 24
+			const recordLength = 26
 			record := make([]byte, recordLength)
 			copy(record, tt.descriptor)
 			filePath := "random-dynamic-udt-descriptor-matrix.dat"
