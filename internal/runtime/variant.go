@@ -1463,6 +1463,39 @@ func (tx *objectReferenceTransaction) rollback() error {
 	return result
 }
 
+// ObjectReferenceCallbackPanicError preserves a panic raised by an object
+// AddRef callback when rollback also fails. The cleanup error remains separately
+// discoverable so higher lifecycle layers can retain and retry its exact handle.
+type ObjectReferenceCallbackPanicError struct {
+	Value   any
+	Cleanup error
+}
+
+func (err *ObjectReferenceCallbackPanicError) Error() string {
+	if err == nil {
+		return "COM object AddRef callback panicked"
+	}
+	message := fmt.Sprintf("COM object AddRef panicked: %v", err.Value)
+	if err.Cleanup != nil {
+		return message + "\\n" + err.Cleanup.Error()
+	}
+	return message
+}
+
+func (err *ObjectReferenceCallbackPanicError) Unwrap() []error {
+	if err == nil {
+		return nil
+	}
+	causes := make([]error, 0, 2)
+	if cause, ok := err.Value.(error); ok && cause != nil {
+		causes = append(causes, cause)
+	}
+	if err.Cleanup != nil {
+		causes = append(causes, err.Cleanup)
+	}
+	return causes
+}
+
 // CloneOwnedObjectReferences clones every owned object reference in a Variant
 // tree. The operation is atomic from the caller's perspective: if any nested
 // retain/clone fails, every reference acquired by this call is released.
@@ -1491,7 +1524,7 @@ func CloneOwnedObjectReferencesWithSharedReferences(primary, secondary Variant) 
 				if cause, ok := recovered.(error); ok {
 					panic(errors.Join(cause, rollbackErr))
 				}
-				panic(errors.Join(fmt.Errorf("COM object AddRef panicked: %v", recovered), rollbackErr))
+				panic(&ObjectReferenceCallbackPanicError{Value: recovered, Cleanup: rollbackErr})
 			}
 			panic(recovered)
 		}
@@ -1546,7 +1579,7 @@ func cloneOwnedObjectReferencesFor(value Variant, owner *ObjectReferenceOwnerTok
 				if cause, ok := recovered.(error); ok {
 					panic(errors.Join(cause, rollbackErr))
 				}
-				panic(errors.Join(fmt.Errorf("COM object AddRef panicked: %v", recovered), rollbackErr))
+				panic(&ObjectReferenceCallbackPanicError{Value: recovered, Cleanup: rollbackErr})
 			}
 			panic(recovered)
 		}
