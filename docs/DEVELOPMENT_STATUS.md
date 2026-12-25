@@ -1905,3 +1905,11 @@
 - `host_argument_test.go`: removed the unused `path` declaration from the payload-only WAL snapshot JSON subtest; fixed the self-referential `callbackLease` closure using a declaration followed by assignment. Commit: `aff2ea7a67007ade31554026ff5fef4c4e034c9a`.
 - `internal/interpreter/get_put_file_test.go`: the failing UDT regression initialized a Variant array with an Integer default and then stored a String, triggering the correct VBA type mismatch at fixture setup (before Get was called). Changed the array default to `runtime.Empty()` to match the declared Variant element type. Commit: `be8a90c542df0806dba8950826e5e43427dc002c`.
 - Focused tests and full suite remain unexecuted in this editing session. Next: run the malformed UDT regression, compile/test the two root-package regressions, then adjacent and full local Go tests. Ignore CI/Actions.
+
+
+## 2026-12-25 — Follow-up on 257 failures: UDT fixture and owned-reference Close
+
+- `internal/interpreter/get_put_file_test.go`: construct the one-element Variant array directly with `runtime.ArrayWithLowerBound([]runtime.Variant{runtime.String("keep")}, 4)` instead of allocating an Empty-default array and assigning its element through `SetArrayAt`. Commit: `82666be6bcc5e5cb5c2acd0046efedb22954f561`.
+- `internal/runtime/automation_owned_reference.go`: `AutomationOwnedReferenceCell.Close` previously appended the just-failed active owner to the same local pending batch and immediately called `closeOwnedValueList`, causing a second Release attempt inside the same Close. The owner is now retained for an explicit later RetryCleanup, while older queued owners still drain and failed/reentrant queue order is preserved. Commit: `a6259ac189921df9b7b0d8d1072af6b68b3751f2`.
+- `TestCallerResumeRetriesCallAfterNestedHandlerRaisesError` remains unresolved. Stack indicates repeated nested procedure execution; next inspect `resumeContinuationError.retry` propagation across nested procedure invocation and caller Resume. Do not raise timeout or reduce assertions.
+- No local Go tests executed in this editing session. Focused UDT, owned-reference, and Resume tests are pending; then adjacent tests and full local suite. CI/Actions ignored.
