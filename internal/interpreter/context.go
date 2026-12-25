@@ -1307,16 +1307,14 @@ func (c *EvaluationContext) executeWith(statement *ast.WithStatement) (resultErr
 		return err
 	}
 	// Evaluate may produce an owned temporary graph even when the resulting
-	// value is not a legal With receiver (for example, an array expression).
-	// Establish cleanup before validating the receiver kind so rejected values
-	// cannot leak nested object references.
+	// value is not a legal With receiver. Keep the deferred fallback for early
+	// validation failures and panics, but perform ordinary scope-exit cleanup
+	// explicitly below, before the containing statement frame handles errors.
+	receiverCleanupHandled := false
 	defer func() {
-		// A nested Resume continuation snapshots the active With stack and may
-		// replay its remaining statements after this scope has unwound. Keep the
-		// receiver's owning graph alive until context teardown in that case;
-		// the continuation stack itself is deliberately borrowed and Clone
-		// cannot extend a Host lease. This is a conservative transfer: the
-		// tracked Variant queue releases it exactly once during Close.
+		if receiverCleanupHandled {
+			return
+		}
 		var continuation *resumeContinuationError
 		if errors.As(resultErr, &continuation) && continuation != nil {
 			c.pendingVariantCleanup = append(c.pendingVariantCleanup, c.trackVariantCleanup(receiver))
@@ -1351,6 +1349,23 @@ func (c *EvaluationContext) executeWith(statement *ast.WithStatement) (resultErr
 		}
 		return bodyErr
 	})
+
+	// Release before returning from the With statement. This makes a receiver
+	// cleanup failure visible to the surrounding procedure frame, where VBA's
+	// On Error Resume Next / Resume handler can process it. A suspended nested
+	// continuation still owns the receiver snapshot, so transfer its lease to
+	// the retryable Context cleanup queue instead of releasing it here.
+	var continuation *resumeContinuationError
+	if errors.As(resultErr, &continuation) && continuation != nil {
+		c.pendingVariantCleanup = append(c.pendingVariantCleanup, c.trackVariantCleanup(receiver))
+		receiverCleanupHandled = true
+		return resultErr
+	}
+	if cleanupErr := closeOwnedObjectReferencesSafely(receiver); cleanupErr != nil {
+		c.pendingVariantCleanup = append(c.pendingVariantCleanup, c.trackVariantCleanup(receiver))
+		resultErr = errors.Join(resultErr, fmt.Errorf("release With receiver temporary: %w", cleanupErr))
+	}
+	receiverCleanupHandled = true
 	return resultErr
 }
 
