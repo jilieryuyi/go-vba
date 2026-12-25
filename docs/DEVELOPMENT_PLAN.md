@@ -8818,3 +8818,24 @@ No Go tests were executed through GitHub source access.
 - [ ] Run `go test ./internal/runtime -count=1`, `go test ./internal/interpreter -count=1`, then `go test ./... -json -timeout=300s`.
 
 **Verification boundary:** code and documentation commits only; local Go tests were not executed here. No pass is claimed.
+
+### On Error loop-entry recovery and uninitialized For Each branch (2026-12-26)
+
+- [x] Inspect the three reported regressions against current `main` source in `internal/interpreter/on_error_test.go` and `internal/interpreter/context.go`.
+- [x] Confirm both current Do/While loop-entry regression tests already use numeric `Float64()` assertions for `total`; the supplied subtype-mismatch output therefore does not match the current tracked assertion implementation. Do not weaken or rewrite these assertions based on an output from an unidentified checkout.
+- [x] Confirm current GoTo stateful-target handling explicitly detects skipped `For`/`For Each` ancestors and appends the lexical fallthrough after the synthetic uninitialized-loop boundary. The supplied `afterGoTo = 0` result needs reproduction against the exact current main revision before changing this control-flow logic.
+- [ ] Obtain the local checkout's `git rev-parse HEAD` and `git status --short`; compare it with current `main` before interpreting the supplied run.
+- [ ] Re-run the three named tests individually with `-count=1` on that exact revision, preserving full output.
+- [ ] If the For Each case reproduces on current main, trace the synthetic error-92 boundary, saved Resume cursor, and appended GoTo fallthrough through the procedure-level handler. Keep the regression in `internal/interpreter/on_error_test.go`; do not add a new test file.
+- [ ] Run adjacent Do/While/For/For Each GoTo, GoSub, Resume, and Resume Next tests, then `go test ./internal/interpreter -count=1` and the full local `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+
+| Work item | Source status | Local verification |
+|---|---|---|
+| Do loop entry-phase recovery | Current tracked assertion uses numeric Float64; reported subtype failure revision not established | Pending exact-HEAD reproduction |
+| While loop entry-phase recovery | Current tracked assertion uses numeric Float64; reported subtype failure revision not established | Pending exact-HEAD reproduction |
+| GoTo into uninitialized For Each | Current branch includes synthetic error-92 and lexical fallthrough handling | Pending exact-HEAD reproduction |
+| Focused and adjacent interpreter tests | Not run through GitHub source access | 0% |
+| Full local Go suite | Not run | 0% |
+
+**Verification boundary:** current GitHub `main` source was inspected only. This environment did not execute Go tests; no test pass is claimed. The supplied test output is not yet tied to the exact current main commit. CI/Actions remain excluded.
+
