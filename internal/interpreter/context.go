@@ -7308,9 +7308,17 @@ func (c *EvaluationContext) executeResumableLoopBody(body []ast.Statement, exitT
 						cursor.frames = nil
 						return nil
 					}
-					nested := snapshotResumeContinuationError(err)
+						nested := snapshotResumeContinuationError(err)
 					if nested != nil {
-						schedule(nested.retry, nested.remaining)
+						if c.pendingLoopReplay() {
+							// A deeper loop has already claimed this replay payload.
+							// Keep this loop's continuation only to advance its own
+							// iteration; replaying the same tail here multiplies it
+							// by the enclosing loop's remaining iterations.
+							schedule(nil, nil)
+						} else {
+							schedule(nested.retry, nested.remaining)
+						}
 					}
 					return err
 				}
@@ -7331,10 +7339,15 @@ func (c *EvaluationContext) executeResumableLoopBody(body []ast.Statement, exitT
 	}
 	nested := snapshotResumeContinuationError(bodyErr)
 	if nested != nil {
-		// An empty payload still schedules a continuation: a nested loop
-		// already claimed the replay of the recovered statements, so this loop
-		// only has to continue with its next iteration.
-		schedule(nested.retry, nested.remaining)
+		// A nested loop may already own the replay payload. In that case this
+		// loop must retain only its iteration continuation, not replay the same
+		// statements again. An empty payload advances this loop after the inner
+		// continuation has completed.
+		if c.pendingLoopReplay() {
+			schedule(nil, nil)
+		} else {
+			schedule(nested.retry, nested.remaining)
+		}
 	}
 	return exited, bodyErr
 }
