@@ -3390,8 +3390,9 @@ func TestResumeZeroLineLabelRetriesFaultingStatement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := value.Int64(); got != 5 {
-		t.Fatalf("quotient = %d, want 5 after Resume 0 retries the faulting statement", got)
+	// VBA division returns Double even when the quotient is integral.
+	if got, valueErr := value.Float64(); valueErr != nil || got != 5 {
+		t.Fatalf("quotient = %v, %v; want 5 after Resume 0 retries the faulting statement", got, valueErr)
 	}
 }
 
