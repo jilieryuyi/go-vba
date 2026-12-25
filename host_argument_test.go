@@ -14880,6 +14880,7 @@ func TestRecoveryLeaseGateRootRelativeAcquisitionSerializesCompetingProcess(t *t
 	root := t.TempDir()
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-gate-root-relative-cross-process")
 	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGateAtRoot(context.Background(), store.root, store.rootIdentity, filepath.Base(store.gatePath(request)))
 	if err != nil { t.Fatal(err) }
@@ -15144,10 +15145,15 @@ func TestFileMutationBatchRecoveryLeaseExcludesCompetingProcess(t *testing.T) {
 	root := t.TempDir()
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-cross-process")
 	lease, err := store.Acquire(context.Background(), request)
 	if err != nil { t.Fatal(err) }
-	defer lease.Release()
+	t.Cleanup(func() {
+		if err := lease.Release(); err != nil {
+			t.Errorf("release parent recovery lease: %v", err)
+		}
+	})
 	cmd := exec.Command(os.Args[0], "-test.run=^TestFileMutationBatchRecoveryLeaseExcludesCompetingProcess$")
 	cmd.Env = append(os.Environ(), "GOVBA_BATCH_RECOVERY_LEASE_ROOT="+root)
 	if output, err := cmd.CombinedOutput(); err != nil {
