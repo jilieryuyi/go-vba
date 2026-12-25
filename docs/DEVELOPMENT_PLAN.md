@@ -1,3 +1,10 @@
+## 2026-12-26 — Follow-up: terminal retry ownership and marker hygiene
+
+- [x] Prevented Commit's isolated owner batches from independently triggering the generic terminal clone retry. Commit now owns exactly one explicit clone-only retry pass, avoiding a duplicate attempt when the isolated cleanup batch also finishes.
+- [x] Consumed the rejected-Commit retry marker when the ordinary Stage path performs its own immediate partial-Clone retry; cleared unused markers when all admitted Stage operations quiesce without a retained clone scope.
+- [x] Kept the StageBatch retry decision and marker consumption under `tx.mu` to avoid races with concurrent Stage completion.
+- [ ] Verify the focused runtime tests and run the full local Go suite against this main revision.
+
 ## 2026-12-26 — Concurrent StageBatch clone retry and Commit reentrant cleanup
 
 - [x] Restored the transaction retry for a failed StageBatch partial Clone when another StageBatch is still in flight. The retry is explicitly authorized for the retained clone scope and can run independently of the peer Clone callback; unrelated single-batch failures still retain the explicit RetryCleanup boundary.
