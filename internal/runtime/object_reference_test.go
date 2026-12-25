@@ -1639,7 +1639,7 @@ func TestOwnerTokenLeaseRestoresRetryabilityAfterNilPanic(t *testing.T) {
 }
 
 func TestCloneOwnedObjectReferencesForPropagatesOneOwnerAcrossNestedVariantTree(t *testing.T) {
-	firstState := &ownerTokenTestState{}
+	firstState := &ownerTokenTestState{fail: true}
 	secondState := &ownerTokenTestState{}
 	firstOwner := &ownerTokenTestOwner{state: firstState}
 	secondOwner := &ownerTokenTestOwner{state: secondState}
@@ -3273,10 +3273,16 @@ func TestDetachOwnedObjectReferencesForTransfersNestedLeasesOutOfOwner(t *testin
 	if pending := token.CloseAdmission(); pending != 0 {
 		t.Fatalf("CloseAdmission after detach = %d, want 0", pending)
 	}
-	if err := CloseOwnedObjectReferences(owned); err != nil {
-		t.Fatalf("CloseOwnedObjectReferences after detach: %v", err)
+	if err := CloseOwnedObjectReferences(owned); err == nil {
+		t.Fatal("first CloseOwnedObjectReferences after detach succeeded; want injected Release failure")
 	}
-	if firstState.closes != 1 || secondState.closes != 1 {
-		t.Fatalf("nested lease close counts = %d/%d, want 1/1", firstState.closes, secondState.closes)
+	if closed, active := token.Status(); !closed || active != 0 {
+		t.Fatalf("owner status after failed detached release = (closed %v, active %d), want (true, 0)", closed, active)
+	}
+	if err := CloseOwnedObjectReferences(owned); err != nil {
+		t.Fatalf("retry CloseOwnedObjectReferences after detach: %v", err)
+	}
+	if firstState.closes != 2 || secondState.closes != 1 {
+		t.Fatalf("nested lease close counts = %d/%d, want 2/1 (failed leaf retries, completed sibling does not)", firstState.closes, secondState.closes)
 	}
 }
