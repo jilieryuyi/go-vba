@@ -1718,6 +1718,53 @@ func variantHasOwnedObjectReferences(value Variant) bool {
 	return false
 }
 
+// DetachOwnedObjectReferencesFor transfers owner-aware leases in a Variant
+// tree out of one Environment owner token without releasing the underlying
+// Host references. The receiving caller becomes responsible for closing them.
+func DetachOwnedObjectReferencesFor(value *Variant, owner *ObjectReferenceOwnerToken) error {
+	if value == nil || owner == nil {
+		return nil
+	}
+	var result error
+	switch value.Kind() {
+	case ObjectKind:
+		lease, ok := value.objectLease.(*ownerTokenLease)
+		if !ok {
+			return nil
+		}
+		underlying, detached, err := lease.detachFor(owner)
+		if err != nil {
+			return err
+		}
+		if detached {
+			value.objectLease = underlying
+			if underlying == nil {
+				value.objectOwned = false
+			}
+		}
+	case ArrayKind:
+		for i := range value.array {
+			if err := DetachOwnedObjectReferencesFor(&value.array[i], owner); err != nil {
+				result = errors.Join(result, fmt.Errorf("detach array element %d: %w", i, err))
+			}
+		}
+		if value.arrayDefault != nil {
+			if err := DetachOwnedObjectReferencesFor(value.arrayDefault, owner); err != nil {
+				result = errors.Join(result, fmt.Errorf("detach array default: %w", err))
+			}
+		}
+	case UserDefinedKind:
+		for name := range value.fields {
+			field := value.fields[name]
+			if err := DetachOwnedObjectReferencesFor(&field, owner); err != nil {
+				result = errors.Join(result, fmt.Errorf("detach UDT field %s: %w", name, err))
+			}
+			value.fields[name] = field
+		}
+	}
+	return result
+}
+
 // CloseOwnedObjectReferences releases native COM wrappers contained in a
 // Variant tree. It is a no-op for ordinary Host objects and scalar values.
 func CloseOwnedObjectReferences(value Variant) error {
