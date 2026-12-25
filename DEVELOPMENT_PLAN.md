@@ -4539,3 +4539,23 @@ No code or test changes were made for this item. This is a source audit only; no
 | Full repository verification | Pending local execution | 0% |
 
 The change is source-reviewed and committed, but no Go tests were executed in this session. CI/Actions results remain ignored.
+
+
+### Follow-up: receipt-publication handoff regression deadlock and Caller Resume CPU timeout (2026-12-25)
+
+- [x] Traced `TestReceiptHandoffRaceConvergesWhenNewOwnerUpgradesStaleApplyingReceipt` against the atomic publication contract. `PublishReceiptWithActiveRecoveryLease` acquires the per-operation recovery gate before invoking the high-water callback and holds it through receipt publication. The old test callback synchronously called `first.Release()`, which tries to acquire that same gate on the same goroutine, making the test deterministically self-deadlock. This is an invalid simulation of an owner handoff inside an atomic critical section, not evidence that the production gate should be reentrant.
+- [x] Reworked the existing test in `host_argument_test.go`: block the high-water read, attempt Release from a separate goroutine, verify Release remains blocked while publication owns the gate, allow publication to finish, then release owner 1, acquire owner 2, and reconcile the stale Applying receipt at epoch 2. This preserves the atomic publication guarantee while exercising the actual handoff boundary.
+- [ ] Run `TestReceiptHandoffRaceConvergesWhenNewOwnerUpgradesStaleApplyingReceipt` repeatedly and under `-race`; verify the successor converges to Applied at epoch 2.
+- [x] Inspected the reported `TestCallerResumeRetriesCallAfterNestedHandlerRaisesError` stack and test source. The goroutine is runnable in `IfStatement` condition evaluation, rather than blocked on a mutex/channel; this is a CPU/control-flow loop, distinct from the receipt gate deadlock. The intended path is: first callee attempt raises 786, its handler raises 787, caller Resume retries the call, second callee attempt skips the conditional 787 raise and Resume Next reaches Exit Sub.
+- [ ] Reproduce the interpreter timeout on the exact local main SHA and instrument the execution loop with the current procedure, statement span/type, `calleeAttempts`, `executeDepth`, `callDepth`, `frame.pc`, and Resume recovery indices. The supplied stack ends at condition evaluation and does not show the changing values needed to determine why the second attempt repeats; do not alter Resume semantics or weaken existing recovery tests by guesswork.
+- [ ] Run the focused interpreter test with a shorter timeout and capture the complete timeout dump, then add a regression/fix in the existing `internal/interpreter/on_error_test.go` / `context.go` only after the repeated state transition is identified. Follow with the focused On Error suite and interpreter package tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Identify and remove reentrant Release from atomic receipt-publication callback | Fixed in test; committed to main | 100% |
+| Receipt handoff focused/race verification | Pending local Go execution | 0% |
+| Classify Caller Resume timeout as runnable control-flow loop | Source/stack audit complete | 100% |
+| Identify repeated interpreter state transition | Awaiting local instrumentation/reproduction | 0% |
+| Evidence-backed Caller Resume regression/fix and focused verification | Pending | 0% |
+
+No Go tests were executed in this GitHub-only session. The receipt test rewrite is source-reviewed but unverified. The interpreter timeout remains unresolved; no production interpreter code was changed. CI/Actions results remain ignored.
