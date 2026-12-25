@@ -1,3 +1,23 @@
+## 2026-12-26 — Nested loop postcondition coverage
+
+- [x] Extended the existing `TestGoSubReturnRestoresNestedLoopAndWithExecutionFrame` in `internal/interpreter/with_statement_test.go` to assert the outer `For` variable `i == 3` after the bounded `While` completes. This supplements the existing `target.Value == 11`, empty With stack, and zero executeDepth checks; it verifies the outer `Next i` continuation as well as the nested GoSub/Return side effects.
+- [x] Kept the regression in the existing With statement test file; no new test file was added.
+- [x] Re-reviewed the cursor handoff: nested Execute imports inherited return frames and exports the resulting cursor back to its caller; GoSub stores the active stream and return PC, and Return restores them. No production change is made without a current reproducible failure.
+- [ ] Run the focused GoSub/With test on Windows at current `main` HEAD. This repository integration cannot run local Go tests; do not interpret source review as a passing test.
+- [ ] Run the gate identity test, adjacent GoSub/With/loop tests, and full local suite after focused verification. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| GoSub frame/cursor source audit | Complete | 100% |
+| Nested GoSub loop postcondition assertion | Implemented; runtime pending | 90% |
+| Recovery Gate identity fixture | Implemented; runtime pending | 80% |
+| Focused Windows verification | Pending | 0% |
+| Adjacent and full local suite | Pending | 0% |
+
+No production behavior was changed and no Go test was executed in this checkpoint.
+
+---
+
 ## 2026-12-26 — Continuation audit: GoSub frame ownership and gate identity fixture
 
 - [x] Re-read current `main` and confirmed the latest committed changes are present: gate identity fixture now renames/replaces before opening the moved original; GoSub fixture sets `i = 2` before entering With/GoSub.
