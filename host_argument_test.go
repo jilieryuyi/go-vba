@@ -979,20 +979,14 @@ func TestPublicHostTransactionAdapterStageArrayRetainsNestedUDTObjectGraph(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	element := makeNestedOwnedUDTWithReferences(
-		&partialCloneFailureObject{owner: owner, id: 1},
-		&partialCloneFailureObject{owner: owner, id: 2},
-	)
+	element := makeNestedOwnedUDT(owner)
 	if err := source.SetArrayAt([]int64{0}, element); err != nil {
 		t.Fatalf("set nested UDT element: %v", err)
 	}
 	if err := runtimebridge.CloseOwnedObjectReferences(element); err != nil {
 		t.Fatalf("close temporary nested UDT element: %v", err)
 	}
-	metadataDefault := makeNestedOwnedUDTWithReferences(
-		&partialCloneFailureObject{owner: owner, id: 3},
-		&partialCloneFailureObject{owner: owner, id: 4},
-	)
+	metadataDefault := makeNestedOwnedUDT(owner)
 	metadata := HostArrayArgumentMetadata{
 		ElementDefault:      Value{inner: metadataDefault},
 		Bounds:              []ArrayBound{{Lower: 0, Upper: 0}},
@@ -3090,7 +3084,10 @@ func TestStageArrayPartialNestedCloneRollbackCompletesBeforeHostClose(t *testing
 		t.Fatalf("construct source array: %v", err)
 	}
 
-	element := makeNestedOwnedUDT(owner)
+	element := makeNestedOwnedUDTWithReferences(
+		&partialCloneFailureObject{owner: owner, id: 1},
+		&partialCloneFailureObject{owner: owner, id: 2},
+	)
 	if err := source.SetArrayAt([]int64{0}, element); err != nil {
 		t.Fatalf("set nested UDT element: %v", err)
 	}
@@ -3098,7 +3095,10 @@ func TestStageArrayPartialNestedCloneRollbackCompletesBeforeHostClose(t *testing
 		t.Fatalf("close temporary nested element: %v", err)
 	}
 
-	metadataDefault := makeNestedOwnedUDT(owner)
+	metadataDefault := makeNestedOwnedUDTWithReferences(
+		&partialCloneFailureObject{owner: owner, id: 3},
+		&partialCloneFailureObject{owner: owner, id: 4},
+	)
 	metadata := HostArrayArgumentMetadata{
 		ElementDefault:      Value{inner: metadataDefault},
 		Bounds:              []ArrayBound{{Lower: 0, Upper: 0}},
