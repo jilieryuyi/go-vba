@@ -7139,3 +7139,22 @@ go test ./internal/interpreter -run 'TestOptionalByRefAccessorNestedMutationBefo
 ```
 
 Verification note: all three reported symptoms contradict the current tracked source, including the reported source line for the frame assertion. This is a source-revision mismatch, not evidence of a new production regression. No source behavior was changed in this entry.
+
+
+## 2026-12-26 — Fix procedure-frame cleanup retry fixtures and module-scope assertions
+
+- [x] `TestProcedureFrameCleanupKeepsTokenIdentityAcrossRetry`: changed the fake COM object to share attempt/completion state across cloned object-reference wrappers. `Environment.Declare` owns a cloned wrapper, so observing counters on the pre-clone caller wrapper was invalid; the test now observes shared underlying Release state while preserving per-reference idempotence.
+- [x] `TestProcedureFrameCleanupFailureDuringPanicIsRetriedByContextClose`: corrected the first-Close expectation to zero successful Releases. The failed activation is a child of the root Environment; until its retry succeeds, the parent teardown is correctly blocked, so the caller reference must not be released early. The final Close still asserts both activation and caller references are released.
+- [x] `TestOptionalByRefNestedMutationUsesIntermediateErrorHandler`: added `ReadHandledNumber()` and `ReadAfterCall()` module procedures and read module-local state through them instead of resolving `handledNumber` and `afterCall` in the root EvaluationContext.
+- [ ] Run the three focused tests, then the interpreter package and full suite on current `main`. Ignore CI/Actions.
+- [ ] No local Go tests were executed in this workflow; no pass is claimed.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Frame retry fake object observes cloned COM wrapper cleanup | Corrected | 100% |
+| Parent Environment release ordering assertion | Corrected to preserve child-before-parent dependency | 100% |
+| Intermediate-handler module scope reads | Corrected through module accessors | 100% |
+| Focused local verification | Awaiting runner | 0% |
+| Full local verification | Awaiting focused tests | 0% |
+
+Verification note: changes are limited to test doubles, expected lifecycle ordering, and test access to module-owned variables. Production cleanup semantics and the original token-identity/ByRef assertions remain unchanged.
