@@ -2365,6 +2365,14 @@ func TestSameNamedUDTArrayElementsRejectValuesFromDifferentProjects(t *testing.T
 	}
 	first, firstValue := newContext(t, "{ARRAY-UDT-PROJECT-A}")
 	_, secondValue := newContext(t, "{ARRAY-UDT-PROJECT-B}")
+	// ExecuteModule restores the root environment on return. Resolve this
+	// module-level array element under its owning module scope explicitly.
+	previousVariables, previousModule := first.Variables, first.currentModule
+	first.Variables = first.modules[normalizeIdentifier("Common")].variables
+	first.currentModule = first.modules[normalizeIdentifier("Common")]
+	defer func() {
+		first.Variables, first.currentModule = previousVariables, previousModule
+	}()
 	element, err := first.resolveLValue(parseExpressionForContext("items(0)"))
 	if err != nil {
 		t.Fatal(err)
@@ -3274,7 +3282,7 @@ func TestMixedByRefAndByValNestedUDTArrayForwardingAcrossFrames(t *testing.T) {
 	if got, err := value.Int64(); err != nil || got != 21 {
 		t.Fatalf("caller Children(0).Value = %v, %v; want 21 (ByVal nested array mutation must not write back)", value, err)
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }
 
 // ByVal must clone nested arrays deeply at the parameter boundary. Mutating a
@@ -4258,6 +4266,14 @@ ReDim Preserve records(0 To 1, 0 To 2)
 		"OuterRecord", ctx.userTypeIdentity("OuterRecord"),
 		map[string]runtime.Variant{"Inner": foreignInner},
 	)
+	// The statement execution above restored the root scope; resolve the
+	// module-owned array element with the same module scope active.
+	previousVariables, previousModule := ctx.Variables, ctx.currentModule
+	ctx.Variables = state.variables
+	ctx.currentModule = state
+	defer func() {
+		ctx.Variables, ctx.currentModule = previousVariables, previousModule
+	}()
 	element, err := ctx.resolveLValue(parseExpressionForContext("records(1, 2)"))
 	if err != nil {
 		t.Fatalf("resolve newly preserved multidimensional element: %v", err)
