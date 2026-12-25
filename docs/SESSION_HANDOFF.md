@@ -1778,7 +1778,7 @@ Important newly verified contract conflict:
 
 ## 2026-12-26 — Current-main Resume follow-up
 
-- Confirmed default branch and active branch are `main`; current tip is `97ef9097eed9ada3c492806e1467a4446f688333`.
+- Confirmed default branch and active branch are `main`; code baseline for this checkpoint was `97ef9097eed9ada3c492806e1467a4446f688333`; plan/handoff records were then committed as `bd5946ca1561193d6474a7868bebc9dc4f1f58b2` and `367b7c0943c689341eed65f63cf08461fb4cdc3f`.
 - The latest supplied 268-failure report includes Resume-without-active-error and handler-disable behavior. Both source fixes are present in main at `3b57bc65e536ea15f972b11af600c12b0e2215d3`; regression tests are in the existing `internal/interpreter/on_error_test.go`.
 - No extra test file and no speculative production edit.
 - Still unresolved: `TestResumeZeroLineLabelRetriesFaultingStatement`. Next inspect `resumeExecutionState.takeRecovery` and determine whether it preserves `index`; the procedure loop currently reads `suspendIndex := frame.resumeState.index` immediately after `takeRecovery()`. Trace the parsed Resume mode, saved procedure pc, and actual re-dispatched statement before editing.
