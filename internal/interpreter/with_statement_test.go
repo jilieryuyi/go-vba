@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	goruntime "runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -999,6 +1000,7 @@ type withLeaseProbeState struct {
 	releases int
 	releaseAttempts int
 	releaseFailures int
+	releaseStacks []string
 	value int64
 }
 
@@ -1016,6 +1018,9 @@ func (l *withLeaseProbe) Close() error {
 	l.state.mu.Lock()
 	defer l.state.mu.Unlock()
 	l.state.releaseAttempts++
+	stack := make([]byte, 16*1024)
+	stack = stack[:goruntime.Stack(stack, false)]
+	l.state.releaseStacks = append(l.state.releaseStacks, string(stack))
 	if l.state.releaseFailures > 0 {
 		l.state.releaseFailures--
 		return errors.New("simulated Host Release failure")
@@ -1982,9 +1987,10 @@ func TestWithBodyFailurePreservesPrimaryErrorAndRetriesReceiverLeaseCleanup(t *t
 	state.mu.Lock()
 	attempts, releases := state.releaseAttempts, state.releases
 	live := state.retains - state.releases
+	stacks := append([]string(nil), state.releaseStacks...)
 	state.mu.Unlock()
 	if attempts != 1 || releases != 0 {
-		t.Fatalf("lease cleanup attempts/successes after failed With = %d/%d, want 1/0", attempts, releases)
+		t.Fatalf("lease cleanup attempts/successes after failed With = %d/%d, want 1/0; release stacks:\n%s", attempts, releases, strings.Join(stacks, "\n--- subsequent Release ---\n"))
 	}
 	if live != 3 {
 		t.Fatalf("live object references after failed cleanup = %d, want source + holder field + pending With lease", live)
@@ -2068,9 +2074,10 @@ func TestWithReceiverCleanupFailureUnderResumeNextContinuesAndRetries(t *testing
 	state.mu.Lock()
 	attempts, releases := state.releaseAttempts, state.releases
 	live := state.retains - state.releases
+	stacks := append([]string(nil), state.releaseStacks...)
 	state.mu.Unlock()
 	if attempts != 1 || releases != 0 || live != 3 {
-		t.Fatalf("receiver lease after Resume Next: attempts=%d releases=%d live=%d, want 1/0/3", attempts, releases, live)
+		t.Fatalf("receiver lease after Resume Next: attempts=%d releases=%d live=%d, want 1/0/3; release stacks:\n%s", attempts, releases, live, strings.Join(stacks, "\n--- subsequent Release ---\n"))
 	}
 	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 || ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
 		t.Fatalf("Resume Next after cleanup failure leaked execution state: with=%d cells=%d execute=%d call=%d stack=%#v",
@@ -2156,12 +2163,13 @@ func TestNestedWithCleanupFailureUnderResumeNextRestoresOuterReceiver(t *testing
 	innerValue := state.value
 	attempts, releases := state.releaseAttempts, state.releases
 	live := state.retains - state.releases
+	stacks := append([]string(nil), state.releaseStacks...)
 	state.mu.Unlock()
 	if innerValue != 21 {
 		t.Fatalf("inner receiver Value = %d, want 21", innerValue)
 	}
 	if attempts != 1 || releases != 0 || live != 3 {
-		t.Fatalf("inner receiver lease after Resume Next: attempts=%d releases=%d live=%d, want 1/0/3", attempts, releases, live)
+		t.Fatalf("inner receiver lease after Resume Next: attempts=%d releases=%d live=%d, want 1/0/3; release stacks:\n%s", attempts, releases, live, strings.Join(stacks, "\n--- subsequent Release ---\n"))
 	}
 	if len(ctx.pendingVariantCleanup) != 1 {
 		t.Fatalf("pending Variant cleanup entries = %d, want 1 retained inner receiver obligation", len(ctx.pendingVariantCleanup))
