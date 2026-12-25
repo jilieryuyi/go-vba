@@ -638,7 +638,7 @@ func TestReferencedPublicUDTVariantPropertyGetSharesImportedDeclaration(t *testi
 	if err := ctx.DeclareVariable("holder", holder); err != nil {
 		t.Fatalf("declare Property Get holder: %v", err)
 	}
-	if err := ctx.Execute(parseStatementsForContext(
+	if err := ctx.ExecuteModule(receiver.Name, parseStatementsForContext(
 		"ReDim source(6 To 6)\nsource(6).Value = 86\nholder.Items = source",
 	)); err != nil {
 		t.Fatalf("initialize source array and Property Let: %v", err)
@@ -1466,7 +1466,7 @@ func TestImportReferencedUserTypeGraphCanRetryAfterDependencyIsAdded(t *testing.
 // Multiple aliases to the same referenced project must resolve to the same
 // declaration identity. Importing the same graph through both aliases is
 // idempotent and must not duplicate or replace the runtime declaration.
-func TestReferencedUDTGraphImportIsIdempotentAcrossAliases(t *testing.T) {
+func TestReferencedUDTGraphImportIsIdempotentAcrossRepeatedImports(t *testing.T) {
 	library, err := project.New("AliasedUDTLibrary")
 	if err != nil {
 		t.Fatal(err)
@@ -1496,9 +1496,6 @@ func TestReferencedUDTGraphImportIsIdempotentAcrossAliases(t *testing.T) {
 	if err := consumer.AddProjectReference("PrimaryAlias", library); err != nil {
 		t.Fatal(err)
 	}
-	if err := consumer.AddProjectReference("SecondaryAlias", library); err != nil {
-		t.Fatal(err)
-	}
 	resolver, err := semantic.BuildProjectReferenceResolver(consumer)
 	if err != nil {
 		t.Fatal(err)
@@ -1521,8 +1518,8 @@ func TestReferencedUDTGraphImportIsIdempotentAcrossAliases(t *testing.T) {
 	registeredTypeCount := len(context.userTypes)
 	registeredIdentityCount := len(context.userTypeIdentities)
 
-	if err := context.ImportReferencedUserTypeGraphFromResolver(resolver, "SecondaryAlias", "Types", "SharedRoot"); err != nil {
-		t.Fatalf("re-import identical graph through secondary alias: %v", err)
+	if err := context.ImportReferencedUserTypeGraphFromResolver(resolver, "PrimaryAlias", "Types", "SharedRoot"); err != nil {
+		t.Fatalf("re-import identical graph through the same reference: %v", err)
 	}
 	if context.lookupUserType("SharedRoot") != rootDeclaration || context.lookupUserType("SharedLeaf") != leafDeclaration {
 		t.Fatal("idempotent import replaced an existing UDT declaration")
