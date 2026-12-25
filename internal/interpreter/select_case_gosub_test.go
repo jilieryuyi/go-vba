@@ -547,6 +547,9 @@ func TestResumeNextSkipsSelectWhenSelectorFailsInsideGoSub(t *testing.T) {
 // Source: internal/interpreter/select_case_gosub_selector_handler_test.go
 func TestGoToHandlerResumeNextRestoresGoSubAfterSelectorFailure(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	// Seed the caller-owned error mode so this test verifies restoration
+	// across the procedure activation rather than expecting a zero value.
+	ctx.resumeState.resumeNext = true
 	module := &ast.Module{
 		Name: "GoToHandlerSelectSelectorInGoSub",
 		Declarations: []ast.Declaration{
