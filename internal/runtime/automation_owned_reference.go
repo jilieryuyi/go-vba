@@ -1562,6 +1562,9 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 				tx.mu.Lock()
 				cloneErr.deferFirstRetry = true
 				tx.enqueueCloneCleanupWithOrderModeLocked(cloneErr, sequence, false)
+				if cleanupInFlightAtAdmission {
+					tx.retryDeferredCloneAtQuiescence = true
+				}
 				// Read and consume the retry boundary under tx.mu. A peer
 				// StageBatch may finish concurrently, so this decision must be
 				// atomic with the active-stage count and Commit marker.
@@ -2088,6 +2091,11 @@ func (tx *AutomationOwnedReferenceTransaction) closeOwnersIsolated(owners []*Aut
 func (tx *AutomationOwnedReferenceTransaction) closeOwners(owners []*AutomationOwnedValue) error {
 	if tx == nil || len(owners) == 0 { return nil }
 	tx.mu.Lock()
+	terminalRollback := tx.closed && tx.state == AutomationOwnedReferenceTransactionRolledBack
+	if terminalRollback {
+		tx.mu.Unlock()
+		return tx.closeOwnersIsolated(owners)
+	}
 	// A StageBatch cleanup callback may re-enter StageBatch and displace an
 	// older staged owner. Do not synchronously close that displaced owner
 	// while any cleanup callback is active: queue it for the next explicit
@@ -2184,7 +2192,7 @@ func (tx *AutomationOwnedReferenceTransaction) Rollback() error {
 	// partial-Clone rollback obligation is eligible for one terminal retry
 	// after the admitted operation quiesces. A later Rollback with no Stage
 	// operation in flight remains an explicit-retry-only boundary.
-	tx.retryDeferredCloneAtQuiescence = tx.activeStages != 0
+	tx.retryDeferredCloneAtQuiescence = tx.retryDeferredCloneAtQuiescence || tx.activeStages != 0
 	owners := tx.detachPrivateOwnersLocked()
 	tx.mu.Unlock()
 	return tx.closeOwners(owners)
@@ -2336,6 +2344,14 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatusMode(allowDefer
 		retainedInFlight := make([]*AutomationOwnedValue, 0)
 		retainedImmediate := make([]*AutomationOwnedValue, 0)
 		pendingSet := make(map[*AutomationOwnedValue]struct{}, len(tx.pending)+len(tx.pendingImmediate))
+		immediateSet := make(map[*AutomationOwnedValue]struct{}, len(tx.pendingImmediate))
+		if overlappedCleanupPass {
+			for _, owner := range tx.pendingImmediate {
+				if owner != nil {
+					immediateSet[owner] = struct{}{}
+				}
+			}
+		}
 		for _, owner := range tx.pending {
 			if owner == nil {
 				continue
@@ -2346,6 +2362,11 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatusMode(allowDefer
 			pendingSet[owner] = struct{}{}
 			if _, inFlight := tx.inFlightOwners[owner]; inFlight {
 				retainedInFlight = append(retainedInFlight, owner)
+				continue
+			}
+			if _, deferredImmediate := immediateSet[owner]; deferredImmediate {
+				retainedInFlight = append(retainedInFlight, owner)
+				retainedImmediate = append(retainedImmediate, owner)
 				continue
 			}
 			pending = append(pending, owner)
@@ -2451,9 +2472,8 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatusMode(allowDefer
 	// LIFO order. If a callback failed, however, terminal Commit/Rollback must
 	// not turn that failure into an implicit retry of newly reentrant work:
 	// retain the whole newer obligation for the caller's explicit RetryCleanup.
-	deferImmediateCleanup := false
 	drainImmediate := func() {
-		if !retryOwners || deferImmediateCleanup {
+		if !retryOwners {
 			return
 		}
 		for {
@@ -2521,7 +2541,6 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatusMode(allowDefer
 				if closeErr != nil {
 					result = errors.Join(result, closeErr)
 					failed = append(failed, owner)
-					deferImmediateCleanup = true
 				} else if stillPending {
 					failed = append(failed, owner)
 				}
@@ -2534,7 +2553,6 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatusMode(allowDefer
 			if closeErr := item.owner.Close(); closeErr != nil {
 				result = errors.Join(result, closeErr)
 				failed = append(failed, item.owner)
-				deferImmediateCleanup = true
 			} else if item.owner.cleanupPendingStatus() {
 				// A transaction may be rolled back while a transaction Read is
 				// still cloning a pinned snapshot. Close then defers the final
