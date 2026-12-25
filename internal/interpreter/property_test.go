@@ -2705,11 +2705,11 @@ func TestClassPropertyLetByRefUDTArrayRejectsForeignNestedIdentityBeforeMutation
 		"OuterRecord", ctx.userTypeIdentity("OuterRecord"),
 		map[string]runtime.Variant{"Inner": foreignInner},
 	)
-	corrupted := arrayCell.value.Clone()
-	if err := corrupted.SetArrayAt([]int64{0}, foreignOuter); err != nil {
-		t.Fatalf("inject foreign nested declaration: %v", err)
-	}
-	arrayCell.value = corrupted
+	// Build an untyped Variant array so the test can model corrupted
+	// storage that predates the declared UDT-array invariant. SetArrayAt on
+	// the declared array correctly rejects this value immediately, which
+	// would test the mutation guard rather than the Property Let preflight.
+	arrayCell.value = runtime.Array([]runtime.Variant{foreignOuter})
 
 	err = ctx.Execute(parseStatementsForContext("holder.Items = records"))
 	if !errors.Is(err, ErrUDTTypeMismatch) {
