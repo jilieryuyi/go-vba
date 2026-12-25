@@ -4775,16 +4775,30 @@ func TestResumeLabelTargetMustBeDefinedStatically(t *testing.T) {
 // TestResumeCurrentAndNextDoNotRequireLabels protects the two Resume forms
 // whose syntax has no named destination.
 func TestResumeCurrentAndNextDoNotRequireLabels(t *testing.T) {
-	for _, source := range []string{
-		"On Error GoTo Handler\nErr.Raise 5\nGoTo Done\nHandler:\nResume\nDone:",
-		"On Error GoTo Handler\nErr.Raise 5\nGoTo Done\nHandler:\nResume Next\nDone:",
-	} {
+	t.Run("Resume retries the faulting statement", func(t *testing.T) {
 		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-		err := ctx.Execute(parseStatementsForContext(source))
-		if err == nil || strings.Contains(strings.ToLower(err.Error()), "resume label not found") {
-			t.Fatalf("Execute(%q) error = %v; want no static Resume-label error", source, err)
+		if err := ctx.DeclareVariable("denominator", runtime.Long(0)); err != nil {
+			t.Fatal(err)
 		}
-	}
+		if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
+			t.Fatal(err)
+		}
+		source := "On Error GoTo Handler\nresult = 1 / denominator\nGoTo Done\n" +
+			"Handler:\ndenominator = 1\nResume\nDone:"
+		if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
+			t.Fatalf("Execute with Resume: %v", err)
+		}
+		if got := ctx.Variables()["result"]; got == nil || got.Value() != int32(1) {
+			t.Fatalf("result after Resume = %#v, want 1", got)
+		}
+	})
+	t.Run("Resume Next skips the faulting statement", func(t *testing.T) {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		source := "On Error GoTo Handler\nErr.Raise 5\nGoTo Done\nHandler:\nResume Next\nDone:"
+		if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
+			t.Fatalf("Execute with Resume Next: %v", err)
+		}
+	})
 }
 
 
