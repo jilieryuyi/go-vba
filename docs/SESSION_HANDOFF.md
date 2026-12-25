@@ -1695,3 +1695,13 @@ Important newly verified contract conflict:
 - Next: trace saved recovery ownership and procedure-relative suspend index across the GoTo-built Do wrapper, nested execution frame, and handler. Verify that Resume 0 replays the exact failed assignment and that postcondition Resume/Resume Next do not replay completed body statements or duplicate handler entry. Keep regressions in existing `on_error_test.go`.
 - Latest documentation commit: `d51d907e2179a4eed531bbad25fc378340994cca`. No Go tests executed; no pass claimed.
 
+## Follow-up — GoTo stateful-owner replay fix (2026-12-26)
+
+- New report repeats 276 local failures; latest three: Resume 0 retry and two Do postcondition cases after GoTo label entry. CI remains ignored.
+- Traced the two Do cases to the GoTo stateful-target rewrite in `context.go`: when the GoTo statement precedes the For/For Each owner, the synthetic uninitialized-loop path appended the source suffix starting immediately after GoTo. That suffix included the same stateful owner already replaced with the trimmed target tail, causing the original loop owner to execute again after the synthetic boundary.
+- Fixed `internal/interpreter/context.go`: preserve the GoTo lexical suffix but move its start beyond the replaced stateful owner when that owner follows the GoTo. This prevents duplicate execution while preserving statements after the owner.
+- Production change commit: `8d1e0a7e27e224e380e58a6ba15b0b5c2f2cc562`.
+- Plan update commit: `6a05b7a2b84b578dd34b2a15f9548c4470f51e61`.
+- Resume 0 remains unresolved. Parser correctly maps literal `Resume 0` to `ResumeCurrent`; next trace the saved procedure-frame fault index and retry dispatch. Do not change parser semantics without evidence.
+- No Go tests were run in this pass. Re-run the two Do tests and Resume 0 test locally with `-count=1`, then adjacent tests. No test pass is claimed; ignore CI/Actions.
+
