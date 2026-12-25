@@ -9827,8 +9827,11 @@ func TestReceiptAndHostRecoveryConvergeAcrossStoreReopenAfterHostEffect(t *testi
 	if len(adapter.applied) != 1 || adapter.applied[0] != mutation.Sequence {
 		t.Fatalf("Host effective mutations=%v; want exactly the original effect", adapter.applied)
 	}
-	if adapter.attempts[mutation.Sequence] != 1 {
-		t.Fatalf("Host mutation attempts=%d; want no replay after recovery", adapter.attempts[mutation.Sequence])
+	// Recovery performs one additional fenced Host call to publish the successor epoch.
+	// Since Host already equals ExpectedAfter, that call must be a no-op: the
+	// effective mutation count above remains one even though Apply was invoked twice.
+	if adapter.attempts[mutation.Sequence] != 2 {
+		t.Fatalf("Host apply calls=%d; want initial mutation plus successor fencing no-op", adapter.attempts[mutation.Sequence])
 	}
 	persisted, err := reopenedReceiptStore.Load(ctx, request, mutation.Sequence)
 	if err != nil { t.Fatal(err) }
