@@ -1,3 +1,25 @@
+## 2026-12-26 — Establish caller Resume Next through VBA execution
+
+- [x] Re-examined the reported assertion against the shared helper in `procedure_error_state_test.go`: `assertProcedureFrameRestored` requires `resumeNext=true`, empty `errorLabel`, and inactive handler state.
+- [x] Identified the weakness in the previous attempt: the three tests directly mutated the private `resumeState.resumeNext` field before module registration. That bypassed the language-level `On Error Resume Next` statement and was not a valid end-to-end setup for this regression.
+- [x] Replaced those direct field mutations with `ctx.Execute(parseStatementsForContext("On Error Resume Next"))` after module registration and before the recursive procedure invocation. This exercises the same interpreter path used by callers and leaves the assertion intact.
+- [x] Kept all three tests in the existing `resume_test.go`; no new files.
+- [x] Committed directly to `main`: `c7a9f4b05ff786478da5332fcb6c3334c7495e0e`.
+- [ ] Re-fetch and verify all three test setups and the final `main` HEAD.
+- [ ] Run the three focused tests, then `go test ./internal/interpreter`, then `go test ./... -json -timeout=300s` in a Go-capable environment. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Caller Resume Next regression setup | Replaced private-field mutation with actual VBA statement in all three tests; runtime verification pending | 95% |
+| GoSub faulting assignment retry | Separate outstanding issue | 35% |
+| Second Selector Err.Raise propagation | Separate outstanding issue | 35% |
+| Host ParamArray argument-name discrepancy | Separate outstanding issue | 45% |
+| Focused/full local Go tests | Not run in this environment | 0% |
+
+No production state-machine change is made in this pass. The previous failure showed the expected caller mode was not present at the assertion, but the prior test setup bypassed the interpreter statement path. This change makes the precondition realistic; only focused execution can establish whether procedure activation restores it correctly. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Recursive GoSub caller Resume Next fixture correction (395 failures)
 
 - [x] Compared the three reported test names with the current `main` source in `internal/interpreter/resume_test.go`. All three tests are present, but the checked-in source did not contain the reported assertion text (`caller error mode was not restored`); this confirms the supplied test output was produced from a test source revision that differs from the currently fetched `main` file, or from locally modified tests.
