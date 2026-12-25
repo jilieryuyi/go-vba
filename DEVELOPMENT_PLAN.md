@@ -1,3 +1,15 @@
+## 2026-12-26 — Recheck repeated ParamArray failures against current source
+
+- [x] Re-read `main` at `1bc48876d5981526dcf02732d70f78d84e5e9988` after the new report.
+- [x] Confirmed `LowerBound`, `UpperBound`, `ParamLower`, and `ParamUpper` all currently declare `ParamArray: true`, `IsArray: true`, `Passing: ast.ByVal`, and Variant (`IsVariant: true`). The test helper `procedure(...)` stores the supplied parameter slice directly and does not strip these flags.
+- [x] Confirmed Host `SumTail` currently declares its trailing ParamArray with `IsArray: true`; its three supplied `HostCallArgument` literals have no `Name` field set.
+- [x] Confirmed current Host entry maps `input.Name` directly into the shared planner. The planner skips generic named/positional ordering validation whenever `paramArrayIndex >= 0`, and separately rejects any named argument for ParamArray calls.
+- [ ] Obtain the exact tested `git rev-parse HEAD` from the environment producing the repeated failures. The reported invalid declaration and positional-after-named errors cannot be derived from the checked-in literals and current planner path if this exact `main` revision is being tested.
+- [ ] Re-run the three failing tests after confirming checkout SHA; if they still reproduce, capture the complete `go test -run 'TestStandardProcedureParamArrayBoundsForEmptyAndPopulatedCalls|TestParamArrayUsesZeroBasedBoundsUnderOptionBaseOne|TestStandardModuleHostParamArrayCollectsTrailingPositionalArguments' -count=1 -v ./internal/interpreter` output and inspect actual values at `validateProcedureParameters` and `planHostProcedureArgumentPositions`.
+
+No additional production changes were made: weakening ParamArray validation or changing Host positional semantics without a reproducer would risk accepting invalid VBA calls. Tests were not executed in this pass. CI/Actions remain intentionally ignored.
+---
+
 ## 2026-12-26 — ParamArray declaration fixtures and Host argument diagnostics
 
 - [x] Audited every `ParamArray: true` fixture in `internal/interpreter/standard_procedure_test.go`; added the required `IsArray: true` to the six remaining declarations (`FirstValue`, `SumValues`, `LowerBound`, `UpperBound`, `ParamLower`, `ParamUpper`).
