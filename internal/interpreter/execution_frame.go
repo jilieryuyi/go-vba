@@ -181,6 +181,30 @@ func validateProcedureLabelTargets(statements []ast.Statement) error {
 	return visit(statements)
 }
 
+// validateProcedureResumeLabelTargets checks named Resume destinations only
+// after a statement stream completes normally. A reachable Resume must first
+// enforce its runtime active-error precondition (VBA error 20); deferring this
+// static completeness check preserves that precedence while still rejecting
+// missing labels in unreachable Resume statements.
+func validateProcedureResumeLabelTargets(statements []ast.Statement) error {
+	var visit func([]ast.Statement) error
+	visit = func(current []ast.Statement) error {
+		for _, statement := range current {
+			if node, ok := statement.(*ast.ResumeStatement); ok && node != nil &&
+				node.Mode == ast.ResumeLabel && !statementLabelExists(statements, node.Label) {
+				return fmt.Errorf("resume label not found: %s", node.Label)
+			}
+			for _, body := range nestedStatementBodies(statement) {
+				if err := visit(body); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	}
+	return visit(statements)
+}
+
 func statementLabelExists(statements []ast.Statement, label string) bool {
 	key := statementLabelKey(label)
 	for _, statement := range statements {
