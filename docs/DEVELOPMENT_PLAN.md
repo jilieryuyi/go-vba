@@ -9105,3 +9105,5 @@ No Go tests were executed through GitHub source access.
 | Interpreter/full-suite verification | 0% | 0% | Pending |
 
 **Verification boundary:** GitHub source access cannot execute Go tests. No test pass is claimed. CI/Actions remain ignored.
+
+- Follow-up comment-only clarification: `fc33c0e6` now states the actual ordering explicitly—reach all synthetic For/For Each boundaries first, then attempt caller restoration.
