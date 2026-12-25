@@ -8248,3 +8248,24 @@ No production code was changed in this follow-up. No local Go tests were execute
 | 384-failure aggregate reconciliation | Pending synchronized local run; CI excluded | 0% |
 
 **Verification boundary:** GitHub source edits were committed directly to `main`; no local Go test runner was available through the repository source connection, so no test is marked passed. CI/Actions results are intentionally ignored.
+
+
+
+### Follow-up: reconcile nested Property Let Resume assertions with established Err semantics (2026-12-26)
+
+- [x] Traced the reported zeroed `Err.Number/Description/Source` to the existing successful-`Resume` contract, not a lost error: `internal/interpreter/context.go` clears the public Err properties when Resume succeeds, while retaining the last-raised error for `Error()`. Existing tests `TestOnErrorResumeLabelClearsErrAndResolvesCaseInsensitively` and `assertErrClearedAfterResume` establish this behavior. Updated the nested-property regression to capture Number/Source/Description in the handler before Resume, then assert public Err is cleared and the captured metadata is correct. Commit: `c29f4c6cd28fc3ee9fb821034153c056f84425d2`.
+- [x] Traced the reported caller error-mode mismatch to the assertion helper: the test installs `On Error GoTo Failed`, so after completion the expected state is `ResumeNext=false`, `ErrorLabel=Failed`, `HandlerActive=false`. Replaced the generic Resume-Next helper with the existing `assertProcedureFrameRestoredWithErrorLabel(t, ctx, "Failed")`. No production runtime change is justified by these diagnostics.
+- [ ] Run `TestNestedPropertyGetReevaluatesWhenOuterPropertyLetIsResumed`, both corrected fixture tests, and adjacent `On Error` / `Resume` tests on a synchronized local checkout.
+- [ ] If the focused nested-property test still fails at runtime, investigate the actual retry counts and indexed ByRef argument state before changing continuation behavior. Expected successful replay remains: nested getter and outer setter each execute twice, index ByRef side effect occurs twice, and the setter commits once.
+- [ ] Run `go test ./...` locally after focused tests. Ignore CI/Actions. Current source connection does not provide local Go execution, so runtime verification remains pending.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Two class-member fixture name collisions | Renamed backing fields | 100% code / 0% local verification |
+| Err metadata expectation in nested Resume test | Corrected to capture before Resume and assert established clearing behavior | 100% test edit / 0% runtime verification |
+| Caller error-mode assertion | Corrected to expect retained `On Error GoTo Failed` policy | 100% test edit / 0% runtime verification |
+| Nested indexed assignment replay runtime semantics | No production defect proven; await corrected focused run | 80% diagnosis / 0% runtime verification |
+| Adjacent property and On Error/Resume regression tests | Pending | 0% |
+| Full local Go test suite and aggregate reconciliation | Pending; CI excluded | 0% |
+
+**Verification boundary:** Commits `5a13b651`, `c29f4c6c`, and `ab0c4fa7` are source/documentation changes only. No Go tests were executed here; do not report the regression as passing until local test output is available.
