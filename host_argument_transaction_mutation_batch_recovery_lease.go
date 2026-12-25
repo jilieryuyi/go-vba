@@ -376,7 +376,7 @@ func OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root string)
 	rootInfo, err := os.Stat(resolved)
 	if err != nil { return nil, fmt.Errorf("govba: inspect canonical recovery lease directory: %w", err) }
 	if !rootInfo.IsDir() { return nil, fmt.Errorf("govba: canonical recovery lease path %q is not a directory", resolved) }
-	rootHandle, err := os.Open(resolved)
+	rootHandle, err := openHostArgumentTransactionStoreDirectoryPlatform(resolved, rootInfo)
 	if err != nil { return nil, fmt.Errorf("govba: pin recovery lease directory: %w", err) }
 	handleInfo, err := rootHandle.Stat()
 	if err != nil {
