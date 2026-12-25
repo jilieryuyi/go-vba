@@ -5378,7 +5378,7 @@ func TestStandardProcedureMixedByRefAliasesAndByValArraySnapshot(t *testing.T) {
 			t.Fatalf("%s = %v, %v; want %d after ByRef aliases and isolated ByVal snapshot", expression, got, numberErr, want)
 		}
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }
 
 
@@ -5443,7 +5443,7 @@ func TestStandardProcedureForwardedMixedByRefAliasesAndByValArraySnapshot(t *tes
 			t.Fatalf("%s = %v, %v; want %d after forwarded mixed parameter call", expression, got, numberErr, want)
 		}
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }
 
 // Source: internal/interpreter/standard_procedure_mixed_byval_byref_object_test.go
