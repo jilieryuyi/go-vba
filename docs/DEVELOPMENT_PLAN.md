@@ -8228,3 +8228,23 @@ Test commit: `b9793e7804298212515e44ff99747931ec1a0eca`.
 | Full local Go suite | Pending focused verification | 0% |
 
 No production code was changed in this follow-up. No local Go tests were executed through the GitHub source interface. CI/Actions results remain ignored.
+
+
+
+## 2026-12-26 — Nested indexed Property Get / Property Let Resume regressions
+
+- [x] Reproduced the two registration failures directly from the reported test fixtures: VBA class member names are case-insensitive, so backing fields `letCalls` / `setCalls` collided with Property Get accessors `LetCalls` / `SetCalls`, and field `stored` collided with accessor `Stored`. Renamed only the backing fields in the existing `internal/interpreter/property_test.go`; kept all tests in that module file. Commit: `5a13b651f8f291def725df72aac549bbeb1040c9`.
+- [ ] Verify the two corrected fixtures with focused tests and adjacent class property registration tests. Source edit is complete; runtime verification is pending.
+- [ ] Diagnose `TestNestedPropertyGetReevaluatesWhenOuterPropertyLetIsResumed`: expected bare Resume to retry the complete indexed assignment, including reevaluating the nested Property Get, while preserving Err.Number/Description/Source and restoring caller error mode. Current report shows Err metadata cleared and caller handler mode leaked (`ResumeNext=false`, label `Failed`, inactive handler). Inspect continuation creation/consumption across nested class property invocation and procedure activation boundaries before changing runtime behavior. Do not weaken assertions or increase timeouts.
+- [ ] Run the focused nested-property Resume regression, the full nested indexed property group, adjacent On Error/Resume tests, then local `go test ./...`. Ignore CI/Actions.
+- [ ] Reconcile the reported aggregate of 384 failures against a synchronized local checkout; only the three retained cases are currently actionable evidence.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| First and third test fixture name collisions | Backing fields renamed in existing property test file | 100% code / 0% local verification |
+| Nested Property Get + outer Property Let Resume semantics | Regression captured; runtime root cause not yet isolated | 20% diagnosis / 0% fix |
+| Adjacent property and error-handler regression tests | Pending | 0% |
+| Full local Go test suite | Pending focused verification | 0% |
+| 384-failure aggregate reconciliation | Pending synchronized local run; CI excluded | 0% |
+
+**Verification boundary:** GitHub source edits were committed directly to `main`; no local Go test runner was available through the repository source connection, so no test is marked passed. CI/Actions results are intentionally ignored.
