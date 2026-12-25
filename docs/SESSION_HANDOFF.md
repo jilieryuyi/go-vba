@@ -1835,3 +1835,13 @@ Important newly verified contract conflict:
 - Next: focused tests: `TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPreservesDestination`; `TestResumeStatementWithoutActiveErrorRaisesVBAError20`; `TestResumeLabelTargetMustBeDefinedStatically`; `TestGoSubIntoForBodyReportsUninitializedLoopThroughOnError`; and `TestProcedureGoSubForBoundaryErrorUsesOnErrorHandler`. Then adjacent packages and full suite. No local tests executed; no pass claimed. Ignore CI/Actions.
 
 - Follow-up comment clarification commit: `fc33c0e6` documents that all synthetic For/For Each boundaries must execute before the caller-return marker.
+
+
+## 2026-12-26 — Rework persistent Binary cursor and root Resume/GoSub recovery
+
+- Latest local report: 265 failures; the same three retained failures remain (Binary UDT cursor 29 vs 1; unreachable Resume Missing accepted; top-level GoSub into For leaves afterGoSub=0).
+- Binary UDT: added an explicit cursor snapshot before the staged Binary UDT Get and restores that exact pre-Get position on decoder failure. The requested position (Get #, byte 3) remains a separate decode start and is not treated as the rollback point. This protects the transaction even if a stream's size/staging implementation leaves its cursor changed.
+- Resume label: the deferred static validator now also runs at the public outermost `Execute` boundary, only after successful execution. This catches root-level unreachable Resume labels after GoTo reaches Done, while a reachable Resume error returns first and retains Error 20 precedence.
+- GoSub: the earlier adjacency check was too dependent on the mutable statement stream at Resume time. The owning frame now records `goSubReturnOnResumeNext` when it routes a synthetic ErrorStatement whose next statement is the Return marker, then consumes that intent on Resume Next to restore the saved GoSub caller frame. The helper's restore eligibility now uses `isProcedureLevel` rather than a separate call-depth test.
+- Commits: `5b2e2921`, `a8a2e2c4`, `27380c7b`, `671a618f`.
+- Next: rerun `TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPreservesDestination`, `TestResumeLabelTargetMustBeDefinedStatically`, `TestResumeStatementWithoutActiveErrorRaisesVBAError20`, `TestGoSubIntoForBodyReportsUninitializedLoopThroughOnError`, nested For/For Each boundary regressions, and procedure-level numeric For behavior. Then interpreter package/full suite. No local tests executed; no pass claimed. Ignore CI/Actions.
