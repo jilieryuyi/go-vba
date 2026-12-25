@@ -56,23 +56,23 @@ func TestOptionalByRefAccessorNestedMutationBeforeErrorRespectsStorageBoundary(t
 				Name: "OptionalByRefAccessorNestedError",
 				Kind: ast.ClassModule,
 				Declarations: []ast.Declaration{
-					&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "captured", Type: variantType}}},
+					&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "capturedState", Type: variantType}}},
 					&ast.ProcedureDeclaration{
 						Kind: ast.SubProcedure, Name: "MutateForwardedThenRaise",
 						Parameters: []*ast.Parameter{{Name: "target", Type: variantType, Passing: ast.ByRef}},
-						Body: parseStatementsForContext("target = target + 1\ncaptured = target\nErr.Raise 721, \"nested.optional.byref.accessor\", \"nested mutation then failure\""),
+						Body: parseStatementsForContext("target = target + 1\ncapturedState = target\nErr.Raise 721, \"nested.optional.byref.accessor\", \"nested mutation then failure\""),
 					},
 					&ast.ProcedureDeclaration{
 						Kind: tt.kind, Name: tt.property, Parameters: tt.parameters,
 						ReturnType: returnType,
 						Body: parseStatementsForContext("MutateForwardedThenRaise index\n" + func() string {
-							if tt.kind == ast.PropertyGetProcedure { return tt.property + " = captured" }
+							if tt.kind == ast.PropertyGetProcedure { return tt.property + " = capturedState" }
 							return ""
 						}()),
 					},
 					&ast.ProcedureDeclaration{
 						Kind: ast.PropertyGetProcedure, Name: "Captured", ReturnType: variantType,
-						Body: parseStatementsForContext("Captured = captured"),
+						Body: parseStatementsForContext("Captured = capturedState"),
 					},
 				},
 			}
@@ -150,7 +150,9 @@ func TestOptionalByRefNestedMutationUsesIntermediateErrorHandler(t *testing.T) {
 			t.Errorf("%s = %v (%v), want %d", name, value, convErr, want)
 		}
 	}
-	assertLong("captured", 31)
+	capturedValue, capturedErr := ctx.Evaluate(parseExpressionForContext("ReadCaptured()"))
+	if capturedErr != nil { t.Fatalf("read captured through module accessor: %v", capturedErr) }
+	if got, convErr := capturedValue.Int64(); convErr != nil || got != 31 { t.Fatalf("captured = %v (%v), want 31", capturedValue, convErr) }
 	assertLong("callerValue", 31)
 	assertLong("handledNumber", 722)
 	assertLong("afterCall", 2)
@@ -262,6 +264,7 @@ func TestOptionalDefaultEvaluationErrorDoesNotEnterCalleeOrLeakFrame(t *testing.
 // only explicit argument is named and targets a later parameter.
 func TestOptionalDefaultsEvaluateAfterExplicitArgumentsInDeclarationOrder(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.resumeState.resumeNext = true
 	if err := ctx.DeclareVariable("sequence", runtime.Long(0)); err != nil {
 		t.Fatal(err)
 	}
