@@ -25739,7 +25739,6 @@ func TestHostArgumentTransactionRegistryWALProcessCrashDuringSnapshotTempWrite(t
 // Source: host_argument_transaction_registry_wal_checkpoint_strict_json_test.go
 func TestHostArgumentTransactionRegistryWALRejectsTrailingSnapshotJSON(t *testing.T) {
 	t.Run("payload", func(t *testing.T) {
-		path := filepath.Join(t.TempDir(), "registry.wal")
 		payload, err := json.Marshal(hostArgumentTransactionRegistryWALSnapshotPayload{})
 		if err != nil {
 			t.Fatal(err)
@@ -32838,7 +32837,8 @@ func TestHostAdapterCloseRetriesCloneTokenAfterReentrantDependentRegistration(t 
 	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
 	var cloneToken *interpreter.CleanupDependencyToken
 	var registrationErr error
-	callbackLease := &reentrantHostCleanupLease{
+	var callbackLease *reentrantHostCleanupLease
+	callbackLease = &reentrantHostCleanupLease{
 		onClose: func() error {
 			// Leave a retryable Clone Rollback obligation during the initial
 			// partial-clone rollback. Register the dependent Stage re-entrantly
