@@ -116,7 +116,7 @@ func TestStandardProcedureParamArrayAcceptsZeroOneAndManyValues(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{Declarations: []ast.Declaration{
 		procedure("HasValues", ast.FunctionProcedure, []*ast.Parameter{
-			{Name: "values", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+			{Name: "values", Passing: ast.ByVal, ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 		}, &ast.TypeReference{Name: "Boolean"}, "HasValues = IsArray(values)"),
 		procedure("FirstValue", ast.FunctionProcedure, []*ast.Parameter{
 			{Name: "values", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
@@ -517,7 +517,7 @@ func TestStandardModuleHostParamArrayCollectsTrailingPositionalArguments(t *test
 				Name: "SumTail",
 				Parameters: []*ast.Parameter{
 					{Name: "base", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal},
-					{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true},
+					{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true, IsArray: true},
 				},
 				ReturnType: &ast.TypeReference{Name: "Long"},
 				Body: parseStatementsForContext("SumTail = base + values(0) + values(1)"),
@@ -1474,7 +1474,7 @@ func TestStandardModuleHostByRefFixedObjectArrayErasePreservesDeclarationAndNoth
 		t.Fatalf("register standard module: %v", err)
 	}
 	ctx.currentModule = ctx.modules["hostfixedobjectarrayerase"]
-	objectIdentity := ctx.declaredObjectIdentity(&ast.TypeReference{Name: "Range"})
+	objectIdentity := ctx.declaredObjectIdentity(&ast.TypeReference{Name: "Range", IsObject: true})
 	if objectIdentity == "" {
 		t.Fatal("failed to resolve object declaration identity")
 	}
