@@ -1,3 +1,22 @@
+## 2026-12-26 — Diagnose repeated Resume Next inside With loops and fix UDT test scope
+
+- [x] Corrected `TestWithUDTImplicitFieldAssignmentWritesBackToOriginalVariable`: its post-`ExecuteModule` assertions referenced the private module variable `record`, which is not visible after caller scope restoration. The test now writes the UDT fields into caller-owned `observedCount` / `observedName` cells while still executing in the module.
+- [x] Reordered the two loop regression tests so their independent iteration/fault counters are checked before the aggregate receiver value. This distinguishes duplicate body/iteration execution from duplicate execution of the leading-dot assignment tail; it does not weaken expected values.
+- [ ] Diagnose why `TestWithInsideDoWhileRepeatedResumeNextFaultsPreservesLoopAndReceiver` and `TestWithInsideForEachResumeNextPreservesReceiverAndEnumerator` produce receiver value 7 rather than 3. The next focused run will show whether loop-body/fault counters also duplicate, locating the continuation layer before production changes.
+- [ ] Run the three focused tests with `-count=1 -parallel=1 -v`.
+- [ ] Run adjacent With/Do/For Each Resume Next and UDT module-scope tests, then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Correct UDT module-private observation in existing test | Updated; local verification pending | 90% |
+| Add diagnostic ordering to repeated Resume Next loop tests | Updated; local verification pending | 90% |
+| Locate duplicate Resume Next continuation/tail execution | Investigation in progress | 35% |
+| Focused and adjacent interpreter tests | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+CI/Actions are intentionally ignored.
+---
+
 ## 2026-12-26 — Restore ReadArray dependency ownership and isolate Close cleanup batches
 
 - [x] Traced the ReadArray failure: when metadata-default cloning failed, the earlier array snapshot was being closed immediately and any failed release was incorrectly placed in the Clone Rollback queue. This lost the required dependency edge from the earlier array snapshot to the later metadata-default Clone Rollback.
