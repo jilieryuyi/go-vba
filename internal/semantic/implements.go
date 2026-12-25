@@ -286,30 +286,41 @@ func resolveQualifiedImplementsTarget(resolver *ProjectReferenceResolver, target
 	return target, targetProject, true
 }
 
+func implementedMemberNameMatches(candidate, expected string) bool {
+	candidateName, expectedName := normalizeName(candidate), normalizeName(expected)
+	if candidateName == expectedName {
+		return true
+	}
+	// Source declarations commonly omit the implementation-prefix marker
+	// when constructed through the AST API, while parsed declarations retain
+	// it as part of the identifier. Treat exactly one leading marker as
+	// equivalent; the interface and member portions must still match fully.
+	return strings.TrimPrefix(candidateName, "_") == strings.TrimPrefix(expectedName, "_")
+}
+
 func requireImplementedMethod(implementation, interfaceModule *project.Module, required *ast.ProcedureDeclaration, implementationContext, interfaceContext *implementsProjectContext) []source.Diagnostic {
-	if implementation == nil || implementation.Syntax == nil || required == nil {
+	if implementation == nil || implementation.Syntax == nil || required == nil || interfaceModule == nil {
 		return nil
 	}
-	name := normalizeName("_" + interfaceModule.Name + "_" + required.Name)
+	name := "_" + interfaceModule.Name + "_" + required.Name
 	for _, declaration := range implementation.Syntax.Declarations {
 		candidate, ok := declaration.(*ast.ProcedureDeclaration)
-		if !ok || candidate == nil || normalizeName(candidate.Name) != name {
+		if !ok || candidate == nil || !implementedMemberNameMatches(candidate.Name, name) {
 			continue
 		}
-		if candidate.Kind == required.Kind {
-			if sameImplementedProcedureSignature(candidate, required, implementationContext, interfaceContext, implementation.Name, interfaceModule.Name) {
-				return nil
-			}
-			return []source.Diagnostic{{
-				Code: diagSEM048, Severity: source.SeverityError,
-				Message: fmt.Sprintf("implemented member %q has a signature that does not match interface member %q", candidate.Name, required.Name),
-				Span: candidate.GetSpan(),
-			}}
+		if candidate.Kind == required.Kind &&
+			sameImplementedProcedureSignature(candidate, required, implementationContext, interfaceContext, implementation.Name, interfaceModule.Name) {
+			return nil
 		}
+		return []source.Diagnostic{{
+			Code: diagSEM048, Severity: source.SeverityError,
+			Message: fmt.Sprintf("implemented member %q has a signature that does not match interface member %q", candidate.Name, required.Name),
+			Span: candidate.GetSpan(),
+		}}
 	}
 	return []source.Diagnostic{{
 		Code: diagSEM047, Severity: source.SeverityError,
-		Message: fmt.Sprintf("class %q is missing implemented member %q for interface %q", implementation.Name, "_"+interfaceModule.Name+"_"+required.Name, interfaceModule.Name),
+		Message: fmt.Sprintf("class %q is missing implemented member %q for interface %q", implementation.Name, name, interfaceModule.Name),
 		Span: required.GetSpan(),
 	}}
 }
@@ -421,7 +432,7 @@ func requireImplementedVariable(implementation, interfaceModule *project.Module,
 	if implementation == nil || implementation.Syntax == nil || required == nil {
 		return nil
 	}
-	base := normalizeName("_" + interfaceModule.Name + "_" + required.Name)
+	base := "_" + interfaceModule.Name + "_" + required.Name
 	needGet, needLet, needSet := true, false, false
 	if required.Type == nil || required.Type.IsVariant || normalizeName(required.Type.Name) == "variant" {
 		needLet, needSet = true, true
@@ -444,7 +455,7 @@ func requireImplementedVariable(implementation, interfaceModule *project.Module,
 	var diagnostics []source.Diagnostic
 	for _, declaration := range implementation.Syntax.Declarations {
 		candidate, ok := declaration.(*ast.ProcedureDeclaration)
-		if !ok || candidate == nil || normalizeName(candidate.Name) != base {
+		if !ok || candidate == nil || !implementedMemberNameMatches(candidate.Name, base) {
 			continue
 		}
 		found[candidate.Kind] = true
