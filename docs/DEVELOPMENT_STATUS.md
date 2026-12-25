@@ -2530,3 +2530,24 @@ Three additional failures from the referenced-project test group were reconciled
 | Full local suite | Pending | 0% |
 
 No production code changed. Go tests were not executed through GitHub editing; no pass is claimed. CI/Actions are ignored.
+
+
+## 2026-12-26 — Repeated referenced-project failure report
+
+The latest report repeats the same three failures despite the corresponding source fixes already being present on main. Reinspection confirmed:
+
+- The interface implementation procedure is explicitly assigned `ast.PrivateAccess`.
+- The receiver module declares `source` as an array of imported `SharedRecord` UDT elements.
+- The Optional-default test had already moved explicit target execution after reference registration. A further ordering issue remained possible because target module registration preceded graph registration. The fixture is now tightened so the caller joins the target coordinator before the target module is registered.
+
+No production code was weakened or changed. Runtime verification remains pending because repository source editing does not execute Go tests. If the same failures recur, compare the local HEAD and test source to current main before changing code again.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Coordinator graph setup before target module registration | Corrected on main | 100% code / 0% test |
+| Interface member access fixture | Present on main | 100% code / 0% test |
+| UDT source declaration fixture | Present on main | 100% code / 0% test |
+| Focused test verification | Pending | 0% |
+| Full suite | Pending | 0% |
+
+CI/Actions are ignored.
