@@ -6396,3 +6396,23 @@ CI/Actions are intentionally ignored.
 | Adjacent and full local Go tests | Not run in this environment | 0% |
 
 No production code was changed in this pass: the three reports still conflict with at least one visible source-level contract, and changing Resume policy or relaxing ParamArray validation without locating the actual divergence would be speculative. The current branch target is `main`; CI/Actions are intentionally ignored.
+
+## 2026-12-26 — Follow-up implementation pass
+
+- [x] Fixed the repeated-Selector retry dispatch in `internal/interpreter/context.go`. When a `Resume` replay fails, the previous fault's handler-active state is now cleared before the new fault is dispatched. This allows the configured handler to receive the second selector failure; if that handler then raises 777, the replacement error remains unhandled and escapes as required.
+- [x] Kept the ParamArray declaration rule unchanged. Reconfirmed `argument_binding_plan.go` rejects only non-empty argument names for ParamArray procedures; positional empty-name inputs are valid. The observed Host failure therefore still requires tracing the actual `HostCallArgument` declaration/clone boundary rather than weakening the shared planner.
+- [x] Located synthetic continuation execution: `BlockStatement` invokes `c.Execute(node.Statements)`. The GoSub retry issue must be traced through how this nested Execute seeds and returns the suspended GoSub cursor; merely restoring `frame.goSubReturnStack` in the outer Resume branch may not seed the synthetic block's nested execution.
+- [ ] Add/confirm a regression assertion for second-handler entry and escaped RuntimeError 777; existing test already checks both, but local execution is not available here.
+- [ ] Trace the GoSub continuation cursor across `Resume` -> synthetic `BlockStatement` -> nested `Execute` -> GoSub Return; repair cursor handoff without replaying the Select/Case prefix.
+- [ ] Locate `HostCallArgument` and `cloneHostCallArguments` declarations and identify why the three positional test values reach the planner with a non-empty Name; keep named-argument rejection intact.
+- [ ] Run focused tests and local `go test ./... -json -timeout=300s` in a Go-capable checkout. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| GoSub faulting assignment replay | Synthetic BlockStatement/nested Execute cursor handoff identified as next boundary; not fixed | 50% |
+| Repeated Selector handler re-entry and Err.Raise propagation | Production dispatch fix committed; focused test not executed locally | 75% |
+| Host ParamArray positional argument binding | Shared planner rule confirmed; Host argument construction/clone origin unresolved | 50% |
+| Focused regression tests | Existing regression tests cover expected outcomes; local run unavailable | 10% |
+| Adjacent and full local Go tests | Not run in this environment | 0% |
+
+Implementation commit: `ca4899b39f8f9eb8e3044c7998250ec9d2f70d3a` (`fix(interpreter): re-enable handler after failed Resume replay`). CI results were not consulted. No claim of test success is made.
