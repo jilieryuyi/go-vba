@@ -4733,3 +4733,7 @@ The two cleanup changes modify existing module tests only; no new test files wer
 | Full local Go suite | Pending | 0% |
 
 **Verification boundary:** source changes only; no Go test runner was available through GitHub integration. No CI/Actions result was used.
+
+
+- [x] Removed the now-unnecessary Commit-time `retryDeferredCloneAtQuiescence` arm: Commit rejects active Stage operations and now performs its own authorized retry synchronously, so leaving the handoff armed could cause an unintended extra retry when an unrelated active Read later quiesced.
+- [ ] Verify exact Release counts for direct StageBatch failure (initial + one transaction retry), Commit (one further terminal retry), and explicit RetryCleanup (final retry), including a blocked peer StageBatch. Runtime verification still pending.
