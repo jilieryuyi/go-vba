@@ -1,3 +1,24 @@
+## 2026-12-26 — Reconcile repeated test report against current main
+
+- [x] Re-read current `main` source after the repeated failure report. Current `project_udt_autoload.go` lines 155 and 288 no longer compare value-type `semantic.ResolvedType` with nil; both compile errors in the report are already fixed by commit `76f54fdf42554eeba9896aefcff6eb4793e189fc`.
+- [x] Confirmed current `automation_owned_reference.go` contains the StageBatch no-implicit-second-rollback change and Commit's isolated published-owner cleanup from commit `144b80d9b548c738a186d03413d44f5082bea1ca`.
+- [x] Current source is on `main`; latest observed commit remains `0301470931589a1c719d53a68d3bbc567d073f96`. The supplied run therefore does not reflect the current main source (or was executed against a stale checkout / before these commits were pulled). Do not alter correct current source to chase a result from a different revision.
+- [ ] Re-run the three runtime failures and interpreter package against the exact current main HEAD `0301470931589a1c719d53a68d3bbc567d073f96`. Record `git rev-parse HEAD` alongside test output.
+- [ ] If any runtime failure reproduces at that exact HEAD, inspect the actual test and cleanup event sequence before changing transaction logic. Keep tests in `internal/runtime/automation_owned_reference_test.go`.
+- [ ] Run adjacent runtime tests, then full local `go test ./... -json -timeout=300s`. Ignore CI/Actions completely.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| UDT autoload nil-comparison compile errors | Fixed on main; reported output is stale relative to main | 100% |
+| StageBatch duplicate initial rollback | Source fix on main; new report still needs same-HEAD reproduction | 85% |
+| Reentrant Commit Stage cleanup lifecycle | Source fix on main; new report still needs same-HEAD reproduction | 85% |
+| Exact-HEAD focused verification | Pending; no local checkout in this environment | 0% |
+| Adjacent and full local Go suite | Pending | 0% |
+
+Verification boundary: the current main source was inspected via GitHub and the exact relevant lines were confirmed. This environment cannot create a local checkout or run Go tests, so no local pass is claimed. The supplied output includes compile diagnostics that are absent from current main, which is strong evidence it came from an older revision. CI/Actions remain excluded.
+
+---
+
 ## 2026-12-26 — Runtime cleanup retry boundaries and UDT autoload compile repair
 
 - [x] Fixed the two compile errors in `internal/interpreter/project_udt_autoload.go`: `semantic.ResolvedType` is a value result, so successful `ResolveTypeReference` calls are checked by `localErr == nil`, not by comparing the value to nil. The existing error handling for unknown types is unchanged.
