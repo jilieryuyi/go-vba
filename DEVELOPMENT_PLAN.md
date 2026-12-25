@@ -1,3 +1,28 @@
+## 2026-12-26 — Windows recovery root identity and closed-handle assertions
+
+- [x] Traced `TestWindowsRecoveryLeaseMarkerRootRejectsReplacement` to the Windows directory verifier. It relied on `os.SameFile` alone; on the reported Cygwin-backed Windows temp filesystem, a rapidly recycled directory file ID can make a newly created directory at the replacement pathname compare as the prior root.
+- [x] Strengthened the Windows verifier to require both `os.SameFile` and an equal captured Windows directory creation timestamp. If Windows file metadata is unavailable, identity validation now fails closed. The check applies to marker reads, removals, publication, and transaction-store operations through the shared root opener.
+- [x] Corrected two Windows-only cleanup tests to assert that `file.Stat()` fails after cleanup, rather than requiring the Unix-style `os.ErrClosed` sentinel. Windows may report an invalid native handle error for a closed `os.File`; the test now checks the portable behavioral contract (the handle is unusable).
+- [x] Commits on `main`: `9b9dfce06cd794ae3ed6f1efbbbd120c8d3c2054` (root identity guard), `16cd9759706420d40a6fe7bf416b2ec9502fac7d` (Windows cleanup assertions).
+- [ ] Run `TestWindowsRecoveryLeaseMarkerRootRejectsReplacement`, `TestWindowsTransactionStoreCleanupReportsUnlinkFailureAndClosesHandle`, and `TestWindowsTransactionStoreCleanupReportsCloseFailure` on Windows/Cygwin temp paths.
+- [ ] Confirm root replacement is rejected without creating any entry in the replacement directory; verify legitimate same-root marker publication/read/removal still works.
+- [ ] Run the Windows transaction-store publication/cleanup matrix and focused recovery lease tests.
+- [ ] Continue outstanding interpreter Select Case error propagation and Host ParamArray investigation; do not weaken VBA named-ParamArray restrictions.
+- [ ] Run local focused tests followed by `go test ./... -json -timeout=300s`; ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Windows replacement-root identity rejection | Strengthened with creation-time identity check; execution pending | 80% |
+| Windows closed-handle cleanup tests | Assertions made platform-portable; execution pending | 90% |
+| Windows marker/store regression matrix | Pending Windows run | 0% |
+| Select Case second-handler Err.Raise propagation | Cause unresolved | 25% |
+| Host ParamArray positional argument classification | Report/input mismatch unresolved | 35% |
+| Focused and full local Go tests | Pending | 0% |
+
+No Windows or full-suite test execution is available in this environment. The two Windows changes are committed but not yet verified at runtime; CI/Actions were not consulted.
+
+---
+
 ## 2026-12-26 — GoSub caller error-mode fixture and remaining interpreter regressions
 
 - [x] Rechecked `TestGoToHandlerResumeNextRestoresGoSubAfterSelectorFailure` in `internal/interpreter/select_case_gosub_test.go`. It asserted caller error-mode restoration but, unlike the comparable repeated-Resume fixtures, did not seed a caller-owned `resumeNext=true` state before invoking the procedure.
