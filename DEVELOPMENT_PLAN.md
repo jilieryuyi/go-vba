@@ -1,3 +1,23 @@
+## 2026-12-26 — Follow-up: align procedure tests with current VBA semantics
+
+- [x] `TestParamArrayMustBeFinalVariantByValParameter`: the invalid ParamArray declaration is rejected by `RegisterModule` with `invalid ParamArray parameter items`; the test now asserts that declaration-time diagnostic and verifies no partial registration, rather than expecting the invalid procedure to register and fail only when called.
+- [x] `TestFixedLengthStringFunctionAndPropertyGetResults`: ordinary module procedure registration does not expose a Property Get as a free-standing callable function. The test now exercises the fixed-length function as a module procedure and the Property Get through a registered class instance (`fixed.FixedProperty`), preserving the fixed-length truncation assertions for both return paths.
+- [x] Whole-array ByVal: current `argument_parameter_validation.go` explicitly documents and permits ByVal array parameters (callee receives an isolated array-container snapshot). The stale rejection test is replaced with a behavioral test that mutates the callee's ByVal array and verifies the caller's element remains unchanged. This does not relax validation; it tests the supported VBA contract.
+- [x] All changes are in the existing `internal/interpreter/procedure_test.go`; no new test files. Commit: `d8be5a7e9deaf6bf1715e9f2b9b7db54460e365e`.
+- [ ] Run the three focused tests against exact current `main`. In particular confirm class Property Get fixed-length normalization and ByVal array copy isolation.
+- [ ] Run the interpreter package and full local Go test suite. CI/Actions remain intentionally ignored. No Go test execution is available/claimed in this pass.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| ParamArray final-position validation test | Updated to declaration-time rejection and atomicity | 98% |
+| Fixed-length Property Get test | Exercises Property Get through a class instance | 95% |
+| Whole-array ByVal behavior | Tests allowed ByVal array snapshot isolation | 95% |
+| Focused/interpreter/full local tests | Pending execution on current main | 0% |
+
+Verification note: the new report's failures are assertion/fixture mismatches with current contracts, not evidence that the production implementation should be changed to reject ByVal arrays or expose class Property Get as a free-standing module procedure. No test pass is claimed.
+
+---
+
 ## 2026-12-26 — Follow-up: correct interpreter regression assertion boundaries
 
 - [x] Reconciled the newly supplied failures with current `main`: the output still names `TestNewEvaluationContextFromProjectRequiresRuntimeContextsForProjectReferences`, but that test has already been replaced on current `main` by `TestNewEvaluationContextFromProjectAllowsCompileTimeOnlyReferenceWithoutRuntimeContext`. This confirms at least that reported failure is from a pre-update checkout; do not reapply the old expected behavior.
