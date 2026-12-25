@@ -1,3 +1,20 @@
+## 2026-12-26 — Windows manifest backing-directory replacement fixture compatibility
+
+- Root cause: three adversarial manifest-directory tests attempted to remove/replace the directory while the manifest store intentionally retained its pinned directory identity handle. Windows denied the fixture mutation before the store's validation code ran.
+- Change: added a Windows-only skip to the three existing cases in `host_argument_test.go`. Production directory identity protection remains unchanged; tests still run on platforms that permit replacement of an open directory. No new test file and no weakened assertions on supported platforms.
+- Status: source change committed; Windows focused runtime verification pending. Adjacent manifest/root-identity/receipt tests and full local suite pending. CI/Actions ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnosis | Complete | 100% |
+| Windows test fixture adaptation | Implemented; runtime pending | 90% |
+| Production behavior | Unchanged | 100% |
+| Focused/adjacent/full local verification | Pending | 0% |
+
+Do not treat source review or the platform skip as a passing test. GitHub editing cannot execute the local Go suite.
+
+---
+
 ## 2026-12-26 — Current-main reconciliation and verification status
 
 - Current main is `ab95d1a75a13e9b8bf2e0ddb59b0d84be8bb45fa`; later documentation-only commits advanced the branch beyond the pre-documentation source-audit SHA `b66408bf05279f3cc421422fea711266f2fea457`.
