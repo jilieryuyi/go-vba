@@ -1,3 +1,13 @@
+## 2026-12-26 — Current-main reconciliation and verification status
+
+- Current main is `ab95d1a75a13e9b8bf2e0ddb59b0d84be8bb45fa`; later documentation-only commits advanced the branch beyond the pre-documentation source-audit SHA `b66408bf05279f3cc421422fea711266f2fea457`.
+- Rechecked the GoSub fixture string: the `i = 2` statement is correctly included in the VBA program and runs before the While condition is checked again. The test still asserts 11.
+- Rechecked both child process branches: Store cleanup is registered; acquired Gate and Store are explicitly closed; the expected context deadline is asserted; the child returns normally rather than calling os.Exit.
+- Rechecked the Windows native Gate opener and LockFileEx path. No source-level defect was established, and the no-delete-sharing invariant remains intact.
+- No new local test output was supplied and no Go tests can be run through the GitHub source interface. The GoSub and Windows teardown fixes remain runtime-unverified. CI/Actions ignored.
+
+Next: run the GoSub test and each competing-process test individually, recording tested SHA, Go version, OS/filesystem, and full output. If the Windows cleanup error remains, diagnose the specific handle using the new child/parent cleanup assertions before changing production code.
+
 
 ## 2026-12-26 — GoSub timeout fixture and recovery subprocess teardown
 
