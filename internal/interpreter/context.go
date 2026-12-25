@@ -7756,7 +7756,10 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 	// structured body and reach the end of the enclosing statement stream.
 	// At the root Execute boundary this is normal completion; procedure
 	// invocations consume the same signal in their activation wrapper.
-	topLevel := c.executeDepth == 0 && c.callDepth == 0
+	// Procedure activations increment callDepth and consume this signal in
+	// their activation wrapper. Root Execute owns the signal even if it is
+	// entered while another internal statement frame is suspended.
+	topLevel := c.callDepth == 0
 	var err error
 	if c.activeGoSubCursor != nil && c.activeGoSubCursorCallDepth == c.callDepth {
 		err = c.executeWithGoSubFrames(statements, c.activeGoSubCursor)
