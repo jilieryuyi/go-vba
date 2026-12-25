@@ -6808,6 +6808,14 @@ func TestHostNamedPropertySetOptionalMissingIndexKeepsFinalValueByVal(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Variant.Clone preserves the object identity but deliberately does not
+	// acquire an owned reference. Keep the source alive across every subtest
+	// with a Context-owned variable; otherwise the first ByVal activation
+	// releases its last managed reference and later subtests reuse a disposed
+	// class instance.
+	if err := ctx.DeclareVariable("source", source); err != nil {
+		t.Fatalf("retain source object for subtests: %v", err)
+	}
 	object, err := instance.Object()
 	if err != nil {
 		t.Fatal(err)
