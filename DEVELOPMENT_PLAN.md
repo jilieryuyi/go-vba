@@ -1,3 +1,38 @@
+## 2026-12-26 — Repeated failure report still executes pre-fix test source
+
+- [x] Compared the latest three reported failures against current `main` HEAD `14265be497749ffaffa1a8bd0c743d865c792ef1`.
+- [x] The commit-evidence directory replacement test begins with the Windows guard and must skip before the reported `os.Mkdir` line on Windows.
+- [x] The receipt recovery test no longer contains the reported assertion text `want initial mutation plus successor fencing no-op`; it explicitly calls `AdvanceFencingEpoch`, passes the successor lease token, and expects one Apply attempt.
+- [x] The lease-revocation test now passes its `captureRecoveryLeaseStore` into the observe wrapper; the wrapper releases the lease captured by the coordinator.
+- [x] No additional source changes made. The exact same stale failure output after the fixes is evidence of a checkout/build/test-source mismatch, not evidence that the current source failed.
+- [ ] On the Windows test machine, sync the exact branch and inspect source provenance before rerunning:
+  ```powershell
+  git fetch origin
+  git checkout main
+  git pull --ff-only origin main
+  git rev-parse HEAD
+  git status --short
+  go env GOOS GOHOSTOS
+  go version
+  git show HEAD:host_argument_test.go | Select-String 'Windows does not permit replacing a directory while the commit evidence store'
+  git show HEAD:host_argument_test.go | Select-String 'want initial mutation plus successor fencing no-op'
+  git show HEAD:host_argument_test.go | Select-String 'leaseStore: capturingLeases'
+  ```
+  The middle search should return no match; the first and third should find the new code.
+- [ ] Run the three focused tests only after confirming the checked-out HEAD is `14265be497749ffaffa1a8bd0c743d865c792ef1` or a later main commit. Capture the complete output and metadata.
+- [ ] If output still shows old assertion text after the source checks pass, inspect the actual package source/build workspace used by the test runner (duplicate worktree, copied module cache, generated source, or wrapper working directory). Do not alter production fencing or weaken identity checks to accommodate stale test output.
+- [ ] Focused, adjacent, and full local test suites remain pending. CI/Actions ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Compare repeated report with current main source | Complete; source mismatch confirmed | 100% |
+| Verify Windows checkout/build provenance | Pending user environment | 0% |
+| Focused local test verification | Blocked pending provenance | 0% |
+| Full local Go suite | Pending | 0% |
+
+No local Go tests were executed through the GitHub source interface.
+---
+
 ## 2026-12-26 — Correct commit-evidence fixture and recovery fencing regressions
 
 - [x] Added the same Windows-only directory-replacement guard to `TestFileCommitEvidenceStoreRejectsBackingDirectoryReplacedByDirectory`. Its failure occurred at `os.Mkdir` while the evidence store pins the backing-directory identity, before replacement validation could run. Production identity protection is unchanged.
