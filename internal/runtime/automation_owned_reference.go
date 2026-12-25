@@ -1115,7 +1115,10 @@ func (tx *AutomationOwnedReferenceTransaction) closeRejectedStage(owner *Automat
 	// through a non-terminal retry pass (which does not increment the terminal
 	// cleanup counter). Mark it immediate so Commit can isolate just the owners
 	// created by its callbacks, without consuming older queued obligations.
-	// During non-terminal cleanup of an active transaction, leave it for retry.
+	// Publish every rejected Stage as immediate work. The cleanup pass that
+	// invoked the reentrant callback drains it after that callback returns;
+	// overlapping passes recognize pendingImmediate and leave it to that
+	// claimant, so the same owner is never released concurrently.
 	cleanupPassActive := tx.activeCleanupOperations != 0
 	commitCleanupActive := tx.state == AutomationOwnedReferenceTransactionCommitted
 	if commitCleanupActive {
@@ -1124,7 +1127,7 @@ func (tx *AutomationOwnedReferenceTransaction) closeRejectedStage(owner *Automat
 		// until an explicit RetryCleanup acknowledges the boundary.
 		tx.cleanupRetryDeferred = true
 	}
-	if !immediate && (!cleanupPassActive || commitCleanupActive || tx.activeTerminalCleanupOperations != 0) {
+	if !immediate {
 		tx.pendingImmediate = append(tx.pendingImmediate, owner)
 	}
 	tx.mu.Unlock()
@@ -2203,6 +2206,15 @@ func (tx *AutomationOwnedReferenceTransaction) Rollback() error {
 	// operation in flight remains an explicit-retry-only boundary.
 	tx.retryDeferredCloneAtQuiescence = tx.retryDeferredCloneAtQuiescence || tx.activeStages != 0
 	owners := tx.detachPrivateOwnersLocked()
+	if tx.activeOperations != 0 {
+		// An admitted Stage/Read may still be using transaction-owned
+		// state. Keep the detached snapshots/staged owners reachable, and
+		// let the final operation hand them to the ordinary retry drain once
+		// its clone/snapshot callbacks have quiesced.
+		tx.mergePendingLocked(owners)
+		tx.mu.Unlock()
+		return nil
+	}
 	tx.mu.Unlock()
 	return tx.closeOwners(owners)
 }
