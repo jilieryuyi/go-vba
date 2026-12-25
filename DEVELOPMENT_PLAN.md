@@ -4638,3 +4638,6 @@ No Go tests were executed through the GitHub source interface. CI/Actions result
 | Full repository tests | Pending local Go execution | 0% |
 
 The two cleanup changes modify existing module tests only; no new test files were added. No Go tests were executed through the GitHub source interface. CI/Actions results remain ignored.
+
+
+- [x] Cleanup follow-up: the duplicate-marker test now restores the exact original marker bytes before calling lease Release; otherwise Release correctly rejects the deliberately modified marker as an ownership change. The deferred scope-use release is also registered immediately after BeginUse so an early test failure cannot strand the Close goroutine. Commits: `de9679b269bde504bbc3722ac8bfa08be9f1ba83`, `6848831711b51a3413d8e4ea7c565b4bf902146d`.
