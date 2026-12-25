@@ -305,19 +305,19 @@ func TestWithInsideForEachResumeNextPreservesReceiverAndEnumerator(t *testing.T)
 	if err := ctx.Execute(program); err != nil {
 		t.Fatalf("With inside For Each Resume Next: %v", err)
 	}
-	value, err := object.ReadMember("value")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, valueErr := value.Int64(); valueErr != nil || got != 3 {
-		t.Fatalf("target.Value = %v, %v; want 3", value, valueErr)
-	}
 	count, err := ctx.Resolve("count")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got, valueErr := count.Int64(); valueErr != nil || got != 2 {
 		t.Fatalf("count = %v, %v; want 2", count, valueErr)
+	}
+	value, err := object.ReadMember("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 3 {
+		t.Fatalf("target.Value = %v, %v; want 3", value, valueErr)
 	}
 	if collection.calls != 1 {
 		t.Fatalf("VBAForEach calls = %d, want 1", collection.calls)
@@ -360,7 +360,7 @@ func TestWithUDTImplicitFieldAssignmentWritesBackToOriginalVariable(t *testing.T
 			"record.Name = \"before\"\n" +
 			"With record\n" +
 			"  .Count = .Count + 3\n" +
-			"  observed = .Count\n" +
+			"  observedCount = .Count\n" +
 			"  .Name = \"after\"\n" +
 			"End With\n" +
 			"observedCount = record.Count\n" +
