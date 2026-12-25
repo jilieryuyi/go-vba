@@ -414,6 +414,9 @@ type EvaluationContext struct {
 	projectReferences        map[string]*EvaluationContext
 	// projectReferenceIdentities maps semantic alias paths to owning project identities.
 	projectReferenceIdentities map[string]string
+	projectReferenceContextMu sync.Mutex
+	projectReferenceProjects map[string]*project.Project
+	ownedProjectReferenceContexts map[string]*EvaluationContext
 	referencedEnums          []*moduleRuntime
 	externalMembers          map[string]map[string]map[string]*semantic.BoundExternalMember
 	externalMembersByIdentity map[string]map[string]map[string]*semantic.BoundExternalMember
