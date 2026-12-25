@@ -4786,3 +4786,26 @@ The two cleanup changes modify existing module tests only; no new test files wer
 | Interpreter package verification | Pending local Go execution | 0% |
 
 **Verification boundary:** source audit only. No Go tests were executed and CI/Actions remain ignored.
+
+
+## 2026-12-26 — Windows pinned-directory deletion and SAFEARRAY close deadlock
+
+- [x] Fixed the manifest-store Windows cleanup failure: pinned directory handles are now opened through `openHostArgumentTransactionStoreDirectoryPlatform`, whose Windows implementation explicitly grants `FILE_SHARE_DELETE`. The store can continue validating the original handle identity while tests or operators rename/remove the directory and replace its pathname.
+- [x] Applied the same platform-open contract to the recovery-lease store for consistent pinned-root lifecycle semantics; this avoids retaining a Windows directory handle that unintentionally blocks legitimate directory replacement.
+- [x] Fixed `BuildNativeAutomationSafeArray` admission after `BeginUse` rejects a closing scope: return the admission error immediately instead of waiting for `WaitForClose`. Waiting here deadlocked when the in-progress cleanup callback was deliberately waiting for the construction caller to return. The check remains before `SafeArrayCreate`, so no allocation occurs after close admission.
+- [x] Existing Windows regression tests already cover manifest backing-path replacement by file/directory and SAFEARRAY construction rejection during close; no new test files or weakened assertions.
+- [ ] Run focused Windows tests:
+  `go test -count=1 -run '^(TestFileMutationBatchManifestStoreRejectsBackingPathReplacedByFile|TestFileMutationBatchManifestStoreRejectsBackingDirectoryReplacedByDirectory|TestBuildNativeAutomationSafeArrayRejectsClosingScopeBeforeAllocation)$' -v -parallel=1 -timeout=1m .`
+  The SAFEARRAY test is in `internal/runtime`, so run it separately with `go test -count=1 -run '^TestBuildNativeAutomationSafeArrayRejectsClosingScopeBeforeAllocation$' -v -parallel=1 -timeout=1m ./internal/runtime`.
+- [ ] Run adjacent manifest/lease root replacement and store-close tests, then `go test ./internal/runtime` and `go test ./...` locally. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Manifest pinned-root replacement on Windows | Source fix committed | 95% source / 0% runtime |
+| Lease pinned-root lifecycle parity | Source fix committed | 95% source / 0% runtime |
+| SAFEARRAY closing-scope admission deadlock | Source fix committed | 95% source / 0% runtime |
+| Focused Windows regression tests | Pending local Windows execution | 0% |
+| OwnedReference concurrent retry timeout | Needs isolated rerun after SAFEARRAY fix; stack shows it blocked behind another test's cleanup wait | Diagnosis 60% |
+| Full local Go suite | Pending | 0% |
+
+**Verification boundary:** source changes only. No Go tests were executed in this environment; no CI/Actions results were used.
