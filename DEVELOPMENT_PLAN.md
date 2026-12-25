@@ -4521,3 +4521,21 @@ No Go tests were executed in this GitHub-only session. The source changes are co
 | Local runtime and race verification | Pending local Go execution | 0% |
 
 No code or test changes were made for this item. This is a source audit only; no Go test pass is claimed. CI/Actions results remain ignored.
+
+
+### Follow-up: concurrent Close safety for pinned durable-store roots (2026-12-25)
+
+- [x] Audited the pinned-root lifecycle in the file-backed recovery lease, mutation-batch manifest, and commit-evidence stores. Each Close previously read and nulled `rootHandle` without synchronization; two concurrent Close calls could race on the pointer and both attempt to close the same `os.File`.
+- [x] Added a per-store `closeMu` and serialized Close so concurrent calls detach/close the pinned root exactly once. The existing contract remains unchanged: callers must stop store operations before Close; this change only makes concurrent/idempotent Close calls safe.
+- [x] Added `TestFileDurableStoresCloseConcurrentlyAndIdempotently` to the existing `host_argument_test.go`. It fans out 16 concurrent Close callers per store, checks that the root handle is detached, repeats Close, and removes the root directory.
+- [ ] Run the new focused test with `-race` on Windows and a Unix host, then rerun `TestDirectorySyncModeIsExplicitAcrossDurableStores` and `TestInspectHostArgumentTransactionDurability` to verify actual directory cleanup.
+- [ ] Run the root package and `go test ./...` locally after focused tests. Do not infer race safety or Windows handle release from source review alone.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Serialize concurrent Close on lease/manifest/evidence stores | Committed to main | 100% |
+| Concurrent/idempotent Close regression coverage | Committed to main | 100% |
+| Windows/Unix focused and race verification | Pending local execution | 0% |
+| Full repository verification | Pending local execution | 0% |
+
+The change is source-reviewed and committed, but no Go tests were executed in this session. CI/Actions results remain ignored.
