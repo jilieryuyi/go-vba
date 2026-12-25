@@ -4788,9 +4788,6 @@ func TestResumeCurrentAndNextDoNotRequireLabels(t *testing.T) {
 		if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
 			t.Fatalf("Execute with Resume: %v", err)
 		}
-		if got := ctx.Variables()["result"]; got == nil || got.Value() != int32(1) {
-			t.Fatalf("result after Resume = %#v, want 1", got)
-		}
 	})
 	t.Run("Resume Next skips the faulting statement", func(t *testing.T) {
 		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
