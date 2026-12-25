@@ -7112,3 +7112,30 @@ Verification note: the new report repeats the exact pre-fix source symptoms afte
 | Full local verification | Awaiting focused tests | 0% |
 
 Verification note: these are test-fixture and assertion-precondition corrections. No production behavior was changed; the ByRef storage-boundary and nested-handler assertions remain intact.
+
+
+## 2026-12-26 — Repeated Optional ByRef report still references pre-fix source
+
+- [x] Re-fetched `internal/interpreter/procedure_optional_test.go` from live `main` at blob SHA `6c29db9eb4b8d523ed5050caf862e683d5a0abc0`.
+- [x] Confirmed the Property Set fixture declares `capturedState` (line 59), assigns `capturedState` (line 63), and its `Captured` property reads `capturedState` (line 75). The reported field/property collision for `captured` cannot occur with this source.
+- [x] Confirmed `TestOptionalByRefNestedMutationUsesIntermediateErrorHandler` declares `ReadCaptured()` and reads the module-level variable through that function (line 131); the reported direct root lookup of `captured` does not match this source.
+- [x] Confirmed `TestOptionalDefaultsEvaluateAfterExplicitArgumentsInDeclarationOrder` sets `ctx.resumeState.resumeNext = true` (line 268) and invokes `assertProcedureFrameRestored` at line 303. The report's failing source location/message corresponds to an older version of the test file, not this current file.
+- [x] Confirmed live `main` HEAD remains `1ece73cbc50267e55898f4bb92de2f19986aee20`.
+- [ ] Do not make further duplicate edits. Require the test runner to print exact HEAD and source excerpts before interpreting another report. Run with `-count=1` after `go clean -testcache`.
+- [ ] Once test output demonstrably comes from this exact source revision, investigate any remaining genuine failure. Ignore CI/Actions. No local tests were executed here.
+
+Suggested diagnostic commands:
+```sh
+git fetch origin
+git checkout main
+git reset --hard 1ece73cbc50267e55898f4bb92de2f19986aee20
+git clean -fd
+git rev-parse HEAD
+sed -n '55,80p' internal/interpreter/procedure_optional_test.go
+sed -n '116,160p' internal/interpreter/procedure_optional_test.go
+sed -n '266,305p' internal/interpreter/procedure_optional_test.go
+go clean -testcache
+go test ./internal/interpreter -run 'TestOptionalByRefAccessorNestedMutationBeforeErrorRespectsStorageBoundary|TestOptionalByRefNestedMutationUsesIntermediateErrorHandler|TestOptionalDefaultsEvaluateAfterExplicitArgumentsInDeclarationOrder' -count=1
+```
+
+Verification note: all three reported symptoms contradict the current tracked source, including the reported source line for the frame assertion. This is a source-revision mismatch, not evidence of a new production regression. No source behavior was changed in this entry.
