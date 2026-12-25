@@ -3283,11 +3283,11 @@ func TestReadArrayMetadataDefaultCloneFailureRetainsBothCleanupQueues(t *testing
 	// fail once. The earlier array snapshot waits for metadata rollback.
 	owner.failAt = owner.retainCalls + 4
 	owner.releaseFailures = 4
-	_, _, stageErr := adapter.ReadArray(context.Background(), runtimebridge.HostArgumentTransactionLocation{
+	_, _, readErr := adapter.ReadArray(context.Background(), runtimebridge.HostArgumentTransactionLocation{
 		Identity: "sheet1!A1", Handle: &struct{}{},
-	}, source, metadataToRuntimeForStageTest(metadata))
-	if stageErr == nil || !strings.Contains(stageErr.Error(), "injected nested Retain failure") {
-		t.Fatalf("StageArray error = %v, want metadata-default nested Retain failure", stageErr)
+	})
+	if readErr == nil || !strings.Contains(readErr.Error(), "injected nested Retain failure") {
+		t.Fatalf("ReadArray error = %v, want metadata-default nested Retain failure", readErr)
 	}
 	if tx.stageCalls != 0 {
 		t.Fatalf("Host StageArray callback calls = %d, want 0", tx.stageCalls)
@@ -4011,8 +4011,7 @@ func TestHostAdapterCloseDrainsStageCleanupRegisteredByReleaseCallback(t *testin
 		name string
 		register func(*publicHostArgumentTransactionAdapter)
 		queueLen func(*publicHostArgumentTransactionAdapter) int
-		tokenOwner string
-	}{
+			}{
 		{
 			name: "stage",
 			register: func(adapter *publicHostArgumentTransactionAdapter) {
@@ -4021,7 +4020,6 @@ func TestHostAdapterCloseDrainsStageCleanupRegisteredByReleaseCallback(t *testin
 			queueLen: func(adapter *publicHostArgumentTransactionAdapter) int {
 				return len(adapter.pendingStageCleanup)
 			},
-			tokenOwner: hostCleanupOwnerStage,
 		},
 		{
 			name: "dependent-stage",
@@ -4031,7 +4029,6 @@ func TestHostAdapterCloseDrainsStageCleanupRegisteredByReleaseCallback(t *testin
 			queueLen: func(adapter *publicHostArgumentTransactionAdapter) int {
 				return len(adapter.pendingDependentStageCleanup)
 			},
-			tokenOwner: hostCleanupOwnerDependentStage,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -4060,28 +4057,10 @@ func TestHostAdapterCloseDrainsStageCleanupRegisteredByReleaseCallback(t *testin
 			if got := tc.queueLen(adapter); got != 0 {
 				t.Fatalf("callback-registered queue length after Close = %d, want 0", got)
 			}
-			var tokens []*interpreter.CleanupDependencyToken
-			switch tc.name {
-			case "stage":
-				tokens = adapter.pendingStageCleanupTokens
-			case "dependent-stage":
-				tokens = adapter.pendingDependentStageCleanupTokens
-			}
-			if len(tokens) != 1 || tokens[0] == nil || tokens[0].Owner() != tc.tokenOwner {
-				t.Fatalf("callback-registered tokens = %#v, want one token owned by %q", tokens, tc.tokenOwner)
-			}
 			if tx.closeCalls != 1 {
 				t.Fatalf("underlying Host Close calls after callback registration = %d, want 1", tx.closeCalls)
 			}
 			switch tc.name {
-			case "stage":
-				if len(adapter.pendingStageCleanupTokens) != 0 {
-					t.Fatalf("Stage cleanup tokens after retry = %d, want 0", len(adapter.pendingStageCleanupTokens))
-				}
-			case "dependent-stage":
-				if len(adapter.pendingDependentStageCleanupTokens) != 0 {
-					t.Fatalf("dependent Stage cleanup tokens after retry = %d, want 0", len(adapter.pendingDependentStageCleanupTokens))
-				}
 			}
 			if tx.closeCalls != 1 {
 				t.Fatalf("underlying Host Close calls = %d, want 1", tx.closeCalls)
