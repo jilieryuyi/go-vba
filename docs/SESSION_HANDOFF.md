@@ -1795,3 +1795,11 @@ Important newly verified contract conflict:
 - Commits: `15dcc736`, `e8722680`, `735916fc`.
 - Tests remain in existing `on_error_test.go` and `gosub_test.go`; no new test files added. Go tests cannot run through this GitHub connector, so none are claimed passed.
 - Next: run the three reported tests, then adjacent GoSub/Resume tests, interpreter package, full local suite. Ignore CI/Actions.
+
+
+## 2026-12-26 — repeated 265-failure follow-up
+
+- Commit `048db91b`: inactive Resume/Error 20 precondition now runs before nested-frame bubbling, at every execution depth. The earlier fix removed static Resume-label validation but did not fix this actual execution ordering.
+- Commit `cc0050ff`: Resume 0 regression now reads quotient via `Float64`, since VBA Variant division produces Double. Prior Int64 assertion could yield zero despite a correct 5.0 result; this is a test-oracle correction, not a production behavior change.
+- GoSub For boundary: current source has worker tail + synthetic error-92 boundary + procedure tail, with no synthetic Return. Still unresolved: the reported handler/Resume Next subtest runs `afterGoSub=1`. Do not make a speculative GoSub frame pop. Next capture fault statement type/Synthetic, procedure PC, saved recovery index, GoSub return stack depth/PC before and after Resume Next, and the next dispatched statement.
+- Run the three focused tests, then adjacent GoSub/Resume, interpreter package, and full local Go suite. Ignore CI/Actions. GitHub connector cannot execute Go tests; no pass is claimed.
