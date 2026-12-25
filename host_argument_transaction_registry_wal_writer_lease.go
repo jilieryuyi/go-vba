@@ -123,7 +123,7 @@ func acquireHostArgumentTransactionWALWriterLeaseWithVerifier(
 	if err != nil {
 		return nil, fmt.Errorf("govba: encode WAL writer lease: %w", err)
 	}
-	directoryHandle, err := os.Open(filepath.Dir(lockPath))
+	directoryHandle, err := openHostArgumentTransactionStoreDirectoryPlatform(filepath.Dir(lockPath), directoryInfo)
 	if err != nil {
 		return nil, fmt.Errorf("govba: open pinned WAL writer lease directory: %w", err)
 	}
@@ -406,16 +406,13 @@ func releaseHostArgumentTransactionWALWriterLease(walPath string, lease *hostArg
 }
 
 func openVerifiedHostArgumentTransactionWALWriterLeaseDirectory(path string, expected os.FileInfo) (*os.File, os.FileInfo, error) {
-	directory, err := os.Open(path)
+	directory, err := openHostArgumentTransactionStoreDirectoryPlatform(path, expected)
 	if err != nil {
 		return nil, nil, fmt.Errorf("govba: open pinned WAL writer lease directory: %w", err)
 	}
 	info, err := directory.Stat()
 	if err != nil {
 		return nil, nil, errors.Join(fmt.Errorf("govba: inspect pinned WAL writer lease directory: %w", err), directory.Close())
-	}
-	if !info.IsDir() || (expected != nil && !os.SameFile(expected, info)) {
-		return nil, nil, errors.Join(fmt.Errorf("govba: WAL writer lease directory changed while opening; refusing cleanup"), directory.Close())
 	}
 	return directory, info, nil
 }
