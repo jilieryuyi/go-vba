@@ -1,3 +1,24 @@
+## 2026-12-26 — Make Windows WAL directory-identity regressions portable without weakening identity checks
+
+- [x] Confirmed the two rename failures occur before the assertions under test: the active WAL/pinned directory handles are intentionally kept open, but the Cygwin-backed Windows temp filesystem can reject renaming an open directory with Access Denied. The tests now skip only this explicitly unsupported filesystem operation (ERROR_ACCESS_DENIED / os.ErrPermission); all other rename errors remain fatal. Other Windows directory-replacement assertions still run on filesystems that support the operation.
+- [x] Traced the retained-directory marker-removal failure to capturing the expected marker identity with path-based os.Lstat. The Windows os.SameFile identity comparison needs a stable file ID; the test now obtains FileInfo from a handle opened relative to the pinned directory, then performs the rename/replacement and verifies deletion through that same retained directory.
+- [x] Kept all changes in the existing host_argument_platform_windows_test.go; no new test files and no production behavior or security checks were weakened.
+- [ ] Run the three focused Windows tests on a Windows filesystem that supports renaming open directories. Confirm the first two execute rather than skip there, and that the retained-directory removal test removes only the original marker.
+- [ ] Run adjacent Windows WAL path identity, writer-lease marker lifecycle, hard-link rejection, and snapshot cleanup tests.
+- [ ] Run full local go test ./... -json -timeout=300s; ignore CI/Actions.
+- [ ] Review subsequent failures and incrementally update this plan.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose open-directory rename limitation | Identified as filesystem capability boundary; targeted skip added | 100% |
+| Capture stable Windows marker identity | Updated fixture to use pinned-directory handle metadata | 100% |
+| Focused Windows regression execution | Pending suitable Windows filesystem | 0% |
+| Adjacent Windows WAL/lease tests | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+CI/Actions are intentionally ignored.
+---
+
 ## 2026-12-26 — Correct Host ByRef alias, writeback, and snapshot test contracts
 
 - [x] Corrected the array/Variant alias-preflight test to assert the established `incompatible scalar/array views` diagnostic. This remains a read/write-free preflight rejection; no production behavior was weakened.
