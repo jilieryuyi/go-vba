@@ -1,6 +1,6 @@
 ## 2026-12-26 — Continuation checkpoint: Windows lease validation blocked
 
-Current `main` head: `66ce4c3bd4a7b4ad1fdd4b894c57cc34e1c6ec72`. Re-read the current competing-process and crash-test implementations. Both competing-process tests explicitly close child Store handles; their parent paths register shared Store cleanup, and the crash-test parent registers cleanup after reopening its Store. The crash child intentionally uses abrupt process exit with a live marker.
+Code baseline inspected: `66ce4c3bd4a7b4ad1fdd4b894c57cc34e1c6ec72`; following commits in this checkpoint update documentation only. Re-read the current competing-process and crash-test implementations. Both competing-process tests explicitly close child Store handles; their parent paths register shared Store cleanup, and the crash-test parent registers cleanup after reopening its Store. The crash child intentionally uses abrupt process exit with a live marker.
 
 This session can inspect and commit repository files through GitHub, but has no connected repository shell or Windows Go runtime. A shallow clone attempt could not resolve github.com. Therefore the three focused Windows tests were not run, and source inspection is not counted as runtime verification. No production or test source changed. Do not add speculative handle cleanup or relax the Windows gate sharing invariant before a fresh Windows reproduction.
 
