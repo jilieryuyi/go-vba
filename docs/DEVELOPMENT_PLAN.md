@@ -7047,3 +7047,21 @@ Test commit: `b9793e7804298212515e44ff99747931ec1a0eca`.
 - [ ] After the focused test, run adjacent StageArray snapshot cleanup/panic regressions and the full local Go suite. Ignore CI/Actions.
 
 **Verification boundary:** the current test and production source were inspected through GitHub. No Go test was executed in this session; runtime behavior on current `main` remains unverified.
+
+
+## 2026-12-25 — Distinguish receipt recovery fencing from Host mutation replay
+
+- [x] Traced `TestReceiptAndHostRecoveryConvergeAcrossStoreReopenAfterHostEffect`: after reopening the Applying receipt under a successor lease, the executor observes `ExpectedAfter` and makes a second fenced Host call so the Host learns the successor fencing epoch.
+- [x] Confirmed the test adapter increments `attempts` for every Apply callback, including the successor's compare-and-apply no-op when Host state is already `ExpectedAfter`; its `applied` list records only effective state changes and remains exactly one entry.
+- [x] Corrected the assertion in the existing `host_argument_test.go` to expect the initial effect plus one successor fencing no-op, while retaining the strict assertion that exactly one effective Host mutation occurred. No production fencing behavior was weakened and no test file was added.
+- [ ] Run `go test -count=1 -run '^TestReceiptAndHostRecoveryConvergeAcrossStoreReopenAfterHostEffect$' -v -parallel=1 -timeout=1m .` locally.
+- [ ] Run adjacent Applying receipt reopen/recovery, fencing epoch handoff, and terminal receipt tests; then run the full local Go suite. Ignore CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Distinguish Host Apply calls from effective mutations | Diagnosis complete | 100% |
+| Correct store-reopen recovery regression assertion | Committed to main; runtime verification pending | 100% code / 0% runtime verification |
+| Focused receipt recovery and fencing tests | Pending local execution | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+**Verification boundary:** GitHub source update only. Go tests were not executed in this editing session; no test pass is claimed. CI/Actions ignored.
