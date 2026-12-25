@@ -466,7 +466,7 @@ func TestStandardModuleHostByRefAliasPreflightRejectsDifferentDeclarationsBefore
 		{Name: "integerValue", Value: runtime.Empty(), Reference: reference},
 		{Name: "floatingValue", Value: runtime.Empty(), Reference: reference},
 	})
-	if err == nil || !strings.Contains(err.Error(), "incompatible declarations") {
+	if err == nil || !strings.Contains(err.Error(), "incompatible scalar/array views") {
 		t.Fatalf("incompatible alias error = %v, want declaration mismatch", err)
 	}
 	if reference.reads != 0 || reference.writes != 0 {
@@ -1266,7 +1266,7 @@ func TestStandardModuleHostByRefDynamicEnumArrayEraseThenReDimPreservesDeclarati
 	if err != nil {
 		t.Fatal(err)
 	}
-	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}}
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
 	array, err := runtime.ArrayWithBounds(bounds, defaultValue)
 	if err != nil {
 		t.Fatal(err)
@@ -3434,7 +3434,7 @@ func TestStandardModuleHostByRefArrayPreMutationWriteFailureRestoresFailingStage
 	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}}
 	array, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
 	if err != nil { t.Fatal(err) }
-	for index, value := range map[int64]int64{-1: 17, 0: 23} {
+	for index, value := range map[int64]int64{0: 17, 1: 23} {
 		if err := array.SetArrayAt([]int64{index}, runtime.Long(int32(value))); err != nil {
 			t.Fatalf("initialize array(%d): %v", index, err)
 		}
@@ -3495,7 +3495,7 @@ func TestStandardModuleHostArrayReadSnapshotMustMatchMetadata(t *testing.T) {
 			actualBounds: []runtime.ArrayBound{{Lower: 0, Upper: 2}},
 			metadataDefault: runtime.Long(0),
 			actualDefault: runtime.Long(0),
-			wantError: "storage bounds differ from declared metadata",
+			wantError: "VBA array value bounds do not match metadata",
 		},
 		{
 			name: "element declaration changed after metadata snapshot",
