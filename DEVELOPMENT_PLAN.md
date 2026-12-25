@@ -7746,3 +7746,22 @@ Verification boundary: source changes are committed to main; no Go tests were ex
 | Interpreter package / full suite | Not run | Pending; CI ignored | 0% |
 
 **Verification boundary:** commits `e8a1cd95363efee65ef3760e5d0d84d1496f5023`, `3d03768f52342d0c741b47e6e96234e77801c55e`, and `dac231a68f0e29b18d4eec7d9e506fd639c9113c` contain the source/test changes. No Go tests were executed in this pass. The 288-failure result is supplied by the user.
+
+
+## 2026-12-26 — Reconciliation of the 287-failure report
+
+- [x] Compared the supplied failing assertions with the current GitHub `main` contents. The report still expects `afterHandler = 1`, while committed test `dac231a68f0e29b18d4eec7d9e506fd639c9113c` now explicitly expects 2 and documents why. This is a decisive source-revision mismatch: the reported test binary/source checkout does not include that commit (or the test result was produced before it was pulled).
+- [x] Confirmed current `main` contains static `ResumeLabel` validation from `e8a1cd95363efee65ef3760e5d0d84d1496f5023` and the Err.Raise-based error-92 path from `3d03768f52342d0c741b47e6e96234e77801c55e`. Since the supplied report also reproduces the pre-change nested-If expectation, it cannot establish whether these two source fixes are present in the tested checkout.
+- [ ] Before making another speculative change, synchronize the test checkout to current `main` (at least through `be562ec20d53a0247e0867bd261d8cc250d1a080`) and rerun the three focused tests. Record the tested commit SHA alongside the result.
+- [ ] If the Resume-label subtest still fails on that exact SHA, inspect the parsed AST mode and validator entry path with a focused parser/interpreter test. If the For Each case still fails, capture the concrete error chain/type at the execution-frame dispatch boundary and confirm the handler receives RuntimeError 92.
+- [ ] Only after the exact-HEAD focused run, rerun the interpreter package and full `go test ./... -json -timeout=300s`. CI/Actions remain ignored.
+
+| Work item | Current main state | Latest evidence |
+|---|---|---|
+| Static Resume label validation | Implemented | Supplied run is not confirmed against this source revision |
+| For Each error 92 trapping | Err.Raise-based path committed | Supplied run is not confirmed against this source revision |
+| Nested If Resume Next | Test expectation is 2 in current main | User report still expects 1, proving checkout mismatch |
+| GoSub continuation | Still unresolved pending exact-HEAD run | Not tested in this pass |
+| Full test suite | Not run | Await synchronized checkout |
+
+**Verification boundary:** no Go tests were run in this pass. The 287-failure report is user-provided and does not identify a commit SHA; because its nested-If expected value conflicts with current `main`, it is not evidence against the current committed source.
