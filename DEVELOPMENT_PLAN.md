@@ -6479,3 +6479,22 @@ No test success is claimed until the focused and full local suites are executed.
 | Adjacent and full local Go tests | Not run; CI ignored | 0% |
 
 Audit note: this entry does not mark any test as passing. The reported failure text is revision-inconsistent with the current `main` test files.
+## 2026-12-26 — Follow-up runtime and Host argument regressions (74 failures)
+
+- [x] Fixed the remaining Host ByRef forwarding-name defect in `internal/interpreter/host_procedure.go`: the synthesized `ProjectProcedureArgument` for a ByRef formal now carries `input.Name`, not `parameter.Name`. Positional Host calls therefore remain positional across the second binding pass; genuinely named calls retain their supplied names. This complements the earlier ByVal/Optional forwarding correction.
+- [x] Removed the unused `errors` import from `internal/interpreter/select_case_test.go`, resolving the reported interpreter package compile error.
+- [x] Updated `TestAutomationOwnedReferenceTransactionReentrantStageReleaseFailureIsRetryable` to match the documented Commit contract: Commit publishes the transaction, reports cleanup failure, and leaves retryable cleanup pending; one explicit `RetryCleanup` then succeeds. The test still verifies committed-but-incomplete status before retry and exactly two Release attempts.
+- [x] Updated the closed-scope SAFEARRAY regression to assert the current admission contract. `BuildNativeAutomationSafeArray` acquires a scope-use lease before allocation; a scope already closed must reject construction before `SafeArrayCreate`/`SafeArrayDestroy`, rather than allocating into a closed scope and expecting a late cleanup failure.
+- [ ] Run the four focused regressions on the exact updated `main` revision in a Go-capable environment. No local Go test execution is available in this session; do not report these changes as verified.
+- [ ] Review the other 71 omitted failures after the focused run, then run adjacent and full local tests. CI/Actions remain excluded.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Host ByRef positional forwarding | Fixed formal-name contamination in the ByRef adapter path; exact-head test pending | 95% |
+| Interpreter package compilation | Removed unused import reported by compiler; exact-head compile pending | 95% |
+| Reentrant Automation transaction cleanup | Test now asserts committed-with-cleanup-error and explicit retry semantics documented by Commit; exact-head test pending | 90% |
+| Closed-scope SAFEARRAY admission | Test now checks rejection before native allocation, consistent with BeginUse/Close contract; Windows test pending | 90% |
+| Remaining runtime/interpreter failures | 71 omitted cases not yet triaged | 0% |
+| Focused and full local Go tests | Not run; CI ignored | 0% |
+
+Verification note: commits in this pass are source/test corrections only. No Go test result is claimed.
