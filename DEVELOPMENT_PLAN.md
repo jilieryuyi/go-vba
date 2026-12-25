@@ -8032,3 +8032,19 @@ NaN
 | Interpreter/full suite | Not run here | 0% | Pending |
 
 **Verification boundary:** GitHub source inspection and commits only. CI/Actions are ignored, and no Go test result is inferred.
+
+
+### 2026-12-26 — Follow-up: all dynamic UDT arrays transactional; Resume source/restore consistency
+
+- [x] Expanded malformed Binary UDT short-read classification from dynamic Variant arrays only to every dynamic-array field. Fixed-element arrays such as `Long()` can have truncated/malformed dimension descriptors; these are descriptor failures, not completed fixed-layout physical EOF reads, and must leave the stream cursor and destination unchanged.
+- [x] Named Resume now probes the current frame's immutable procedure snapshot, the active procedure owner's snapshot, and the current stream, selecting the exact stream that contains the requested label. It then restores and splices that same stream. Previously lookup could consult the active owner but restoration still used the handler frame's separate snapshot, invalidating the resolved target/index.
+- [ ] Re-run `TestBinaryGetUDTDynamicArrayMalformedDescriptorsPreserveDestinationAndCursor` and `TestResumeLabelTargetsNestedIfLabel` on latest `main`.
+- [ ] Run `go test ./internal/interpreter` and `go test ./... -json -timeout=300s`. No Go tests were executed in this environment; no pass is claimed.
+
+| Work item | Implementation | Verification | Status |
+|---|---:|---:|---|
+| Dynamic UDT descriptor rollback | Treat all dynamic-array fields transactionally | 0% local test | Implemented, pending test |
+| Nested named Resume | Lookup and restore from the same matching statement snapshot | 0% local test | Implemented, pending test |
+| Interpreter/full suite | Not run here | 0% | Pending |
+
+**Verification boundary:** GitHub source edits only. The latest test report was produced against the prior commit; these newest changes are unverified. Ignore CI/Actions.
