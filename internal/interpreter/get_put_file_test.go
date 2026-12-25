@@ -7037,7 +7037,7 @@ func TestRandomGetUDTStreamDynamicArrayMalformedDescriptorPreservesDestinationAn
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx, fs := newFileIOContext()
-			const recordLength = 64
+			recordLength := len(tc.descriptor)
 			record := make([]byte, recordLength)
 			copy(record, tc.descriptor)
 			path := "random-stream-udt-invalid-descriptor.dat"
@@ -7108,7 +7108,7 @@ func TestRandomGetUDTStreamVariantBeforeMalformedDynamicArrayPreservesDestinatio
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx, fs := newFileIOContext()
-			const recordLength = 64
+			recordLength := 10 + len(tc.descriptor)
 			record := make([]byte, recordLength)
 			// Variant Currency descriptor and payload precede the malformed
 			// dynamic-array descriptor in declaration order.
