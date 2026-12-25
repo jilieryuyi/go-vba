@@ -7421,3 +7421,21 @@ Verification boundary: source changes are committed to main; no Go tests were ex
 | Full Go suite | Not run in this environment | Pending | 0% |
 
 **Verification boundary:** no Go compiler or test command was run here. These edits correct the test contract and callback fixture based on source inspection; they are not evidence of passing tests. The user's latest external report remains 310 failures. CI/Actions remain excluded.
+
+
+## 2026-12-26 — Follow-up after 306-failure report
+
+- [x] Corrected the recursive Err.Clear test's final expected value. All three recursive activations independently raise and handle their own errors (731, 732, 733); the shared observation variable is therefore expected to contain the outermost activation's final value, 733, not the deepest value 731.
+- [x] Corrected caller-frame assertions in both recursive handler tests. Their calls originate from top-level Execute without caller-side Resume Next, so the restored caller mode is disabled; use `assertProcedureFrameRestoredWithoutHandler`.
+- [x] Added diagnostic state to the secondary-error escalation test's unexpected-nil-error failure. If the outermost secondary error is still swallowed, the next run will report how many handlers executed, the last activation depth, and the final Err state.
+- [ ] Investigate and fix the remaining secondary-error escalation behavior if the focused test still reports a nil Execute error. The source path inspected shows each activation snapshots/restores `resumeExecutionState`; verify the observed handler count/depth before changing production control flow.
+- [ ] Re-run the three reported recursive tests, then the interpreter package and full suite. Ignore CI/Actions.
+
+| Work item | Source/test status | Verification | Progress |
+|---|---|---|---:|
+| Recursive Err.Clear expected value | Corrected to outermost error 733 | Pending focused test | 95% |
+| Recursive caller-mode expectations | Corrected to disabled top-level caller state | Pending focused tests | 95% |
+| Secondary-error escalation | Added diagnostics; production behavior not yet changed because the failing path needs runtime evidence | Pending focused test | 60% |
+| Full Go suite | Not run in this environment | Pending | 0% |
+
+**Verification boundary:** no Go compiler or test command was run here. The latest user-reported external result remains 306 failures. The two assertion corrections are based on the test's own recursive execution sequence; the nil-error escalation failure remains unresolved pending the new diagnostic output. CI/Actions remain excluded.
