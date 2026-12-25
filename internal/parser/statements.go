@@ -1444,6 +1444,14 @@ func (p *Parser) parseSimpleStatement() ast.Statement {
 	if target == nil {
 		return nil
 	}
+	target = p.parseStatementMemberTarget(target)
+	// In statement position, whitespace before the argument group means the
+	// parentheses belong to the argument expression ("Foo (value)"), not to
+	// the call syntax ("Foo(value)"). Preserve that distinction so ByRef
+	// binding can force the parenthesized argument into a converted temporary.
+	if p.hasSeparatedArgumentParenthesis(target) {
+		return p.parseUnparenthesizedCall(target)
+	}
 	target = p.parsePostfix(target)
 	if p.peek().Kind == token.Equal {
 		p.advance()
@@ -1554,6 +1562,14 @@ func (p *Parser) parseCallStatement() ast.Statement {
 		p.errorAt(p.peek(), diagPAR150, "expected procedure name after Call")
 		return nil
 	}
+	target = p.parseStatementMemberTarget(target)
+	if p.hasSeparatedArgumentParenthesis(target) {
+		statement := p.parseUnparenthesizedCall(target)
+		if expression, ok := statement.(*ast.ExpressionStatement); ok {
+			expression.Span.Start = start.Span.Start
+		}
+		return statement
+	}
 	target = p.parsePostfix(target)
 	if call, ok := target.(*ast.CallExpression); ok {
 		return &ast.ExpressionStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: call.GetSpan().End}}, Expression: call}
@@ -1567,6 +1583,49 @@ func (p *Parser) parseCallStatement() ast.Statement {
 	}
 	call := &ast.CallExpression{NodeBase: ast.NodeBase{Span: target.GetSpan()}, Callee: target}
 	return &ast.ExpressionStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: target.GetSpan().End}}, Expression: call}
+}
+
+
+func (p *Parser) parseStatementMemberTarget(target ast.Expression) ast.Expression {
+	for p.peek().Kind == token.Dot {
+		p.advance()
+		name := p.peek()
+		if name.Kind != token.Identifier && name.Kind != token.Keyword {
+			p.errorAt(name, diagPAR006, "expected member name after dot")
+			return target
+		}
+		p.advance()
+		target = &ast.MemberExpression{
+			NodeBase: ast.NodeBase{Span: source.Span{Start: target.GetSpan().Start, End: name.Span.End}},
+			Receiver: target,
+			Name: name.Lexeme,
+		}
+	}
+	return target
+}
+
+func (p *Parser) hasSeparatedArgumentParenthesis(target ast.Expression) bool {
+	if target == nil || p.peek().Kind != token.LeftParen ||
+		p.peek().Span.Start.Offset <= target.GetSpan().End.Offset {
+		return false
+	}
+	// Keep an array/member expression on the assignment path when the group is
+	// followed by "="; whitespace is not enough to turn an l-value into a call.
+	depth := 0
+	for i := p.current; i < len(p.tokens); i++ {
+		switch p.tokens[i].Kind {
+		case token.LeftParen:
+			depth++
+		case token.RightParen:
+			depth--
+			if depth == 0 {
+				return i+1 < len(p.tokens) && p.tokens[i+1].Kind != token.Equal
+			}
+		case token.Newline, token.EOF:
+			return false
+		}
+	}
+	return false
 }
 
 func (p *Parser) parseUnparenthesizedCall(target ast.Expression) ast.Statement {
