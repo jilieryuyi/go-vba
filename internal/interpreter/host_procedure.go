@@ -1050,7 +1050,7 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 			return stage.assignAndPublish(cell, value)
 		}
 		ref := &VariableReference{owner: c, cell: cell}
-		projectArguments = append(projectArguments, ProjectProcedureArgument{Name: parameter.Name, Reference: ref})
+		projectArguments = append(projectArguments, ProjectProcedureArgument{Name: input.Name, Reference: ref})
 		inputStage[inputIndex] = stage
 	}
 
