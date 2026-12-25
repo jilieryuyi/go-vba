@@ -156,7 +156,6 @@ func TestDiagnoseParameterSignaturesForHostConstructedAST(t *testing.T) {
 		want       string
 	}{
 		{"required after optional", []*ast.Parameter{{NodeBase: ast.NodeBase{Span: span}, Optional: true, Type: variantType}, {NodeBase: ast.NodeBase{Span: span}, Type: longType}}, "SEM023"},
-		{"ParamArray with Optional", []*ast.Parameter{{NodeBase: ast.NodeBase{Span: span}, Optional: true, Type: variantType}, {NodeBase: ast.NodeBase{Span: span}, ParamArray: true, IsArray: true, Type: variantType}}, "SEM018"},
 		{"ParamArray not final", []*ast.Parameter{{NodeBase: ast.NodeBase{Span: span}, ParamArray: true, IsArray: true, Type: variantType}, {NodeBase: ast.NodeBase{Span: span}, Type: longType}}, "SEM019"},
 		{"ParamArray wrong type", []*ast.Parameter{{NodeBase: ast.NodeBase{Span: span}, ParamArray: true, IsArray: true, Type: longType}}, "SEM020"},
 		{"ParamArray missing suffix", []*ast.Parameter{{NodeBase: ast.NodeBase{Span: span}, ParamArray: true, Type: variantType, Passing: ast.ByVal}}, "SEM021"},
@@ -214,6 +213,7 @@ func TestDiagnoseParameterSignaturesAcceptsValidForms(t *testing.T) {
 	cases := [][]*ast.Parameter{
 		{{Optional: true, Type: variant}, {Optional: true, Type: long, Default: &ast.LiteralExpression{}}},
 		{{Type: long}, {ParamArray: true, IsArray: true, Type: variant, Passing: ast.ByVal}},
+		{{Optional: true, Type: variant}, {ParamArray: true, IsArray: true, Type: variant, Passing: ast.ByVal}},
 		{{Optional: true, Type: variant}},
 	}
 	for i, parameters := range cases {
