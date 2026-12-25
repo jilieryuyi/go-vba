@@ -14872,7 +14872,17 @@ func TestRecoveryLeaseGateRootRelativeAcquisitionSerializesCompetingProcess(t *t
 		ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
 		defer cancel()
 		gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGateAtRoot(ctx, store.root, store.rootIdentity, filepath.Base(store.gatePath(request)))
-		if gate != nil { _ = gate.Close() }
+		if gate != nil {
+			if closeErr := gate.Close(); closeErr != nil {
+				os.Exit(4)
+			}
+		}
+		// Do not rely solely on process teardown for the child Store's pinned
+		// directory handle. Explicitly close it before reporting the contention
+		// result so a TempDir failure can be attributed to the gate path itself.
+		if closeErr := store.Close(); closeErr != nil {
+			os.Exit(5)
+		}
 		if errors.Is(err, context.DeadlineExceeded) { os.Exit(0) }
 		os.Exit(1)
 	}
@@ -15139,6 +15149,11 @@ func TestFileMutationBatchRecoveryLeaseExcludesCompetingProcess(t *testing.T) {
 		if err != nil { os.Exit(2) }
 		request := newCoordinatorTestRequest(t, "lease-cross-process")
 		_, err = store.Acquire(context.Background(), request)
+		// Explicitly release the child Store handle as well as the per-operation
+		// gate (Acquire owns that gate only for the duration of the call).
+		if closeErr := store.Close(); closeErr != nil {
+			os.Exit(4)
+		}
 		if errors.Is(err, ErrHostArgumentTransactionMutationBatchRecoveryOwned) { os.Exit(0) }
 		os.Exit(1)
 	}
