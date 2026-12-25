@@ -1,3 +1,24 @@
+## 2026-12-26 — Host transaction cleanup retry and dependency scheduling
+
+- [x] Corrected `TestPublicHostTransactionAdapterRetriesCloneRollbackAfterReleasePanic`: `PendingObjectReferenceCleanup.Retry` converts a Release panic into the retryable error `COM object Release panicked during clone rollback`; the test now asserts the actual contract instead of expecting a panic to escape Retry.
+- [x] Corrected `TestStageArrayMetadataDefaultReleaseFailureRetriesBeforeHostClose`: use three distinct native owner identities for array default, array element, and metadata default. This tests three independent callback leases and avoids accidental shared-reference deduplication in the fixture.
+- [x] Corrected the Stage cleanup dependency fixture: `AddCleanupDependency(dependent, prerequisite)` now marks the second token as dependent on the first, matching the intended ready-task/prerequisite ordering.
+- [x] Fixed all three cleanup retry helpers so bounded batches used by `Close` preserve a blocked result even if a sibling completes later in the same pass. Unbounded helper calls retain the prior sibling-progress behavior and return nil when progress was made.
+- [ ] Run the three focused Host tests and adjacent cleanup scheduler / clone rollback / StageArray ownership tests.
+- [ ] Run the full local suite with `go test ./... -json -timeout=300s`; continue triage of the remaining failures. CI/Actions remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Clone rollback panic expectation | Corrected; runtime pending | 85% |
+| StageArray metadata lease fixture | Corrected; runtime pending | 85% |
+| Stage cleanup dependency direction | Corrected; runtime pending | 85% |
+| Close bounded-batch blocked-state handling | Corrected; runtime pending | 85% |
+| Focused/adjacent Host tests | Pending | 0% |
+| Full local Go suite / remaining failures | Pending | 0% |
+
+Commits: `e0f63a7` (test fixtures), `4e7ec9a` (Close scheduler behavior). No new test files.
+---
+
 ## 2026-12-26 — UDT array test module-scope and frame-state assertions
 
 - [x] Fixed `TestSameNamedUDTArrayElementsRejectValuesFromDifferentProjects`: after `ExecuteModule` returns, the context correctly restores its root scope. The test now temporarily re-enters the owning `Common` module scope before resolving the module-level `items(0)` l-value, then restores the prior scope.
