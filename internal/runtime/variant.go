@@ -1603,21 +1603,13 @@ func cloneOwnedObjectReferencesShared(value Variant, tx *objectReferenceTransact
 			return Variant{}, err
 		}
 		// A paired snapshot is one callback-scoped ownership graph. Reuse
-		// a retained view when either the source leaves share an ownership
-		// close state or they resolve to the same Host object identity. This
-		// avoids redundant Retain calls for aliases repeated across an array,
-		// nested UDT fields, and paired metadata roots. Objects whose identity
-		// cannot be established safely retain the per-edge fallback behavior.
-		if shared != nil {
-			if value.objectClose != nil {
-				if existing, ok := shared[value.objectClose]; ok {
-					return existing, nil
-				}
-			}
-			if identity, identityErr := objectIdentity(object); identityErr == nil {
-				if existing, ok := shared[identity]; ok {
-					return existing, nil
-				}
+		// a retained view only when the source leaves already share the same
+		// ownership close state. Equal Host object identities can still
+		// represent distinct reference edges, each of which owns an independent
+		// native lease and must receive its own Retain/Release pair.
+		if shared != nil && value.objectClose != nil {
+			if existing, ok := shared[value.objectClose]; ok {
+				return existing, nil
 			}
 		}
 		if ownerToken != nil {
@@ -1638,9 +1630,6 @@ func cloneOwnedObjectReferencesShared(value Variant, tx *objectReferenceTransact
 			if shared != nil {
 				if value.objectClose != nil {
 					shared[value.objectClose] = cloned
-				}
-				if identity, identityErr := objectIdentity(object); identityErr == nil {
-					shared[identity] = cloned
 				}
 			}
 			return cloned, nil
@@ -1691,9 +1680,6 @@ func cloneOwnedObjectReferencesShared(value Variant, tx *objectReferenceTransact
 			if shared != nil {
 				if value.objectClose != nil {
 					shared[value.objectClose] = cloned
-				}
-				if identity, identityErr := objectIdentity(object); identityErr == nil {
-					shared[identity] = cloned
 				}
 			}
 			return cloned, nil
