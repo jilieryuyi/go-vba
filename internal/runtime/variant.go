@@ -1659,7 +1659,6 @@ func cloneOwnedObjectReferencesShared(value Variant, tx *objectReferenceTransact
 			cloned := tx.track(Variant{kind: ObjectKind, object: object, objectLease: lease, objectOwned: true, objectClose: &objectReferenceCloseState{}})
 				if shared != nil {
 					if value.objectClose != nil { shared[value.objectClose] = cloned }
-					if identity, identityErr := objectIdentity(object); identityErr == nil { shared[identity] = cloned }
 				}
 				return cloned, nil
 		}
