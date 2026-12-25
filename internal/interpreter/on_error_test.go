@@ -3235,7 +3235,7 @@ func TestCallerResumeRetriesCallAfterNestedHandlerRaisesError(t *testing.T) {
 				"Err.Raise 786, \"Leaf.Source\", \"leaf failure\"\n" +
 				"Exit Sub\n" +
 				"ChildHandler:\n" +
-				"If attempts = 1 Then\n" +
+				"If calleeAttempts = 1 Then\n" +
 				"Err.Raise 787, \"Child.Handler.Source\", \"first handler attempt fails\"\n" +
 				"End If\n" +
 				"Resume Next"),
