@@ -5589,3 +5589,22 @@ CI/Actions are intentionally ignored.
 | Adjacent codec and full Go tests | Pending local execution | 0% |
 
 CI/Actions are intentionally ignored.
+
+
+## 2026-12-26 — Host StageArray ownership and Close dependency reporting
+
+- [x] Corrected paired Variant-root cloning to share a Retain only when source leaves already carry the same ownership-close identity. Repeated occurrences of the same Host object pointer with distinct/no source lease identity now each acquire their own Retain; pointer equality alone is not ownership aliasing. Existing copied owned leaves can still share one cloned lease and close state.
+- [x] Corrected adapter Close's final pending-queue gate: when a remaining queued token is not dependency-ready, Close returns `ErrCleanupDependencyBlocked` even if another task made progress earlier in that same pass. Pending work with no blocked token remains classified as cleanup registered during Close.
+- [x] The changes address the partial Retain rollback, nested UDT Retain-count, and Stage cleanup scheduler regressions using the existing runtime and Host test files.
+- [ ] Run `TestStageArrayPartialRetainRollbackFailureIsRetriedByAdapterClose`, `TestStageArrayCallbackPanicAndSnapshotReleaseFailureRemainRetryable`, and `TestHostStageCleanupSchedulerRunsReadyTasksAndDefersBlockedPrerequisites` locally.
+- [ ] Run paired-root ownership clone tests, adjacent StageArray/Close cleanup retry tests, and the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Preserve distinct Retain leases for distinct object edges | Implemented; local verification pending | 100% |
+| Preserve sharing for genuinely aliased owned leaves | Implemented using source close-state identity; local verification pending | 100% |
+| Return dependency-blocked status from Close with sibling progress | Implemented; local verification pending | 100% |
+| Focused StageArray and scheduler regressions | Pending local execution | 0% |
+| Adjacent cleanup and full Go tests | Pending local execution | 0% |
+
+CI/Actions are intentionally ignored.
