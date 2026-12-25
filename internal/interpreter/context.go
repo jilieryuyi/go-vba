@@ -8427,10 +8427,13 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 			frame.pc = target
 			continue
 		}
-		// The active handler has now failed without a replacement handler.
-		// Clear its in-handler marker before returning the unhandled error to
-		// the caller (which may have its own enabled handler).
+		// An error raised while this procedure's handler is active cannot
+		// be routed back to the same handler. Disable that handler for the
+		// remainder of this activation before propagating the replacement
+		// error to the caller; the caller's own recovery state is restored
+		// when this procedure activation unwinds.
 		c.resumeState.handlerActive = false
+		c.resumeState.errorLabel = ""
 		return err
 	}
 	if frame.swappedScope {
