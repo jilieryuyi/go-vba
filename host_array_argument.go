@@ -47,11 +47,20 @@ func (m HostArrayArgumentMetadata) toRuntime() runtime.ArrayArgumentMetadata {
 	for i, bound := range m.Bounds {
 		bounds[i] = runtime.ArrayBound{Lower: bound.Lower, Upper: bound.Upper}
 	}
+	elementTypeIdentity := m.ElementTypeIdentity
+	// A UDT ElementDefault is itself an authoritative declaration descriptor.
+	// Older Host adapters may omit the redundant identity field, so derive it
+	// before validating the metadata against the concrete array value.
+	if elementTypeIdentity == "" && m.ElementDefault.inner.Kind() == runtime.UserDefinedKind {
+		if identity, err := m.ElementDefault.inner.UserDefinedTypeIdentity(); err == nil {
+			elementTypeIdentity = identity
+		}
+	}
 	return runtime.ArrayArgumentMetadata{
 		ElementDefault:      m.ElementDefault.inner.Clone(),
 		Fixed:               m.Fixed,
 		Bounds:              bounds,
-		ElementTypeIdentity: m.ElementTypeIdentity,
+		ElementTypeIdentity: elementTypeIdentity,
 		ObjectTypeName:      m.ObjectTypeName,
 		ObjectTypeIdentity:  m.ObjectTypeIdentity,
 	}
