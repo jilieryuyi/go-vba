@@ -1,3 +1,28 @@
+## 2026-12-26 — Fix disposed shared source object in named Property Set regression fixture
+
+- [x] Revisited the unchanged three-subtest failure after the Host Context-admission changes and traced the error to the test fixture's object lifetime, not to a Context.Close race.
+- [x] Confirmed the test creates one `source` object outside the subtest loop, then reuses `source.Clone()` in every subtest. `runtime.Variant.Clone()` preserves object identity but intentionally does not acquire an owned object-reference lease.
+- [x] The first subtest's ByVal activation owns and later releases the only managed reference to that source instance. The instance is disposed during the first subtest's cleanup; the remaining subtests then try to retain the same disposed instance and receive `ErrEvaluationContextClosed`. This matches the observed pattern: the first subtest is absent from the retained failure list while the following three fail at the same parameter-retention point.
+- [x] Fixed the existing `property_test.go` fixture by declaring the source object in the Context (`ctx.DeclareVariable("source", source)`) before entering the subtest loop. The Context-owned variable keeps the source instance alive for all subtests without changing ByVal/ByRef behavior or weakening assertions.
+- [x] No new test file. Commit: `b9361ac55eadfb20cbe7f981d04f5e54d92549da`.
+- [x] Retained the earlier shared `beginHostInvocation` Context+instance admission guard as a separate lifecycle hardening change; it was not the root cause of this repeated fixture failure.
+- [ ] Run `go test ./internal/interpreter -run '^TestHostNamedPropertySetOptionalMissingIndexKeepsFinalValueByVal$' -count=1` and confirm all four subtests pass.
+- [ ] Then run the interpreter package and full `go test ./... -json -timeout=300s` in a Go-capable environment. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Host named Property Set ByVal object retention regression | Test fixture now owns the shared source object across subtests; focused runtime verification pending | 95% |
+| Context operation admission for public Host class-member calls | Shared helper applied to public Host entry points; retained as independent lifecycle protection, runtime verification pending | 90% |
+| Recursive GoSub caller Resume Next fixture | Updated through actual VBA `On Error Resume Next` execution; runtime verification pending | 95% |
+| GoSub faulting assignment retry | Separate outstanding issue | 35% |
+| Second Selector Err.Raise propagation | Separate outstanding issue | 35% |
+| Host ParamArray argument-name discrepancy | Separate outstanding issue | 45% |
+| Focused/full local Go tests | Not run in this environment | 0% |
+
+Important correction to the previous diagnosis: the reported error string alone did not prove that the owning EvaluationContext was closing. `classInstance.RetainObjectReference()` also returns `ErrEvaluationContextClosed` when the target class instance is already disposed. In this test, the unowned Go-side Variant was reused after the first activation released the object's last managed reference. The fixture now establishes an explicit Context-owned root for the source object. Do not weaken object-retain checks or remove the ByVal activation retain. No local Go tests were run; CI/Actions remain ignored.
+
+---
+
 ## 2026-12-26 — Unify Context admission for public Host class-member calls
 
 - [x] Completed the call-site audit of exported Host-facing `classInstance` member APIs. The public member read, invoke, Let/Set, named-argument, default-member, and ByRef write-back entry points all previously relied on instance-only `beginInvocation` admission.
