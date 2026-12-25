@@ -375,12 +375,11 @@ func procedureGoSubStatefulTargetTail(target statefulBranchTarget, label string)
 	// continues in the procedure stream after that boundary; it must not
 	// manufacture a successful Return from the failed GoSub.
 	//
-	// A nested target under an outer For Each is different: the transferred
-	// tail has flattened one or more nested statement blocks and preserved
-	// every skipped loop boundary. Once Resume Next has passed the final
-	// outer For Each boundary, the GoSub transfer is complete and its caller
-	// continuation must be restored. Put that Return after all boundaries so
-	// nested For/For Each tails still raise each required error 92 first.
+	// A For Each owner differs from a numeric For owner: after Resume Next
+	// passes the final uninitialized-enumerator boundary, the GoSub transfer
+	// returns to its suspended caller. Put that Return after all nested
+	// boundaries so nested For/For Each tails still raise each required error
+	// 92 before the caller continuation is restored.
 	if _, outerForEach := target.owner.(*ast.ForEachStatement); outerForEach {
 		tail = append(tail, &ast.ReturnStatement{})
 	}
