@@ -4559,3 +4559,21 @@ The change is source-reviewed and committed, but no Go tests were executed in th
 | Evidence-backed Caller Resume regression/fix and focused verification | Pending | 0% |
 
 No Go tests were executed in this GitHub-only session. The receipt test rewrite is source-reviewed but unverified. The interpreter timeout remains unresolved; no production interpreter code was changed. CI/Actions results remain ignored.
+
+
+### Follow-up: Caller Resume condition-evaluation timeout narrowing (2026-12-25)
+
+- [x] Mapped the supplied TestCallerResumeRetriesCallAfterNestedHandlerRaisesError stack to the current internal/interpreter/context.go ast.IfStatement branch: the hot frame is c.Evaluate(branch.Condition). The goroutine is runnable, with no mutex/channel wait in the shown path; this is not the recovery-gate deadlock seen in the receipt test.
+- [x] Audited the expression path: Evaluate delegates to EvaluateExpressionWithCallAndMember; a simple calleeAttempts = 1 condition resolves identifiers through findVisibleVariable/Environment.findVariable, evaluates both binary operands, then calls runtime.EvalBinary. The test counter is a root-context variable and the registered module environment is parented to the project root. No source-level recursive expression or intentional blocking callback is present in this condition.
+- [x] Compared the nearby passing TestCallerResumeRetriesNestedProcedureCallStatement, which uses a procedure-local Static counter and a simpler child failure. The failing case differs by using a caller-root counter, a child-local On Error GoTo handler, a nested If that raises a replacement error on the first attempt, and Resume Next on the later attempt.
+- [ ] The supplied stack does not reveal whether the hot condition is repeatedly evaluated within one procedure activation, or whether successive retry activations are cycling; the full test goroutine dump and a few live state values are needed. On the exact local checkout, add temporary bounded diagnostics around the failing test / execution loop for: procedure name, activation count, calleeAttempts value, statement concrete type and source span, frame.pc, resumeState.index, handlerActive, errorLabel, and resumePending. Remove diagnostics after identifying the first repeated state transition.
+- [ ] Do not change expression evaluation, Environment parent traversal, or Resume cursor semantics until the diagnostic identifies the repeated state. Then add the smallest regression to existing on_error_test.go and fix in existing context.go; rerun the focused test with a short timeout, the adjacent Caller Resume tests, the On Error suite, and the interpreter package.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Map timeout to exact If condition-evaluation path | Complete | 100% |
+| Audit simple expression and lexical variable lookup path | Complete; no root cause established | 100% |
+| Identify repeated procedure/statement state from local diagnostics | Pending exact local reproduction | 0% |
+| Evidence-backed fix and focused interpreter verification | Pending | 0% |
+
+No interpreter production code was changed in this follow-up. No Go tests were executed in this GitHub-only session. CI/Actions results remain ignored.
