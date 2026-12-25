@@ -1,3 +1,25 @@
+## 2026-12-26 — Host cleanup retry and dependency scheduling
+
+The three reported failures were traced to two test-fixture mismatches and one lifecycle-boundary defect:
+
+1. Clone rollback Release panics are converted by `closeOwnedObjectReferencesForRollback` into retryable errors. `PendingObjectReferenceCleanup.Retry` returns that error; it does not necessarily panic through to the adapter. The assertion now checks the preserved Release-panic message.
+2. The StageArray metadata test reused one native owner for array default, array element, and metadata default. Shared-reference cloning correctly deduplicates aliases, so the fixture did not represent three independent leases. It now uses three distinct owners and verifies the metadata-default failure can be retried while the other two leases are released.
+3. The dependency test had the dependent/prerequisite arguments reversed. It now makes the second cleanup dependent on the first, so the first can run while the second remains blocked.
+4. A Close-specific scheduler issue was exposed: an entry skipped as blocked could become ready after a sibling completed, then be mistaken at the Close boundary for cleanup newly registered during Close. All three retry helpers now preserve the blocked result for explicit bounded batches (the form used by Close), while unbounded helper calls still return nil when sibling progress occurs.
+
+Commits: `e0f63a7` and `4e7ec9a`. Tests remain unexecuted in this environment; no passing result is claimed. CI/Actions are ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Clone rollback panic assertion | Corrected; runtime pending | 85% |
+| StageArray metadata fixture | Corrected; runtime pending | 85% |
+| Stage dependency direction | Corrected; runtime pending | 85% |
+| Close blocked-state preservation | Corrected; runtime pending | 85% |
+| Focused/adjacent Host tests | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+---
+
 ## 2026-12-26 — UDT array test scope and procedure-frame assertions
 
 The three newly reported failures came from test context setup and an incorrect expected caller error mode:
