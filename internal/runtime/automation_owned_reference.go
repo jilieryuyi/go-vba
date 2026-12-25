@@ -2054,7 +2054,11 @@ func (tx *AutomationOwnedReferenceTransaction) closeOwnersIsolated(owners []*Aut
 			delete(tx.pendingOrder, owner)
 		}
 		tx.mu.Unlock()
-		cleanupErr = errors.Join(cleanupErr, closeErr)
+		// A rejected Stage may be published by this owner's Release callback.
+		// Drain that newer obligation before moving on to older owners, even
+		// when the current Release failed; its own failure remains retryable.
+		immediateErr := tx.closeImmediateOwnersIsolated()
+		cleanupErr = errors.Join(cleanupErr, closeErr, immediateErr)
 	}
 	tx.mu.Lock()
 	tx.activeTerminalCleanupOperations--
@@ -2072,7 +2076,7 @@ func (tx *AutomationOwnedReferenceTransaction) closeOwnersIsolated(owners []*Aut
 	retryTerminalCloneCleanup := tx.closed &&
 		tx.state != AutomationOwnedReferenceTransactionCommitted &&
 		tx.activeOperations == 0 && tx.activeCleanupOperations == 0 &&
-		tx.activeTerminalCleanupOperations == 0 && len(tx.pendingCloneCleanup) != 0
+		tx.activeTerminalCleanupOperations == 0 && tx.hasTerminalRetryEligibleCloneLocked()
 	tx.mu.Unlock()
 	if retryTerminalCloneCleanup {
 		_, retryErr := tx.retryCleanupStatus(true)
@@ -2176,10 +2180,11 @@ func (tx *AutomationOwnedReferenceTransaction) Rollback() error {
 	tx.closed = true
 	tx.state = AutomationOwnedReferenceTransactionRolledBack
 	tx.retryCloneAfterConcurrentCommit = false
-	// A previously retained partial-Clone rollback may be retried after
-	// admitted Stage operations quiesce, but Rollback after all Stage work has
-	// completed is not itself an implicit retry boundary.
-	tx.retryDeferredCloneAtQuiescence = tx.activeStages != 0 && tx.hasTerminalRetryEligibleCloneLocked()
+	// If Rollback races an admitted Stage/StageBatch Clone, its eventual
+	// partial-Clone rollback obligation is eligible for one terminal retry
+	// after the admitted operation quiesces. A later Rollback with no Stage
+	// operation in flight remains an explicit-retry-only boundary.
+	tx.retryDeferredCloneAtQuiescence = tx.activeStages != 0
 	owners := tx.detachPrivateOwnersLocked()
 	tx.mu.Unlock()
 	return tx.closeOwners(owners)
