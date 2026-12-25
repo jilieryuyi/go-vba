@@ -176,7 +176,7 @@ func TestProcedureParamArrayRejectsAllNamedArgumentsBeforeEvaluation(t *testing.
 	if got, valueErr := counter.Int64(); valueErr != nil || got != 0 {
 		t.Fatalf("named argument expression ran before ParamArray call rejection: %v (%v)", counter, valueErr)
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }
 
 
