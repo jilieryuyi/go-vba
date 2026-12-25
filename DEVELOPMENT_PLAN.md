@@ -1,3 +1,29 @@
+## 2026-12-26 — Fix Commit cleanup retry boundary and interpreter compile error
+
+- [x] Reproduced the new report against current main source: the interpreter build error was caused by `AssignPropertyWithNamedArguments` declaring `err` with `:=` a second time after `beginHostInvocation` had already declared it. Changed the later call to assignment (`=`).
+- [x] Traced all three `internal/runtime` failures to `AutomationOwnedReferenceTransaction.Commit` invoking `retryCleanupStatusMode(true, retryReentrantOwners)` after its isolated publication cleanup batch. With `retryReentrantOwners=true`, this pass also detached ordinary pending owners, including a failed old-cell Release and owners queued independently or by a reentrant rejected Stage.
+- [x] Restricted Commit's implicit terminal retry to partial-Clone rollback scopes by calling `retryCleanupStatusMode(true, false)`. The ordinary owner queue is now reserved for explicit `RetryCleanup`, preventing a failed old owner from being attempted twice inside Commit and preventing Commit from consuming unrelated/reentrant queued cleanup.
+- [x] This preserves the existing lifecycle contract: committed state is published even when cleanup fails; cleanup remains pending until an explicit retry; `LifecycleStatus` remains `(committed, false)` while queued obligations remain.
+- [x] Reused the existing runtime regression tests in `automation_owned_reference_test.go`; no new test files and no weakened expectations.
+- [x] Commits: `ce9dc2d06c035e73725c1e70909d76bc7d89dccc` (interpreter compile fix), `79e25c5124dd941f6a87ce1aba050d622a0c8994` (Commit cleanup retry boundary).
+- [ ] Run the three focused runtime tests: `TestAutomationOwnedReferenceCommitCleanupErrorReportsCommittedState`, `TestAutomationOwnedReferenceTransactionRetryDoesNotOverlapCommitRelease`, and `TestAutomationOwnedReferenceTransactionReentrantStageDuringCommitQueuesCleanup`.
+- [ ] Run the focused named Property Set test, all `internal/runtime` and `internal/interpreter` tests, then `go test ./... -json -timeout=300s` in a Go-capable environment. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Named Property Set shared-source fixture lifetime | Context-owned fixture root added; runtime verification pending | 95% |
+| Public Host class-member Context admission | Shared Context+instance lease applied; runtime verification pending | 90% |
+| Automation owned-reference Commit cleanup isolation | Commit now retries only partial-Clone rollback scopes; focused runtime verification pending | 90% |
+| Recursive GoSub caller Resume Next fixture | Updated using actual VBA `On Error Resume Next`; runtime verification pending | 95% |
+| GoSub faulting assignment retry | Separate outstanding issue | 35% |
+| Second Selector Err.Raise propagation | Separate outstanding issue | 35% |
+| Host ParamArray argument-name discrepancy | Separate outstanding issue | 45% |
+| Focused/full local Go tests | Not run in this environment | 0% |
+
+The Commit terminal retry is intentionally narrower than public RetryCleanup: Commit owns and releases its publication batch, while ordinary pending owners (including failed Release obligations and reentrant rejected Stage values) remain queued for the caller's explicit retry boundary. Partial-Clone rollback scopes retain their separately authorized terminal retry. No local Go tests were run; CI/Actions remain ignored.
+
+---
+
 ## 2026-12-26 — Fix disposed shared source object in named Property Set regression fixture
 
 - [x] Revisited the unchanged three-subtest failure after the Host Context-admission changes and traced the error to the test fixture's object lifetime, not to a Context.Close race.
