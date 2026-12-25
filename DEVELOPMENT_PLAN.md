@@ -7059,3 +7059,37 @@ Verification note: the current report reduced failures from 340 to 339 but repea
 | Full local verification | Awaiting focused tests | 0% |
 
 Verification note: these three failures were test/expectation defects exposed after the earlier semantic-layer fix. No production runtime change was justified by this batch. The required-before-Optional validation remains intentionally strict; Optional-before-final-ParamArray remains accepted.
+
+
+## 2026-12-26 — Reconcile repeated Optional/ParamArray failures against live main
+
+- [x] Re-fetched all three affected test sections from live `main`; the previous fixes are present at blob SHAs `e2347ba73263b3333edf9ba211437a1a85ea3c0c` (`procedure_optional_test.go`) and `67a95620173c9c933dd84b5c11da23633559547e` (`procedure_test.go`).
+- [x] Confirmed the live test declaration orders `explicitValue` before the two Optional parameters; the reported error says it follows Optional, which cannot arise from this live test source.
+- [x] Confirmed the live ParamArray function body reads `values(0)` and `values(1)`; the report's out-of-range index 2 corresponds to the older body.
+- [x] Confirmed the live test is now named `TestRequiredParametersMustPrecedeOptionalParameters` and contains only the still-invalid required-after-Optional case. The reported old test name and obsolete subtest are absent.
+- [x] Confirmed live `main` HEAD remains `b84d0feda26c7bab134c49f02d8221c68f1c69f1`; the reported three failures are conclusively from a stale source checkout or stale test binary, not current main.
+- [ ] Do not make duplicate source edits for these already-correct cases. Synchronize the test runner to the exact HEAD below, clear Go test cache, and rerun focused tests. Capture the HEAD and source snippets alongside test output.
+- [ ] Once these three stale failures disappear, continue with the next failure from the synchronized full suite. Ignore CI/Actions. No local tests were executed here and no pass is claimed.
+
+Suggested runner synchronization:
+```sh
+git fetch origin
+git checkout main
+git reset --hard b84d0feda26c7bab134c49f02d8221c68f1c69f1
+git clean -fd
+git rev-parse HEAD
+grep -n -A18 'func TestOptionalDefaultsEvaluateAfterExplicitArgumentsInDeclarationOrder' internal/interpreter/procedure_optional_test.go
+grep -n -A16 'func TestProcedureOptionalOmissionBeforeParamArray' internal/interpreter/procedure_optional_test.go
+grep -n 'func TestRequiredParametersMustPrecedeOptionalParameters' internal/interpreter/procedure_test.go
+go clean -testcache
+go test ./internal/interpreter -run 'TestOptionalDefaultsEvaluateAfterExplicitArgumentsInDeclarationOrder|TestProcedureOptionalOmissionBeforeParamArray|TestRequiredParametersMustPrecedeOptionalParameters' -count=1
+```
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Live-main source verification for three repeated failures | Confirmed corrected | 100% |
+| Duplicate source modifications | Not applicable; intentionally avoided | 100% |
+| Runner exact-HEAD synchronization | Awaiting user test environment | 0% |
+| Continue with next genuine failure | Blocked on synchronized test output | 0% |
+
+Verification note: the new report repeats the exact pre-fix source symptoms after commits `4eea5a59` and `2d2e4728` were already present on main. The contradictory source evidence is sufficient to identify stale checkout/build input; changing runtime behavior or weakening validation would be incorrect.
