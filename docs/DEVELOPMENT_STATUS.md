@@ -1,3 +1,13 @@
+## 2026-12-26 — Windows recovery-gate replacement fixture and subprocess cleanup update
+
+Committed test-only corrections in `host_argument_test.go` (commit `0d00a180d25f187322dcafbfec07701bbe1818c1`):
+
+1. Gate-entry replacement: the production gate deliberately denies delete sharing, so a live production gate handle cannot be renamed on Windows. The identity-validation test now uses a normal shared-delete test handle to create the adversarial replacement, then checks the root-relative validator rejects it.
+2. Root replacement: the test now pins the original directory handle across rename/recreate and captures identity from that pinned handle, preventing immediate filesystem directory-ID reuse from invalidating the fixture.
+3. Competing process teardown: the child explicitly closes its Store before `os.Exit`; the parent registers the shared Store cleanup helper. This addresses the visible TempDir handle leak in `TestRecoveryLeaseGateSerializesCompetingProcess`.
+
+No production lock behavior changed. The test changes are not yet run on Windows. Next: run the three affected tests individually with `-count=1 -parallel=1 -v`, capture OS/Go/SHA/full output, then diagnose any remaining identity or native-handle failure before running adjacent and full local tests. CI/Actions ignored.
+
 ## 2026-12-26 — Latest local-suite report: timeout with root-relative recovery-gate test active
 
 The latest supplied report says `go test ./... -json -timeout=300s` exceeded 5m15s, exited 1, and summarized 500 failures. The retained visible test was `TestRecoveryLeaseGateRootRelativeAcquisitionSerializesCompetingProcess` at `=== RUN`; the excerpt does not include its terminal error or stack trace. Treat the 500 count as a suite-level report, not 500 independently diagnosed defects.
