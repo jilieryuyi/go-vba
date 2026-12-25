@@ -1,3 +1,28 @@
+## 2026-12-26 — Host named Property Set fails while retaining ByVal object argument (393 failures)
+
+- [x] Matched the reported file, test, subtest group, and line 6861 against the current remote `main` source; the failure is present in the checked-in `TestHostNamedPropertySetOptionalMissingIndexKeepsFinalValueByVal` fixture.
+- [x] Traced the reported error to the activation-parameter declaration boundary: `Environment.declare` calls `cloneEnvironmentOwnedObjectReferences` for `newValue`, which calls `runtime.CloneOwnedObjectReferencesFor`; the class-instance owner callback `RetainObjectReferenceFor` then calls `o.context.beginOperation()` and returns `ErrEvaluationContextClosed` before the Property Set body can run.
+- [x] Confirmed the failing parameter is the final scalar Property Set value parameter. `invokeNamedProcedure` deliberately forces this final parameter ByVal, so it must receive an independently retained object-reference graph even though the supplied Host reference is not read or written.
+- [x] Confirmed `EvaluationContext.beginOperation` rejects when `closingState` is set (unless teardown depth is active), and `EvaluationContext.Close` is the path that seals that state. The immediate error therefore means the referenced class instance's owning Context is already closing/closed at the moment the activation tries to retain the ByVal value.
+- [ ] Establish why that Context has entered closing state in this test: inspect the state immediately before each subtest call and after the preceding successful subtest; if it is still open, trace any reentrant/concurrent `Close` admission during the host invocation. Do not infer this from the overall 393-failure count.
+- [ ] Audit the public class-member Host admission boundary. `classInstance.beginInvocation` increments the instance's active invocation count, while `EvaluationContext.sealOperationsForClose` gates on `activeOperations`; verify whether the class-member call also needs a Context operation lease so `Close` cannot seal admission between invocation start and ByVal argument retention.
+- [ ] Keep the test in existing `property_test.go`; add only narrow lifecycle diagnostics if needed. Do not weaken ByVal semantics or bypass object-reference retention.
+- [ ] Run the exact focused test (including all four subtests), then the interpreter package and full `go test ./... -json -timeout=300s` in a Go-capable environment. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Host named Property Set ByVal object retention | Failure localized to activation variable declaration and owner-aware retain; reason Context is closing not yet established | 45% |
+| Context operation admission for class-member Host calls | Potential lifecycle gap identified; needs call-site audit and concurrency proof | 30% |
+| Recursive GoSub caller Resume Next fixture | Updated through actual VBA `On Error Resume Next` execution; runtime verification pending | 95% |
+| GoSub faulting assignment retry | Separate outstanding issue | 35% |
+| Second Selector Err.Raise propagation | Separate outstanding issue | 35% |
+| Host ParamArray argument-name discrepancy | Separate outstanding issue | 45% |
+| Focused/full local Go tests | Not run in this environment | 0% |
+
+No production change is made in this pass because the error establishes that the referenced object's Context is closing, but the current source inspection has not established who initiated `EvaluationContext.Close` or whether this is a lifecycle race. The next change must preserve the final Property Set value's ByVal ownership and must be based on that missing transition evidence. No local Go tests were run; CI/Actions remain ignored.
+
+---
+
 ## 2026-12-26 — Establish caller Resume Next through VBA execution
 
 - [x] Re-examined the reported assertion against the shared helper in `procedure_error_state_test.go`: `assertProcedureFrameRestored` requires `resumeNext=true`, empty `errorLabel`, and inactive handler state.
