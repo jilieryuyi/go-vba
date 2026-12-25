@@ -1,3 +1,23 @@
+## 2026-12-26 — Follow-up: static setup and Optional declaration test corrections
+
+- [x] `TestInvalidFunctionReturnTypeDoesNotAllocateStaticEnvironment`: unknown return types are rejected during `RegisterModule`, before a module runtime or procedure is published. The test now asserts the declaration diagnostic, atomic registration, and unchanged execution/caller state instead of expecting an invalid declaration to become callable and fail during invocation.
+- [x] `TestOptionalTypedParameterRequiresDefault`: Optional non-Variant parameters without defaults are rejected during procedure registration. The test now asserts the declaration-time diagnostic and absence of partial procedure registration.
+- [x] `TestStaticFunctionPanicUnwindsFrameAndPreservesStaticLocals`: direct `invokeProcedureDeclaration` calls have no caller Resume Next handler installed. The test incorrectly used `assertProcedureFrameRestored` (which requires Resume Next=true); it now uses `assertProcedureFrameRestoredWithoutHandler` after both panic unwind and successful retry. This fixes the test expectation without weakening the frame-restoration checks.
+- [x] Changes remain in existing `procedure_test.go` and `procedure_static_setup_transaction_test.go`; no new test files. Commits: `777db2cc346bbfbcdc16b9ed032bc375c1d95a24`, `e4060f4430aac095944d728b9743b6ef3cfc7f32`, `e67441743e9c97faa591c84551d4b68b5245ae0f`.
+- [ ] Run the three focused tests against current `main`, then the interpreter package and full repository suite.
+- [ ] Continue from remaining failures after exact-HEAD validation. CI/Actions remain ignored; no local Go test execution is available/claimed.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Invalid function return type registration test | Updated to early validation/atomicity | 98% |
+| Static panic caller error mode | Corrected no-handler expectation on both unwind paths | 98% |
+| Optional typed parameter test | Updated to declaration-time validation | 98% |
+| Focused/interpreter/full local tests | Pending execution on current main | 0% |
+
+Verification note: the first and third reported failures were outdated call-time expectations; the static panic failure was a mismatched assertion helper (it expected an installed Resume Next handler although this test invokes the procedure directly). No production runtime behavior was changed and no test pass is claimed.
+
+---
+
 ## 2026-12-26 — Reconcile repeated procedure-test report against main
 
 - [x] Rechecked the repository's live `main` HEAD: `56128830c336b7978e6662926ef864db817f5aee`.
