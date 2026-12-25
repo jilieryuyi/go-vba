@@ -1,3 +1,35 @@
+## 2026-12-26 — StageBatch partial-Clone retry boundary and WaitForClose test race
+
+- [x] Investigated the reported StageBatch failures in `TestAutomationOwnedReferenceStageBatchCloneFailureDefersPartialRollbackRetry` and `TestAutomationOwnedReferenceTransactionStageBatchRetainsMixedCloneRollbackAndOwnerCleanup`. Both came from the same behavior: after `NewAutomationOwnedValue` had already attempted rollback for a failed partial Clone, StageBatch sent the shared pending queues through `RetryCleanupStatus`, invoking the failed Clone rollback again before StageBatch returned.
+- [x] Changed StageBatch's failed-Clone path to mark a retained partial rollback as deferred for the caller's explicit `RetryCleanup` boundary. Successfully cloned peers are released through `closeOwnersIsolated`, preserving their cleanup progress without draining/retrying the partial Clone scope. This applies to any retained failed partial-Clone scope, whether the first cleanup returned an error or panicked.
+- [x] Kept the existing regression tests and their strict call-count/order assertions; no new test file was added. The expected behavior remains one initial partial rollback attempt, independent peer cleanup, and a second partial rollback attempt only at explicit retry (or the established terminal quiescence handoff).
+- [x] Investigated `TestAutomationResourceScopeWaitForCloseWaitsForLeaseAndCleanup`. Its waiter could start before the concurrent Close goroutine published `closing`, in which case WaitForClose correctly observed no active close request and returned. Added the existing `waitForAutomationScopeClosing` synchronization before starting the waiter; the test now specifically checks the active-lease and active-cleanup states.
+- [ ] Run the two StageBatch regressions and WaitForClose regression on the user's local environment. This repository integration cannot execute Go tests.
+- [ ] Run adjacent runtime cleanup tests, then the full local suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| StageBatch partial-Clone retry isolation | Implemented; runtime pending | 90% |
+| WaitForClose test synchronization | Implemented; runtime pending | 90% |
+| Focused runtime verification | Pending | 0% |
+| Adjacent runtime cleanup verification | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+| Earlier GoSub / Recovery Gate verification | Pending | 0% |
+
+User's latest local run reported a full-suite timeout after 5m15s and 493 failing tests, with the three surfaced failures in the two StageBatch tests and the WaitForClose lease test. Those are the concrete items addressed in this checkpoint; the aggregate count is not evidence that the remaining tests have been diagnosed.
+
+Recommended focused commands on current `main`:
+
+```powershell
+go test -count=1 -run='^(TestAutomationOwnedReferenceStageBatchCloneFailureDefersPartialRollbackRetry|TestAutomationOwnedReferenceTransactionStageBatchRetainsMixedCloneRollbackAndOwnerCleanup)$' -v -parallel=1 -timeout=30s ./internal/runtime
+
+go test -count=1 -run='^TestAutomationResourceScopeWaitForCloseWaitsForLeaseAndCleanup$' -v -parallel=1 -timeout=30s ./internal/runtime
+```
+
+No Go tests were executed in this repository integration. Do not report these changes as runtime-verified until the focused local runs complete.
+
+---
+
 ## 2026-12-26 — Corrected placement of outer-loop assertion
 
 - [x] Follow-up review caught that the prior assertion edit had matched an earlier structurally similar GoTo/For test instead of the intended GoSub regression. Removed it from `TestGoToIntoForBodyPreservesNestedWithReceiver` and placed it inside `TestGoSubReturnRestoresNestedLoopAndWithExecutionFrame`, immediately after the `target.Value == 11` assertion.
