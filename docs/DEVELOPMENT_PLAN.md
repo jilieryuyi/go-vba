@@ -9070,3 +9070,19 @@ No Go tests were executed through GitHub source access.
 | Focused / full interpreter verification | 0% | 0% | Pending |
 
 **Verification boundary:** GitHub source connector cannot run Go tests. No test pass is claimed. Reported 271 failures are local test feedback; CI/Actions remain ignored.
+
+
+### 2026-12-26 — For Each GoSub Resume Next dispatch follow-up (reported 269 failures)
+
+- [x] Rechecked the repeated failures against the committed For Each tail marker. The synthetic `ReturnStatement` after the final synthetic error-92 boundary was not reliably dispatched by the ordinary Resume Next PC advance in these recovery paths.
+- [x] Added an explicit Resume Next completion path in `executeWithGoSubFramesMode`: when the faulting statement is a synthetic error boundary and the immediately following statement is the GoSub-tail Return marker, consume the saved GoSub return frame and restore its statement stream, labels, scope flag, and caller PC as part of Resume Next. Intermediate nested error-92 boundaries are unaffected because their next statement is not the Return marker; numeric For tails remain unchanged because they do not carry the marker. Commit: `2d11628f`.
+- [ ] Run the three reported tests and direct For Each baseline: `TestGoSubIntoSelectCaseInsideForEachPreservesUninitializedBoundary`, `TestGoSubIntoDoInsideForEachPreservesLoopAndEnumeratorBoundaries`, `TestGoSubIntoNestedForPreservesEveryUninitializedLoopBoundary`, `TestGoSubIntoForEachBodyReportsUninitializedLoopThroughOnError`.
+- [ ] Also rerun `TestProcedureGoSubForBoundaryErrorUsesOnErrorHandler` to ensure numeric For behavior remains unchanged, then adjacent GoSub tests, interpreter package, and full suite.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Explicit Resume Next return at final For Each boundary | 100% candidate fix | 0% | Source committed; tests pending |
+| Preserve intermediate nested boundaries and numeric For semantics | 100% candidate fix | 0% | Regression verification pending |
+| Focused / full interpreter verification | 0% | 0% | Pending |
+
+**Verification boundary:** GitHub source connector cannot execute Go tests. No pass is claimed. CI/Actions remain ignored.
