@@ -2578,3 +2578,12 @@ The same three failures were reported again after the fixes were committed. Curr
 - A `classInterfaceView` receiver in a source expression is routed by `context.go` to `view.invokeCall`. The current implementation temporarily sets the receiver as `currentObject` in the declaring project context before dispatching to the Private implementation.
 
 These source paths should not produce the reported errors. The next required evidence is the local HEAD and the exact local file contents. Compare against main HEAD `4eaa766aacbf24e5facca120ef8a16d262d713d3` before changing code further. No tests are claimed to pass; no Go tests were executed here. CI/Actions remain out of scope.
+
+
+## 2026-12-26 — Project reference bootstrap and ByVal UDT fixture
+
+Fixed bootstrap's assumption that every loaded VBA project reference must have a runtime `EvaluationContext`. Some references exist solely to resolve qualified UDT/Enum declarations or discover/register referenced Class dependencies; these dependencies are imported into the consumer context and do not require runtime project dispatch. Missing runtime contexts are now tolerated, while supplied contexts still undergo identity checks and execution-graph preflight and are registered for runtime dispatch.
+
+The UDT identity test was also corrected: it declared a ByVal parameter but passed a `VariableReference`, which the public bridge intentionally rejects. It now reads the source cell and passes the detached `runtime.Variant`, preserving the UDT's project-scoped identity without violating ByVal semantics. Existing negative coverage for ByVal references remains intact.
+
+Commits: `bd94a5a5` (bootstrap), `d33ef24c` (test fixture). Focused and full Go tests remain unverified; no Go test execution was available here. CI/Actions remain out of scope.
