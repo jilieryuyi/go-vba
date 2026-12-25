@@ -1,3 +1,23 @@
+## 2026-12-26 — Latest interpreter fixes on main
+
+Three newly reported failures have been addressed:
+
+1. `TestVariantFunctionArrayReturnCanBeAssignedThenPassedByRef`: ByRef Variant array parameters now accept an addressable Variant cell whose current value is actually an Array, even when the cell has no declared-array metadata. A scalar Variant still fails the runtime Array check.
+2. `TestRegisterModuleValidatesUnusedUDTDeclarations/recursive_value_type`: module registration now rejects recursive UDT value graphs even if the declarations are unused.
+3. `TestMixedByRefUDTArrayAliasesAndByValSnapshotAcrossFrames`: the scenario installs no caller error handler; its final assertion now uses `assertProcedureFrameRestoredWithoutHandler`, matching the expected ResumeNext=false state.
+
+Commits: `4700baa`, `b860936`. All edits are on `main`; tests remain consolidated in the existing `udt_test.go`. Runtime tests have not been run through the GitHub source connector. Local focused, adjacent, and full-suite verification remain pending. CI/Actions are ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Variant-held Array ByRef binding | Committed; runtime pending | 85% |
+| Strict recursive UDT validation | Committed; runtime pending | 85% |
+| Correct caller error-mode test assertion | Committed; runtime pending | 90% |
+| Focused/adjacent tests | Pending | 0% |
+| Full local suite | Pending | 0% |
+
+---
+
 ## 2026-12-26 — Repeated failures indicate a stale or different tested checkout
 
 The latest supplied output still reports the pre-fix forms of all three failures. This does not match the current GitHub `main` source:
