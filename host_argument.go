@@ -1024,8 +1024,6 @@ func (t *publicHostArgumentTransactionAdapter) Close() error {
 	// operations have completed. Cleanup callbacks may register more work,
 	// but those new obligations belong to the next Close attempt.
 	cloneBatch := len(t.pendingCloneCleanup)
-	stageBatch := len(t.pendingStageCleanup)
-	dependentStageBatch := len(t.pendingDependentStageCleanup)
 	t.mu.Unlock()
 
 	// Do not close the underlying Host transaction while callback-snapshot
@@ -1038,13 +1036,20 @@ func (t *publicHostArgumentTransactionAdapter) Close() error {
 	// callers stop retrying after observing the first error. Each helper
 	// preserves only its failed entries, so joining both errors is safe.
 	cloneCleanupErr := t.retryPendingCloneCleanup(cloneBatch)
-	// Queue limits were captured before invoking any Release callback. Thus
-	// re-entrant registrations remain queued for the next Close pass even when
-	// their destination queue has not yet been visited.
+	// Capture each later queue only after the preceding queue has drained.
+	// Release callbacks in Clone Rollback may register Stage snapshots, and
+	// those obligations can safely be processed in this same pass. Registrations
+	// into an already-visited queue remain pending for the next Close attempt.
+	t.mu.Lock()
+	stageBatch := len(t.pendingStageCleanup)
+	t.mu.Unlock()
 	stageCleanupErr := t.retryPendingStageCleanup(stageBatch)
-	// The dependency registry, rather than queue order, decides which captured
-	// dependent Stage snapshots are safe to release. New registrations are
-	// excluded by dependentStageBatch and will be retried by the next Close.
+	// Apply the same rule to dependent Stage snapshots registered by callbacks
+	// while draining the ordinary Stage queue. Dependency readiness still
+	// determines whether each captured snapshot may be released.
+	t.mu.Lock()
+	dependentStageBatch := len(t.pendingDependentStageCleanup)
+	t.mu.Unlock()
 	dependentStageCleanupErr := t.retryPendingDependentStageCleanup(dependentStageBatch)
 	if cleanupErr := errors.Join(cloneCleanupErr, stageCleanupErr, dependentStageCleanupErr); cleanupErr != nil {
 		t.mu.Lock()
