@@ -444,10 +444,20 @@ func TestSelectCaseGoSubErrorHandlerResumeRetriesFaultingStatement(t *testing.T)
 	if err := ctx.Execute(parseStatementsForContext("Run")); err != nil {
 		t.Fatalf("Run with Resume retry from GoSub error handler: %v", err)
 	}
+	// The VBA / operator promotes its result to Double. DeclareVariable
+	// seeds a Variant cell; it does not declare a Long-typed VBA variable, so
+	// verify the numeric result without incorrectly requiring an integral
+	// Variant subtype.
+	workerValue, err := ctx.Resolve("workerValue")
+	if err != nil {
+		t.Fatalf("resolve workerValue: %v", err)
+	}
+	if got, valueErr := workerValue.Float64(); valueErr != nil || got != 5 {
+		t.Errorf("workerValue = %v, %v; want numeric value 5", workerValue, valueErr)
+	}
 	for name, want := range map[string]int64{
 		"workerBefore": 1,
 		"workerAfter": 1,
-		"workerValue": 5,
 		"divisor": 2,
 		"caseTail": 1,
 		"caseElse": 0,
