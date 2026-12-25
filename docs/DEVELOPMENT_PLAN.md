@@ -7103,3 +7103,21 @@ Test commit: `b9793e7804298212515e44ff99747931ec1a0eca`.
 | Adjacent and full local suite | Pending focused verification | 0% |
 
 **Verification boundary:** GitHub source edits only; no local Go tests executed in this session. The supplied full-suite count is not treated as a reliable inventory beyond the three retained failures. CI/Actions ignored.
+
+
+## 2026-12-25 — Correct the malformed UDT stream boundary and stabilize nested Resume regression
+
+- [x] Corrected the UDT malformed-payload fixture: a truncated dynamic-array element must be the final serialized field. The previous fixture placed `Tail` after a variable-length array, so the array decoder could consume subsequent bytes as the missing Long payload and the test was not actually isolating the intended malformed element. The revised field order is `Prefix`, `Tail`, `Values`; the record is 26 bytes and the malformed Variant Long payload is physically truncated at the end of the record. This preserves a preexisting Tail value while testing a complete Random record containing a malformed final array element.
+- [x] Simplified `TestCallerResumeRetriesCallAfterNestedHandlerRaisesError` to gate the child handler's first-failure branch on the already asserted shared `calleeAttempts` counter, removing the redundant `Static attempts` local. The test now isolates caller Resume retry behavior from Static-local initialization/persistence semantics.
+- [ ] Verify the revised UDT Binary/Random regression and nested Resume retry test locally. If Resume still loops, inspect the new trace before changing interpreter control-flow logic.
+- [ ] Run adjacent UDT stream and On Error/Resume tests, then full local `go test ./...`; ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| UDT malformed element wire fixture | Reordered trailing field and corrected record size; runtime verification pending | 100% code |
+| Nested Resume retry test isolation | Uses shared invocation count; runtime verification pending | 100% code |
+| Resume interpreter control-flow fix | Not yet justified by verified isolated regression | 0% |
+| Focused regression verification | Pending local execution | 0% |
+| Adjacent and full local suite | Pending focused verification | 0% |
+
+**Verification boundary:** two test-only source changes committed to `main`; no local Go tests executed in this session. The supplied 256-failure aggregate is not independently diagnosed from the three retained cases. CI/Actions ignored.
