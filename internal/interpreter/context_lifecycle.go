@@ -358,7 +358,7 @@ func (c *EvaluationContext) trackLValueCleanup(value runtime.Variant) trackedVar
 	token, err := c.cleanupDependencies.Register(cleanupOwnerLValue)
 	if err != nil {
 		c.recordCleanupRegistrationError(fmt.Errorf("register LValue cleanup dependency: %w", err))
-		return trackedVariantCleanup{value: value}
+		return trackedVariantCleanup{value: value, deferred: c.lvalueCleanupDraining}
 	}
 	return trackedVariantCleanup{value: value, token: token, deferred: c.lvalueCleanupDraining}
 }
@@ -1412,18 +1412,30 @@ func (c *EvaluationContext) Close() error {
 	}
 	// Keep held entries visible in the pending queue, but do not execute them
 	// until the older generation has completed successfully.
-	c.lvalueCleanupDraining = true
-	remainingLValues, cleanupErr := drainContextCleanupBatch(eligibleLValues, func(entry trackedVariantCleanup) error {
-		if entry.token != nil && entry.token.IsCompleted() { return nil }
-		if err := requireCleanupTokenReady(entry.token, "persistent l-value"); err != nil { return err }
-		if err := closeOwnedObjectReferencesSafely(entry.value); err != nil {
-			if entry.token != nil { entry.token.RecordFailure(err) }
-			return fmt.Errorf("retry persistent l-value cleanup: %w", err)
-		}
-		if entry.token != nil { entry.token.Complete() }
-		return nil
-	})
-	c.lvalueCleanupDraining = false
+	var remainingLValues []trackedVariantCleanup
+	var cleanupErr error
+	func() {
+		c.lvalueCleanupDraining = true
+		defer func() { c.lvalueCleanupDraining = false }()
+		remainingLValues, cleanupErr = drainContextCleanupBatch(eligibleLValues, func(entry trackedVariantCleanup) error {
+			if entry.token != nil && entry.token.IsCompleted() {
+				return nil
+			}
+			if err := requireCleanupTokenReady(entry.token, "persistent l-value"); err != nil {
+				return err
+			}
+			if err := closeOwnedObjectReferencesSafely(entry.value); err != nil {
+				if entry.token != nil {
+					entry.token.RecordFailure(err)
+				}
+				return fmt.Errorf("retry persistent l-value cleanup: %w", err)
+			}
+			if entry.token != nil {
+				entry.token.Complete()
+			}
+			return nil
+		})
+	}()
 	reentrantLValues := c.pendingLValueCleanup
 	c.pendingLValueCleanup = append(remainingLValues, heldLValues...)
 	c.pendingLValueCleanup = append(c.pendingLValueCleanup, reentrantLValues...)
