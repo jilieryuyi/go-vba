@@ -1,3 +1,11 @@
+## 2026-12-26 — Continuation checkpoint: Windows lease validation blocked
+
+Current `main` head: `66ce4c3bd4a7b4ad1fdd4b894c57cc34e1c6ec72`. Re-read the current competing-process and crash-test implementations. Both competing-process tests explicitly close child Store handles; their parent paths register shared Store cleanup, and the crash-test parent registers cleanup after reopening its Store. The crash child intentionally uses abrupt process exit with a live marker.
+
+This session can inspect and commit repository files through GitHub, but has no connected repository shell or Windows Go runtime. A shallow clone attempt could not resolve github.com. Therefore the three focused Windows tests were not run, and source inspection is not counted as runtime verification. No production or test source changed. Do not add speculative handle cleanup or relax the Windows gate sharing invariant before a fresh Windows reproduction.
+
+Next: run the three focused tests against the exact head above; if TempDir removal still fails, instrument root/gate/marker native handle lifetimes. Only then proceed to adjacent recovery tests and the full local Go suite. CI/Actions ignored.
+
 ## 2026-12-26 — Repeated Windows lease failure report
 
 The latest report repeats the previous three failure records verbatim, including identical TempDir names and durations. Rechecked main: the two competing-process child branches explicitly call Store.Close(), and all three parent tests register the shared Store cleanup helper. The report therefore cannot yet establish whether commit 0ac3587 was included in the tested checkout.
