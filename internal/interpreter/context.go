@@ -8433,14 +8433,21 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 					if nestedContinuation != nil && nestedContinuation.line > 0 {
 						line = nestedContinuation.line
 					}
-					// The replay runs at the procedure frame's own scope. Nested
-					// With receivers are rebuilt when the retried statement
-					// re-enters them, so the base stack is this frame's.
+					// Keep the deepest With context captured by the nested frame.
+					// A replay tail may be wrapped in a BlockStatement when it cannot
+					// be structurally reattached to its With owner; in that case the
+					// block itself cannot rebuild the implicit receiver.
+					withStack := cloneWithReceiverStack(c.withStack)
+					withCellStack := append([]*variable(nil), c.withCellStack...)
+					if nestedContinuation != nil {
+						withStack = deepenWithReceiverStack(withStack, nestedContinuation.withStack)
+						withCellStack = deepenWithCellStack(withCellStack, nestedContinuation.withCellStack)
+					}
 					return &resumeContinuationError{
 						cause: err, line: line, remaining: remaining, retry: retry,
 						goSubFrames:   cloneGoSubReturnFrames(frame.goSubReturnStack),
-						withStack:     cloneWithReceiverStack(c.withStack),
-						withCellStack: append([]*variable(nil), c.withCellStack...),
+						withStack:     withStack,
+						withCellStack: withCellStack,
 					}
 				}
 				return fmt.Errorf("error handler label not found: %s (original error: %w)", c.resumeState.errorLabel, err)
