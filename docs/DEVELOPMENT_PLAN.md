@@ -1,3 +1,23 @@
+## 2026-12-26 — Follow-up test correction commits
+
+- [x] Committed the checked lease-release cleanup and two timeout-test corrections. The SAFEARRAY test now requests scope close asynchronously while the construction lease is active; the dispatch fixture always releases its blocked invocation channel on failure; Resume tests use successful, terminating recovery scenarios.
+- [ ] Validate the three changed test areas on Windows before declaring these corrections complete. In particular, verify the lease Release cleanup reports no error and whether TempDir RemoveAll still fails.
+- [ ] If the lease test still fails only at TempDir cleanup, instrument every remaining Windows directory-entry operation in Acquire (orphan scan, epoch allocation, marker publish, and sync) and assert close results rather than adding more generic Store cleanup.
+- [ ] Run interpreter Resume and runtime SAFEARRAY/dispatch tests individually, then adjacent tests and full suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Lease Release error visibility | Committed | 100% code |
+| SAFEARRAY self-deadlock correction | Committed | 100% code |
+| Native Invoke fixture leak prevention | Committed | 100% code |
+| Resume test termination correction | Committed | 100% code |
+| Windows focused runtime validation | Pending | 0% |
+| Adjacent/full suite | Pending | 0% |
+
+Latest source head before this plan update: `c83ab596e5de9d24ca9fb2bbff55385df4d543ea`. No test pass claimed; no production code changed in these corrections. CI/Actions ignored.
+
+---
+
 ## 2026-12-26 — Triage latest Windows run: recovery lease + two timeout tests
 
 - [x] Reconciled the 399-failure run: the three retained failures are from distinct classes (Windows TempDir cleanup, interpreter Resume test timeout, and AutomationResourceScope wait timeout). The total count is not treated as 399 independent root causes.
