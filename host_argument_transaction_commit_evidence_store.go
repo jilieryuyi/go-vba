@@ -82,6 +82,17 @@ func OpenFileHostArgumentTransactionCommitEvidenceStore(root string) (*FileHostA
 	return &FileHostArgumentTransactionCommitEvidenceStore{root: absolute, rootIdentity: handleInfo, rootHandle: rootHandle}, nil
 }
 
+// Close releases the pinned directory handle. Callers must stop concurrent
+// store operations before closing; capability inspection remains available.
+func (s *FileHostArgumentTransactionCommitEvidenceStore) Close() error {
+	if s == nil || s.rootHandle == nil {
+		return nil
+	}
+	handle := s.rootHandle
+	s.rootHandle = nil
+	return handle.Close()
+}
+
 // HostArgumentTransactionCommitEvidenceDurability reports implementation-level
 // persistence capabilities of the immutable commit-evidence store.
 type HostArgumentTransactionCommitEvidenceDurability struct {
