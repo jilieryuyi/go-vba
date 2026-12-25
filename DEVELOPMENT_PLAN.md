@@ -7218,12 +7218,12 @@ go test ./internal/runtime -run 'Test.*Clone.*Panic|Test.*ObjectReference.*Panic
 
 ## 2026-12-26 — Reconcile the 327-failure report against current main
 
-- [x] Identified the current `main` tree head as `b7b4ff18f97dc631873e0f1d720864276f9f44ba`; the supplied test report does not include `git rev-parse HEAD`, so it cannot establish that the failures were produced by this revision.
+- [x] Identified the source/test baseline as `b7b4ff18f97dc631873e0f1d720864276f9f44ba`; this plan-only update advances `main` to `5ee105407e61fd85b2506cc1ee4643fbd36a412d`. The supplied test report does not include `git rev-parse HEAD`, so it cannot establish that the failures were produced by the current source/test baseline.
 - [x] Rechecked `TestProcedureByValCompositeClonePanicRetainsEarlierAcquisition` and its production path. Current `internal/runtime/variant.go` preserves an AddRef panic in `ObjectReferenceCallbackPanicError` while retaining the rollback error in its unwrap chain; current `internal/interpreter/environment.go` reconstructs `InterpreterCallbackPanicError` and joins the rollback cleanup error. This preserves both panic identity and the pending cleanup handle. Related fixes are in commits `87bf47f` and `561a948`.
 - [x] Rechecked `TestLValueCleanupPreservesReentrantWorkAcrossDetachedBatches`: current `internal/interpreter/procedure_frame_test.go` uses `ownedActivationAggregateValue` for both values, so the callbacks exercise owned object-reference Release rather than borrowed `ObjectValue` cleanup. Fixture correction is in commit `5ab0632`.
 - [x] Rechecked `TestOptionalByRefNestedMutationUsesIntermediateErrorHandler`: current `internal/interpreter/procedure_optional_test.go` initializes the caller's `resumeNext` state before entering the intermediate procedure, matching the caller-state restoration assertion. Fixture correction is in commit `a105571`.
 - [x] All related tests remain in the existing interpreter test files; no additional test file was introduced.
-- [ ] Run the three focused tests against the exact current main HEAD with `-count=1`, recording `git rev-parse HEAD` alongside the result. If the failures reproduce on `b7b4ff18f97dc631873e0f1d720864276f9f44ba`, inspect the current runtime/error-state path rather than reverting these fixes or weakening assertions.
+- [ ] Run the three focused tests against the exact current main HEAD with `-count=1`, recording `git rev-parse HEAD` alongside the result. If the failures reproduce on `5ee105407e61fd85b2506cc1ee4643fbd36a412d`, inspect the current runtime/error-state path rather than reverting these fixes or weakening assertions.
 - [ ] Run the relevant runtime AddRef/clone panic tests, then `go test ./internal/interpreter -count=1`, then `go test ./... -json -timeout=300s`. Ignore CI/Actions entirely.
 
 | Work item | Current main source status | Local verification | Progress |
