@@ -1048,6 +1048,44 @@ func procedureStaticLess(left, right *ast.ProcedureDeclaration, leftSequence, ri
 	return leftSequence < rightSequence
 }
 
+
+// closeOwnedProjectReferenceContexts tears down only contexts that this
+// context lazily created for compile-time-only project references. Explicitly
+// supplied reference contexts remain caller-owned. Successful children are
+// removed immediately; failures stay registered so a later Close retries.
+func (c *EvaluationContext) closeOwnedProjectReferenceContexts() error {
+	if c == nil {
+		return nil
+	}
+	c.projectReferenceContextMu.Lock()
+	identities := make([]string, 0, len(c.ownedProjectReferenceContexts))
+	for identity := range c.ownedProjectReferenceContexts {
+		identities = append(identities, identity)
+	}
+	sort.Strings(identities)
+	c.projectReferenceContextMu.Unlock()
+
+	var result error
+	for _, identity := range identities {
+		c.projectReferenceContextMu.Lock()
+		target := c.ownedProjectReferenceContexts[identity]
+		c.projectReferenceContextMu.Unlock()
+		if target == nil {
+			continue
+		}
+		if err := target.Close(); err != nil {
+			result = errors.Join(result, fmt.Errorf("close owned referenced project %s: %w", identity, err))
+			continue
+		}
+		c.projectReferenceContextMu.Lock()
+		if c.ownedProjectReferenceContexts[identity] == target {
+			delete(c.ownedProjectReferenceContexts, identity)
+		}
+		c.projectReferenceContextMu.Unlock()
+	}
+	return result
+}
+
 func (c *EvaluationContext) Close() error {
 	if c == nil {
 		return nil
@@ -1689,6 +1727,9 @@ func (c *EvaluationContext) Close() error {
 				ErrHostCleanupPending, len(pending), strings.Join(details, ", "),
 			))
 		}
+	}
+	if result == nil {
+		result = errors.Join(result, c.closeOwnedProjectReferenceContexts())
 	}
 	if result != nil {
 		// Keep the context sealed against new work. A subsequent Close retries
