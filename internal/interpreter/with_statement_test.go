@@ -389,6 +389,15 @@ func TestWithUDTImplicitFieldAssignmentWritesBackToOriginalVariable(t *testing.T
 
 func TestWithUDTResumeNextWritesBackThroughOriginalStorageCell(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"observed": runtime.Long(0),
+		"observedCount": runtime.Long(0),
+		"after": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
 	module := &ast.Module{
 		Name: "WithUDTResume",
 		Declarations: []ast.Declaration{
@@ -400,7 +409,6 @@ func TestWithUDTResumeNextWritesBackThroughOriginalStorageCell(t *testing.T) {
 			},
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
 				{Name: "record", Type: &ast.TypeReference{Name: "Record"}},
-				{Name: "after", Type: &ast.TypeReference{Name: "Long"}},
 			}},
 		},
 	}
@@ -418,18 +426,19 @@ func TestWithUDTResumeNextWritesBackThroughOriginalStorageCell(t *testing.T) {
 			"Handler:\n" +
 			"Resume Next\n" +
 			"Done:\n" +
+			"observedCount = record.Count\n" +
 			"after = 9",
 	)); err != nil {
 		t.Fatalf("Resume Next inside With UDT: %v", err)
 	}
-	value, err := ctx.Evaluate(parseExpressionForContext("record.Count"))
+	value, err := ctx.Resolve("observedCount")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got, valueErr := value.Int64(); valueErr != nil || got != 7 {
 		t.Fatalf("record.Count = %v, %v; want 7", value, valueErr)
 	}
-	after, err := ctx.Evaluate(parseExpressionForContext("after"))
+	after, err := ctx.Resolve("after")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -443,6 +452,14 @@ func TestWithUDTResumeNextWritesBackThroughOriginalStorageCell(t *testing.T) {
 
 func TestWithUDTImplicitArrayFieldElementReadWriteUsesLiveStorage(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"observed": runtime.Long(0),
+		"recordValue": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
 	module := &ast.Module{
 		Name: "WithUDTArrayField",
 		Declarations: []ast.Declaration{
@@ -454,7 +471,6 @@ func TestWithUDTImplicitArrayFieldElementReadWriteUsesLiveStorage(t *testing.T) 
 			},
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
 				{Name: "record", Type: &ast.TypeReference{Name: "ArrayRecord"}},
-				{Name: "observed", Type: &ast.TypeReference{Name: "Long"}},
 			}},
 		},
 	}
@@ -465,15 +481,16 @@ func TestWithUDTImplicitArrayFieldElementReadWriteUsesLiveStorage(t *testing.T) 
 		"With record\n" +
 		"  .Items(0) = 7\n" +
 		"  observed = .Items(0)\n" +
-		"End With"
+		"End With\n" +
+		"recordValue = record.Items(0)"
 	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext(source)); err != nil {
 		t.Fatalf("execute indexed With UDT field: %v", err)
 	}
 	for expression, want := range map[string]int64{
-		"record.Items(0)": 7,
+		"recordValue": 7,
 		"observed":        7,
 	} {
-		value, err := ctx.Evaluate(parseExpressionForContext(expression))
+		value, err := ctx.Resolve(expression)
 		if err != nil {
 			t.Fatalf("evaluate %s: %v", expression, err)
 		}
@@ -488,6 +505,14 @@ func TestWithUDTImplicitArrayFieldElementReadWriteUsesLiveStorage(t *testing.T) 
 
 func TestWithUDTArrayElementRetainsNestedFieldStorage(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"observed": runtime.Long(0),
+		"targetValue": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
 	longType := &ast.TypeReference{Name: "Long"}
 	module := &ast.Module{
 		Name: "WithUDTArrayElement",
@@ -503,7 +528,6 @@ func TestWithUDTArrayElementRetainsNestedFieldStorage(t *testing.T) {
 			}},
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
 				{Name: "target", Type: &ast.TypeReference{Name: "ContainerRecord"}},
-				{Name: "observed", Type: longType},
 			}},
 		},
 	}
@@ -515,15 +539,16 @@ func TestWithUDTArrayElementRetainsNestedFieldStorage(t *testing.T) {
 		"With target.Items(0)\n" +
 		"  .Leaf.Value = .Leaf.Value + 4\n" +
 		"  observed = .Leaf.Value\n" +
-		"End With"
+		"End With\n" +
+		"targetValue = target.Items(0).Leaf.Value"
 	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext(source)); err != nil {
 		t.Fatalf("execute With over UDT array element: %v", err)
 	}
 	for expression, want := range map[string]int64{
-		"target.Items(0).Leaf.Value": 7,
+		"targetValue": 7,
 		"observed":                   7,
 	} {
-		value, err := ctx.Evaluate(parseExpressionForContext(expression))
+		value, err := ctx.Resolve(expression)
 		if err != nil {
 			t.Fatalf("evaluate %s: %v", expression, err)
 		}
