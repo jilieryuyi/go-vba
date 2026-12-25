@@ -9113,6 +9113,52 @@ func assertDirectorySyncModeMatchesCapability(t *testing.T, supported bool, mode
 	}
 }
 
+
+func TestFileDurableStoresCloseConcurrentlyAndIdempotently(t *testing.T) {
+	root := t.TempDir()
+	leases, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(root, "leases"))
+	if err != nil { t.Fatal(err) }
+	manifests, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
+	if err != nil { _ = leases.Close(); t.Fatal(err) }
+	evidence, err := OpenFileHostArgumentTransactionCommitEvidenceStore(filepath.Join(root, "evidence"))
+	if err != nil { _ = leases.Close(); _ = manifests.Close(); t.Fatal(err) }
+
+	stores := []struct {
+		name string
+		close func() error
+		closed func() bool
+	}{
+		{"lease", leases.Close, func() bool { return leases.rootHandle == nil }},
+		{"manifest", manifests.Close, func() bool { return manifests.rootHandle == nil }},
+		{"evidence", evidence.Close, func() bool { return evidence.rootHandle == nil }},
+	}
+	for _, store := range stores {
+		t.Run(store.name, func(t *testing.T) {
+			const callers = 16
+			start := make(chan struct{})
+			errs := make(chan error, callers)
+			var wg sync.WaitGroup
+			for i := 0; i < callers; i++ {
+				wg.Add(1)
+				go func() {
+					defer wg.Done()
+					<-start
+					errs <- store.close()
+				}()
+			}
+			close(start)
+			wg.Wait()
+			close(errs)
+			for err := range errs {
+				if err != nil { t.Errorf("concurrent Close: %v", err) }
+			}
+			if !store.closed() { t.Fatal("Close did not detach the pinned directory handle") }
+			if err := store.close(); err != nil { t.Fatalf("idempotent Close: %v", err) }
+		})
+	}
+	if err := os.RemoveAll(root); err != nil { t.Fatalf("remove closed store roots: %v", err) }
+}
+
 func TestDirectorySyncModeIsExplicitAcrossDurableStores(t *testing.T) {
 	root := t.TempDir()
 
