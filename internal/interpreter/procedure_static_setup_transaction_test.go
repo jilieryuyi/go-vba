@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -20,30 +21,25 @@ func TestInvalidFunctionReturnTypeDoesNotAllocateStaticEnvironment(t *testing.T)
 		Name: "StaticSetupTransaction",
 		Declarations: []ast.Declaration{fn},
 	}
-	if err := ctx.RegisterModule(module); err != nil {
-		t.Fatalf("register module: %v", err)
+	// Return-type resolution is a declaration-validation responsibility. An
+	// invalid function never becomes callable, so no runtime/static-local
+	// environment may be published for its module.
+	err := ctx.RegisterModule(module)
+	if err == nil || !strings.Contains(err.Error(), "unknown or unavailable type \"MissingReturnType\"") {
+		t.Fatalf("register invalid return type: %v; want missing return type diagnostic", err)
 	}
-	state := ctx.modules[normalizeIdentifier(module.Name)]
-	if state == nil {
-		t.Fatal("module runtime was not registered")
+	if _, exists := ctx.modules[normalizeIdentifier(module.Name)]; exists {
+		t.Fatal("module runtime was published despite invalid function return type")
 	}
-	if len(state.staticLocals) != 0 {
-		t.Fatalf("Static locals allocated before invocation: %d", len(state.staticLocals))
-	}
-
-	_, err := ctx.invokeProcedureDeclaration(fn, state, nil)
-	if err == nil {
-		t.Fatal("expected invalid function return type to fail frame setup")
-	}
-	if len(state.staticLocals) != 0 {
-		t.Fatalf("failed frame setup allocated persistent Static locals: %d", len(state.staticLocals))
+	if _, exists := ctx.procedures[normalizeIdentifier(fn.Name)]; exists {
+		t.Fatal("invalid function was partially registered")
 	}
 	if ctx.callDepth != 0 || len(ctx.callStack) != 0 || ctx.projectExecution.depth() != 0 {
-		t.Fatalf("failed frame setup leaked execution state: callDepth=%d callStack=%#v projectDepth=%d",
+		t.Fatalf("failed registration changed execution state: callDepth=%d callStack=%#v projectDepth=%d",
 			ctx.callDepth, ctx.callStack, ctx.projectExecution.depth())
 	}
 	if ctx.currentModule != nil || ctx.Variables != ctx.rootVariables {
-		t.Fatal("failed frame setup did not restore caller module/environment")
+		t.Fatal("failed registration changed caller module/environment")
 	}
 }
 
