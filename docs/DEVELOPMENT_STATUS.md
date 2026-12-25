@@ -2491,3 +2491,23 @@ A byte-level recheck corrected the previous visual-reading hypothesis: Go raw st
 - Resume retry timeout remains unresolved; the direct caller Resume path retries the original call site when no nested retry continuation exists. Further tracing is needed to explain why the callee does not finish its second activation.
 - Code-change commit: `f0d2bf5fe7acd31782f0464fe4212c7fd4468df2`. The root compile errors reported by the local run remain inconsistent with the current source; verify local HEAD and sync before editing those files.
 - No Go tests executed in this GitHub-only session. CI/Actions ignored.
+
+
+## 2026-12-26 — Reconcile referenced-project failures with current main
+
+The latest supplied output reports three failures in referenced-project tests. A fresh source inspection of GitHub `main` confirms all three corresponding fixture corrections are already present:
+
+- `_IReader_Read` is declared `Private`, as required by the exposed VBA interface implementation convention.
+- The `source` array initialization and Property Let execute in `ReferencedPropertyReceiver` via `ExecuteModule`, not in the root context.
+- UDT graph idempotency is tested by importing repeatedly through the same `PrimaryAlias`. The test no longer attempts to register one loaded project under multiple aliases, which the project model rejects.
+
+No production validation or project-reference uniqueness behavior was weakened. The reported output is inconsistent with the current tracked test source; a stale/different local checkout is the leading explanation. The exact local HEAD is not available, so this remains a source-reconciliation finding, not a proven checkout diagnosis.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Three reported test fixture corrections | Present on current main | 100% code |
+| Focused test execution on synchronized local checkout | Pending | 0% |
+| Referenced-project and UDT dependency graph regressions | Pending | 0% |
+| Full local `go test ./...` and failure-count reconciliation | Pending | 0% |
+
+No local Go tests were run through GitHub source access. No passing result is claimed. CI/Actions are ignored.
