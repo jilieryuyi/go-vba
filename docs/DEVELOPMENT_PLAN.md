@@ -9011,3 +9011,24 @@ No Go tests were executed through GitHub source access.
 | Adjacent interpreter tests and full local suite | 0% | 0% | Pending |
 
 **Verification boundary:** GitHub source review confirms the two implementation changes are present on main, but this integration cannot execute the local Go test suite. No test pass is claimed. The reported failure count is diagnostic context only; CI/Actions are not consulted.
+
+
+### GoSub boundary / Resume dispatch follow-up (2026-12-26; reported 266 failures)
+
+- [x] Reproduced the Resume Recovery failure path by source inspection: `validateProcedureLabelTargets` statically rejected `ResumeLabel` before execution, masking VBA error 20 when no fault was active. Removed only the static Resume-target existence check; Resume label resolution remains at runtime after the active/pending-error precondition.
+- [x] Reproduced the GoSub boundary continuation issue: `procedureGoSubStatefulTargetTail` appended a synthetic `Return` after the synthetic error-92 boundary. Under `Resume Next`, that Return incorrectly restored the caller and executed the statement after the failed GoSub. Removed the synthetic Return; the faulting GoSub transfer now stays in the procedure statement flow and the post-loop tail remains reachable.
+- [x] Changed Resume dispatch to use the captured recovery snapshot's `recovery.index` rather than rereading the mutable frame state after taking the recovery payload. This aligns Resume 0 with the atomic recovery snapshot; it is a candidate correction, not yet confirmed by runtime tests.
+- [x] Reused existing test locations: `internal/interpreter/on_error_test.go` and `internal/interpreter/gosub_test.go`; no new test files created.
+- [ ] Run focused regressions: `TestProcedureGoSubForBoundaryErrorUsesOnErrorHandler`, `TestResumeStatementWithoutActiveErrorRaisesVBAError20`, `TestResumeZeroLineLabelRetriesFaultingStatement`.
+- [ ] If Resume 0 still fails, instrument/trace the parsed AST mode, captured `recovery.index`, handler-side divisor assignment, and actual statement dispatched. Do not alter parser behavior or expected values without evidence.
+- [ ] Run adjacent GoSub/Resume tests, then `go test ./internal/interpreter`, then `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Resume inactive-label validation precedence | 100% | 0% | Fixed in source; test pending |
+| GoSub For/For Each synthetic boundary continuation | 100% | 0% | Fixed in source; test pending |
+| Resume 0 captured fault-index dispatch | 100% candidate change | 0% | Unverified; confirm or continue trace |
+| Three retained focused regressions | 0% | 0% | Pending |
+| Adjacent / interpreter / full Go suite | 0% | 0% | Pending |
+
+**Commits:** `15dcc736` (defer Resume label lookup), `e8722680` (remove synthetic GoSub Return), `735916fc` (dispatch from captured fault index). These are source changes only; this GitHub integration cannot execute Go tests. The supplied 266-failure count is recorded as user-provided diagnostic context; CI/Actions were not inspected.
