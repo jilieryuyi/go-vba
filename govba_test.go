@@ -1212,11 +1212,16 @@ End Sub`
 type publicFailingHostScalarCell struct {
 	value Value
 	writes int
+	failAt int
 }
 func (r *publicFailingHostScalarCell) Read() (Value, error) { return r.value.Clone(), nil }
 func (r *publicFailingHostScalarCell) Write(value Value) error {
 	r.writes++
-	return fmt.Errorf("simulated scalar Host write failure")
+	if r.failAt == 0 || r.writes == r.failAt {
+		return fmt.Errorf("simulated scalar Host write failure")
+	}
+	r.value = value.Clone()
+	return nil
 }
 
 func TestPublicSessionCompensatesVersionedHostArrayWhenLaterScalarWriteFails(t *testing.T) {
@@ -1298,7 +1303,7 @@ End Sub`
 		version: "compensate-conflict-v1",
 		failCASAt: 2,
 	}
-	scalarCell := &publicFailingHostScalarCell{value: Long(7)}
+	scalarCell := &publicFailingHostScalarCell{value: Long(7), failAt: 1}
 	_, _, err = session.InvokePublicProcedureWithHostArguments(
 		"ArrayCompensationConflictCalls", "Update",
 		[]HostProcedureArgument{
