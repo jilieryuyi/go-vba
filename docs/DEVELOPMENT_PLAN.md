@@ -8771,3 +8771,25 @@ No Go tests were executed through GitHub source access.
 | Full suite | Pending | 0% |
 
 **Verification boundary:** no Go tests were executed in this remote source-editing pass; no test pass is claimed.
+
+
+### Imported scope and compile-time-only referenced Class runtime ownership (2026-12-26)
+
+- [x] Stop rebuilding bare `ProjectScopes` during referenced-type dependency discovery; use the integrated `ProjectAnalysis.Scopes` so imported reference exports remain visible even when a local value shares the type name.
+- [x] Retain referenced project models by stable identity while indexing semantic alias paths.
+- [x] For compile-time-only qualified New, lazily bootstrap and cache an independent owner `EvaluationContext`; preserve exact project identity and existing public/Option Private Module/exposure checks in the owner-context factory.
+- [x] Track only lazily created contexts as consumer-owned; leave explicitly supplied runtime contexts caller-owned.
+- [x] Close owned referenced contexts after the parent has released its instances and environments; retain failed child contexts for retry on a later parent Close.
+- [x] Extend the existing qualified-New regression test to verify owner-context isolation and parent-close cleanup.
+- [ ] Run focused tests: `TestReferencedClassAutoloadIncludesImplementsContract`, `TestReferencedClassAutoloadImportsItsReferencedEnumSignature`, and `TestProjectBootstrapDiscoversQualifiedNewClassDependencies` with `-count=1`.
+- [ ] Run all `internal/interpreter` tests, then `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+
+| Work item | Status | Verification |
+|---|---|---|
+| Imported scope retention | Implemented | Pending |
+| Lazy owner context construction | Implemented | Pending |
+| Owner context lifecycle/cleanup | Implemented with retry retention | Pending |
+| Focused regressions | Added/updated | Not run here |
+| Full suite | Pending | 0% |
+
+**Verification boundary:** source edits and test assertion only; this environment did not execute Go tests and no pass is claimed.
