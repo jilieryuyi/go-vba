@@ -170,6 +170,7 @@ func TestRecoveryEpochReaderPortableRegularCounter(t *testing.T) {
 	root := t.TempDir()
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "epoch-reader-portable-regular")
 	path := hostArgumentTransactionMutationBatchRecoveryEpochPath(root, request)
 	encoded := make([]byte, 8)
@@ -183,6 +184,7 @@ func TestRecoveryEpochReaderPortableRejectsSymlink(t *testing.T) {
 	root := t.TempDir()
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "epoch-reader-portable-symlink")
 	target := filepath.Join(t.TempDir(), "counter")
 	if err := os.WriteFile(target, make([]byte, 8), 0600); err != nil { t.Fatal(err) }
@@ -205,6 +207,7 @@ func TestRecoveryLeaseMarkerReaderPortableRejectsSymlink(t *testing.T) {
 	root := t.TempDir()
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-marker-reader-portable-symlink")
 	target := filepath.Join(t.TempDir(), "marker")
 	if err := os.WriteFile(target, []byte("foreign marker"), 0600); err != nil { t.Fatal(err) }
@@ -224,6 +227,7 @@ func TestRecoveryLeaseOrphanTempCleanupPortableRejectsSymlink(t *testing.T) {
 	root := t.TempDir()
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	request := newCoordinatorTestRequest(t, "lease-temp-portable-symlink")
 	target := filepath.Join(t.TempDir(), "outside")
 	if err := os.WriteFile(target, []byte("outside data"), 0600); err != nil { t.Fatal(err) }
