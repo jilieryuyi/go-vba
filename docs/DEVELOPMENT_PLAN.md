@@ -1,3 +1,28 @@
+## 2026-12-26 — Continuation audit: GoSub frame ownership and gate identity fixture
+
+- [x] Re-read current `main` and confirmed the latest committed changes are present: gate identity fixture now renames/replaces before opening the moved original; GoSub fixture sets `i = 2` before entering With/GoSub.
+- [x] Audited the interpreter control-flow path from `executeForWithGoSubCursor` → `executeWhileWithGoSubCursor` → `executeResumableLoopBody` → `executeWithGoSubFramesMode`. Structured bodies share the active GoSub cursor; a nested GoSub borrows the procedure statement stream and stores the exact nested statement stream/PC for Return. Return restores that saved stream and resumes at the statement after GoSub.
+- [x] Confirmed While evaluates its condition before each body pass; setting `i = 2` at the start of the body makes the next While check false while still executing the nested With/GoSub and post-Return leading-dot assignment once. The assertion remains `target.Value == 11`, With stack empty, and executeDepth zero.
+- [x] Reviewed the timeout stack's `variantHasOwnedObjectReferences` / external property snapshot publication path. The stack only establishes that a leading-dot assignment was repeatedly reached; without a fresh run on the current fixture it does not identify a production ownership or GoSub cursor defect. No production interpreter change is justified from that stack alone.
+- [x] Reconfirmed the Windows gate's `LockFileEx` implementation uses an exclusive fail-immediately byte-range lock. Preserve the gate's no-delete-sharing identity protection; do not weaken the production handle flags to make the test rename succeed.
+- [ ] Obtain fresh Windows local results for both modified focused tests at exact `main` HEAD. The previous timeout and rename failure predate these fixture corrections; they are not evidence of current status.
+- [ ] If GoSub still fails, add temporary/focused trace assertions around the saved `goSubReturnFrame` stream identity, `pc`, `cursor.frames`, and `i` transitions in the existing `with_statement_test.go`-adjacent coverage; fix the production state transition only after reproducing it. Do not add another test file.
+- [ ] If gate identity test fails after reaching validation, inspect the validator's comparison of the moved original handle against the replacement directory entry and root identity; keep the Windows no-delete-sharing invariant.
+- [ ] Once focused tests pass, run Recovery Gate siblings, GoSub/With/loop adjacent tests, then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| GoSub execution-frame source audit | Complete | 100% |
+| GoSub bounded fixture | Implemented; fresh Windows runtime pending | 80% |
+| Recovery Gate identity fixture | Implemented; fresh Windows runtime pending | 80% |
+| Production interpreter/gate changes | Not justified without fresh reproduction | 0% |
+| Focused Windows verification | Pending | 0% |
+| Adjacent and full local suite | Pending | 0% |
+
+No source changes or test passes in this checkpoint. Current work is documentation/source review only; no CI result was consulted.
+
+---
+
 ## 2026-12-26 — Follow-up: Windows gate rename fixture and bounded nested GoSub loop
 
 - [x] Recorded the latest supplied Windows local-suite report: 497 reported failures. The two retained actionable failures are a rename error in `TestRecoveryGateIdentityRejectsRootRelativeEntryReplacement` and a five-minute timeout in `TestGoSubReturnRestoresNestedLoopAndWithExecutionFrame`. CI/Actions remain excluded.
