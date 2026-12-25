@@ -427,7 +427,8 @@ func (cell *AutomationOwnedReferenceCell) Close() error {
 	if ownerPending {
 		failedScopes = append(failedScopes, scopes...)
 	} else {
-		failed, pendingErr := closeOwnedValueList(pending)
+		var pendingErr error
+		failed, pendingErr = closeOwnedValueList(pending)
 		result = errors.Join(result, pendingErr)
 		for i := len(scopes) - 1; i >= 0; i-- {
 			if closeErr := scopes[i].Close(); closeErr != nil {
