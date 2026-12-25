@@ -256,6 +256,18 @@ type FileHostArgumentTransactionMutationBatchRecoveryLeaseStore struct {
 	closeGate func(*os.File) error // injectable in package tests
 }
 
+// Close releases the pinned directory handle. Callers must stop concurrent
+// store operations before closing; the configured durability capabilities remain
+// available for inspection after Close.
+func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Close() error {
+	if s == nil || s.rootHandle == nil {
+		return nil
+	}
+	handle := s.rootHandle
+	s.rootHandle = nil
+	return handle.Close()
+}
+
 // HostArgumentTransactionMutationBatchRecoveryLeaseDurability describes
 // implementation-level persistence capabilities of the file-backed lease
 // store. It is not an end-to-end guarantee about a particular filesystem or
