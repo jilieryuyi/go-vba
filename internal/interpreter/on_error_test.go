@@ -4225,7 +4225,7 @@ func TestOnErrorResumeRetriesFaultingStatementInsideGoSub(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, valueErr := value.Int64(); valueErr != nil || got != 6 {
+	if got, valueErr := value.Float64(); valueErr != nil || got != 6 {
 		t.Fatalf("result = %v, %v; want 6 (10 / 2 + caller increment)", value, valueErr)
 	}
 	if len(ctx.resumeState.goSubFrames) != 0 {
@@ -4272,7 +4272,7 @@ func TestOnErrorResumeRetriesNestedGoSubAndRestoresBothReturnAddresses(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, valueErr := value.Int64(); valueErr != nil || got != 16 {
+	if got, valueErr := value.Float64(); valueErr != nil || got != 16 {
 		t.Fatalf("result = %v, %v; want 16 (inner 5 + outer 10 + caller 1)", value, valueErr)
 	}
 	if got := len(ctx.resumeState.goSubFrames); got != 0 {
