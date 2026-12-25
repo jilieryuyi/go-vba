@@ -3743,7 +3743,18 @@ func cloneHostCallArguments(values []HostCallArgument) []HostCallArgument {
 // property's assigned value and participates in the same name binding.
 func (o *classInstance) AssignPropertyWithNamedArguments(name string, supplied []HostCallArgument, kind ast.AssignmentKind) ([]HostCallArgument, error) {
 	updated := cloneHostCallArguments(supplied)
-	// Keep the public Host operation admitted across lookup, binding, dispatch, and publication.
+	if o == nil || o.context == nil {
+		return updated, ErrEvaluationContextClosed
+	}
+	// The instance invocation count protects object disposal, but Context.Close
+	// seals against active Context operations. Hold both admissions for the
+	// complete Host transaction so ByVal argument retention cannot race Context
+	// teardown after the instance has already admitted this invocation.
+	releaseContextOperation, err := o.context.beginOperation()
+	if err != nil {
+		return updated, err
+	}
+	defer releaseContextOperation()
 	if err := o.beginInvocation(); err != nil {
 		return updated, err
 	}
