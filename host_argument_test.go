@@ -13880,8 +13880,8 @@ func TestFileMutationBatchManifestStoreConcurrentIdenticalPublication(t *testing
 			<-start
 			store, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(root)
 			if err != nil { failures.Add(1); return }
-			registerFileTransactionStoreCleanup(t, store)
 			if err := store.SaveBatchManifest(ctx, request, manifest); err != nil { failures.Add(1) }
+			if err := store.Close(); err != nil { failures.Add(1) }
 		}()
 	}
 	close(start)
