@@ -8283,7 +8283,14 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 			var resumeStatefulTargetFound bool
 			resumeStatements := frame.statements
 			resumeLabels := frame.labels
-			if frame.procedureStatements != nil {
+			// Resolve procedure-wide Resume labels from the active procedure
+			// owner, not from a nested/borrowed frame's potentially stale copy.
+			// The owner snapshot survives handler-tail rewrites and nested
+			// execution-frame creation for the complete procedure activation.
+			if scope := c.procedureGoSubScope; scope != nil && scope.procedureStatements != nil {
+				resumeStatements = scope.procedureStatements
+				resumeLabels = scope.procedureLabels
+			} else if frame.procedureStatements != nil {
 				resumeStatements = frame.procedureStatements
 				resumeLabels = frame.procedureLabels
 			}
