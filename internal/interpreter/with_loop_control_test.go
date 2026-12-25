@@ -14,6 +14,7 @@ func TestWithInsideForRepeatedResumeNextFaultsPreservesLoopAndReceiver(t *testin
 		"target": runtime.ObjectValue(object),
 		"i": runtime.Long(0),
 		"errorsSeen": runtime.Long(0),
+		"tailRuns": runtime.Long(0),
 	} {
 		if err := ctx.DeclareVariable(name, value); err != nil {
 			t.Fatal(err)
@@ -26,6 +27,7 @@ func TestWithInsideForRepeatedResumeNextFaultsPreservesLoopAndReceiver(t *testin
 			"  With target\n" +
 			"    missingWithForVariable = i\n" +
 			"    .Value = .Value + i\n" +
+			"    tailRuns = tailRuns + 1\n" +
 			"  End With\n" +
 			"Next i\n" +
 			"GoTo Done\n" +
@@ -38,19 +40,26 @@ func TestWithInsideForRepeatedResumeNextFaultsPreservesLoopAndReceiver(t *testin
 		t.Fatalf("With inside For with repeated Resume Next faults: %v", err)
 	}
 
-	value, err := object.ReadMember("value")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, valueErr := value.Int64(); valueErr != nil || got != 3 {
-		t.Fatalf("target.Value = %v, %v; want 3", value, valueErr)
-	}
 	errorsSeen, err := ctx.Resolve("errorsSeen")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got, valueErr := errorsSeen.Int64(); valueErr != nil || got != 2 {
 		t.Fatalf("errorsSeen = %v, %v; want 2", errorsSeen, valueErr)
+	}
+	tailRuns, err := ctx.Resolve("tailRuns")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := tailRuns.Int64(); valueErr != nil || got != 2 {
+		t.Fatalf("tailRuns = %v, %v; want 2", tailRuns, valueErr)
+	}
+	value, err := object.ReadMember("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 3 {
+		t.Fatalf("target.Value = %v, %v; want 3", value, valueErr)
 	}
 	if len(ctx.withStack) != 0 {
 		t.Fatalf("With receiver stack leaked %d entries", len(ctx.withStack))
