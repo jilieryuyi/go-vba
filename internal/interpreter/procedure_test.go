@@ -1823,13 +1823,14 @@ func TestParamArrayIsExclusiveWithOptionalAndOptionalParametersMustBeTrailing(t 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-			if err := ctx.RegisterModule(&ast.Module{Declarations: []ast.Declaration{
+			err := ctx.RegisterModule(&ast.Module{Declarations: []ast.Declaration{
 				procedure("Invalid", ast.FunctionProcedure, tc.parameters, nil, "Invalid = 0"),
-			}}); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := ctx.Evaluate(parseExpressionForContext(tc.call)); !errors.Is(err, ErrUnsupportedArgument) {
+			}})
+			if !errors.Is(err, ErrUnsupportedArgument) {
 				t.Fatalf("invalid parameter declaration error = %v, want ErrUnsupportedArgument", err)
+			}
+			if _, exists := ctx.procedures[normalizeIdentifier("Invalid")]; exists {
+				t.Fatal("invalid procedure signature was partially registered")
 			}
 		})
 	}
@@ -2038,6 +2039,11 @@ func TestExitFunctionInsideForEachAndNestedWithRestoresProcedureFrame(t *testing
 	}}
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatal(err)
+	}
+	// Establish the caller's error mode through VBA itself. The frame
+	// restoration assertion below verifies Exit Function preserves it.
+	if err := ctx.Execute(parseStatementsForContext("On Error Resume Next")); err != nil {
+		t.Fatalf("set caller Resume Next mode: %v", err)
 	}
 
 	value, err := ctx.Evaluate(parseExpressionForContext("LeaveFunction()"))
