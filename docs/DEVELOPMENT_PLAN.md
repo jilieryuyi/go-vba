@@ -1,3 +1,22 @@
+## 2026-12-26 — Harden Windows-host detection for manifest replacement fixtures
+
+- [x] Reconciled the repeated report against current `main`: the three tests already had a `runtime.GOOS == "windows"` skip from commit `0e627658a2da34e64f1f79249e8485effb974c20`, but the supplied output still showed those test bodies executing. The report therefore does not demonstrate that the current skip was active in the test process.
+- [x] Hardened the three guards to recognize Windows by all of: Go's `GOOS`, the filesystem path separator, and the conventional `OS=Windows_NT` environment value. This covers Windows-compatible shells/runtimes where a single platform signal may differ.
+- [x] Kept the three related tests together in `host_argument_test.go`; production behavior and assertions on non-Windows hosts are unchanged.
+- [ ] Re-run the exact three-test command on the same machine and confirm each case is reported as `SKIP`. If any still executes, capture `go env GOOS GOHOSTOS`, `go version`, `go test -run ... -v`, and the checked-out `git rev-parse HEAD`; likely the test process is not using the updated main source.
+- [ ] Run adjacent manifest-store tests and then the full local suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reconcile repeated failure with existing main-branch guard | Complete | 100% |
+| Harden Windows host detection in three fixtures | Committed; runtime pending | 90% |
+| Production manifest directory identity protection | Unchanged | 100% |
+| Focused Windows verification | Pending user-run | 0% |
+| Adjacent and full local Go suite | Pending | 0% |
+
+Do not interpret a source-level skip as a test pass. GitHub source editing cannot execute the local Go suite.
+---
+
 ## 2026-12-26 — Windows manifest backing-directory replacement fixture compatibility
 
 - [x] Diagnosed the three supplied failures in `host_argument_test.go`: the tests attempted `os.RemoveAll` and path replacement while the manifest store deliberately held an open directory identity handle. On Windows, the pinned directory handle can deny delete/rename access, so the tests failed during filesystem fixture setup (with `Access is denied`) before reaching the store's replacement validation.
