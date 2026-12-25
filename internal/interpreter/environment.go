@@ -1540,6 +1540,9 @@ func (e *Environment) takeOwnedValue(name string) (runtime.Variant, bool, error)
 		return runtime.Variant{}, false, nil
 	}
 	value := cell.value
+	if err := runtime.DetachOwnedObjectReferencesFor(&value, e.objectReferenceOwnerToken()); err != nil {
+		return runtime.Variant{}, false, err
+	}
 	cell.value = runtime.Empty()
 	cell.ownsObjectReferences = false
 	return value, true, nil
