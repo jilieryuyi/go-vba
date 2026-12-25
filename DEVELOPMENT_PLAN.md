@@ -1,3 +1,28 @@
+## 2026-12-26 — Repeated GoSub/Select/Host ParamArray failures
+
+- [x] Confirmed the latest run still reports the same three interpreter regressions; the GoSub caller-mode seed from `1dd263e11032ba1ecdd8a3032080eb76410a76cc` is present in the current `main` source but does not make the assertion pass. The current result (`ResumeNext=false`) is therefore not merely an omitted test precondition; the procedure activation/caller recovery-state boundary must be traced end-to-end.
+- [x] Re-read procedure activation in `internal/interpreter/context.go`: it snapshots `previousResumeState := c.resumeState.clone()`, resets state for the callee, and restores the snapshot in the activation defer. The state clone copies scalar `resumeNext` along with continuation slices. This narrows the GoSub caller-mode fault to the timing/owner of the caller state at activation entry or a later outer-frame mutation; no speculative production change made.
+- [x] Re-read the GoSub Resume retry path. A retry is reconstructed from `resumeContinuationError.retry`, stored as `retryContinuation`, then inserted at the suspended procedure index. The observed Error Variant 11 means the faulting assignment is still not being successfully re-evaluated after the handler sets `divisor=2`; the exact nested Select/GoSub continuation owner remains to be identified.
+- [x] Re-read `TestRepeatedResumeSecondSelectorFailurePreservesErrBeforeHandlerRaises`: caller `resumeNext` is seeded. The second handler's `Err.Raise` is a top-level handler statement after the first-handler-only If, so the missing escaping error is not explained by that If body's nested dispatch. Continue tracing the second selector failure's error-state and handler-active transitions; do not alter the Err object implementation without a reproducer.
+- [x] Re-read Host ParamArray planner: it rejects the call only if a supplied `hostArgumentBindingInput.Name` is non-empty, and Host adapter copies `HostCallArgument.Name` verbatim. The current test literal omits Name. The public type definition / test binary source identity still needs to be resolved; no relaxation of ParamArray positional-only semantics.
+- [ ] Add temporary, focused diagnostics at the Host public invocation boundary (argument index + quoted Name) and immediately before planner invocation; remove diagnostics after the source/runtime discrepancy is explained.
+- [ ] Trace caller ResumeNext at the exact points before the `Run` call, on procedure activation entry, and after activation unwind; inspect any statement-level error-state mutation outside the activation defer.
+- [ ] Trace GoSub fault payload construction from the innermost Select Case clause through `cloneResumeContinuationError`, `retryContinuation` insertion, and the actual retried assignment.
+- [ ] Add/adjust a focused regression for second selector failure that captures the exact returned error and Err state at each handler entry before changing dispatch.
+- [ ] Run the three focused tests and then `go test ./... -json -timeout=300s`; ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| GoSub caller ResumeNext restoration | Still fails despite seed; activation snapshot/restore inspected | 35% |
+| GoSub faulting assignment retry | Still returns Error Variant 11; continuation owner unresolved | 20% |
+| Second selector Err.Raise propagation | Top-level Err.Raise and handler flow inspected; return path unresolved | 30% |
+| Host ParamArray argument name mismatch | Planner and adapter agree; runtime/type source discrepancy unresolved | 40% |
+| Focused/full Go tests | Not run in this environment | 0% |
+
+No production code was changed in this pass because the three failures still lack a proven root cause; making a speculative state-machine or argument-policy change risks masking regressions. The earlier GoSub fixture commit remains in place. No local Go tests were run; CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — GoSub Resume retry caller fixture and interpreter failure triage
 
 - [x] Rechecked `TestSelectCaseGoSubErrorHandlerResumeRetriesFaultingStatement`. It asserts that the caller's pre-existing error mode is restored after the procedure, but unlike the corrected companion GoSub fixture it did not seed `ctx.resumeState.resumeNext = true`. Added that caller precondition in the existing `internal/interpreter/select_case_gosub_test.go`.
