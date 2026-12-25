@@ -8373,6 +8373,35 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 				}
 			} else if resume.next {
 				frame.goSubReturnStack = cloneGoSubReturnFrames(savedGoSubFrames)
+				// A GoSub entered directly into a For Each body carries a
+				// synthetic Return immediately after its final synthetic
+				// error-92 boundary. Resume Next skips that boundary and must
+				// complete the failed transfer by restoring the suspended caller
+				// now; relying on a later dispatch of the marker Return loses the
+				// caller continuation when recovery is nested in a loop/branch.
+				// Numeric For transfers have no marker and retain their distinct
+				// procedure-tail behavior.
+				if suspendIndex >= 0 && suspendIndex+1 < len(frame.statements) &&
+					len(frame.goSubReturnStack) > 0 {
+					if boundary, ok := frame.statements[suspendIndex].(*ast.ErrorStatement); ok && boundary != nil && boundary.Synthetic {
+						if _, returnMarker := frame.statements[suspendIndex+1].(*ast.ReturnStatement); returnMarker {
+							returnedFrame := frame.goSubReturnStack[len(frame.goSubReturnStack)-1]
+							frame.goSubReturnStack = frame.goSubReturnStack[:len(frame.goSubReturnStack)-1]
+							frame.statements = returnedFrame.statements
+							frame.labels = returnedFrame.labels
+							frame.pc = returnedFrame.pc
+							frame.swappedScope = returnedFrame.swappedScope
+							if len(continuation) > 0 {
+								frame.resumeState.withStack = savedWithStack
+								frame.resumeState.withCellStack = savedWithCellStack
+								insertAt := frame.pc
+								block := &ast.BlockStatement{Statements: continuation}
+								frame.statements = append(frame.statements[:insertAt], append([]ast.Statement{block}, frame.statements[insertAt:]...)...)
+							}
+							goto resumeNextComplete
+						}
+					}
+				}
 				if len(continuation) > 0 {
 					frame.resumeState.withStack = savedWithStack
 					frame.resumeState.withCellStack = savedWithCellStack
@@ -8386,6 +8415,7 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 					}
 				}
 				frame.pc = suspendIndex + 1
+			resumeNextComplete:
 			} else if len(retryContinuation) > 0 {
 				frame.goSubReturnStack = cloneGoSubReturnFrames(savedGoSubFrames)
 				frame.resumeState.withStack = savedWithStack
