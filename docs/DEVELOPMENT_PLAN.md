@@ -8971,3 +8971,23 @@ No Go tests were executed through GitHub source access.
 | Focused / package / full Go tests | Not run | 0% |
 
 **Verification boundary:** the two continuation fixes are committed but unverified by Go tests in this environment. No test pass is claimed.
+
+
+
+### Resume state validation and handler disable semantics (2026-12-26)
+
+- Latest reported suite: 268 failures. New retained failures: `TestResumeStatementWithoutActiveErrorRaisesVBAError20/Resume_Recovery` (invalid label masked expected VBA error 20), `TestOnErrorGoToZeroInsideHandlerDisablesFurtherHandling` (handlerActive remained true), plus the unresolved `TestResumeZeroLineLabelRetriesFaultingStatement`.
+- [x] In the procedure execution loop, validate that a fault is active/pending before resolving an optional named Resume label. This preserves VBA error 20 precedence for `Resume Recovery` when no error is active.
+- [x] `On Error GoTo 0` now always disables the active handler, including when issued inside the handler body. It preserves the current fault's one-shot Resume permission via `resumePending`, while future errors are no longer routed to that handler.
+- Production commit: `3b57bc65e536ea15f972b11af600c12b0e2215d3`.
+- [ ] Investigate `Resume 0` independently. Parser maps literal zero to `ResumeCurrent`; the current frame path restores `frame.pc` to the saved fault index when there is no retry continuation. The observed quotient=0 remains unexplained; trace the saved index, parsed Resume mode, and actual re-dispatched statement on the user's exact checkout before changing behavior.
+- [ ] Verify the two corrected cases and `Resume 0` with focused tests, then interpreter/package suite. No local Go tests were run; CI/Actions remain ignored.
+
+| Work item | Implementation | Verification |
+|---|---:|---:|
+| Resume-without-error validation precedence | 100% | Pending focused test |
+| On Error GoTo 0 inside active handler | 100% | Pending focused test |
+| Resume 0 retries faulting statement | Not fixed | 0% |
+| Focused / package / full Go tests | Not run | 0% |
+
+**Verification boundary:** commit is source-reviewed only. No test pass is claimed.
