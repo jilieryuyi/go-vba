@@ -386,6 +386,19 @@ func (cell *AutomationOwnedReferenceCell) Close() error {
 	// callbacks can complete a close chain without requiring an unrelated
 	// second RetryCleanup call.
 	pending := cell.pending
+	// A re-entrant cleanup handoff can leave the active owner represented in
+	// the retry queue as well. The active owner is discharged below; exclude
+	// that same obligation from this detached batch so one Close call never
+	// invokes its Release callback twice.
+	if owner != nil && len(pending) != 0 {
+		uniquePending := pending[:0]
+		for _, queued := range pending {
+			if queued != owner {
+				uniquePending = append(uniquePending, queued)
+			}
+		}
+		pending = uniquePending
+	}
 	scopes := cell.pendingCleanup
 	cell.pending = nil
 	cell.pendingCleanup = nil
