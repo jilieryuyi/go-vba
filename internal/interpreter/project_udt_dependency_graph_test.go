@@ -1463,8 +1463,7 @@ func TestImportReferencedUserTypeGraphCanRetryAfterDependencyIsAdded(t *testing.
 }
 
 
-// Multiple aliases to the same referenced project must resolve to the same
-// declaration identity. Importing the same graph through both aliases is
+// Re-importing a referenced UDT graph through the same project alias is
 // idempotent and must not duplicate or replace the runtime declaration.
 func TestReferencedUDTGraphImportIsIdempotentAcrossRepeatedImports(t *testing.T) {
 	library, err := project.New("AliasedUDTLibrary")
