@@ -1272,6 +1272,14 @@ func (tx *AutomationOwnedReferenceTransaction) enqueueCloneCleanupLocked(cloneEr
 // enqueueCloneCleanupWithOrderLocked transfers a partial Clone rollback scope
 // using the sequence reserved before the provider callback began.
 func (tx *AutomationOwnedReferenceTransaction) enqueueCloneCleanupWithOrderLocked(cloneErr *AutomationCloneError, sequence uint64) {
+	tx.enqueueCloneCleanupWithOrderModeLocked(cloneErr, sequence, true)
+}
+
+// enqueueCloneCleanupWithOrderModeLocked optionally arms a terminal quiescence
+// retry. StageBatch partial-Clone failures deliberately leave their next
+// Release attempt to an explicit RetryCleanup call, even when Rollback raced
+// with the admitted batch; other Stage paths retain the terminal handoff.
+func (tx *AutomationOwnedReferenceTransaction) enqueueCloneCleanupWithOrderModeLocked(cloneErr *AutomationCloneError, sequence uint64, allowTerminalQuiescenceRetry bool) {
 	if cloneErr == nil || cloneErr.Cleanup == nil {
 		return
 	}
@@ -1288,7 +1296,7 @@ func (tx *AutomationOwnedReferenceTransaction) enqueueCloneCleanupWithOrderLocke
 	// it computes its quiescence handoff. Record the handoff at admission time
 	// here instead, so the last active Stage operation retries the deferred
 	// scope after every admitted Clone has returned.
-	if tx.closed && tx.activeStages != 0 {
+	if allowTerminalQuiescenceRetry && tx.closed && tx.activeStages != 0 {
 		tx.retryDeferredCloneAtQuiescence = true
 	}
 	// A detached obligation remains owned by this transaction while its
@@ -1529,7 +1537,7 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 			if errors.As(err, &cloneErr) && cloneErr != nil && cloneErr.Cleanup != nil {
 				tx.mu.Lock()
 				cloneErr.deferFirstRetry = true
-				tx.enqueueCloneCleanupWithOrderLocked(cloneErr, sequence)
+				tx.enqueueCloneCleanupWithOrderModeLocked(cloneErr, sequence, false)
 				tx.mu.Unlock()
 			}
 			owners := ownedValueMapValues(cells, next)
