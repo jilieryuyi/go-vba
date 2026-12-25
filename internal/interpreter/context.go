@@ -8137,7 +8137,20 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 					[]ast.Statement{statefulTarget.owner},
 					statementLabelKey(jump.label),
 				); found {
+					// A transfer into an uninitialized For/For Each reaches the
+					// synthetic Next boundary before the source-level GoTo can
+					// continue. If that boundary raises error 92, Resume Next must
+					// continue after the GoTo statement (its lexical fallthrough),
+					// not after the skipped loop's declaration.
+					for _, ancestor := range statefulTarget.path {
+						switch ancestor.(type) {
+						case *ast.ForStatement, *ast.ForEachStatement:
+							tail = append(tail, cloneStatementSlice(frame.statements[frame.pc+1:])...)
+							goto statefulTailReady
+						}
+					}
 					tail = append(tail, cloneStatementSlice(frame.statements[statefulTarget.ownerIndex+1:])...)
+				statefulTailReady:
 					frame.statements = spliceStatementTail(frame.statements, statefulTarget.ownerIndex, tail)
 					frame.labels = make(map[string]int)
 					if err := frame.indexLabels(); err != nil {
