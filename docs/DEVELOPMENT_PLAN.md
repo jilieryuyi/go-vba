@@ -1,3 +1,20 @@
+## 2026-12-26 — Add explicit recovery Gate teardown diagnostics
+
+- [x] Extended the existing shared test cleanup helper to assert that a recovery-lease Store's pinned `rootHandle` is nil after `Close()`.
+- [x] The helper now also checks the in-process recovery Gate registry for entries under that Store root and reports any remaining gate path/reference count before `TempDir` cleanup.
+- [ ] Run the three reported Windows tests individually. These assertions distinguish a Store-root close omission from a Gate registry/refcount teardown omission; if both are clean but RemoveAll still fails, investigate the remaining OS-level directory handle path.
+- [ ] Continue with adjacent recovery-lease tests and full local suite only after focused results. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Store root-handle teardown assertion | Added | 100% code |
+| Recovery Gate registry teardown assertion | Added | 100% code |
+| Windows focused runtime verification | Awaiting local run | 0% |
+
+No production code changed; no test pass claimed.
+
+---
+
 ## 2026-12-26 — Follow up Windows recovery-lease TempDir handle leak
 
 - [x] Reconciled the new local report: failures remain Windows `testing.T.TempDir() / RemoveAll` cleanup errors, now reproduced in stale-marker rejection, strict-valid stale-marker cleanup, and Acquire/orphan-temp cleanup tests. The 5m15s aggregate timeout and 396 failures are not evidence of 396 independent regressions.
