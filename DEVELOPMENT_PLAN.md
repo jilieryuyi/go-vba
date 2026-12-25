@@ -4712,3 +4712,24 @@ The two cleanup changes modify existing module tests only; no new test files wer
 
 - [x] Follow-up hardening: consume `retryDeferredCloneAtQuiescence` when the terminal cleanup path claims it, so the Commit/Rollback handoff is one-shot. A later Stage admitted after terminal publication can still arm a fresh handoff for its own in-flight partial Clone.
 - [ ] Local test execution remains outstanding; the source commits are not considered verified until the reported three regressions and the adjacent explicit-defer test pass.
+
+
+## 2026-12-26 — Follow-up: authorized overlapping Clone retry and Commit boundary
+
+- [x] Traced the reported retry-count expectations to two remaining policy gaps: `retryCleanupStatus(true)` still suppressed all Clone scopes whenever another cleanup pass overlapped, even when the caller explicitly authorized the retry; successful Commit armed the terminal flag but did not itself execute the terminal retry.
+- [x] Changed overlap suppression so only non-authorized/ordinary passes defer Clone rollback scopes. An authorized retry can claim distinct scopes while another pass is active; the existing in-flight Clone identity map continues to prevent the same rollback scope from being released twice concurrently.
+- [x] Changed Commit to run the authorized terminal cleanup pass after closing its detached private owners, and to report any remaining failure through `AutomationOwnedReferenceCommitCleanupError`.
+- [x] Confirmed all three reported regression tests remain in the existing `automation_owned_reference_test.go`; no new files or weakened assertions.
+- [ ] Local focused test rerun required, especially the concurrent StageBatch test and Commit retained partial-Clone test; verify exact release counts and that in-flight Clone identity is removed on completion.
+- [ ] Then run adjacent OwnedReference cleanup tests and `go test ./internal/runtime`; full suite only after package tests pass. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Write rejected-after-Close duplicate attempt | Fix committed; awaiting local test | 90% |
+| StageBatch authorized retry during peer activity | Fix committed; awaiting local test | 90% |
+| Commit terminal retry actually executed | Fix committed; awaiting local test | 90% |
+| Reported three regressions | Awaiting local rerun | 0% runtime verification |
+| OwnedReference adjacent suite | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+**Verification boundary:** source changes only; no Go test runner was available through GitHub integration. No CI/Actions result was used.
