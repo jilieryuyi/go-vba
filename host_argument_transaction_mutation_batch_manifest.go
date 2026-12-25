@@ -2,6 +2,7 @@ package govba
 
 import (
 	"context"
+	"sync"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -74,6 +75,7 @@ func (m HostArgumentTransactionMutationBatchManifest) Verify(request HostArgumen
 }
 
 type FileHostArgumentTransactionMutationBatchManifestStore struct {
+	closeMu sync.Mutex
 	root string
 	rootIdentity os.FileInfo
 	rootHandle *os.File
@@ -112,7 +114,12 @@ func OpenFileHostArgumentTransactionMutationBatchManifestStore(root string) (*Fi
 // Close releases the pinned directory handle. Callers must stop concurrent
 // store operations before closing; capability inspection remains available.
 func (s *FileHostArgumentTransactionMutationBatchManifestStore) Close() error {
-	if s == nil || s.rootHandle == nil {
+	if s == nil {
+		return nil
+	}
+	s.closeMu.Lock()
+	defer s.closeMu.Unlock()
+	if s.rootHandle == nil {
 		return nil
 	}
 	handle := s.rootHandle
