@@ -1470,6 +1470,48 @@ func CloneOwnedObjectReferences(value Variant) (Variant, error) {
 	return cloneOwnedObjectReferencesFor(value, nil)
 }
 
+ 
+// CloneOwnedObjectReferencesWithSharedReferences clones two related Variant
+// roots as one ownership graph. Identical comparable Host object identities
+// encountered in either root share one retained lease and one close state.
+// This is intended for paired snapshots such as an array value and its
+// declaration metadata default: callers may close either root first, while
+// closing the other root remains safe and does not release the lease twice.
+// Ordinary CloneOwnedObjectReferences retains its independent-clone semantics.
+func CloneOwnedObjectReferencesWithSharedReferences(primary, secondary Variant) (Variant, Variant, error) {
+	tx := &objectReferenceTransaction{}
+	shared := make(map[any]Variant)
+	completed := false
+	defer func() {
+		if !completed {
+			recovered := recover()
+			rollbackErr := tx.rollback()
+			if rollbackErr != nil {
+				if cause, ok := recovered.(error); ok {
+					panic(errors.Join(cause, rollbackErr))
+				}
+				panic(errors.Join(fmt.Errorf("COM object AddRef panicked: %v", recovered), rollbackErr))
+			}
+			panic(recovered)
+		}
+	}()
+	first, err := cloneOwnedObjectReferencesShared(primary, tx, nil, shared)
+	if err != nil {
+		rollbackErr := tx.rollback()
+		completed = true
+		return Variant{}, Variant{}, errors.Join(err, rollbackErr)
+	}
+	second, err := cloneOwnedObjectReferencesShared(secondary, tx, nil, shared)
+	if err != nil {
+		rollbackErr := tx.rollback()
+		completed = true
+		return Variant{}, Variant{}, errors.Join(err, rollbackErr)
+	}
+	tx.acquired = nil
+	completed = true
+	return first, second, nil
+}
+
 // CloneOwnedObjectReferencesFor clones a Variant tree while associating
 // owner-aware object leases with the receiving owner token. The legacy clone
 // entry point remains unchanged for callers without an explicit owner.
@@ -1550,12 +1592,19 @@ func retainObjectReferenceForOwnerToken(owner *ObjectReferenceOwnerToken, retain
 	return lease, errors.Join(resultErr, finishErr)
 }
 
-func cloneOwnedObjectReferences(value Variant, tx *objectReferenceTransaction, ownerToken *ObjectReferenceOwnerToken) (Variant, error) {
+func cloneOwnedObjectReferences(value Variant, tx *objectReferenceTransaction, ownerToken *ObjectReferenceOwnerToken) (Variant, error) { return cloneOwnedObjectReferencesShared(value, tx, ownerToken, nil) }
+
+func cloneOwnedObjectReferencesShared(value Variant, tx *objectReferenceTransaction, ownerToken *ObjectReferenceOwnerToken, shared map[any]Variant) (Variant, error) {
 	switch value.Kind() {
 	case ObjectKind:
 		object, err := value.Object()
 		if err != nil {
 			return Variant{}, err
+		}
+		if shared != nil && reflect.TypeOf(object) != nil && reflect.TypeOf(object).Comparable() {
+			if existing, ok := shared[object]; ok {
+				return existing, nil
+			}
 		}
 		if ownerToken != nil {
 			if owner, ok := object.(ObjectReferenceOwnerWithToken); ok {
@@ -1571,7 +1620,9 @@ func cloneOwnedObjectReferences(value Variant, tx *objectReferenceTransaction, o
 				if lease == nil {
 					return Variant{}, errors.New("retain object reference for owner: owner returned a nil lease without an error")
 				}
-				return tx.track(Variant{kind: ObjectKind, object: object, objectLease: lease, objectOwned: true, objectClose: &objectReferenceCloseState{}}), nil
+				cloned := tx.track(Variant{kind: ObjectKind, object: object, objectLease: lease, objectOwned: true, objectClose: &objectReferenceCloseState{}})
+				if shared != nil && reflect.TypeOf(object) != nil && reflect.TypeOf(object).Comparable() { shared[object] = cloned }
+				return cloned, nil
 			}
 		}
 		if owner, ok := object.(ObjectReferenceOwner); ok {
@@ -1595,7 +1646,9 @@ func cloneOwnedObjectReferences(value Variant, tx *objectReferenceTransaction, o
 			if lease == nil {
 				return Variant{}, fmt.Errorf("retain object reference: owner returned a nil lease without an error")
 			}
-			return tx.track(Variant{kind: ObjectKind, object: object, objectLease: lease, objectOwned: true, objectClose: &objectReferenceCloseState{}}), nil
+			cloned := tx.track(Variant{kind: ObjectKind, object: object, objectLease: lease, objectOwned: true, objectClose: &objectReferenceCloseState{}})
+				if shared != nil && reflect.TypeOf(object) != nil && reflect.TypeOf(object).Comparable() { shared[object] = cloned }
+				return cloned, nil
 		}
 		if owned, ok := object.(interface {
 			CloneAutomationObjectReference() (Object, error)
@@ -1610,7 +1663,9 @@ func cloneOwnedObjectReferences(value Variant, tx *objectReferenceTransaction, o
 				}
 				return Variant{}, fmt.Errorf("clone owned VBA object reference: %w", cloneErr)
 			}
-			return tx.track(Variant{kind: ObjectKind, object: clone, objectOwned: true, objectClose: &objectReferenceCloseState{}}), nil
+			cloned := tx.track(Variant{kind: ObjectKind, object: clone, objectOwned: true, objectClose: &objectReferenceCloseState{}})
+			if shared != nil && reflect.TypeOf(object) != nil && reflect.TypeOf(object).Comparable() { shared[object] = cloned }
+			return cloned, nil
 		}
 		return value.Clone(), nil
 	case ArrayKind:
@@ -1618,7 +1673,7 @@ func cloneOwnedObjectReferences(value Variant, tx *objectReferenceTransaction, o
 		if err != nil {
 			return Variant{}, err
 		}
-		clonedDefault, err := cloneOwnedObjectReferences(defaultValue, tx, ownerToken)
+		clonedDefault, err := cloneOwnedObjectReferencesShared(defaultValue, tx, ownerToken, shared)
 		if err != nil {
 			return Variant{}, fmt.Errorf("clone array default: %w", err)
 		}
@@ -1641,7 +1696,7 @@ func cloneOwnedObjectReferences(value Variant, tx *objectReferenceTransaction, o
 			arrayDefault: &clonedDefault,
 		}
 		for i, element := range elements {
-			cloned, cloneErr := cloneOwnedObjectReferences(element, tx, ownerToken)
+			cloned, cloneErr := cloneOwnedObjectReferencesShared(element, tx, ownerToken, shared)
 			if cloneErr != nil {
 				return Variant{}, fmt.Errorf("clone array element %d: %w", i, cloneErr)
 			}
@@ -1663,7 +1718,7 @@ func cloneOwnedObjectReferences(value Variant, tx *objectReferenceTransaction, o
 		}
 		sort.Strings(fieldNames)
 		for _, name := range fieldNames {
-			cloned, cloneErr := cloneOwnedObjectReferences(fields[name], tx, ownerToken)
+			cloned, cloneErr := cloneOwnedObjectReferencesShared(fields[name], tx, ownerToken, shared)
 			if cloneErr != nil {
 				return Variant{}, fmt.Errorf("clone UDT field %s: %w", name, cloneErr)
 			}
