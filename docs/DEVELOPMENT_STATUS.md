@@ -1943,3 +1943,11 @@
 - `get_put_file_test.go`: the malformed UDT fixture now explicitly checks that `Values` resolved to a dynamic Variant array before exercising malformed payload cases. Commit `6a0bc6eb800f8bf682b1bfc89a8fb163e79e5d52`.
 - Rechecked current `host_argument_test.go`: the WAL helper's `path` variable is used and `callbackLease` is declared within its own test. The reported test compile errors appear to refer to a different/stale local source revision; synchronize with latest `main` before diagnosing further.
 - UDT `VBA error 13` remains unresolved pending the new precondition result and focused local run. No Go tests executed here. CI/Actions ignored.
+
+
+## 2026-12-25 — UDT Get stage context and Resume investigation
+
+- `internal/interpreter/context.go`: declaration-stream UDT Get now wraps decoder errors separately from decoded-value assignment errors, preserving `%w` chains. Commit `9067ea35f17f2dbc5f064f9c3e56a488a8d74a80`.
+- UDT wire inspection: dynamic Variant elements are decoded sequentially using their descriptors. The reported truncated Long payload should produce a short scalar-buffer decode error if the registered stream layout path is reached. The next test run will reveal whether the existing VBA Type mismatch is from decoding or assignment/coercion.
+- `TestCallerResumeRetriesCallAfterNestedHandlerRaisesError`: inspected nested execution and procedure activation save/restore. A nested branch can return a continuation while the callee's handler is active; the procedure frame clears the handler-active marker and forwards the error. The `recovered` field is read but no write site was found, so no speculative flag mutation was made. The new stack still suggests repeated nested statement/call replay; further payload tracing is required.
+- No OwnedReference timeout was included in this report. No Go tests executed here; CI/Actions ignored.
