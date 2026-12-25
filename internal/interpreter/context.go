@@ -2603,7 +2603,7 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) (resultErr error)
 			enumNames[normalizeIdentifier(enum.Name)] = struct{}{}
 		}
 	}
-	if err := validateUDTDeclarations(moduleTypes, c.classes, enumNames, true); err != nil {
+	if err := validateUDTDeclarations(moduleTypes, c.classes, enumNames, false); err != nil {
 		return fmt.Errorf("module %s UDT declarations: %w", module.Name, err)
 	}
 
@@ -3978,8 +3978,13 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 			}
 			isArrayParameter := parameter.IsArray || len(parameter.Dimensions) > 0
 			if isArrayParameter {
-				if argument.value.Kind() != runtime.ArrayKind || !argument.cell.arrayDeclared {
-					return runtime.Variant{}, fmt.Errorf("%w: ByRef array parameter %s requires a declared array argument", ErrUnsupportedArgument, parameter.Name)
+				// A Variant variable may hold an array without having an array
+				// declaration of its own. It is still an addressable ByRef
+				// argument for a Variant array parameter; retain the runtime
+				// Array check so scalar Variants cannot bind here.
+				variantArrayStorage := isVariantParameter(parameter) && argument.cell.declaredVariant
+				if argument.value.Kind() != runtime.ArrayKind || (!argument.cell.arrayDeclared && !variantArrayStorage) {
+					return runtime.Variant{}, fmt.Errorf("%w: ByRef array parameter %s requires an array argument", ErrUnsupportedArgument, parameter.Name)
 				}
 				if objectType := c.declaredObjectType(parameter.Type); objectType != "" {
 					if !strings.EqualFold(argument.cell.arrayElementObjectType, objectType) {
