@@ -1,3 +1,15 @@
+## 2026-12-26 — Static procedure isolation/reset caller-mode assertions
+
+- [x] `TestSameNamedStaticLocalsAreIsolatedPerProcedure`: the test invokes both procedures through top-level `Evaluate` without installing an error handler. Its frame-restoration assertion now correctly expects Resume Next to remain disabled.
+- [x] `TestStaticResetRejectedDuringProcedureExecution` (module and all-modules subtests): both calls likewise originate from a top-level caller without an error handler; changed the shared assertion to `assertProcedureFrameRestoredWithoutHandler`. Static reset rejection and persistence assertions are unchanged.
+- [x] Kept all changes in the existing `procedure_static_recursive_storage_test.go`; no production code or new test files changed.
+- [ ] Run the focused static recursive storage tests, interpreter package, and full repository suite on the current exact HEAD.
+- [ ] Continue with any new failures from that revision. CI/Actions remain ignored; no local Go test execution/pass is claimed.
+
+Verification note: reported `ResumeNext=false ErrorLabel="" HandlerActive=false` matches the expected caller state for these tests. The previous helper asserted Resume Next=true, which was inconsistent with the test setup. This is a test expectation correction, not a runtime error-state change.
+
+---
+
 ## 2026-12-26 — Reconcile repeated static/Optional failures against current main
 
 - [x] Verified live `main` HEAD: `cd49e997ef2d05fa32651961f3b9138ee22c3ba1`.
