@@ -750,7 +750,7 @@ func (t *publicHostArgumentTransactionAdapter) ReadArray(ctx context.Context, lo
 	if defaultCloneErr != nil {
 		cleanupErr := closeHostStageSnapshot(owned)
 		if cleanupErr != nil {
-			retainErr := t.retainPendingCloneCleanup(cleanupErr)
+			_, retainErr := t.retainPendingCloneCleanup(cleanupErr)
 			cleanupErr = errors.Join(cleanupErr, retainErr)
 		}
 		_, retainErr := t.retainPendingCloneCleanup(defaultCloneErr)
