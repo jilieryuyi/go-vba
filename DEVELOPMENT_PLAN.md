@@ -7539,3 +7539,22 @@ Verification boundary: source changes are committed to main; no Go tests were ex
 | Interpreter package / full suite | Not run in this environment | Pending | 0% |
 
 **Verification boundary:** source changes committed directly to `main`; no local Go test command was executed. Do not infer current failure totals from reports whose assertion code conflicts with current `main`. CI/Actions remain excluded.
+
+
+## 2026-12-26 — Root Execute completion after Resume exits For Each / GoSub
+
+- [x] Updated `EvaluationContext.Execute` to consume `procedureEndSignal` as normal completion only at the root execution boundary (`executeDepth == 0 && callDepth == 0`). Procedure activations still propagate the signal to their existing activation wrapper, which owns procedure completion.
+- [ ] Verify `TestOnErrorResumeLabelExitsForEachAndAbandonsGoSub` and neighboring Resume-label / GoSub / For Each tests on exact HEAD. This change targets the reported "VBA procedure completed at GoSub target" error when a named Resume exits the borrowed procedure statement stream from a structured body.
+- [ ] The reported failures for `workerAfter` subtype and `Err.Clear` active-handler state conflict with current `main`: the GoSub test uses `Float64` and the terminal active-handler path returns without clearing `handlerActive`. Re-run these exact tests on the latest commit before changing either behavior again.
+- [ ] Continue checking the nested GoSub Resume-label outer-return case; do not mark it complete without a focused passing test.
+- [ ] Run focused interpreter tests, then `go test ./internal/interpreter` and `go test ./... -json -timeout=300s`. No local test execution occurred in this pass; ignore CI/Actions.
+
+| Work item | Source status | Verification | Progress |
+|---|---|---|---:|
+| Resume label exits For Each and abandons borrowed GoSub | Root Execute now treats procedure-end signal as normal top-level completion | Pending focused test | 85% |
+| GoSub retry division subtype | Current assertion uses Double-compatible comparison | Incoming report conflicts with source; exact-HEAD rerun pending | 95% |
+| Err.Clear active-handler state | Current terminal handler-error path preserves active marker | Incoming report conflicts with source; exact-HEAD rerun pending | 80% |
+| Nested GoSub Resume-label outer return | Still unresolved | Pending frame-level diagnosis and focused test | 55% |
+| Interpreter package / full suite | Not run in this environment | Pending | 0% |
+
+**Verification boundary:** root Execute change committed directly to `main`; no local Go tests were run. The latest supplied test output contains at least two assertions that do not match the committed test source, so its failure count is not treated as an exact-HEAD measurement. CI/Actions remain excluded.
