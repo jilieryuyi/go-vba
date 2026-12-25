@@ -7236,3 +7236,26 @@ go test ./internal/runtime -run 'Test.*Clone.*Panic|Test.*ObjectReference.*Panic
 | Full local Go suite / remaining failure baseline | Not executed in this environment | Pending | 0% |
 
 **Verification boundary:** GitHub main source and test fixtures were inspected. This environment did not execute Go tests. The reported 327 failures are not marked fixed-by-test or passed; they are treated as revision-unverified because the report omits its tested HEAD. No CI/Actions result is used.
+
+
+
+## 2026-12-26 — Fixed-length String Variant ByRef rejection and reentrant LValue retry boundary
+
+- [x] Inspected the supplied failures against main at `d76dc9e95c4438211bc81a686ed79fd950acd269`.
+- [x] Root cause for `TestVariantByRefRejectsFixedLengthStringArrayElementStorage` and `TestVariantByRefRejectsFixedLengthStringUDTFieldStorage`: l-value proxies already carry fixed-length metadata (`fixedStringLength` / `arrayElementFixedStringLength`), but `bindProcedureArgumentValue` did not reject those cells when the formal parameter was Variant ByRef.
+- [x] Updated `internal/interpreter/argument_value_binding.go` to reject a resolved fixed-length String cell for Variant ByRef before the callee frame is invoked. The existing tests in `procedure_byref_variant_storage_test.go` cover both array elements and UDT fields, including unchanged padded caller storage and a callee-not-entered assertion. No new test file was added.
+- [ ] Reproduce the two Variant ByRef tests against exact main HEAD `c9813da10af3ed3cdcb4dd9f5b8da6651b774811` and run the adjacent ByRef storage tests.
+- [ ] Resolve `TestLValueCleanupPreservesReentrantWorkAcrossDetachedBatches`. Source inspection confirms the first Close detaches the original batch and retains reentrant work; however, after the first pass prepends the failed original item ahead of the reentrant queue entry, the second Close currently drains both entries. The fixture expects the reentrant entry to be held for one additional Close boundary (second Close retries only the original entry; third Close makes the reentrant entry's first Release attempt). Define and implement this batch-generation boundary without dropping dependency tokens or allowing Environment teardown to pass pending LValue work.
+- [ ] Add/extend regression coverage in the existing `procedure_frame_test.go`; do not create a separate test file for this same module.
+- [ ] Run the focused interpreter tests, the full interpreter package, then `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+
+| Work item | Source status | Local verification | Progress |
+|---|---|---|---:|
+| Reject fixed-length String array-element storage for Variant ByRef | Implemented in argument binding | Pending exact-HEAD test | 90% |
+| Reject fixed-length String UDT-field storage for Variant ByRef | Implemented via shared resolved-cell metadata check | Pending exact-HEAD test | 90% |
+| Preserve caller storage and prevent callee entry | Existing regression assertions retained | Pending exact-HEAD test | 80% |
+| Reentrant LValue batch-generation boundary | Root cause isolated; production change pending | Reported third-Close failure | 45% |
+| Focused interpreter verification | Not run in this environment | Pending | 0% |
+| Full local Go suite | Not run in this environment | Pending | 0% |
+
+**Verification boundary:** source-level fix committed; this environment did not execute Go tests. The two Variant ByRef failures are not marked test-passing. The LValue failure remains open and must be fixed without weakening its retry-order assertions. CI/Actions results are ignored.
