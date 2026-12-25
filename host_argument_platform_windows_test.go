@@ -533,12 +533,22 @@ func TestWindowsTransactionStorePublicationStageFailuresAreObservable(t *testing
 					}
 					return os.Link(file.Name(), filepath.Join(dir.Name(), target))
 				},
-				unlink: func(*os.File) error {
+				unlink: func(file *os.File) error {
 					unlinkCalls++
 					if tt.failStage == "unlink" && unlinkCalls == 1 {
 						return injected
 					}
-					return os.Remove(path)
+					// The production Windows unlink uses DELETE disposition
+					// on the open handle. This test seam uses a path-based
+					// removal instead, so close first when DeleteFile cannot
+					// remove an entry while the staging handle is still open.
+					if err := os.Remove(path); err != nil {
+						if closeErr := file.Close(); closeErr != nil {
+							return errors.Join(err, closeErr)
+						}
+						return os.Remove(path)
+					}
+					return nil
 				},
 			}
 
