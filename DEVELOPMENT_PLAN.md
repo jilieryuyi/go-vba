@@ -7855,3 +7855,24 @@ NaN
 | Interpreter/full local test suite | Not run here | 0% | Pending |
 
 **Verification boundary:** GitHub source access does not execute Go tests. The supplied 286-failure report is treated as a local test result, not a CI result, but its tested SHA is unknown. No test pass or implementation fix is claimed in this entry.
+
+
+### 2026-12-26 — Follow-up: malformed UDT Variant-array fixture and nested Resume target (266 failures reported)
+
+- [x] Confirmed the reported Resume test and malformed-array test are both present on live `main`; the Resume failure is at the current `gosub_test.go:4706` assertion.
+- [x] Root cause of the malformed UDT Variant-array failure: the test declared a Variant dynamic-array field but initialized its destination with `runtime.ArrayWithBounds(..., runtime.Integer(0))`, then attempted to store a String element. The reported VBA error 13 occurs at the fixture setup line itself (current `get_put_file_test.go:7213`), before Random Get or malformed stream decoding runs. Changed the fixture's array element default to `runtime.Empty()`, matching a Variant array, while preserving the String sentinel used to verify destination atomicity.
+- [x] Committed the fixture correction on `main`: `d3331689aa7d451d1ed76576f3f37d80ea975cb2`.
+- [x] Inspected `VBAUDTStreamLayout.DecodeRandomWithCodec` and `decodeVBAUDTStreamDynamicVariantArrayWithCodec`: both malformed descriptor and truncated scalar payload are explicitly rejected before the decoded UDT fields are assigned, so the test should now reach the intended decoder path.
+- [x] Re-inspected the named Resume path: it first checks the current execution frame's flat label map, then `findStatefulBranchTarget`, then `nestedBranchTarget`. The generic helper correctly traverses ordinary If/Select lexical bodies, so the remaining error is not explained by the earlier stateful-owner exclusion alone.
+- [ ] Trace why `Resume Recovery` is evaluated against a statement stream that cannot resolve the nested If label. Inspect the active execution frame, `executeDepth`, procedure scope, and recovery continuation at the point the Resume signal is consumed. Fix the owning-frame/scope handoff; do not weaken the missing-label check or flatten stateful owners.
+- [ ] Add/adjust regression coverage in the existing `internal/interpreter/gosub_test.go` only. Run `TestResumeLabelTargetsNestedIfLabel` and adjacent named Resume/GoTo nested-block cases.
+- [ ] Run the two malformed UDT Variant-array subtests after the fixture correction, then interpreter package and full local suite. CI/Actions remain ignored.
+
+| Work item | Implementation | Verification | Status |
+|---|---:|---:|---|
+| Variant-array malformed UDT fixture | 100% corrected to use Variant element storage | 0% focused test | Pending |
+| Dynamic Variant-array malformed descriptor/payload validation | Existing decoder rejects malformed elements transactionally | 0% focused test | Pending |
+| Nested If named Resume target | Runtime frame/scope mismatch not yet isolated | 0% | In progress |
+| Interpreter/full local suite | Not run here | 0% | Pending |
+
+**Verification boundary:** GitHub source access does not run Go tests. The reported VBA error 13 at current line 7213 was confirmed to be a fixture-construction type mismatch, not a decoder regression. The Resume failure remains unresolved. CI/Actions are ignored; no test pass is claimed.
