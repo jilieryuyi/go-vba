@@ -6976,3 +6976,23 @@ Verification note: changes are source-reviewed only. No Go test command was exec
 | Focused/full local Go tests | Not run; CI ignored | 0% |
 
 Verification note: source changes have been reviewed against the reported tests, but no Go tests were executed locally. The repeated report's closed-cell assertion (`want 2` immediately after Write) is stale relative to current `main`, whose test requires one initial attempt followed by explicit `RetryCleanup`. The Commit report likewise reflects an older checkout; current test and implementation include the revised retry boundary. Re-run against exact HEAD `75774ab89b8495cc59c38f3e15ba5c5f758650c8` before treating those two failures as current..
+
+## 2026-12-26 — Reconcile repeated caller error-mode failures against current main
+
+- [x] Re-fetched both reported interpreter test files from live `main`. The ParamArray named-argument test and recursive Static-local test both use `assertProcedureFrameRestoredWithoutHandler`; the deepest-error-unwind test uses `assertProcedureFrameRestored`.
+- [x] Confirmed the intended caller-state split: the first two tests start from a top-level caller without an error handler (`ResumeNext=false`); the third explicitly executes `On Error Resume Next` and must retain `ResumeNext=true` after the handled recursive error.
+- [x] Confirmed the latest visible main commit is `222a9d5bc228ce5424767773edada58f42cef1ed` (`docs: record caller error mode assertion fixes`), following the assertion corrections recorded in `d2716ef32d8b7b8c1fbdb41dcc4652422eb288cd`.
+- [x] The supplied failure output is not evidence for a new production regression: its first two observed states are the expected no-handler caller state, while the third is the expected Resume Next caller state. These states agree with the current test setup and the already-corrected assertion contract.
+- [x] No production implementation changes and no additional test files. Keep the three related cases in their existing files.
+- [ ] Obtain a fresh local test run after synchronizing the runner to the exact current `main` revision; capture `git rev-parse HEAD` with the result.
+- [ ] Run the three focused tests, then `go test ./internal/interpreter`, then `go test ./... -json -timeout=300s`; ignore CI/Actions results entirely.
+- [ ] Continue from the first failure reproduced on that exact source revision. Do not claim test success without local test output.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reconcile ParamArray named-argument failure | Current main assertion matches no-handler caller state | 100% |
+| Reconcile recursive Static activation failure | Current main assertion matches no-handler caller state | 100% |
+| Reconcile deepest recursive error-unwind failure | Current main assertion preserves explicitly enabled Resume Next | 100% |
+| Exact-HEAD focused/interpreter/full local test validation | Awaiting synchronized local runner output | 0% |
+
+Verification note: the supplied run reports 342 failing cases, but this number alone does not establish that current main has those failures. The three named assertions already have the corrected source form on main. Do not make speculative changes to runtime error-mode restoration based on this report. CI/Actions are intentionally excluded.
