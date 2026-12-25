@@ -629,9 +629,10 @@ func TestBuildVBAUDTStreamLayoutResolvesDeclarationOrderAndArrays(t *testing.T) 
 
 func TestBuildVBAUDTStreamLayoutRejectsVariableStringAndRecursiveUDT(t *testing.T) {
 	for _, tc := range []struct {
-		name string
-		decls []ast.Declaration
-		want string
+		name         string
+		decls        []ast.Declaration
+		wantRegister string
+		wantLayout   string
 	}{
 		{
 			name: "variable string",
@@ -640,7 +641,7 @@ func TestBuildVBAUDTStreamLayoutRejectsVariableStringAndRecursiveUDT(t *testing.
 					{Name: "Text", Type: &ast.TypeReference{Name: "String"}},
 				}},
 			},
-			want: "fixed integer width",
+			wantLayout: "fixed integer width",
 		},
 		{
 			name: "recursive",
@@ -649,17 +650,26 @@ func TestBuildVBAUDTStreamLayoutRejectsVariableStringAndRecursiveUDT(t *testing.
 					{Name: "Next", Type: &ast.TypeReference{Name: "Record"}},
 				}},
 			},
-			want: "recursive by-value",
+			// RegisterModule now rejects recursive by-value UDT declarations
+			// globally, before a stream layout can be requested.
+			wantRegister: "recursive VBA UDT",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := NewEvaluationContext(semantic.ModuleOptions{})
-			if err := ctx.RegisterModule(&ast.Module{Name: "InvalidStream", Declarations: tc.decls}); err != nil {
-				t.Fatal(err)
+			err := ctx.RegisterModule(&ast.Module{Name: "InvalidStream", Declarations: tc.decls})
+			if tc.wantRegister != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantRegister) {
+					t.Fatalf("RegisterModule error = %v, want substring %q", err, tc.wantRegister)
+				}
+				return
 			}
-			_, err := ctx.BuildVBAUDTStreamLayout("InvalidStream", "Record")
-			if err == nil || !strings.Contains(err.Error(), tc.want) {
-				t.Fatalf("error = %v, want substring %q", err, tc.want)
+			if err != nil {
+				t.Fatalf("RegisterModule: %v", err)
+			}
+			_, err = ctx.BuildVBAUDTStreamLayout("InvalidStream", "Record")
+			if err == nil || !strings.Contains(err.Error(), tc.wantLayout) {
+				t.Fatalf("BuildVBAUDTStreamLayout error = %v, want substring %q", err, tc.wantLayout)
 			}
 		})
 	}
