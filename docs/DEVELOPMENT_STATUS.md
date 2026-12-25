@@ -1898,3 +1898,10 @@
 - Main commit: `e3ca7ebd1463f3669cbae92853dfa546a1cfd61c`.
 - Progress: diagnosis 100%; test edit 100%; focused runtime verification 0%; adjacent/full local verification 0%.
 - Next: run the reported focused test, adjacent receipt reopen/fencing tests, then the full local Go suite. Ignore CI/Actions; no Go test pass is claimed from GitHub-only editing.
+
+
+## 2026-12-25 — Fix compile blockers and malformed Variant-array test setup
+
+- `host_argument_test.go`: removed the unused `path` declaration from the payload-only WAL snapshot JSON subtest; fixed the self-referential `callbackLease` closure using a declaration followed by assignment. Commit: `aff2ea7a67007ade31554026ff5fef4c4e034c9a`.
+- `internal/interpreter/get_put_file_test.go`: the failing UDT regression initialized a Variant array with an Integer default and then stored a String, triggering the correct VBA type mismatch at fixture setup (before Get was called). Changed the array default to `runtime.Empty()` to match the declared Variant element type. Commit: `be8a90c542df0806dba8950826e5e43427dc002c`.
+- Focused tests and full suite remain unexecuted in this editing session. Next: run the malformed UDT regression, compile/test the two root-package regressions, then adjacent and full local Go tests. Ignore CI/Actions.
