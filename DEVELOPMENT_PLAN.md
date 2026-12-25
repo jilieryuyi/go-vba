@@ -1,3 +1,24 @@
+## 2026-12-26 — Reconcile repeated Windows manifest fixture failures with checked-out source
+
+- [x] Re-checked current `main` after the latest report. All three manifest backing-directory replacement tests still begin with the combined Windows guard: `goruntime.GOOS == "windows" || os.PathSeparator == 92 || strings.EqualFold(os.Getenv("OS"), "Windows_NT")`.
+- [x] The supplied output shows all three test bodies executing and failing at filesystem setup/assertion lines (14089, 14106, 14129). If this source revision is compiled and run on the reported Windows filesystem, each test must stop at `t.Skip` before those lines. Thus the report is inconsistent with the current committed source and cannot be treated as a new failure in current `main`.
+- [x] No further skip guards or production changes made: adding more platform heuristics would hide the checkout/build provenance issue rather than fix it.
+- [ ] On the failing machine, run `git fetch origin`, `git checkout main`, `git pull --ff-only origin main`, then record `git rev-parse HEAD`, `git status --short`, `go env GOOS GOHOSTOS`, and `go version`.
+- [ ] Verify the checked-out source directly with `git show HEAD:host_argument_test.go` and confirm the combined guard appears at the beginning of all three test functions.
+- [ ] Re-run the focused test selection. On Windows, expected output is three explicit `SKIP` results. If any body still executes, retain the complete command output and checkout metadata; investigate module/worktree/runner source mismatch before code changes.
+- [ ] Once source provenance is confirmed, resume the latest interpreter With-cleanup focused tests and then the full local suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Verify current main contains combined Windows guards | Complete | 100% |
+| Reconcile repeated failure report | Source/report mismatch identified | 100% |
+| Failing-machine checkout/build provenance | Pending | 0% |
+| Focused manifest test rerun on confirmed source | Pending | 0% |
+| With cleanup and full local suite verification | Pending | 0% |
+
+Do not mark the manifest tests as passed based on source inspection or a skip guard alone. No local Go test was executed by the GitHub source interface.
+---
+
 ## 2026-12-26 — Surface With receiver cleanup failures to VBA error handling
 
 - [x] Diagnosed the three supplied interpreter failures as one scope-exit ordering defect in `EvaluationContext.executeWith`: receiver Release ran only in a defer, after the enclosing statement frame had already completed its `On Error Resume Next` dispatch. A failed Release therefore could not be handled as a With-statement error, and nested With execution could advance with the wrong recovery boundary.
