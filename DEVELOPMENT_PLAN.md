@@ -7577,3 +7577,20 @@ Verification boundary: source changes are committed to main; no Go tests were ex
 | Interpreter package / full suite | Not run in this environment | Pending | 0% |
 
 **Verification boundary:** changes committed to `main`; no local Go tests were run. Do not treat corrected assertions or control-flow changes as passing until the focused tests execute on this exact HEAD. CI/Actions remain excluded.
+
+
+## 2026-12-26 — For Each Resume-retry result subtype
+
+- [x] Corrected `TestOnErrorResumeRetriesFaultingStatementInsideForEach` to inspect the accumulated division result with `Float64`. Like the two Do-loop cases, the expression uses VBA `/` and therefore yields Double; the observed numeric value 10 was not the defect.
+- [ ] The supplied Do While / Do Until failures still show the old `Int64`-based assertion behavior, while the current `main` test source already uses `Float64`. This strongly suggests the reported test run did not use the latest test source. Confirm the tested commit/checkout before interpreting those failures as regressions.
+- [ ] Re-run the three focused loop retry tests from current HEAD. Then re-run Resume-label / GoSub / For Each tests against current HEAD, particularly `TestOnErrorResumeLabelExitsForEachAndAbandonsGoSub`.
+- [ ] Continue with `go test ./internal/interpreter` and `go test ./... -json -timeout=300s`; no local Go execution was available in this pass. Ignore CI/Actions.
+
+| Work item | Source status | Verification | Progress |
+|---|---|---|---:|
+| For Each Resume retry result type | Assertion now uses Double-compatible Float64 | Pending focused test | 100% source / 0% verification |
+| Do While / Do Until Resume retry result type | Assertions already use Float64 on current main | Incoming failure output is stale relative to source; rerun pending | 100% source / 0% verification |
+| Resume label exits For Each and abandons GoSub | Root completion boundary uses callDepth | Pending focused test on exact HEAD | 90% |
+| Interpreter package / full suite | Not run in this environment | Pending | 0% |
+
+**Verification boundary:** committed source changes only; no Go tests were executed. Before making further changes based on the Do-loop subtype reports, ensure the test runner is building the same commit as current `main`. CI/Actions remain excluded.
