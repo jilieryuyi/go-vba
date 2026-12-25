@@ -466,7 +466,7 @@ func TestStandardModuleHostByRefAliasPreflightRejectsDifferentDeclarationsBefore
 		{Name: "integerValue", Value: runtime.Empty(), Reference: reference},
 		{Name: "floatingValue", Value: runtime.Empty(), Reference: reference},
 	})
-	if err == nil || !strings.Contains(err.Error(), "incompatible scalar/array views") {
+	if err == nil || !strings.Contains(err.Error(), "incompatible declarations") {
 		t.Fatalf("incompatible alias error = %v, want declaration mismatch", err)
 	}
 	if reference.reads != 0 || reference.writes != 0 {
