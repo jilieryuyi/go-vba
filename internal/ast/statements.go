@@ -415,6 +415,10 @@ func (*UnlockFileStatement) statementNode() {}
 type ErrorStatement struct {
 	NodeBase
 	Number Expression
+	// Synthetic marks interpreter-generated runtime boundaries. These do not
+	// execute VBA's Err.Raise semantics because they represent an internal
+	// control-flow failure with a stable underlying runtime cause.
+	Synthetic bool
 }
 
 func (*ErrorStatement) statementNode() {}
