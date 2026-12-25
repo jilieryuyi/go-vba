@@ -5115,10 +5115,11 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) (resultErr
 			return nil
 		case ast.OnErrorDisable:
 			c.resumeState.resumeNext, c.resumeState.errorLabel = false, ""
-			c.resumeState.resumePending = false
-			if !wasHandlingError {
-				c.resumeState.handlerActive = false
-			}
+			// On Error GoTo 0 disables the handler even when executed from
+			// inside that handler. Keep only the pending Resume permission for
+			// the fault currently being handled; later faults are unhandled.
+			c.resumeState.handlerActive = false
+			c.resumeState.resumePending = wasHandlingError
 			return nil
 		case ast.OnErrorReset:
 			// Clear the active error condition while retaining the pending
@@ -8211,6 +8212,12 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 			// instead of handing a bare signal to an outer loop body.
 			if c.executeDepth > 1 && !frame.swappedScope {
 				return err
+			}
+			// A Resume without an active or pending fault is VBA error 20,
+			// regardless of whether its optional label exists. Check this before
+			// label resolution so an invalid label cannot mask the VBA error.
+			if !frame.resumeState.handlerActive && !frame.resumeState.resumePending {
+				return runtime.ErrResumeWithoutError
 			}
 			// Resolve a named Resume target before consuming any saved recovery
 			// state. An invalid label must not destroy a pending nested/loop
