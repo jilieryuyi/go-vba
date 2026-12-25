@@ -1568,16 +1568,16 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 				cleanupErr := tx.closeOwnersIsolated(owners)
 				return errors.Join(stageErr, cleanupErr)
 			}
-			// Errors without a retained cleanup scope have no partial-Clone
-			// obligation to defer. Drain any independent owner obligations through
-			// the shared queue; a terminal handoff must not invent a Clone retry.
-			tx.mu.Lock()
-			if cloneErr != nil {
-				cloneErr.deferFirstRetry = true
-			}
-			tx.mu.Unlock()
-			// Drain the shared queue to preserve LIFO order across both classes.
+			// Drain the shared queue now so an ordinary failed partial Clone
+			// gets its transaction retry before this StageBatch returns. If that
+			// retry also fails, defer any terminal final-operation handoff until
+			// the caller's next explicit cleanup boundary.
 			_, cleanupErr := tx.RetryCleanupStatus()
+			if cloneErr != nil {
+				tx.mu.Lock()
+				cloneErr.deferFirstRetry = true
+				tx.mu.Unlock()
+			}
 			return errors.Join(stageErr, cleanupErr)
 		}
 		tx.mu.Lock()
