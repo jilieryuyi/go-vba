@@ -5509,15 +5509,20 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 			// element grammar can reject a malformed late element even when
 			// unrelated trailing bytes remain in the staged stream.
 			if file.mode == VBAFileBinary && udtBinaryStartValid {
-				dynamicVariantArray := false
+				dynamicArrayField := false
 				for _, field := range udtStreamLayout.Fields {
-					if field.DynamicArray && field.ElementKind == runtime.EmptyKind {
-						dynamicVariantArray = true
+					if field.DynamicArray {
+						dynamicArrayField = true
 						break
 					}
 				}
 				shortRead := strings.Contains(strings.ToLower(decodeErr.Error()), "short")
-				if shortRead && !dynamicVariantArray {
+				// A dynamic-array descriptor is transactional even when its
+				// element type is fixed (for example Long). A malformed or
+				// truncated bounds descriptor is not a completed physical
+				// short read of a fixed-layout UDT, and must not publish EOF
+				// or advance the Binary cursor.
+				if shortRead && !dynamicArrayField {
 					if incompleteErr := c.CommitIncompletePeekedFileBytes(number, udtBinaryStart, len(data)); incompleteErr != nil {
 						return errors.Join(fmt.Errorf("Get: decode UDT stream %s: %w", udtStreamLayout.Name, decodeErr), incompleteErr)
 					}
