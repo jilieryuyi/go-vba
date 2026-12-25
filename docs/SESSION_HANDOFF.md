@@ -1,3 +1,13 @@
+## Continuation — GoSub loop fixture and Windows child cleanup (2026-12-26)
+
+- Commits: `fab9a6438aa0a0714c3067ade191a5166e0cc1c0` and `1d86541fb7c1b630f16b9442dfb69a3351503d7f`.
+- The GoSub timeout fixture was infinite: `While i = 1` did not mutate `i`, and the enclosing `For` could not advance until While returned. Added `i = 2` after the With body; expected target value remains 11. This fixes the fixture's termination condition, not interpreter loop semantics.
+- Both cross-process recovery-gate tests now let the child test return normally instead of calling `os.Exit`. Child branches register Store cleanup assertions, explicitly close Gate and Store, and fail with descriptive output if the expected context deadline is not observed.
+- Next run the GoSub test plus adjacent GoSub/With/loop tests; run each cross-process gate test individually on Windows and confirm both child cleanup assertions and parent TempDir cleanup pass. Then rerun all four focused recovery-gate tests and broader local tests. Record exact HEAD, OS/filesystem, Go version, and complete output. Ignore CI/Actions.
+- No Go tests were executed in this GitHub-only session; runtime status remains pending.
+
+---
+
 ## Continuation — recovery-gate source audit checkpoint (2026-12-26)
 
 - Plan/status checkpoint: Windows recovery-gate source audit completed; no source defect established and no code changed. Preserve the production gate's no-`FILE_SHARE_DELETE` behavior.
