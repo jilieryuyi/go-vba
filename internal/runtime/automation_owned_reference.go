@@ -321,13 +321,11 @@ func (cell *AutomationOwnedReferenceCell) retainRejectedOwner(owner *AutomationO
 	closed := cell.closed
 	cell.mu.Unlock()
 
-	// A rejected Write can finish its first Release after Close has already
-	// detached its final queue snapshot. If the cell is terminal, retry the
-	// still-pending owner through the serialized cleanup gate rather than
-	// leaving it reachable only through a future explicit RetryCleanup call.
-	if closed && (closeErr != nil || pending) {
-		return errors.Join(cause, closeErr, cell.RetryCleanup())
-	}
+	// A rejected Write owns only the initial Release attempt. Even when Close
+	// has already made the cell terminal, retain a failed candidate for the
+	// caller's explicit RetryCleanup boundary; an implicit second Release here
+	// would make the rejection path perform two attempts before returning.
+	_ = closed
 	return errors.Join(cause, closeErr)
 }
 // Close releases the cell's currently owned value.
@@ -1531,9 +1529,15 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 			// boundary rather than retrying provider Release before StageBatch
 			// returns.
 			var cloneErr *AutomationCloneError
+			deferCloneRetry := false
 			if errors.As(err, &cloneErr) && cloneErr != nil && cloneErr.Cleanup != nil {
 				tx.mu.Lock()
-				cloneErr.deferFirstRetry = true
+				// CloneOwnedAutomationValue distinguishes a provider-returned
+				// partial clone (whose rollback may be retried immediately) from
+				// nested rollback/panic failures (which must wait for an explicit
+				// retry boundary). Preserve that call-local decision just as Stage
+				// does; do not unconditionally defer every StageBatch failure.
+				deferCloneRetry = cloneErr.deferFirstRetry
 				tx.enqueueCloneCleanupWithOrderLocked(cloneErr, sequence)
 				tx.mu.Unlock()
 			}
@@ -1546,7 +1550,17 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 			tx.mu.Unlock()
 			stageErr := fmt.Errorf("stage owned Automation cell %q: %w", cell.identity, err)
 			cleanupErr := tx.closeOwnersIsolated(owners)
-			return errors.Join(stageErr, cleanupErr)
+			if cloneErr == nil || cloneErr.Cleanup == nil || deferCloneRetry {
+				return errors.Join(stageErr, cleanupErr)
+			}
+			// Match Stage's one immediate transaction-level retry for a direct
+			// partial provider Clone. Mark the obligation before retrying so a
+			// concurrent terminal handoff cannot add an unrequested third pass.
+			tx.mu.Lock()
+			cloneErr.deferFirstRetry = true
+			tx.mu.Unlock()
+			_, retryErr := tx.RetryCleanupStatus()
+			return errors.Join(stageErr, cleanupErr, retryErr)
 		}
 		tx.mu.Lock()
 		tx.assignPendingOrderSequenceLocked(owner, sequence)
