@@ -108,6 +108,9 @@ func (c *EvaluationContext) resolveLValueCached(expression ast.Expression, cache
 			if err != nil {
 				return nil, err
 			}
+			if instance, ok := object.(*classInstance); ok && instance.findProcedure(node.Name, ast.PropertyGetProcedure) != nil {
+				return nil, fmt.Errorf("%w: Property Get %s is a value expression, not caller storage", ErrInvalidAssignment, node.Name)
+			}
 			if cell, handled, cellErr := c.registeredExternalPropertyCell(object, node.Name, nil, cache); handled {
 				return cell, cellErr
 			}
@@ -155,6 +158,9 @@ func (c *EvaluationContext) resolveLValueCached(expression ast.Expression, cache
 			return cell, cellErr
 		}
 		if instance, ok := object.(*classInstance); ok {
+			if instance.findProcedure(node.Name, ast.PropertyGetProcedure) != nil {
+				return nil, fmt.Errorf("%w: Property Get %s is a value expression, not caller storage", ErrInvalidAssignment, node.Name)
+			}
 			return instance.memberCell(node.Name), nil
 		}
 		return hostMemberCell(c, object, node.Name, cache)
