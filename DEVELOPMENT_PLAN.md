@@ -7612,3 +7612,19 @@ Verification boundary: source changes are committed to main; no Go tests were ex
 | Interpreter package / full suite | Not run in this environment | Pending | 0% |
 
 **Verification boundary:** source and plan updates are committed; no Go tests were executed. The recurring For Each report still matches the pre-fix assertion despite current `main` containing the fix, so confirm `git rev-parse HEAD` in the test checkout before treating that line as a new defect. CI/Actions remain excluded.
+
+
+## 2026-12-26 — Nested If Resume-retry result subtype
+
+- [x] Corrected `TestOnErrorResumeRetriesFaultingStatementInsideNestedIf` to assert the `10 / divisor` result using `Float64`, matching VBA division's Double subtype. The reported numeric value 5 was correct; the test's `Int64` conversion caused the Variant subtype mismatch.
+- [x] Verified current `main` already uses `Float64` in the With and For Resume-retry tests, although the supplied output still reports their previous `Int64` subtype mismatch. Those two failures are inconsistent with this source revision and should be treated as stale/different-checkout output until the runner commit is checked.
+- [ ] Run NestedIf / With / For / ForEach focused tests against the exact current HEAD; confirm `git rev-parse HEAD` in the same checkout used by `go test`.
+- [ ] Continue with the remaining current-HEAD failures. No local Go test execution was available in this pass; CI/Actions remain excluded.
+
+| Work item | Source status | Verification | Progress |
+|---|---|---|---:|
+| Nested If Resume retry result subtype | Assertion now uses Float64 | Pending focused test | 100% source / 0% verification |
+| With / For Resume retry result subtype | Current main already uses Float64 | Incoming output conflicts with source; exact-HEAD rerun pending | 100% source / 0% verification |
+| Interpreter package / full suite | Not run in this environment | Pending | 0% |
+
+**Verification boundary:** committed source and plan changes only; no Go tests were executed. Do not infer a runtime regression from With / For reports until the test checkout is confirmed to include their already-committed Float64 assertions. CI/Actions remain excluded.
