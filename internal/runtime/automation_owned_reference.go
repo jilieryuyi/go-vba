@@ -1813,13 +1813,6 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	}
 	for i := len(cells)-1; i >= 0; i-- { cells[i].mu.Unlock() }
 	automationOwnedReferenceCommitMu.Unlock()
-	// A successful Commit is a terminal cleanup boundary. Any deferred
-	// partial-Clone rollback retained by an earlier StageBatch gets one final
-	// attempt now that all admitted Stage operations have quiesced. Failed
-	// scopes remain queued for the caller's explicit RetryCleanup.
-	if len(tx.pendingCloneCleanup) != 0 {
-		tx.retryDeferredCloneAtQuiescence = true
-	}
 	tx.closed = true
 	tx.state = AutomationOwnedReferenceTransactionCommitted
 	ownersToClose = append(ownersToClose, tx.detachPrivateOwnersLocked()...)
