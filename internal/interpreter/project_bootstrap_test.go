@@ -1038,7 +1038,7 @@ func TestProjectBootstrapDiscoversQualifiedNewClassDependencies(t *testing.T) {
 			t.Fatalf("%s project identity = %q, want %q", label, got, want)
 		}
 	}
-	if err := ctx.Execute(mainModule.Declarations[1].(*ast.ProcedureDeclaration).Body); err != nil {
+	if err := ctx.Execute(mainModule.Declarations[2].(*ast.ProcedureDeclaration).Body); err != nil {
 		t.Fatalf("execute project-qualified New statement: %v", err)
 	}
 	created, err := ctx.Evaluate(parseExpressionForContext("widget"))
