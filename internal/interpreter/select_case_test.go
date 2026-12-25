@@ -395,6 +395,10 @@ func TestRepeatedResumePreservesSelectCaseErlAcrossSelectorRetries(t *testing.T)
 
 // Source: internal/interpreter/select_case_repeated_resume_nested_scopes_test.go
 func TestRepeatedResumeRetrySelectInsideGoSubPreservesNestedWithAndForEach(t *testing.T) {
+	// Model a caller that already has On Error Resume Next enabled.
+	// The procedure-local handler must restore this caller-owned mode.
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.resumeState.resumeNext = true
 	outer := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(100)}}
 	inner := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(0)}}
 	collection := &testForEachCollection{values: []runtime.Variant{runtime.Long(1), runtime.Long(2)}}
