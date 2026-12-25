@@ -2449,6 +2449,19 @@ func TestAutomationOwnedReferenceCommitMergesReentrantCleanupAcrossConcurrentRet
 		t.Fatalf("pending after rejected Stage cleanup = %d, want 1", len(tx.pending))
 	}
 
+	// Request a non-blocking retry while Commit still owns the outer Release
+	// callback. This explicitly asks the terminal cleanup boundary to merge
+	// the reentrant candidate once the callback returns; without this request,
+	// Commit retains it for the ordinary explicit retry boundary.
+	retryBeforeDrain := make(chan error, 1)
+	go func() { retryBeforeDrain <- tx.RetryCleanup() }()
+	select {
+	case err := <-retryBeforeDrain:
+		if err != nil { t.Fatalf("RetryCleanup while outer Release is blocked: %v", err) }
+	case <-time.After(2 * time.Second):
+		t.Fatal("RetryCleanup waited for Commit's active outer Release callback")
+	}
+
 	close(outerRelease)
 	select {
 	case <-nestedStarted:
