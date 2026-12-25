@@ -1516,67 +1516,26 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 		sequence := sequences[cell]
 		owner, err := NewAutomationOwnedValue(values[cell])
 		if err != nil {
+			// A failed Clone may retain a partial rollback scope. Its initial
+			// rollback attempt already ran inside NewAutomationOwnedValue; keep
+			// any remaining obligation behind the caller's explicit RetryCleanup
+			// boundary rather than retrying provider Release before StageBatch
+			// returns.
 			var cloneErr *AutomationCloneError
-			deferCloneRetry := false
 			if errors.As(err, &cloneErr) && cloneErr != nil && cloneErr.Cleanup != nil {
 				tx.mu.Lock()
-				// CloneOwnedAutomationValue already made the initial rollback
-				// attempt. A normal Release failure remains eligible for the
-				// transaction's immediate retry pass below; only a panic keeps
-				// the scope behind the caller's explicit RetryCleanup boundary.
-				// This distinction lets an independent failed StageBatch finish
-				// its own cleanup while another batch is still cloning, without
-				// turning a panic into an implicit repeated callback.
-				// CloneOwnedAutomationValue has already attempted rollback. Keep
-				// every failed partial-Clone scope behind the caller's explicit
-				// RetryCleanup boundary, regardless of whether its first Release
-				// returned an error or panicked. StageBatch must not retry that
-				// same scope while it is independently releasing successful peers:
-				// doing so repeats provider callbacks before the batch returns.
-				deferCloneRetry = true
 				cloneErr.deferFirstRetry = true
 				tx.enqueueCloneCleanupWithOrderLocked(cloneErr, sequence)
 				tx.mu.Unlock()
 			}
 			owners := ownedValueMapValues(cells, next)
-			// A failed clone may leave a partial-Clone cleanup scope. Its first
-			// rollback attempt already ran inside CloneOwnedAutomationValue;
-			// preserve its reserved sequence for the next explicit retry while
-			// independently releasing the successfully cloned candidate owners.
+			// Successful peers are independent of the failed partial Clone.
+			// Release them in isolation so neither this batch nor a concurrent
+			// retry pass can consume the retained Clone rollback obligation.
 			tx.mu.Lock()
 			tx.reserveCleanupOrderLocked(owners)
-			// Keep these owners out of the shared retry queue until the isolated
-			// release pass claims them. Failed owner releases are re-enqueued by
-			// closeOwnersIsolated with their original acquisition sequence.
-			if !deferCloneRetry {
-				tx.mergePendingLocked(owners)
-			}
 			tx.mu.Unlock()
 			stageErr := fmt.Errorf("stage owned Automation cell %q: %w", cell.identity, err)
-			// CloneOwnedAutomationValue has already attempted rollback. A
-			// nested rollback failure or panic is deliberately deferred until a
-			// later caller-driven cleanup pass: retrying it here would invoke the
-			// same failed Release twice before StageBatch returns. Preserve that
-			// boundary even when another StageBatch cleanup pass is in flight.
-			if deferCloneRetry {
-				// The failed Clone rollback must wait for an explicit retry, but
-				// candidates cloned earlier in this batch are independent owners.
-				// Release those candidates now without draining the deferred clone
-				// scope; otherwise one panic strands unrelated batch ownership
-				// until the caller happens to retry cleanup.
-				// The partial Clone has already performed its first rollback
-				// attempt (and may have panicked). Do not route this batch
-				// through closeOwners: its terminal drain is allowed to retry
-				// panic-classified clone scopes. Release only the successfully
-				// cloned candidate owners here; the clone scope remains queued
-				// for the caller's explicit RetryCleanup.
-				cleanupErr := tx.closeOwnersIsolated(owners)
-				return errors.Join(stageErr, cleanupErr)
-			}
-			// The partial Clone rollback has already had its initial attempt.
-			// Release only the successful peers in isolation; the retained Clone
-			// scope stays queued for an explicit RetryCleanup call. A shared retry
-			// pass here would consume that retry boundary prematurely.
 			cleanupErr := tx.closeOwnersIsolated(owners)
 			return errors.Join(stageErr, cleanupErr)
 		}
