@@ -1,3 +1,21 @@
+## 2026-12-26 — Repeated failure report is behind current main
+
+The latest supplied run reports the two `localType != nil` compile errors, but current `main` has neither comparison: `project_udt_autoload.go:155` and `:288` now guard only on `localErr == nil` (commit `76f54fdf42554eeba9896aefcff6eb4793e189fc`). Current main also contains the StageBatch and Commit cleanup changes (commit `144b80d9b548c738a186d03413d44f5082bea1ca`). Latest observed main HEAD: `0301470931589a1c719d53a68d3bbc567d073f96`.
+
+Therefore this report is not evidence that those exact current-main fixes failed: it appears to have been produced from a stale checkout or an earlier revision. No further runtime code change is made until the three runtime tests are reproduced against that exact HEAD. This avoids introducing speculative changes to cleanup ownership semantics. Continue with the same test file; do not create new test files.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| UDT compile errors | Fixed on main; absent from current source | 100% |
+| StageBatch rollback retry count | Fix on main; exact-HEAD reproduction pending | 85% |
+| Reentrant Commit Stage cleanup | Fix on main; exact-HEAD reproduction pending | 85% |
+| Focused exact-HEAD tests | Pending | 0% |
+| Full local test suite | Pending | 0% |
+
+Local Go tests cannot be run from this environment because GitHub DNS resolution prevents obtaining a checkout. No test pass is claimed. CI/Actions ignored.
+
+---
+
 ## 2026-12-26 — Runtime transaction cleanup retry and interpreter compile fixes
 
 Three reported issues were addressed in production code:
