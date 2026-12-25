@@ -8269,3 +8269,26 @@ No production code was changed in this follow-up. No local Go tests were execute
 | Full local Go test suite and aggregate reconciliation | Pending; CI excluded | 0% |
 
 **Verification boundary:** Commits `5a13b651`, `c29f4c6c`, and `ab0c4fa7` are source/documentation changes only. No Go tests were executed here; do not report the regression as passing until local test output is available.
+
+
+
+### Follow-up: three-frame property accessor handler isolation and fixture collision (2026-12-26)
+
+- [x] Diagnosed why the three-frame handler-isolation test observed error 756 in `outerError`: after the setter handler handled error 755 with `Resume Next`, its configured `On Error GoTo SetterFailed` remained enabled. VBA permits that handler to handle subsequent errors in the same activation, so error 756 was correctly routed back to the setter. Added `On Error GoTo 0` at `SetterDone` before raising 756, making 756 an error for the caller activation and preserving the test's intended three-distinct-handler scenario.
+- [x] Corrected the caller-side assertions to capture Number/Source/Description inside `CallerFailed` before `Resume Next`; after Resume Next the public Err fields are expected to be cleared. The top-level caller activation restores the root context's disabled handler state, so the test now uses `assertProcedureFrameRestoredWithoutHandler`.
+- [x] Fixed the remaining class fixture collision in `TestClassPropertyLetByRefValueParameterChecksNumericRangeBeforeRounding`: field `calls` collided case-insensitively with Property Get `Calls`. Renamed it to `callCount` in the declaration and both accessor bodies.
+- [x] Kept all regression tests in `internal/interpreter/property_test.go`; no new test file and no production runtime change.
+- [ ] Run focused tests: `TestNestedPropertyAccessorHandlersRemainIsolatedAcrossThreeFrames`, `TestNestedPropertyGetReevaluatesWhenOuterPropertyLetIsResumed`, `TestClassPropertyLetByRefValueParameterChecksNumericRangeBeforeRounding`, plus adjacent class-property and On Error/Resume tests.
+- [ ] Reconcile the user's reported source/test mismatch: the supplied run still expects Err 757 to remain public after Resume and expects a caller `On Error GoTo Failed` handler to remain active at root; current `main` test was already updated in commit `c29f4c6c` to capture Err metadata before Resume and assert the documented clearing/activation restoration semantics. Ensure the local checkout includes commits through current `main` before rerunning.
+- [ ] Run local `go test ./...` after focused tests. Ignore CI/Actions. GitHub source access does not execute Go tests, so all runtime verification remains pending.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Three-frame handler test's repeated setter handler | Disabled setter handler before raising caller-level fault | 100% test edit / 0% runtime verification |
+| Caller Err metadata and root handler-state assertions | Capture before Resume; assert Err clearing and root-state restoration | 100% test edit / 0% runtime verification |
+| Property Let numeric-range fixture field collision | Renamed `calls` to `callCount` | 100% test edit / 0% runtime verification |
+| Nested Property Get Resume test | Current main contains corrected assertions; user-provided run appears to use stale test content | 100% test edit / 0% runtime verification |
+| Focused and adjacent interpreter regressions | Pending local execution | 0% |
+| Full `go test ./...` and aggregate reconciliation | Pending synchronized local checkout; CI excluded | 0% |
+
+**Verification boundary:** Commit `d3da42e2` changes tests only. No local Go tests were executed; no test is marked passed.
