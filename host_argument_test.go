@@ -3232,7 +3232,7 @@ func TestReadArrayPartialNestedCloneRollbackCompletesBeforeHostClose(t *testing.
 // acquired its independent leases. If the metadata clone then fails during
 // recursive Retain and both rollback and snapshot cleanup fail, the adapter
 // must retain both cleanup obligations and drain them before Host Close.
-func TestStageArrayMetadataDefaultCloneFailureRetainsBothCleanupQueues(t *testing.T) {
+func TestReadArrayMetadataDefaultCloneFailureRetainsBothCleanupQueues(t *testing.T) {
 	owner := &partialCloneFailureOwner{}
 	bounds := []runtimebridge.ArrayBound{{Lower: 0, Upper: 0}}
 
@@ -3270,7 +3270,11 @@ func TestStageArrayMetadataDefaultCloneFailureRetainsBothCleanupQueues(t *testin
 		Bounds:              []ArrayBound{{Lower: 0, Upper: 0}},
 		ElementTypeIdentity: "module.OuterRecord",
 	}
-	tx := &partialNestedStageArrayTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
+	tx := &partialNestedStageArrayTransaction{
+		bridgeTestTransaction: &bridgeTestTransaction{},
+		readValue: Value{inner: source},
+		readMetadata: metadata,
+	}
 	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
 
 	// The array snapshot has two nested object references. Let both Retains
@@ -3279,7 +3283,7 @@ func TestStageArrayMetadataDefaultCloneFailureRetainsBothCleanupQueues(t *testin
 	// fail once. The earlier array snapshot waits for metadata rollback.
 	owner.failAt = owner.retainCalls + 4
 	owner.releaseFailures = 4
-	stageErr := adapter.StageArray(context.Background(), runtimebridge.HostArgumentTransactionLocation{
+	_, _, stageErr := adapter.ReadArray(context.Background(), runtimebridge.HostArgumentTransactionLocation{
 		Identity: "sheet1!A1", Handle: &struct{}{},
 	}, source, metadataToRuntimeForStageTest(metadata))
 	if stageErr == nil || !strings.Contains(stageErr.Error(), "injected nested Retain failure") {
@@ -4002,7 +4006,7 @@ func TestHostAdapterCloseDefersCleanupRegisteredByReleaseCallback(t *testing.T) 
 	}
 }
 
-func TestHostAdapterCloseDefersStageCleanupRegisteredByReleaseCallback(t *testing.T) {
+func TestHostAdapterCloseDrainsStageCleanupRegisteredByReleaseCallback(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		register func(*publicHostArgumentTransactionAdapter)
@@ -4047,14 +4051,14 @@ func TestHostAdapterCloseDefersStageCleanupRegisteredByReleaseCallback(t *testin
 			initialErr := makePendingCloneCleanupForTest(t, &reentrantHostCleanupOwner{lease: callbackLease})
 			adapter.retainPendingCloneCleanup(initialErr)
 
-			if err := adapter.Close(); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
-				t.Fatalf("first Close = %v, want reentrant cleanup registration rejection", err)
+			if err := adapter.Close(); err != nil {
+				t.Fatalf("Close should drain callback-registered later queue: %v", err)
 			}
 			if callbackLease.closes != 2 {
 				t.Fatalf("Release callback calls = %d, want 2 (initial rollback failure and Close retry)", callbackLease.closes)
 			}
-			if got := tc.queueLen(adapter); got != 1 {
-				t.Fatalf("callback-registered queue length = %d, want 1", got)
+			if got := tc.queueLen(adapter); got != 0 {
+				t.Fatalf("callback-registered queue length after Close = %d, want 0", got)
 			}
 			var tokens []*interpreter.CleanupDependencyToken
 			switch tc.name {
@@ -4066,17 +4070,8 @@ func TestHostAdapterCloseDefersStageCleanupRegisteredByReleaseCallback(t *testin
 			if len(tokens) != 1 || tokens[0] == nil || tokens[0].Owner() != tc.tokenOwner {
 				t.Fatalf("callback-registered tokens = %#v, want one token owned by %q", tokens, tc.tokenOwner)
 			}
-			if tx.closeCalls != 0 {
-				t.Fatalf("underlying Host Close calls after callback registration = %d, want 0", tx.closeCalls)
-			}
-			if err := adapter.Close(); err != nil {
-				t.Fatalf("second Close after draining callback-registered %s cleanup: %v", tc.name, err)
-			}
-			if callbackLease.closes != 2 {
-				t.Fatalf("Release callback repeated after second Close = %d, want 2", callbackLease.closes)
-			}
-			if got := tc.queueLen(adapter); got != 0 {
-				t.Fatalf("callback-registered %s queue after retry = %d, want 0", tc.name, got)
+			if tx.closeCalls != 1 {
+				t.Fatalf("underlying Host Close calls after callback registration = %d, want 1", tx.closeCalls)
 			}
 			switch tc.name {
 			case "stage":
