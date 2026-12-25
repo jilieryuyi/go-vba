@@ -8126,6 +8126,7 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 				continue
 			}
 			statefulTarget, statefulTargetFound := findStatefulBranchTarget(frame.statements, jump.label)
+			statefulLoopEntryHandled := false
 			if statefulTargetFound {
 				// A GoTo from outside a For/For Each body bypasses the loop's
 				// initialization. Execute the remaining lexical body, then raise
@@ -8162,9 +8163,11 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 						// failed label lookup. Return the real runtime error here;
 						// falling through would incorrectly replace it with
 						// "label not found".
-						return c.raiseUninitializedForLoopError()
+						err = c.raiseUninitializedForLoopError()
+						statefulLoopEntryHandled = true
 					}
 				}
+				if !statefulLoopEntryHandled {
 				// Do/While/With are stateful owners too. Rebuild the owner
 				// around the target tail so the skipped pre-test condition and
 				// With receiver lifetime retain their normal execution semantics.
@@ -8200,6 +8203,7 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 				return err
 			}
 			return fmt.Errorf("label not found: %s", jump.label)
+				}
 		}
 		var resume *resumeSignal
 		if errors.As(err, &resume) {
