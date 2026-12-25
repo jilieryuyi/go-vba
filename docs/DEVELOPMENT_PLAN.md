@@ -8526,3 +8526,21 @@ No production code was changed in this follow-up. No local Go tests were execute
 | Full suite | Pending | 0% |
 
 **Verification boundary:** source changes are committed, but Go tests have not been executed in this environment.
+
+
+### Verification gate after repeated unchanged failures (2026-12-26)
+
+- [x] Re-inspected current main: standard-module registration calls `validateProcedureParameters(procedure.Parameters, true)`; the current validator no longer requires the ordinary `IsArray` bit for ParamArray. The reported ParamArray fixture supplies final ByVal Variant ParamArray with no dimensions, so it should pass this validator.
+- [x] Re-inspected source-level interface dispatch: `context.go` routes `classInterfaceView` receivers through `view.invokeCall`; that method temporarily sets `currentObject` in both consumer and declaring-project contexts before invoking the Private implementation.
+- [ ] Block further speculative code changes until the test runner's `git rev-parse HEAD` is compared with current main `4eaa766aacbf24e5facca120ef8a16d262d713d3`.
+- [ ] Verify the local blobs for `argument_parameter_validation.go` and `interface_view.go` match main; rerun only the three focused tests after syncing.
+- [ ] If the local HEAD and blobs match but failures persist, capture the complete test output and trace the exact call stack with temporary local diagnostics; do not weaken ParamArray or Private access rules.
+
+| Work item | Source status | Runtime status |
+|---|---|---|
+| ParamArray declaration validation | Fix present on main | Report conflicts with current source; blocked on version check |
+| Cross-project interface source dispatch | Fix present on main | Report conflicts with current source; blocked on version check |
+| Focused tests | Not verified | Pending |
+| Full suite | Not verified | Pending |
+
+No Go tests were run through GitHub source access. CI/Actions are ignored.
