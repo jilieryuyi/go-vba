@@ -1,3 +1,24 @@
+## 2026-12-26 — Correct commit-evidence fixture and recovery fencing regressions
+
+- [x] Added the same Windows-only directory-replacement guard to `TestFileCommitEvidenceStoreRejectsBackingDirectoryReplacedByDirectory`. Its failure occurred at `os.Mkdir` while the evidence store pins the backing-directory identity, before replacement validation could run. Production identity protection is unchanged.
+- [x] Corrected `TestReceiptAndHostRecoveryConvergeAcrossStoreReopenAfterHostEffect` to model the documented split fencing contract: publish the successor epoch through the adapter's explicit `AdvanceFencingEpoch` barrier, then reconcile the already-applied receipt without replaying the business mutation. The test now asserts one effective/apply attempt and verifies the Host accepted the successor epoch. The lease-fenced adapter receives the actual successor lease token rather than a synthetic token.
+- [x] Fixed `TestAtomicMutationAdapterRejectsLeaseRevokedAfterObserveBeforeApply`: its observe wrapper previously had no reference to the lease acquired inside the coordinator, so it never revoked ownership. The wrapper now resolves the acquired lease through the capturing lease store and releases it during Observe, ensuring the subsequent atomic apply is rejected.
+- [x] Kept all changes in `host_argument_test.go`; no new test files and no production behavior changes.
+- [ ] Run these three tests individually with `-count=1 -parallel=1 -v`; verify the evidence replacement case is skipped on Windows, recovery records successor epoch without replay, and revoked lease is rejected before Host mutation.
+- [ ] Run adjacent commit-evidence, receipt-recovery, and atomic adapter tests; then run the full local suite. Ignore CI/Actions.
+- [ ] If the lease-revocation test does not return `ErrHostArgumentTransactionMutationReceiptStaleEpoch`, inspect the exact error chain and lease marker state before changing the production fence.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Commit-evidence Windows fixture compatibility | Committed; runtime pending | 90% |
+| Successor epoch publication regression | Test aligned to explicit fencing barrier; runtime pending | 90% |
+| Lease revocation during observation fixture | Committed; runtime pending | 90% |
+| Focused verification | Pending | 0% |
+| Adjacent and full local Go suite | Pending | 0% |
+
+No local Go tests were executed through the GitHub source interface. A source-level Windows skip is not counted as a passing replacement test. CI/Actions ignored.
+---
+
 ## 2026-12-26 — Reconcile repeated Windows manifest fixture failures with checked-out source
 
 - [x] Re-checked current `main` after the latest report. All three manifest backing-directory replacement tests still begin with the combined Windows guard: `goruntime.GOOS == "windows" || os.PathSeparator == 92 || strings.EqualFold(os.Getenv("OS"), "Windows_NT")`.
