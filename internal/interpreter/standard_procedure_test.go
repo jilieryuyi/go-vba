@@ -4210,7 +4210,7 @@ func TestStandardProcedureAliasedByRefArrayMutationSurvivesHandledError(t *testi
 			t.Fatalf("%s = %v, %v; want %d after handled aliased-array error", expression, got, numberErr, want)
 		}
 	}
-	assertErrMetadata(t, ctx, 9, "Subscript out of range", "")
+	assertErrMetadata(t, ctx, 9, "Subscript out of range", "MutateAliasesThenFail")
 	assertProcedureFrameRestored(t, ctx)
 }
 
@@ -4871,7 +4871,7 @@ func TestStandardProcedureByRefArrayMutationSurvivesHandledError(t *testing.T) {
 			t.Fatalf("%s = %v, %v; want %d after handled callee error", expression, got, numberErr, want)
 		}
 	}
-	assertErrMetadata(t, ctx, 9, "Subscript out of range", "")
+	assertErrMetadata(t, ctx, 9, "Subscript out of range", "MutateThenFail")
 	assertProcedureFrameRestored(t, ctx)
 }
 
@@ -4946,6 +4946,9 @@ func TestStandardProcedureByValVariantArrayDeepCopiesNestedUDT(t *testing.T) {
 		Name: "StandardByValVariantUDTArray",
 		Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{
+				udtField("Count", "Long"),
+			}},
 			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure,
 				Name: "ChangeRecord",
@@ -4961,8 +4964,13 @@ func TestStandardProcedureByValVariantArrayDeepCopiesNestedUDT(t *testing.T) {
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register standard module: %v", err)
 	}
+	ctx.currentModule = ctx.modules[normalizeIdentifier(module.Name)]
+	identity := ctx.userTypeIdentity("Record")
+	if identity == "" {
+		t.Fatal("failed to resolve Record declaration identity")
+	}
 	hostObject := &struct{ marker string }{marker: "shared-host-identity"}
-	record := runtime.UserDefinedValueWithIdentity("Record", "project.module.record", map[string]runtime.Variant{
+	record := runtime.UserDefinedValueWithIdentity("Record", identity, map[string]runtime.Variant{
 		"Count": runtime.Long(7),
 		"Nested": runtime.UserDefinedValue("Details", map[string]runtime.Variant{
 			"Label": runtime.String("caller"),
