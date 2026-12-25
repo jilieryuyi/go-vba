@@ -1554,7 +1554,13 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 				// Read and consume the retry boundary under tx.mu. A peer
 				// StageBatch may finish concurrently, so this decision must be
 				// atomic with the active-stage count and Commit marker.
-				retryCloneNow = tx.activeStages > 1 || tx.retryCloneAfterConcurrentCommit
+				// A panicking partial rollback must remain untouched until an
+				// explicit retry boundary. Likewise, never start a competing
+				// transaction cleanup pass while another Release callback is
+				// already in flight; the retained scope is queued for RetryCleanup.
+				retryCloneNow = !cloneErr.cleanupPanicked() &&
+					tx.activeCleanupOperations == 0 &&
+					(tx.activeStages > 1 || tx.retryCloneAfterConcurrentCommit)
 				if tx.retryCloneAfterConcurrentCommit {
 					tx.retryCloneAfterConcurrentCommit = false
 				}
@@ -1851,6 +1857,9 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	// terminal obligations. Attempt the newly queued immediate owners once and
 	// surface their failures, while retaining the retry-deferred marker so the
 	// caller can explicitly confirm cleanup even when this attempt succeeds.
+	tx.mu.Lock()
+	hadImmediateCleanup := len(tx.pendingImmediate) != 0
+	tx.mu.Unlock()
 	immediateErr := tx.closeImmediateOwnersIsolated()
 	// Commit is the terminal boundary for an eligible partial Clone rollback.
 	// Run that authorized retry now rather than merely arming the final-
@@ -1861,6 +1870,14 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	// isolated release batch from consuming unrelated obligations or making
 	// an implicit second Release attempt at an owner it just failed to close.
 	_, cloneRetryErr := tx.retryCleanupStatusMode(true, false)
+	if hadImmediateCleanup {
+		// The clone-only terminal retry above may observe an empty owner queue
+		// and clear the deferred marker. Re-entrant rejected Stage ownership
+		// still requires a caller-visible RetryCleanup acknowledgement.
+		tx.mu.Lock()
+		tx.cleanupRetryDeferred = true
+		tx.mu.Unlock()
+	}
 	if cleanupErr := errors.Join(closeErr, immediateErr, cloneRetryErr); cleanupErr != nil {
 		return &AutomationOwnedReferenceCommitCleanupError{Err: cleanupErr}
 	}
