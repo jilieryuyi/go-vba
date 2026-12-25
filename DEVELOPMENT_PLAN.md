@@ -8048,3 +8048,20 @@ NaN
 | Interpreter/full suite | Not run here | 0% | Pending |
 
 **Verification boundary:** GitHub source edits only. The latest test report was produced against the prior commit; these newest changes are unverified. Ignore CI/Actions.
+
+
+### 2026-12-26 — Follow-up: Binary cursor coordinate assertion and live-owner Resume fallback
+
+- [x] Extended named Resume target candidates with the active procedure owner's live statement stream, matching the lookup fallback already used by procedure-level GoSub. Resume still restores the exact stream that supplied the target.
+- [x] Corrected the late-malformed Binary UDT test to compare the raw `io.Seeker` cursor using its zero-based byte offset (0 at the start of the stream), and separately assert VBA `Seek` reports the corresponding one-based position (1). The runtime rollback itself restores the exact incoming raw cursor.
+- [x] Added a focused `nestedBranchTarget` regression test for a label inside a lexical If branch with a procedure tail.
+- [ ] Re-run `TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPreservesDestination`, `TestBinaryGetUDTDynamicArrayMalformedDescriptorsPreserveDestinationAndCursor`, `TestNestedBranchTargetResolvesLabelInsideIf`, and `TestResumeLabelTargetsNestedIfLabel`.
+- [ ] Run interpreter and full Go test suites. No Go tests were executed in this environment; no pass is claimed.
+
+| Work item | Implementation | Verification | Status |
+|---|---:|---:|---|
+| Binary UDT rollback cursor | Preserve incoming zero-based stream offset; verify VBA one-based Seek separately | 0% local test | Implemented, pending test |
+| Named Resume nested If | Probe live procedure owner stream as a fallback | 0% local test | Implemented, pending test |
+| Nested branch helper regression | Added direct If-tail lookup test | 0% local test | Added, pending test |
+
+**Verification boundary:** Source/test edits only; latest report does not include these commits. Ignore CI/Actions.
