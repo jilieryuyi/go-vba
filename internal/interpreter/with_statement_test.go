@@ -1998,13 +1998,16 @@ func TestWithBodyFailurePreservesPrimaryErrorAndRetriesReceiverLeaseCleanup(t *t
 	if live != 3 {
 		t.Fatalf("live object references after failed cleanup = %d, want source + holder field + pending With lease", live)
 	}
+// Three independent references remain live: the source variable, the
+	// holder's mValue field, and the failed With receiver lease. Context
+	// teardown retries the receiver and releases both owning cells.
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("context Close should retry the retained receiver lease: %v", err)
 	}
 	state.mu.Lock()
 	defer state.mu.Unlock()
-	if state.releaseAttempts-baselineAttempts != 2 || state.releases-baselineReleases != 1 {
-		t.Fatalf("lease cleanup attempts/successes after context retry = %d/%d, want 2/1; Release stacks after With:\n%s",
+	if state.releaseAttempts-baselineAttempts != 4 || state.releases-baselineReleases != 3 {
+		t.Fatalf("lease cleanup attempts/successes after context retry = %d/%d, want 4/3 (one failed receiver attempt followed by three outstanding leases released); Release stacks after With:\n%s",
 			state.releaseAttempts-baselineAttempts, state.releases-baselineReleases,
 			strings.Join(state.releaseStacks[baselineStacks:], "\n--- subsequent Release ---\n"))
 	}
@@ -2090,13 +2093,16 @@ func TestWithReceiverCleanupFailureUnderResumeNextContinuesAndRetries(t *testing
 		t.Fatalf("Resume Next after cleanup failure leaked execution state: with=%d cells=%d execute=%d call=%d stack=%#v",
 			len(ctx.withStack), len(ctx.withCellStack), ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
+// Three independent references remain live: the source variable, the
+	// holder's mValue field, and the failed With receiver lease. Context
+	// teardown retries the receiver and releases both owning cells.
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("context Close should retry the retained receiver lease: %v", err)
 	}
 	state.mu.Lock()
 	defer state.mu.Unlock()
-	if state.releaseAttempts-baselineAttempts != 2 || state.releases-baselineReleases != 1 || state.retains != state.releases {
-		t.Fatalf("receiver lease after context retry: attempts=%d releases=%d retains=%d, want 2/1/balanced; Release stacks after With:\n%s",
+	if state.releaseAttempts-baselineAttempts != 4 || state.releases-baselineReleases != 3 || state.retains != state.releases {
+		t.Fatalf("receiver lease after context retry: attempts=%d releases=%d retains=%d, want 4/3/balanced (receiver retry plus source and holder-field teardown); Release stacks after With:\n%s",
 			state.releaseAttempts-baselineAttempts, state.releases-baselineReleases, state.retains,
 			strings.Join(state.releaseStacks[baselineStacks:], "\n--- subsequent Release ---\n"))
 	}
@@ -2188,13 +2194,15 @@ func TestNestedWithCleanupFailureUnderResumeNextRestoresOuterReceiver(t *testing
 		t.Fatalf("nested Resume Next leaked execution state: with=%d cells=%d execute=%d call=%d stack=%#v",
 			len(ctx.withStack), len(ctx.withCellStack), ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
+// The source variable, holder field, and pending inner With receiver
+	// are separate live references; teardown releases all three.
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("context Close should retry inner receiver lease: %v", err)
 	}
 	state.mu.Lock()
 	defer state.mu.Unlock()
-	if state.releaseAttempts-baselineAttempts != 2 || state.releases-baselineReleases != 1 || state.retains != state.releases {
-		t.Fatalf("inner receiver lease after context retry: attempts=%d releases=%d retains=%d, want 2/1/balanced; Release stacks after With:\n%s",
+	if state.releaseAttempts-baselineAttempts != 4 || state.releases-baselineReleases != 3 || state.retains != state.releases {
+		t.Fatalf("inner receiver lease after context retry: attempts=%d releases=%d retains=%d, want 4/3/balanced (receiver retry plus source and holder-field teardown); Release stacks after With:\n%s",
 			state.releaseAttempts-baselineAttempts, state.releases-baselineReleases, state.retains,
 			strings.Join(state.releaseStacks[baselineStacks:], "\n--- subsequent Release ---\n"))
 	}
