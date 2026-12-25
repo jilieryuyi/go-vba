@@ -32,6 +32,14 @@ func bindProcedureArgumentValue(caller *EvaluationContext, parameter *ast.Parame
 		if err != nil {
 			return procedureArgument{}, fmt.Errorf("%w: ByRef argument %d: %w", ErrUnsupportedArgument, position, err)
 		}
+		// A fixed-length String storage location has a padded, declared-width
+		// representation that cannot be exposed as a writable Variant alias.
+		// Keep the check on the resolved cell so it covers both ordinary array
+		// elements and UDT fields (including their proxy storage metadata).
+		if isVariantParameter(parameter) && cell != nil &&
+			(cell.fixedStringLength > 0 || cell.arrayElementFixedStringLength > 0) {
+			return procedureArgument{}, fmt.Errorf("%w: ByRef Variant argument %d cannot alias fixed-length String storage", ErrUnsupportedArgument, position)
+		}
 		if cell.constant {
 			return procedureArgument{}, fmt.Errorf("%w: ByRef argument %d is constant", ErrUnsupportedArgument, position)
 		}
