@@ -1,3 +1,11 @@
+## 2026-12-26 — Latest local-suite report: timeout with root-relative recovery-gate test active
+
+The latest supplied report says `go test ./... -json -timeout=300s` exceeded 5m15s, exited 1, and summarized 500 failures. The retained visible test was `TestRecoveryLeaseGateRootRelativeAcquisitionSerializesCompetingProcess` at `=== RUN`; the excerpt does not include its terminal error or stack trace. Treat the 500 count as a suite-level report, not 500 independently diagnosed defects.
+
+Next: run that exact test in isolation with a short timeout and complete output, recording OS, Go version, and tested SHA. If it passes alone, investigate suite-level parallel/global gate registry or subprocess coordination; if it fails alone, diagnose the concrete failure before changing code. Then run the two companion lease tests individually. Preserve the Windows gate no-delete-sharing invariant. CI/Actions ignored.
+
+No source/test code changed and no Go test pass is claimed in this checkpoint.
+
 ## 2026-12-26 — Continuation checkpoint: Windows lease validation blocked
 
 Code baseline inspected: `66ce4c3bd4a7b4ad1fdd4b894c57cc34e1c6ec72`; following commits in this checkpoint update documentation only. Re-read the current competing-process and crash-test implementations. Both competing-process tests explicitly close child Store handles; their parent paths register shared Store cleanup, and the crash-test parent registers cleanup after reopening its Store. The crash child intentionally uses abrupt process exit with a live marker.
