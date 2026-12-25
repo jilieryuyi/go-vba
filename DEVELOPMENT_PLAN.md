@@ -4412,3 +4412,17 @@ No Go tests are claimed as passing. CI/Actions results are ignored.
 | Fix Close block-local shadowing / compile error | Committed to main | 100% |
 | Verify owned-reference cleanup retry tests | Pending local execution | 0% |
 | Verify full repository suite | Pending local execution | 0% |
+
+### Repeated compile report: local source still predates Close shadowing fix (2026-12-25)
+
+- [x] Rechecked current `main` after the identical `automation_owned_reference.go:430:3 declared and not used: failed` report.
+- [x] Current remote source has `var pendingErr error` at line 430 and assigns to the outer `failed` at line 431. The reported source line therefore does not match current `main`; this is a stale local checkout/build-input symptom unless the user is building a different worktree or generated copy.
+- [ ] Before further code edits, confirm the exact local revision and worktree source: `git rev-parse HEAD`, `git status --short`, and inspect `internal/runtime/automation_owned_reference.go` around lines 425-433.
+- [ ] Sync `main` to include the fix commit `cbc54e7e26805300b633fb0d12659dab926086c6` (and plan commit `37efbdd1277b7440f4848c2c17380c31de041d6a`), then rerun the package build/test.
+- [ ] If the same diagnostic persists after sync, check whether the command runs in another checkout, worktree, generated source tree, or cached build wrapper; capture `go env GOMOD` and `git rev-parse --show-toplevel` from the exact failing shell.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Remote fix for `failed` shadowing | Committed and verified in current main source | 100% |
+| Identify exact local checkout/build input | Awaiting local diagnostics | 0% |
+| Re-run runtime tests after source sync | Pending | 0% |
