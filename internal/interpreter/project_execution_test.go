@@ -3156,13 +3156,14 @@ func TestReferencedProjectOptionalDefaultUsesTargetModuleAfterNestedCall(t *test
 	if err := target.RegisterModule(module); err != nil {
 		t.Fatalf("register referenced project module: %v", err)
 	}
-	if err := target.Execute(parseStatementsForContext("OptionalDefaults.SetSeed 40")); err != nil {
-		t.Fatalf("initialize referenced project module: %v", err)
-	}
-
+	// Assemble the project-reference graph before execution: coordinator
+	// replacement is deliberately rejected once a project has executed.
 	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := caller.RegisterProjectReference("Lib", target); err != nil {
 		t.Fatalf("register project reference: %v", err)
+	}
+	if err := target.Execute(parseStatementsForContext("OptionalDefaults.SetSeed 40")); err != nil {
+		t.Fatalf("initialize referenced project module: %v", err)
 	}
 	if err := caller.DeclareVariable("seed", runtime.Long(7)); err != nil {
 		t.Fatal(err)
@@ -3732,7 +3733,7 @@ func TestNewReferencedClassInterfaceProjectsDeclaringProjectContract(t *testing.
 		Name: "Reader", Kind: ast.ClassModule, Attributes: exposed(),
 		Implements: []string{"IReader"},
 		Declarations: []ast.Declaration{
-			procedure("_IReader_Read", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "_IReader_Read = 314"),
+			privateProcedure("_IReader_Read", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "_IReader_Read = 314"),
 		},
 	}
 	if err := owner.RegisterClassModules([]*ast.Module{implementation, contract}); err != nil {
