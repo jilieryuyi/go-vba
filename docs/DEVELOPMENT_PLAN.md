@@ -9107,3 +9107,22 @@ No Go tests were executed through GitHub source access.
 **Verification boundary:** GitHub source access cannot execute Go tests. No test pass is claimed. CI/Actions remain ignored.
 
 - Follow-up comment-only clarification: `fc33c0e6` now states the actual ordering explicitly—reach all synthetic For/For Each boundaries first, then attempt caller restoration.
+
+
+### 2026-12-26 — Rework persistent Binary cursor and root Resume/GoSub recovery (reported 265 failures)
+
+- [x] Rechecked the three repeated failures against current `main`. The earlier UDT decoder-error return did not independently guarantee restoration of the stream position at the public Get boundary; added an explicit pre-Get cursor snapshot and restoration on malformed Binary declaration-stream UDT decode. This is separate from the requested record/byte offset used for decoding.
+- [x] The deferred Resume-label validator was only called at the internal execution-frame fall-through. Added the same post-success validation at the genuinely outermost public `Execute` boundary (`callDepth == 0 && executeDepth == 0`), so a normal root-level GoTo to the end label cannot bypass the static check. Runtime errors, including Error 20 from a reachable inactive Resume, are returned before this post-success pass.
+- [x] GoSub loop-boundary recovery now records a dedicated `goSubReturnOnResumeNext` bit at the moment the owning frame routes a synthetic ErrorStatement immediately followed by the synthetic Return marker to its handler. Resume Next consumes this saved intent rather than relying solely on rediscovering an adjacent marker from a subsequently rewritten statement stream. Top-level eligibility is keyed to `isProcedureLevel`, the actual owning frame property.
+- [x] Source commits: `5b2e2921` (transactional Binary cursor and root Resume validation), `a8a2e2c4` / `27380c7b` (persist and consume GoSub boundary recovery intent), `671a618f` (scope marker to owning top-level frame).
+- [ ] Run the three reported regressions, plus direct Binary UDT Get cursor/lastLoc tests, inactive Resume Error 20 tests, and numeric/For Each GoSub recovery tests.
+- [ ] Then run adjacent file-I/O and control-flow tests, interpreter package, and full suite.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Binary UDT malformed decode restores pre-Get cursor | 100% candidate fix | 0% | Pending focused test |
+| Root Execute deferred Resume-label validation | 100% candidate fix | 0% | Pending focused test |
+| Synthetic loop-boundary GoSub return intent | 100% candidate fix | 0% | Pending focused test |
+| Interpreter/full-suite verification | 0% | 0% | Pending |
+
+**Verification boundary:** GitHub source access cannot run Go tests. No pass is claimed. CI/Actions remain ignored.
