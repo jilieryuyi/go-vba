@@ -1,3 +1,23 @@
+## 2026-12-26 — Follow-up: competing-process recovery lease Store teardown
+
+- [x] The latest report's first two failures were parent-process Store cleanup omissions: `TestRecoveryLeaseGateRootRelativeAcquisitionSerializesCompetingProcess` opened a lease Store but never registered its Close; `TestFileMutationBatchRecoveryLeaseExcludesCompetingProcess` likewise retained its Store and also discarded the parent lease Release error. Both now use `registerFileTransactionStoreCleanup`; the competing-process test checks Release errors through `t.Cleanup`.
+- [x] `TestFileMutationBatchRecoveryLeaseCrashRequiresVerifiedCleanup` already registers Store cleanup and its helper checks that the Store root handle is detached and no recovery Gate remains in the in-process registry. Its continued TempDir failure therefore is not explained by the two omissions above; the remaining Windows handle is not yet identified. Do not classify the cleanup problem as fixed.
+- [ ] Run all three reported tests on Windows. Confirm the first two TempDir cleanup failures disappear and capture any explicit helper assertion from the crash test.
+- [ ] If crash test still fails without root-handle/Gate-registry assertion, instrument Windows native handle ownership around root-relative gate open/close and marker operations; do not add generic duplicate Store.Close calls or weaken TempDir cleanup.
+- [ ] After focused lease tests pass, run adjacent cross-process/recovery lease tests and then the full local suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Root-relative competing-process parent Store cleanup | Committed | 100% code |
+| Lease-exclusion parent Store and lease cleanup | Committed | 100% code |
+| Crash recovery residual Windows handle diagnosis | Pending | 45% |
+| Focused Windows verification | Pending | 0% |
+| Adjacent/full suite | Pending | 0% |
+
+Latest source head before this plan update: `b51454353318d826956bc3db416e3b8aaef98984`. Only test cleanup code changed in this batch; no production fix and no test pass claimed.
+
+---
+
 ## 2026-12-26 — Follow-up: crash-test Store handle and timeout test control flow
 
 - [x] Found the missing Windows handle cleanup in `TestFileMutationBatchRecoveryLeaseCrashRequiresVerifiedCleanup`: the parent test reopened the file-backed lease Store after the child process exited, but unlike the other lease tests it never registered Store cleanup. Added `registerFileTransactionStoreCleanup(t, store)`; this closes the pinned root directory handle before TempDir removal and checks Gate teardown.
