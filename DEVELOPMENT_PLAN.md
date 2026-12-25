@@ -4662,3 +4662,27 @@ The two cleanup changes modify existing module tests only; no new test files wer
 | Full local Go suite | Pending focused verification | 0% |
 
 **Verification boundary:** this handoff is a source/plan reconciliation only. The GitHub repository integration does not provide a local Go test runner, so no Go test result is claimed here. Run the listed commands on the synchronized local checkout; CI/Actions remain ignored.
+
+
+## 2026-12-26 — Audit late partial-Clone terminal handoff
+
+- [x] Reconciled the actual current `main` head: `33edf6d4a1cad5203f7c62dee473580ff6c9b007`. This includes production fix `307a8acf7e` and the Windows fixture changes; the prior handoff's `a7f927db` baseline is now superseded.
+- [x] Reviewed `enqueueCloneCleanupWithOrderLocked`: a partial-Clone obligation admitted after terminal publication while Stage operations remain active arms `retryDeferredCloneAtQuiescence`, closing the ordering gap where Rollback could not see an in-flight provider callback's future cleanup obligation.
+- [x] Reviewed Stage and StageBatch admission/defer paths, final-operation quiescence, in-flight clone identity deduplication, and the terminal retry path in `retryCleanupStatus`. The overlapping cleanup pass deliberately retains clone scopes and the final terminal pass handles them after active operations and cleanup passes quiesce.
+- [x] Reviewed existing regressions in `internal/runtime/automation_owned_reference_test.go`: `TestAutomationOwnedReferenceRollbackRetainsInflightPartialCloneCleanup` asserts the first rollback attempt plus exactly one terminal handoff retry, retained queue state, and a later explicit retry; adjacent StageBatch tests assert independent peer cleanup and explicit retry boundaries. No additional test file is needed.
+- [ ] Execute the focused in-flight Rollback, StageBatch partial-clone, and WaitForClose tests on a synchronized local checkout. This source audit is not runtime verification.
+- [ ] If local tests expose a failure, capture the complete sequence of Stage admission, Rollback publication, Clone return, cleanup-pass overlap, active-operation decrement, and retry attempt count before changing synchronization semantics.
+- [ ] Continue with the outstanding Windows recovery group, then Caller Resume / malformed UDT and OwnedReference adjacent tests. Run the full local suite only after focused groups pass. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Current main baseline reconciliation | Complete | 100% |
+| Late partial-Clone handoff source audit | Complete; no new defect proven | 100% source review |
+| Existing regression coverage review | Complete; existing module test file reused | 100% source review |
+| Focused runtime verification | Pending local Windows/Go environment | 0% |
+| Windows Recovery group | Pending | 0% |
+| Caller Resume / malformed UDT | Open; local reproduction required | 40% diagnosis / 0% verified fix |
+| OwnedReference adjacent cleanup tests | Source fixes present; local verification pending | 85% source work / 0% runtime verification |
+| Full local Go suite | Pending focused verification | 0% |
+
+**Verification boundary:** this entry records source-level review only. No local Go tests were executed and no CI/Actions result was consulted.
