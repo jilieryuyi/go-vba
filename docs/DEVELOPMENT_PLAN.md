@@ -1,3 +1,24 @@
+## 2026-12-26 — Concurrent StageBatch clone retry and Commit reentrant cleanup
+
+- [x] Restored the transaction retry for a failed StageBatch partial Clone when another StageBatch is still in flight. The retry is explicitly authorized for the retained clone scope and can run independently of the peer Clone callback; unrelated single-batch failures still retain the explicit RetryCleanup boundary.
+- [x] Recorded a Commit attempt rejected due to active Stage operations. If the in-flight StageBatch later returns a partial-Clone cleanup obligation, it receives the expected transaction retry before the caller retries Commit. The marker is consumed under `tx.mu` and cleared when all admitted Stage operations finish without a retained clone obligation.
+- [x] Added an isolated Commit cleanup pass for owners created by re-entrant rejected Stage calls. It reports a failed late Release through `AutomationOwnedReferenceCommitCleanupError`, preserves failed owners for RetryCleanup, and keeps a deferred lifecycle marker after a successful first attempt so the explicit follow-up cleanup boundary remains observable.
+- [x] Kept regression coverage in the existing `internal/runtime/automation_owned_reference_test.go`; no new test file was created.
+- [ ] Run the three reported focused runtime tests against current main, then adjacent runtime tests and the full local suite.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| In-flight StageBatch partial Clone retry | Source updated; tests not locally executable | 85% |
+| Commit-rejected StageBatch retry handoff | Source updated; tests not locally executable | 85% |
+| Re-entrant Commit Release error propagation | Source updated; tests not locally executable | 85% |
+| Existing regression test consolidation | Complete; existing test file retained | 100% |
+| Focused runtime verification | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+Verification boundary: changes were made directly on `main` and inspected statically. Local Go tests remain unavailable because this environment cannot resolve GitHub to create a local checkout. No test pass is claimed. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Reconcile repeated test report against current main
 
 - [x] Re-read current `main` source after the repeated failure report. Current `project_udt_autoload.go` lines 155 and 288 no longer compare value-type `semantic.ResolvedType` with nil; both compile errors in the report are already fixed by commit `76f54fdf42554eeba9896aefcff6eb4793e189fc`.
