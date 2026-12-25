@@ -7208,7 +7208,7 @@ func TestRandomGetUDTStreamDynamicVariantArrayMalformedElementPreservesDestinati
 			layout, err := ctx.BuildVBAUDTStreamLayout(module.Name, "Record")
 			if err != nil { t.Fatal(err) }
 			if err := ctx.RegisterVBAUDTStreamLayout(layout); err != nil { t.Fatal(err) }
-			values, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 2, Upper: 2}}, runtime.Integer(0))
+			values, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 2, Upper: 2}}, runtime.Empty())
 			if err != nil { t.Fatal(err) }
 			if err := values.SetArrayAt([]int64{2}, runtime.String("preserve")); err != nil { t.Fatal(err) }
 			original := runtime.UserDefinedValueWithIdentity("Record", layout.TypeIdentity, map[string]runtime.Variant{
