@@ -1,3 +1,22 @@
+## 2026-12-26 — Fix With/UDT Resume Next test visibility assumptions
+
+- [x] Traced the three supplied failures to assertions evaluating private module variables after `ExecuteModule` returns. `ExecuteModule` deliberately restores the caller's `Variables` and `currentModule`; unqualified private module members are therefore not visible through a later top-level `ctx.Evaluate`. This is module visibility behavior, not evidence that `Resume Next` lost the UDT storage cell.
+- [x] Updated the three tests in the existing `internal/interpreter/with_statement_test.go` to declare observation/result cells in the caller Environment before module registration. Module execution writes the private UDT field/array-element values into those caller-owned cells, and assertions read them through `ctx.Resolve` after `ExecuteModule` restores its caller scope.
+- [x] Kept the UDT declarations and target variables private to their module, preserving the intended visibility model instead of making production module-private variables globally visible.
+- [ ] Run the three focused With/UDT Resume Next tests with `-count=1 -parallel=1 -v`; verify values and With receiver/cell stacks.
+- [ ] Run adjacent UDT module visibility, Resume Next, and With storage tests, then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnose private module-variable visibility after ExecuteModule | Complete from implementation | 100% |
+| Move test observations into caller-owned Environment cells | Updated; local run pending | 90% |
+| Focused With/UDT Resume Next tests | Pending | 0% |
+| Adjacent module visibility and UDT storage tests | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+CI/Actions are intentionally ignored.
+---
+
 ## 2026-12-26 — Propagate blocked cleanup dependencies and correct native lease accounting
 
 - [x] Traced `TestHostStageCleanupSchedulerRunsReadyTasksAndDefersBlockedPrerequisites`: the scheduler completed an independent ready task, retained its blocked prerequisite, then suppressed `ErrCleanupDependencyBlocked` because some work progressed. `Close` consequently reported the residual queue as a generic “cleanup registered during Close” error.
