@@ -13,7 +13,8 @@ import (
 )
 
 type withTestObject struct {
-	values map[string]runtime.Variant
+	values      map[string]runtime.Variant
+	writeValues []int64
 }
 
 func (o *withTestObject) ReadMember(name string) (runtime.Variant, error) {
@@ -26,11 +27,17 @@ func (o *withTestObject) ReadMember(name string) (runtime.Variant, error) {
 
 func (o *withTestObject) LetMember(name string, value runtime.Variant) error {
 	o.values[strings.ToLower(name)] = value
+	if number, err := value.Int64(); err == nil {
+		o.writeValues = append(o.writeValues, number)
+	}
 	return nil
 }
 
 func (o *withTestObject) SetMember(name string, value runtime.Variant) error {
 	o.values[strings.ToLower(name)] = value
+	if number, err := value.Int64(); err == nil {
+		o.writeValues = append(o.writeValues, number)
+	}
 	return nil
 }
 
@@ -326,7 +333,7 @@ func TestWithInsideForEachResumeNextPreservesReceiverAndEnumerator(t *testing.T)
 		t.Fatal(err)
 	}
 	if got, valueErr := value.Int64(); valueErr != nil || got != 3 {
-		t.Fatalf("target.Value = %v, %v; want 3", value, valueErr)
+		t.Fatalf("target.Value = %v, %v; want 3 (writes=%v)", value, valueErr, object.writeValues)
 	}
 	if collection.calls != 1 {
 		t.Fatalf("VBAForEach calls = %d, want 1", collection.calls)
