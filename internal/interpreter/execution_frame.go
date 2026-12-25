@@ -377,10 +377,9 @@ func nestedBranchTarget(statements []ast.Statement, label string) (int, []ast.St
 // evaluated and pushed for the duration of the transferred body.
 
 // procedureGoSubStatefulTargetTail preserves the stateful owner of a
-// procedure-level GoSub target. For/For Each are special: entering their
-// bodies skips initialization, so reaching their implicit Next boundary
-// without executing Return must raise VBA error 92. Return transfers control
-// before the synthetic boundary statement and restores the suspended caller.
+// procedure-level GoSub target. Entering a For/For Each body skips
+// initialization, so the synthetic tail must reach every implicit Next
+// boundary and raise VBA error 92 before any caller restoration is attempted.
 func procedureGoSubStatefulTargetTail(target statefulBranchTarget, label string, restoreCallerAfterBoundary bool) ([]ast.Statement, bool) {
 	if target.owner == nil {
 		return nil, false
