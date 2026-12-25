@@ -1,4 +1,22 @@
 
+## 2026-12-26 — Nested GoSub timeout fixture and Windows child-process teardown
+
+- [x] Diagnosed `TestGoSubReturnRestoresNestedLoopAndWithExecutionFrame`: its `While i = 1` body never changed `i`; the enclosing `For` increment could not run until the While exited. The test therefore looped forever independently of GoSub/Return correctness. Added `i = 2` after the With block so the While exits after the intended single iteration; the expected Host value remains 11.
+- [x] Hardened both recovery-gate subprocess tests: child branches no longer call `os.Exit`, which bypasses Go testing cleanup/finalization. They register the same Store cleanup assertions as the parent, explicitly close Gate and Store, assert the expected deadline result, and return through the testing harness. Child failures now include actionable diagnostics in CombinedOutput.
+- [ ] Run `TestGoSubReturnRestoresNestedLoopAndWithExecutionFrame` and adjacent GoSub/With/loop tests on the local checkout.
+- [ ] Run `TestRecoveryLeaseGateSerializesCompetingProcess` and `TestRecoveryLeaseGateRootRelativeAcquisitionSerializesCompetingProcess` individually on Windows; verify TempDir cleanup and child cleanup assertions. Then run the four-test recovery-gate group and adjacent/full suite. CI/Actions ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| GoSub nested-loop fixture termination | Implemented; runtime pending | 80% |
+| Child process cleanup through Go test harness | Implemented in both gate subprocess tests; Windows run pending | 80% |
+| Windows gate TempDir handle failure | Diagnosis/fix pending runtime evidence | 25% |
+| Focused and full local verification | Pending | 0% |
+
+Commits: `fab9a6438aa0a0714c3067ade191a5166e0cc1c0` (GoSub fixture), `1d86541fb7c1b630f16b9442dfb69a3351503d7f` (child cleanup). No Go tests executed through GitHub source editing; no test pass is claimed.
+
+---
+
 ## 2026-12-26 — Recovery-gate source audit and verification scope reconciliation
 
 - [x] Reconciled the latest recorded full-suite excerpt with the current source: the retained active test is `TestRecoveryLeaseGateRootRelativeAcquisitionSerializesCompetingProcess`, which is distinct from the three replacement/teardown tests. The previous handoff already listed it as the next isolated test; include it in the same focused Windows verification command to avoid losing coverage.
