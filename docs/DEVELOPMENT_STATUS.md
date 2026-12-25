@@ -2605,3 +2605,19 @@ Commits: `f8c724b5` (referenced type import), `2e7496a0` (cross-project Implemen
 | Unqualified referenced Implements | Fixed in source | 100% code / 0% test |
 | Qualified New regression fixture | Corrected | 100% code / 0% test |
 | Focused and full tests | Pending | 0% |
+
+
+## 2026-12-26 — Procedure cleanup ownership and type resolver nil guard
+
+Addressed the latest three reported failures:
+
+1. `project_udt_autoload.go` now checks `localType != nil` before reading `ProjectIdentity`. A resolver result of `(nil, nil)` no longer panics; it follows the unresolved-type path and can be resolved through project references. The error branch also checks `localErr != nil` before wrapping it.
+2. `TestFunctionReturnTransfersCOMOwnershipBeforeFrameCleanup` and `TestProcedureFrameCleanupDoesNotReleaseBorrowedByRefObject` now close `ctx` rather than only `ctx.Variables`. Procedure Static Environments are persistent children owned by `EvaluationContext`; direct closure of the Variables parent intentionally reports pending while those children remain. `ctx.Close()` tears down the complete owned environment tree and is the correct lifecycle boundary for these tests.
+
+Commits: `d890c10b` (nil guard), `fee3df46` (nil resolver result handling), `88d7e748` (procedure test cleanup boundary). These changes are source-reviewed but not runtime-verified. No Go tests were executed here; CI/Actions are ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Referenced-type nil result handling | Fixed in source | 100% code / 0% test |
+| Procedure frame COM ownership tests | Corrected cleanup boundary | 100% code / 0% test |
+| Focused and full tests | Pending | 0% |
