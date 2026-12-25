@@ -15172,6 +15172,7 @@ func TestFileMutationBatchRecoveryLeaseCrashRequiresVerifiedCleanup(t *testing.T
 	if !ok || exitErr.ExitCode() != 73 { t.Fatalf("crash helper error=%v; want exit 73", runErr) }
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
 	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
 	if _, err := store.Acquire(context.Background(), request); !errors.Is(err, ErrHostArgumentTransactionMutationBatchRecoveryOwned) {
 		t.Fatalf("acquire with stale marker=%v; want recovery-owned", err)
 	}
