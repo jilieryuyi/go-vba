@@ -1102,13 +1102,15 @@ func (tx *AutomationOwnedReferenceTransaction) closeRejectedStage(owner *Automat
 			break
 		}
 	}
-	// A rejected Stage from a terminal Release callback is owned by the
-	// enclosing Commit cleanup boundary. Mark it immediate so Commit can
-	// release just the owners created by its own callbacks after that isolated
-	// batch returns, without consuming older independently queued obligations.
-	// During a non-terminal cleanup pass, leave it for the caller's retry.
+	// A rejected Stage after Commit has published the terminal state belongs
+	// to Commit's cleanup boundary, even when its Release callback is running
+	// through a non-terminal retry pass (which does not increment the terminal
+	// cleanup counter). Mark it immediate so Commit can isolate just the owners
+	// created by its callbacks, without consuming older queued obligations.
+	// During non-terminal cleanup of an active transaction, leave it for retry.
 	cleanupPassActive := tx.activeCleanupOperations != 0
-	if !immediate && (!cleanupPassActive || tx.activeTerminalCleanupOperations != 0) {
+	commitCleanupActive := tx.state == AutomationOwnedReferenceTransactionCommitted
+	if !immediate && (!cleanupPassActive || commitCleanupActive || tx.activeTerminalCleanupOperations != 0) {
 		tx.pendingImmediate = append(tx.pendingImmediate, owner)
 	}
 	tx.mu.Unlock()
