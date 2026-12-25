@@ -4827,3 +4827,15 @@ The two cleanup changes modify existing module tests only; no new test files wer
 - [ ] Run focused WAL writer lease replacement/acquisition/release tests on Windows alongside the Manifest, Lease, and Commit Evidence replacement tests.
 - [ ] Re-run SAFEARRAY closing-scope and OwnedReference concurrent cleanup tests; no local Go execution is available here.
 - Follow-up commit: `ae5b2019fd2bb56606ce5fbe1e446bf3c719fd2e`. CI/Actions ignored.
+
+## 2026-12-26 — With Property Get receiver ownership transfer
+
+- [x] Analyzed the three reported `With` regressions together. The `With` receiver is a Property Get result, but procedure return handling cloned the result and then closed the activation's return slot before the caller could enter the `With` body. If that activation cleanup's Host Release failed, the invocation discarded the otherwise valid result and `executeWith` returned before entering its body. This made `On Error Resume Next` skip the entire `With` and prevented nested receiver restoration from being exercised.
+- [x] Added `Environment.takeOwnedValue` to move an owned local return-slot graph out of the activation, clearing the source cell's ownership before activation teardown. Generic `Object` results use this transfer path; typed interface projections retain the independent-clone path.
+- [x] Function/Property Get return handling now transfers generic Object return ownership to the caller. The caller's ordinary expression/With boundary performs the release, so a transient Host Release failure is reported at the correct statement boundary and the receiver cleanup queue retains the exact retry obligation.
+- [ ] Run the three reported regressions together:
+  `go test -count=1 -run '^(TestWithBodyFailurePreservesPrimaryErrorAndRetriesReceiverLeaseCleanup|TestWithReceiverCleanupFailureUnderResumeNextContinuesAndRetries|TestNestedWithCleanupFailureUnderResumeNextRestoresOuterReceiver)$' -v -parallel=1 -timeout=2m ./internal/interpreter`
+- [ ] Run existing Property Get/Function object-return ownership tests and the full interpreter package to validate transfer semantics beyond With.
+- [ ] Re-run `go test ./... -json -timeout=300s` after focused tests; user-reported run timed out after 5m15s with 503 failures. This report is local test input, not CI/Actions; CI/Actions remain ignored.
+- Commits: `73a406da6868df97d5181178137d5b2f5f4a76b3` (Environment ownership transfer), `61f427bd61bdc6f47675b744c82e6903949941f4` (procedure return handoff).
+- **Verification boundary:** source changes and remote content checks only; no Go tests executed in this environment.
