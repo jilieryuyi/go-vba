@@ -1784,3 +1784,14 @@ Important newly verified contract conflict:
 - Still unresolved: `TestResumeZeroLineLabelRetriesFaultingStatement`. Next inspect `resumeExecutionState.takeRecovery` and determine whether it preserves `index`; the procedure loop currently reads `suspendIndex := frame.resumeState.index` immediately after `takeRecovery()`. Trace the parsed Resume mode, saved procedure pc, and actual re-dispatched statement before editing.
 - Run these three focused tests on exact main: `TestResumeStatementWithoutActiveErrorRaisesVBAError20`, `TestOnErrorGoToZeroInsideHandlerDisablesFurtherHandling`, and `TestResumeZeroLineLabelRetriesFaultingStatement`; then adjacent on_error tests, interpreter package, full local suite. Ignore CI/Actions.
 - Go tests cannot be executed through this GitHub source integration. Runtime verification remains pending; no pass is claimed.
+
+
+## 2026-12-26 — GoSub boundary and Resume dispatch follow-up (reported 266 failures)
+
+- Failure signatures reviewed: GoSub For-boundary Resume Next wrongly ran `afterGoSub`; Resume Recovery got plain `resume label not found` instead of VBA error 20; Resume 0 left quotient at 0.
+- Root cause for Resume Recovery: static `validateProcedureLabelTargets` checked ResumeLabel destinations before execution. Removed that static check so the runtime active/pending-error precondition wins before label resolution.
+- Root cause for GoSub boundary: `procedureGoSubStatefulTargetTail` appended synthetic Return after the error-92 boundary. Resume Next then executed Return and restored the GoSub caller, incorrectly running `afterGoSub`. Removed the synthetic Return so continuation remains in the procedure stream.
+- Resume 0: changed the suspend index source to `recovery.index`, the captured atomic recovery snapshot. This is not yet proven to fix the observed quotient=0; focused test must decide. If still failing, trace AST Resume mode, captured index, divisor write, and dispatched statement.
+- Commits: `15dcc736`, `e8722680`, `735916fc`.
+- Tests remain in existing `on_error_test.go` and `gosub_test.go`; no new test files added. Go tests cannot run through this GitHub connector, so none are claimed passed.
+- Next: run the three reported tests, then adjacent GoSub/Resume tests, interpreter package, full local suite. Ignore CI/Actions.
