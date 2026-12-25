@@ -7834,3 +7834,24 @@ NaN
 | Full Go test suite | Not run | Pending |
 
 **Verification boundary:** implementation commits `53f9a55918a42fddf2004d7e35749fa4a0526138` and `b79c8e621a567bf47e7a1dc750e7fe89be71d976`. No Go tests were executed in this pass.
+
+
+### 2026-12-26 — Follow-up: stateful GoSub boundary failures still reported (286 failures)
+
+- [x] Confirmed live target is `main`; latest visible commit is `e935adef4ec0d86915d782c182e9ab7d3077ec59` (documentation handoff after source commit `ec551d1223a570223d5b3e2aad85d8139cd9f93e`).
+- [x] Re-read the three failing tests in the current `internal/interpreter/on_error_test.go`; all three fixtures still exist in the current source and exercise a procedure-level GoSub into a nested label under an uninitialized For Each (Select Case, Do, and nested For variants).
+- [x] Re-read `internal/interpreter/execution_frame.go`: generic `nestedBranchTarget` now skips stateful owners, and `findStatefulBranchTarget` plus `procedureGoSubStatefulTargetTail` are intended to synthesize the missing error-92 boundaries.
+- [x] Re-read the GoSub dispatch in `internal/interpreter/context.go`: it checks generic nested lookup first, then stateful target lookup. The reported unchanged zero-valued handler/caller variables mean the expected error handler and caller continuation are still not being reached in the user's run; the prior source-level rationale alone is not sufficient to call this fixed.
+- [ ] Determine the exact tested commit SHA from the local test runner. If it is not `ec551d12` or a descendant, synchronize to live `origin/main` and rerun these exact three tests before changing implementation.
+- [ ] If reproduced on current `main`, trace the stateful GoSub dispatch end-to-end, including `isProcedureLevel`, `callDepth`, target owner index, generated tail order, and execution-frame error dispatch. Fix the common transfer path rather than adding per-loop special cases.
+- [ ] Keep any regression coverage in the existing `internal/interpreter/on_error_test.go`; do not create a new test file. Run the three focused tests, adjacent GoSub/Resume boundary tests, interpreter package, then full local `go test ./... -json -timeout=300s`.
+- [ ] Ignore CI/Actions results completely.
+
+| Work item | Implementation status | Verification | Overall |
+|---|---:|---:|---:|
+| Stateful owner exclusion from generic nested label flattening | 100% candidate change (`ec551d12`) | 0% local focused verification | Pending |
+| Stateful GoSub target selection and error-92 tail execution | Existing path inspected; reported behavior not yet explained | 0% | In progress |
+| Three reported regressions in existing test file | Present on current main | 0% | Pending |
+| Interpreter/full local test suite | Not run here | 0% | Pending |
+
+**Verification boundary:** GitHub source access does not execute Go tests. The supplied 286-failure report is treated as a local test result, not a CI result, but its tested SHA is unknown. No test pass or implementation fix is claimed in this entry.
