@@ -1,3 +1,12 @@
+
+## 2026-12-26 — Recovery-gate source audit checkpoint
+
+- Reconciled the previous suite excerpt: the active `TestRecoveryLeaseGateRootRelativeAcquisitionSerializesCompetingProcess` is a fourth focused test, separate from the three replacement/cleanup tests.
+- Reviewed Windows gate creation/open, root-relative native open, `LockFileEx`, pinned-root validation, and marker relative-open/removal paths. The no-delete-sharing gate invariant remains intentional. No source defect was proven; no production/test code changed.
+- Current main before this documentation checkpoint: `b66408bf05279f3cc421422fea711266f2fea457`. The plan now explicitly tracks all four focused tests.
+- Windows test output is still unavailable. Required command: `go test -count=1 -run='^(TestRecoveryGateIdentityRejectsRootRelativeEntryReplacement|TestRecoveryGateRootOpenerRejectsReplacementRoot|TestRecoveryLeaseGateSerializesCompetingProcess|TestRecoveryLeaseGateRootRelativeAcquisitionSerializesCompetingProcess)$' -v -parallel=1 -timeout=2m .`
+- No Go tests executed here; no pass claimed. CI/Actions ignored.
+
 ## 2026-12-26 — Windows recovery-gate replacement fixture and subprocess cleanup update
 
 Committed test-only corrections in `host_argument_test.go` (commit `0d00a180d25f187322dcafbfec07701bbe1818c1`):
