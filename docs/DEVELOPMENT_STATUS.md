@@ -1920,3 +1920,11 @@
 - `internal/interpreter/get_put_file_test.go`: moved `Tail` before dynamic Variant array `Values`, set the complete Random record size to 26 bytes, and positioned the malformed Variant Long element at the physical end of the record. This avoids following UDT fields being consumed as the missing bytes of a variable-length array element. Commit: `9b228939411a72878a15259436782089848b9889`.
 - `internal/interpreter/on_error_test.go`: changed the nested handler's one-time failure condition to use `calleeAttempts`, the shared invocation counter already asserted by the test, and removed the redundant Static-local counter. This keeps the regression focused on caller Resume retry instead of coupling it to Static-local semantics. Commits: `fa893fcfa093143a5041ee90d9ea181b8e125d8e`, `b9bed218945e035472a4813a60520afb077992fc`.
 - No production Resume control-flow change is made without a verified isolated reproduction. Focused tests and subsequent adjacent/full local tests remain pending; CI/Actions ignored.
+
+
+## 2026-12-25 — Keep malformed UDT destination as a Variant array
+
+- The latest TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPreservesDestination failure reports VBA error 13 in the Random case. The destination Values array had been constructed with ArrayWithLowerBound, which uses the first String element as its element default; that does not model a dynamic Variant array's Empty default.
+- Replaced the fixture with ArrayWithBounds([{Lower:4,Upper:4}], runtime.Empty()) followed by SetArrayAt(4, runtime.String("keep")). This preserves the desired current element while retaining Variant-array assignment semantics.
+- Commit: 78f401977e9ea45f14270e194b9658bf8af4ed5d.
+- Not yet verified: focused UDT test, nested caller Resume timeout, and owned-reference concurrent retry timeout. No local Go tests executed; CI/Actions ignored.
