@@ -7998,3 +7998,21 @@ NaN
 | Runtime/interpreter/full suite | Not run here | 0% | Pending |
 
 **Verification boundary:** No Go tests were executed. Do not infer test success from the source changes; ignore CI/Actions as requested.
+
+
+### 2026-12-26 — Follow-up: nested Resume frame inheritance and Commit-level reentrant cleanup decision
+
+- [x] Follow-up to the repeated `TestResumeLabelTargetsNestedIfLabel` failure: procedure label snapshots are now inherited by nested execution frames from `procedureGoSubScope`. This covers the case where a nested frame borrows/consumes a procedure-relative Resume signal; retaining the snapshot only on the procedure root was insufficient for that execution path.
+- [x] Follow-up to the repeated Runtime cleanup failures: moved the decision to drain rejected reentrant Stage candidates out of the per-owner loop in `closeOwnersIsolated` and into `Commit`, after the original isolated owner batch has completely exited. Commit drains the immediate queue when original cleanup succeeded, or when a non-blocking concurrent `RetryCleanup` request was observed during the terminal callback. If original cleanup failed and no overlapping retry was requested, candidates remain for explicit retry, preserving the `[O]` then `[N O]` event contract.
+- [x] Commit now joins errors from the immediate candidate drain with the original cleanup error and eligible deferred Clone cleanup error, so a late candidate Release failure is returned as `AutomationOwnedReferenceCommitCleanupError` rather than silently retained.
+- [ ] Re-run `TestResumeLabelTargetsNestedIfLabel` and the three reported Runtime regressions on the synchronized latest `main` checkout. These changes are source-level corrections only; no Go test execution is available here.
+- [ ] After focused tests, run the interpreter/runtime packages and `go test ./... -json -timeout=300s`. Ignore CI/Actions; no test pass is claimed.
+
+| Work item | Implementation | Verification | Status |
+|---|---:|---:|---|
+| Nested If named Resume | Procedure label snapshot inherited by nested frames | 0% local test | Implemented, pending test |
+| Commit reentrant candidate drain | Drain decision centralized after original isolated batch | 0% local test | Implemented, pending test |
+| Late candidate Release error propagation | Commit joins immediate-drain error | 0% local test | Implemented, pending test |
+| Runtime/interpreter/full suite | Not run here | 0% | Pending |
+
+**Verification boundary:** Source inspection only. No Go tests were executed. These changes must be tested on a checkout containing the latest commits; do not infer success from GitHub source updates.
