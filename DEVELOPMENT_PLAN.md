@@ -1,3 +1,23 @@
+## 2026-12-26 — With receiver cleanup multiplies during Context.Close retry
+
+- [x] Supplied local results establish one failed Release at the With boundary followed by four additional Release attempts (four successes) during Context.Close, rather than one retry of the retained obligation.
+- [x] Confirmed all three failures share the Property Get object-return receiver and Context teardown path; Resume Next and nested With are not separate root causes.
+- [x] The existing test helper captures a Go stack for every Release attempt, but post-Close assertions omitted them. Updated all three failing assertions in the existing `with_statement_test.go` to print every Release stack since the test baseline.
+- [ ] Run the three focused tests with `-count=1 -parallel=1 -v` and return complete failure output including all Release stacks. Do not change production cleanup semantics until duplicate owners are identified.
+- [ ] Fix the ownership/queue handoff causing extra Release calls while preserving failed-release retry and primary body error.
+- [ ] Re-run With cleanup tests, adjacent Property Get/object ownership tests, then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Establish duplicate cleanup count and common path | Confirmed from supplied results | 70% |
+| Capture all post-Close Release call sites | Diagnostic assertions committed; local output pending | 80% |
+| Correct duplicate cleanup ownership | Pending stack evidence | 0% |
+| Focused and adjacent With tests | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+CI/Actions are intentionally ignored.
+---
+
 ## 2026-12-26 — Public Host transaction capability composition and array snapshot ownership
 
 - [x] Compared the three reported failures with current `main` (`143ee9cdd931e0fe1f2e79c2d00c62b867c8c3b0`) and located the relevant adapters.
