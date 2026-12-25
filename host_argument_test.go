@@ -755,7 +755,7 @@ func TestPublicHostTransactionAdapterStageArrayUsesCallbackScopedNativeLeases(t 
 		t.Fatalf("StageArray: %v", err)
 	}
 	if tx.retainsDuringCallback != 4 {
-		t.Fatalf("native retains during callback = %d, want source element/default plus two callback leases (4)", tx.retainsDuringCallback)
+		t.Fatalf("native retains during callback = %d, want one shared source lease plus three distinct callback reference edges (4)", tx.retainsDuringCallback)
 	}
 	if tx.observedElement != owner || tx.observedDefault != owner {
 		t.Fatal("StageArray callback did not preserve native object identity in both array and metadata")
