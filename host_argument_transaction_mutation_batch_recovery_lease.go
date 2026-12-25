@@ -249,6 +249,7 @@ func (g *hostArgumentTransactionMutationBatchRecoveryGate) Close() error {
 // DirectorySyncSupported to distinguish Unix directory fsync from the
 // best-effort portable fallback on other platforms.
 type FileHostArgumentTransactionMutationBatchRecoveryLeaseStore struct {
+	closeMu sync.Mutex
 	root string
 	rootIdentity os.FileInfo // identity captured from the pinned directory handle
 	rootHandle *os.File // pins the directory identity against filesystem ID reuse
@@ -260,7 +261,12 @@ type FileHostArgumentTransactionMutationBatchRecoveryLeaseStore struct {
 // store operations before closing; the configured durability capabilities remain
 // available for inspection after Close.
 func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Close() error {
-	if s == nil || s.rootHandle == nil {
+	if s == nil {
+		return nil
+	}
+	s.closeMu.Lock()
+	defer s.closeMu.Unlock()
+	if s.rootHandle == nil {
 		return nil
 	}
 	handle := s.rootHandle
