@@ -86,8 +86,10 @@ func TestVariableCloneCleanupBatchPreservesDistinctReentrantHandleAfterPanic(t *
 	if err := cell.retryObjectCleanup(); err == nil {
 		t.Fatal("first retryObjectCleanup unexpectedly succeeded after Release panic")
 	}
-	if firstAttempts != 2 || secondAttempts != 0 {
-		t.Fatalf("attempts after panic = first:%d second:%d, want 2/0", firstAttempts, secondAttempts)
+	// The second handle already made one failed Release while its initial
+	// clone rollback was being constructed. The panic must not retry it again.
+	if firstAttempts != 2 || secondAttempts != 1 {
+		t.Fatalf("attempts after panic = first:%d second:%d, want 2/1", firstAttempts, secondAttempts)
 	}
 	if len(cell.pendingCloneCleanup) != 2 ||
 		cell.pendingCloneCleanup[0] != firstPending ||
