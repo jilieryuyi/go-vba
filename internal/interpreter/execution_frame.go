@@ -363,7 +363,22 @@ func procedureGoSubStatefulTargetTail(target statefulBranchTarget, label string)
 	// the innermost loop outward, while preserving the statements between
 	// those boundaries. Selecting only the innermost For loses outer loop
 	// tails and their own uninitialized-iterator checks.
-	return statefulLoopBodyTailAtLabel([]ast.Statement{target.owner}, statementLabelKey(label))
+	tail, found := statefulLoopBodyTailAtLabel([]ast.Statement{target.owner}, statementLabelKey(label))
+	if !found {
+		return nil, false
+	}
+	// A GoSub that enters a For/For Each body without its initializer reaches
+	// one synthetic error-92 boundary per skipped loop. If each boundary is
+	// handled with Resume Next, the borrowed target stream must return to the
+	// suspended caller after the outermost boundary; otherwise execution falls
+	// through into the procedure tail and leaves the GoSub return address live.
+	for _, ancestor := range target.path {
+		switch ancestor.(type) {
+		case *ast.ForStatement, *ast.ForEachStatement:
+			return append(tail, &ast.ReturnStatement{}), true
+		}
+	}
+	return tail, true
 }
 
 // uninitializedForBoundary models the implicit Next failure after a GoSub
