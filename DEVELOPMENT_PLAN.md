@@ -5438,3 +5438,24 @@ Implementation commits: `e163b050853a382ab40f91cf613efc6f8e314fb8` (UDT identity
 | Host Array follow-up | Pending | 0% |
 
 **Verification boundary:** Test source change was committed and fetched back successfully. Go tests and compilation were not run in this environment; CI/Actions were not consulted.
+
+
+## 2026-12-26 — Separate With leading-dot assignment replay from loop-tail replay
+
+- [x] Re-read the current `main` versions of `executeWith`, `executeResumableLoopBody`, `resumeLoopStatementTail`, `pushLoopContinuation`, and the Do/While loop drivers.
+- [x] Confirmed the latest supplied assertions reach the receiver total only after the loop fault counters and independent `tailRuns` counters have passed. Therefore the two loop iterations and the post-fault tail marker each run twice, while the receiver accumulates 7 rather than 3.
+- [x] Located the relevant ownership boundary: a nested loop can already have an armed `loopContinuation` when its error reaches an enclosing resumable loop; `pendingLoopReplay()` also changes how the enclosing execution frame constructs its retry slice. The remaining defect must be isolated between replaying the With statement, re-evaluating the leading-dot assignment, and its member read/write path.
+- [ ] Add focused read/write instrumentation to the existing With test object or assertions in the existing loop tests, so the number and values of leading-dot member reads/writes are distinguishable from the later `tailRuns` marker.
+- [ ] Trace the exact continuation payload and owner for the For, Do While, and For Each failures; determine whether the leading-dot assignment is replayed internally or whether its RHS/member setter is invoked more than once.
+- [ ] Apply the smallest production fix only after the trace identifies the duplicate owner. Preserve Resume Next skip semantics, loop bounds, For Each enumerator identity, and With receiver stack restoration.
+- [ ] Run the three focused interpreter regressions, adjacent With/loop continuation tests, then the full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Trace nested loop continuation ownership | Source paths inspected; precise duplicate owner not yet proven | 70% |
+| Distinguish leading-dot member reads/writes from tail marker runs | Instrumentation planned in existing tests | 20% |
+| Fix duplicate leading-dot assignment execution | Blocked on focused runtime evidence | 0% |
+| Focused and adjacent interpreter tests | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+CI/Actions are intentionally ignored.
