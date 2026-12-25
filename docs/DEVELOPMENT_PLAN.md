@@ -1,3 +1,24 @@
+## 2026-12-25 — Correct the escaped-alias fixture inspection
+
+- [x] Re-inspected the actual source bytes rather than the escaped JSON/text rendering. The raw Go string literals in `host_argument_test.go` contain ordinary JSON quotes (zero backslashes before quotes); the escaped alias contains exactly one backslash before `u0045`, as required for a JSON Unicode escape. The replacement needle is also the correct literal `"epoch":1`. The earlier suspicion that the fixture used escaped quotes was incorrect.
+- [x] Confirmed no test-source change was made: the attempted GitHub file updates produced the same content blob SHA `1cb5a5e64eb794353c0f7cccc09f0aac162c6b68`; the test file content remains unchanged.
+- [x] Reconfirmed production decoder behavior: `json.Decoder.Token()` yields decoded object-key strings and `strings.EqualFold` rejects `epoch` versus decoded `EPOCH`. No production change is justified by static review.
+- [ ] Obtain exact local failure output for the escaped-alias subtest from a checkout whose `git rev-parse HEAD` matches current main. The aggregate failure count / test name alone does not identify whether the failure is fixture setup, error classification, or a different checkout.
+- [ ] If it reproduces, add temporary/local diagnostics for the replaced JSON bytes, decoded second key, and returned error; remove diagnostics after root cause is established. Keep all four duplicate-key cases and the stale-epoch assertion intact.
+- [ ] Run the focused test, adjacent recovery-lease validation group, then full local Go suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Verify raw-string fixture quoting and Unicode escape | Complete; fixture is correctly formed | 100% |
+| Confirm no test/production source mutation | Complete; file blob unchanged | 100% |
+| Exact-SHA local reproduction and diagnostic capture | Awaiting local runner/output | 0% |
+| Adjacent recovery-lease tests | Pending reproduction | 0% |
+| Full local Go suite | Pending focused result | 0% |
+
+No code change in this follow-up. CI/Actions ignored.
+
+---
+
 ## 2026-12-25 — Reconcile escaped case-alias recovery lease marker regression
 
 - [x] Located `TestFileRecoveryLeaseValidatorRejectsDuplicateMarkerFields` in the existing root `host_argument_test.go`; the escaped alias case is grouped with exact, uppercase, and mixed-case duplicate-key cases. No new test file is needed.
