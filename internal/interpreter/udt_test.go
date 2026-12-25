@@ -4206,11 +4206,9 @@ func TestMultidimensionalUDTArrayPreserveRetainsNestedIdentityAndRejectsForeignE
 				{Name: "Inner", Type: udtType("InnerRecord")},
 			}},
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				// A dynamic array has no declaration-time bounds; ReDim below
+				// establishes its rank before Preserve resizes the second bound.
 				Name: "records", Type: udtType("OuterRecord"), IsArray: true,
-				Dimensions: []*ast.ArrayBound{
-					{Lower: parseExpressionForContext("0"), Upper: parseExpressionForContext("1")},
-					{Lower: parseExpressionForContext("0"), Upper: parseExpressionForContext("1")},
-				},
 			}}},
 		},
 	}
@@ -4218,6 +4216,7 @@ func TestMultidimensionalUDTArrayPreserveRetainsNestedIdentityAndRejectsForeignE
 		t.Fatalf("register module: %v", err)
 	}
 	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext(`
+ReDim records(0 To 1, 0 To 1)
 records(1, 1).Inner.Value = 42
 ReDim Preserve records(0 To 1, 0 To 2)
 `)); err != nil {
@@ -4321,9 +4320,15 @@ func TestByRefUDTArrayParameterRejectsForeignNestedDeclaration(t *testing.T) {
 		"OuterRecord", ctx.userTypeIdentity("OuterRecord"),
 		map[string]runtime.Variant{"Inner": foreignInner},
 	)
-	corrupted := arrayCell.value.Clone()
-	if err := corrupted.SetArrayAt([]int64{0}, foreignOuter); err != nil {
-		t.Fatalf("inject foreign nested UDT element: %v", err)
+	// Bypass the normal array setter deliberately: this test models a
+	// corrupted/foreign payload already present in storage and verifies that
+	// the ByRef binder rejects it before exposing the array to the callee.
+	corrupted, err := runtime.ArrayWithBounds(
+		[]runtime.ArrayBound{{Lower: 0, Upper: 0}},
+		foreignOuter,
+	)
+	if err != nil {
+		t.Fatalf("construct foreign nested UDT array payload: %v", err)
 	}
 	arrayCell.value = corrupted
 
