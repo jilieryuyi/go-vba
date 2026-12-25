@@ -8898,3 +8898,23 @@ No Go tests were executed through GitHub source access.
 
 **Important:** do not mark the earlier GoTo patch as resolving the Do tests. The next code change must be based on an observed runtime trace or a narrowly proven control-flow defect.
 
+### Runtime retry/rollback regression batch (2026-12-26)
+
+- [x] Fix the compile blocker reported in `context.go`: `fallthrough` is a Go keyword and cannot be used as a local identifier. Renamed the local slice index to `lexicalStart`; corrected the explanatory comments.
+- [x] Trace reentrant rejected Stage during `RetryCleanup`: `closeRejectedStage` published the owner to `pending` but withheld `pendingImmediate` whenever a non-terminal cleanup pass was active. Consequently the owning pass's `drainImmediate` could not see the new owner and skipped its required first Release attempt. Now every rejected Stage publishes to `pendingImmediate`; the owning pass drains it after the callback, while overlapping passes preserve the in-flight/immediate identity.
+- [x] Trace Rollback racing an admitted Stage clone: Rollback detached and immediately closed transaction snapshots while Stage was still in flight. It now transfers detached private owners to the pending queue when `activeOperations != 0`; the final admitted operation drains them through `retryCleanupAfterFinalOperation`.
+- [ ] Run the three reported runtime tests individually, including the concurrent retry case under `-count=1`.
+- [ ] Run adjacent transaction retry, reentrant Stage, Rollback-vs-Stage, snapshot pin, and race tests; then the runtime package and full suite.
+- [ ] Revisit the three previously reported interpreter Resume/Do tests; they remain unresolved until a local run demonstrates otherwise.
+
+| Work item | Implementation | Verification |
+|---|---:|---:|
+| Reserved-keyword compile failure | 100% | Source corrected; Go compile not run |
+| Reentrant pending owner first-attempt drain | 100% | Pending local tests |
+| Concurrent retry must not steal reentrant in-flight work | 100% | Pending local tests |
+| Rollback defers snapshot release until admitted Stage quiesces | 100% | Pending local tests |
+| Interpreter Resume 0 / Do continuation failures | Not fixed | 0% |
+| Runtime focused/package/full tests | Not run | 0% |
+
+**Verification boundary:** source changes are committed, but no local Go test or compiler execution was available. Do not claim the reported tests pass; ignore CI/Actions.
+
