@@ -94,6 +94,24 @@ func DiagnoseImplementsDirectives(model *project.Project) []source.Diagnostic {
 				}
 			} else {
 				target, ok = model.FindModule(targetName)
+				if !ok && resolverErr == nil && projectResolver != nil {
+					// Unqualified Implements names may resolve through a loaded
+					// project reference. Preserve local-project precedence, then
+					// validate the referenced export as a Class Module.
+					if symbol, resolveErr := projectResolver.ResolveUnqualified(targetName); resolveErr == nil &&
+						symbol != nil && symbol.Kind == ClassSymbol {
+						for _, reference := range model.References {
+							if reference.Target == nil || reference.Target.Identity() != symbol.ProjectIdentity {
+								continue
+							}
+							if referenced, found := reference.Target.FindModule(symbol.ModuleName); found &&
+								referenced != nil && referenced.Syntax != nil && referenced.Kind == ast.ClassModule {
+								target, targetProject, ok = referenced, reference.Target, true
+							}
+							break
+						}
+					}
+				}
 			}
 			if !ok || target == nil || target.Syntax == nil || target.Kind != ast.ClassModule {
 				code := diagSEM043
