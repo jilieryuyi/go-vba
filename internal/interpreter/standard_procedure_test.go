@@ -5229,7 +5229,7 @@ func TestStandardProcedureNestedByRefForwardingAllocatesUnallocatedArray(t *test
 			t.Fatalf("%s = %v, %v; want %d after nested ByRef allocation", expression, got, numberErr, want)
 		}
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }
 
 // Two ByRef parameters bound to the same unallocated array must remain aliases
@@ -5275,7 +5275,7 @@ func TestStandardProcedureAliasedByRefParametersAllocateUnallocatedArray(t *test
 			t.Fatalf("%s = %v, %v; want %d after aliased ByRef allocation", expression, got, numberErr, want)
 		}
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }
 
 
@@ -5308,7 +5308,7 @@ func TestStandardProcedureByRefBindingFailureDoesNotPoisonNextCall(t *testing.T)
 	if err := ctx.Execute(parseStatementsForContext("Mutate counter, invalid")); err == nil {
 		t.Fatal("expected invalid second ByRef argument to reject the call")
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 
 	if err := ctx.Execute(parseStatementsForContext("Mutate counter, counter")); err != nil {
 		t.Fatalf("valid call after rejected binding: %v", err)
@@ -5320,7 +5320,7 @@ func TestStandardProcedureByRefBindingFailureDoesNotPoisonNextCall(t *testing.T)
 	if number, numberErr := got.Int64(); numberErr != nil || number != 12 {
 		t.Fatalf("counter = %v, %v; want 12 after successful call following binding failure", got, numberErr)
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }
 
 
