@@ -1,3 +1,23 @@
+## 2026-12-26 — Correct unhandled-caller assertions in ByRef array allocation regressions
+
+- [x] Confirmed the three newly reported tests never configure `On Error Resume Next` or a named handler. Their calls propagate errors normally, so the caller's restored state is `ResumeNext=false`, empty error label, and inactive handler.
+- [x] Replaced the four inappropriate `assertProcedureFrameRestored` calls in the three affected tests with the existing `assertProcedureFrameRestoredWithoutHandler` helper. This is a test-contract correction; no production interpreter behavior was changed.
+- [x] Kept all changes in the existing `standard_procedure_test.go`; no new test file.
+- [ ] Run the three affected ByRef allocation/binding tests locally with `-count=1`.
+- [ ] Run adjacent standard-procedure error-state and ByRef alias tests.
+- [ ] Run the full local `go test ./... -json -timeout=300s`; ignore CI/Actions.
+- [ ] Review subsequent failures and update this plan incrementally.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Verify caller error-handler setup in affected tests | Complete from source | 100% |
+| Correct caller-state assertions | Implemented on main; local tests pending | 100% |
+| Focused and adjacent tests | Pending local execution | 0% |
+| Full local Go suite | Pending local execution | 0% |
+
+CI/Actions are intentionally ignored.
+---
+
 ## 2026-12-26 — Reconcile caller error-mode assertions and tracked Variant ownership fixture
 
 - [x] Traced both mixed ByRef alias test failures to an incorrect test helper: these callers never install `On Error Resume Next`, but the test asserted the ResumeNext-enabled caller contract. Switched both to the existing `assertProcedureFrameRestoredWithoutHandler` helper. No interpreter behavior change is warranted; the observed false/empty/inactive state is correct for these callers.
