@@ -1,3 +1,23 @@
+## 2026-12-26 — Fix ReadArray cleanup-token compile regression; verify With diagnostics source
+
+- [x] Reproduced the compile error from the supplied report against the current ReadArray error-cleanup branch: `retainPendingCloneCleanup` returns two values (`*CleanupDependencyToken, error`), but the cleanup of the already-cloned array captured only one.
+- [x] Corrected the call to discard the token explicitly and retain the registration error: `_, retainErr := t.retainPendingCloneCleanup(cleanupErr)`. No ownership behavior or cleanup retry semantics were weakened.
+- [x] Compared the supplied With failure text with current `main`: current assertions include the appended `Release stacks after With` diagnostic, whereas the supplied failure messages still show the pre-diagnostic format. The supplied run therefore does not provide the requested call-stack evidence and appears to have used stale test source or stale test output.
+- [ ] Sync the exact latest `main` commit, verify `git rev-parse HEAD`, then run the three focused With tests. Preserve the complete verbose output including each Release stack.
+- [ ] After the compile fix is confirmed, fix the actual duplicate cleanup owner from those stacks; do not change production cleanup semantics based on stale output.
+- [ ] Run focused Host transaction/array tests affected by the ReadArray code, then adjacent interpreter ownership tests, then the full local suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| ReadArray cleanup-token compile error | Fixed in source; local compile pending | 90% |
+| Confirm With test source provenance | Stale diagnostic format detected; exact checkout confirmation pending | 70% |
+| Identify and fix duplicate With cleanup ownership | Pending current stack traces | 0% |
+| Focused Host and With tests | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+CI/Actions are intentionally ignored.
+---
+
 ## 2026-12-26 — With receiver cleanup multiplies during Context.Close retry
 
 - [x] Supplied local results establish one failed Release at the With boundary followed by four additional Release attempts (four successes) during Context.Close, rather than one retry of the retained obligation.
