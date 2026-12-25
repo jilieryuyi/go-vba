@@ -1,3 +1,13 @@
+## 2026-12-26 — Competing-process recovery lease cleanup
+
+The latest report's first two failures exposed missing parent-process Store teardown:
+- `TestRecoveryLeaseGateRootRelativeAcquisitionSerializesCompetingProcess`: parent lease Store now registers shared Close cleanup.
+- `TestFileMutationBatchRecoveryLeaseExcludesCompetingProcess`: parent lease Store now registers Close cleanup and parent lease Release is checked in `t.Cleanup`.
+
+The third test, `TestFileMutationBatchRecoveryLeaseCrashRequiresVerifiedCleanup`, already had the Store cleanup helper, including assertions that rootHandle is nil and no matching in-process recovery Gate remains. Its continued TempDir failure is not yet explained by these omissions. Need the next Windows run's explicit helper assertion output before concluding where the remaining OS handle originates.
+
+Commit: `b514543`. No production code change and no test pass claimed. Focused Windows verification remains pending; CI/Actions ignored.
+
 ## 2026-12-26 — Crash recovery cleanup and timeout follow-up
 
 Found and fixed a missing parent-process Store cleanup in `TestFileMutationBatchRecoveryLeaseCrashRequiresVerifiedCleanup`: the parent reopened a file-backed lease Store and retained its pinned root directory handle through TempDir cleanup. Added the existing shared Store cleanup helper.
