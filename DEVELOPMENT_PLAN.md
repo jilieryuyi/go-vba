@@ -1,3 +1,22 @@
+## 2026-12-26 — Classify rejected Stage by committed lifecycle state
+
+- [x] Revisited the repeated `TestAutomationOwnedReferenceTransactionReentrantStageReleaseFailureIsRetryable` failure against the current remote source. The earlier handoff relied on `activeTerminalCleanupOperations`, but Commit can execute its Release callback through a regular retry pass that increments `activeCleanupOperations` without incrementing the terminal counter.
+- [x] `closeRejectedStage` now also recognizes `tx.state == AutomationOwnedReferenceTransactionCommitted` as Commit-owned cleanup context. A rejected Stage during any Commit callback is added to `pendingImmediate`, allowing Commit's post-callback isolation to release only newly created owners and report their first Release error.
+- [x] Existing independently queued owners remain excluded by the before/after immediate-queue identity snapshot. Change is in existing `internal/runtime/automation_owned_reference.go`; no test assertions changed. Commit: `0a349a76a817708868e2d422b36f56c47bec4c1a`.
+- [ ] Validate the three reported regressions and the two prior Commit-isolation regressions on the exact current HEAD. The two partial-Clone failures still need confirmation against the already committed StageBatch retry path; if they reproduce on current HEAD, inspect local checkout/worktree and trace the specific clone-scope claim rather than broadening ordinary owner retries.
+- [ ] Run runtime/interpreter package tests and full `go test ./... -json -timeout=300s` in a Go-capable environment. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| StageBatch partial-Clone transaction retry | Retry path committed; repeated report needs exact-HEAD verification | 95% |
+| Commit reentrant rejected Stage cleanup | Commit lifecycle state now identifies callback cleanup context; focused verification pending | 98% |
+| Commit cleanup isolation from older pending owners | Snapshot-based narrow handoff retained; regression verification pending | 90% |
+| Focused/full local Go tests | Not run in this environment | 0% |
+
+Important verification gate: the latest user report repeats the same three assertions after the previous source commit. Do not claim the prior patch was ineffective or effective until the user's tested HEAD is known. Current source has not been executed locally in this environment; CI/Actions remain ignored.
+
+---
+
 ## 2026-12-26 — Restore StageBatch partial-Clone retry and Commit-owned reentrant cleanup
 
 - [x] Traced the two partial-Clone failures to StageBatch: after CloneOwnedAutomationValue made its initial rollback attempt, the batch retained the failed scope but returned without the transaction retry expected by the regression contract. A peer StageBatch may still be in flight; that does not prevent retrying this distinct rollback scope.
