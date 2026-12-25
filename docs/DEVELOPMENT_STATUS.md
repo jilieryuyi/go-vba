@@ -2809,3 +2809,23 @@ The latest local report reduced the failing suite to 65 tests but exposed three 
 | Full Go suite | Pending | Not run here |
 
 No Go tests were run in this pass. No pass is claimed. CI/Actions are ignored.
+
+
+## 2026-12-26 — Harden StageBatch retry admission and referenced-type compilation
+
+The repeated report showed the user's checkout still had the earlier broken autoload edit: three references assigned to an undeclared `err`, and the reported source revision still compared value-typed `ResolvedType` with nil. The current main version now uses `Kind != semantic.InvalidType` and short-lived `resolvedSymbol, resolveErr` variables in all three resolver paths. Commit: `012cf49`.
+
+Runtime retry handling now records whether a cleanup callback was already active when StageBatch was admitted. A callback that finishes while Clone is running cannot retroactively authorize an implicit second rollback attempt. Partial-clone cleanup panic is also classified from both the returned error chain and the retained cleanup scope before considering a retry. Commit: `ac4af73`.
+
+For re-entrant Stage calls from Commit cleanup, the deferred-cleanup marker is now cleared only by a full retry pass that includes owners. Commit's clone-only terminal retry cannot acknowledge the separate re-entrant owner cleanup obligation. Commit: `d7286f1`.
+
+| Work item | Code status | Verification |
+|---|---|---|
+| ResolvedType zero-value checks | Fixed | Source inspected; Go compile pending |
+| Resolver error variable scope | Fixed | Source inspected; Go compile pending |
+| Panic partial-clone retry boundary | Hardened | Focused test pending |
+| Cleanup-active-at-admission boundary | Hardened | Focused test pending |
+| Reentrant Commit lifecycle marker | Hardened | Focused test pending |
+| Full suite | Pending | Not run here |
+
+No Go tests were run in this pass. No pass is claimed. CI/Actions are ignored.
