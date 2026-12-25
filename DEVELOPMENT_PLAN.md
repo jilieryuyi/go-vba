@@ -4426,3 +4426,20 @@ No Go tests are claimed as passing. CI/Actions results are ignored.
 | Remote fix for `failed` shadowing | Committed and verified in current main source | 100% |
 | Identify exact local checkout/build input | Awaiting local diagnostics | 0% |
 | Re-run runtime tests after source sync | Pending | 0% |
+
+
+### Follow-up: UDT Random malformed Variant-array source audit (2026-12-25)
+
+- [x] Re-read the current-main regression fixture `TestBinaryAndRandomGetUDTStreamDynamicVariantArrayLateMalformedElementPreservesDestination`. Its record is 26 bytes: fixed Prefix/Tail fields (6 bytes), a one-dimensional/two-element dynamic-array descriptor (10 bytes), a valid first Variant Long (6 bytes), and a malformed later Variant element. The truncated-Long case intentionally supplies only two payload bytes after its descriptor.
+- [x] Confirmed the Random record reader in `binary_file_io.go` reads the configured full record length before returning data, advances the stream only after a complete physical record, sets `lastGetIncomplete=false` for that complete record, and updates `lastLoc` to the record number. Logical decode failure must therefore preserve the destination while retaining the completed physical record position.
+- [x] Confirmed the shared dynamic-array decoder rejects the malformed later element before returning a completed decoded value; the fixture also checks all destination fields, array bounds, source bytes, stream cursor, EOF state, and Random Loc.
+- [ ] Obtain the exact local failure output for the reported `truncated_Long_payload` subtest on the current main SHA. The current source fixture and record reader are internally consistent; without the failing assertion/stack and local revision, changing the codec or cursor semantics would risk regressing the Binary-vs-Random contract.
+- [ ] After local revision alignment, run the single subtest, the enclosing regression, and the interpreter package tests. CI/Actions results remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| UDT Random fixture and record-layout source audit | Complete | 100% |
+| Identify reported local assertion against current main | Awaiting exact local test output/revision | 0% |
+| UDT Random focused and interpreter package verification | Pending local execution | 0% |
+
+No Go test pass is claimed by this source-only audit.
