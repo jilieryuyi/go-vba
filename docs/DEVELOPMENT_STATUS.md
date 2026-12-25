@@ -1,3 +1,25 @@
+## 2026-12-26 — Latest interpreter regression repair status
+
+Three supplied failures were addressed on `main`:
+
+- Typed UDT array passed ByVal: fixed parameter binding to validate array elements by UDT declaration identity (`d226ee5`).
+- Clone cleanup panic handoff: corrected the test's cumulative attempt baseline; second handle already had one initial failed Release (`0e70bce`).
+- Year-9999 Date decoder endpoint: corrected the test fixture from OA serial 2958466 (year 10000) to 2958465 (9999-12-31) (`58ee180`).
+
+All three changes are source-level changes only at this point. No local Go tests were executed through the GitHub source interface. Focused tests, adjacent module tests, and the full local suite remain pending. CI/Actions are intentionally ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| UDT ByVal array binding | Committed; runtime pending | 85% |
+| Clone cleanup panic assertion | Committed; runtime pending | 85% |
+| OA Date endpoint fixture | Committed; runtime pending | 85% |
+| Focused/adjacent tests | Pending | 0% |
+| Full local suite | Pending | 0% |
+
+See [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md) for commands and acceptance criteria.
+
+---
+
 ## 2026-12-26 — Windows commit-evidence path tests and revoked-lease receipt expectation
 
 - [x] Added the existing Windows identity-handle platform guard to `TestFileCommitEvidenceStoreRejectsBackingPathReplacedByFile` and `TestFileCommitEvidenceStoreReportsRemovedBackingDirectory`. Both tests remove a directory while the evidence store pins its identity handle, which Windows does not permit; the directory-replaced-by-directory test already had the same guard.
