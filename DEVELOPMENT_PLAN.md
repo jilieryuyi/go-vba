@@ -7360,3 +7360,26 @@ Verification boundary: source changes are committed to main; no Go tests were ex
 | Full Go suite | Not run in this environment | Pending | 0% |
 
 **Verification boundary:** these are source-level corrections based on the three retained runtime failures and the compiler diagnostic. No Go test command was executed in this environment; all runtime regression tests and the full suite remain unverified. The reported 61-failure count is external test evidence, not proof that this update passes. CI/Actions remain excluded.
+
+
+## 2026-12-26 — Follow-up after semantic/compile report
+
+- [x] Rechecked the reported `EvaluationContext.Close` compiler location against current `main`: the persistent-LValue block already uses `lvalueCleanupErr`, not a second `cleanupErr` declaration. The reported diagnostic corresponds to the pre-fix source snapshot; no duplicate declaration remains in the current file at that location.
+- [x] Fixed Implements conformance member lookup for AST declarations that omit the leading implementation-prefix underscore. Matching now accepts the exact required prefix or the same full interface/member name with only that one leading marker omitted. This keeps the interface and member portions strict and does not use suffix-only matching.
+- [x] Method conformance now reports SEM048 when a matching implementation name exists but its procedure kind or signature differs, rather than incorrectly reporting the member as missing (SEM047).
+- [x] Variable accessor lookup uses the same prefix-marker normalization. The existing scalar Property Let validation still rejects Optional, ParamArray, and array value parameters; a matching but invalid accessor is reported as SEM048.
+- [ ] Re-run `TestDiagnoseImplementsDirectiveResolvesQualifiedReferencedClass`; expect the unprefixed AST member `IWorker_Run` to satisfy the qualified interface method.
+- [ ] Re-run `TestDiagnoseImplementsDirectiveUsesReferencedProjectTypeIdentity`; expect the member to be found and the differing same-spelled class identities to produce SEM048 (not SEM047).
+- [ ] Re-run `TestDiagnoseImplementsDirectiveRejectsNonScalarPropertyValueParameter`; expect SEM048 for the Optional Property Let value parameter, without false missing-accessor SEM047 diagnostics.
+- [ ] Re-run `go test ./internal/semantic ./internal/interpreter -count=1`, then `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+
+| Work item | Source status | Local verification | Progress |
+|---|---|---|---:|
+| Implements method prefix resolution | Exact or one-leading-marker-omitted match | Pending focused semantic test | 90% |
+| Implements method mismatch classification | Matching name + wrong kind/signature → SEM048 | Pending focused semantic test | 90% |
+| Implements scalar property accessor validation | Shared prefix match; strict scalar signature retained | Pending focused semantic test | 90% |
+| Close duplicate cleanupErr diagnostic | Current source uses lvalueCleanupErr at persistent-LValue phase | Pending fresh compile confirmation | 95% |
+| Focused semantic/interpreter tests | Not run in this environment | Pending | 0% |
+| Full Go suite | Not run in this environment | Pending | 0% |
+
+**Verification boundary:** source changes were committed, but no Go test or compiler was run here. The user's reported 61-failure count remains the last external test result; the semantic fixes and current compile state require a fresh run. CI/Actions remain excluded.
