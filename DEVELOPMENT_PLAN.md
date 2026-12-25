@@ -7558,3 +7558,22 @@ Verification boundary: source changes are committed to main; no Go tests were ex
 | Interpreter package / full suite | Not run in this environment | Pending | 0% |
 
 **Verification boundary:** root Execute change committed directly to `main`; no local Go tests were run. The latest supplied test output contains at least two assertions that do not match the committed test source, so its failure count is not treated as an exact-HEAD measurement. CI/Actions remain excluded.
+
+
+## 2026-12-26 — Do-loop division subtype and root GoSub completion boundary
+
+- [x] Corrected the two Do While / Do Until Resume-retry assertions to inspect the result as `Float64`. VBA `/` produces Double, so the runtime value 10 was correct; the old `Int64` assertions incorrectly rejected its subtype.
+- [x] Tightened root GoSub completion handling: `Execute` now identifies the owning root boundary by `callDepth == 0`, rather than additionally requiring `executeDepth == 0`. Procedure activations still have nonzero call depth and retain their activation-level completion handling.
+- [ ] Re-run `TestOnErrorResumeRetriesFaultingStatementInsideDoWhile`, `TestOnErrorResumeRetriesFaultingStatementInsideDoUntil`, and `TestOnErrorResumeLabelExitsForEachAndAbandonsGoSub` on the exact latest HEAD. The supplied output's GoSub failure may predate the prior root-boundary commit; the revised guard is a defensive correction, not a verified pass.
+- [ ] Re-run the adjacent Resume-label / GoSub / For Each tests, including nested outer-return restoration.
+- [ ] Run `go test ./internal/interpreter`, then `go test ./... -json -timeout=300s`. No local Go test execution occurred in this pass; CI/Actions are ignored.
+
+| Work item | Source status | Verification | Progress |
+|---|---|---|---:|
+| Do While Resume retry result type | Test now checks Double-compatible Float64 | Pending focused test | 100% source / 0% verification |
+| Do Until Resume retry result type | Test now checks Double-compatible Float64 | Pending focused test | 100% source / 0% verification |
+| Resume label exits For Each and abandons GoSub | Root boundary now keyed to callDepth | Pending focused test | 90% |
+| Nested GoSub Resume-label outer return | Still unresolved | Pending frame-level diagnosis and focused test | 55% |
+| Interpreter package / full suite | Not run in this environment | Pending | 0% |
+
+**Verification boundary:** changes committed to `main`; no local Go tests were run. Do not treat corrected assertions or control-flow changes as passing until the focused tests execute on this exact HEAD. CI/Actions remain excluded.
