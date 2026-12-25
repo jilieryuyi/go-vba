@@ -1,3 +1,25 @@
+## 2026-12-26 — Align Host array snapshot and alias-preflight error assertions
+
+- [x] Re-read the three reported tests and their preflight implementation before changing code. The failures are stale substring expectations: the implementation deliberately reports a common Host array declaration mismatch for element-default/Enum identity drift, and a distinct scalar/array-view alias-shape diagnostic before any Host read.
+- [x] Updated the two array snapshot tests to assert the actual stable diagnostic, `VBA array element declaration does not match metadata`. This covers both scalar element subtype drift and Enum declaration identity drift; no weaker validation or production behavior was introduced.
+- [x] Updated the scalar/array identity-collision test to assert `incompatible scalar/array views`, matching `validateHostArgumentAliasShapes`. The preflight still rejects the alias before reading either Host reference.
+- [x] Kept all changes in the existing `internal/interpreter/standard_procedure_test.go`; no production code or new test files changed.
+- [ ] Run the three reported tests locally with `-count=1`.
+- [ ] Run adjacent Host array metadata, Enum identity, and ByRef alias-preflight tests.
+- [ ] Run the full local `go test ./... -json -timeout=300s`; ignore CI/Actions.
+- [ ] Review subsequent failures and update this plan incrementally.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Verify Host array snapshot mismatch contract | Confirmed from implementation | 100% |
+| Verify scalar/array alias-shape preflight contract | Confirmed from implementation | 100% |
+| Correct focused assertions | Implemented on main; local validation pending | 100% |
+| Focused and adjacent tests | Pending local execution | 0% |
+| Full local Go suite | Pending local execution | 0% |
+
+CI/Actions are intentionally ignored.
+---
+
 ## 2026-12-26 — Align StageArray native-reference counts with distinct ownership edges
 
 - [x] Traced the three public Host StageArray failures to stale Retain/Release expectations after the ownership rule was tightened: equal native object identity does not collapse independently cloned reference edges. Sharing is valid only when source leaves carry the same ownership close-state identity.
