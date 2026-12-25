@@ -1,3 +1,24 @@
+## 2026-12-26 — Follow-up: Windows gate rename fixture and bounded nested GoSub loop
+
+- [x] Recorded the latest supplied Windows local-suite report: 497 reported failures. The two retained actionable failures are a rename error in `TestRecoveryGateIdentityRejectsRootRelativeEntryReplacement` and a five-minute timeout in `TestGoSubReturnRestoresNestedLoopAndWithExecutionFrame`. CI/Actions remain excluded.
+- [x] Fixed the gate replacement test setup: it now performs the adversarial rename/replacement before opening a handle to the moved original file, then passes that pinned original handle to identity validation. This avoids relying on Windows rename behavior for an open file while preserving the actual identity-mismatch assertion.
+- [x] Bounded the nested GoSub/With While fixture by changing its loop variable before entering the nested With/GoSub body. The test still exercises GoSub/Return and the leading-dot property assignment inside the While/With nesting, while the next While condition is guaranteed false.
+- [ ] Run both focused tests independently on Windows against the exact current main SHA. Capture complete output and confirm the gate test reaches identity validation (rather than failing at rename) and the GoSub test terminates with target.Value == 11.
+- [ ] If the GoSub test still times out, instrument/trace the exact statement cursor and loop variable across GoSub, Return, With exit, and Wend. Do not increase timeout or weaken the value/stack assertions; the current stack identifies repeated leading-dot assignment but does not by itself prove the production continuation defect.
+- [ ] After both focused tests pass, run the four-test Recovery Gate group, adjacent GoSub/With/loop tests, adjacent recovery/lease tests, then the full local suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Windows gate replacement fixture correction | Implemented; Windows runtime pending | 80% |
+| Nested GoSub/With While fixture bound | Implemented; runtime pending | 80% |
+| Isolated Windows focused verification | Pending | 0% |
+| Recovery Gate + GoSub adjacent groups | Pending focused verification | 0% |
+| Full local Go suite | Pending | 0% |
+
+Commits: `16ebd6d8a3ddcf3ed389422624666a541059c9a0` (gate fixture), `cc9c3d63a1ff25d78762353dea4ce58ed01d36c5` (GoSub fixture). These are test-only changes. GitHub editing did not execute Go tests; no pass is claimed.
+
+---
+
 ## 2026-12-26 — New local report: competing-process recovery gate
 
 - [x] Recorded the latest user-supplied local report: `go test ./... -json -timeout=300s` exited 1 with 498 reported failures; the retained excerpt identifies `TestRecoveryLeaseGateSerializesCompetingProcess`. The report is a suite summary with only the final test excerpt, not the isolated test's terminal assertion or stack.
