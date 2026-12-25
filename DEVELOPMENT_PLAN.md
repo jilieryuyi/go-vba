@@ -4840,3 +4840,12 @@ The two cleanup changes modify existing module tests only; no new test files wer
 - [ ] Re-run `go test ./... -json -timeout=300s` after focused tests; user-reported run timed out after 5m15s with 503 failures. This report is local test input, not CI/Actions; CI/Actions remain ignored.
 - Commits: `73a406da` / `a26c8dc7` (Environment ownership transfer), `61f427bd` / `351a5047` / `5261a4f6` / `504b34cf` (procedure return handoff scoped to the active With receiver call), `2bf92691` / `3f97b919` (runtime lease detachment), `abe98e9e` / `729e1ce9` (nested lease transfer and failed-release retry regression test).
 - **Verification boundary:** source changes and remote content checks only; no Go tests executed in this environment.
+
+### Follow-up — With receiver transfer call-depth boundary correction
+
+- [x] The user's repeated three failures showed the earlier ownership-transfer change had not activated: `executeProcedure` decrements `c.callDepth` in its execution-frame defer before reading and handing off the Function/Property Get return slot. The With receiver scope had recorded `c.callDepth + 1`, so the return-site equality check could never match at handoff time.
+- [x] Corrected the scope marker to record the caller's current `c.callDepth`. At return handoff, the callee has already decremented back to exactly this depth; nested calls made inside the getter remain at a deeper caller depth and do not take the direct receiver transfer path.
+- [ ] Re-run the three user-reported With regressions together and verify primary body error discoverability, one retained cleanup retry obligation, and nested outer receiver restoration.
+- [ ] Re-run runtime detached nested lease retry coverage and existing Function/Property Get ownership tests; no Go tests executed in this environment.
+- Commit: `ab9507d4df988b8e4920734998444ddbef4a7dae`.
+- **Verification boundary:** confirmed the decrement-before-return ordering and updated marker in remote source; no local test execution. CI/Actions ignored.
