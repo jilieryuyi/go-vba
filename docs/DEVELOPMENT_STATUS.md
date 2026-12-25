@@ -1913,3 +1913,10 @@
 - `internal/runtime/automation_owned_reference.go`: `AutomationOwnedReferenceCell.Close` previously appended the just-failed active owner to the same local pending batch and immediately called `closeOwnedValueList`, causing a second Release attempt inside the same Close. The owner is now retained for an explicit later RetryCleanup, while older queued owners still drain and failed/reentrant queue order is preserved. Commit: `a6259ac189921df9b7b0d8d1072af6b68b3751f2`.
 - `TestCallerResumeRetriesCallAfterNestedHandlerRaisesError` remains unresolved. Stack indicates repeated nested procedure execution; next inspect `resumeContinuationError.retry` propagation across nested procedure invocation and caller Resume. Do not raise timeout or reduce assertions.
 - No local Go tests executed in this editing session. Focused UDT, owned-reference, and Resume tests are pending; then adjacent tests and full local suite. CI/Actions ignored.
+
+
+## 2026-12-25 — UDT malformed-stream fixture and nested Resume test isolation
+
+- `internal/interpreter/get_put_file_test.go`: moved `Tail` before dynamic Variant array `Values`, set the complete Random record size to 26 bytes, and positioned the malformed Variant Long element at the physical end of the record. This avoids following UDT fields being consumed as the missing bytes of a variable-length array element. Commit: `9b228939411a72878a15259436782089848b9889`.
+- `internal/interpreter/on_error_test.go`: changed the nested handler's one-time failure condition to use `calleeAttempts`, the shared invocation counter already asserted by the test, and removed the redundant Static-local counter. This keeps the regression focused on caller Resume retry instead of coupling it to Static-local semantics. Commits: `fa893fcfa093143a5041ee90d9ea181b8e125d8e`, `b9bed218945e035472a4813a60520afb077992fc`.
+- No production Resume control-flow change is made without a verified isolated reproduction. Focused tests and subsequent adjacent/full local tests remain pending; CI/Actions ignored.
