@@ -1,3 +1,23 @@
+## 2026-12-26 — Main-branch continuation checkpoint: Host ByRef fixture corrections
+
+- [x] Reconfirmed the repository default branch is `main`; latest observed main commit is `a7f9aae99c21d11c36934480c7eccef1b3980840` (`docs: record resolver nil guard follow-up`). The preceding source fixes and test updates are present in the current branch.
+- [x] Re-read the three Host ByRef changes in `internal/interpreter/standard_procedure_test.go`: the fixed object-array parameter declares `IsObject: true`; storage identity mismatch asserts the current preflight diagnostic before any Host read/write/metadata callback; the ByVal/ByRef isolation test passes a value snapshot for ByVal and a Host reference only for ByRef.
+- [x] Confirmed the three tests remain together in the existing `standard_procedure_test.go`; no additional test file was created.
+- [ ] Run these focused tests with `-count=1`: `TestStandardModuleHostByRefFixedObjectArrayErasePreservesDeclarationAndNothing`, `TestStandardModuleHostArrayStorageIdentityMustMatchByRefIdentity`, and `TestStandardModuleHostByValValueDoesNotJoinByRefAliasGroup`.
+- [ ] Run adjacent Host ByRef alias preflight, array metadata identity, ByVal/ByRef isolation, and fixed object-array Erase tests.
+- [ ] Run local `go test ./... -json -timeout=300s` after focused tests pass; triage only reproducible failures. Ignore CI/Actions completely.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Three Host ByRef source/fixture corrections | Present on main; source review complete | 100% |
+| Test-file consolidation | Existing `standard_procedure_test.go` retained | 100% |
+| Focused and adjacent local tests | Not executed in this environment | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+Execution boundary: a shallow clone attempt failed because this environment cannot resolve `github.com`; therefore no local Go test result is claimed. This is not a CI result and does not change the plan's local-verification requirement.
+
+---
+
 ## 2026-12-26 — Align Host ByRef regression fixtures with current declaration and value contracts
 
 - [x] Fixed `TestStandardModuleHostByRefFixedObjectArrayErasePreservesDeclarationAndNothing`: the parameter's `Range` type reference now explicitly marks the declaration as an object (`IsObject: true`), matching the registered class module. This resolves module-registration failure without changing type resolution behavior.
