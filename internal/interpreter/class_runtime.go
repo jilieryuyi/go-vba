@@ -2527,20 +2527,15 @@ func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast
 		}
 		valueArgument = bound
 	} else if kind == ast.SetAssignment && valueParameter.Passing == ast.ByRef {
-		// For a source-level Property Set, a declared ByRef object value
-		// parameter aliases the caller's object variable. This differs from
-		// host-facing named setter calls, whose final assignment value is a
-		// detached value slot because the host API has no VBA assignment
-		// expression storage to borrow.
-		if _, parenthesized := valueExpression.(*ast.ParenthesizedExpression); parenthesized {
-			valueArgument = procedureArgument{value: value.Clone(), forcedByVal: true}
-		} else {
-			cell, bindErr := caller.resolveLValue(valueExpression)
-			if bindErr != nil {
-				return fmt.Errorf("property value argument %s: %w", valueParameter.Name, bindErr)
-			}
-			valueArgument = procedureArgument{value: value.Clone(), cell: cell}
+		// Use the ordinary source argument binder so this final Property Set
+		// slot gets exactly the same l-value, parenthesized-temporary, and
+		// constant checks as any other ByRef argument. Host-facing named setter
+		// calls remain detached because they do not pass through this path.
+		bound, bindErr := bindProcedureArgumentValue(caller, valueParameter, valueExpression, len(parameters))
+		if bindErr != nil {
+			return fmt.Errorf("property value argument %s: %w", valueParameter.Name, bindErr)
 		}
+		valueArgument = bound
 	} else {
 		// Property Let values and ByVal Property Set values are detached
 		// assignment values. The assignment evaluator has already evaluated
