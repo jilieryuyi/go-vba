@@ -3609,8 +3609,8 @@ func TestPropertyLetAndSetByRefErrorsFlowThroughCallerResumeNext(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if source.Kind() != runtime.ObjectKind {
-		t.Errorf("sourceObject kind = %s; want original Object reference because Property Set value is runtime ByVal", source.Kind())
+	if source.Kind() != runtime.NothingKind {
+		t.Errorf("sourceObject kind = %s; want Nothing because the declared ByRef Property Set value replacement survives the setter error", source.Kind())
 	}
 	assertErrMetadata(t, ctx, 782, "Property Set failed", "property.set.resume.next")
 	assertProcedureFrameRestored(t, ctx)
@@ -5715,8 +5715,8 @@ func TestPropertySetByRefErrorResumesCallerAndPreservesErrState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if source.Kind() != runtime.ObjectKind {
-		t.Errorf("sourceObject kind = %s, want original Object reference", source.Kind())
+	if source.Kind() != runtime.NothingKind {
+		t.Errorf("sourceObject kind = %s, want Nothing because the declared ByRef Property Set value replacement survives the setter error", source.Kind())
 	}
 	continued, err := ctx.Evaluate(parseExpressionForContext("continued"))
 	if err != nil {
