@@ -4730,9 +4730,12 @@ func TestAutomationResourceScopeWaitForCloseObservesDeferredCleanupFailure(t *te
 	if err != nil {
 		t.Fatalf("BeginUse: %v", err)
 	}
-	if err := scope.Close(); err != nil {
-		t.Fatalf("Close with active lease should defer cleanup: %v", err)
-	}
+	// Close publishes the request and waits for active leases to drain.
+	// Run it asynchronously so this test can release the lease after proving
+	// that WaitForClose observes the in-flight close attempt.
+	closeDone := make(chan error, 1)
+	go func() { closeDone <- scope.Close() }()
+	waitForAutomationScopeClosing(t, &scope)
 
 	waitDone := make(chan error, 1)
 	go func() { waitDone <- scope.WaitForClose() }()
@@ -4743,6 +4746,14 @@ func TestAutomationResourceScopeWaitForCloseObservesDeferredCleanupFailure(t *te
 	}
 
 	releaseUse()
+	select {
+	case err := <-closeDone:
+		if !errors.Is(err, transient) {
+			t.Fatalf("Close error = %v, want deferred cleanup failure %v", err, transient)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("Close did not finish after lease release")
+	}
 	select {
 	case err := <-waitDone:
 		if !errors.Is(err, transient) {
