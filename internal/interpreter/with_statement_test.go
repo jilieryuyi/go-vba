@@ -1164,6 +1164,7 @@ func TestWithReceiverLeaseReleaseFailureIsRetainedForContextRetry(t *testing.T) 
 		t.Fatalf("store probe: %v", err)
 	}
 	state.mu.Lock()
+	baselineAttempts, baselineReleases := state.releaseAttempts, state.releases
 	state.releaseFailures = 1
 	state.mu.Unlock()
 	err = ctx.Execute(parseStatementsForContext(
@@ -1185,7 +1186,7 @@ func TestWithReceiverLeaseReleaseFailureIsRetainedForContextRetry(t *testing.T) 
 	if valueAfterWith != 5 {
 		t.Fatalf("probe.Value after With = %d, want 5", valueAfterWith)
 	}
-	if attemptsAfterWith != 1 || releasesAfterWith != 0 {
+	if attemptsAfterWith-baselineAttempts != 1 || releasesAfterWith-baselineReleases != 0 {
 		t.Fatalf("release attempts/successes after With = %d/%d, want 1/0", attemptsAfterWith, releasesAfterWith)
 	}
 	if err := ctx.Close(); err != nil {
@@ -1193,7 +1194,7 @@ func TestWithReceiverLeaseReleaseFailureIsRetainedForContextRetry(t *testing.T) 
 	}
 	state.mu.Lock()
 	defer state.mu.Unlock()
-	if state.releaseAttempts != 2 || state.releases != 1 {
+	if state.releaseAttempts-baselineAttempts != 2 || state.releases-baselineReleases != 1 {
 		t.Fatalf("release attempts/successes after retry = %d/%d, want 2/1", state.releaseAttempts, state.releases)
 	}
 	if state.retains != state.releases {
@@ -1967,6 +1968,8 @@ func TestWithBodyFailurePreservesPrimaryErrorAndRetriesReceiverLeaseCleanup(t *t
 		t.Fatalf("initialize holder: %v", err)
 	}
 	state.mu.Lock()
+	baselineAttempts, baselineReleases := state.releaseAttempts, state.releases
+	baselineStacks := len(state.releaseStacks)
 	state.releaseFailures = 1
 	state.mu.Unlock()
 
@@ -1985,9 +1988,9 @@ func TestWithBodyFailurePreservesPrimaryErrorAndRetriesReceiverLeaseCleanup(t *t
 		t.Fatalf("pending Variant cleanup entries = %d, want 1 retained retry obligation", len(ctx.pendingVariantCleanup))
 	}
 	state.mu.Lock()
-	attempts, releases := state.releaseAttempts, state.releases
+	attempts, releases := state.releaseAttempts-baselineAttempts, state.releases-baselineReleases
 	live := state.retains - state.releases
-	stacks := append([]string(nil), state.releaseStacks...)
+	stacks := append([]string(nil), state.releaseStacks[baselineStacks:]...)
 	state.mu.Unlock()
 	if attempts != 1 || releases != 0 {
 		t.Fatalf("lease cleanup attempts/successes after failed With = %d/%d, want 1/0; release stacks:\n%s", attempts, releases, strings.Join(stacks, "\n--- subsequent Release ---\n"))
@@ -2000,7 +2003,7 @@ func TestWithBodyFailurePreservesPrimaryErrorAndRetriesReceiverLeaseCleanup(t *t
 	}
 	state.mu.Lock()
 	defer state.mu.Unlock()
-	if state.releaseAttempts != 2 || state.releases != 1 {
+	if state.releaseAttempts-baselineAttempts != 2 || state.releases-baselineReleases != 1 {
 		t.Fatalf("lease cleanup attempts/successes after context retry = %d/%d, want 2/1", state.releaseAttempts, state.releases)
 	}
 	if state.retains != state.releases {
@@ -2049,6 +2052,8 @@ func TestWithReceiverCleanupFailureUnderResumeNextContinuesAndRetries(t *testing
 	}
 
 	state.mu.Lock()
+	baselineAttempts, baselineReleases := state.releaseAttempts, state.releases
+	baselineStacks := len(state.releaseStacks)
 	state.releaseFailures = 1
 	state.mu.Unlock()
 	err = ctx.Execute(parseStatementsForContext(
@@ -2072,9 +2077,9 @@ func TestWithReceiverCleanupFailureUnderResumeNextContinuesAndRetries(t *testing
 		t.Fatalf("pending Variant cleanup entries = %d, want 1 retained retry obligation", len(ctx.pendingVariantCleanup))
 	}
 	state.mu.Lock()
-	attempts, releases := state.releaseAttempts, state.releases
+	attempts, releases := state.releaseAttempts-baselineAttempts, state.releases-baselineReleases
 	live := state.retains - state.releases
-	stacks := append([]string(nil), state.releaseStacks...)
+	stacks := append([]string(nil), state.releaseStacks[baselineStacks:]...)
 	state.mu.Unlock()
 	if attempts != 1 || releases != 0 || live != 3 {
 		t.Fatalf("receiver lease after Resume Next: attempts=%d releases=%d live=%d, want 1/0/3; release stacks:\n%s", attempts, releases, live, strings.Join(stacks, "\n--- subsequent Release ---\n"))
@@ -2088,7 +2093,7 @@ func TestWithReceiverCleanupFailureUnderResumeNextContinuesAndRetries(t *testing
 	}
 	state.mu.Lock()
 	defer state.mu.Unlock()
-	if state.releaseAttempts != 2 || state.releases != 1 || state.retains != state.releases {
+	if state.releaseAttempts-baselineAttempts != 2 || state.releases-baselineReleases != 1 || state.retains != state.releases {
 		t.Fatalf("receiver lease after context retry: attempts=%d releases=%d retains=%d, want 2/1/balanced",
 			state.releaseAttempts, state.releases, state.retains)
 	}
@@ -2137,6 +2142,8 @@ func TestNestedWithCleanupFailureUnderResumeNextRestoresOuterReceiver(t *testing
 	}
 
 	state.mu.Lock()
+	baselineAttempts, baselineReleases := state.releaseAttempts, state.releases
+	baselineStacks := len(state.releaseStacks)
 	state.releaseFailures = 1
 	state.mu.Unlock()
 	err = ctx.Execute(parseStatementsForContext(
@@ -2161,9 +2168,9 @@ func TestNestedWithCleanupFailureUnderResumeNextRestoresOuterReceiver(t *testing
 	}
 	state.mu.Lock()
 	innerValue := state.value
-	attempts, releases := state.releaseAttempts, state.releases
+	attempts, releases := state.releaseAttempts-baselineAttempts, state.releases-baselineReleases
 	live := state.retains - state.releases
-	stacks := append([]string(nil), state.releaseStacks...)
+	stacks := append([]string(nil), state.releaseStacks[baselineStacks:]...)
 	state.mu.Unlock()
 	if innerValue != 21 {
 		t.Fatalf("inner receiver Value = %d, want 21", innerValue)
@@ -2183,7 +2190,7 @@ func TestNestedWithCleanupFailureUnderResumeNextRestoresOuterReceiver(t *testing
 	}
 	state.mu.Lock()
 	defer state.mu.Unlock()
-	if state.releaseAttempts != 2 || state.releases != 1 || state.retains != state.releases {
+	if state.releaseAttempts-baselineAttempts != 2 || state.releases-baselineReleases != 1 || state.retains != state.releases {
 		t.Fatalf("inner receiver lease after context retry: attempts=%d releases=%d retains=%d, want 2/1/balanced",
 			state.releaseAttempts, state.releases, state.retains)
 	}
