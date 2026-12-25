@@ -1,3 +1,24 @@
+## 2026-12-26 — Host StageArray lease fixture and cleanup dependency corrections
+
+Two of the three newly reported failures were confirmed as test-fixture errors:
+
+1. The nested StageArray commit-failure fixture reused one native owner for four nested object edges. The callback's shared-reference clone correctly deduplicates repeated identities, so the fixture could not support its expected eight independent Retains. It now uses four distinct owners, preserving the intended independent-lease failure/retry scenario.
+2. The cleanup dependency fixture reversed the API's argument semantics. `AddCleanupDependency(dependent, prerequisite)` requires the dependent cleanup to finish before the prerequisite can complete. The first token is now registered as dependent on the second, matching the test's comments and expected ready/deferred ordering.
+
+The third failure, `TestPublicHostTransactionAdapterCloseWaitsForActiveStageArray`, still needs investigation. The observed final Release count is 2 rather than 4 after the active StageArray callback and adapter Close complete. The assertion has deliberately not been weakened: the lifecycle sequence must be isolated before deciding whether this is a test accounting issue or a real lease-lifetime defect.
+
+Commit: `6eefe0d`. Existing `host_argument_test.go` only; no production changes. Tests have not been executed here, so no passing result is claimed. CI/Actions are ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Nested StageArray independent-lease fixture | Corrected; runtime pending | 85% |
+| Cleanup dependency direction | Corrected; runtime pending | 85% |
+| Active StageArray / Close final Release mismatch | Investigation pending | 35% |
+| Focused/adjacent Host tests | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+---
+
 ## 2026-12-26 — Interpreter UDT module-scope and Err.Source test corrections
 
 The three newly reported failures were traced to test scope restoration and an outdated Err.Source expectation:
