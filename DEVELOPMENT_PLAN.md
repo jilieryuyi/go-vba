@@ -5735,3 +5735,22 @@ CI/Actions are intentionally ignored.
 | Full local Go suite | Pending focused tests | 0% |
 
 CI/Actions are intentionally ignored.
+
+
+## 2026-12-26 — Preserve optional codec for variable-width dynamic String arrays
+
+- [x] Root cause: the dynamic String metadata guard incorrectly rejected `ElementSize == 0 && Encoding != ""`. In this format, zero width means length-prefixed variable-width String elements; an optional ASCII/ANSI codec is valid and required by existing host-codec round-trip/atomicity coverage.
+- [x] Relaxed only that over-restrictive condition. Validation still rejects negative/oversized widths, unsupported encodings, and fixed-width String arrays without an explicit valid encoding.
+- [x] Updated the dynamic metadata matrix: `encoding without width` is a valid configuration, not an invalid one. Existing variable-width ANSI host-codec tests remain the behavioral coverage.
+- [x] Updated the fixed String array round-trip fixture to explicitly declare `Encoding: "ASCII"`, matching the fixed-width array contract.
+- [ ] Run the fixed-array round-trip, dynamic String metadata matrix, dynamic ANSI host-codec atomicity, and variable-width ANSI round-trip tests locally.
+- [ ] Run adjacent UDT stream tests and the full local `go test ./... -json -timeout=300s`. CI/Actions remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Dynamic variable-width String codec metadata | Corrected guard; focused validation pending | 90% |
+| Fixed-width String array fixture metadata | Test fixture corrected; focused validation pending | 90% |
+| Focused and adjacent UDT tests | Pending local execution | 0% |
+| Full local Go suite | Pending focused tests | 0% |
+
+CI/Actions are intentionally ignored.
