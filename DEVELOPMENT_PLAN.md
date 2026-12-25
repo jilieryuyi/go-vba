@@ -5791,3 +5791,19 @@ CI/Actions are intentionally ignored.
 | Full local Go suite | Pending focused tests | 0% |
 
 CI/Actions are intentionally ignored.
+## 2026-12-26 — Repeated report confirms local checkout has not incorporated fixture corrections
+
+- [x] Rechecked the latest main source after the latest test report. The extreme-bound fixture now calls SetArrayAt with the logical bound; the rank test is named TestRandomDynamicArrayAllocationRejectsRankAboveProtocolMaximum and expects allocation rejection; the fixed String byte expectation is A  LONXYZ.
+- [x] The newly reported output still contains the old SetElement-style ordinal error, the old encoder-rank test name/line, and the old A  LON XYZ expectation. These are direct source-level indicators that the test run did not execute the latest main test files.
+- [ ] Do not make another code change for these three reports until the local repository identity and source revision are verified; the latest main already contains the three corrections.
+- [ ] User to provide git rev-parse HEAD, git branch --show-current, git log -1 --oneline, git status --short, and the output of git show HEAD:internal/interpreter/vba_binary_codec_test.go around lines 1363-1371 and 3163-3178, plus git show HEAD:internal/interpreter/vba_udt_layout_test.go around lines 290-297.
+- [ ] Once local main is at or beyond f753dd120415f336325e248f9a17cc6bbe709832, rerun the three focused tests; then address any genuinely new failure from the updated source.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Correct three reported test issues in main | Changes committed and source rechecked | 100% |
+| Verify user's active local checkout matches main | Blocked: report still reflects pre-fix source; HEAD not supplied | 35% |
+| Focused tests on corrected source | Pending verified checkout | 0% |
+| Full local Go suite | Pending focused tests | 0% |
+
+CI/Actions are intentionally ignored.
