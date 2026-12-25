@@ -2771,3 +2771,22 @@ The newest local report narrows the remaining behavior:
 | Full local Go suite | Pending | 0% |
 
 No Go tests were run in this source-editing pass. No pass is claimed. CI/Actions are ignored.
+
+
+## 2026-12-26 — Preserve imported scopes and lazily own referenced runtime contexts
+
+The repeated failures exposed two independent bootstrap defects:
+
+- `importReferencedTypesUsedByProject` rebuilt bare `ProjectScopes` with `BuildProjectScopes(model)`. That discarded the integrated project's imported-reference scope layer. In the regression fixture, the consumer has a local variable `worker` and an imported Class type `Worker`; the bare scope saw the local value and returned `ErrInvalidTypeTarget`, even though the already-built `ProjectAnalysis.Scopes` correctly contains imported type visibility. The importer now uses `analysis.Scopes` (with a defensive bare-scope fallback only when analysis scopes are absent). Commit: `0922b99`.
+- Qualified New through a compile-time-only multi-hop reference had only an imported Class definition and project identity, but no owner runtime context. The old fallback constructed the instance in the consumer. Bootstrap now retains referenced Project models by identity; New lazily bootstraps and caches an independent owner `EvaluationContext`, then constructs through that context. The consumer owns only contexts it created; explicitly supplied contexts remain caller-owned. Parent `Close` closes owned child contexts only after its own instances/environments and cleanup obligations have been discharged, retaining failures for retry. Commits: `b089ebf`, `f11bd19`, `f35a401`, `1e1202c`, `5d2b717`.
+- Extended `TestProjectBootstrapDiscoversQualifiedNewClassDependencies` to assert the independent owner context is retained and that closing the consumer closes that lazily owned context. Commit: `a21e9d8`.
+
+| Work item | Code status | Verification |
+|---|---|---|
+| Referenced Class autoload with local same-name value | Fixed by reusing integrated semantic scopes | Pending local test |
+| Referenced Class transitive Enum/UDT signature import | Uses same integrated scopes; dependency scan path retained | Pending local test |
+| Compile-time-only qualified New owner context | Lazy independent owner context and parent-owned cleanup implemented | Pending local test |
+| Owner context cleanup regression | Added to existing bootstrap test | Not run here |
+| Full local Go suite | Pending | 0% |
+
+No Go tests were run in this pass. No pass is claimed. CI/Actions are ignored.
