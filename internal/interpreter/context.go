@@ -4607,6 +4607,20 @@ func (c *EvaluationContext) preflightIndexedPropertyAssignment(target ast.Expres
 	return planErr
 }
 
+// raiseUninitializedForLoopError raises the VBA error through Err.Raise so
+// the active On Error handler can trap it, while retaining the interpreter's
+// sentinel identity for callers that use errors.Is.
+func (c *EvaluationContext) raiseUninitializedForLoopError() error {
+	if c.errState == nil {
+		c.errState = &errState{}
+	}
+	_, raiseErr := (&errObject{state: c.errState}).InvokeMember("Raise", []runtime.Variant{runtime.Long(92)})
+	if raiseErr != nil {
+		return fmt.Errorf("%w: %w", raiseErr, ErrForLoopNotInitialized)
+	}
+	return ErrForLoopNotInitialized
+}
+
 func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) (resultErr error) {
 	if err := c.ensureOpen(); err != nil {
 		return err
@@ -5063,7 +5077,7 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) (resultErr
 			return err
 		}
 		if node.Synthetic && number == 92 {
-			return ErrForLoopNotInitialized
+			return c.raiseUninitializedForLoopError()
 		}
 		// MS-VBAL §5.4.4.3 requires an Error statement number in
 		// the inclusive range 0..65535 and defines its effect as Err.Raise
@@ -8148,7 +8162,7 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 						// failed label lookup. Return the real runtime error here;
 						// falling through would incorrectly replace it with
 						// "label not found".
-						return ErrForLoopNotInitialized
+						return c.raiseUninitializedForLoopError()
 					}
 				}
 				// Do/While/With are stateful owners too. Rebuild the owner
@@ -8274,7 +8288,7 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 							if err := c.executeWithGoSubFrames(tail, cursor); err != nil {
 								return err
 							}
-							return ErrForLoopNotInitialized
+							return c.raiseUninitializedForLoopError()
 						}
 					}
 					// Do/While/With targets also need their owning construct
