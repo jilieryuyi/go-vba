@@ -807,7 +807,7 @@ func NewVBAUDTStreamLayout(name string, fields []VBAUDTStreamField) (VBAUDTStrea
 		}
 		seen[key] = true
 		if field.ElementEnumName != "" || field.ElementEnumID != "" {
-			if !field.FixedArray || field.ElementKind != runtime.LongKind || (field.ElementEnumName == "") != (field.ElementEnumID == "") {
+			if field.Kind != runtime.ArrayKind || (!field.FixedArray && !field.DynamicArray) || field.ElementKind != runtime.LongKind || (field.ElementEnumName == "") != (field.ElementEnumID == "") {
 				return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: Enum element metadata requires a fixed Long array and name plus identity", name, field.Name)
 			}
 		}
