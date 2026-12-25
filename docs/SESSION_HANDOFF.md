@@ -1686,3 +1686,12 @@ Important newly verified contract conflict:
 - Next: sync local checkout to main; capture `git rev-parse HEAD` and `git status --short`; run the three focused tests with `-count=1`. If For Each still fails at exact HEAD, trace synthetic error-92 boundary and Resume Next continuation in the procedure frame. Keep tests in `on_error_test.go`; no new test file.
 - No Go tests were run through GitHub source access. No pass is claimed; ignore CI/Actions.
 
+## Continuation — Resume 0 and GoTo-entered Do postcondition regressions (2026-12-26)
+
+- Reported local run: 276 failures; latest three are `TestResumeZeroLineLabelRetriesFaultingStatement`, `TestOnErrorResumeRetriesDoPostConditionAfterGoToLabelEntry`, and `TestOnErrorResumeNextSkipsDoPostConditionAfterGoToLabelEntry`. CI remains ignored.
+- Current source confirms `internal/parser/statements.go:parseResumeStatement` maps numeric zero to `ast.ResumeCurrent` and leaves Label empty, as required. Runtime `context.go` handles this via saved current-statement recovery (or the active loop continuation when one exists). Do not change parser behavior or weaken the quotient expectation.
+- Current `executeDoIterationWithGoSubCursor` has a dedicated postcondition continuation: Resume re-evaluates the postcondition and may continue the loop; Resume Next skips the failed postcondition. The failing GoTo-label tests point to an interaction between that continuation and the synthetic stateful Do-tail execution, not a missing basic postcondition branch.
+- Added a detailed pending work breakdown to `docs/DEVELOPMENT_PLAN.md`. No implementation changes or test runs were made in this remote source-inspection pass.
+- Next: trace saved recovery ownership and procedure-relative suspend index across the GoTo-built Do wrapper, nested execution frame, and handler. Verify that Resume 0 replays the exact failed assignment and that postcondition Resume/Resume Next do not replay completed body statements or duplicate handler entry. Keep regressions in existing `on_error_test.go`.
+- Latest documentation commit: `d51d907e2179a4eed531bbad25fc378340994cca`. No Go tests executed; no pass claimed.
+
