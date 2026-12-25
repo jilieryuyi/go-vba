@@ -24,7 +24,6 @@ var vbaVariantTypeDescriptors = map[runtime.Kind]uint16{
 	runtime.StringKind:   0x0008,
 	runtime.ErrorKind:    0x0010,
 	runtime.BooleanKind:  0x0011,
-	runtime.ByteKind:     0x0012,
 	runtime.DecimalKind:  0x0014,
 	runtime.LongLongKind: 0x0020,
 }
