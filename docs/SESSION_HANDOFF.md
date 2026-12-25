@@ -1715,3 +1715,17 @@ Important newly verified contract conflict:
 - Next action: obtain a focused local trace of procedure pc, saved fault index, and the loop-continuation chain for the three tests; then make a narrowly supported code change. Do not make speculative changes or adjust test expectations.
 - No Go tests were executed in this environment; CI remains ignored.
 
+## Runtime cleanup regression batch (2026-12-26)
+
+- Latest user report: 52 failures, with three runtime failures plus an interpreter package compile blocker. CI is ignored.
+- Fixed the compile blocker in `internal/interpreter/context.go`: renamed the illegal local identifier `fallthrough` to `lexicalStart`; retained the GoTo lexical-fallthrough comments.
+- Fixed reentrant rejected-Stage publication in `internal/runtime/automation_owned_reference.go`: every rejected Stage now enters `pendingImmediate`. The active owning cleanup pass drains this first-attempt obligation after the callback returns. An overlapping retry recognizes the immediate identity and leaves it to the owning pass.
+- Fixed Rollback-vs-admitted-Stage ordering: when Rollback observes `activeOperations != 0`, detached snapshot/staged owners are queued instead of immediately released; the final admitted operation invokes the existing cleanup handoff after its clone callback quiesces.
+- Commits:
+  - `3ffc9a5edd98a9c51476d5ba96a75bf26124a205` — syntax identifier fix.
+  - `ac4dce47e43aeacecd52643b6e9410bc165face8` — runtime reentrant/rollback cleanup fixes.
+  - `15722723d718d43efa8371dd4a1b0734d1c09459` — clarify GoTo comments.
+  - `7232e0740bab05bc7a2a7e5411ad822fd7b2cc6d` — plan update.
+- The 3 runtime changes correspond directly to the observed failures: missing first-pass reentrant Release `N`; concurrent retry returning a transient error instead of leaving the queued owner to the active pass; and snapshot Release not being deferred until the in-flight Stage finishes.
+- No local Go compiler/tests were run. Re-run the 3 named runtime tests, adjacent cleanup/rollback tests, runtime package, then full suite. The earlier interpreter Resume 0 and Do postcondition tests are still unresolved and must be revisited. Do not claim any test passes; ignore CI/Actions.
+
