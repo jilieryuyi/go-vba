@@ -5754,3 +5754,22 @@ CI/Actions are intentionally ignored.
 | Full local Go suite | Pending focused tests | 0% |
 
 CI/Actions are intentionally ignored.
+## 2026-12-26 — Diagnose repeated UDT failures against the exact local checkout
+
+- [x] Re-fetched the default-branch implementation, test fixtures, and development plan. The current source includes the variable-width ANSI codec allowance (ElementSize == 0 with Encoding == ANSI), and the fixed String array fixture explicitly supplies ElementSize: 3, Encoding: ASCII.
+- [x] Compared the reported failure messages with current validation branches. The fixed-array error is emitted only when the Encoding reaching NewVBAUDTLayout is missing/invalid; the dynamic-array error is emitted only for an invalid encoding or an invalid width/encoding combination. Neither condition is true in the current-main fixtures.
+- [x] Confirmed the current default-branch source blobs: vba_udt_layout.go = 4f909885cc1640dd88c8b20e3b5a493ed126b065; vba_udt_layout_test.go = a703e9aa822e9deff743cf4ec079d49e747a51c0; current latest commit = abd66d937dbc463d4a09343e66b5506e648c2d75.
+- [ ] Do not weaken validation or change the corrected fixtures again without evidence: doing so would reintroduce the already-fixed metadata contract.
+- [ ] Obtain the local git rev-parse HEAD, git log -1 --oneline, git status --short, and the exact checked-out file contents/lines for both implementation and tests. If HEAD is not the current main commit, fast-forward the local main checkout before retesting.
+- [ ] If HEAD is current but failures persist, compare the actual worktree/module path and uncommitted diff, then run the three focused tests with -count=1 from that exact repository root; investigate any reproducible discrepancy before changing production code.
+- [ ] After the focused tests pass, run adjacent UDT stream tests and then the full local go test ./... -json -timeout=300s. CI/Actions remain intentionally ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Verify current-main UDT validation and fixtures | Confirmed by remote source inspection | 100% |
+| Avoid regressing already-correct metadata validation | Guarded pending local evidence | 100% |
+| Identify local checkout/worktree mismatch | Awaiting local Git provenance and source comparison | 35% |
+| Focused UDT regression tests | Awaiting reproducible local checkout | 0% |
+| Adjacent and full local Go suite | Pending focused tests | 0% |
+
+CI/Actions are intentionally ignored.
