@@ -188,7 +188,7 @@ func TestStaticFunctionPanicUnwindsFrameAndPreservesStaticLocals(t *testing.T) {
 		}()
 		_, _ = ctx.invokeProcedureDeclaration(fn, state, nil)
 	}()
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 	if len(state.staticLocals) == 0 {
 		t.Fatal("Static environment was lost after panic")
 	}
@@ -200,5 +200,5 @@ func TestStaticFunctionPanicUnwindsFrameAndPreservesStaticLocals(t *testing.T) {
 	if got, convErr := result.Int64(); convErr != nil || got != 2 {
 		t.Fatalf("result after panic = %v, %v; want 2 (Static local persisted)", result, convErr)
 	}
-	assertProcedureFrameRestored(t, ctx)
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
 }
