@@ -818,7 +818,7 @@ func NewVBAUDTStreamLayout(name string, fields []VBAUDTStreamField) (VBAUDTStrea
 		} else if field.DynamicArray {
 			if field.Kind != runtime.ArrayKind || field.FixedArray || len(field.ArrayBounds) != 0 || field.FixedStringSize != 0 || field.Nested != nil || field.ElementKind == runtime.ArrayKind || field.EnumName != "" || field.EnumID != "" { return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: dynamic array requires ArrayKind and a supported element kind", name, field.Name) }
 			if field.ElementKind == runtime.StringKind {
-				if field.ElementSize < 0 || field.ElementSize > maxVBAUDTFixedStringLength || (field.Encoding != "" && field.Encoding != "ASCII" && field.Encoding != "ANSI") || (field.ElementSize == 0 && field.Encoding != "") || (field.ElementSize > 0 && field.Encoding == "") {
+				if field.ElementSize < 0 || field.ElementSize > maxVBAUDTFixedStringLength || (field.Encoding != "" && field.Encoding != "ASCII" && field.Encoding != "ANSI") || (field.ElementSize > 0 && field.Encoding == "") {
 					return VBAUDTStreamLayout{}, fmt.Errorf("VBA UDT stream %s.%s: String array elements require a valid optional Encoding, and fixed-width elements require a width in 1..%d", name, field.Name, maxVBAUDTFixedStringLength)
 				}
 			} else if field.ElementSize != 0 || field.Encoding != "" {
