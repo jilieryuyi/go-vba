@@ -2295,6 +2295,9 @@ func TestGoSubReturnRestoresNestedLoopAndWithExecutionFrame(t *testing.T) {
 			"GoSub Handler\n" +
 			".Value = .Value + 1\n" +
 			"End With\n" +
+			// Change the While condition before its next check; otherwise the
+			// enclosing For counter cannot advance and this fixture loops forever.
+			"i = 2\n" +
 			"Wend\n" +
 			"Next i\n" +
 			"GoTo Done\n" +
