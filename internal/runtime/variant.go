@@ -1597,10 +1597,6 @@ func cloneOwnedObjectReferences(value Variant, tx *objectReferenceTransaction, o
 func cloneOwnedObjectReferencesShared(value Variant, tx *objectReferenceTransaction, ownerToken *ObjectReferenceOwnerToken, shared map[any]Variant) (Variant, error) {
 	switch value.Kind() {
 	case ObjectKind:
-		if value.objectClose != nil {
-			if _, ok := seen[value.objectClose]; ok { return result }
-			seen[value.objectClose] = struct{}{}
-		}
 		object, err := value.Object()
 		if err != nil {
 			return Variant{}, err
@@ -1871,6 +1867,10 @@ func closeOwnedObjectReferencesInPlaceBody(value *Variant, seen map[*objectRefer
 	}
 	switch value.Kind() {
 	case ObjectKind:
+		if value.objectClose != nil {
+			if _, ok := seen[value.objectClose]; ok { return result }
+			seen[value.objectClose] = struct{}{}
+		}
 		object, err := value.Object()
 		if err != nil {
 			return errors.Join(result, err)
