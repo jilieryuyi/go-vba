@@ -819,13 +819,13 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 		}
 		parameter := parameters[parameterIndex]
 		if input.Value.Kind() == runtime.MissingKind {
-			projectArguments = append(projectArguments, ProjectProcedureArgument{Name: parameter.Name, Missing: true})
+			projectArguments = append(projectArguments, ProjectProcedureArgument{Name: input.Name, Missing: true})
 			continue
 		}
 		if parameter.Passing != ast.ByRef {
 			// Host ByVal is represented by Value, never Reference. Preflight
 			// rejects reference-bearing ByVal inputs before this staging loop.
-			projectArguments = append(projectArguments, ProjectProcedureArgument{Name: parameter.Name, Value: input.Value.Clone()})
+			projectArguments = append(projectArguments, ProjectProcedureArgument{Name: input.Name, Value: input.Value.Clone()})
 			continue
 		}
 		if input.Reference == nil {
