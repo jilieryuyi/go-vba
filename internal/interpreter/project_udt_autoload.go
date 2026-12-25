@@ -20,9 +20,17 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 	if context == nil || model == nil || analysis == nil || analysis.References == nil || len(model.References) == 0 {
 		return nil
 	}
-	scopes, err := semantic.BuildProjectScopes(model)
-	if err != nil {
-		return err
+	// Use the integrated scopes from the project analysis. Rebuilding bare
+	// scopes here drops the project's imported reference layer, so a local
+	// value (for example "worker") can incorrectly hide a referenced Class
+	// type ("Worker") during dependency discovery.
+	scopes := analysis.Scopes
+	if scopes == nil {
+		var err error
+		scopes, err = semantic.BuildProjectScopes(model)
+		if err != nil {
+			return err
+		}
 	}
 
 	aliasesByIdentity := make(map[string]string)
