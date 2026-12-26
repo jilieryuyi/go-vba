@@ -9657,3 +9657,23 @@ No CI/Actions results were consulted.
 | Focused/adjacent/full Go verification | Not run in this GitHub editing environment | 0% |
 
 No CI/Actions results were consulted.
+
+## 2026-12-26 — Automation owned-reference cleanup regressions (179-failure report)
+
+- [x] Recorded the latest user-reported local baseline: 179 failing tests. The three visible regressions are all in `internal/runtime`: StageBatch partial-Clone retry ordering, an in-flight Stage Clone test panic (`close of closed channel`), and Commit's re-entrant rejected-Stage cleanup retry returning a transient Release error. CI/Actions are explicitly ignored.
+- [x] Re-read the current `main` implementation of `StageBatch`, `Commit`, `closeOwnersIsolated`, and `retryCleanupStatusMode`. Owner and partial-Clone obligations share `pendingOrder` / `pendingCloneOrder`, and the retry drain sorts them in reverse acquisition order. StageBatch currently retries a partial-Clone scope before releasing successful peers only when a concurrent Commit authorization or a peer StageBatch exists; the latest failing test expects two partial-Clone Release attempts before the earlier successful batch candidate, so the exact admission/retry contract must be reconciled before changing the gate.
+- [x] Confirmed that `Commit` isolates its published-owner cleanup, then handles re-entrant rejected candidates separately; the retry path also preserves a deferred-cleanup marker. The reported transient error therefore needs the precise callback/owner state and retry queue contents at the failure point before modifying the terminal cleanup boundary.
+- [x] Confirmed the in-flight Stage regression is in the existing shared `rollbackStageCloneGate` fixture path. The current test resets `started` and `release` channels between runs and closes the captured release channel once; inspect the gate's Clone callback and all concurrent invocations before deciding whether the double-close is a fixture synchronization defect or a production duplicate-Clone defect.
+- [ ] Reconcile the StageBatch test's intended retry authorization with its sequential setup: establish whether its expected second partial-Clone Release is an unconditional one-shot retry, an explicitly authorized transaction retry, or a stale assertion. Preserve the required ordering: partial-Clone retry attempt(s) precede release of the earlier successful batch candidate; do not retry older staged/snapshot owners during StageBatch failure handling.
+- [ ] Inspect the complete `rollbackStageCloneGate` implementation and its callers. Make the barrier idempotent under concurrent/repeated Clone callbacks without hiding duplicate production Clone calls; keep the regression in the existing runtime test file/module.
+- [ ] Instrument the existing re-entrant Commit test's failure-only diagnostics (outer/snapshot/rejected candidate Release counts, pending/pendingImmediate identities and order, cleanup generation/deferred marker) and identify why explicit RetryCleanup returns the already-observed transient failure instead of completing the retained work. Keep successful publication/version semantics unchanged.
+- [ ] After the narrow fixes, run the three named Runtime tests with `-count=1`, adjacent Stage/StageBatch/Commit/Rollback/re-entrant cleanup tests, and then `go test ./... -json -timeout=300s` locally. This GitHub-only editing environment cannot execute Go tests; no passing result is claimed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| StageBatch partial-Clone retry order | Current retry gate and failing sequential test expectation conflict; contract reconciliation pending | 75% |
+| In-flight Stage Clone barrier | Double-close failure reported; complete gate callback/caller audit pending | 80% |
+| Commit re-entrant rejected-Stage cleanup | Commit isolation and explicit retry path reviewed; exact retained owner/error source unresolved | 75% |
+| Focused/adjacent/full Go verification | Not run in this environment | 0% |
+
+No production source change is made in this pass: the current report identifies three closely coupled cleanup regressions, but the StageBatch test's sequential setup and the in-flight channel's ownership need to be reconciled before a safe change. No CI/Actions results were consulted.
