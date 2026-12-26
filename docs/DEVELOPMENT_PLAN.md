@@ -22744,3 +22744,28 @@ Commits: `dfc481b627e86b995dfba391b8c95d960e35352f` (IUnknown lease), `62a6806c6
 | Explicit standalone `SyncByReferences` retry semantics | 100% | unchanged | 0% | Kept separate from terminal Invoke rollback |
 | Other 111 failures from latest 114-failure run | 0% — diagnostics omitted | 0% | 0% | Await complete diagnostics |
 | Focused Windows/amd64 runtime tests and full `go test ./...` | N/A | N/A | 0% | Not run in this session; no pass claimed; ignore CI/Actions |
+
+
+## 2026-12-26 — Correct numeric Format rounding and four-section handling
+
+The latest user-local run reports 113 failures (three retained diagnostics), including three Format regressions. Inspection found that the prior change had incorrectly capped numeric sections at three, contradicting the existing valid four-section test (`positive;negative;zero;fourth`). VBA numeric formats support up to four sections; the invalid-format fixture must therefore use five sections. The implementation now rejects only more than four sections, and the invalid-format test uses five.
+
+The ordinary fixed-point numeric formatter used `strconv.FormatFloat` directly, whose midpoint behavior is ties-to-even. The existing VBA Format contract expects midpoint values to round away from zero (e.g. 12.5 with zero decimal places becomes 13). It now rounds at the requested precision with `math.Round` before rendering. Scientific formatting keeps its separately tested midpoint rules (ties-to-even for ordinary scientific patterns and half-up for percent-scaled scientific patterns).
+
+The escaped-percent fixture in `TestFormatEscapedPercentIsLiteral` also still contained two backslashes despite the earlier attempted correction. It now contains one VBA escape backslash, matching `TestFormatNumericSubset`; the scanner already skips escaped tokens and literal unquoting removes the escape marker.
+
+Implemented on `main`:
+- `internal/interpreter/builtin_format.go`: restore four-section support and VBA midpoint-away-from-zero rounding for ordinary numeric formats.
+- `internal/interpreter/builtin_format_test.go`: correct the escaped-percent fixture and change the too-many-sections fixture to five sections; preserve the valid four-section conditional/directive case.
+- No new test files.
+
+Commits: `9f703ec4a35e18c29136642e7c427a2ab899a5b5` (implementation), `03ec29464be1b2a4fcdfb9bd29860f214b125407` (test fixtures).
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Ordinary numeric midpoint rounding | 100% | 100% | 0% | Round requested precision away from zero |
+| Four-section numeric formats | 100% | 100% | 0% | Allow four; reject five or more |
+| Escaped percent literal | 100% | 100% | 0% | Test fixture now has exactly one escape backslash |
+| Scientific-format midpoint behavior | 100% | unchanged | 0% | Prior scientific-specific behavior retained |
+| Other 110 failures from latest 113-failure run | 0% — diagnostics omitted | 0% | 0% | Await complete diagnostics |
+| Focused Format tests and full `go test ./...` | N/A | N/A | 0% | Not run in this session; no pass claimed; ignore CI/Actions |
