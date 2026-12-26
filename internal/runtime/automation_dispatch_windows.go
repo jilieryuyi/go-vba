@@ -490,7 +490,10 @@ func (value *NativeAutomationDispatchParameters) syncByReferencesWithScopeLease(
 		if reference == nil { continue }
 		if _, ok := seen[reference]; ok { continue }
 		seen[reference] = struct{}{}
-		if reference.syncComplete { continue }
+		// Internal cell publication and caller-storage writeback are separate
+		// completion milestones. A prior attempt may have published the cell
+		// but failed the caller callback; keep that argument in the retry set.
+		if reference.syncComplete && (reference.writeback == nil || reference.writebackComplete) { continue }
 
 		var decoded AutomationValue
 		if reference.base == AutomationVTDispatch {
@@ -654,29 +657,13 @@ func (value *NativeAutomationDispatchParameters) syncByReferencesWithScopeLease(
 			converted, err := AutomationValueToVariant(decoded)
 			if err == nil { err = writeNativeAutomationByRefCallback(reference.writeback, converted) }
 			if err != nil {
-				var cleanupErr error
-				if reference.base == AutomationVTDispatch {
-					// A rejected caller writeback cannot retain either half of
-					// the unpublished dispatch output. The decoded wrapper owns
-					// the native IDispatch** result, while the staging cell owns
-					// a separate clone committed by the ByRef transaction.
-					// Match NativeAutomationByRefArgument.sync: release both
-					// before returning, preserving retry state if either Release
-					// fails.
-					if reference.pendingDispatchValue != nil {
-						cleanupErr = closeNativeAutomationDispatchValue(*reference.pendingDispatchValue)
-					}
-					if cleanupErr == nil && reference.pendingDispatchCellWritten {
-						cleanupErr = writeAutomationReference(reference.cell, AutomationValue{VARTYPE: AutomationVTDispatch})
-					}
-					if cleanupErr == nil {
-						reference.pendingDispatchValue = nil
-						reference.pendingDispatchCellWritten = false
-						reference.dispatchSynced = true
-						reference.syncComplete = true
-					}
-				}
-				writebackErr = errors.Join(writebackErr, fmt.Errorf("write back caller ByRef storage: %w", errors.Join(err, cleanupErr)))
+				// Keep the decoded output and its published staging-cell clone
+				// alive until caller storage accepts the value. A retry must
+				// repeat only this callback, not decode the native cell again or
+				// acquire another interface reference. The resource-scope Close
+				// path owns cleanup if the caller never retries.
+				reference.syncComplete = false
+				writebackErr = errors.Join(writebackErr, fmt.Errorf("write back caller ByRef storage: %w", err))
 				continue
 			}
 			reference.writebackComplete = true
