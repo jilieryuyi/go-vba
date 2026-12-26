@@ -4045,3 +4045,23 @@ Commits: 9d3f33c61c1d95b1456a3685beb44fdbc0928bdb, 9f14116614957fbabccb073771444
 | Focused/full tests on current main | 0% | 0% | Not run |
 
 No implementation commit in this update. Prior relevant commits: `9d3f33c61c1d95b1456a3685beb44fdbc0928bdb`, `9f14116614957fbabccb073771444eff8ec38920`, `91f3e0617fb942375155ebe4d0d1afcfd9d51f3a`.
+
+## 2026-12-26 — Open Lock Shared and raw Binary/Random write repair
+
+- [x] Remote `main` source inspection identified the parser gap: the `Lock` clause accepted Read/Write/Read Write but omitted Shared.
+- [x] Added `Shared` handling to `internal/parser/statements.go`; it selects the existing `ast.VBAFileShared` value.
+- [x] Identified that `WriteFileNumber` reused the sequential text-operation policy, so Binary/Random files were rejected before the invalid provider byte-count guard ran.
+- [x] Split `Print` from raw `Write` permission validation in `internal/interpreter/builtin_file_io.go`. Binary/Random raw writes now require Write or ReadWrite access; Print remains limited to Output/Append.
+- [x] Kept regression coverage in `internal/interpreter/builtin_file_io_test.go`; no additional test file.
+- [ ] Run the two reported regressions and adjacent Print/Write permission tests locally.
+- [ ] Run parser package, interpreter package, then full local suite. Ignore CI/Actions.
+
+| Work item | Implementation | Local test verification | Progress |
+|---|---|---:|---:|
+| Lock Shared syntax | Committed | 0% | 100% |
+| Raw Binary/Random Write mode | Committed | 0% | 100% |
+| Sequential Print restriction | Preserved by separate validator branch | 0% | 100% |
+| Local focused test run | Pending | 0% | 0% |
+| Parser/interpreter/full suite | Pending | 0% | 0% |
+
+Remote source commits: `65e77ab19d69e502dfb0cbced7e7466bfcec5ad7` (parser) and `f2dc7c302483190f320686530e43f70d60cd593e` (file I/O). The GitHub integration does not execute Go tests; implementation is source-reviewed but not runtime-verified. The supplied 94-failure run is the pre-fix baseline. CI/Actions are ignored.
