@@ -93,6 +93,16 @@ func planArgumentPositions(parameters []*ast.Parameter, supplied []argumentPosit
 	if err := validateArgumentOrdering(supplied); err != nil {
 		return nil, err
 	}
+	// VBA procedure calls with a ParamArray cannot use named arguments at
+	// all, including names that target otherwise ordinary fixed parameters.
+	// Reject the complete call shape here, before any argument is evaluated.
+	if paramArrayIndex >= 0 {
+		for _, input := range supplied {
+			if strings.TrimSpace(input.Name) != "" {
+				return nil, fmt.Errorf("%w: named arguments are not supported for procedures with ParamArray", ErrUnsupportedArgument)
+			}
+		}
+	}
 	positions := make([]int, len(supplied))
 	assigned := make([]bool, len(parameters))
 	nextPosition := 0
@@ -134,6 +144,24 @@ func planArgumentPositions(parameters []*ast.Parameter, supplied []argumentPosit
 		}
 		assigned[position] = true
 		positions[i] = position
+	}
+	// A Missing placeholder inside the positional ParamArray tail represents
+	// an omitted element only when a later supplied element makes the hole
+	// meaningful. A trailing Missing value is not a ParamArray element.
+	for i, position := range positions {
+		if position != omittedParamArrayArgumentPosition {
+			continue
+		}
+		hasLaterElement := false
+		for _, later := range positions[i+1:] {
+			if later == -1 {
+				hasLaterElement = true
+				break
+			}
+		}
+		if !hasLaterElement {
+			return nil, fmt.Errorf("%w: omitted ParamArray element at trailing argument position %d", ErrUnsupportedArgument, i+1)
+		}
 	}
 	if err := validatePlannedRequiredParameters(parameters, positions, paramArrayIndex, procedureName); err != nil {
 		return nil, err
