@@ -13945,3 +13945,30 @@ No additional source mutation is justified from this report: the reported runtim
 Current remote `main` HEAD at this check: `12238b4374c2e2f2056b1177de63a8fa4d86fb82`. Code file blob SHAs: `builtin_file_io.go` = `fdcd1712c0085601a62e0aebed82fc2b4c7b7c86`; `binary_file_io.go` = `9d1531203822c1f68a3087b26e0695670b102950`; test file = `d7a3a87467739c86e7ceee7922060acba533824d`.
 
 Before any further source change, capture from the exact failing worktree: `git rev-parse HEAD`, `git status --short`, and `git diff -- internal/interpreter/builtin_file_io.go internal/interpreter/binary_file_io.go`. Then sync to the remote `main` HEAD above and run the three named tests with `-count=1`. If they still fail, include the command output and the three Git identity outputs so the compiled implementation can be reconciled. No Go tests were executed in this remote editing session; runtime status remains pending. CI/Actions remain ignored.
+
+
+## 2026-12-26 — Reconcile Binary Loc with current-cursor and failed-Seek recovery tests
+
+The latest report retains three failures from the 37-test suite. The current builtin_file_io_test.go establishes that ordinary Binary Loc follows the current zero-based stream cursor (including after an explicit Seek), and that a negative provider cursor must be rejected. Existing get_put_file_test.go recovery fixtures separately require a failed explicit Seek—and its successful retry—not to overwrite the last confirmed Loc.
+
+### Implementation
+
+- vbaOpenFile.binaryLocPreserved records that an explicit Binary Seek failed. While this guard is set, Loc returns the last confirmed byte position even if a provider moved its cursor before reporting failure or a retry subsequently succeeds.
+- A normal successful explicit Binary Seek publishes its target cursor as Loc, but only after the final current-position query succeeds.
+- Failed extension, failed positioning, and failed post-position cursor query retain the prior logical Loc and activate the recovery guard.
+- Binary Loc otherwise queries the current provider cursor, validates negative positions through the shared position-query helper, and falls back to the last confirmed Loc only for transient non-validation provider errors.
+- Successful/partial Binary Get and Put progress clears the recovery guard while publishing the confirmed byte position.
+- Changes remain in the existing file-I/O implementation and existing tests; no new test file was added.
+
+### Progress / verification
+
+| Item | Status | Progress |
+|---|---|---:|
+| Binary Loc follows a normal successful Seek cursor | Implemented; runtime pending | 100% code |
+| Binary Loc rejects negative provider positions | Implemented via validated current-position query; runtime pending | 100% code |
+| Failed Seek and retry preserve last confirmed Loc | Implemented with recovery guard; runtime pending | 100% code |
+| Successful/partial Binary Get/Put resumes Loc publication | Implemented; runtime pending | 100% code |
+| Remaining 34 failures | Not included in supplied report | Pending diagnostics |
+| Focused and full Go tests | Not executable in remote GitHub editing session | Pending |
+
+Commits: de0c63d64128685f9ca761abba4c9c3728580274 (state and Loc/Seek behavior), 1dd0beeee9498faa711b6751ed5f1b0190286396 (clear recovery guard on Binary I/O), and c81544a3c2715b037dde866634354e20289570ea (publish Loc only after complete Seek). No Go tests were run here; do not treat these source changes as test-verified. CI/Actions remain ignored. Next run the two reported tests plus the three failed-Seek recovery tests, then provide the full remaining failure diagnostics.
