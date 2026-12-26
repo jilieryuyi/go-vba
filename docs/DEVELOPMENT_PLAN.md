@@ -10653,3 +10653,27 @@ No production source change is made in this pass: the new Runtime failure contra
 | Host typed object-array CAS conflict cleanup | AddRef=5, Release=4 | 0% | 0% | Open |
 | Failed Class_Initialize duplicate cleanup | Static/field cleanup attempted repeatedly in rollback | 0% | 0% | Open |
 | Focused/full Go regression suite | 148 failures reported by user | 0% | 0% | Pending local execution |
+
+
+## 2026-12-26 — Same 148-failure regression baseline confirmed
+
+The latest user-provided full-suite report still contains 148 failing tests and repeats the same three retained failures without a changed assertion or new stack location:
+
+- Runtime Commit partial-Clone cleanup still omits both snapshot Release callbacks (`[partial-clone older-staged-owner]` rather than including snapshot-B/A).
+- Host typed object-array CAS conflict still reports AddRef=5 / Release=4.
+- Failed Class_Initialize rollback still repeats fieldA/B three attempts and Static A/B four attempts, with duplicate Static B/A cleanup events.
+
+Additional source tracing in this pass confirms:
+
+- The Runtime clone-only retry (`retryCleanupStatusMode(true, false)`) deliberately does not detach ordinary owners; it does run pending-order reconciliation. The begin-time snapshots are still present in `tx.snapshots` at the point Commit captures them, and the terminal batch explicitly appends those captured owner identities. The remaining defect is therefore narrower than the earlier hypothesis: determine why the exact snapshot owners become ineligible for `closeOwnersIsolated` after the clone retry, despite being unclean immediately before Commit. Instrumentation or a focused regression assertion should compare each captured owner's `isClosedAndClean`/cleanup status immediately after clone retry and before isolated close; do not add a fallback Release.
+- The Host array path stages two successive owned array values through `hostProcedureStage.assignAndPublish`, retaining superseded stage values in `retired`; `closeOwned` releases current, original, retired, and transferred source snapshots. This confirms the missing reference must be traced across array-element write publication / alias-cell storage, not guessed by changing the stage cleanup list.
+- During failed class initialization, `invokeBound` explicitly retains both the activation frame and its ByVal argument bindings. The frame owns ByVal clones created by `frame.Declare`; caller-side argument values are separate owners and must still be released once. The remaining duplication is in the exact frame/Static ownership graph and must be diagnosed before changing the two cleanup paths.
+
+No production source or test expectation was changed in this pass. The user report supplies no new evidence that any of the three defects changed. Local Go tests remain unexecuted in this environment; no test pass is claimed. CI/Actions remain ignored.
+
+| Work item | Latest reported state | Next diagnostic | Status |
+|---|---|---|---|
+| Runtime Commit snapshot release | Snapshot B/A omitted | Inspect each captured owner's cleanup status immediately after clone-only retry and before isolated close | Open |
+| Host typed object-array CAS cleanup | AddRef=5 / Release=4 | Trace object-reference owners through array element publication and alias cells | Open |
+| Failed Class_Initialize cleanup | Duplicate first rollback attempts | Trace each frame local vs retained ByVal argument owner by identity | Open |
+| Full Go test suite | 148 failures reported | Focused tests then package/full suite on local Go environment | Pending |
