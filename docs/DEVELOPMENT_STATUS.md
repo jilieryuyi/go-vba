@@ -4191,3 +4191,22 @@ Commit: `5d8635b6`.
 | SAFEARRAY fixture correction | 100% | 0% | 100% |
 | Focused regression tests | 0% | 0% | 0% |
 | Full suite | 0% | 0% | 0% |
+
+## 2026-12-26 — Three runtime failures fixed
+
+Committed source fixes:
+- `variant.go`: a failed Release for the displaced initialized ReDim Preserve slot is now retained by the source array's cleanup queue and contributes to the `release incomplete ReDim result` rollback error. The source can retry the lease during cleanup.
+- `automation_exception.go`: Property Put diagnostics now retain the formal property-value parameter name while still identifying it as the special property-value slot.
+- `automation_byref_windows.go`: VT_DECIMAL is no longer accepted by the native ByRef builder.
+
+The three reported test failures are addressed in source, but tests have not been rerun here. The same user report also contains package compilation failures because `E:\\go-build` is out of disk space. Full-suite validation remains blocked.
+
+Commits: `62223bcc`, `c24391c3`, `bcbcaf48`.
+
+| Work item | Implementation | Verification | Progress |
+|---|---:|---:|---:|
+| ReDim Preserve rollback cleanup | 100% | 0% | 100% |
+| Property Put diagnostic mapping | 100% | 0% | 100% |
+| Native VT_DECIMAL rejection | 100% | 0% | 100% |
+| Focused tests | 0% | 0% | 0% |
+| Full suite | 0% | 0% | 0% |
