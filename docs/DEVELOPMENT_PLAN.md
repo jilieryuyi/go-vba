@@ -9513,3 +9513,20 @@ No Go tests were executed through GitHub source access.
 | interpreter/全量 Go 测试 | 0% | 0% | 等待本地执行 |
 
 **版本边界：** 09:20 的 235-failure 报告早于上述 09:44 左右的 main 修复提交；不能用旧报告判定修复后的代码仍失败。已核对远程 main 源码和测试，但本环境不能运行 Go 测试；不声称任何测试通过。CI/Actions 仍按要求忽略。
+
+## 2026-12-26 — Preserve panic retry boundary for overlapping StageBatch
+
+- [x] 对照 `StageBatch` 的 overlap retry 条件与既有 `TestAutomationOwnedReferenceStageBatchRetainsCleanupPanicWhilePeerBatchIsInFlight`，发现并发批次计数会无条件授权一次 partial Clone 重试；当第一次 Release 是 panic 时，这会在失败批次返回前再次调用同一 Release，与测试明确要求的“panic 只保留到显式/终止清理边界”冲突。
+- [x] 在授权 overlap-triggered partial Clone retry 前，同时排除 `ErrAutomationResourceCleanupPanicked` 和 `cloneErr.cleanupPanicked()`。普通可重试的 Release 错误仍保留原有并发/Commit retry 语义；panic scope 保留在队列中。
+- [x] 复用现有 `internal/runtime/automation_owned_reference_test.go` 中的并发 panic 回归，不新增测试文件；实现仅改 `internal/runtime/automation_owned_reference.go`。
+- [ ] 在本地执行 `go test ./internal/runtime -run 'TestAutomationOwnedReferenceStageBatchRetainsCleanupPanicWhilePeerBatchIsInFlight|TestAutomationOwnedReferenceStageBatchCloneFailureDefersPartialRollbackRetry|TestAutomationOwnedReferenceStageBatchQueuesCloneCleanupDuringAnotherCleanupPass' -count=1 -v`。
+- [ ] 补跑 runtime 包及完整 `go test ./... -json -timeout=300s`；忽略 CI/Actions。
+
+| 工作项 | 实现 | 源码回读 | 本地验证 | 状态 |
+|---|---:|---:|---:|---|
+| 并发 StageBatch panic 不提前二次 Release | 100% | 100% | 0% | 已提交，待本地验证 |
+| 普通 partial Clone cleanup error 的 overlap retry | 保持原语义 | 100% | 0% | 待回归 |
+| StageBatch panic/overlap/terminal 清理回归 | 复用既有测试 | 100% | 0% | 待本地执行 |
+| runtime/全量 Go 测试 | 0% | N/A | 0% | 待执行 |
+
+**验证边界：** 该修复由当前 main 源码与既有测试断言之间的控制流矛盾定位；GitHub 源码接口不执行 Go 测试，未宣称测试通过。CI/Actions 忽略。
