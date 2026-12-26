@@ -415,7 +415,7 @@ No production or test source was changed because the repeated aggregate summary 
 
 The newest user report again contains only the same aggregate result: `go test ./... -json -timeout=300s` exits 1, with zero captured failed test cases and zero retained output. No diagnostic ZIP or raw stage logs accompanied it.
 
-- [x] Reconfirm current `main` is `79125d8781cc32cb3e02912fd20b0121fc2246bd`.
+- [x] Reconfirm current `main` is `57a4c0248e72e50ca1104cf64a233b41d1825367`.
 - [x] Re-inspect the existing diagnostic script and verify it still captures separate stage stdout, stderr, and exit codes, including package discovery and non-executing test compilation before behavioral tests.
 - [x] Confirm the script isolates interpreter and Runtime tests before attempting the full suite, and skips downstream full-suite stages after a failed preflight or Runtime stage.
 - [ ] Obtain the diagnostic ZIP from the exact local checkout; repeating the aggregate summary does not distinguish toolchain, package-load, compile, test-process, cache, or wrapper/output-capture failure.
@@ -430,3 +430,26 @@ The newest user report again contains only the same aggregate result: `go test .
 | Focused/package/full-suite verification | Prepared | Not executed in this GitHub-only session | 0% |
 
 No Go source or test code was changed: the latest report is identical and supplies no new failure location. No test pass is claimed. Keep related tests in their existing module test files. CI/Actions remain ignored.
+
+
+## 2026-12-27 — Recheck test entry points and reconcile branch metadata
+
+A further continuation supplied no new test output or diagnostic archive. Rechecked the current branch and the repository's three test entry points.
+
+- [x] Confirm current `main` HEAD: `57a4c0248e72e50ca1104cf64a233b41d1825367`.
+- [x] Review `scripts/diagnose-go-tests.ps1`, `test-full-suite.ps1`, and `test-with-temp.ps1`.
+- [x] Correct the prior checkpoint's stale branch-HEAD reference.
+- [ ] Obtain raw stdout/stderr and process exit code from the exact local checkout. The repeated aggregate exit-1 report still does not identify whether failure occurs during Go startup, package loading, compilation, test execution, or result parsing.
+- [ ] Reproduce the first failing stage locally, make a targeted correction, and add/update regression coverage in the existing module test file.
+- [ ] Verify focused tests, affected package tests, then `go test ./... -json -timeout=300s` locally. Ignore CI/Actions.
+
+The three scripts serve different purposes: the staged diagnostic script preserves per-stage stdout/stderr/exit codes; the background full-suite script merges stderr into its verbose log; the temporary-build script runs serially and does not preserve separate raw streams. This is a tooling distinction, not evidence that any one script caused the reported failure.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Test-entry-point review | Complete | 100% |
+| Raw failure capture | Waiting for local evidence | 0% |
+| Root-cause isolation and correction | Blocked | 0% |
+| Local regression and full-suite verification | Not run in this session | 0% |
+
+No Go source or test file was changed because the repeated summary contains no new failure location. No test pass is claimed.
