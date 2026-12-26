@@ -3916,12 +3916,18 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 				// frame can still recognize aliases to this same Host location.
 				cell.referenceIdentity = key
 				group.cells = append(group.cells, cell)
+				// Publish the cell into the invocation cleanup set before the
+				// first retained snapshot is installed. Publication itself may
+				// fail while releasing the cell's initial snapshot.
+				bound[parameterIndex] = boundArgument
 				if group.recoveryLease == nil {
 					if lease, ok := reference.(runtime.ArgumentReferenceRecoveryLease); ok && lease != nil {
 						group.recoveryLease = lease
 					}
 				}
-				cell.publishStagedAliasSnapshot(group.value, false)
+				if publishErr := cell.publishStagedAliasSnapshot(group.value, false); publishErr != nil {
+					return runtime.Variant{}, updated, fmt.Errorf("publish initial Host array ByRef snapshot for %s: %w", parameter.Name, publishErr)
+				}
 				cell.readValue = func() (runtime.Variant, error) { return group.value.Clone(), nil }
 				cell.writeValue = func(value runtime.Variant, _ ast.AssignmentKind) error {
 					// group.value is committed before sibling alias snapshots are
@@ -3950,7 +3956,6 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 					}
 					return nil
 				}
-				bound[parameterIndex] = boundArgument
 				continue
 			}
 			boundArgument, bindErr := o.hostMemberArgumentWithReferenceSnapshot(parameter, snapshot, reference, &snapshot)
@@ -3968,13 +3973,18 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 			// frame can still recognize aliases to this same Host location.
 			cell.referenceIdentity = key
 			group.cells = append(group.cells, cell)
+			// As with array arguments, the temporary cell must be visible to
+			// cleanup before publication can release its initial owned value.
+			bound[parameterIndex] = boundArgument
 			// Lease capability may be exposed by any wrapper for this shared identity.
 			if group.recoveryLease == nil {
 				if lease, ok := reference.(runtime.ArgumentReferenceRecoveryLease); ok && lease != nil {
 					group.recoveryLease = lease
 				}
 			}
-			cell.publishStagedAliasSnapshot(group.value, false)
+			if publishErr := cell.publishStagedAliasSnapshot(group.value, false); publishErr != nil {
+				return runtime.Variant{}, updated, fmt.Errorf("publish initial Host ByRef snapshot for %s: %w", parameter.Name, publishErr)
+			}
 			cell.readValue = func() (runtime.Variant, error) { return group.value.Clone(), nil }
 			cell.writeValue = func(value runtime.Variant, _ ast.AssignmentKind) error {
 				// Keep the staged group's object-reference leases independent
@@ -4005,7 +4015,6 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 				}
 				return nil
 			}
-			bound[parameterIndex] = boundArgument
 		}
 		result, err = o.invokeBoundWithTerminationPermitCleanupLease(procedure, bound, o.internalTerminationPermit(), false, true)
 		if stagedGroupValueCleanupErr != nil {
