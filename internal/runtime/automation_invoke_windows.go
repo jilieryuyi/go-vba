@@ -150,10 +150,14 @@ func invokeNativeAutomationDispatch(dispatch uintptr, call AutomationInvokeCall,
 		}
 		invokeErr := NewAutomationExceptionHostError(exceptionInfo)
 		combined := errors.Join(invokeErr, byRefErr, fillErr, copyErr, cleanupErr)
+		// AutomationExceptionError preserves HRESULT identity for errors.Is,
+		// but its host-facing message may only say "Automation error".
+		// Include the raw Invoke HRESULT in the outer diagnostic as well.
+		withHRESULT := fmt.Errorf("IDispatch::Invoke HRESULT %#08x: %w", hresult, combined)
 		if exceptionInfo.HasArgumentIndex {
-			return Variant{}, fmt.Errorf("IDispatch::Invoke failed at raw rgvarg index %d: %w", argumentError, combined)
+			return Variant{}, fmt.Errorf("IDispatch::Invoke failed at raw rgvarg index %d: %w", argumentError, withHRESULT)
 		}
-		return Variant{}, combined
+		return Variant{}, withHRESULT
 	}
 	if byRefErr != nil {
 		_ = clearNativeEXCEPINFO(&exception)
