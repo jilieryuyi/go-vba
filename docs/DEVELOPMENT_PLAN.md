@@ -1,3 +1,24 @@
+## 2026-12-26 — Strengthen optional-Missing and projected-interface identity regression guards
+
+- [x] Extended the existing `TestOptionalExternalOutParameterPreservesOmissionSemantics` in `internal/interpreter/external_dispatch_test.go`: an omitted/explicit-Missing optional `[out]` argument must have `Named == false`, and the resulting DISPPARAMS must contain no named DISPIDs. This makes the exact reported failure mode explicit at both dispatch boundaries.
+- [x] Refactored the identity-less projected-interface candidate check in `internal/interpreter/external_registry.go` to cache each candidate's reported interface identity once. A single candidate with no identity evidence remains eligible; multiple same-named candidates still require a positive exact identity match and are never selected by map iteration order.
+- [x] Reused existing module files; no new test files added.
+- [ ] Run focused tests on the synchronized local checkout:
+  `go test ./internal/interpreter -run 'TestOptionalExternalOutParameterPreservesOmissionSemantics|TestSuppliedOptionalExternalOutParameterRetainsWritebackReference|TestExternalInterfaceViewDispatchesByRefAndNothingProperty|TestExternalInterfaceDispatchRunsAutomationByRefWriteBackPipeline' -count=1 -v`.
+- [ ] If any of the three previously reported failures persist, capture `git rev-parse HEAD`, `git branch --show-current`, `git status --short` and the focused output from the same checkout. The prior Missing-DISPID diagnostic is inconsistent with the current request construction, so the exact checkout remains essential.
+- [ ] After focused tests pass, run `go test ./internal/interpreter`, then `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+
+| Work item | Implementation/source review | Local test verification | Status |
+|---|---:|---:|---|
+| Explicit Missing must be positional and have no named DISPID | 100% | 0% | Regression assertions added |
+| Projected interface identity lookup avoids repeated provider calls | 100% | 0% | Refactor committed; ambiguity behavior preserved |
+| Existing interface ByRef and Automation write-back tests | Existing tests retained | 0% | Pending local run |
+| Interpreter/full Go suite | 0% | 0% | Pending |
+
+**Verification boundary:** Changes committed to remote `main`; Go tests were not executable through the repository interface and no pass is claimed. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Reconcile repeated optional-Missing and projected-interface ByRef failures
 
 - [x] Re-read remote `main` at `7e20043e0d050a9e946b6afb9845d1ce741460a1`; it is unchanged from the previous repair round.
