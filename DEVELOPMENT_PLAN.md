@@ -12848,3 +12848,21 @@ Current remote main HEAD at this review: `54195fe7de4e2c11b7ebacd6e6be5bbdd45e06
 | Native Property Put role-only formatting | 100% present | 0%; latest report appears inconsistent with checked-in source |
 | Confirm exact user checkout identity | Pending | Pending |
 | Full suite / disk-space issue | Pending | Blocked by E: cache space |
+
+
+## 2026-12-26 — Repair Random Open Len coercion and file-I/O fixtures
+
+- [x] Corrected the native ByRef unsupported-type test fixture to pass an `AutomationValue` to `NewAutomationReferenceCell`, resolving the Windows runtime package compile error.
+- [x] Seeded `file-number-minimum.dat` in the in-memory filesystem before opening it in Input mode; the test now isolates file-number-domain behavior from provider `not found` behavior.
+- [x] Updated Random Open Len coercion: Date values are converted to OLE Automation serials before numeric integer coercion; upper Integer-range validation occurs after the provider has opened the stream, so the existing rollback path closes the stream and releases the file number. Non-positive lengths still fail before provider access; sequential Len behavior remains unchanged.
+- [ ] Run the three supplied focused regressions on Windows and verify the runtime package compiles.
+- [ ] Obtain diagnostics for the other 69 failures; do not infer them from the three retained cases.
+- [ ] Run interpreter/runtime focused suites, then the full repository suite. Ignore CI/Actions.
+
+| Item | Implementation | Test coverage | Local verification |
+|---|---:|---:|---:|
+| ByRef test compile fixture | 100% | Existing test corrected | 0% |
+| File number 1 boundary fixture | 100% | Existing test corrected | 0% |
+| Random Len Date coercion | 100% | Existing Date coercion test | 0% |
+| Random Len post-open rollback | 100% | Existing invalid-Len rollback test | 0% |
+| Remaining 69 failures | 0% | Not supplied | 0% |
