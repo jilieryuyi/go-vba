@@ -23665,3 +23665,23 @@ The prior diagnostic wrapper merged native stdout and stderr into one file. That
 | Full Go suite | Existing stage | 0% | Pending raw logs |
 
 No interpreter or transaction production behavior is changed based on a summary without test events. CI/Actions remain out of scope.
+
+
+## 2026-12-27 — Summarize the first failing local diagnostic stage
+
+The repeated outer test summary still reports exit 1 with zero failed test events. The diagnostic script now writes a compact summary file alongside the raw per-stage logs so the first failing command can be identified without guessing from test counts.
+
+- [x] Record every diagnostic stage name, exit code, stdout path, and stderr path.
+- [x] Write `diagnostic-summary.txt` with the first nonzero stage (or an explicit no-failure marker).
+- [x] Include the summary automatically in the existing diagnostic ZIP.
+- [ ] Execute the updated PowerShell script on the affected local checkout and inspect the first failed stage's raw logs.
+- [ ] Fix only the earliest reproducible source, toolchain, package, or process-capture failure.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Per-stage result collection | 100% committed | 0% | Pending local execution |
+| First-failure summary | 100% committed | 0% | Pending local execution |
+| Root cause of exit-1 / zero-test summary | 0% | 0% | Unknown |
+| Full Go suite | Existing stage | 0% | Pending |
+
+No Go test or PowerShell execution was performed remotely. CI/Actions remain out of scope.
