@@ -14662,3 +14662,16 @@ Test commits: `149293b24a46b892d711a0e6b11cdab9ba8a38c0`, `a00c718705fccc628b4e3
 
 - [x] Rename the retry regression to `TestObjectArrayReDimPreserveRetriesFailedTransactionSnapshotRelease` and update diagnostics so the test describes the cleanup owner it actually verifies, rather than assuming the failed snapshot must live in the variable cell.
 - Naming/diagnostic follow-up commit: `c82dedc11f54e97c69dfc8d3cc435c8af319dbe0`.
+
+## 2026-12-27 — Strengthen ReDim snapshot retry regression
+
+- Re-inspected `executeReDim`, `closeTransactionSnapshot`, and `EvaluationContext.Close`.
+- ReDim transaction snapshots are registered in `pendingVariantCleanup` when their release fails. Context teardown drains that queue and preserves failures for another Close attempt. The previous regression only checked that some cleanup queue was nonempty and that the final outstanding reference count reached zero.
+- [x] Strengthen `TestObjectArrayReDimPreserveRetriesFailedTransactionSnapshotRelease` to assert that both deliberately injected Release failures were actually consumed by the ReDim operation. This prevents the test from passing without exercising the intended failure/retry boundary.
+- [ ] Execute the targeted regression and interpreter/full package suites against the current main commit. Remote editing has no checked-out working tree, so test execution remains pending.
+- Commit: `edbaee7316826b48e82125c87553029159124264`.
+
+| Follow-up | Code path reviewed | Regression assertion | Verification |
+|---|---:|---:|---:|
+| Context-owned ReDim snapshot retry | 100% | 100% | Pending local Go test |
+| Both injected Release failures exercised | 100% | 100% | Pending local Go test |
