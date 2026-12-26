@@ -3170,3 +3170,20 @@ Commits: `9c3e682f` (dependency-ordered Event Sink allocation cleanup), `72460fb
 Still open: `TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwners`. Commit's clone-only retry and later isolated owner close are still present; snapshot A/B callbacks are absent from the final event list. Do not weaken `isClosedAndClean` or remove in-flight deduplication without proving the snapshot owner state transition. Trace Begin snapshot adoption and any cleanup pass that can close the snapshots before Commit.
 
 No local Go tests were run. CI/Actions ignored; no new test file added.
+
+
+## 2026-12-26 — Latest lifecycle cleanup report (146 failures)
+
+The latest local report retains three unresolved ownership failures: Host typed object-array CAS conflict (AddRef=5/Release=4), failed Class_Initialize cleanup (duplicate Static B/A first-pass Release attempts), and Automation Owned Reference Commit (snapshot-B/A callbacks absent). Remote main was inspected at `2a12ca0367f42a170cad292513931208f0bbeba3`.
+
+No speculative production change was made. Runtime Commit already captures snapshot owners and their original sequences across its clone-only retry; the remaining question is whether those owners become clean or are otherwise discharged during that retry/reentrant callback boundary before isolated cleanup. Interpreter work remains an identity-tracing task: separate staged array clone ownership from alias-cell publication, and separate Static/frame-owned ByVal clones from caller-side argument bindings.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Host typed object-array CAS cleanup | Open; owner identity trace required | 75% |
+| Failed Class_Initialize cleanup | Open; duplicate owner path not isolated | 80% |
+| Runtime Commit snapshot cleanup | Open; inspect owner state across clone-only retry | 85% |
+| Focused local tests | Pending; not run in this environment | 0% |
+| Full local Go suite | Latest user report: 146 failures; rerun pending | 0% |
+
+No local Go test pass is claimed. CI/Actions are ignored.
