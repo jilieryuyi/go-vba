@@ -2884,3 +2884,6 @@ The retry is now conditional: it is allowed only when Commit was rejected during
 | Runtime/full suite | Pending | Not run here |
 
 No Go tests were run in this pass. No pass is claimed. CI/Actions are ignored.
+
+
+Added `TestAutomationOwnedReferenceStageBatchRetriesOrdinaryPartialCloneAfterRejectedCommit` to the existing Runtime test file. It verifies the sole immediate-retry exception: a Commit rejected while StageBatch is still cloning authorizes one retry after an ordinary partial-Clone cleanup error, provided no cleanup was active at batch admission. Test is committed but not executed here.
