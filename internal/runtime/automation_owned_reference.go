@@ -713,6 +713,11 @@ type AutomationOwnedReferenceTransaction struct {
 	// cleanupRetryDeferred records a retry invoked while another pass was active.
 	// LifecycleStatus stays incomplete until a later non-overlapping pass verifies quiescence.
 	cleanupRetryDeferred bool
+	// retryImmediateAfterTerminalCleanup records an explicit RetryCleanup request
+	// made while Commit's isolated published-owner Release callback is active.
+	// Commit may then drain re-entrant rejected Stage owners after that callback
+	// returns, without changing the default failed-owner isolation boundary.
+	retryImmediateAfterTerminalCleanup bool
 	snapshots map[*AutomationOwnedReferenceCell]automationOwnedReferenceSnapshot
 	staged map[*AutomationOwnedReferenceCell]*AutomationOwnedValue
 	pending []*AutomationOwnedValue
@@ -1571,6 +1576,7 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 			// the terminal quiescence handoff when Rollback/Commit raced this
 			// admitted batch. StageBatch itself must not repeat the Release.
 			var cloneErr *AutomationCloneError
+			retryPartialCloneAfterBatch := false
 			if errors.As(err, &cloneErr) && cloneErr != nil && cloneErr.Cleanup != nil {
 				tx.mu.Lock()
 				cloneErr.deferFirstRetry = true
@@ -1578,6 +1584,11 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 				if cleanupInFlightAtAdmission {
 					tx.retryDeferredCloneAtQuiescence = true
 				}
+				// A rejected Commit or a concurrently admitted peer StageBatch
+				// establishes a transaction-level retry boundary for this
+				// failed partial Clone. A lone failed StageBatch still leaves
+				// its second attempt to explicit RetryCleanup.
+				retryPartialCloneAfterBatch = tx.retryCloneAfterConcurrentCommit || tx.activeStageBatches > 1
 				if tx.retryCloneAfterConcurrentCommit {
 					tx.retryCloneAfterConcurrentCommit = false
 				}
@@ -1595,6 +1606,13 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 			// successful peers now, but leave the failed scope queued for the
 			// explicit retry boundary (or a terminal quiescence handoff).
 			cleanupErr := tx.closeOwnersIsolated(owners)
+			if retryPartialCloneAfterBatch {
+				// This retry belongs to the transaction-level overlap boundary,
+				// not to every failed StageBatch. Clone scopes are identity-
+				// claimed, so this can safely overlap an unrelated peer Clone.
+				_, retryErr := tx.retryCleanupStatusMode(true, false)
+				cleanupErr = errors.Join(cleanupErr, retryErr)
+			}
 			return errors.Join(stageErr, cleanupErr)
 		}
 		tx.mu.Lock()
@@ -1865,13 +1883,17 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	// their first Release attempt only after the original batch's outcome is
 	// known, so a failed original cleanup preserves the re-entrant queue.
 	closeErr := tx.closeOwnersIsolated(ownersToClose)
-	// If the published-owner batch completed cleanly, make one initial
-	// cleanup attempt for rejected Stage candidates queued by its callbacks.
-	// When the original batch itself failed, preserve both obligations for
-	// the caller's explicit RetryCleanup boundary; this keeps its original
-	// failure visible without advancing re-entrant work out of order.
+	// A RetryCleanup request made while the terminal Release callback was
+	// active explicitly asks Commit to merge the re-entrant immediate queue
+	// after that callback exits. Without that overlapping request, a failed
+	// published-owner cleanup keeps the re-entrant queue isolated for the
+	// caller's later explicit retry.
+	tx.mu.Lock()
+	retryImmediate := tx.retryImmediateAfterTerminalCleanup
+	tx.retryImmediateAfterTerminalCleanup = false
+	tx.mu.Unlock()
 	var immediateErr error
-	if closeErr == nil {
+	if closeErr == nil || retryImmediate {
 		immediateErr = tx.closeImmediateOwnersIsolated()
 	}
 	// Commit is also the terminal boundary for an eligible partial Clone
@@ -2305,6 +2327,13 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatusMode(allowDefer
 	// previously queued obligations. Reentrant or concurrent retries wait for
 	// that batch to finish rather than consuming the older queue out of order.
 	if tx.activeTerminalCleanupOperations != 0 {
+		// An explicit retry that overlaps Commit's terminal Release callback
+		// requests a post-callback drain of re-entrant rejected Stage owners.
+		// Record the request before returning non-blockingly; Commit consumes
+		// this signal after its isolated published-owner batch has completed.
+		if tx.state == AutomationOwnedReferenceTransactionCommitted && len(tx.pendingImmediate) != 0 {
+			tx.retryImmediateAfterTerminalCleanup = true
+		}
 		tx.mu.Unlock()
 		return false, nil
 	}
