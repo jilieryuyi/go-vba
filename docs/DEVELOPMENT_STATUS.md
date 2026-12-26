@@ -1,3 +1,41 @@
+## 2026-12-26 — Reconcile 140-failure interpreter report
+
+Latest user-provided local result: `go test ./... -json -timeout=300s` exceeded 5m15s and exited 1; 140 failures reported. Three retained interpreter failures:
+- `TestClassMethodByRefForwardsAliasedIndexedPropertyArguments`: nested ByRef forwarding loses the indexed Property Get argument; getter reports omitted required parameter `index`.
+- `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences`: owned-reference accounting reports AddRef=5, Release=4 after CAS conflict and teardown.
+- `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures`: duplicate cleanup callbacks (attempt counts fieldA/fieldB=3, staticA/staticB=4) and order `staticB staticB staticA staticA fieldB fieldA...`, rather than one attempt per owned value per lifecycle pass.
+
+### Source review and changes
+
+- [x] Re-read the ByRef argument binder and l-value resolver. Indexed class properties are represented by a proxy in `lvalue.go`; it captures the evaluated index arguments in the getter/setter closures. The observed missing index therefore likely occurs when that proxy is forwarded through a procedure parameter cell, not in the initial syntax-to-index conversion. The precise alias-cell transition still needs local reproduction.
+- [x] Re-read the class instance initialization rollback and disposal paths. Method Static Environments are children of the instance fields Environment; constructor rollback closes Static subtrees, then separately calls `cleanupInitializationArguments` for caller-side ByVal bindings. The duplicate callback trace requires determining whether a single owned clone is represented in both the activation frame and the initialization-argument cleanup ledger before changing ownership.
+- [x] Re-read the Host typed-array conflict regression. The test stages two replacement object references through a shared versioned array transaction, forces CAS conflict, and verifies failed Release retry at Context teardown. The one-reference gap is likely in staged array candidate/rollback ownership; no production change made without confirming which clone is absent from the cleanup ledger.
+- [x] Added diagnostics to the existing three interpreter test files: ByRef failure now records a post-failure indexed getter read; Host array failure reports per-object Release attempts and remaining injected failures; initialization failure reports the complete attempt/cause ledgers.
+- [ ] Reconcile local checkout with remote `main` and run each focused test with `-count=1`; capture actual source HEAD and worktree status.
+- [ ] Trace ByRef alias forwarding through the outer parameter cell and preserve the indexed-property proxy's original getter/setter argument snapshot across each forwarding frame.
+- [ ] Trace typed-array replacement AddRef candidates through transaction staging, CAS rejection, and retry queue publication; ensure each acquired reference has exactly one owner/cleanup obligation.
+- [ ] Determine duplicate initialization cleanup identity between activation-frame variables and `initializationFrames[].arguments`; release each distinct acquired reference exactly once per pass while retaining failures.
+- [ ] Run the focused tests, then the local full suite with an appropriate timeout. CI/Actions results are ignored.
+
+### Progress
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Indexed-property ByRef forwarding | Resolver/binder reviewed; alias transition not yet reproduced; test diagnostic added | Diagnosis 65%; fix pending |
+| Host typed object array CAS cleanup | Test transaction path reviewed; missing owner not isolated; test diagnostic added | Diagnosis 55%; fix pending |
+| Class Initialize duplicate cleanup | Static subtree and argument cleanup path reviewed; ownership overlap not yet proven; test diagnostic added | Diagnosis 65%; fix pending |
+| Test organization | Reused existing three interpreter test files | 100% |
+| Focused/full Go verification | Not runnable from GitHub editing tools; no pass claimed | 0% |
+
+Commits:
+- `9612768c` — add ByRef indexed-property post-failure diagnostics.
+- `e0f68e67` — add per-object Host array cleanup diagnostics.
+- `568a2dc` — add initialization cleanup ledger diagnostics.
+
+The reported failure count improved from 142 to 140, but the full suite timed out and remains failing. No production code changed in this pass: each of the three failures involves ownership/aliasing behavior where a speculative change could mask a leak or double Release. CI/Actions are not consulted.
+
+---
+
 ## 2026-12-26 — Cross-project Class autoload and Implements fixes
 
 - [x] Made imported Public Enums visible to class declaration type validation through the retained `referencedEnums` imports. This closes the gap where an Enum import succeeded but a Class procedure signature still reported the type as unavailable.
