@@ -1,3 +1,32 @@
+## 2026-12-26 — 140-failure report predates committed diagnostics
+
+The latest supplied local run still reports 140 failures and a >5m15s timeout. Its three retained failure messages exactly match the pre-diagnostic assertions, not the current test sources on `main`:
+- `TestClassMethodByRefForwardsAliasedIndexedPropertyArguments` currently appends the post-failure `value.Item(2)` read result and read error to its fatal message. The supplied log ends immediately after the VBA error 449.
+- `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences` currently appends per-object Release attempts and remaining injected failures. The supplied log contains only `AddRef=5 Release=4`.
+- `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures` currently appends the complete attempts and causes maps to the per-resource count failure. The supplied log has the old compact message; its cleanup-order assertion is also the old unexpanded form.
+
+The corresponding diagnostic changes are already on `main` (commits `9612768c`, `e0f68e67`, `568a2dc`). Current `main` HEAD at this reconciliation is `03988e6b3c2f820b75d17a0de5b7225523b2f4a1`. Therefore this 140-failure report cannot be treated as a reproduction against current `main`; likely causes are an older local checkout or stale/cached test output. Do not change production code or reinterpret the reported reference counts until the exact tested revision is established.
+
+- [x] Compared all three supplied assertion messages with the current committed test sources.
+- [x] Confirmed the diagnostic versions exist on remote `main`.
+- [x] Recorded current remote `main` HEAD.
+- [ ] On the local machine, capture `git rev-parse HEAD`, `git status --short`, and `git log -1 --oneline`; update the checkout to the intended `main` commit before running tests.
+- [ ] Run the three focused tests with `-count=1` against that exact revision and provide the complete output, including the expanded diagnostics.
+- [ ] Only after those tests reproduce on the exact current revision, trace and fix the corresponding production ownership/alias path.
+- [ ] Re-run the full local suite with a timeout that permits completion. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Stale-checkout reconciliation | Old assertion text identified in all three reported tests | 100% diagnosis |
+| ByRef indexed-property forwarding | Current-main reproduction not established | Fix pending |
+| Host typed object array CAS cleanup | Current-main reproduction not established | Fix pending |
+| Class Initialize cleanup duplication | Current-main reproduction not established | Fix pending |
+| Focused/full local tests | Requires execution on identified local HEAD | 0% |
+
+Verification boundary: remote source inspection only. No Go tests were run here and no test pass is claimed. CI/Actions remain ignored.
+
+---
+
 ## 2026-12-26 — Reconcile 140-failure interpreter report
 
 Latest user-provided local result: `go test ./... -json -timeout=300s` exceeded 5m15s and exited 1; 140 failures reported. Three retained interpreter failures:
