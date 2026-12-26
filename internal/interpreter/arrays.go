@@ -471,11 +471,18 @@ func (c *EvaluationContext) evaluateArrayBuiltin(name string, arguments []*ast.A
 			}
 			values[i] = value
 		}
-		// Transfer the evaluated argument graphs into the result. The ordinary
-		// ArrayWithLowerBound constructor is a borrowed value-copy operation and
-		// Variant.Clone deliberately drops object-reference ownership metadata.
-		// This constructor makes the returned array the cleanup owner.
-		return runtime.ArrayWithLowerBoundOwned(values, int64(c.Options.Base)), true, nil
+		// The result must own fresh references for every object stored in the
+		// array. ArrayWithLowerBound makes a borrowed value copy; the ownership-
+		// aware clone then retains the complete nested object-reference graph.
+		result, cloneErr := runtime.CloneOwnedObjectReferences(runtime.ArrayWithLowerBound(values, int64(c.Options.Base)))
+		cleanupErr := releaseEvaluatedValues()
+		if cloneErr != nil {
+			return runtime.Variant{}, true, errors.Join(cloneErr, cleanupErr)
+		}
+		if cleanupErr != nil {
+			return runtime.Variant{}, true, errors.Join(cleanupErr, c.releaseAssignmentTemporary(result))
+		}
+		return result, true, nil
 	case "lbound", "ubound":
 		if len(arguments) < 1 || len(arguments) > 2 || arguments[0] == nil || arguments[0].Value == nil || arguments[0].Name != "" {
 			return runtime.Variant{}, true, fmt.Errorf("%w: %s expects an array and optional dimension", ErrUnsupportedArgument, name)
