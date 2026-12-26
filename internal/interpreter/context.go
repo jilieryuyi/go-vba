@@ -347,6 +347,8 @@ type EvaluationContext struct {
 	closeActive              atomic.Bool
 	teardownDepth            atomic.Int32
 	classRegistrationMu       sync.Mutex
+	initializingClassMu       sync.Mutex
+	initializingClassInstance *classInstance
 	classInstancesMu         sync.Mutex
 	classInstances           []*classInstance
 	foreignClassOwnersMu     sync.Mutex
@@ -456,6 +458,40 @@ pendingLValueCleanup []trackedVariantCleanup
 	pendingCallSite          source.Span
 	random                   *rand.Rand
 	lastRandom               float32
+}
+
+
+// pushInitializingClassInstance identifies the constructor whose initializer
+// is currently running. currentObject is normally sufficient, but Host and
+// nested invocation adapters can temporarily replace that cursor. Keeping an
+// explicit scoped fallback ensures nested activation cleanup is still owned
+// by the constructor rollback transaction.
+func (c *EvaluationContext) pushInitializingClassInstance(instance *classInstance) func() {
+	if c == nil {
+		return func() {}
+	}
+	c.initializingClassMu.Lock()
+	previous := c.initializingClassInstance
+	c.initializingClassInstance = instance
+	c.initializingClassMu.Unlock()
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			c.initializingClassMu.Lock()
+			c.initializingClassInstance = previous
+			c.initializingClassMu.Unlock()
+		})
+	}
+}
+
+func (c *EvaluationContext) currentInitializingClassInstance() *classInstance {
+	if c == nil {
+		return nil
+	}
+	c.initializingClassMu.Lock()
+	instance := c.initializingClassInstance
+	c.initializingClassMu.Unlock()
+	return instance
 }
 
 // contextManagesEnvironment reports whether environment's cleanup
@@ -3842,6 +3878,9 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 	var invocationClassInstance *classInstance
 	if object, objectErr := c.currentObject.Object(); objectErr == nil {
 		invocationClassInstance, _ = object.(*classInstance)
+	}
+	if invocationClassInstance == nil && c.currentObject.Kind() != runtime.ObjectKind {
+		invocationClassInstance = c.currentInitializingClassInstance()
 	}
 	// This defer is registered before the individual cleanup defers below, so
 	// it observes their complete aggregate while retaining the body error as a
