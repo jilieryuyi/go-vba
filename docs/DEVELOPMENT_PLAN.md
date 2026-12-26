@@ -23354,3 +23354,31 @@ Latest user test report: 8 failures; retained failures include the Host-owned St
 | Remaining five failures | 0% | 0% | Pending | Await full current-main failure report |
 
 No CI/Actions results are used. Remote source edits cannot execute Go tests; no local pass is claimed.
+
+
+## 2026-12-27 — Isolate StageArray lease-cleanup tests from callback inspection leases
+
+Latest user test report: 6 failures; the three retained failures are StageArray callback-scoped lease accounting, retryable snapshot cleanup, and panic cleanup.
+
+### Root cause
+
+- `nativeLeaseObservingArrayStageTransaction.StageArray` used `ArrayAt` solely to inspect the callback element's object identity. `ArrayAt` intentionally creates a new owned native-reference lease.
+- That diagnostic lease was closed inside the callback, adding an unrelated Release to the callback total. More importantly, it consumed one of `failuresRemaining` in the retry test, causing the callback itself to fail before the adapter could exercise its two-snapshot cleanup retry path.
+- The panic regression likewise counted the temporary diagnostic retain/release, obscuring the adapter's actual callback snapshot ownership balance.
+
+### Changes
+
+- [x] Replace the callback's identity-only `ArrayAt` read with `Elements`, which returns semantic inspection copies and does not acquire a native lease.
+- [x] Keep the callback's object-identity assertion while ensuring injected Release failures are consumed only by the adapter's cleanup path.
+- [x] Correct the panic test to expect four snapshot retains and three snapshot releases after the callback panic; source-owned references are then released separately.
+- [ ] Run the three focused StageArray tests with `-count=1`.
+- [ ] Run adjacent Host transaction tests and `go test ./... -json -timeout=300s`; review the three omitted failures. Ignore CI/Actions.
+
+| Work item | Diagnosis | Test/code change | Local verification | Status |
+|---|---:|---:|---:|---|
+| Callback-scoped StageArray release count | 100% | 100% | Pending | Identity inspection no longer creates an extra lease |
+| Retry both StageArray snapshots before Host Close | 100% | 100% | Pending | Injected failures now target adapter cleanup, not callback diagnostics |
+| StageArray panic cleanup balance | 100% | 100% | Pending | Assertion matches four callback snapshot retains / three releases |
+| Remaining three failures | 0% | 0% | Pending | Await latest test output |
+
+No production ownership implementation was changed: the extra lease was created by a test-only identity inspection, not by StageArray snapshot acquisition. No Go test execution is available through the remote GitHub editor; validation remains pending.
