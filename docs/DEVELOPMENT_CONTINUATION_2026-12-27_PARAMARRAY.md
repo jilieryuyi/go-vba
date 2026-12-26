@@ -145,3 +145,21 @@ Interpretation:
 - If all prior layers pass but full suite exits 1, retain the complete JSONL and any stderr separately; the summary tool may be dropping non-test output.
 
 No new source change is justified yet. CI/Actions remain ignored.
+
+
+## 2026-12-27 — Toolchain-version gate for zero-test exit
+
+The same exit-1 / zero-failure summary was supplied again, without raw command output. The repository `go.mod` explicitly requires Go 1.23. Before any source edits, verify that the local runner is using Go 1.23 or newer and can select/download the required toolchain.
+
+Please provide the literal output of this minimal block first:
+
+```powershell
+go version
+go env GOTOOLCHAIN GOTOOS GOARCH GOMOD GOPROXY GOFLAGS
+go list ./...
+"GO_LIST_EXIT=$LASTEXITCODE"
+```
+
+If the Go version is below 1.23, use Go 1.23+; if `GOTOOLCHAIN` is `auto`, check whether toolchain download is blocked by the configured proxy/network. If `go list` fails, its raw diagnostic is the next actionable error. A zero-failure summary is not enough to infer or patch an interpreter defect.
+
+No source or test logic is changed in this follow-up. CI/Actions remain out of scope.
