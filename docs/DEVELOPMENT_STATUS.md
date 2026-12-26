@@ -4025,3 +4025,23 @@ Commit: 7295314a59689a95c3ca595aa78cdb12d2ff5ffe.
 | Focused/full local tests | 0% | 0% | Not run |
 
 Commits: 9d3f33c61c1d95b1456a3685beb44fdbc0928bdb, 9f14116614957fbabccb073771444eff8ec38920, 91f3e0617fb942375155ebe4d0d1afcfd9d51f3a.
+
+
+## 2026-12-26 — Repeated filesystem diagnostics / checkout mismatch
+
+- [x] Rechecked current GitHub main: Lock fixture sets Binary + ReadWrite; GetAttr assertions expect Integer; Kill delegates plain Stat fs.ErrNotExist to RemoveFile and preserves provider error classification.
+- [x] Confirmed the repeated three diagnostics are stale/inconsistent with the current main source; no duplicate production patch was applied.
+- [ ] Synchronize local checkout to latest origin/main and confirm `git rev-parse HEAD` plus clean/known worktree.
+- [ ] Rerun focused filesystem tests, then full `go test ./...`.
+- [ ] Continue from fresh diagnostics; the other 106 failures remain unreported.
+
+| Item | Code progress | Verification | Status |
+|---|---:|---:|---|
+| Prior Lock fixture correction | 100% | 0% | Present on main; current failure contradicts source |
+| Prior Kill classification fix | 100% | 0% | Present on main; current failure contradicts source |
+| Prior GetAttr Integer expectation | 100% | 0% | Present on main; current failure contradicts source |
+| Local checkout synchronization | 0% | 0% | User-side action required |
+| Other 106 failures | 0% | 0% | Diagnostics omitted |
+| Focused/full tests on current main | 0% | 0% | Not run |
+
+No implementation commit in this update. Prior relevant commits: `9d3f33c61c1d95b1456a3685beb44fdbc0928bdb`, `9f14116614957fbabccb073771444eff8ec38920`, `91f3e0617fb942375155ebe4d0d1afcfd9d51f3a`.
