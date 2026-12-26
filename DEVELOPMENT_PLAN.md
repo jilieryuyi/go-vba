@@ -1,5 +1,15 @@
 
 
+## 2026-12-27 — Windows WAL replacement test fixture correction
+
+- [x] Investigate the new failure at the fixture assertion before marker creation.
+- [x] Confirm Windows production identity comparison uses `sameWindowsTransactionStoreDirectoryIdentity`, including creation time, while generic `os.SameFile` alone can treat a recycled directory file ID as the same entry.
+- [x] Restrict the generic `os.SameFile` fixture assertion to non-Windows targets; Windows still exercises the production creation-time identity guard.
+- [ ] Re-run `go test . -run '^TestWALWriterLeaseMarkerCreationRejectsReplacedParentDirectory$' -count=1 -v` on Windows and the non-Linux platform matrix.
+- [ ] Re-run adjacent WAL tests and `go test ./... -json -timeout=300s`.
+
+Commit: `72cfe02e785b200ae0d582579d2e74cc268415e3`. Static source verification only; no Go tests executed remotely. Ignore CI/Actions.
+
 ## 2026-12-27 — Follow-up: Windows WAL lease directory identity reuse
 
 - [x] Revisit the non-Linux WAL lease marker regression after the next full-suite report contained zero test cases.
