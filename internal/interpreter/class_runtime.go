@@ -3837,8 +3837,8 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 					if !runtime.HasOwnedObjectReferences(owned) {
 						continue
 					}
-					if cleanupErr := closeOwnedObjectReferencesSafely(owned); cleanupErr != nil {
-						if o.context != nil {
+					if cleanupErr, released := closeOwnedObjectReferencesRetryOnceSafely(owned); cleanupErr != nil {
+						if !released && o.context != nil {
 							o.context.pendingVariantCleanup = append(o.context.pendingVariantCleanup, o.context.trackVariantCleanup(owned))
 						}
 						memberErr = errors.Join(memberErr, fmt.Errorf("release staged Host ByRef group snapshot: %w", cleanupErr))
@@ -3939,8 +3939,8 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 					previous := group.value
 					group.value = next
 					if runtime.HasOwnedObjectReferences(previous) {
-						if cleanupErr := closeOwnedObjectReferencesSafely(previous); cleanupErr != nil {
-							if o.context != nil {
+						if cleanupErr, released := closeOwnedObjectReferencesRetryOnceSafely(previous); cleanupErr != nil {
+							if !released && o.context != nil {
 								o.context.pendingVariantCleanup = append(o.context.pendingVariantCleanup, o.context.trackVariantCleanup(previous))
 							}
 							stagedGroupValueCleanupErr = errors.Join(stagedGroupValueCleanupErr, cleanupErr)
@@ -4929,6 +4929,19 @@ func (o *classInstance) retainPendingArgumentCell(cell *variable) {
 // retryTemporaryArgumentCellSafely isolates each temporary argument's
 // release callbacks. A panic must not escape after its queue batch has been
 // detached, otherwise the current cell and every later sibling would be lost.
+// closeOwnedObjectReferencesRetryOnceSafely retries a transient Release
+// failure immediately while the exact Variant graph is still in scope. The
+// original error remains observable even when the retry succeeds; callers only
+// transfer the graph to the context queue when both attempts fail.
+func closeOwnedObjectReferencesRetryOnceSafely(value runtime.Variant) (error, bool) {
+	firstErr := closeOwnedObjectReferencesSafely(value)
+	if firstErr == nil {
+		return nil, true
+	}
+	retryErr := closeOwnedObjectReferencesSafely(value)
+	return errors.Join(firstErr, retryErr), retryErr == nil
+}
+
 func retryTemporaryArgumentCellSafely(cell *variable) (err error) {
 	if cell == nil {
 		return nil
