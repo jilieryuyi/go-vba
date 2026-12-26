@@ -9675,3 +9675,20 @@ No Go tests were executed through GitHub source access.
 | Binary ANSI expected bytes | Binary subtest omits Random descriptor | Report has old/reversed expectation |
 
 **Verification boundary:** Current remote source was inspected; Go tests were not run here. CI/Actions are ignored.
+
+## 2026-12-26 — Fix Input # unquoted field termination
+
+- [x] Root cause: the unquoted-field scanner in `readInputFieldFileNumber` treated EOF as an unterminated String even after consuming a non-empty field. This broke ordinary unquoted String fields at EOF and prevented declared Boolean/Date values from reaching their normal coercion rules.
+- [x] Root cause: the scanner treated CR/LF as payload for every unquoted field. A field such as `not-true\r\n` therefore absorbed the record ending and then failed at EOF instead of coercing to Boolean False; undelimited Date text similarly failed before Date coercion could report the expected Overflow.
+- [x] Changed the unquoted-field scanner so a non-empty field terminates successfully at EOF, comma, or physical CR/LF record boundary. CRLF is consumed as one boundary; when CR is followed by a non-LF byte, the stream position is restored so the next field/read retains that byte. Existing quoted-field parsing and comma-based trailing-empty tracking remain unchanged.
+- [ ] Run focused regressions: `go test ./internal/interpreter -run 'TestInputFileBooleanAndDateDeclaredTypeRules|TestInputFileReadsUnquotedStringField|TestInputFileReadsFieldsAcrossPhysicalRecords|TestInputFileUsesDeclaredTypeFieldBoundaries|TestInputFileDateFieldBoundaries' -count=1 -v`.
+- [ ] Run adjacent Input # String/Variant, quoted-field, CRLF/LF, EOF, and non-seekable/custom-stream tests, then `go test ./internal/interpreter` and `go test ./... -timeout=300s`. Ignore CI/Actions.
+
+| Work item | Implementation | Source review | Local test verification | Status |
+|---|---:|---:|---:|---|
+| Unquoted Input # EOF boundary | 100% | Pending reread | 0% | Implemented, pending local tests |
+| Unquoted Input # CR/LF boundary | 100% | Pending reread | 0% | Implemented, pending local tests |
+| Boolean/Date declared-type coercion | Existing coercion retained | Pending reread | 0% | Unblocked, pending local tests |
+| Interpreter/full Go regression suite | 0% | N/A | 0% | Pending |
+
+**Verification boundary:** Production change committed to `main`; Go tests were not executed in this environment. CI/Actions are ignored.
