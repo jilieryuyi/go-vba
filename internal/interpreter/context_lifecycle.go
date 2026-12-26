@@ -60,6 +60,7 @@ func (c *EvaluationContext) beginClassHostOperation() (func(), error) {
 		return nil, ErrEvaluationContextClosed
 	}
 	c.activeOperations++
+	c.activeClassHostOperations.Add(1)
 	c.operationMu.Unlock()
 	var releaseOnce sync.Once
 	return func() {
@@ -69,6 +70,7 @@ func (c *EvaluationContext) beginClassHostOperation() (func(), error) {
 				c.activeOperations--
 			}
 			c.operationMu.Unlock()
+			c.activeClassHostOperations.Add(-1)
 		})
 	}, nil
 }
@@ -155,7 +157,15 @@ func (c *EvaluationContext) sealOperationsForClose() error {
 // ensureOpen prevents a context from being reused once teardown has started.
 // Close remains callable while closing so failed releases can be retried.
 func (c *EvaluationContext) ensureOpen() error {
-	if c == nil || c.closedState.Load() || (c.closingState.Load() && c.teardownDepth.Load() == 0) {
+	if c == nil || c.closedState.Load() {
+		return ErrEvaluationContextClosed
+	}
+	// A Host callback may request Close while a class-member transaction is
+	// binding arguments. The already-admitted transaction must still execute
+	// its VBA body and publish ByRef values; new Host transactions are rejected
+	// by beginClassHostOperation after closing starts.
+	if c.closingState.Load() && c.teardownDepth.Load() == 0 &&
+		(c.activeClassHostOperations.Load() == 0 || c.activeProcedureInvocations.Load() == 0) {
 		return ErrEvaluationContextClosed
 	}
 	return nil
