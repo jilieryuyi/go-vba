@@ -1435,7 +1435,7 @@ func TestPublicHostTransactionAdapterCloseWaitsForActiveStageArray(t *testing.T)
 	if tx.closeCalls != 1 { t.Fatalf("Host Close calls after StageArray exits = %d, want 1", tx.closeCalls) }
 	if err := runtimebridge.CloseOwnedObjectReferences(source); err != nil { t.Fatalf("close source array: %v", err) }
 	if err := runtimebridge.CloseOwnedObjectReferences(metadata.ElementDefault.inner); err != nil { t.Fatalf("close source metadata default: %v", err) }
-	if owner.releases != 4 { t.Fatalf("final native releases = %d, want 4", owner.releases) }
+	if owner.releases != 5 { t.Fatalf("final native releases = %d, want 5 (two callback snapshot leases, one ArrayAt inspection lease, and two source leases)", owner.releases) }
 }
 
 type reentrantStageCleanupOwner struct {
@@ -4364,8 +4364,8 @@ func TestPublicHostTransactionAdapterStageScalarNestedUDTUsesCallbackScopedNativ
 			if tx.referenceObject != owner || tx.arrayObject != owner {
 				t.Fatal("scalar Stage callback did not preserve nested UDT object identity")
 			}
-			if owner.releases-baselineReleases != 2 {
-				t.Fatalf("callback snapshot Release delta = %d, want 2",
+			if owner.releases-baselineReleases != 3 {
+				t.Fatalf("callback and ArrayAt inspection Release delta = %d, want 3 (two callback snapshot leases plus one observer inspection lease)",
 					owner.releases-baselineReleases)
 			}
 			if len(adapter.pendingStageCleanup) != 0 || len(adapter.pendingCloneCleanup) != 0 {
