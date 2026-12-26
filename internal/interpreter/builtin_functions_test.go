@@ -767,18 +767,26 @@ func TestVBAIIfIntrinsicAndEagerEvaluation(t *testing.T) {
 		expression string
 		wantText   string
 		wantNumber int64
+		wantKind   runtime.Kind
 		text       bool
+		checkKind  bool
 	}{
 		{expression: `IIf(True, "selected", "other")`, wantText: "selected", text: true},
 		{expression: `IIf(False, "other", "selected")`, wantText: "selected", text: true},
 		{expression: `IIf(1 = 1, 42, 99)`, wantNumber: 42},
 		{expression: `IIf(1 = 2, 42, 99)`, wantNumber: 99},
-		{expression: `IIf(True, Null, Empty)`, wantText: ""},
+		{expression: `IIf(True, Null, Empty)`, wantKind: runtime.NullKind, checkKind: true},
 	}
 	for _, test := range cases {
 		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
 		if err != nil {
 			t.Errorf("%s: %v", test.expression, err)
+			continue
+		}
+		if test.checkKind {
+			if got := value.Kind(); got != test.wantKind {
+				t.Errorf("%s kind = %s, want %s", test.expression, got, test.wantKind)
+			}
 			continue
 		}
 		if test.text {
