@@ -1061,44 +1061,17 @@ func (layout VBAUDTStreamLayout) DecodeRandom(data []byte) (map[string]runtime.V
 // variable-length descriptors; Variant arrays can fail after consuming a
 // recognized element descriptor/payload prefix. In either case, a parent must
 // not publish a partial byte count or field map when any member fails.
-func vbaUDTStreamLayoutRequiresAtomicDecode(layout VBAUDTStreamLayout) bool {
-	for _, field := range layout.Fields {
-		if field.DynamicArray || (field.FixedArray && field.ElementKind == runtime.EmptyKind) {
-			return true
-		}
-		if field.Nested != nil && vbaUDTStreamLayoutRequiresAtomicDecode(*field.Nested) {
-			return true
-		}
-		if field.ElementNested != nil && vbaUDTStreamLayoutRequiresAtomicDecode(*field.ElementNested) {
-			return true
-		}
-	}
-	return false
-}
-
 func (layout VBAUDTStreamLayout) DecodeRandomWithCodec(data []byte, codec VBAFileTextCodec) (map[string]runtime.Variant, int, error) {
 	validated, err := NewVBAUDTStreamLayout(layout.Name, layout.Fields)
 	if err != nil { return nil, 0, err }
 	validated.TypeIdentity = layout.TypeIdentity
 	values := make(map[string]runtime.Variant, len(validated.Fields))
-	// Dynamic arrays carry their own descriptor and variable-length element
-	// payloads. Treat a UDT containing one as a decode transaction: publishing
-	// a consumed prefix after a later member fails would expose a record whose
-	// dynamic member was already accepted but whose enclosing value is invalid.
-	// Inspect the caller-owned declaration before constructor normalization. The
-	// validated snapshot is used for decoding, but normalization of nested
-	// declarations must not erase the parent's transactional failure contract.
-	requiresAtomicDecode := vbaUDTStreamLayoutRequiresAtomicDecode(layout)
 	offset := 0
 	for _, field := range validated.Fields {
 		if offset > len(data) { return nil, 0, fmt.Errorf("VBA UDT stream %s.%s: invalid stream offset", layout.Name, field.Name) }
 		remaining := data[offset:]
 		var value runtime.Variant
 		var consumed int
-		// Keep the current array field's failure boundary explicit at the
-		// dispatch site. The layout-wide predicate below additionally rolls
-		// back earlier fields when a later member fails.
-		atomicArrayField := field.DynamicArray || (field.FixedArray && field.ElementKind == runtime.EmptyKind)
 		if field.Variant {
 			value, consumed, err = decodeVBAFileVariantWithCodec(runtime.Empty(), remaining, true, codec)
 		} else if field.Nested != nil {
@@ -1142,15 +1115,10 @@ func (layout VBAUDTStreamLayout) DecodeRandomWithCodec(data []byte, codec VBAFil
 			if err == nil && field.EnumID != "" { value, err = value.WithEnumType(field.EnumName, field.EnumID) }
 		}
 		if err != nil {
-			// A dynamic Variant array is one indivisible field: its descriptor
-			// and every element payload must validate before the enclosing UDT
-			// can report any consumed bytes. In particular, a valid earlier UDT
-			// member must not make a malformed Variant element look partially
-			// consumed to callers.
-			if requiresAtomicDecode || atomicArrayField {
-				return nil, 0, fmt.Errorf("VBA UDT stream %s.%s: %w", layout.Name, field.Name, err)
-			}
-			return nil, offset + consumed, fmt.Errorf("VBA UDT stream %s.%s: %w", layout.Name, field.Name, err)
+			// A UDT is one decode transaction. Do not expose bytes consumed by
+			// earlier members or by a malformed recognized scalar/composite
+			// payload when any member fails validation.
+			return nil, 0, fmt.Errorf("VBA UDT stream %s.%s: %w", layout.Name, field.Name, err)
 		}
 		if consumed < 1 || consumed > len(remaining) { return nil, 0, fmt.Errorf("VBA UDT stream %s.%s: invalid consumed length %d", layout.Name, field.Name, consumed) }
 		values[field.Name] = value
