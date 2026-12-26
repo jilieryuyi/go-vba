@@ -216,7 +216,19 @@ func TestWindowsRecoveryLeaseMarkerRootRejectsReplacement(t *testing.T) {
 	if err := os.Mkdir(root, 0700); err != nil {
 		t.Fatal(err)
 	}
-	identity, err := os.Stat(root)
+	initialInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Match the production store contract: keep the original directory pinned
+	// and derive the identity from its open handle. A pathname-only Stat does
+	// not prevent Windows from recycling a directory file ID after replacement.
+	rootHandle, err := openHostArgumentTransactionStoreDirectoryPlatform(root, initialInfo)
+	if err != nil {
+		t.Fatalf("pin original recovery lease root: %v", err)
+	}
+	defer rootHandle.Close()
+	identity, err := rootHandle.Stat()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -226,20 +238,39 @@ func TestWindowsRecoveryLeaseMarkerRootRejectsReplacement(t *testing.T) {
 	if err := os.Mkdir(root, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := readRecoveryLeaseMarkerAtRoot(root, identity, "marker.json"); err == nil {
+
+	const markerName = "marker.json"
+	const markerData = "replacement-owner"
+	if err := os.WriteFile(filepath.Join(root, markerName), []byte(markerData), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readRecoveryLeaseMarkerAtRoot(root, identity, markerName); err == nil {
 		t.Fatal("marker reader accepted a replacement root")
 	}
-	if err := removeRecoveryEntryAtRoot(root, identity, "marker.json", nil); err == nil {
+	if err := removeRecoveryEntryAtRoot(root, identity, markerName, []byte(markerData)); err == nil {
 		t.Fatal("marker remover accepted a replacement root")
 	}
-	if err := publishRecoveryLeaseMarkerAtRoot(root, identity, ".temp.tmp", "marker.json", []byte("x")); err == nil {
+	if err := publishRecoveryLeaseMarkerAtRoot(root, identity, ".temp.tmp", "published.json", []byte("x")); err == nil {
 		t.Fatal("marker publisher accepted a replacement root")
+	}
+
+	got, err := os.ReadFile(filepath.Join(root, markerName))
+	if err != nil {
+		t.Fatalf("replacement root marker disappeared: %v", err)
+	}
+	if string(got) != markerData {
+		t.Fatalf("replacement root marker changed: %q", got)
+	}
+	for _, name := range []string{".temp.tmp", "published.json"} {
+		if _, err := os.Lstat(filepath.Join(root, name)); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("replacement root gained %q: %v", name, err)
+		}
 	}
 	entries, err := os.ReadDir(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 0 {
+	if len(entries) != 1 || entries[0].Name() != markerName {
 		t.Fatalf("replacement root was modified: %v", entries)
 	}
 }
