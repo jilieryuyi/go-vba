@@ -23029,3 +23029,24 @@ The latest local run identifies three source-level failures (separate from the r
 | Property Put argument diagnostic | 100% | 0% | Committed; pending local run |
 | VT_DECIMAL ByRef rejection | 100% | 0% | Committed; pending local run |
 | Full local suite | 0% | 0% | Disk-space blocker persists |
+
+
+## 2026-12-26 — Correct native ByRef Decimal support and Property Put diagnostics
+
+- [x] Removed VT_DECIMAL from the native ByRef scalar whitelist. Native DECIMAL replacement semantics are not supported by this builder; both initialized and uninitialized construction now reject the descriptor before allocating native storage.
+- [x] Removed the now-unreachable DECIMAL allocation and write path so the native builder does not advertise or partially implement unsupported DECIMAL semantics.
+- [x] Corrected argument formatting: a Property Put/PutRef value slot is reported as `property value`, without duplicating its typelib formal name (for example, no `parameter "Value"`). Ordinary named parameter diagnostics retain their names.
+- [x] Reused `automation_byref_windows_test.go`, `automation_exception_test.go`, and the existing native invoke regression in `automation_invoke_windows_test.go`; no new test files.
+- [ ] Run the three supplied focused regressions on Windows/amd64 after resolving the full `E:\\go-build` volume.
+- [ ] Run adjacent ByRef and Automation argument-diagnostic tests, then the runtime package and full local suite. Ignore CI/Actions.
+- [ ] Record the exact tested HEAD and clean worktree before interpreting any repeated diagnostics.
+
+| Work item | Implementation | Local verification | Progress |
+|---|---:|---:|---:|
+| Reject VT_DECIMAL native ByRef | 100% | 0% | Implemented; pending Windows test |
+| Property Put value diagnostic | 100% | 0% | Implemented; pending focused test |
+| Ordinary named-argument diagnostic | Preserved | 0% | Pending focused test |
+| Focused Windows regressions | 0% | 0% | Blocked by build-volume exhaustion |
+| Runtime/full Go suite | 0% | 0% | Blocked; no test pass claimed |
+
+**Environment note:** The supplied report contains real assertion failures in the three named tests, followed by package compilation failures because the Go build cache volume is full. The latter prevents complete package/full-suite verification and must be resolved independently. CI/Actions are ignored.
