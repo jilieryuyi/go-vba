@@ -12235,3 +12235,32 @@ Latest user-provided local run: `go test ./... -json -timeout=300s` exceeded 5m1
 | CI/Actions | Explicitly ignored | Out of scope |
 
 **Verification boundary:** no Go test execution is available in this GitHub editing session. All changes above are committed to `main`, but focused tests and the full suite remain unverified. No pass is claimed; CI/Actions remain out of scope.
+
+
+## 2026-12-26 — Follow-up fixes from unchanged 122-failure run
+
+The latest user run still reported the same 122-failure count. The retained diagnostics advanced the duplicate-array failure from call binding to execution-time rank validation, proving that alias recognition was reached but the staged proxy retained the caller's old rank metadata. The Array and Host CAS diagnostics remained unchanged.
+
+### AJ. Array result must retain each evaluated object before transfer
+
+- [x] Added `runtime.ArrayWithLowerBoundOwned`, an explicit transfer constructor for already-owned element values.
+- [x] Added `buildOwnedArrayResult` in `internal/interpreter/arrays.go`: it calls `CloneOwnedObjectReferences` for every evaluated element, rolls back earlier retained elements if a later clone fails, and transfers the resulting values into the array without calling metadata-dropping `Variant.Clone`.
+- [x] Routed both the special source-level Array evaluator and registered builtin fallback through the shared helper.
+- [ ] Verify `TestArrayBuiltinTransfersSuccessfulObjectArgumentsToResult` and `TestArrayBuiltinReleasesEarlierObjectArgumentsWhenLaterEvaluationFails`.
+- Commits: `3267bc32`, `6685f81e`, `c6599891`.
+
+### AK. Dynamic duplicate ByRef proxies must not inherit a stale declared rank
+
+- [x] Confirmed the previous change reached the alias proxy path: the latest failure moved from parameter binding to `executeReDim`, where the proxy still carried `arrayRank=1` from the caller's initial `Dim values()` declaration.
+- [x] For a proven duplicate alias group only, dynamic (non-fixed) array proxies now start with `arrayRank=0`. The first ReDim through either alias can establish the new rank; fixed arrays and unaliased dynamic arrays retain their existing validation.
+- [ ] Verify rank-changing ReDim, Preserve, nested forwarding, and ordinary rank mismatch tests.
+- Commit: `1e035a97`.
+
+### AL. Host ByRef cells need an independent retained copy of each invocation snapshot
+
+- [x] Confirmed `snapshot.Clone()` copied the raw object pointer while clearing the ownership metadata, whereas the snapshot itself was separately released by the Host invocation's snapshot cleanup.
+- [x] Host ByRef cells now use `runtime.CloneOwnedObjectReferences(*snapshot)` when initialized from a preflight snapshot. The cell owns and releases this independent retained graph; the preflight snapshot retains its existing cleanup owner.
+- [ ] Verify the Host typed-object-array CAS conflict test, including injected Release retry and final AddRef/Release balance.
+- Commit: `df39c31b`.
+
+**Verification boundary:** these changes are committed but not locally tested in this editing session. The previously reported 122 failures remain the latest observed test result until a new local run is supplied. CI/Actions remain out of scope.
