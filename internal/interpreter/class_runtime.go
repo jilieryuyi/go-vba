@@ -3595,17 +3595,9 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 
 	result, updated, err, invocationPanicValue, invocationPanicked = invokeHostMemberBodySafely(func() (memberResult runtime.Variant, memberUpdated []HostCallArgument, memberErr error) {
 		var stagedArgumentCells []procedureArgument
-		// Read/ReadArray snapshots may transfer an owned object-reference graph
-		// from the adapter. The staged cells and rollback values below use plain
-		// Variant.Clone snapshots, which intentionally do not duplicate that
-		// ownership. Retain each distinct adapter snapshot here until the Host
-		// transaction (including CAS/rollback) has finished, then release it once.
-		var ownedReferenceSnapshots []runtime.Variant
+		var stagedArgumentCells []procedureArgument
 		defer func() {
 			memberErr = errors.Join(memberErr, o.cleanupTemporaryArgumentCells(stagedArgumentCells))
-			for i := len(ownedReferenceSnapshots) - 1; i >= 0; i-- {
-				memberErr = errors.Join(memberErr, closeOwnedObjectReferencesSafely(ownedReferenceSnapshots[i]))
-			}
 		}()
 		arrayMetadataByInput, _, metadataErr := o.context.snapshotHostArrayArgumentMetadata(arrayRequests, arrayIdentities, arrayStorageIdentities)
 		if metadataErr != nil {
@@ -3686,9 +3678,6 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 						readErr = errors.Join(readErr, closeOwnedObjectReferencesSafely(current))
 					}
 					return runtime.Variant{}, updated, fmt.Errorf("snapshot ByRef argument %s: %w", parameter.Name, readErr)
-				}
-				if runtime.HasOwnedObjectReferences(current) {
-					ownedReferenceSnapshots = append(ownedReferenceSnapshots, current)
 				}
 				referenceSnapshotByIdentity[key] = current.Clone()
 			}
