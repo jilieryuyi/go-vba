@@ -1821,14 +1821,16 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 		tx.mu.Unlock()
 		return fmt.Errorf("owned Automation transaction is closed")
 	}
-	// An admitted Stage/StageBatch may still be inside a provider Clone
-	// callback. Commit can publish the already-staged snapshot immediately:
-	// the in-flight operation will observe the terminal state when it returns
-	// and release its late candidate instead of publishing it. Remember the
-	// terminal overlap so a later partial-Clone rollback scope gets one
-	// transaction-level retry after its initial failed cleanup attempt.
+	// Stage and StageBatch are atomic admission operations. In particular, a
+	// StageBatch may be inside partial-Clone rollback after its provider Clone
+	// has failed; publishing the transaction while that rollback is active
+	// would let Commit race the cleanup callback and consume its retry boundary.
+	// Reject without changing transaction state, but remember the overlap so
+	// the admitted StageBatch may perform its one authorized cleanup retry.
 	if tx.activeStages != 0 {
 		tx.retryCloneAfterConcurrentCommit = true
+		tx.mu.Unlock()
+		return fmt.Errorf("owned Automation transaction: Stage operations are in progress")
 	}
 	automationOwnedReferenceCommitMu.Lock()
 	cells := make([]*AutomationOwnedReferenceCell, 0, len(tx.snapshots))
