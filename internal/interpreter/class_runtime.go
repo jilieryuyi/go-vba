@@ -3977,10 +3977,10 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 			cell.publishStagedAliasSnapshot(group.value, false)
 			cell.readValue = func() (runtime.Variant, error) { return group.value.Clone(), nil }
 			cell.writeValue = func(value runtime.Variant, _ ast.AssignmentKind) error {
-				// The staged group value is committed before sibling snapshots
-				// are refreshed. A Release failure while retiring one sibling's
 				// Keep the staged group's object-reference leases independent
-				// from the variable cell that supplied this replacement.
+				// from the variable cell that supplied this replacement. The group
+				// value is committed before sibling snapshots are refreshed, and a
+				// Release failure must not suppress the authoritative Host CAS.
 				next, cloneErr := runtime.CloneOwnedObjectReferences(value)
 				if cloneErr != nil {
 					return fmt.Errorf("retain updated Host ByRef snapshot: %w", cloneErr)
