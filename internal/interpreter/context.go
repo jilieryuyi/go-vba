@@ -3836,6 +3836,7 @@ func sourceByRefAliasProxies(c *EvaluationContext, arguments []procedureArgument
 			// through either alias may replace the shared array with another rank.
 			if proxy.arrayDeclared && !proxy.arrayFixed {
 				proxy.arrayRank = 0
+				proxy.arrayRankMutableAlias = true
 			}
 			proxyCell := proxy
 			proxy.readValue = stage.read
