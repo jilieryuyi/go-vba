@@ -12354,3 +12354,19 @@ The latest user run still reported the same 122-failure count. The retained diag
 - The current `main` implementation of `builtinError` rejects unrecognized negative HRESULTs with `ErrOverflow`, and `registerBuiltInFunctions` maps the `Error` name to that method. The repeated `Error(-1)` failures therefore do not match the current source and strongly suggest the local checkout has not incorporated commit `d2befe07` (or is running a different worktree/binary).
 - Latest supplied full-suite baseline: 121 failures, timed out after 5m15s. Go tests were not run in this editing session; no pass is claimed. CI/Actions remain excluded.
 - Follow-up commit: `fb5707d1`.
+
+
+## 2026-12-26 — Follow-up on repeated 121-failure run
+
+### AU. Retry transient Release failures while staged Host values remain live
+
+- [x] Added `closeOwnedObjectReferencesRetryOnceSafely` for staged Host ByRef group values. It retries one failed Release immediately while the exact Variant graph remains strongly reachable.
+- [x] Applied the retry to superseded staged values and final group snapshot cleanup. The original Release error remains observable (preserving the Host CAS conflict test's error contract); only a second failed attempt transfers the graph to `pendingVariantCleanup`.
+- [ ] Re-run `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences`. Expected effect for the injected one-shot `replacement-a` failure: a second Release attempt occurs before context teardown, balancing the retained reference.
+- The repeated `IIf(True, Null, Empty)` and `Error(-1)` failures still reflect source/test behavior older than current `main`: the current IIf test checks `NullKind`, and current `builtinError` rejects unmapped negative HRESULTs. Confirm the test process is built from the checked-out HEAD and not a stale worktree/binary.
+
+### Verification
+
+- Latest supplied full-suite baseline remains 121 failures, timed out after 5m15s.
+- Follow-up commit: `bdba4171e88507e11c5705f79fbf9aa315c56f34`.
+- Go tests were not run in this editing session. No pass is claimed. CI/Actions remain excluded.
