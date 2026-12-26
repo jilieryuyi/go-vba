@@ -1,0 +1,42 @@
+[CmdletBinding()]
+param(
+    [string]$OutputDirectory = (Join-Path ([System.IO.Path]::GetTempPath()) ("go-vba-test-diagnostics-" + (Get-Date -Format "yyyyMMdd-HHmmss")))
+)
+
+$ErrorActionPreference = "Continue"
+New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
+
+function Invoke-Captured {
+    param(
+        [Parameter(Mandatory = $true)][string]$Name,
+        [Parameter(Mandatory = $true)][string]$Executable,
+        [Parameter(Mandatory = $true)][string[]]$Arguments
+    )
+
+    $logPath = Join-Path $OutputDirectory ($Name + ".log")
+    "COMMAND: $Executable $($Arguments -join ' ')" | Set-Content -Encoding UTF8 $logPath
+    & $Executable @Arguments *> $logPath
+    $exitCode = $LASTEXITCODE
+    "EXIT_CODE=$exitCode" | Set-Content -Encoding UTF8 (Join-Path $OutputDirectory ($Name + ".exit"))
+    Write-Host ("{0}: exit {1} (log: {2})" -f $Name, $exitCode, $logPath)
+}
+
+@(
+    "DATE=$(Get-Date -Format o)"
+    "REPOSITORY_ROOT=$(Get-Location)"
+    "HEAD=$(& git rev-parse HEAD 2>&1)"
+    "GIT_STATUS_BEGIN"
+    (& git status --short 2>&1)
+    "GIT_STATUS_END"
+) | Set-Content -Encoding UTF8 (Join-Path $OutputDirectory "checkout.log")
+
+Invoke-Captured -Name "go-version" -Executable "go" -Arguments @("version")
+Invoke-Captured -Name "go-env" -Executable "go" -Arguments @("env", "GOTOOLCHAIN", "GOOS", "GOARCH", "GOMOD", "GOPROXY", "GOFLAGS")
+Invoke-Captured -Name "go-list" -Executable "go" -Arguments @("list", "./...")
+Invoke-Captured -Name "compile-only" -Executable "go" -Arguments @("test", "-x", "./...", "-run", "^$", "-timeout=300s")
+Invoke-Captured -Name "paramarray-focused" -Executable "go" -Arguments @("test", "./internal/interpreter", "-run", "^TestProcedureParamArrayRejectsNamedParamArrayBeforeEvaluation$", "-count=1", "-v")
+Invoke-Captured -Name "full-test-plain" -Executable "go" -Arguments @("test", "./...", "-count=1", "-timeout=300s", "-v")
+
+Write-Host ""
+Write-Host "Diagnostic logs saved to: $OutputDirectory"
+Write-Host "Share checkout.log plus each .log and .exit file; do not share only the test summary."
