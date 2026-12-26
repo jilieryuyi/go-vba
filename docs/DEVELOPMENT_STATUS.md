@@ -4644,3 +4644,25 @@ Changes:
 Commit: e38045d5 — align Binary Loc and Random seek mismatch fixtures.
 
 No Go tests were executed in this GitHub editing session. Runtime verification pending; CI/Actions ignored.
+
+
+## 2026-12-26 — DatePart week calculation uses VBA civil date
+
+Latest test report adds a DatePart failure: `DatePart("ww", DateSerial(2024, 1, 1), 2, 2)` returned week 53 instead of week 1.
+
+Root cause:
+- `builtinDatePartFunction` converted the argument to `time.Time` but did not normalize it with `vbaCivilDate` before calling `dateWeekNumber`.
+- Week-boundary helpers compare calendar dates against UTC-midnight boundaries. A time carrying a non-UTC local offset could therefore compare as the prior civil day and be assigned to the previous year's final week.
+
+Fix:
+- [x] Normalize DatePart's input through `vbaCivilDate` before week calculations (also keeps all DatePart intervals based on VBA civil fields).
+- [x] Add a focused regression test using 2024-01-01 midnight in a UTC+08 fixed zone, expecting ISO-style first-four-days week 1 when Monday is the first day.
+- [ ] Run focused DatePart tests locally.
+
+Commits:
+- 29b962f3 — normalize DatePart to VBA civil date.
+- 031a600a — cover DatePart week across timezone offsets.
+
+The two file-I/O failures in this report are stale relative to checked-in main: `TestSeekFileNumberRetainsOneBasedBinaryBytePositions` now expects Loc=0 after Seek, and `TestGetPutRejectProviderAbsoluteSeekMismatch` seeds `AAAABBBB` before Random Get record 2. These reported outputs cannot be produced by those current test bodies; verify local HEAD and worktree after syncing before altering them again.
+
+Runtime verification remains pending; no Go tests were run in this GitHub editing session. CI/Actions ignored. The 30 omitted failures remain unclassified.
