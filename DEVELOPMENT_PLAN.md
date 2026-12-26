@@ -12495,3 +12495,12 @@ Latest user-provided local run: `go test ./... -json -timeout=300s` timed out af
 - [ ] Host CAS: identify which replacement-a clone is owned by the array snapshot versus the stage/source-snapshot batches, and inspect the Variant token's dependency readiness at Close. The fixture's Release failure is one-shot and leaves the object retryable, so the absent retry means either the failed graph never entered this queue or the queue was blocked before callback execution.
 - [ ] Concurrent teardown: replace observational overlap detection with a reentrancy-safe execution-frame strategy. Preserve recursive field-release callbacks and the existing concurrent-root regression; do not serialize public ReleaseObject with a plain mutex.
 - Latest reported baseline remains 120 failures with a 5m15s timeout. No local Go tests executed in this session; CI/Actions results excluded.
+
+
+## 2026-12-26 — Reconcile latest builtin and Host-stage regressions
+
+- [x] Corrected the Replace test oracle: replacing both case-insensitive matches in `aBcAb` with `x` produces `xcx`; `xc` incorrectly drops the trailing replacement. The implementation already performed both replacements.
+- [x] Reconciled `Error(number)` with the non-negative VBA error-number domain (0–65535). Negative Long/HRESULT values are rejected as overflow rather than treated as application-defined VBA error numbers. HRESULT-to-VBA conversion remains a separate runtime concern and is no longer exposed through this VBA intrinsic.
+- [x] Corrected the isolated Host stage test's ownership accounting: `initializeOwned` owns the source snapshot plus independent original/current array clones, so there are three Releases during stage close; one failed Release is retried once by Context.Close (four attempts total, three successful).
+- [ ] Re-run targeted builtin and Host stage tests, then the complete suite. No local Go tests executed in this session.
+- Latest user report: 119 failures; overall `go test ./... -json -timeout=300s` exceeds 5m15s. Reported recent failures included Replace expected-value mismatch, negative Error inputs, and the stage cleanup attempt-count assertion.
