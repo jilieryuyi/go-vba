@@ -15233,3 +15233,19 @@ This entry clarifies the final repository policy and corrects diagnostic metadat
 | Root-cause classification and runtime repair | Blocked on raw local logs | 0% |
 
 This change improves diagnosis only. No production code or tests were changed, and no local Go test pass is claimed.
+## 2026-12-27 — Capture Go executable resolution and toolchain-affecting environment
+
+- [x] Reconfirm `main` and inspect the diagnostic script after another summary-only full-suite exit 1 report.
+- [x] Identify missing provenance data: the script recorded `go version` and selected `go env` values, but not all `go` command resolutions or the environment variables that can select/alter the toolchain and module/workspace behavior.
+- [x] Extend `checkout.log` with every `go` command resolution (`CommandType`, `Name`, `Source`, `Definition`) and relevant values: `PATH`, `PATHEXT`, `GOROOT`, `GOPATH`, `GOMODCACHE`, `GOENV`, `GOWORK`, `GO111MODULE`, `GOFLAGS`, `GOTOOLCHAIN`, `CGO_ENABLED`, and `GOPROXY`.
+- [ ] Run the updated script on the affected checkout and inspect `checkout.log` together with the original-cache, package-list, compile-only, and isolated-cache logs.
+- [ ] If multiple Go executables or environment overrides are present, reproduce with the intended toolchain and a controlled environment before changing repository code. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Go executable resolution metadata | Committed (`d3c25c1`) | 100% implementation |
+| Go environment provenance | Committed | 100% implementation |
+| Local diagnostic execution | Pending | 0% verification |
+| Root-cause classification and runtime repair | Blocked on local raw logs | 0% |
+
+This is diagnostic metadata only. No production code or tests were changed, and no local Go test pass is claimed.
