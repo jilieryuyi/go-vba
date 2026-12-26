@@ -866,11 +866,7 @@ func (c *EvaluationContext) arrayElementCellFromBaseCached(name string, base *va
 				// Release callback fails while closing it, transfer the exact
 				// snapshot to the EvaluationContext cleanup queue before this
 				// closure drops its last reference to the Variant.
-				if cleanupErr := closeOwnedObjectReferencesSafely(array); cleanupErr != nil {
-					// Match the Context's established temporary-Variant ownership
-					// protocol: keep the exact graph and a dependency token so Close
-					// can retry the failed Release without losing its owner.
-					c.pendingVariantCleanup = append(c.pendingVariantCleanup, c.trackVariantCleanup(array))
+				if cleanupErr := c.closeTransactionSnapshot(array, "array element assignment"); cleanupErr != nil {
 					if writeCommitted {
 						cleanupErr = markAssignmentCommitted(cleanupErr)
 					}
