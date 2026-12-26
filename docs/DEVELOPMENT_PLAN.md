@@ -1,3 +1,23 @@
+## 2026-12-26 — Fix unquoted Input # String record termination
+
+- [x] Reproduced the shared cause from the current remote source: the unquoted-field scanner treated CR/LF as a terminator only when the target was not String. Unquoted String fields therefore kept reading through the physical record boundary and failed with `unterminated unquoted field` at EOF.
+- [x] Changed the shared unquoted-field scanner so CR/LF terminates unquoted fields for every destination type. Comma remains a field separator; quoted String parsing remains separate and can retain embedded line endings.
+- [x] Kept coverage in the existing module test files. The existing `TestInputFieldRetriesTransientEmptyRead` and `TestSeekFileNumberClearsPendingInputState` fixtures use `ok\n` and `abc\n`, respectively; `TestInputFileCoercesFieldsToDeclaredVariableTypes` ends its final unquoted String field with CRLF. These now exercise the corrected boundary.
+- [ ] Run the three supplied focused tests on the local checkout at or beyond commit `1c6a2bed18e2c0320e3a7f38a2f074b0e034efda`.
+- [ ] Run adjacent Input # field boundary/retry/Seek tests, then `go test ./internal/interpreter -count=1` and `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+- [ ] Reconcile the other 48 failures from the latest report after obtaining their diagnostics; do not infer they share this cause.
+
+| Work item | Code | Existing regression coverage | Local verification | Status |
+|---|---:|---:|---:|---|
+| Unquoted String CR/LF termination | 100% | Existing transient-empty-read and Seek tests | 0% | Fixed on main; pending local run |
+| Typed Input # final String field | 100% | Existing declared-type coercion test | 0% | Fixed on main; pending local run |
+| Adjacent Input # boundary/retry tests | 0% | Existing tests retained | 0% | Pending |
+| Other 48 reported failures | 0% | Diagnostics incomplete | 0% | Pending triage |
+
+**Verification boundary:** Commit `1c6a2bed18e2c0320e3a7f38a2f074b0e034efda` contains the source fix on `main`. This environment did not execute Go tests; no pass is claimed. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Diagnose renewed Input # unquoted-field EOF regressions
 
 - [x] Recorded the latest supplied local result: `go test ./... -json -timeout=300s` failed with 53 tests; the three retained failures are `TestInputFileBooleanAndDateDeclaredTypeRules/non-true_text_assigns_false` (line 273), its `Date_input_requires_delimiters` subtest (line 327), and `TestInputFileReadsUnquotedStringField` (line 478). CI/Actions results remain explicitly out of scope.
