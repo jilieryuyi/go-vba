@@ -1567,37 +1567,17 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 		owner, err := NewAutomationOwnedValue(values[cell])
 		if err != nil {
 			// CloneOwnedAutomationValue has already made the initial rollback
-			// attempt. Retain the failed scope and, when no cleanup callback was
-			// active at batch admission, make one serialized transaction retry
-			// before releasing successful peers. Panicking/nested-deferred scopes
-			// and batches overlapping another cleanup pass remain caller-retry-only.
+			// attempt. Retain a failed scope for explicit RetryCleanup, or for
+			// the terminal quiescence handoff when Rollback/Commit raced this
+			// admitted batch. StageBatch itself must not repeat the Release.
 			var cloneErr *AutomationCloneError
-			retryCloneNow := false
 			if errors.As(err, &cloneErr) && cloneErr != nil && cloneErr.Cleanup != nil {
-				// Preserve the Clone operation's own retry classification before
-				// StageBatch marks the retained scope as caller-retry-only. Nested
-				// rollback scopes have already consumed their first cleanup attempt
-				// and must not be retried by this batch.
-				deferCloneRetry := cloneErr.deferFirstRetry
 				tx.mu.Lock()
 				cloneErr.deferFirstRetry = true
 				tx.enqueueCloneCleanupWithOrderModeLocked(cloneErr, sequence, false)
 				if cleanupInFlightAtAdmission {
 					tx.retryDeferredCloneAtQuiescence = true
 				}
-				// Decide under tx.mu so the eligibility check and marker
-				// consumption are atomic with concurrent Stage/Commit admission.
-				// A panicking partial rollback must remain untouched until an
-				// explicit retry boundary. Likewise, never start a competing
-				// transaction cleanup pass while another Release callback is
-				// already in flight; the retained scope is queued for RetryCleanup.
-				// StageBatch never retries a partial Clone rollback on its own
-				// return path. CloneOwnedAutomationValue already made the initial
-				// attempt; the retained scope belongs to an explicit RetryCleanup,
-				// or to a terminal Rollback/Commit quiescence handoff if one raced
-				// this admitted batch. Retrying here would duplicate that terminal
-				// handoff and violate the batch's caller-visible retry boundary.
-				retryCloneNow = false
 				if tx.retryCloneAfterConcurrentCommit {
 					tx.retryCloneAfterConcurrentCommit = false
 				}
