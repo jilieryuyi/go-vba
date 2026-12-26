@@ -309,6 +309,10 @@ func builtinDatePartFunction(arguments []runtime.Variant) (runtime.Variant, erro
 	if err != nil {
 		return runtime.Variant{}, err
 	}
+	// VBA Date values carry civil date/time fields. Normalize away the
+	// host location before week-boundary comparisons so local offsets cannot
+	// shift a date across midnight or into the previous calendar week.
+	date = vbaCivilDate(date)
 	firstDayValue, firstWeekValue := int64(1), int64(1)
 	if len(arguments) > 2 {
 		firstDayValue, err = builtinIntegerArgument("DatePart", arguments[2])
