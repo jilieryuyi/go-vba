@@ -7901,9 +7901,19 @@ func TestAutomationOwnedReferenceStageBatchRetainsCleanupPanicWhilePeerBatchIsIn
 	}
 	tx.mu.Lock()
 	pendingCloneCleanup := len(tx.pendingCloneCleanup)
+	var retainedPanicScope *AutomationCloneError
+	var retainedPanicOrder uint64
+	var hasRetainedPanicOrder bool
+	if pendingCloneCleanup == 1 {
+		retainedPanicScope = tx.pendingCloneCleanup[0]
+		retainedPanicOrder, hasRetainedPanicOrder = tx.pendingCloneOrder[retainedPanicScope]
+	}
 	tx.mu.Unlock()
 	if pendingCloneCleanup != 1 {
 		t.Fatalf("pending partial-clone cleanup scopes = %d, want 1 after panic", pendingCloneCleanup)
+	}
+	if !hasRetainedPanicOrder {
+		t.Fatal("panicked partial-clone cleanup scope has no acquisition-order record")
 	}
 	status, cleanupComplete := tx.LifecycleStatus()
 	if status != AutomationOwnedReferenceTransactionActive || cleanupComplete {
@@ -7919,6 +7929,17 @@ func TestAutomationOwnedReferenceStageBatchRetainsCleanupPanicWhilePeerBatchIsIn
 		if stageErr != nil { t.Fatalf("peer StageBatch: %v", stageErr) }
 	case <-time.After(2 * time.Second):
 		t.Fatal("peer StageBatch did not finish after release")
+	}
+
+	tx.mu.Lock()
+	retainedAfterPeer := len(tx.pendingCloneCleanup) == 1 && tx.pendingCloneCleanup[0] == retainedPanicScope
+	orderAfterPeer, hasOrderAfterPeer := tx.pendingCloneOrder[retainedPanicScope]
+	tx.mu.Unlock()
+	if !retainedAfterPeer {
+		t.Fatal("peer StageBatch completion consumed or replaced the panicked Clone cleanup scope")
+	}
+	if !hasOrderAfterPeer || orderAfterPeer != retainedPanicOrder {
+		t.Fatalf("panicked Clone acquisition order after peer completion = (%d, %v), want (%d, true)", orderAfterPeer, hasOrderAfterPeer, retainedPanicOrder)
 	}
 
 	if err := tx.Rollback(); err != nil {
