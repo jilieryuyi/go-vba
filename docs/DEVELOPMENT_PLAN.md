@@ -1,3 +1,23 @@
+## 2026-12-26 — Reconcile identical Input # failures after committed boundary fix
+
+- [x] Rechecked the current remote `main` source after the latest report. `internal/interpreter/context.go` contains the committed condition `if ch == '\\r' || ch == '\\n'` in the shared unquoted-field scanner, with CRLF lookahead/rewind preserved.
+- [x] Confirmed the reported three failures are byte-for-byte the same test names, source lines, and `unterminated unquoted field` diagnostics as the preceding report, even though the remote source fix was committed as `1c6a2bed18e2c0320e3a7f38a2f074b0e034efda`.
+- [ ] Do not make another speculative source edit: the supplied result cannot have validated the corrected scanner unless the local test binary was built from a checkout containing that commit. The local HEAD/branch/worktree were not included in the report.
+- [ ] Before changing code again, synchronize `main` and capture `git rev-parse HEAD`, `git branch --show-current`, and `git status --short`. Require HEAD to contain commit `1c6a2bed18e2c0320e3a7f38a2f074b0e034efda` (or a descendant).
+- [ ] Then run only the three focused regressions. If they still fail on that exact revision, capture the exact test output and inspect whether the binary/source under test is actually this repository/package; continue tracing from the active stream implementation rather than duplicating the already-present newline fix.
+- [ ] Triage the other 47 failures only after obtaining their diagnostics. Ignore CI/Actions.
+
+| Work item | Remote source | Supplied local evidence | Status |
+|---|---:|---:|---|
+| Unquoted String CR/LF boundary fix | 100% | Same failures repeated; checkout unverified | Committed, validation unresolved |
+| Local checkout identity | 0% | HEAD/branch/status absent | Blocking next diagnosis |
+| Focused Input # regressions | 0% | No evidence of running fixed revision | Pending |
+| Other 47 failures | 0% | Diagnostics omitted | Pending |
+
+**Verification boundary:** Current remote source is confirmed to contain the fix at `1c6a2bed18e2c0320e3a7f38a2f074b0e034efda`. The repeated report does not establish that this revision was tested. No Go test pass is claimed. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Fix unquoted Input # String record termination
 
 - [x] Reproduced the shared cause from the current remote source: the unquoted-field scanner treated CR/LF as a terminator only when the target was not String. Unquoted String fields therefore kept reading through the physical record boundary and failed with `unterminated unquoted field` at EOF.
