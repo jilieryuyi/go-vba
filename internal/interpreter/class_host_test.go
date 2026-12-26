@@ -2023,20 +2023,24 @@ func TestHostProcedureStageCloseRetriesFailedOwnedArrayRelease(t *testing.T) {
 	if err := stage.closeOwned(ctx); !errors.Is(err, errClassHostOwnedCustomerRelease) {
 		t.Fatalf("close stage error = %v; want injected Release failure", err)
 	}
-	if got := state.releaseAttempts["replacement-a"]; got != 2 {
-		t.Fatalf("initial stage cleanup Release attempts = %d; want 2 (one failed, one succeeded)", got)
+	// The caller-owned array element is transferred as a source snapshot;
+	// initializeOwned also creates independent original and current array clones.
+	// All three references are therefore released during stage close. The
+	// first Release fails once, while the other two complete immediately.
+	if got := state.releaseAttempts["replacement-a"]; got != 3 {
+		t.Fatalf("initial stage cleanup Release attempts = %d; want 3 (one failed, two succeeded)", got)
 	}
-	if got := state.releases; got != 1 {
-		t.Fatalf("successful stage cleanup Releases = %d; want 1 before Context retry", got)
+	if got := state.releases; got != 2 {
+		t.Fatalf("successful stage cleanup Releases = %d; want 2 before Context retry", got)
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close EvaluationContext and retry staged Release: %v", err)
 	}
-	if got := state.releaseAttempts["replacement-a"]; got != 3 {
-		t.Fatalf("total staged Release attempts = %d; want 3 including Context retry", got)
+	if got := state.releaseAttempts["replacement-a"]; got != 4 {
+		t.Fatalf("total staged Release attempts = %d; want 4 including Context retry", got)
 	}
-	if state.releases != 2 {
-		t.Fatalf("successful staged Releases = %d; want 2", state.releases)
+	if state.releases != 3 {
+		t.Fatalf("successful staged Releases = %d; want 3", state.releases)
 	}
 	if state.releaseFailures["replacement-a"] != 0 {
 		t.Fatalf("remaining injected Release failures = %d; want 0", state.releaseFailures["replacement-a"])
