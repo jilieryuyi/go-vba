@@ -12784,3 +12784,11 @@ Latest user-supplied local result: `go test ./... -json -timeout=300s` failed wi
 - [x] Commits: b4b7724b (Input/Write file-number classification), 51c801a4 (wrapped HostError cause), ec932f40 (runtime regression test).
 - [ ] Run the focused Input/Write, RmDir and MapError regressions, then the interpreter/runtime packages and full suite.
 - The user-reported baseline is 102 failures, including the three named regressions. No local Go test execution is available in this session; implementation is committed but not test-verified. CI/Actions were not consulted.
+## 2026-12-26 — Repeated pre-fix Input/Write and RmDir diagnostics
+
+- [x] Rechecked live main HEAD: 59fddec2eee246ceac8a0048fc60e907c3557ecb.
+- [x] Rechecked internal/interpreter/context.go: executeInputFile and executeWriteFile both wrap ErrBadFileNumber before evaluating operands.
+- [x] Rechecked internal/interpreter/runtime_errors.go: ErrBadFileNumber maps to VBA error 52.
+- [x] Rechecked internal/runtime/errors.go: wrapped HostError mapping preserves HostError.Cause for Cause.Error() and the complete outer chain for errors.Is/errors.As.
+- [ ] User test workspace must be synchronized to 59fddec2eee246ceac8a0048fc60e907c3557ecb and the focused regressions rerun before treating these identical diagnostics as current source failures.
+- No source changes in this follow-up: the live main source already contains both fixes and the runtime regression test. The repeated output is consistent with testing a pre-fix checkout. No local Go tests were run here; no test pass is claimed. CI/Actions were not consulted.
