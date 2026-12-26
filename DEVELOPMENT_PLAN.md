@@ -10298,3 +10298,20 @@ No CI/Actions results were consulted.
 | Focused/full Go tests | 0% | Not run in this GitHub editing environment |
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Follow-up: retain initialized fields while Static cleanup is retryable
+
+- [x] Preserve the field Environment of a fully initialized instance when a pre-existing method Static scope fails disposal. \`Class_Terminate\` has already run exactly once, and its field state must remain available until the retained Static cleanup obligation succeeds. Failed-constructor rollback remains independent: because initialization never completed and termination did not run, it still attempts field cleanup even when Static cleanup fails.
+- [ ] Verify the initialized-instance Static retry and multi-failure constructor rollback ordering tests; confirm each Release callback is attempted once per disposal pass.
+- [ ] Continue tracing Host typed-array version-conflict propagation through the class Host invocation wrapper and deferred staged-reference cleanup.
+- [ ] Run focused and full Go tests when an execution environment is available. Tests not run here; no pass claimed. Ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Preserve initialized fields across failed Static cleanup | 100% | Code updated; tests not run |
+| Constructor rollback ordering/aggregation | 70% | Field/Static cleanup independence retained; ordering still requires verification |
+| Host array conflict error preservation | 35% | Not fixed; error-chain tracing pending |
+| Focused/full Go tests | 0% | Not run in this GitHub editing environment |
+
+No CI/Actions results were consulted.

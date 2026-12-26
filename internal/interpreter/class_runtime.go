@@ -4907,7 +4907,14 @@ func (o *classInstance) finishDisposeUnderGuard() error {
 		}
 	}
 	o.staticLocalsMu.Unlock()
-	if fields != nil && !newStaticScopesRemaining {
+	// For a fully initialized instance, its fields are the backing state
+	// used by the one-shot Class_Terminate callback and remain observable while
+	// a pre-existing Static scope still needs an explicit retry. Constructor
+	// rollback is different: Class_Terminate never ran, so independent fields
+	// must still be released even when a Static cleanup failed.
+	staticCleanupPending := len(o.staticLocals) != 0
+	preserveFieldsForStaticRetry := o.initialized && staticCleanupPending
+	if fields != nil && !newStaticScopesRemaining && !preserveFieldsForStaticRetry {
 		if err := closeClassEnvironmentLocals(fields, fmt.Sprintf("release fields of %s", o.className())); err != nil {
 			cleanupErr = errors.Join(cleanupErr, err)
 		} else {
