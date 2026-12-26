@@ -15060,3 +15060,16 @@ Latest report is unchanged: full-suite command exits 1, zero captured test failu
 | Focused and full-suite verification | Pending | Pending | Not verified |
 
 No runtime or test expectation changes. No Go tests executed remotely. CI/Actions remain ignored.
+
+
+## 2026-12-27 — Capture the exact summary-only JSON test command
+
+The latest local report still exits with code 1 while the reporter captures zero failing test cases. Re-inspection found that the diagnostic script collected a verbose plain-text full-suite run, but did not preserve the exact JSON-mode command that produced the report.
+
+- [x] Re-fetch the current `main` diagnostic script and plan before editing.
+- [x] Add an exact `go test ./... -json -timeout=300s` run to the diagnostic archive, preserving its raw combined output and exit code alongside the plain verbose run.
+- [x] Record PowerShell version/edition, process architecture, and filesystem free-space snapshots with checkout metadata to help distinguish toolchain, environment, and cache/disk failures.
+- [ ] Pull the updated script on the affected checkout and upload the generated ZIP; use its `full-test-json.log`, `.exit`, `go-list.log`, `compile-only.log`, `go-env.log`, and `checkout.log` to identify the first concrete failure.
+- [ ] Only after the raw failure is identified, make a targeted source or environment correction and run the focused regression plus the full suite locally.
+
+Commit: `631b7c1896835aa596b2d0db9c73dbded1677872`. Remote source inspection only; Go tests were not executed here. No production code or test expectations were changed. CI/Actions remain out of scope.
