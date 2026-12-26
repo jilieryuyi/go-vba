@@ -14548,3 +14548,20 @@ Production change: `internal/interpreter/builtin_functions.go`. No local Go test
 | Scalar nested UDT callback Release delta | 100% | 100% | Pending | Corrected, unverified |
 
 These are observer-accounting corrections only. The owned `ArrayAt` snapshots remain explicitly closed; no production adapter behavior was changed in this batch.
+
+
+## 2026-12-26 — Fix ReDim ownership regressions and source-interface event binding
+
+- [x] TestObjectArrayReDimPreserveRetriesFailedOldGraphRelease: the ReDim replacement reports the first failed old-value Release, then the compensation path makes another cleanup attempt while restoring the prior value. The one-shot failure was consumed by that retry, so no pending graph remained. Increase the injected consecutive failures to two, preserving the intended check that a still-failing old graph remains queued for Context.Close.
+- [x] TestObjectArrayReDimPreserveShrinkAndEraseBalanceOwnedReferences: environmentOwnedObjectState.clones is the outstanding reference count (successful Clone increments it; successful Close decrements it), while releases is cumulative. The final invariant is clones == 0, not clones == releases; keep the intermediate cumulative Release assertions.
+- [x] TestWithEventsRejectsByValHandlerForWritableAutomationParameter: Type Library validation already exempts source-interface [out]/[in,out] parameters from the redundant ByRef bit requirement, but semantic external member binding did not. Apply the same source-interface exception there so registration succeeds and the WithEvents binder can reject the ByVal VBA handler for the correct reason.
+- [ ] Run the three reported tests with -count=1 and neighboring ReDim Preserve/Erase and Automation event signature tests.
+- [ ] Run go test ./...; ignore CI/Actions.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| ReDim Preserve failed old-graph retry fixture | 100% | 100% | Pending | Corrected, unverified |
+| ReDim Preserve shrink/Erase final reference invariant | 100% | 100% | Pending | Corrected, unverified |
+| Source-interface writable parameter binding | 100% | 100% | Pending | Fixed, unverified |
+
+Production change: internal/semantic/external_binding.go. The two ReDim changes are regression-test corrections in the existing internal/interpreter/array_runtime_test.go; no extra test file was added.
