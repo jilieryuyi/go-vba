@@ -5515,24 +5515,35 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 		switch kind {
 		case runtime.EmptyKind, runtime.NullKind:
 		case runtime.StringKind:
-			// A scalar Variant String carries its own 16-bit byte length in
-			// both Random and Binary modes. This differs from a plain Binary
-			// String, whose width is supplied by the destination variable.
-			lengthPosition := (*int64)(nil)
-			if positionPtr != nil {
-				next := recordPosition + 2
-				lengthPosition = &next
-			}
-			payloadPrefix, readErr = c.GetFileBytes(number, lengthPosition, 2)
-			if readErr != nil {
-				return readErr
-			}
-			if len(payloadPrefix) != 2 {
-				return fmt.Errorf("Get: short Variant String length descriptor")
-			}
-			payloadSize = int(binary.LittleEndian.Uint16(payloadPrefix))
-			if payloadSize > maxVBAFileStringLength {
-				return fmt.Errorf("Get: Variant String length %d exceeds supported maximum %d", payloadSize, maxVBAFileStringLength)
+			if file.mode == VBAFileRandom {
+				// Random Variant Strings carry a 16-bit byte-length prefix.
+				lengthPosition := (*int64)(nil)
+				if positionPtr != nil {
+					next := recordPosition + 2
+					lengthPosition = &next
+				}
+				payloadPrefix, readErr = c.GetFileBytes(number, lengthPosition, 2)
+				if readErr != nil {
+					return readErr
+				}
+				if len(payloadPrefix) != 2 {
+					return fmt.Errorf("Get: short Variant String length descriptor")
+				}
+				payloadSize = int(binary.LittleEndian.Uint16(payloadPrefix))
+				if payloadSize > maxVBAFileStringLength {
+					return fmt.Errorf("Get: Variant String length %d exceeds supported maximum %d", payloadSize, maxVBAFileStringLength)
+				}
+			} else {
+				// Binary Variant Strings have no length prefix; the existing
+				// destination String determines the number of bytes to read.
+				if current.Kind() != runtime.StringKind {
+					return fmt.Errorf("Get: Binary Variant String requires a pre-sized String destination")
+				}
+				text, textErr := current.Text()
+				if textErr != nil {
+					return textErr
+				}
+				payloadSize = len(utf16.Encode([]rune(text)))
 			}
 		default:
 			payloadSize, err = vbaFileValueSize(kind)
@@ -5566,7 +5577,7 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 		data = data[:size]
 	}
 	if variantTarget {
-		value, _, err = decodeVBAFileVariantWithCodec(current, data, true, c.currentFileTextCodec())
+		value, _, err = decodeVBAFileVariantWithCodec(current, data, file.mode == VBAFileRandom, c.currentFileTextCodec())
 	} else if udtStreamLayout != nil {
 		var fields map[string]runtime.Variant
 		var consumed int
@@ -5801,7 +5812,7 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 			data, err = EncodeVBAUDTValueWithCodec(layout, value, c.currentFileTextCodec())
 		}
 	} else if variantValue {
-		// Variant Strings carry their length descriptor in both Random and Binary modes.
+		// Random Variant Strings carry a 16-bit length prefix; Binary strings do not.
 		data, err = encodeVBAFileVariantWithCodec(value, file.mode == VBAFileRandom, c.currentFileTextCodec())
 	} else {
 		switch value.Kind() {
