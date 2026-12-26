@@ -5045,9 +5045,11 @@ func (o *classInstance) finishDisposeUnderGuard(deferTemporaryArgumentRetryOptio
 
 	var cleanupErr error
 	cleanupErr = errors.Join(cleanupErr, detachErr)
-	if o.constructorRollback {
-		cleanupErr = errors.Join(cleanupErr, o.cleanupInitializationFrames())
-	}
+	// On failed construction, activation frames remain children of their
+	// procedure Static Environments. Let CloseOwnedSubtree unwind each Static
+	// subtree once (activation frames first, then Static locals); explicitly
+	// closing the frames here would make the Static parent retry them again in
+	// the same constructor rollback pass.
 	if !deferTemporaryArgumentRetry {
 		if err := o.retryTemporaryArgumentCleanup(); err != nil {
 			cleanupErr = errors.Join(cleanupErr, err)
