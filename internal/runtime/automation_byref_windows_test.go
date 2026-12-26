@@ -289,7 +289,7 @@ func TestNativeAutomationSafeArrayByRefNullRoundTrip(t *testing.T) {
 
 
 func TestNativeAutomationByRefInitializeOutputRetainsBSTRWhenFreeFails(t *testing.T) {
-	cell, err := NewAutomationReferenceCell("byref-out-bstr", AutomationValue{VARTYPE: AutomationVTBSTR})
+	cell, err := NewAutomationReferenceCell("byref-out-bstr", AutomationValue{VARTYPE: AutomationVTBSTR, Value: ""})
 	if err != nil { t.Fatal(err) }
 	descriptor, err := AutomationByRefValue(cell, AutomationVTBSTR)
 	if err != nil { t.Fatal(err) }
@@ -367,6 +367,7 @@ func TestNativeAutomationByRefInitializeOutputRetainsSafeArrayWhenDestroyFails(t
 	var arrayScope AutomationResourceScope
 	array, err := BuildNativeAutomationSafeArray(AutomationValue{
 		VARTYPE: AutomationVTArray|AutomationVTVariant,
+		Bounds: []ArrayBound{{Lower: 0, Upper: 0}},
 		Value: []AutomationValue{{VARTYPE: AutomationVTI4, Value: int32(5)}},
 	}, &arrayScope)
 	if err != nil { t.Fatal(err) }
@@ -446,7 +447,7 @@ func TestNativeAutomationByRefSyncRetainsRejectedDispatchUntilReleaseSucceeds(t 
 
 
 func TestNativeAutomationByRefCloseRetainsBSTRWhenFreeFails(t *testing.T) {
-	cell, err := NewAutomationReferenceCell("byref-close-bstr", AutomationValue{VARTYPE: AutomationVTBSTR})
+	cell, err := NewAutomationReferenceCell("byref-close-bstr", AutomationValue{VARTYPE: AutomationVTBSTR, Value: ""})
 	if err != nil { t.Fatal(err) }
 	descriptor, err := AutomationByRefValue(cell, AutomationVTBSTR)
 	if err != nil { t.Fatal(err) }
