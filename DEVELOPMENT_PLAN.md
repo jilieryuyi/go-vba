@@ -12046,3 +12046,24 @@ No production code changed in this pass. The existing constructor regression's a
 | Constructor cleanup and Property Get diagnostics | Current main has corrected assertions; supplied earlier output was from stale source | Code/test edit 100%; execution unverified |
 | Local Go tests | Not run in this GitHub editing session | 0% verified here |
 | CI/Actions | Intentionally ignored | Out of scope |
+
+
+## 2026-12-26 — Correct Host array test-adapter snapshot ownership
+
+### U. Host array adapter fixture ownership contract
+
+- [x] Rechecked `hostProcedureStage.initializeOwned` and its teardown: every successful Host `Read`/`ReadArrayWithMetadataAndVersion` result is transferred into the stage's `sourceSnapshots` list and later passed to `CloseOwnedObjectReferences`.
+- [x] Found the existing `classHostArrayLeaseWrapper` and `classHostVersionedArrayWrapper` test adapters returned `storage.value.Clone()`. `Variant.Clone` is a structural/shallow ownership view for object-reference leaves, not a new independent AddRef owner. The stage nevertheless treats the returned snapshot as transferred ownership, so these fixtures could close the storage array's own reference state when the stage tears down.
+- [x] Updated both fixture `Read` methods and the versioned array snapshot method to return `runtime.CloneOwnedObjectReferences(storage.value)`, propagating clone errors. This gives each adapter read a real independent ownership graph consistent with the stage's transfer-and-close contract.
+- [x] Kept the per-object clone/release diagnostics from item T. No production code or aggregate balance assertion was weakened.
+- [ ] Run the focused CAS conflict test and the existing Host array lease/versioned alias tests on current main; inspect the new per-ID AddRef/Release counts if a mismatch remains.
+
+### Progress
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Host typed-object-array CAS conflict | Per-object diagnostics added; Host test adapters now return independently owned snapshots as required by stage cleanup | Fixture contract corrected; production root cause still unverified |
+| Generic COM reentrant Close | Retryable Close behavior committed in prior pass | Code 100%; execution unverified |
+| Constructor cleanup and Property Get diagnostics | Current main assertions updated; supplied earlier logs were from stale checkout | Code/test edit 100%; execution unverified |
+| Local Go tests | Not run in this GitHub editing session | 0% verified here |
+| CI/Actions | Intentionally ignored | Out of scope |
