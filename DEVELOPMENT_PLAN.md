@@ -10520,3 +10520,21 @@ No CI/Actions results were consulted.
 | Focused/full Go tests | 0% | Not run in this GitHub editing environment |
 
 No CI/Actions results were consulted.
+
+## 2026-12-26 — Correct live-reference test accounting and continue retry investigation
+
+- [x] Corrected the shared `environmentOwnedObject` test double: a successful `Close` now decrements its live-clone count as well as incrementing successful releases. This aligns the fixture with assertions that describe references still retained after cleanup, rather than cumulative clone calls.
+- [ ] Re-run `TestFailedClassInitializeReleasesMethodStaticLocals` to confirm the live-reference count falls to the caller-owned reference after constructor rollback.
+- [ ] Investigate why a second explicit release still reports a pending child Environment for `TestClassTerminateCreatesStaticLocalAndCleanupRetriesWithoutReentry`. The expected sequence is: retry the failed ByVal activation frame, then close its Static parent in the same later pass.
+- [ ] Investigate the concurrent cycle case. Distinguish a genuinely failed activation child from an activation/environment that is still participating in another root's concurrent teardown; do not treat an in-flight child as a completed cleanup.
+- [ ] Run focused lifecycle/environment tests and the full Go suite locally. Not run in the GitHub editing environment; ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Live-reference test-double accounting | 100% | Committed; tests pending |
+| Constructor Static cleanup count | Investigation ongoing | Not verified |
+| Termination Static retry | Investigation ongoing | Not verified |
+| Concurrent mutual-reference cycle | Investigation ongoing | Not verified |
+| Focused/full Go tests | 0% | Not run in this GitHub editing environment |
+
+No CI/Actions results were consulted.
