@@ -1,3 +1,25 @@
+## 2026-12-26 — Reconcile remaining dynamic Variant-array failures
+
+- [x] Recorded the latest user-supplied local baseline: 364 failures (down from 367); CI/Actions remain excluded.
+- [x] Re-read the latest `main` implementation after the report. `DecodeRandomWithCodec` contains the dynamic Variant-array error branch that returns `nil, 0, err`; `DecodeBinaryWithCodec` delegates to that same decoder.
+- [x] Compared the reported remaining cases with the earlier report: the current tail contains truncated Long/Binary and truncated Currency/Random+Binary, while the unknown-descriptor cases and truncated Long/Random are no longer listed.
+- [ ] Do not add a speculative second fix before reconciling the tested source revision: the three reported `consumed=2` results are inconsistent with the checked-in error branch. Confirm the user's local checkout includes commit `61c1d3872c0e91b9600e7a3e00435b98f96464d7` (and current main HEAD below), then rerun this focused test.
+- [ ] If the same cases reproduce on the exact current HEAD, capture the actual `mode.decode` function target and returned error path for each subtest, then fix the distinct path based on that evidence.
+- [ ] Continue the previously tracked Binary UDT EOF and nested Resume issues after resolving this discrepancy.
+- [ ] Run focused/full Go tests locally. This GitHub-only environment cannot execute Go tests; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Malformed dynamic Variant-array UDT decode | Atomic failure branch committed; latest report still shows 3 inconsistent cases, requires exact-revision reproduction | 90% |
+| Binary UDT Long+Byte round-trip/cursor | Earlier corrections committed; local verification pending | 90% |
+| Binary UDT partial-prefix truncation/EOF | End-to-end EOF regression unresolved | 75% |
+| Resume nested If label | Activation snapshot and AST assertion committed; runtime verification pending | 80% |
+| Focused/full local Go tests | Not executable in current GitHub-only environment | 0% |
+
+Verification boundary: the 364-failure count is user-reported. No Go tests were run here. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Make malformed dynamic Variant-array UDT fields atomic
 
 - [x] Recorded the latest user-supplied local baseline: 367 failures from `go test ./... -json -timeout=300s`; CI/Actions remain excluded.
