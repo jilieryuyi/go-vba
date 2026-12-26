@@ -9258,3 +9258,25 @@ No speculative source or test change was made. Existing same-module test ownersh
 | Function object return: child Environment cleanup pending | Test closed root Variables directly while a registered module child Environment remained attached | Use `ctx.Close()` to tear down registered scopes in context lifecycle order | Pending local Go test |
 
 **Verification boundary:** Changes are committed to remote `main`; Go tests were not executable in this editing environment. The object-return failure was a test teardown-order issue based on the explicit child Environment ownership graph, not evidence that the returned reference transfer itself failed.
+
+
+## 2026-12-26 — Re-triage On Error label and event-dispatch regressions (197-failure report)
+
+- [x] Recorded the latest user-reported local baseline: 197 failing tests. Representative failures: `TestOnErrorStatementsAutomaticallyClearErrProperties/GoTo_label`, `TestRaiseEventStopsDispatchWhenHandlerReleasesSource`, and `TestRaiseEventConvertsHandlerPanicToError`. CI/Actions are explicitly ignored.
+- [x] Re-read the current `main` versions of the existing regression tests and production paths; keep new coverage in `err_object_test.go` and `events_dispatch_test.go` rather than creating more test files.
+- [x] Confirmed the error-handler test currently executes a top-level statement stream containing both `On Error GoTo Handler` and `Handler:`. The current `context.go` handler-dispatch path first checks the active frame's indexed labels, then nested branch/stateful targets; it returns the reported missing-label error only after those sources fail. The next change must identify why the label index is absent/stale for this standalone Execute frame before altering label lookup semantics.
+- [x] Confirmed local `RaiseEvent` snapshots subscribers, checks `isEventClosed()` before each callback, and converts panics in `invokeEventHandler`. However, the public `SubscribeEvent` path also wraps callbacks with `invokeHostEventCallback`, so the observed `host event callback panic` text indicates the panic is being recovered at the outer host boundary before the inner RaiseEvent conversion is observable. Separate local GoVBA class subscriptions from genuinely external host event sources without weakening the host-boundary panic guard.
+- [x] Confirmed the reentrant-release test's first callback calls `ReleaseObject(source)` while the source's `Fire` procedure and RaiseEvent dispatch are still active. The current test receives the active-procedure-invocations error, so release/disposal must be made safely deferrable (or the callback contract adjusted only if that is the intended public behavior); do not suppress unrelated disposal errors.
+- [ ] Trace why `frame.labels` does not contain `Handler` for the top-level Execute stream; add failure-only diagnostics to the existing `err_object_test.go` case if needed, then fix the owning frame/index lifecycle.
+- [ ] Route local class `SubscribeEvent` callbacks through the RaiseEvent handler panic conversion exactly once, while preserving panic containment for external event-source callbacks; add regression assertions in `events_dispatch_test.go`.
+- [ ] Define and implement reentrant source-release semantics: prevent new event callbacks immediately, defer final disposal until active procedure/event invocations unwind, and ensure termination runs exactly once; retain explicit errors for invalid non-reentrant disposal.
+- [ ] Run the three focused tests and adjacent error-handler/event lifecycle tests locally, then the interpreter package and full `go test ./... -json -timeout=300s`. This GitHub connector session cannot execute Go tests; no test pass is claimed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Top-level On Error GoTo label indexing | Runtime frame/index discrepancy isolated to label-resolution boundary; root cause pending | 35% |
+| Local event panic conversion | Double recovery boundary identified; implementation change pending | 45% |
+| Reentrant event-source release | Active invocation blocks immediate disposal; deferred-disposal design pending | 30% |
+| Focused and full local Go verification | Not executable in this environment | 0% |
+
+No production behavior was changed in this triage pass. Next implementation pass should address the three issues independently, add tests to the existing module test files, and update this table incrementally. No CI/Actions results were consulted.
