@@ -86,6 +86,22 @@ func TestVBADatePartBuiltins(t *testing.T) {
 	}
 }
 
+func TestVBADatePartWeekUsesCivilDateAcrossTimeZones(t *testing.T) {
+	// The same VBA civil date must produce the same week number regardless
+	// of the host offset carried by the Go time.Time value.
+	local := time.Date(2024, time.January, 1, 0, 0, 0, 0, time.FixedZone("UTC+08", 8*60*60))
+	got, err := builtinDatePartFunction([]runtime.Variant{
+		runtime.String("ww"), runtime.Date(local), runtime.Long(2), runtime.Long(2),
+	})
+	if err != nil {
+		t.Fatalf("DatePart with local-zone date: %v", err)
+	}
+	week, _ := got.Int64()
+	if week != 1 {
+		t.Fatalf("DatePart(ww, 2024-01-01, vbMonday, vbFirstFourDays) = %d, want 1", week)
+	}
+}
+
 func TestVBADateArithmeticRejectsInvalidIntervalsAndOptions(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	tests := []struct {
