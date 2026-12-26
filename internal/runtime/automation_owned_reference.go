@@ -1918,6 +1918,16 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	// When StageBatch failed, its partial Clone scope is newer than all still-
 	// private staged owners and begin-time snapshots. Retry it first, then close
 	// those older owners in reverse acquisition order without publishing them.
+	// Preserve the snapshot owner identities across the clone-only retry: the
+	// retry pass may reconcile its pending-order ledger, but it must never be
+	// able to make a begin-time snapshot unreachable from Commit's terminal
+	// cleanup batch.
+	tx.mu.Lock()
+	privateSnapshotOwners := make([]*AutomationOwnedValue, 0, len(tx.snapshots))
+	for _, snapshot := range tx.snapshots {
+		if snapshot.owner != nil { privateSnapshotOwners = append(privateSnapshotOwners, snapshot.owner) }
+	}
+	tx.mu.Unlock()
 	_, cloneRetryErr := tx.retryCleanupStatusMode(true, false)
 	// Keep the still-private staged and begin-time snapshot owners in their
 	// ownership sets while the newer partial-Clone scope is retried. Detaching
@@ -1926,6 +1936,11 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	// their Release callbacks run. Transfer them only after the clone boundary.
 	tx.mu.Lock()
 	ownersToClose = append(ownersToClose, tx.detachPrivateOwnersLocked()...)
+	// Include the exact snapshot owners captured before the retry even if a
+	// concurrent/reentrant cleanup reconciliation changed the map membership.
+	// closeOwnersIsolated de-duplicates identities and skips owners that were
+	// legitimately completed while the retry was in progress.
+	ownersToClose = append(ownersToClose, privateSnapshotOwners...)
 	tx.reserveCleanupOrderLocked(ownersToClose)
 	tx.mu.Unlock()
 	// Keep Commit's published-owner cleanup isolated from rejected Stage calls
