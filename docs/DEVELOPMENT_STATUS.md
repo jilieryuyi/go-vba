@@ -3916,3 +3916,24 @@ Implementation commit: `d8ed5868b6b31552dbcf6ec2765160e90e7c47cd`; regression-te
 | Focused/full local tests | 0% | 0% | Not run |
 
 Commits: `6b87c5c1efaa5167cada9bf6666c489e18bc538f`, `8615c15e375cb12346b55582c261b8bdfe1eaa84`.
+
+
+## 2026-12-26 — Numeric Format fixes
+
+- [x] Corrected escaped-percent test input to use one VBA format escape backslash; the percent is then treated as literal and does not scale the value.
+- [x] Changed numeric format section validation to reject more than three sections, fixing the four-section invalid-format case.
+- [x] Normalized scientific mantissas before rounding; ordinary scientific patterns use ties-to-even and percent-scaled scientific patterns use half-up behavior as required by the existing regression expectations. Exponent carry is handled.
+- [x] Reused `builtin_format_test.go`; no additional test file.
+- [ ] Run focused Format tests: `go test ./internal/interpreter -run '^TestFormat' -count=1`.
+- [ ] Run full `go test ./...` after focused tests. No tests were run in this session and no pass is claimed. Ignore CI/Actions.
+- [ ] Obtain the other 111 failure diagnostics from the reported run.
+
+| Item | Code progress | Verification | Status |
+|---|---:|---:|---|
+| Escaped percent literal | 100% | 0% | Implemented / fixture corrected |
+| Four-section format rejection | 100% | 0% | Implemented |
+| Scientific rounding | 100% | 0% | Implemented |
+| Remaining 111 failures | 0% | 0% | Await diagnostics |
+| Focused/full local tests | 0% | 0% | Not run |
+
+Commits: `4ebd7173991b4f736b22d817d5c264d2169374c2`, `e832362887938c86d96cc0ab3d37c947bcc7cc4f`.
