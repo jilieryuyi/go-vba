@@ -4315,3 +4315,6 @@ Commits: `62293f51` (ByRef fixture), `c73f16ad` (file-number fixture), `11da6036
 | Other 69 reported failures | 0% | 0%; diagnostics omitted |
 
 No Go tests were run here. Do not claim the full suite passes. CI/Actions ignored.
+
+
+Follow-up fixture audit: the same file-number boundary test also opens `file-number-range.dat` for file numbers 256..510 and `file-number-maximum.dat` for 511 in Input mode. Seeded both paths in the in-memory provider as well, so every boundary assertion tests file-number acceptance rather than missing-file behavior. Commit: `1291255e`.
