@@ -763,6 +763,12 @@ func (o *classInstance) detachWithEvents() error {
 		}
 		if !retry {
 			o.withEventsDetachActive = false
+			// Do not retain an allocated-but-empty ownership registry after
+			// every unsubscribe obligation has completed. Disposal exposes
+			// this state as part of the fully-released instance invariant.
+			if len(o.withEventsUnsubs) == 0 {
+				o.withEventsUnsubs = nil
+			}
 		}
 		o.eventMu.Unlock()
 		o.withEventsMu.Unlock()
