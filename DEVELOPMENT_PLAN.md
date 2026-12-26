@@ -1,3 +1,25 @@
+## 2026-12-26 — Restore Binary Line Input support per operation matrix
+
+Latest report exposed a regression introduced by the previous attempt to restrict Line Input to sequential Input mode. The repository's own mode/access matrix and end-to-end test explicitly define readable Binary streams as valid for Line Input.
+
+### BH. Correct Line Input mode/access matrix
+
+- [x] Reconcile the authoritative in-repository expectations: `TestVBAFileOperationModeAccessMatrix` allows Line Input for Binary/Read and Binary/ReadWrite, and `TestFileInputStatementsFollowBinaryAndSequentialModeMatrix` exercises Binary/ReadWrite with a CRLF-terminated line.
+- [x] Correct `validateVBAFileOperation`: Line Input now permits Input/Read and Binary/Read or Binary/ReadWrite. Binary Write-only remains disallowed.
+- [ ] Run the focused operation-matrix and end-to-end file-input tests on local `main`.
+- [ ] Run the full local suite; 52 earlier failures from the latest report remain unavailable for diagnosis.
+
+| Work item | Code/test status | Verification | Progress |
+|---|---|---|---:|
+| Line Input Binary Read | Permission restored | Pending | Code 100%; test pending |
+| Line Input Binary ReadWrite | Permission restored | Pending | Code 100%; test pending |
+| Line Input Binary Write-only | Remains rejected | Pending | Code 100%; test pending |
+| Other 52 failures | Diagnostics omitted | Unknown | 0% |
+
+Correction to the previous plan entry: the claim that Line Input must be restricted to sequential Input mode was incorrect. The checked-in mode matrix and integration test are the intended contract; this commit restores that contract. No Go tests were executed in this GitHub editing session. CI/Actions remain ignored.
+
+---
+
 ## 2026-12-26 — Reconcile repeated stale file-I/O failures and investigate numeric Input EOF
 
 Latest report retains 54 failures. Of the three displayed cases, two expected values contradict the current remote-main test source; one is a new numeric Input EOF failure that still needs a synchronized local reproduction.
