@@ -15023,3 +15023,21 @@ No production code or test expectations changed in this entry. Remote GitHub edi
 | Root-cause correction | Not started | Pending diagnostics | Blocked |
 
 The script change improves evidence collection only; it does not change runtime behavior or test expectations. No Go tests were executed in this remote editing session.
+
+
+## 2026-12-27 — Static review of the Windows replacement-root test target
+
+- [x] Confirm the regression lives in the repository-root package file `host_argument_platform_windows_test.go` (build tag `windows`); the diagnostic command correctly targets `go test .`, not `./internal/interpreter`.
+- [x] Review `openHostArgumentTransactionStoreDirectoryPlatform`: it opens the directory with backup-semantics/reparse-point handling, validates the opened handle's identity against the expected identity, rejects reparse roots, and returns the retained handle. The updated fixture follows that contract by deriving identity from `rootHandle.Stat()`.
+- [x] Confirm the regression now checks reader, remover, and publisher rejection while preserving a sentinel in the replacement directory.
+- [ ] Execute the focused test on Windows and inspect its raw output.
+- [ ] Execute `go list ./...`, compile-only tests, and the full suite from the affected checkout; diagnose from the first concrete error.
+
+| Review item | Static review | Runtime verification | Status |
+|---|---:|---:|---|
+| Focused test package/command | Complete | Pending Windows | Ready |
+| Root-handle identity contract | Consistent by inspection | Pending Windows | Ready |
+| Replacement-root non-mutation assertions | Present | Pending Windows | Ready |
+| Full-suite zero-test exit | Still unexplained | Pending local logs | Blocked |
+
+This is a static review only. No production or test source changes were necessary, and no Go test pass is claimed. CI/Actions remain ignored.
