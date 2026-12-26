@@ -14494,3 +14494,22 @@ Source commit: `0c7c0221f134200690d539a7f5f952a672bef638`. No local Go test runn
 | Property Get nested UDT ownership | In progress | 0% | Pending | Open |
 
 The reported +1 native Retain in each affected observer is explained by its unclosed `ArrayAt` result, not by the adapter's callback snapshot cleanup. Production code in `host_argument.go` was not changed for this report. Test changes are kept in the existing root `host_argument_test.go`; no new test file was added.
+
+
+## 2026-12-26 — Close owned array snapshots in ownership regression observers
+
+- [x] `TestArrayBuiltinTransfersSuccessfulObjectArgumentsToResult`: its `ArrayAt` inspection result owns a separate nested object reference; close it after extracting the object identity.
+- [x] `TestFunctionVariantArrayReturnTransfersNestedObjectOwnership`: close the owned `ArrayAt` inspection result after validating the returned object, before measuring the source + caller-result ownership count.
+- [x] `TestPropertyGetUDTTransfersNestedObjectOwnership`: close both owned array-item snapshots (`arrayItem` and `againItem`) after inspection.
+- [ ] Re-run the three reported tests with `-count=1`; these changes address explicit test-side owned snapshots but do not establish that the Property Get production ownership path is correct.
+- [ ] If Property Get still reports imbalance, instrument each ownership boundary (source declaration, Property Let ByVal parameter, class field assignment, Property Get return cell, caller result, teardown) before changing production code.
+- [ ] Run adjacent ownership tests and `go test ./...`; ignore CI/Actions.
+
+| Work item | Diagnosis | Test fixture changes | Local verification | Status |
+|---|---:|---:|---:|---|
+| Array builtin result inspection lease | 100% | 100% | Pending | Fixed, unverified |
+| Function Variant array return inspection lease | 100% | 100% | Pending | Fixed, unverified |
+| Property Get UDT array-item inspection leases | Partial | 100% | Pending | Needs rerun |
+| Property Get nested UDT transfer | Open | 0% production change | Pending | Open |
+
+No production ownership semantics were changed in this batch. The Property Get imbalance may include a separate production lifecycle defect; do not close that item until the focused regression passes and the entire teardown balances.
