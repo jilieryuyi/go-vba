@@ -884,17 +884,17 @@ func validatePropertyAccessorFamilies(library *Library, typ *Type) error {
 		switch member.InvokeKind {
 		case InvokePropertyGet:
 			if family.get != nil {
-				return fmt.Errorf("property %q declares more than one Property Get accessor", family.name)
+				return fmt.Errorf("type %q contains duplicate member %q (%s)", typ.Name, member.Name, member.InvokeKind)
 			}
 			family.get = member
 		case InvokePropertyPut:
 			if family.put != nil {
-				return fmt.Errorf("property %q declares more than one Property Let accessor", family.name)
+				return fmt.Errorf("type %q contains duplicate member %q (%s)", typ.Name, member.Name, member.InvokeKind)
 			}
 			family.put = member
 		case InvokePropertyPutRef:
 			if family.putRef != nil {
-				return fmt.Errorf("property %q declares more than one Property Set accessor", family.name)
+				return fmt.Errorf("type %q contains duplicate member %q (%s)", typ.Name, member.Name, member.InvokeKind)
 			}
 			family.putRef = member
 		}
