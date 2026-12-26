@@ -1,3 +1,49 @@
+## 2026-12-26 — Correct expiry validation delegation in the lifecycle test lease
+
+Latest user-provided local run: `go test ./... -json -timeout=300s` failed with 140 tests. Re-examination of the two retained lease-expiry failures found that the previous fixture adjustment was incomplete.
+
+### Root cause and correction
+
+- [x] The `expiringAtValidationDispatchReference` embeds `leasedAutomationDispatchReference`, whose promoted `BeginDispatchReferenceWrite` returned a lease bound only to the embedded owner.
+- [x] The embedded lease's `ValidateDispatchReferenceWriteLease` therefore incremented/checks the embedded owner's counters and expiry flag, not the outer wrapper's `validations`, `expireAt`, or `expired` fields.
+- [x] Added an outer lease adapter in the existing `automation_dispatch_reference_lifecycle_test.go`. It delegates version reads, writes, and Close to the underlying lease, but validates the outer scope while the delegated lease remains held.
+- [x] The intended validation sequence is now represented by the actual callback path: Bind, set-wide preflight, leased forward write, and leased rollback. This should make expiry-at-3 reject the forward write and expiry-at-4 retain the failed compensation for retry.
+
+Commit:
+- `e41e3f5b` — test: validate expiry through wrapped dispatch lease.
+
+### Windows generic QueryInterface failure
+
+- [x] Re-read the exact failing line and the current fixture implementation. The failure occurs on the initial custom-IID QueryInterface, before the wrapper is closed; the current fixture does accept the full custom GUID used by the test.
+- [ ] The current remote source does not yet explain why the Windows callback returns `E_NOINTERFACE` for this one test while neighboring tests use the same IID successfully. Continue by isolating any test interference with the package-level `nativeCOMQueryInterfaceCall` hook and capture the actual IID/receiver at the failing callback. Do not weaken the test or claim this is fixed until the Windows reproduction is understood.
+
+### Progress
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Per-write expiry after preflight | Outer lifecycle state now reaches the acquired lease validator | Source fix committed; local focused verification pending |
+| Expiry during compensation | Outer expiry is checked on rollback lease; failed obligation remains testable | Source fix committed; local focused verification pending |
+| Closed generic QueryInterface | Full GUID is present; initial native callback still unexpectedly returns E_NOINTERFACE | Diagnosis 60%; fix pending |
+| Full local test suite | Latest supplied run remains 140 failures | Pending new focused output |
+
+### Local verification
+
+Run on the exact updated `main` checkout:
+
+```powershell
+go test ./internal/runtime -run '^(TestAutomationDispatchReferenceSetRejectsExpiryAfterPreflightBeforeIndividualWrite|TestAutomationDispatchReferenceSetRetainsCompensationWhenScopeExpiresDuringRollback)$' -count=1 -v
+```
+
+On Windows:
+
+```powershell
+go test ./internal/runtime -run '^TestNativeAutomationGenericInterfaceReferenceQueryAfterCloseFails$' -count=1 -v
+```
+
+No tests were run through the GitHub editing connection. No pass is claimed. Ignore CI/Actions.
+
+---
+
 ## 2026-12-26 — Runtime lease expiry validation and complete Windows IID fixture
 
 Latest user-provided local run: `go test ./... -json -timeout=300s` failed with 140 tests. The three retained runtime failures were investigated and addressed as follows.
