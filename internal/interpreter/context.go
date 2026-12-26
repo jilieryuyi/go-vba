@@ -2871,7 +2871,7 @@ func (c *EvaluationContext) beginModuleStaticReset() error {
 	// reentrancy guard. Class_Terminate runs inside Close, but a Static reset
 	// attempted from that callback is still fundamentally a reset-during-
 	// execution error (and must not be mistaken for a nested Close attempt).
-	if c.activeExecutionFrames.Load() > 0 || c.activeProcedureInvocations.Load() > 0 || c.executeDepth > 0 || c.callDepth > 0 {
+	if c.activeExecutionFrames.Load() > 0 || c.activeProcedureInvocations.Load() > 0 {
 		return ErrResetDuringExecution
 	}
 	if c.closeActive.Load() || c.closingState.Load() {
