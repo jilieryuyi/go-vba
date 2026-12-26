@@ -9868,3 +9868,22 @@ Commits:
 - b67bcaaa — cover setter-only default member metadata.
 
 No CI/Actions results were consulted.
+## 2026-12-26 — Follow-up: class release state and named default ByRef binding (164-failure report)
+
+- [x] Reworked the class named-default-member l-value adapter to evaluate each named index argument once when the l-value is resolved, retain the evaluated values, and preserve the original `runtime.ArgumentReference` when invoking the class Property Get/Let/Set APIs. Setter dispatch now appends the declared final value-parameter name and uses `AssignDefaultPropertyWithNamedArguments` so ByRef indices write through the retained caller storage reference rather than attempting to resolve an AST node that has already become a literal expression in this assignment path.
+- [x] Updated `detachWithEvents` so a completed detach pass sets the unsubscribe registry to nil when no cleanup obligations remain. Failed or concurrently published unsubscribe callbacks remain retained; only an empty completed registry is cleared.
+- [ ] Verify `TestClassDefaultPropertyLetAndSetBindNamedByRefIndexArguments` for both Let and Set, including ByRef index write-back and stored values.
+- [ ] Verify `TestClassReleaseWithoutTerminatorUsesUnifiedCleanup` and adjacent WithEvents detach retry/reentrancy tests, ensuring failed unsubscribe callbacks remain retryable and only successful cleanup clears the registry.
+- [ ] Run adjacent class default-member, indexed Property Let/Set, and lifecycle cleanup tests, then focused interpreter tests and `go test ./... -json -timeout=300s`. Tests cannot be executed in this GitHub editing environment; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Named class default Property Let/Set ByRef | Uses retained source references and class named setter APIs; pending focused test verification | 100% code; unverified |
+| Unified class release state | Clears empty WithEvents unsubscribe registry while retaining failed obligations | 100% code; unverified |
+| Focused and full Go verification | Not run in this environment | 0% |
+
+Commits:
+- 0ae79718 — preserve caller references for named default setters.
+- 73a21cb3 — clear empty WithEvents cleanup registry.
+
+No CI/Actions results were consulted.
