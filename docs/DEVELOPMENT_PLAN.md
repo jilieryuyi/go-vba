@@ -22969,3 +22969,22 @@ User-supplied local result reports 10 failing tests (only the latest three shown
 | Full local suite | 0% | 0% | Disk-space blocker persists |
 
 The GitHub integration cannot execute Windows Go tests. No pass is claimed.
+
+## 2026-12-26 — Repeated build-cache volume exhaustion (no new test evidence)
+
+Latest user-supplied result again exits during package compilation with zero failed test cases. Go cannot create cache artifacts beneath `E:\\go-build`; errors reference imports from `govba.go`. This is the same environment blocker as the prior run, not a new source-level failure. The previous Dispatch/Unknown ByRef changes remain unverified until compilation completes. No runtime/test source edits are justified by this report.
+
+- [x] Confirm current remote main still contains the Dispatch pending-owner and direct-Unknown publication-lease changes.
+- [x] Confirm all three project tracking documents already distinguish implementation completion from zero local verification.
+- [ ] Change the current PowerShell session's `GOCACHE` to a directory on a volume with sufficient free space (example: `$env:GOCACHE = 'D:\\GoBuildCache'`; substitute an actually available drive), then verify with `go env GOCACHE`.
+- [ ] Run the three visible Dispatch/Unknown regressions and all seven previously omitted failures.
+- [ ] Run `go test ./internal/runtime`, then `go test ./...` only after focused tests compile and complete.
+
+Do not use `go clean -cache` as the primary remedy while the destination volume remains full: it removes cached artifacts but does not create free disk capacity for the next compilation. Do not delete arbitrary files under the Go cache manually. CI/Actions are ignored.
+
+| Work item | Implementation | Verification | Status |
+|---|---:|---:|---|
+| Dispatch/Unknown ownership fixes | 100% | 0% | Committed; not test-verified |
+| Repeated disk-full classification | 100% | Based on supplied compiler output | Environment blocker |
+| Focused runtime tests | 0% | 0% | Blocked |
+| Full local suite | 0% | 0% | Blocked |
