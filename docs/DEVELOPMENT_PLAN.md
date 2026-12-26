@@ -10029,3 +10029,21 @@ No Go tests were executed through GitHub source access.
 | Runtime and full regression suites | 0% | 0% | Pending local execution |
 
 **Verification boundary:** Changes are committed to `main`; GitHub source integration cannot execute Go tests. The user-reported full suite had 199 failures. No test pass is claimed. CI/Actions are ignored.
+
+
+## 2026-12-26 — Interpreter lexical path and Resume target validation tests
+
+- [x] Corrected `TestFindStatefulBranchTargetTraversesEveryLexicalBlockKind`: the fixture places the label under a `BlockStatement`, and `findStatefulBranchTarget.path` records every lexical statement wrapper. The expected path now includes that BlockStatement rather than dropping a real lexical ancestor.
+- [x] Corrected `TestValidateProcedureLabelTargetsRejectsMissingTargetsInEveryBranchForm` to route a missing named-Resume target through `validateProcedureResumeLabelTargets`, the post-normal-completion validation phase. Other branch forms remain covered by the pre-execution `validateProcedureLabelTargets` pass.
+- [x] Preserved the runtime precedence rule: a reachable named Resume without an active/pending error must raise VBA error 20 before attempting label lookup. Do not move Resume label checking into the eager branch-target preflight.
+- [x] Reused `internal/interpreter/execution_frame_test.go`; no new test file created.
+- [ ] Run the two reported focused test functions and adjacent GoTo/GoSub/Resume label tests.
+- [ ] Run `go test ./internal/interpreter`, relevant cross-package tests, and `go test ./... -json -timeout=300s`.
+ 
+| Work item | Source/test change | Local verification | Status |
+|---|---:|---:|---|
+| Lexical path includes BlockStatement | 100% | 0% | Test expectation corrected; execution pending |
+| Missing Resume label uses deferred validation phase | 100% | 0% | Test expectation corrected; execution pending |
+| Interpreter and full regression suites | 0% | 0% | Pending local execution |
+
+**Verification boundary:** User reported 197 full-suite failures, with the two path subtests and Resume-label preflight assertion retained. Test corrections are committed to `main`; GitHub source integration cannot execute Go tests. No pass is claimed. CI/Actions are ignored.
