@@ -1,3 +1,26 @@
+## 2026-12-27 — Repeated zero-test exit; isolate package loading before suite
+
+The newest report is unchanged: `go test ./... -json -timeout=300s` exits 1 with zero captured failing test cases and no retained output. It still provides no checkout SHA, package/compiler diagnostic, raw stdout/stderr, or test-binary output. The diagnostic workflow is therefore refined to make package discovery and compile-only validation happen before the expensive full-suite replay.
+
+- [x] Reconfirm current `main` and the unchanged zero-test/zero-output failure shape.
+- [x] Move `go list ./...` and `go test -x ./... -run '^$' -timeout=300s` immediately after Go version/environment capture and before the full-suite command.
+- [x] Keep original-cache and isolated-cache full-suite comparisons, focused regressions, package-level tests, separate stdout/stderr, exit files, summary, and ZIP.
+- [ ] Run the updated script from the exact checkout producing the failing report.
+- [ ] If `go list` fails, resolve module/package loading first. If compile-only fails, use its complete `-x` trace and compiler stderr. Only proceed to focused and full behavioral tests after both preflight stages pass.
+- [ ] Share the diagnostic ZIP or at minimum `checkout.log`, `diagnostic-summary.txt`, and the first failing stage's stdout/stderr/exit files.
+
+| Work item | Script implementation | Local execution | Status |
+|---|---:|---:|---|
+| Go version/environment preflight | 100% | 0% | Committed |
+| Package discovery preflight | 100% | 0% | Moved before suite |
+| Compile-only preflight | 100% | 0% | Moved before suite |
+| Root cause of exit-1 / zero-test report | 0% | 0% | Awaiting raw output |
+| Source/test fix | 0% | N/A | No actionable defect established |
+
+No production code or test expectation is changed from an uninformative wrapper summary. No Go test pass is claimed; CI/Actions remain ignored.
+
+---
+
 ## 2026-12-27 — Continue diagnosis of zero-output full-suite exit
 
 The latest report still contains only the wrapper summary: `go test ./... -json -timeout=300s` exits 1, while zero failing test cases and zero retained output are reported. The diagnostic script and the status entry are already committed, but the local raw logs have not been supplied. Remote GitHub editing can inspect and commit repository content; it cannot execute the user's Windows PowerShell/Go environment.
