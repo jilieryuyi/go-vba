@@ -10727,3 +10727,27 @@ The latest user report contains 146 failures and retains three runtime failures.
 The remaining `TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwners` failure is still open. The Commit path captures snapshot owner pointers, performs the clone-only retry with owner draining disabled, then detaches snapshots/staged values and passes them to isolated cleanup. The test currently proves the owners are non-clean before Commit, but the observed missing snapshot callbacks show that they are skipped or become clean between that point and isolated close. No speculative Release or assertion change was made. Next step is to instrument the existing test around the clone-only retry boundary and isolated close claim, recording each snapshot owner's closed/clean state and in-flight membership; keep the production fix scoped to the exact transition found.
 
 No local Go tests were run in this environment. The user-provided 146-failure report remains the only verification evidence for this pass; no test pass is claimed. CI/Actions remain ignored.
+
+
+## 2026-12-26 — Reconcile latest 146-failure lifecycle report
+
+Latest user-provided local report: 146 failing tests. Retained failures:
+- `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences`: one staged object reference remains unbalanced (AddRef=5, Release=4).
+- `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures`: Static B/A each receive a duplicate first-pass Release; field A/B and Static A/B then receive additional teardown attempts, with actual order `staticB staticB staticA staticA fieldB fieldA ...`.
+- `TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwners`: Commit emits only `partial-clone` and `older-staged-owner`; snapshot B/A Release callbacks are absent.
+
+Current remote `main` was inspected at HEAD `2a12ca0367f42a170cad292513931208f0bbeba3`. The existing Runtime Commit implementation already captures snapshot owner identities and sequence reservations before the clone-only retry, restores missing sequence entries, detaches private owners, and appends the captured snapshots to the isolated cleanup batch. The latest failure therefore is not explained by the earlier hypothesis that Commit simply forgot to append snapshots. The next diagnostic boundary is whether the clone-only retry or a reentrant callback closes/marks those exact snapshot owners clean before `closeOwnersIsolated` claims them. Add identity/state assertions in the existing `automation_owned_reference_test.go`; do not add a new test file or a fallback Release.
+
+For Interpreter, retain the existing unresolved ownership boundaries:
+- Host array: trace each independently cloned object owner through the class argument cell, staged array replacement/retirement, alias publication, CAS conflict, and teardown. The current AddRef/Release delta alone does not identify which owner is missing.
+- Class initialization: distinguish frame-local ByVal clones from caller argument bindings and Static Environment child teardown by owner identity. Do not remove either cleanup path until the duplicate callback is tied to the same owner.
+
+| Work item | Diagnosis progress | Source implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Host typed object-array CAS cleanup | 75% | 0% new change | 0% | Open; identity trace required |
+| Failed Class_Initialize cleanup aggregation | 80% | 0% new change | 0% | Open; duplicate owner path required |
+| Commit snapshot cleanup loss | 85% | Existing capture/sequence fix present; new boundary unresolved | 0% | Open; inspect snapshot state across clone-only retry |
+| Focused Interpreter/Runtime tests | N/A | N/A | 0% | Pending local Go execution |
+| Full `go test ./... -json -timeout=300s` | N/A | N/A | 0% | 146 failures reported; pending |
+
+No production source or test expectation was changed in this pass. This GitHub editing environment cannot execute Go tests; no pass is claimed. Ignore CI/Actions completely.
