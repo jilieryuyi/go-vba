@@ -23444,3 +23444,53 @@ No production ownership behavior was changed. The remote GitHub editor cannot ru
 | Zero-test Go command diagnosis | 0% | 0% | Await raw stdout/stderr and exact exit codes |
 
 **Verification boundary:** Remote source and regression expectations updated; no local Go tests executed. CI/Actions ignored.
+
+
+## 2026-12-27 — Diagnose Go test exit 1 with zero captured test failures
+
+Latest user report: `go test ./... -json -timeout=300s` exits 1, but the test harness captures zero failed test cases and zero retained output. This does not establish a Go test assertion failure. Do not modify production code or relax tests based only on this summary.
+
+- [x] Re-fetch current `main` planner and regression test source; verify the blanket ParamArray named-argument rejection is absent and named ParamArray itself remains explicitly rejected.
+- [x] Verify the existing regression tests cover named fixed arguments, multiple fixed names (case-insensitive), named Optional Variant Missing, Host-reference Missing, unknown names, named ParamArray rejection, and source/Host parity.
+- [ ] Capture raw stdout and stderr independently from the test runner, preserving the exact process exit code.
+- [ ] Verify the test checkout is on `main` and its HEAD is current remote HEAD or a descendant.
+- [ ] Run `go list ./...` and the compile-only test pass to distinguish package loading/compilation from test execution.
+- [ ] If compile-only succeeds, run the focused planner tests and interpreter package, then the full suite.
+
+| Diagnostic item | Source review | Runtime verification | Status |
+|---|---:|---:|---|
+| ParamArray planner and test source consistency | 100% | N/A | Reviewed on main |
+| Exact Go command failure cause | 0% | 0% | Blocked: raw stdout/stderr and exit code are not present |
+| Package loading / compile-only isolation | 0% | 0% | Pending local execution |
+| Focused and full Go tests | 0% | 0% | Pending local execution |
+
+Recommended PowerShell capture (run from the repository root):
+
+```powershell
+git fetch origin
+git switch main
+git pull --ff-only origin main
+git rev-parse HEAD
+git status --short
+go version
+go env GOCACHE GOPATH GOMOD GOPROXY GOFLAGS
+
+go list ./... *> go-list.log
+$goListExit = $LASTEXITCODE
+"GO_LIST_EXIT=$goListExit"
+Get-Content go-list.log
+
+go test ./internal/interpreter -run '^(TestPlanHostProcedureArgumentPositionsSharesProcedureRules|TestSourceAndHostArgumentPlanningStayInLockstep)$' -count=1 -v *> focused-test.log
+$focusedExit = $LASTEXITCODE
+"FOCUSED_TEST_EXIT=$focusedExit"
+Get-Content focused-test.log
+
+go test ./... -json -timeout=300s *> full-test.jsonl
+$fullExit = $LASTEXITCODE
+"FULL_TEST_EXIT=$fullExit"
+Get-Content full-test.jsonl
+```
+
+If the JSON stream is empty, also run `go test -x ./... -run '^$' -timeout=300s` and capture it with `*> compile-test.log`. This surfaces compiler and package-loader diagnostics without executing test bodies. Do not use CI/Actions as a substitute; CI is out of scope.
+
+No code change is justified by the zero-test summary alone. The remote GitHub editor cannot execute the Go toolchain, so all runtime verification remains pending.
