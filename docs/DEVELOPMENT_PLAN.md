@@ -461,7 +461,7 @@ No Go source or test file was changed because the repeated summary contains no n
 Latest user report: `go test ./... -json -timeout=300s` exited 1, but the harness captured zero failed test cases and zero retained output. This does not identify a failing package, compiler diagnostic, test binary, panic, or timeout. CI/Actions are explicitly excluded from all decisions.
 
 - [x] Re-read the plan and the diagnostic-runner handoff on the current `main`.
-- [x] Reconcile branch metadata: current `main` HEAD is `e76527f0a4206c0717c1bb025ccbe2ef23653a67`; the preceding plan checkpoint's `57a4c024` reference was the parent snapshot, not current HEAD.
+- [x] Reconcile branch metadata before this plan update: `main` was at `e76527f0a4206c0717c1bb025ccbe2ef23653a67`; the preceding plan checkpoint's `57a4c024` reference was its parent snapshot. This documentation update then advanced `main` to `ee716a96da9267b5a8d2b4dc269f7d6d95af479f`.
 - [x] Confirm `scripts/diagnose-go-tests.ps1` is already tracked and captures checkout/toolchain/environment, package discovery, per-package compile-only output, focused tests, Runtime package output, and per-stage stdout/stderr/exit codes. Do not add a duplicate diagnostic script.
 - [x] Confirm the existing ParamArray evaluation-order regressions remain grouped in `internal/interpreter/procedure_paramarray_evaluation_order_test.go`; no new test file is warranted for this issue.
 - [ ] Obtain the diagnostic ZIP from the exact Windows checkout that produced the latest report. If the ZIP cannot be shared, obtain `checkout.log`, `diagnostic-summary.txt`, and the first failed stage's complete `.stdout.log`, `.stderr.log`, and `.exit` files.
