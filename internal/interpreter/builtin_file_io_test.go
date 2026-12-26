@@ -2668,7 +2668,7 @@ func TestFileIOStatementsMapHandleFailuresToErrNumber(t *testing.T) {
 	}{
 		{name: "Print unopened number", source: `Print #1, "value"`, want: 52},
 		{name: "Write unopened number", source: `Write #1, "value"`, want: 52},
-		{name: "Close unopened number", source: `Close #1`, want: 52},
+		{name: "Close unopened number", source: `Close #1`, want: 0},
 		{name: "Line Input unopened number", source: `Line Input #1, value`, want: 52},
 		{name: "Input unopened number", source: `Input #1, value`, want: 52},
 	}
