@@ -3727,3 +3727,24 @@ No speculative production change retained. A temporary unused mutex field was re
 | ByRef identity propagation | Previously committed; focused test verification pending | Code 100%; tests 0% |
 | Go tests | Not run in this session | 0% |
 
+
+
+## 2026-12-26 — Latest run: 129 failures
+
+Latest local test report retains:
+- Indexed-property ByRef forwarding: required `index` omitted after nested forwarding.
+- Host typed-object-array CAS conflict: one owned reference remains unreleased.
+- Failed Class_Initialize aggregate cleanup: duplicate Static Release attempts and unexpected cleanup order.
+
+Indexed-property analysis confirmed the l-value proxy captures indices and appends the assigned value in its setter closure; source alias staging intentionally excludes property-get locations. The exact point where the index is lost across the second forwarding frame is not yet proven. Host staged cells are non-temporary and skipped by the generic temporary-cell cleanup; their clone ownership ledger remains incomplete. Constructor cleanup still shows overlapping Static subtree and initializer-argument release responsibility.
+
+No production patch was made without a proven ownership/frame fix. Test result supplied by user: 129 failures. No Go tests run in this editing session; CI/Actions ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Indexed-property ByRef forwarding | Loss point pending | Diagnosis 90% |
+| Host array staged clone cleanup | Retryable owner ledger pending | Diagnosis 85% |
+| Static/initializer cleanup | Duplicate retry owner pending | Diagnosis 80% |
+| Concurrent termination frame race | Reentrant-safe frame isolation pending | Diagnosis 85% |
+| Go test verification | Not run in this session | 0% |
+

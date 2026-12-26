@@ -1,3 +1,44 @@
+## 2026-12-26 — Re-triage latest 129-failure run
+
+Latest user-provided local result: `go test ./... -json -timeout=300s` failed with 129 tests. Retained failures:
+- `TestClassMethodByRefForwardsAliasedIndexedPropertyArguments`: VBA error 449, required indexed-property parameter `index` is omitted during the nested ByRef forwarding/writeback path.
+- `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences`: one owned object reference remains after the CAS-conflict cleanup.
+- `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures`: duplicate Release attempts remain for method Static values and caller-side cleanup order differs.
+
+### Indexed Property / ByRef regression
+
+- [x] Re-read the complete three-frame regression and the l-value / argument binding path.
+- [x] Confirmed `classIndexedPropertyCell` captures the index arguments in its write closure and appends the assigned value before calling `AssignPropertyWithNamedArguments`.
+- [x] Confirmed source-level ByRef alias staging deliberately excludes `propertyGetLocation` cells and indexed external-property identities, because each assignment must invoke the real property setter.
+- [ ] Trace why the captured index list becomes absent specifically after the second frame. Inspect activation binding, property cell lifetime, and any reconstructed/staged cell that replaces the original indexed-property proxy. Preserve the setter's index argument names/values across every forwarding frame.
+- [ ] Add/retain a focused same-frame and three-frame regression in existing `class_byref_test.go`; do not create another test file.
+
+### Host array cleanup
+
+- [x] Confirmed Host staged ByRef cells are non-temporary and skipped by `cleanupTemporaryArgumentCells`.
+- [ ] Finish tracing clone ownership for staged group originals/current values and alias snapshots; implement explicit per-clone retry ownership before changing cleanup flags.
+
+### Failed initializer cleanup
+
+- [x] Confirmed disposal closes each registered Static Environment subtree and then separately releases retained initializer caller-side argument bindings.
+- [ ] Trace why Static object references receive duplicate attempts despite Static subtree close being intended once per rollback pass. Verify activation frames are still children of the intended Static Environment and not independently retained in another cleanup queue.
+
+### Verification and status
+
+- No production code changed in this pass: the ByRef regression is narrowed to the indexed-property proxy's captured setter arguments, but the exact replacement/ownership point is not yet proven. Avoid a speculative patch.
+- The user's test result is recorded as 129 failures; this GitHub editing session did not execute Go tests. CI/Actions remain ignored.
+- The previous ByRef identity-key change remains unverified and must not be treated as validated by the reduction in failure count.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Indexed-property ByRef forwarding | Setter closure capture confirmed; loss point across second frame pending | Diagnosis 90% |
+| Host typed-object-array cleanup | Non-temporary staged cells skipped; clone ledger pending | Diagnosis 85% |
+| Constructor Static cleanup | Duplicate retry responsibility remains; exact owner pending | Diagnosis 80% |
+| Concurrent class-cycle termination | Shared Context frame mutation identified; safe reentrant isolation pending | Diagnosis 85% |
+| Local focused/full Go tests | Not run in this session | 0% |
+
+---
+
 ## 2026-12-26 — Triage latest 130-failure local run
 
 Latest user-provided local result: `go test ./... -json -timeout=300s` failed with 130 tests. Three retained failures are recorded below. CI/Actions are ignored.
