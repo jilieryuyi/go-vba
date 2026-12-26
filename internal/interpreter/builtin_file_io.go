@@ -885,8 +885,13 @@ func (c *EvaluationContext) EOF(number int) (bool, error) {
 		// Random/Binary EOF is logical Get state, not a query of the
 		// provider cursor. Preserve that state if the provider cannot
 		// report its cursor, while still rejecting an invalid negative
-		// position.
+		// position. Binary Loc must retain the same last confirmed logical
+		// position across provider recovery, even if EOF is the first query
+		// that observes the transient failure.
 		if (file.mode == VBAFileRandom || file.mode == VBAFileBinary) && !errors.Is(err, errInvalidVBAStreamPosition) {
+			if file.mode == VBAFileBinary {
+				file.binaryLocPreserved = true
+			}
 			return file.lastGetIncomplete, nil
 		}
 		return false, fmt.Errorf("EOF %d: get position: %w", number, err)
