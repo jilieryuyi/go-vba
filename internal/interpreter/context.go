@@ -4472,7 +4472,16 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 		// whose executeDepth is not the procedure-owner depth; named Resume
 		// must still be able to search labels inside ordinary statement blocks.
 		c.resumeState.procedureStatements = cloneStatementSlice(procedureStatements)
-		c.resumeState.procedureLabels = nil
+		// A procedure invocation can begin while its caller's Execute frame is
+		// already active, so executeWithGoSubFramesMode may not classify this
+		// as the outermost procedure-level frame and seed procedureLabels.
+		// Build the activation's label index here, alongside its immutable
+		// statement snapshot, so named Resume can always resolve nested labels.
+		activationFrame := newExecutionFrame(procedureStatements, nil, &c.resumeState)
+		if indexErr := activationFrame.indexLabels(); indexErr != nil {
+			return indexErr
+		}
+		c.resumeState.procedureLabels = cloneStatementLabels(activationFrame.labels)
 		return c.Execute(procedureStatements)
 	}()
 
