@@ -1937,3 +1937,24 @@ Relevant source commits:
 Current docs HEAD after the preceding handoff updates: `db1480fcfaf716f92428120dbe61a4a02897846c`.
 
 Next action: ensure the local test checkout is fast-forwarded to `origin/main` and record `git rev-parse HEAD`. Rerun the three focused tests. If they still fail at the exact revision above, inspect the local module/build inputs and full current error; do not repeat the same source changes. No local Go tests were run through GitHub integration and no pass is claimed. Continue ignoring CI/Actions.
+
+
+## 2026-12-26 — Runtime concurrent cleanup regressions
+
+Latest user report: 199 failing tests; last three failures:
+- `TestAutomationOwnedReferenceCommitRetainsReentrantRejectedStageCleanup`
+- `TestAutomationOwnedReferenceStageConcurrentTerminalRejectsLateCandidate/commit`
+- `TestAutomationOwnedReferenceFailedStageBatchDoesNotCompleteWhileAnotherBatchIsInFlight`
+
+Commits:
+- `8c565fff6c0c9d16e9c0266793123604c8c49b8b`: allow terminal Commit to publish during admitted Stage operations, drain queued reentrant immediate candidates after the published-owner batch, and authorize one partial-Clone retry while a peer StageBatch remains active.
+- `252e2f4490524e27b32bddc9a58e48bdc95eb9b8`: preserve the in-flight Stage retry authorization across Commit publication.
+- `abb338932f194b21b072ff88063765c5786b4933`: clarify comments around the new cleanup boundaries.
+
+Important invariants:
+- A Stage/StageBatch admitted before Commit cannot publish after terminal publication; its late candidate is released.
+- Reentrant rejected Stage candidates remain a separate immediate cleanup class. Commit gives them their first isolated Release attempt only after its original published-owner batch exits; failed attempts stay pending for explicit RetryCleanup.
+- Peer StageBatch overlap authorizes only one ordinary partial-Clone retry; no panic retry and no retry when cleanup was already active at admission.
+- Keep tests in `automation_owned_reference_test.go`; do not create more test files.
+
+Next: run the three named tests, adjacent Runtime cleanup tests, then Runtime + Interpreter and full suites. GitHub source connector cannot run Go tests; no pass is claimed. Ignore CI/Actions.
