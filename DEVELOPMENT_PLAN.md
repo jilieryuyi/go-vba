@@ -12402,3 +12402,28 @@ Latest user-provided local run: `go test ./... -json -timeout=300s` timed out af
 | Unknown signed 32-bit HRESULT in Error / Error$ | Fix committed; out-of-range behavior retained | 0% | Implemented, pending tests |
 | Host typed-object-array CAS conflict Release accounting | Stage cleanup reviewed; exact lost replacement clone pending | 0% | Diagnosis in progress |
 | Interpreter/full Go suite | 0% | 0% | Pending local run; latest report timed out |
+
+
+## 2026-12-26 — Follow-up: retain failed array-element snapshot cleanup
+
+### AU. Host typed-object-array CAS conflict Release imbalance
+
+- [x] Traced the replacement element through `arrayElementCellFromBaseCached` in `internal/interpreter/lvalue.go`.
+- [x] Identified the lost cleanup obligation: array-element assignment clones the enclosing array into an independently owned temporary, mutates it with `SetArrayAt`, and closes it in a defer. If a Host object's Release fails during that close, the previous code only joined the error and then dropped the temporary Variant. Its cleanup state (and retryable Release obligation) was therefore no longer reachable by the EvaluationContext.
+- [x] Changed the defer to use the existing `EvaluationContext.closeTransactionSnapshot` path. That path attempts cleanup and, on failure, retains the exact Variant graph in the context's pending cleanup queue for retry during Close. The committed-write marker is still preserved.
+- [x] Kept the regression in the existing `internal/interpreter/class_host_test.go`; no new test file was created.
+- Commit: `e0450c42d4316208197a707530c295f1c31de742`.
+- [ ] Run `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences` locally and verify AddRef == successful Release, including the injected one-shot replacement-a failure.
+
+### Verification
+
+- Source-level change is committed to `main`; Go tests were not executed in this session.
+- The earlier Error / Error$ HRESULT fix remains committed as `f6fb195`, pending local verification.
+- Latest user-provided suite baseline remains 121 failures / timeout after 5m15s. CI/Actions results remain excluded.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Array-element temporary Release failure handoff | 100% | 0% | Implemented, pending regression |
+| Error / Error$ unknown HRESULT fallback | 100% | 0% | Implemented, pending regression |
+| Host typed-object-array CAS ownership regression | 100% fix coverage | 0% | Awaiting local test |
+| Full Go test suite | 0% | 0% | Pending |
