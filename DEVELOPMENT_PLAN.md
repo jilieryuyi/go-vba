@@ -9095,3 +9095,22 @@ The newly supplied failure signatures still match the pre-fix implementation, no
 | Focused/full Go tests | Not run in this environment; awaiting a run against identified current main | 0% |
 
 No further implementation change is justified until the test checkout is identified. The reported output alone cannot establish a regression in the current main revision.
+
+
+## 2026-12-26 — Re-triage 239-failure report: Input floating-point `.5`
+
+- [x] Recorded the latest user-reported local baseline: 239 failing tests; the retained representative failure is `internal/interpreter/TestInputFileFloatingPointLexemes/.5`. CI/Actions results are ignored.
+- [x] Inspected current `main` at `6ff3856c9cff3a25a68b319e9cadb376306e310e`. The existing regression is already grouped in `internal/interpreter/get_put_file_test.go`; it passes the explicit `runtime.DoubleKind` target to `readInputFieldFileNumber`.
+- [x] Traced the current numeric Input path: it collects the leading dot and following digit, treats physical EOF as the field terminator, and delegates the resulting lexeme to `decodeWriteRecord`, whose floating-point branch uses `strconv.ParseFloat`. No source-level defect is established by the test name alone; `.5` is a valid Go floating-point parse input.
+- [ ] Obtain the complete failure assertion for the `.5` subtest (including the actual returned value/error), plus `git rev-parse HEAD` and `git status --short` from the Go test checkout. The summarized report does not include the assertion text needed to distinguish scanner, stream fixture, and value-conversion behavior.
+- [ ] Re-run only `go test ./internal/interpreter -run '^TestInputFileFloatingPointLexemes/\\.5$' -count=1 -v` against current `main`; then run the sibling `5.` and malformed-exponent cases. Apply a production fix only if the exact failure is reproducible against this HEAD.
+- [ ] Continue the remaining failures in the same existing module test files, then run `go test ./internal/interpreter` and `go test ./... -json -timeout=300s` locally. This GitHub-only session cannot execute Go tests; CI/Actions remain out of scope.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Numeric Input EOF and floating lexemes | Current scanner/decoder path reviewed; reported `.5` failure lacks assertion details | 100% code path reviewed, local reproduction pending |
+| Homogeneous Binary String array dispatch | Current-main fix retained from `d5736ad3`; local verification pending | 100% code, unverified |
+| Exact test checkout and failure provenance | HEAD/status/full assertion not present in report | Blocked |
+| Focused/full Go tests | Not executable in this GitHub-only session | 0% |
+
+No speculative source or test change was made. Existing same-module test ownership is preserved; no new test file was added. No Go test pass is claimed.
