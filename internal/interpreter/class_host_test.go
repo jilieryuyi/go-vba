@@ -1950,41 +1950,59 @@ func TestClassHostTypedObjectArrayElementByRefForwardingCommitsOnce(t *testing.T
 
 // Source: internal/interpreter/class_host_typed_object_array_ownership_conflict_test.go
 type classHostOwnedCustomerState struct {
-	clones          int
-	releases        int
-	cloneAttempts   map[string]int
-	releaseFailures map[string]int
-	releaseAttempts map[string]int
+	clones                 int
+	releases               int
+	nextReferenceID        int
+	cloneRefs              map[int]string
+	releaseAttemptsByRef   map[int]int
+	successfulReleasesByRef map[int]int
+	failedReleasesByRef    map[int]int
+	cloneAttempts          map[string]int
+	releaseFailures        map[string]int
+	releaseAttempts        map[string]int
 }
 
 var errClassHostOwnedCustomerRelease = errors.New("injected Customer Release failure")
 
 type classHostOwnedCustomer struct {
-	state    *classHostOwnedCustomerState
-	id       string
-	closed   bool
+	state      *classHostOwnedCustomerState
+	id         string
+	referenceID int
+	closed     bool
 }
 
 func (o *classHostOwnedCustomer) VBATypeName() string     { return "Customer" }
 func (o *classHostOwnedCustomer) VBATypeIdentity() string { return "project.crm::customer" }
 func (o *classHostOwnedCustomer) CloneAutomationObjectReference() (runtime.Object, error) {
+
 	o.state.clones++
+	o.state.nextReferenceID++
+	referenceID := o.state.nextReferenceID
+	if o.state.cloneRefs == nil { o.state.cloneRefs = make(map[int]string) }
+	o.state.cloneRefs[referenceID] = o.id
 	if o.state.cloneAttempts != nil {
 		o.state.cloneAttempts[o.id]++
 	}
-	return &classHostOwnedCustomer{state: o.state, id: o.id}, nil
+	return &classHostOwnedCustomer{state: o.state, id: o.id, referenceID: referenceID}, nil
 }
 func (o *classHostOwnedCustomer) Close() error {
 	if o.closed {
 		return nil
 	}
+
 	o.state.releaseAttempts[o.id]++
+	if o.state.releaseAttemptsByRef == nil { o.state.releaseAttemptsByRef = make(map[int]int) }
+	o.state.releaseAttemptsByRef[o.referenceID]++
 	if o.state.releaseFailures[o.id] > 0 {
 		o.state.releaseFailures[o.id]--
+		if o.state.failedReleasesByRef == nil { o.state.failedReleasesByRef = make(map[int]int) }
+		o.state.failedReleasesByRef[o.referenceID]++
 		return errClassHostOwnedCustomerRelease
 	}
 	o.closed = true
 	o.state.releases++
+	if o.state.successfulReleasesByRef == nil { o.state.successfulReleasesByRef = make(map[int]int) }
+	o.state.successfulReleasesByRef[o.referenceID]++
 	return nil
 }
 
@@ -2143,7 +2161,15 @@ func TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences(t *test
 		}
 	}
 	if state.releases != state.clones {
-		t.Fatalf("owned object references leaked after CAS conflict: AddRef=%d Release=%d cloneAttempts=%v releaseAttempts=%v remainingFailures=%v", state.clones, state.releases, state.cloneAttempts, state.releaseAttempts, state.releaseFailures)
+		t.Fatalf("owned object references leaked after CAS conflict: AddRef=%d Release=%d cloneAttempts=%v releaseAttempts=%v cloneRefs=%v releaseAttemptsByRef=%v successfulReleasesByRef=%v failedReleasesByRef=%v remainingFailures=%v",
+			state.clones, state.releases, state.cloneAttempts, state.releaseAttempts, state.cloneRefs,
+			state.releaseAttemptsByRef, state.successfulReleasesByRef, state.failedReleasesByRef, state.releaseFailures)
+	}
+	for referenceID, logicalID := range state.cloneRefs {
+		if got := state.successfulReleasesByRef[referenceID]; got != 1 {
+			t.Errorf("owned clone %s reference #%d successful Releases = %d; want exactly 1 (attempts=%d failures=%d)",
+				logicalID, referenceID, got, state.releaseAttemptsByRef[referenceID], state.failedReleasesByRef[referenceID])
+		}
 	}
 }
 
