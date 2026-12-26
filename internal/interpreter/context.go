@@ -5511,12 +5511,28 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 			return fmt.Errorf("Get: unknown Variant type descriptor 0x%04x", descriptor)
 		}
 		payloadSize := 0
+		var payloadPrefix []byte
 		switch kind {
 		case runtime.EmptyKind, runtime.NullKind:
 		case runtime.StringKind:
-			if current.Kind() == runtime.StringKind {
-				text, _ := current.Text()
-				payloadSize = len(utf16.Encode([]rune(text)))
+			// A scalar Variant String carries its own 16-bit byte length in
+			// both Random and Binary modes. This differs from a plain Binary
+			// String, whose width is supplied by the destination variable.
+			lengthPosition := (*int64)(nil)
+			if positionPtr != nil {
+				next := recordPosition + 2
+				lengthPosition = &next
+			}
+			payloadPrefix, readErr = c.GetFileBytes(number, lengthPosition, 2)
+			if readErr != nil {
+				return readErr
+			}
+			if len(payloadPrefix) != 2 {
+				return fmt.Errorf("Get: short Variant String length descriptor")
+			}
+			payloadSize = int(binary.LittleEndian.Uint16(payloadPrefix))
+			if payloadSize > maxVBAFileStringLength {
+				return fmt.Errorf("Get: Variant String length %d exceeds supported maximum %d", payloadSize, maxVBAFileStringLength)
 			}
 		default:
 			payloadSize, err = vbaFileValueSize(kind)
@@ -5525,7 +5541,7 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 			}
 		}
 		var payloadPosition *int64
-		if positionPtr != nil {
+		if positionPtr != nil && kind != runtime.StringKind {
 			next := recordPosition + 2
 			payloadPosition = &next
 		}
@@ -5533,7 +5549,8 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 		if readErr != nil {
 			return readErr
 		}
-		data = append(header, payload...)
+		data = append(header, payloadPrefix...)
+		data = append(data, payload...)
 	} else {
 		data, err = c.GetFileBytes(number, recordPositionPtr, size)
 	}
@@ -5549,7 +5566,7 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 		data = data[:size]
 	}
 	if variantTarget {
-		value, _, err = decodeVBAFileVariantWithCodec(current, data, file.mode == VBAFileRandom, c.currentFileTextCodec())
+		value, _, err = decodeVBAFileVariantWithCodec(current, data, true, c.currentFileTextCodec())
 	} else if udtStreamLayout != nil {
 		var fields map[string]runtime.Variant
 		var consumed int
@@ -5782,7 +5799,8 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 			data, err = EncodeVBAUDTValueWithCodec(layout, value, c.currentFileTextCodec())
 		}
 	} else if variantValue {
-		data, err = encodeVBAFileVariantWithCodec(value, file.mode == VBAFileRandom, c.currentFileTextCodec())
+		// Scalar Variant Strings carry a length descriptor in both Random and Binary modes.
+		data, err = encodeVBAFileVariantWithCodec(value, true, c.currentFileTextCodec())
 	} else {
 		switch value.Kind() {
 		case runtime.ArrayKind:
