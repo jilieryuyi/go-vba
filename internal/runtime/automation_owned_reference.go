@@ -1572,8 +1572,8 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 		owner, err := NewAutomationOwnedValue(values[cell])
 		if err != nil {
 			// CloneOwnedAutomationValue has already made the initial rollback
-			// attempt. Retain its cleanup scope and make one transaction-level
-			// retry before releasing successful peers; a failed retry remains
+			// attempt. Retain its cleanup scope; release successful peers first,
+			// then make one transaction-level retry. A failed retry remains
 			// queued for a later explicit RetryCleanup.
 			var cloneErr *AutomationCloneError
 			if errors.As(err, &cloneErr) && cloneErr != nil && cloneErr.Cleanup != nil {
@@ -1583,9 +1583,9 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 				if cleanupInFlightAtAdmission {
 					tx.retryDeferredCloneAtQuiescence = true
 				}
-				// Retry the partial Clone rollback in this failure path before
-				// releasing successful peers. The retained scope remains queued
-				// if this attempt fails, for a later explicit RetryCleanup.
+				// Retry the partial Clone rollback only after the successful
+				// peers have had their independent cleanup attempt. The retained
+				// scope remains queued if this attempt fails, for explicit retry.
 				if tx.retryCloneAfterConcurrentCommit {
 					tx.retryCloneAfterConcurrentCommit = false
 				}
