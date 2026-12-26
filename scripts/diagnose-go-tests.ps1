@@ -14,9 +14,10 @@ function Invoke-Captured {
     )
 
     $logPath = Join-Path $OutputDirectory ($Name + ".log")
-    "COMMAND: $Executable $($Arguments -join ' ')" | Set-Content -Encoding UTF8 $logPath
     & $Executable @Arguments *> $logPath
     $exitCode = $LASTEXITCODE
+    $capturedOutput = Get-Content -Raw $logPath -ErrorAction SilentlyContinue
+    ("COMMAND: {0} {1}`r`nEXIT_CODE={2}`r`n{3}" -f $Executable, ($Arguments -join " "), $exitCode, $capturedOutput) | Set-Content -Encoding UTF8 $logPath
     "EXIT_CODE=$exitCode" | Set-Content -Encoding UTF8 (Join-Path $OutputDirectory ($Name + ".exit"))
     Write-Host ("{0}: exit {1} (log: {2})" -f $Name, $exitCode, $logPath)
 }
