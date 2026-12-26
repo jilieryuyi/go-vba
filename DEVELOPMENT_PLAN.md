@@ -8884,3 +8884,21 @@ NaN
 | Focused/full local Go tests | Need clean local run against current main; not executable in this GitHub-only environment | 0% |
 
 No production code was changed in this pass because the three supplied failures do not match the current remote source behavior. No local test pass is claimed.
+
+
+## 2026-12-26 — Runtime partial-clone retry boundaries and interpreter build fix
+
+- [x] Fixed the interpreter compile error at Random UDT cursor overflow handling by adding the missing `math` import used by `math.MaxInt64`.
+- [x] Corrected `StageBatch` partial-clone rollback admission: `activeStages` includes the current batch, so its own presence must not authorize an extra immediate cleanup attempt. An immediate retry is now permitted only when another Stage operation is concurrently admitted or a rejected Commit established that independent retry boundary.
+- [x] Respect `AutomationCloneError.deferFirstRetry` in the StageBatch immediate-retry decision. Nested rollback scopes and other explicitly deferred failures remain queued for the caller's later retry boundary instead of being released twice during the same StageBatch.
+- [ ] Verify the three reported runtime cleanup tests, including the Rollback/Clone in-flight race, against this exact main head.
+- [ ] Run the complete `internal/runtime` suite and then `go test ./... -json -timeout=300s`; local execution is unavailable in this environment. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Random UDT cursor overflow import | Missing import added; compile should proceed | 100% code, unverified |
+| StageBatch partial-clone retry duplication | Self-counting activeStages removed from immediate-retry eligibility; deferred scopes respected | 100% code, unverified |
+| In-flight Rollback partial clone cleanup | Terminal quiescence handoff retained; needs focused verification after retry gating change | 90% |
+| Runtime focused/full tests | Not run in this environment | 0% |
+
+No Go tests were run locally; no passing test result is claimed.
