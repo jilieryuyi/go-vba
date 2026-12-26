@@ -10592,3 +10592,26 @@ Latest user-provided full-suite report: 150 failing tests. Retained failures inc
 | Focused/full Go suite | N/A | 0% | 0% | Pending local execution |
 
 Commit: abae6414b04e75468b58f0f8d5f20e14146ba563 — forward setter-backed property aliases through their live proxy rather than staging them as ordinary storage aliases.
+
+
+## 2026-12-26 — Fix native ByRef sync fixture, restore partial GetIDsOfNames results, and retain Commit snapshots
+
+Latest user-provided full-suite report: 150 failing tests. Three retained failures were `TestNativeDISPPARAMSContainsExternalCellWritePanic`, `TestNativeAutomationEventGetIDsOfNamesMarksUnknownEntries`, and `TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwners`. CI/Actions ignored.
+
+- [x] Corrected the existing `TestNativeDISPPARAMSContainsExternalCellWritePanic` fixture in `internal/runtime/automation_dispatch_windows_test.go` to attach the same `AutomationResourceScope` used to build its ByRef argument to `NativeAutomationDispatchParameters`. `SyncByReferences` deliberately requires a resource scope to protect synchronization with a scope-use lease; the test had manually constructed the struct without that required scope. The panic containment assertion remains unchanged.
+- [x] Refined `nativeEventGetIDsOfNamesCore` in `internal/runtime/automation_event_sink_windows.go` to match both established output contracts: prevalidate all name pointers for NULL before resolving anything (NULL input leaves every output at DISPID_UNKNOWN), then publish each successful name as it resolves (a later ordinary unknown name preserves the valid prefix, e.g. `[17, -1]`). This keeps stale caller values from surviving malformed NULL input without suppressing valid partial results for ordinary unknown names.
+- [x] Hardened `AutomationOwnedReferenceTransaction.Commit` in `internal/runtime/automation_owned_reference.go`: capture begin-time snapshot owner identities and their original acquisition sequences before the clone-only cleanup retry; after that retry, restore any missing sequence reservations and include the captured snapshot owners in the terminal isolated close batch. This keeps snapshots reachable and preserves their older-before-staged release ordering even if cleanup-ledger reconciliation changes map membership during the clone retry. `closeOwnersIsolated` de-duplicates owners and skips only owners already fully clean.
+- [ ] Run the three reported focused tests, plus adjacent Event Sink name-resolution, native ByRef synchronization/scope-close, and Owned Reference Commit/RetryCleanup tests on Windows amd64. Verify NULL name and ordinary unknown-name output semantics separately.
+- [ ] Continue the still-open interpreter Host typed object-array CAS conflict AddRef/Release delta and failed Class_Initialize duplicate cleanup. These were not in the latest three retained failures but remain in the user's earlier 150-failure baseline until a fresh full report proves otherwise.
+- [ ] Run Runtime and Interpreter package suites and full `go test ./... -json -timeout=300s` locally. GitHub repository editing cannot execute Go tests; no pass is claimed.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Native DISPPARAMS external ByRef panic test fixture | 100% | 100% | 0% | Resource scope now supplied by existing fixture; focused test pending |
+| Event Sink GetIDsOfNames output semantics | 100% | 100% | 0% | NULL prevalidation + valid-prefix publication implemented; focused tests pending |
+| Commit pending clone cleanup and begin-time snapshots | 90% | 100% | 0% | Snapshot identities/sequences retained across clone-only retry; focused test pending |
+| Interpreter Host object-array CAS cleanup | 65% | 0% | 0% | Still open |
+| Failed Class_Initialize cleanup duplication | 70% | 0% | 0% | Still open |
+| Focused/full Go regression suite | N/A | 0% | 0% | Pending local execution |
+
+Commits: `57f28af0532242cf01bce58fa7ea7faa53196395` (partial DISPID results), `5eedbeddc716a2bc49316ff717b215bdbc9a1dc5` (native ByRef test scope), `e41d4df33d0766c2393b19eded27aff9b499b397` and `f47f0c3a615d8eb6546ee3a524ed27756bcee022` (retain Commit snapshot owners and acquisition order).
