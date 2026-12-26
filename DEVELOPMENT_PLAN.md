@@ -14352,3 +14352,25 @@ Continued from the prior ownership fixes without a newer test report. A targeted
 | Full `ArrayAt` call-site audit | In progress | Pending | Open |
 
 CI/Actions results remain intentionally ignored.
+
+
+---
+
+## 2026-12-26 — Property Get Variant array element ownership regressions (42 reported)
+
+The latest supplied run reports 42 failures. The three retained Property Get tests all inspect array elements using `ArrayAt`, whose current contract returns a separately-owned object-reference snapshot.
+
+- [x] `TestPropertyGetVariantArrayTransfersNestedObjectOwnership`: close both element snapshots (`element` and `againElement`) independently from their containing Property Get arrays.
+- [x] `TestPropertyGetVariantArrayAssignmentRetainsNestedObjectOwnership`: close the owned element inspection snapshot independently from the evaluated destination array.
+- [x] `TestPropertyGetVariantArrayAssignmentReleasesDisplacedObjectOwnership`: close the owned replacement element inspection snapshot independently from the containing result.
+- [x] Tighten the earlier l-value cleanup change: ordinary Environment-cell `currentValue` results are borrowed and must not be closed as temporary owned parent arrays. Only independently-owned proxy getter results are retired by the non-cached array-element reader.
+- [ ] Re-run the three retained Property Get tests and the full suite; this remote editing session did not execute Go tests.
+- [ ] Continue the complete `ArrayAt` consumer audit and obtain diagnostics for the other 39 failures.
+
+| Work item | Implementation | Verification | Status |
+|---|---:|---:|---|
+| Property Get array element snapshot cleanup in retained tests | 100% | Pending | Implemented |
+| Preserve borrowed l-value parent arrays | 100% | Pending | Implemented |
+| Remaining 39 reported failures | 0% | Pending full diagnostics | Not triaged |
+
+CI/Actions results remain intentionally ignored. Test-source ownership cleanup does not establish that the production ownership paths are fully correct; verification is pending.
