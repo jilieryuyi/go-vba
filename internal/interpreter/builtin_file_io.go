@@ -1016,11 +1016,14 @@ func (c *EvaluationContext) SeekFileNumber(number int, position *int64) (int64, 
 		}
 		return 0, fmt.Errorf("Seek %d: get position: %w", number, err)
 	}
+	if current == int64(^uint64(0)>>1) {
+		if position != nil && file.mode == VBAFileBinary {
+			file.binaryLocPreserved = true
+		}
+		return 0, runtime.ErrOverflow
+	}
 	if position != nil && file.mode == VBAFileBinary && !file.binaryLocPreserved {
 		file.lastLoc = current
-	}
-	if current == int64(^uint64(0)>>1) {
-		return 0, runtime.ErrOverflow
 	}
 	return current + 1, nil
 }
