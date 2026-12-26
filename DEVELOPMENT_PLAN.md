@@ -11791,3 +11791,23 @@ The latest user-supplied test output is unchanged from the prior 128-failure rep
 ### Repeated failure status
 
 The unchanged 11/8 Host ownership count and unchanged Class_Initialize retry counts remain open; this report does not establish new evidence about their ownership roots. No production change or local test execution was performed in this investigation pass.
+
+
+## 2026-12-26 — Repeated 128-failure report: narrowed indexed-property alias path
+
+The newly supplied report is byte-for-byte equivalent in its three retained failure signatures to the previous 128-failure report. No regression count or diagnostic delta is inferred.
+
+### H. Verify the nested ByRef frame binding itself
+
+- [x] Read the exact `TestClassMethodByRefForwardsAliasedIndexedPropertyArguments` fixture: it passes `value.Item(2)` twice to `ForwardOuterAliases`; that method forwards the two ByRef parameters through `ForwardAliases` and then `MutateAliases`. The indexed Property Get requires `index` and its Let setter requires the same index plus the assigned value.
+- [x] Read `Environment.BindReference`: it inserts the exact target `*variable` into the new frame's value table; it does not wrap, copy, or reconstruct the indexed-property proxy.
+- [x] Read `invokeProcedureDeclarationWithParent`: ByRef activation ultimately calls `frame.BindReference(parameter.Name, boundCell)`; for this fixture the property proxy is excluded from ordinary repeated-alias staging, so `boundCell` remains the original indexed-property cell.
+- [x] Read `classInstance.ReadMemberWithNamedArguments`: the getter dispatch receives the captured named-argument slice from `classIndexedPropertyCell`; the property proxy's getter closure calls this API with the captured `copied` arguments.
+- [ ] The remaining suspect boundary is now narrowed to the property proxy's read/write callback invocation or an earlier AST classification that constructs the proxy with an empty argument slice; the ordinary frame alias binding has been ruled out by direct code inspection. Add a temporary/focused test assertion in the existing `class_byref_test.go` (or a targeted trace in that same test) to establish the captured argument count at construction and at each callback, then remove any diagnostic-only instrumentation before finalizing.
+- [ ] Do not alter the accessor signature, make `index` Optional, or bypass the actual getter/setter.
+
+### Status of other retained failures
+
+Host typed-array cleanup remains at AddRef=11 / Release=8 with replacement A/B attempts 3/2. Class_Initialize remains at field A/B attempts 3 each, Static A/B 4 each, and duplicate early Static cleanup. No new ownership evidence was obtained for either failure in this pass.
+
+No production source or test code was changed and no local Go test command was run in this GitHub-only investigation pass.
