@@ -204,8 +204,7 @@ func (c *EvaluationContext) registeredExternalMember(object runtime.Object, memb
 				continue
 			}
 			if invocations := identityMembers[memberKey]; invocations != nil {
-				if candidate := invocations[invokeKey]; candidate != nil &&
-					(!hasDefinition && normalizeIdentifier(candidate.TypeName) == currentKey || hasDefinition) {
+				if candidate := invocations[invokeKey]; candidate != nil && normalizeIdentifier(candidate.TypeName) == currentKey {
 					identityCandidates = append(identityCandidates, candidate)
 				}
 			}
