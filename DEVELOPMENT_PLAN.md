@@ -9323,3 +9323,25 @@ No CI/Actions results were consulted. No test pass is claimed.
 | Focused and full local Go verification | Not executable in this GitHub editing environment | 0% |
 
 No CI/Actions results were consulted. No test pass is claimed.
+
+
+## 2026-12-26 — Follow-up: remove Erase preflight Variant clones (206-failure report)
+
+- [x] Recorded the latest user-reported summary: 206 failures, with the same three representative cases as the previous report. Current main source already contains the Environment.Close parent-error precedence change and external callback panic-boundary change. The repeated report may predate those commits; do not treat it as proof they failed until the tested commit is known.
+- [x] internal/interpreter/environment.go: added variable.currentKind, which reads the stored kind under lifecycle/access leases without cloning a stored Variant. For proxy-backed cells it invokes the getter and closes an independently owned result before returning the kind.
+- [x] internal/interpreter/arrays.go: Erase preflight now uses currentKind rather than currentValue. This avoids AddRef/Release churn merely to inspect an ordinary array containing object references. Owned snapshots are acquired only after all targets pass preflight.
+- [ ] Verify on exact latest main commit 64f2b480e4d05c3d99a27b30b2a083189de785db or later. If environment and event failures persist on that commit, trace their runtime paths instead of repeating already-present source changes.
+- [ ] Test proxy-backed Erase targets where readValue returns an owned graph; verify failed preflight cleanup remains retryable.
+- [ ] Continue the earlier On Error label and event-source reentrant release work after these regressions are rechecked.
+- [ ] Focused tests, interpreter package tests, and full go test ./... -json -timeout=300s remain pending; this GitHub editing environment cannot run Go tests. CI/Actions ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Legacy rejected-child Close | Fix is present on main; repeated report needs verification against latest commit | 100% implementation |
+| Multi-target Erase preflight | Added no-clone kind inspection before owned transaction snapshots | 95% |
+| External event callback panic context | Host panic guard is outermost for external sources; repeated report needs verification against latest commit | 100% implementation |
+| Prior On Error label regression | Previous label-index refresh remains unverified | 70% |
+| Prior reentrant event-source release | Existing deferred disposal call path remains unresolved | 40% |
+| Focused and full local Go verification | Not executable in this GitHub editing environment | 0% |
+
+No test pass is claimed. No CI/Actions results were consulted.
