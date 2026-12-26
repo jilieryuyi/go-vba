@@ -3780,6 +3780,28 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		}
 		stagedByIdentity := make(map[hostArgumentStorageIdentity]*stagedReferenceGroup)
 		stagedWrites := make([]*stagedReferenceGroup, 0)
+		// The group retains independent clones for rollback and the current
+		// staged value. Neither clone is owned by an argument cell, so retire
+		// both after the invocation/commit transaction, including early exits.
+		stagedArgumentCells = bound
+		defer func() {
+			for _, group := range stagedWrites {
+				if group == nil {
+					continue
+				}
+				for _, owned := range []runtime.Variant{group.original, group.value} {
+					if !runtime.HasOwnedObjectReferences(owned) {
+						continue
+					}
+					if cleanupErr := closeOwnedObjectReferencesSafely(owned); cleanupErr != nil {
+						if o.context != nil {
+							o.context.pendingVariantCleanup = append(o.context.pendingVariantCleanup, o.context.trackVariantCleanup(owned))
+						}
+						memberErr = errors.Join(memberErr, fmt.Errorf("release staged Host ByRef group snapshot: %w", cleanupErr))
+					}
+				}
+			}
+		}()
 		// Each write replaces the group's owned array snapshot. Retire the
 		// superseded graph immediately so successive alias writes do not strand
 		// one owned reference graph per intermediate value.
@@ -3919,7 +3941,6 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 			}
 			bound[parameterIndex] = boundArgument
 		}
-		stagedArgumentCells = bound
 		result, err = o.invokeBoundWithTerminationPermitCleanupLease(procedure, bound, o.internalTerminationPermit(), false, true)
 		if stagedGroupValueCleanupErr != nil {
 			cleanupErr := fmt.Errorf("release superseded staged Host ByRef value: %w", stagedGroupValueCleanupErr)
