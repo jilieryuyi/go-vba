@@ -8940,3 +8940,23 @@ No local Go tests were run and no pass is claimed.
 | Focused/full interpreter tests | Not run in this environment | 0% |
 
 No Go tests were run locally and no passing result is claimed.
+
+
+## 2026-12-26 — Repeated failures: verify tested checkout before changing implementation
+
+- [x] Re-fetched the exact current `main` source after the repeated report. `internal/interpreter/get_put_file_test.go` now contains `const recordLength = 26` and opens the Random file with `Len = 26` (line 5653); the assertion compares against that same constant (line 5699). The reported cursor value 24 is therefore inconsistent with the current checked-in test setup.
+- [x] Re-fetched `internal/interpreter/context.go`: current named-Resume runtime lookup includes the expanded candidate diagnostic (`frame/procedure/scope/candidates`) at the missing-label return. The supplied error remains the compact `resume label not found: Recovery`, which corresponds to the separate post-completion validator in `execution_frame.go` or an older source revision. The outer test's snapshot is printed after unwinding and clearing recovery state, so its `statements=1 labels=map[]` does not identify the original lookup source.
+- [x] Confirmed GitHub `refs/heads/main` currently points to `587be8011f4adacae4df1b2aec4fc8061160d1ab`, the plan update that already includes the 26-byte fixture correction. The previous test report is not evidence that this commit was tested.
+- [ ] Before making another source change, reconcile the local checkout with this exact main head. Provide `git rev-parse HEAD`, `git status --short`, and `git log -1 --oneline`. If HEAD differs, run `git fetch origin && git switch main && git pull --ff-only origin main`.
+- [ ] Re-run only the two focused cases with `-count=1` after verifying HEAD. If they still fail at exact HEAD, include complete error text and confirm the source lines around test setup (5650-5655), Resume resolver (8358-8405), and post-completion validator.
+- [ ] Do not change the record length again or weaken nested Resume semantics based on output from a checkout that has not been shown to contain the prior commits. Once the exact-head failure is reproduced, fix the underlying implementation and keep tests in the existing module test files.
+- [ ] Full interpreter and `go test ./...` remain pending. This environment cannot execute Go tests; CI/Actions remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Dynamic UDT malformed-record boundary | Current main test uses Len=26 and expects byte 26; reported byte 24 needs exact-head reproduction | 100% code, unverified |
+| Nested If Resume label | Current main has recursive nested-target lookup and expanded runtime diagnostics; compact error needs exact source-path reproduction | 95% |
+| Checkout/test provenance | Current main SHA verified; user's tested SHA not supplied | Blocked |
+| Focused/full Go tests | Not executable in this environment | 0% |
+
+No source implementation was changed in this pass because the repeated output still conflicts with the current checked-in fixture and diagnostics. No Go test pass is claimed.
