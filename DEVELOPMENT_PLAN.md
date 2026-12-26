@@ -8659,3 +8659,26 @@ NaN
 | Full local Go suite | Pending focused verification | 0% |
 
 **Verification boundary:** GitHub source inspection only. This environment did not execute Go tests, so no local pass is claimed. Ignore CI/Actions. Keep tests in the existing module test files; do not create additional test files for these cases.
+
+
+## 2026-12-26 — Random short-read Loc correction and decoder-stage isolation
+
+- [x] Reconciled the current main test source with the supplied failure names. The current truncation regression is named TestRandomGetUDTStreamTruncationPreservesDestination (not the older TestRandomGetPutUDTStreamTruncationPreservesDestination spelling in the report); its contract expects destination preservation, incomplete EOF, Loc=1, and the physical cursor at byte 3.
+- [x] Fixed internal/interpreter/binary_file_io.go: GetFileRecord now publishes lastLoc=record when a physical EOF/UnexpectedEOF occurs after selecting the Random record, while still returning the short-read error and partial bytes. This preserves the destination transaction (executeGetFile exits before decode/assignment) and makes Loc reflect the selected record.
+- [x] Added an independent DecodeRandom assertion to the existing TestRandomGetPutUDTStreamLayoutFromSource in get_put_file_test.go. It checks the decoded Second field and consumed width against the actual record bytes before inspecting the final variable, so the next local test run will distinguish codec/offset loss from UDT assignment loss without adding a new test file.
+- [x] Reviewed runtime.Variant.Clone and UserDefinedValueWithIdentity: both recursively preserve the complete UDT field map. The remaining Long+Byte issue is not explained by the top-level UDT constructor or ordinary Variant clone implementation; await the new decoder-stage assertion to isolate the boundary.
+- [ ] Run TestRandomGetPutUDTStreamLayoutFromSource and TestRandomGetUDTStreamTruncationPreservesDestination with -count=1. If the decoder assertion passes while the final variable still loses Second, trace variable.prepareAssignment / replaceOwnedValue and the UDT variable's declared metadata.
+- [ ] Re-run adjacent Random UDT and malformed/short-read tests; verify Loc, EOF, destination, and physical cursor independently.
+- [ ] For TestResumeLabelTargetsNestedIfLabel, capture the candidate source lengths/labels at the instant named Resume fails (inside executeWithGoSubFramesMode), not from ctx.resumeState after executeProcedure has unwound and restored the caller's previous state. Then fix the owner/snapshot handoff only after identifying the missing source.
+- [ ] Run the focused Resume test and adjacent named Resume/GoSub recovery tests, then interpreter package and full local suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Random short-read destination atomicity | Existing GetFileRecord error path returns before decode/assignment; Loc update added | 90% (execution pending) |
+| Random short-read EOF/Loc/cursor contract | Loc update added; EOF/cursor still require focused execution | 75% |
+| Random Long+Byte mismatch | Decoder-stage assertion added; root boundary awaits execution | 60% |
+| Nested If named Resume | Identified post-unwind diagnostic as unreliable; in-dispatch candidate trace remains | 40% |
+| Focused and adjacent interpreter tests | Not run (no local Go runtime/network checkout available here) | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+**Commits in this checkpoint:** 89f5186a (Random short-read Loc), 9c8b7b40 (Random UDT decoder-stage regression assertion). Both target main. Source-level changes only; no Go test execution or CI result is claimed.
