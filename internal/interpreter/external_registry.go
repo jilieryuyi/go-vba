@@ -2117,7 +2117,7 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 				}
 				typeIdentity := typelib.TypeIdentity{Library: library.Identity, GUID: externalType.GUID, Name: externalType.Name, Kind: externalType.Kind}
 				pendingObjectTypes = append(pendingObjectTypes, pendingExternalObjectType{
-					key: key, identityKey: typeIdentity.Key(), name: externalType.Name, baseType: normalizeIdentifier(baseType),
+					key: key, identityKey: typeIdentity.Key(), name: externalType.Name, baseType: strings.TrimSpace(baseType),
 					sourceInterfaces: sourceInterfaces, interfaceBases: interfaceBases, baseIdentity: baseIdentity,
 					sourceInterfaceIdentities: sourceInterfaceIdentities, interfaceBaseIdentities: interfaceBaseIdentities, definition: *definition,
 				})
@@ -2385,20 +2385,27 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 			current.externalMembers = make(map[string]map[string]map[string]*semantic.BoundExternalMember)
 		}
 		for _, item := range pending {
-			members := current.externalMembers[item.typeKey]
+			// Derive the compatibility key from the validated binding at the
+			// publication boundary. This keeps the name graph aligned with the
+			// exact key shape consumed by registeredExternalMember, even when a
+			// pending batch was assembled from multiple library identities.
+			typeKey := normalizeIdentifier(item.bound.TypeName)
+			memberKey := normalizeIdentifier(item.bound.Member.Name)
+			invokeKey := string(item.bound.Member.InvokeKind)
+			members := current.externalMembers[typeKey]
 			if members == nil {
 				members = make(map[string]map[string]*semantic.BoundExternalMember)
-				current.externalMembers[item.typeKey] = members
+				current.externalMembers[typeKey] = members
 			}
-			invocations := members[item.memberKey]
+			invocations := members[memberKey]
 			if invocations == nil {
 				invocations = make(map[string]*semantic.BoundExternalMember)
-				members[item.memberKey] = invocations
+				members[memberKey] = invocations
 			}
 			// Preserve the first name-only binding as a deterministic legacy
 			// fallback. Identity-aware dispatch below stores every declaration.
-			if _, exists := invocations[item.invokeKey]; !exists {
-				invocations[item.invokeKey] = item.bound
+			if invocations[invokeKey] == nil {
+				invocations[invokeKey] = item.bound
 			}
 			if item.identityKey != "" {
 				identityMembers := current.externalMembersByIdentity[item.identityKey]
@@ -2406,12 +2413,12 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 					identityMembers = make(map[string]map[string]*semantic.BoundExternalMember)
 					current.externalMembersByIdentity[item.identityKey] = identityMembers
 				}
-				identityInvocations := identityMembers[item.memberKey]
+				identityInvocations := identityMembers[memberKey]
 				if identityInvocations == nil {
 					identityInvocations = make(map[string]*semantic.BoundExternalMember)
-					identityMembers[item.memberKey] = identityInvocations
+					identityMembers[memberKey] = identityInvocations
 				}
-				identityInvocations[string(item.bound.Member.InvokeKind)] = item.bound
+				identityInvocations[invokeKey] = item.bound
 			}
 		}
 		if current.externalEnums == nil {
@@ -2516,7 +2523,7 @@ func validateExternalObjectBaseGraph(existing map[string]string, pending []pendi
 		// the identity graph below.
 		if item.baseType != "" {
 			if _, exists := bases[item.key]; !exists {
-				bases[item.key] = item.baseType
+				bases[item.key] = normalizeIdentifier(item.baseType)
 			}
 		}
 	}
