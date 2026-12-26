@@ -12643,3 +12643,45 @@ Latest user-provided local run: `go test ./... -json -timeout=300s` timed out af
 | Unknown negative Error identifier fallback | 100% | 0% | Production fix and regression coverage committed; local run pending |
 | Known HRESULT public-expression overflow | 0% | 0% | Separate diagnostic remains pending |
 | Interpreter/runtime/full-suite verification | 0% | 0% | Pending local execution |
+
+## 2026-12-26 — Triage latest 106-failure file I/O and filesystem report
+
+Latest user-supplied local result: `go test ./... -json -timeout=300s` failed with 106 tests. The three retained regressions are:
+- `TestSequentialFileStatementsRejectUnopenedHandleBeforeExpressions/Print`: `Err.Number` is 5 rather than 52; the unopened-handle check must happen before evaluating Print operands.
+- `TestSequentialLockRangesShareWholeFileProviderLockUntilLastUnlock`: the second distinct Sequential Lock range reaches the provider as another whole-file Lock and is rejected as already locked.
+- `TestRmDirPreservesProviderSpecificNonEmptyDirectoryError`: mapped HostError metadata survives, but the original provider Cause is lost.
+
+### A. Sequential Print preflight / error classification
+
+- [x] Confirmed `WritePrintSpacesFileNumber` and `PositionPrintFileNumber` validate the file number only after their helper is called; both return `ErrBadFileNumber` for an unopened number.
+- [ ] Trace the statement execution path for `Print #n,` and ensure it validates the file association and Print mode before evaluating any output expression (including `1 / 0`). Preserve existing expression evaluation order once the handle is valid.
+- [ ] Reconcile the VBA mapping for an unopened sequential I/O handle: the public statement must report Error 52 (Bad file name or number), without globally changing unrelated invalid-file-number cases that correctly map to Error 5.
+- [ ] Keep regression coverage in the existing `builtin_file_io_test.go`.
+
+### B. Sequential multi-range Provider lock coalescing
+
+- [x] Confirmed `LockFileNumber` already maintains exact requested ranges in `file.locked` and provider lock reference counts in `file.lockedProviderRefs`; Sequential modes map distinct requested ranges to the common provider key `vbaFileRange{}`.
+- [x] Confirmed the intended provider call is guarded by `file.lockedProviderRefs[providerRange] == 0`, so simply adding another lock or weakening the fixture would hide the defect.
+- [ ] Trace whether the second statement resolves the same `vbaOpenFile` and retains the same `lockedProviderRefs` map across statement execution. Identify the first boundary where the map/key is lost or replaced; preserve exact Lock/Unlock pairing and failure-atomic provider semantics.
+- [ ] Keep coverage in the existing `builtin_file_io_test.go`; do not add a new test file.
+
+### C. RmDir HostError Cause preservation
+
+- [x] Confirmed `RmDir` wraps the provider's `RemoveDir` error with `fmt.Errorf("RmDir %q: %w", pathname, err)`, which preserves the HostError in the unwrap chain.
+- [x] Confirmed the regression expects the mapped error's Cause to be the underlying `errors.New("directory is not empty")`, not the HostError wrapper.
+- [ ] Trace the common execution-error mapper's HostError conversion and preserve both the provider-specified VBA metadata and the underlying Cause when mapping. Avoid special-casing RmDir if the defect is in shared HostError mapping.
+- [ ] Keep regression coverage in the existing `builtin_filesystem_test.go`.
+
+### Verification and progress
+
+- No production code was changed in this triage pass; all three failures need their execution/mapping boundary identified before a safe patch.
+- The only test result recorded is the user's supplied 106-failure baseline. No local Go tests were run in this GitHub editing session; no pass is claimed.
+- CI/Actions were not consulted, per project instruction.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Print unopened-handle preflight | Helper-level missing-handle path confirmed; statement preflight pending | Diagnosis 35%; implementation 0%; tests 0% |
+| Sequential Lock provider coalescing | Existing refcount guard confirmed; cross-statement state continuity pending | Diagnosis 45%; implementation 0%; tests 0% |
+| RmDir HostError Cause | RmDir wrapping confirmed; common mapper boundary pending | Diagnosis 40%; implementation 0%; tests 0% |
+| Focused interpreter tests | Not run in this session | 0% |
+| Full `go test ./...` | Not run in this session | 0% |
