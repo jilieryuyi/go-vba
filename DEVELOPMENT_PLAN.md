@@ -12284,3 +12284,11 @@ The latest user run still reported the same 122-failure count. The retained diag
 - [ ] Run focused duplicate ByRef tests after AM.
 - [ ] Re-run `go test ./... -json -timeout=300s` and compare the full failure count with the latest user-provided 122-failure baseline.
 - CI/Actions remain explicitly excluded. No local Go test execution or test pass is claimed in this session.
+
+
+### AN. Strengthen same-module regression assertions
+
+- [x] Extended the existing Array ownership test in `builtin_functions_test.go` to verify the result contains an independently cloned object, not merely an Array-kind value or a root ownership marker. It also checks the environment and Array each acquired a retained object reference before cleanup.
+- [x] Extended the existing duplicate dynamic-array ByRef test in `byref_nested_test.go` with a caller-side `ReDim Preserve` after the callee returns. This checks that rank metadata is committed back to the original caller cell, not left only on the temporary alias proxy.
+- [ ] Execute both focused tests and confirm object clone/release balance and caller-side rank persistence.
+- Commits: `2b7b4030`, `7e0aa2e4`.
