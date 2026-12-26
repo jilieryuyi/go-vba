@@ -8368,7 +8368,26 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 					}
 				}
 				if !found {
-					return fmt.Errorf("resume label not found: %s", resume.label)
+					candidateTrace := make([]string, 0, len(sources))
+					for index, source := range sources {
+						_, flatFound := source.labels[statementLabelKey(resume.label)]
+						_, _, nestedFound := nestedBranchTarget(source.statements, resume.label)
+						_, statefulFound := findStatefulBranchTarget(source.statements, resume.label)
+						candidateTrace = append(candidateTrace, fmt.Sprintf(
+							"candidate[%d]{statements:%d labels:%v flat:%v nested:%v stateful:%v}",
+							index, len(source.statements), source.labels, flatFound, nestedFound, statefulFound,
+						))
+					}
+					scopeStatements, scopeLabels := 0, map[string]int(nil)
+					if scope := c.procedureGoSubScope; scope != nil {
+						scopeStatements, scopeLabels = len(scope.procedureStatements), scope.procedureLabels
+					}
+					return fmt.Errorf(
+						"resume label not found: %s (frame statements=%d labels=%v procedure statements=%d labels=%v scope statements=%d labels=%v candidates=%v)",
+						resume.label, len(frame.statements), frame.labels,
+						len(frame.resumeState.procedureStatements), frame.resumeState.procedureLabels,
+						scopeStatements, scopeLabels, candidateTrace,
+					)
 				}
 			}
 			recovery := frame.resumeState.takeRecovery()
