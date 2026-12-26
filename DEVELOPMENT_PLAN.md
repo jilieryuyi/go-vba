@@ -11281,3 +11281,30 @@ Commits:
 - 95a906e4 — account for ByVal parameter and Static cleanup Releases.
 - 8621e7f1 — assert outstanding references after environment replacement.
 - 283e1425 — validate zero live references after Erase cleanup.
+
+## 2026-12-26 — Re-open COM Invoke HRESULT and retryable Release failures after 133-failure run
+
+Latest user-provided local result: `go test ./... -json -timeout=300s` failed with 133 tests. Retained failures:
+- `TestNativeIDispatchInvokeFixtureFailedHRESULTRetriesMixedArgumentCleanup`: Invoke unexpectedly succeeded despite fixture E_FAIL.
+- `TestNativeAutomationReferenceCompensationRetainsFailedRelease`: references after compensation retry = 2, want 1.
+- `TestNativeAutomationQueryInterfaceRetainsUnexpectedOutputWhenReleaseFails`: RetryCleanup still reports a NULL IUnknown::Release vtable entry after restoration.
+
+### Current-main inspection
+
+- [x] Confirmed latest main contains the prior commits `b080d52c` (fixture returns configured `state.invokeResult`) and `5de3d2d3` (retry tests inject `nativeCOMReleaseCall`), with plan update `b71dcf1b`.
+- [x] Re-read `nativeFixtureInvoke`: in the expected-argument fixture branch it validates argument types/values and returns `state.invokeResult`; zero remains S_OK. Therefore the first failure is no longer explained by a hard-coded S_OK in that fixture. Next inspect the production IDispatch Invoke HRESULT conversion/propagation and verify the test runner is on current main before changing the fixture again.
+- [x] Re-read the two retry tests: both inject `nativeCOMReleaseCall` only after the NULL-slot failure and restore attempt. The compensation test's callback is expected to call `nativeFixtureRelease`; its unchanged reference count indicates the injected callback path/receiver identity or fixture object layout must be traced.
+- [x] Re-read the unexpected-output test: it restores `unexpected.ownedVTable[2]`, but RetryCleanup still reports the slot NULL. Trace the exact COM object memory layout and the address/vtable pointer actually inspected by cleanup; do not treat a nonzero Go field assertion as proof that the native vtable slot was restored.
+- [ ] Trace the production Invoke path from native vtable call through HRESULT conversion and ensure a negative HRESULT is returned as an error while still retaining cleanup obligations for result/arguments.
+- [ ] Trace `releaseNativeAutomationInterface` and both retry error types; confirm the exact interface pointer, vtable pointer, slot address, injected callback function, and receiver passed on each attempt. Ensure a successful retry decrements the fixture reference exactly once.
+- [ ] Add/adjust regression coverage in the existing `automation_dispatch_fixture_windows_test.go`; keep related COM fixture tests together and do not create another test file.
+- [ ] Run the three focused Windows/amd64 tests, then the full Go suite locally. Not run in this GitHub editing environment; ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Fixture configured HRESULT | 100% fixture-side change present on main; production propagation still open | Focused test failing per latest user report |
+| Compensation Release retry | Prior test seam present; receiver/reference decrement path unresolved | Focused test failing per latest user report |
+| Unexpected QueryInterface output retry | Prior test seam/restoration present; native vtable slot identity unresolved | Focused test failing per latest user report |
+| Focused/full Go tests | 0% | Not run here |
+
+No production changes or test expectation changes in this triage pass. No test pass is claimed. CI/Actions ignored.
