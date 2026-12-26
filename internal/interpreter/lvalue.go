@@ -336,8 +336,13 @@ func (c *EvaluationContext) resolveLValueCached(expression ast.Expression, cache
 					if objectErr != nil {
 						return nil, objectErr
 					}
-					if cell, handled, cellErr := c.registeredExternalDefaultPropertyCell(object, node.Arguments); handled {
-						return cell, cellErr
+					// Language Class instances own their default Property Get/Let/Set
+					// dispatch. Do not let a same-named registered TypeLib member
+					// intercept the class instance before its native l-value adapter.
+					if _, isClass := object.(*classInstance); !isClass {
+						if cell, handled, cellErr := c.registeredExternalDefaultPropertyCell(object, node.Arguments); handled {
+							return cell, cellErr
+						}
 					}
 					return defaultMemberCell(c, object, node.Arguments)
 				}
