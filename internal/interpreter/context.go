@@ -5276,6 +5276,7 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	var udtBinaryStartValid bool
 	var udtBinaryOriginalPosition int64
 	var udtBinaryOriginalPositionValid bool
+	var udtBinaryOriginalIncomplete bool
 	if current.Kind() == runtime.UserDefinedKind {
 		typeName, typeErr := current.UserDefinedTypeName()
 		if typeErr != nil {
@@ -5380,6 +5381,7 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 		// the position that was current before this Get began.
 		udtBinaryOriginalPosition, err = seekVBAStreamCurrent(file.stream)
 		udtBinaryOriginalPositionValid = err == nil
+		udtBinaryOriginalIncomplete = file.lastGetIncomplete
 		if err == nil {
 			data, udtBinaryStart, err = c.PeekFileBytes(number, recordPositionPtr)
 			udtBinaryStartValid = err == nil
@@ -5510,39 +5512,18 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 			return fmt.Errorf("Get: declaration stream UDT requires Random or Binary mode")
 		}
 		if decodeErr != nil {
-			// A short fixed-layout UDT read that reaches physical EOF publishes
-			// the incomplete-read state and consumed boundary, while a dynamic
-			// Variant-array decode remains transactional: its descriptor-driven
-			// element grammar can reject a malformed late element even when
-			// unrelated trailing bytes remain in the staged stream.
-			if file.mode == VBAFileBinary && udtBinaryStartValid {
-				dynamicArrayField := false
-				for _, field := range udtStreamLayout.Fields {
-					if field.DynamicArray {
-						dynamicArrayField = true
-						break
-					}
+			// A Binary UDT Get is staged as one composite operation. Even a
+			// physical short read must not publish a partial cursor/EOF update:
+			// the destination is unchanged and the stream bookkeeping must
+			// describe the state before this failed Get.
+			if file.mode == VBAFileBinary && udtBinaryOriginalPositionValid {
+				if restoreErr := seekVBAStreamStart(file.stream, udtBinaryOriginalPosition); restoreErr != nil {
+					return errors.Join(
+						fmt.Errorf("Get: decode UDT stream %s: %w", udtStreamLayout.Name, decodeErr),
+						fmt.Errorf("Get: restore Binary cursor: %w", restoreErr),
+					)
 				}
-				shortRead := strings.Contains(strings.ToLower(decodeErr.Error()), "short")
-				// A dynamic-array descriptor is transactional even when its
-				// element type is fixed (for example Long). A malformed or
-				// truncated bounds descriptor is not a completed physical
-				// short read of a fixed-layout UDT, and must not publish EOF
-				// or advance the Binary cursor.
-				if shortRead && !dynamicArrayField {
-					if incompleteErr := c.CommitIncompletePeekedFileBytes(number, udtBinaryStart, len(data)); incompleteErr != nil {
-						return errors.Join(fmt.Errorf("Get: decode UDT stream %s: %w", udtStreamLayout.Name, decodeErr), incompleteErr)
-					}
-				} else if udtBinaryOriginalPositionValid {
-					// A malformed composite Get is transactional regardless of
-					// whether it used an explicit position: restore the actual
-					// incoming stream cursor, not a position derived from the
-					// requested Get offset. This also keeps LastLoc unchanged.
-					if restoreErr := seekVBAStreamStart(file.stream, udtBinaryOriginalPosition); restoreErr != nil {
-						return errors.Join(fmt.Errorf("Get: decode UDT stream %s: %w", udtStreamLayout.Name, decodeErr), fmt.Errorf("Get: restore Binary cursor: %w", restoreErr))
-					}
-					file.lastGetIncomplete = false
-				}
+				file.lastGetIncomplete = udtBinaryOriginalIncomplete
 			}
 			return fmt.Errorf("Get: decode UDT stream %s: %w", udtStreamLayout.Name, decodeErr)
 		}
