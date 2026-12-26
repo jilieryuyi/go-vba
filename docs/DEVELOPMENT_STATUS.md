@@ -1,3 +1,36 @@
+## 2026-12-26 — Follow-up: persistent ownership failures and concurrent cycle teardown
+
+Latest user-provided local run: `go test ./... -json -timeout=300s` failed with 139 tests. The retained failures still include the Host typed-object-array CAS cleanup and failed Class_Initialize cleanup tests, plus `TestThreeMutuallyOwnedClassInstancesUnwindWithConcurrentRoots`.
+
+### New source-level findings
+
+- [x] **Concurrent cycle teardown:** confirmed that concurrent class procedure execution mutates shared `EvaluationContext` execution state. `invokeBoundWithTerminationPermitCleanupLease` temporarily replaces `Variables`, `procedures`, `Options`, `currentModule`, `declarationScope`, and `currentObject`; `invokeProcedureDeclarationWithParent` also mutates shared call depth/stack, resume state and module context. The Context struct explicitly documents that legacy execution cursor fields can be overwritten by overlapping class-root teardown callbacks. The 3-node test invokes two concurrent `ReleaseObject` roots, each running `Class_Terminate`; this is consistent with cross-talk causing the builtin `RecordCycleNode0` lookup to fail. This is a concrete concurrency-safety gap, but a simple mutex around procedure invocation is unsafe because cyclic disposal intentionally nests a peer's `Class_Terminate` on the same goroutine. A correct fix needs a reentrant execution ownership/serialization design or isolated per-invocation execution state; no unsafe mutex patch applied.
+- [x] **Constructor cleanup accounting:** confirmed failed initialization intentionally defers nested activation frames to their Static Environment parents. `finishDisposeUnderGuard` attempts Static subtrees first, then `cleanupInitializationArguments` releases the separate caller-side ByVal argument bindings, then field cleanup. The new diagnostics show successful cleanup retries eventually clear all injected failures, but callback attempt totals exceed the test's expected counts (field A/B: 3; Static A/B: 4). This requires distinguishing distinct acquired clones from repeated release attempts before deciding whether runtime ownership or test accounting is wrong.
+- [x] **Host typed object array:** confirmed `hostProcedureStage.initializeOwned` creates distinct original/current owned snapshots; each staged replacement is cloned into the stage owner in `assignAndPublish`; successful replacements are moved to `retired`; `closeOwned` releases current/original/retired/source snapshots and queues only failed values. The reported total `AddRef=5, Release=4` despite no remaining injected failures means one acquired owner is still unaccounted for after both replacements' injected Release failures were retried. Existing attempt maps alone do not identify which clone is missing; a concrete clone-to-owner ledger is still needed.
+
+### Progress / next work
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Concurrent 3-node cycle teardown | Shared mutable Context execution state identified as race surface; reentrant-safe design required | Diagnosis 85%; implementation pending |
+| Failed Class_Initialize cleanup | Teardown ordering confirmed; need distinguish unique clones vs duplicate release obligations | Diagnosis 80%; fix/test reconciliation pending |
+| Host typed-object array CAS cleanup | Stage ownership path mapped; one acquired clone remains unmatched | Diagnosis 75%; exact owner pending |
+| ByRef indexed-property forwarding | No new isolated output supplied; retain previous narrowed diagnosis | Diagnosis 70%; fix pending |
+
+### Required local reproductions
+
+Run the three retained tests independently on the exact reported checkout, with race detection on the concurrent cycle case if feasible:
+
+```powershell
+go test ./internal/interpreter -run '^TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences$' -count=1 -v
+go test ./internal/interpreter -run '^TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures$' -count=1 -v
+go test -race ./internal/interpreter -run '^TestThreeMutuallyOwnedClassInstancesUnwindWithConcurrentRoots$' -count=1 -v
+```
+
+Verification boundary: this is remote source review only. No Go tests were run here and no pass is claimed. Full local suite remains failing (139 failures). CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Reconcile expanded 140-failure report against current main
 
 Latest user-provided local run: `go test ./... -json -timeout=300s` exceeded 5m15s and exited 1 with 140 failing tests. The three retained failure messages include the expanded diagnostics currently present in `class_byref_test.go`, `class_host_test.go`, and `class_initialize_test.go`; unlike the earlier compact report, these are consistent with the diagnostic revisions already on remote `main`. Do not classify this report as stale solely from the assertion wording.
