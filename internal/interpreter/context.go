@@ -6550,10 +6550,7 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 		for {
 			ch, err := readByte()
 			if errors.Is(err, io.EOF) {
-				// EOF terminates a complete numeric field just like a comma
-				// or physical line ending. The numeric decoder below still
-				// rejects incomplete exponents and other malformed lexemes.
-				break
+				return runtime.Variant{}, fmt.Errorf("%w: unterminated numeric field", ErrInputPastEnd)
 			}
 			if err != nil {
 				return runtime.Variant{}, err
@@ -6666,10 +6663,7 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 		for {
 			ch, err := readByte()
 			if errors.Is(err, io.EOF) {
-				// EOF terminates a non-empty unquoted field. Delimited
-				// special values (for example #TRUE#) and declared scalar
-				// values are valid at the end of the file as well.
-				break
+				return runtime.Variant{}, fmt.Errorf("%w: unterminated unquoted field", ErrInputPastEnd)
 			}
 			if err != nil {
 				return runtime.Variant{}, err
