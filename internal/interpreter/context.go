@@ -8312,10 +8312,12 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 					labels     map[string]int
 				}
 				sources := make([]resumeSource, 0, 5)
-				// Prefer the stream currently executing the handler. It is the
-				// activation that owns this Resume and may be newer than snapshots
-				// retained in shared recovery state by nested procedure/scope swaps.
-				sources = append(sources, resumeSource{frame.statements, frame.labels})
+				// The recovery state is captured at procedure activation entry,
+				// before handlers or borrowed frames can replace their statement
+				// streams. It is the canonical lexical namespace for named Resume.
+				if len(frame.resumeState.procedureStatements) > 0 {
+					sources = append(sources, resumeSource{frame.resumeState.procedureStatements, frame.resumeState.procedureLabels})
+				}
 				if frame.procedureStatements != nil {
 					sources = append(sources, resumeSource{frame.procedureStatements, frame.procedureLabels})
 				}
@@ -8323,14 +8325,11 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 					if scope.procedureStatements != nil {
 						sources = append(sources, resumeSource{scope.procedureStatements, scope.procedureLabels})
 					}
-					// GoSub resolves procedure-wide nested labels against the
-					// live owner statement stream. Keep the same fallback for
-					// Resume when a borrowed frame carries the owning namespace.
 					sources = append(sources, resumeSource{scope.statements, scope.labels})
 				}
-				if len(frame.resumeState.procedureStatements) > 0 {
-					sources = append(sources, resumeSource{frame.resumeState.procedureStatements, frame.resumeState.procedureLabels})
-				}
+				// Last-resort lookup in the active handler tail is useful for
+				// labels introduced by a synthetic recovery continuation.
+				sources = append(sources, resumeSource{frame.statements, frame.labels})
 				found := false
 				for _, source := range sources {
 					target, ok := source.labels[statementLabelKey(resume.label)]
@@ -8755,18 +8754,17 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 			// handler can later Resume to a label inside an ordinary nested If
 			// block; once the handler tail replaces frame.statements, the live
 			// frame is no longer a reliable source for that procedure-wide label.
-			if len(frame.procedureStatements) > 0 {
-				// The current procedure frame is authoritative. A shared recovery
-				// state may still contain a snapshot borrowed from an enclosing
-				// activation, so refresh it rather than only filling an empty slot.
-				frame.resumeState.procedureStatements = cloneStatementSlice(frame.procedureStatements)
-				frame.resumeState.procedureLabels = cloneStatementLabels(frame.procedureLabels)
-			} else if scope := c.procedureGoSubScope; scope != nil {
-				frame.resumeState.procedureStatements = cloneStatementSlice(scope.procedureStatements)
-				frame.resumeState.procedureLabels = cloneStatementLabels(scope.procedureLabels)
-				if len(frame.resumeState.procedureStatements) == 0 {
-					frame.resumeState.procedureStatements = cloneStatementSlice(scope.statements)
-					frame.resumeState.procedureLabels = cloneStatementLabels(scope.labels)
+			if len(frame.resumeState.procedureStatements) == 0 {
+				if len(frame.procedureStatements) > 0 {
+					frame.resumeState.procedureStatements = cloneStatementSlice(frame.procedureStatements)
+					frame.resumeState.procedureLabels = cloneStatementLabels(frame.procedureLabels)
+				} else if scope := c.procedureGoSubScope; scope != nil {
+					frame.resumeState.procedureStatements = cloneStatementSlice(scope.procedureStatements)
+					frame.resumeState.procedureLabels = cloneStatementLabels(scope.procedureLabels)
+					if len(frame.resumeState.procedureStatements) == 0 {
+						frame.resumeState.procedureStatements = cloneStatementSlice(scope.statements)
+						frame.resumeState.procedureLabels = cloneStatementLabels(scope.labels)
+					}
 				}
 			}
 			if nestedHandlerFound {
