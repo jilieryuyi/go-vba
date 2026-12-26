@@ -1,3 +1,37 @@
+## 2026-12-26 — Reconcile 141-failure runtime report
+
+Latest local report: `go test ./... -json -timeout=300s` exited 1 with 141 failures. Three retained failures were reviewed against current `main`:
+
+1. `TestNativeAutomationGenericInterfaceReferenceConcurrentCloseIsIdempotent` failed before reaching the concurrency assertion. The fixture's QueryInterface accepts only the complete custom GUID, but this test supplied only `Data1`; neighboring generic-interface tests use the full GUID. Corrected the test to use the supported custom IID.
+2. `TestAutomationDispatchReferenceSetChecksRevisionAfterLeaseAcquisition` observed `WriteBackFailed` after a revision changed under the acquired exclusive lease. Runtime behavior is intentional: the write-back phase has begun, the set is terminally closed, and no caller write or compensation occurred. Updated the stale test expectation from `Bound` to `WriteBackFailed`.
+3. `TestEnvironmentAutomationBatchCompensatesEarlierWritesAndRetainsFailedRestore` deadlocked during `RetryCompensation`. Stack shows `writeDispatchReferenceScopedAtVersion` acquired the Environment's exclusive `dispatchMu` lease, then called `ValidateDispatchReference`, which tried to acquire `dispatchMu.RLock` on the same non-reentrant RWMutex. Added optional `DispatchReferenceWriteLeaseLifecycle`; lease providers can validate while holding their lock. The Environment lease implementation checks `owner.closed` under the already-held exclusive lock, avoiding recursive lock acquisition. Other lease providers without the capability retain the existing lifecycle callback path.
+
+### Changes committed to main
+
+- [x] Add `DispatchReferenceWriteLeaseLifecycle` and panic-contained callback invocation in runtime.
+- [x] Implement in-lease lifecycle validation for Environment dispatch write leases.
+- [x] Fix the Windows COM test to use the complete custom IID supported by its fixture.
+- [x] Align the revision-conflict test with terminal `WriteBackFailed` semantics and zero pending compensations.
+- [ ] Run the two focused runtime tests and the interpreter compensation retry test locally.
+- [ ] Run the full local suite after focused verification. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Environment compensation retry deadlock | Root cause isolated; lease-aware validation implemented | Fix committed; local verification pending |
+| Generic COM concurrent Close test | Fixture IID mismatch fixed | Test correction committed; Windows verification pending |
+| Revision conflict status test | Stale expected outcome corrected | Test correction committed; verification pending |
+| Focused/full Go tests | Not executable through GitHub editing connection | 0% |
+
+Commits:
+- `2f271f27` — add lease-aware lifecycle validation to runtime.
+- `14462c5b` — avoid Environment lifecycle lock re-entry.
+- `b5e41d5b` — use supported custom IID in concurrent Close test.
+- `fdbc63e1` — expect terminal revision-conflict outcome.
+
+Verification boundary: source review and GitHub commits only. No Go tests were run here; no pass is claimed. CI/Actions remain ignored.
+
+---
+
 ## 2026-12-26 — 140-failure report predates committed diagnostics
 
 The latest supplied local run still reports 140 failures and a >5m15s timeout. Its three retained failure messages exactly match the pre-diagnostic assertions, not the current test sources on `main`:
