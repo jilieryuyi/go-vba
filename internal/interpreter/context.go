@@ -5015,6 +5015,15 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) (resultErr
 				return ErrInvalidAssignment
 			}
 			return c.assign(target.Name, value, node.Kind)
+		case *ast.IndexExpression:
+			// Explicit IndexExpression nodes are also assignable l-values. Keep
+			// assignment dispatch on the shared resolver so named arrays, UDT
+			// array fields, and nested indexed locations use the same write path.
+			cell, cellErr := c.resolveLValue(target)
+			if cellErr != nil {
+				return cellErr
+			}
+			return cell.assignValue(value, node.Kind)
 		case *ast.MemberExpression:
 			if target == nil {
 				return ErrInvalidAssignment
