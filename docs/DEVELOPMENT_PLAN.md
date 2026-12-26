@@ -387,3 +387,25 @@ No Go tests were executed remotely. The new assertions are committed but unverif
 - [x] Preserve all Runtime-stage logs and exit codes; when Runtime fails, report the first failing Runtime stage and avoid launching redundant full-suite runs that can obscure its output.
 - [ ] Run the updated script locally and provide the diagnostic ZIP, especially the focused and Runtime package stdout/stderr logs.
 - [ ] The generic full-suite exit-1 summary still does not identify a failing test or prove a source defect. CI/Actions remain ignored.
+
+
+## 2026-12-27 — Reconcile the latest zero-output full-suite report
+
+The latest local report is still `go test ./... -json -timeout=300s` exiting 1 with zero captured failing test cases and no retained command output. This is not a new actionable Go test failure and does not establish a production-code regression.
+
+- [x] Confirm the current target is `main` at `61cbdbccb616a98371e3fe836b18d729f94b60a2`.
+- [x] Re-read the existing staged diagnostic runner and confirm it records checkout/toolchain/environment data, package discovery, per-package non-executing test compilation, focused interpreter tests, focused AutomationResourceScope waiter tests, the complete Runtime package, and separate stdout/stderr/exit-code artifacts.
+- [x] Confirm the runner now stops before full-suite stages when preflight fails, and skips full-suite stages when a preceding focused/package stage fails.
+- [x] Confirm the latest commit only gates redundant full-suite stages after a failed Runtime isolation phase; no CI/Actions result is used.
+- [ ] Obtain and inspect the diagnostic ZIP from the exact Windows checkout that produced the report. At minimum, provide `checkout.log`, `diagnostic-summary.txt`, and the first failed stage's `.stdout.log`, `.stderr.log`, and `.exit`.
+- [ ] Verify the local checkout's `git rev-parse HEAD`, `git status --short`, `go version`, effective `GOCACHE`, and free disk space against the diagnostic bundle.
+- [ ] Correct only the earliest failure demonstrated by raw logs; then run its focused regression, affected package, and full local suite.
+
+| Work item | Repository-side status | Local evidence | Progress |
+|---|---:|---:|---:|
+| Staged diagnostic tooling and log capture | Complete | Execution pending | 100% / 0% |
+| Latest exit-1 / zero-test root cause | No cause established | Raw logs unavailable | 0% |
+| Evidence-based production/test correction | Not justified yet | Pending first failure | 0% |
+| Focused, package, and full-suite verification | Commands prepared | Not run in this GitHub-only session | 0% |
+
+No production or test source was changed because the repeated aggregate summary contains no package, compiler diagnostic, test event, panic, timeout stack, or raw process output. Keep related tests grouped in their existing module files. No Go test pass is claimed. CI/Actions remain ignored.
