@@ -2081,3 +2081,18 @@ The three visible failures showed two different ownership gaps:
 - VT_UNKNOWN uses a non-owning structural cell. When caller writeback fails, it now keeps a narrow independent publication clone in `pendingCellValue` as well as the adopted native output in `pendingValue`. This clone is limited to direct VT_UNKNOWN and does not deep-clone VARIANT/SAFEARRAY graphs. Close clears the cell, releases the publication lease, then releases the adopted output. A failing Release remains retryable.
 
 The existing regression assertions were not changed. User's run reported 10 failing tests (only three shown) and also failed to create build artifacts under `E:\\go-build` due to insufficient disk space. Run all three visible cases and the seven omitted cases on Windows/amd64 after reclaiming build-volume space, then run runtime/full suite. Do not treat the full-suite result as complete while disk exhaustion persists. Ignore CI/Actions. No Go tests were executed through the GitHub integration.
+
+## 2026-12-26 — Build cache remains on a full volume
+
+The latest user run again stops before tests: zero failed test cases, Go cannot create cache files under `E:\\go-build`. This repeats the previous disk-full blocker; there is no new source-level failure evidence. Do not modify runtime logic or weaken tests based on this output.
+
+Remote main remains at the Dispatch/Unknown ByRef fix commit lineage (`52326e14` plus the tracking-doc commits). The Dispatch pending owner and direct VT_UNKNOWN `pendingCellValue` lease remain in source. All implementation remains locally unverified.
+
+Next Windows action: in the PowerShell session, redirect the Go build cache to a drive with sufficient free space, substituting a real available drive:
+```powershell
+New-Item -ItemType Directory -Force D:\\GoBuildCache
+$env:GOCACHE = 'D:\\GoBuildCache'
+go env GOCACHE
+go test ./internal/runtime -run 'TestNativeAutomationByRefCloseDisposesPendingDispatchAfterWritebackFailure|TestNativeAutomationUnknownByRefCloseDisposesPendingAfterWritebackFailure|TestNativeAutomationUnknownByRefCloseRetriesPendingReleaseFailure' -count=1
+```
+Then run the seven omitted failures, the runtime package, and finally `go test ./...`. Do not assume D: exists; substitute a drive with adequate free space. Avoid clearing/deleting arbitrary cache contents as a substitute for free space. Ignore CI/Actions.
