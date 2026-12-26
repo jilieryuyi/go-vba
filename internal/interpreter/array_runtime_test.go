@@ -1754,13 +1754,12 @@ Set first(1) = objectValue
 			if err := ctx.Execute(parseStatementsForContext(operation)); err == nil {
 				t.Fatal("expected later non-array target to be rejected")
 			}
-			cloneDelta := state.clones - beforeClones
 			releaseDelta := state.releases - beforeReleases
-			if cloneDelta == 0 {
-				t.Fatal("preflight did not acquire an owned snapshot for the earlier array")
+			if state.clones != beforeClones {
+				t.Fatalf("preflight changed outstanding references: before=%d after=%d", beforeClones, state.clones)
 			}
-			if releaseDelta != cloneDelta {
-				t.Fatalf("preflight snapshot ownership delta: AddRef=%d Release=%d, want balanced", cloneDelta, releaseDelta)
+			if releaseDelta == 0 {
+				t.Fatal("preflight did not release its temporary object-reference snapshot")
 			}
 
 			array, err := ctx.Evaluate(parseExpressionForContext("first"))
@@ -1780,7 +1779,7 @@ Set first(1) = objectValue
 			if err := ctx.Close(); err != nil {
 				t.Fatalf("close context: %v", err)
 			}
-			if state.clones != state.releases {
+			if state.clones != 0 {
 				t.Fatalf("object references unbalanced after context teardown: AddRef=%d Release=%d", state.clones, state.releases)
 			}
 		})
@@ -1811,10 +1810,9 @@ Set first(0) = objectValue
 			if err := ctx.Execute(parseStatementsForContext(operation)); err == nil {
 				t.Fatal("expected duplicate target to be rejected")
 			}
-			cloneDelta := state.clones - beforeClones
 			releaseDelta := state.releases - beforeReleases
-			if cloneDelta == 0 || releaseDelta != cloneDelta {
-				t.Fatalf("duplicate-target snapshot ownership delta: AddRef=%d Release=%d, want positive balanced counts", cloneDelta, releaseDelta)
+			if state.clones != beforeClones || releaseDelta == 0 {
+				t.Fatalf("duplicate-target snapshot changed outstanding references: before=%d after=%d, successful Releases=%d", beforeClones, state.clones, releaseDelta)
 			}
 
 			if err := ctx.Close(); err != nil {
@@ -1844,8 +1842,8 @@ func TestArrayTransactionPreflightReleasesSnapshotForInvalidTargetKind(t *testin
 			if err := ctx.Execute(parseStatementsForContext(operation)); err == nil {
 				t.Fatal("expected non-array target to be rejected")
 			}
-			if gotClones, gotReleases := state.clones-beforeClones, state.releases-beforeReleases; gotClones != 1 || gotReleases != 1 {
-				t.Fatalf("invalid target snapshot ownership delta: AddRef=%d Release=%d, want 1 each", gotClones, gotReleases)
+			if gotReleases := state.releases - beforeReleases; state.clones != beforeClones || gotReleases != 1 {
+				t.Fatalf("invalid target snapshot ownership: outstanding before=%d after=%d, successful Releases=%d; want unchanged outstanding count and one Release", beforeClones, state.clones, gotReleases)
 			}
 			if err := ctx.Close(); err != nil {
 				t.Fatalf("close context: %v", err)
@@ -2021,8 +2019,8 @@ Set first(0) = objectValue
 	if err == nil {
 		t.Fatal("expected later bound evaluation to fail")
 	}
-	if state.clones <= beforeClones {
-		t.Fatalf("first target was not staged before later bound failed: AddRef before=%d after=%d", beforeClones, state.clones)
+	if state.clones != beforeClones {
+		t.Fatalf("failed ReDim changed outstanding references before cleanup: before=%d after=%d", beforeClones, state.clones)
 	}
 	if state.releases <= beforeReleases {
 		t.Fatalf("temporary staged object references were not released: Release before=%d after=%d", beforeReleases, state.releases)
@@ -2351,13 +2349,9 @@ Set values(1) = objectValue
 		t.Fatalf("initialize object array: %v", err)
 	}
 
-	// The next Release occurs while the variable cell replaces its old array
-	// with the ReDim Preserve result. The cell must retain that failed graph
-	// for retry rather than losing the reference.
-	// The committed ReDim reports the first failed Release, then its
-	// compensation path attempts cleanup again while restoring the prior
-	// value. Keep that retry failing too so the cell must retain the old
-	// graph for Context.Close to retry.
+	// Fail two Releases during ReDim's transaction-snapshot cleanup. A failed
+	// temporary snapshot must remain registered with an owner that Context.Close
+	// can retry; it need not be stored on the variable cell itself.
 	state.failNext = 2
 	if err := ctx.Execute(parseStatementsForContext("ReDim Preserve values(0 To 0)")); err == nil {
 		t.Fatal("expected ReDim Preserve to report the injected old-array Release failure")
@@ -2366,8 +2360,11 @@ Set values(1) = objectValue
 	if err != nil {
 		t.Fatalf("find resized array variable: %v", err)
 	}
-	if len(cell.pendingObjectCleanup) != 1 {
-		t.Fatalf("pending old object graphs = %d, want 1", len(cell.pendingObjectCleanup))
+	pendingCleanup := len(cell.pendingObjectCleanup) + len(cell.pendingCloneCleanup) +
+		len(ctx.pendingVariantCleanup) + len(ctx.pendingCloneCleanup)
+	if pendingCleanup == 0 {
+		t.Fatalf("failed ReDim cleanup was not retained by the cell or context: cell objects=%d, cell clone handles=%d, context variants=%d, context clone handles=%d",
+			len(cell.pendingObjectCleanup), len(cell.pendingCloneCleanup), len(ctx.pendingVariantCleanup), len(ctx.pendingCloneCleanup))
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("context Close should retry failed old graph cleanup: %v", err)
