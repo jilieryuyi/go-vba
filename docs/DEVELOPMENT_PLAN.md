@@ -22795,3 +22795,27 @@ Commit: 7295314a59689a95c3ca595aa78cdb12d2ff5ffe.
 | Pending Release failure retry | 100% | 100% | 0% | Failed wrapper/cell cleanup remains reachable for scope retry |
 | Other 111 failures from latest 114-failure run | 0% — diagnostics omitted | 0% | 0% | Await complete diagnostics |
 | Focused Windows/amd64 runtime tests and full go test ./... | N/A | N/A | 0% | Not run in this session; no pass claimed; ignore CI/Actions |
+
+
+## 2026-12-26 — Filesystem Lock, Kill error classification, and GetAttr type
+
+The latest user-local run reports 111 failures (three retained diagnostics). The visible failures were analyzed as follows:
+
+1. Lock recovery test constructed an impossible open-file state: Binary mode with access value zero. VBAFileAccess is a 1-based enum (Read=1, Write=2, ReadWrite=3), and Open validates this range. The test fixture now explicitly uses ReadWrite; production Lock validation remains strict.
+2. Kill performed Stat before RemoveFile and returned immediately for fs.ErrNotExist. That prevented the mutation provider from distinguishing a missing target (fs.ErrNotExist / VBA 53) from a missing parent component (ErrPathNotFound / VBA 76). Kill now delegates a plain not-exist result from Stat to RemoveFile, allowing the mutator to provide the operation-specific classification. More precise Stat errors (including ErrPathNotFound and permission errors) still return immediately. Providers must not remove directories through RemoveFile, and this contract is documented. Added coverage for both missing-target and missing-parent classification.
+3. GetAttr returns VBA Integer, consistent with its dedicated return-type test and the VBA function contract. The injected-capability table incorrectly expected Long for GetAttr; the expectation and numeric assertion switch now use Integer.
+
+Implemented on main:
+- internal/interpreter/builtin_filesystem.go: delegate missing-target Stat errors to RemoveFile and document mutator classification / directory safety.
+- internal/interpreter/builtin_filesystem_test.go: initialize Lock fixture with valid ReadWrite access, correct GetAttr expected type to Integer, and cover both Kill error classifications.
+- No new test files.
+
+Commits: 9d3f33c61c1d95b1456a3685beb44fdbc0928bdb (implementation), 9f14116614957fbabccb073771444eff8ec38920 and 91f3e0617fb942375155ebe4d0d1afcfd9d51f3a (tests).
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Lock provider recovery fixture | 100% | 100% | 0% | Fixture uses valid Binary + ReadWrite state |
+| Kill missing target vs missing parent | 100% | 100% | 0% | Stat not-exist delegates to mutator; precise errors preserved |
+| GetAttr return type | 100% | 100% | 0% | Integer expectation matches VBA semantics |
+| Other 108 failures from latest 111-failure run | 0% — diagnostics omitted | 0% | 0% | Await complete diagnostics |
+| Focused filesystem tests and full go test ./... | N/A | N/A | 0% | Not run in this session; no pass claimed; ignore CI/Actions |
