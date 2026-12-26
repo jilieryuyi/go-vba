@@ -3053,3 +3053,14 @@ Updated the existing `internal/interpreter/function_object_return_ownership_test
 - Variant-array Function return: likewise assert 2 outstanding nested object references after return and 0 after cleanup.
 
 No production code changed and no new test file was created. Commit: `4aaef9f3f7280e11fca94f736a2d0face1a0be87`. Tests have not been run in this environment; no pass claimed. CI/Actions ignored.
+
+
+## 2026-12-26 — Three interpreter ownership-counter assertions
+
+Corrected three tests using the shared fixture contract: clones is the outstanding live-reference count; releases is cumulative successful Release calls.
+
+- Failed Class_Initialize: cleanup releases the KeepObject ByVal parameter and its method-level Static local (2 releases); closing the context subsequently releases the caller's source reference (3 total).
+- Environment assignment: after replacing the old slot, only the replacement slot remains live (clones == 1), while cumulative releases are 2.
+- Multi-target Erase: final cleanup now verifies clones == 0, not equality between live clones and cumulative Release calls.
+
+Files changed in place: class_instance_test.go, environment_test.go, and erase_statement_preflight_test.go. No production code or new test files. Tests not run in this environment; no pass claimed. CI/Actions ignored.
