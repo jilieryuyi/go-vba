@@ -7748,12 +7748,18 @@ func TestAutomationOwnedReferenceStageBatchRetryDoesNotConsumeOlderDeferredClone
 		t.Fatalf("older partial Clone attempts after initial failure = %d, want 1", state.calls["OlderDeferredClone"])
 	}
 	tx.mu.Lock()
-	if len(tx.pendingCloneCleanup) != 1 {
-		t.Fatalf("pending Clone scopes after initial failure = %d, want 1", len(tx.pendingCloneCleanup))
+	pendingCloneScopesBeforeRetry := len(tx.pendingCloneCleanup)
+	var olderDeferredScope *AutomationCloneError
+	var olderDeferredOrder uint64
+	var hasOlderDeferredOrder bool
+	if pendingCloneScopesBeforeRetry == 1 {
+		olderDeferredScope = tx.pendingCloneCleanup[0]
+		olderDeferredOrder, hasOlderDeferredOrder = tx.pendingCloneOrder[olderDeferredScope]
 	}
-	olderDeferredScope := tx.pendingCloneCleanup[0]
-	olderDeferredOrder, hasOlderDeferredOrder := tx.pendingCloneOrder[olderDeferredScope]
 	tx.mu.Unlock()
+	if pendingCloneScopesBeforeRetry != 1 {
+		t.Fatalf("pending Clone scopes after initial failure = %d, want 1", pendingCloneScopesBeforeRetry)
+	}
 	if !hasOlderDeferredOrder {
 		t.Fatal("older deferred Clone scope has no acquisition-order record")
 	}
