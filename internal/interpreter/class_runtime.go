@@ -2894,6 +2894,7 @@ func (o *classInstance) hostMemberArgumentWithArrayMetadata(parameter *ast.Param
 		cell := &variable{name: parameter.Name, temporary: reference == nil}
 		if reference == nil {
 			cell.value = value.Clone()
+			cell.ownsObjectReferences = runtime.HasOwnedObjectReferences(cell.value)
 		}
 		if arrayMetadata == nil && parameter.Type != nil {
 			_, declaredKind, typed, typeErr := o.hostMemberParameterDefault(parameter.Type)
@@ -2929,6 +2930,7 @@ func (o *classInstance) hostMemberArgumentWithArrayMetadata(parameter *ast.Param
 			// overwrote the initial cell clone and left both that value and the
 			// intermediate current/value clones without a cleanup owner.
 			cell.value = current
+			cell.ownsObjectReferences = runtime.HasOwnedObjectReferences(cell.value)
 			value = cell.value
 			cell.readValue = reference.Read
 			cell.writeValue = func(updated runtime.Variant, _ ast.AssignmentKind) error {
