@@ -942,11 +942,12 @@ func (c *EvaluationContext) Loc(number int) (int64, error) {
 		}
 		position, err := seekVBAStreamCurrent(file.stream)
 		if err != nil {
+			// Once a provider cannot report its cursor, retain the last
+			// confirmed logical position across subsequent recovery queries.
+			file.binaryLocPreserved = true
 			if errors.Is(err, errInvalidVBAStreamPosition) {
 				return 0, fmt.Errorf("Loc %d: get position: %w", number, err)
 			}
-			// A transient provider query failure must not discard the last
-			// confirmed position.
 			return file.lastLoc, nil
 		}
 		file.lastLoc = position
@@ -989,6 +990,13 @@ func (c *EvaluationContext) SeekFileNumber(number int, position *int64) (int64, 
 	}
 	if position != nil {
 		if *position < 1 {
+			if file.mode == VBAFileBinary {
+				// The caller attempted an explicit reposition, but its
+				// coerced position is invalid. Preserve the previously
+				// published Loc rather than exposing an unrelated provider
+				// cursor on the next Loc query.
+				file.binaryLocPreserved = true
+			}
 			return 0, fmt.Errorf("Seek: position must be greater than zero")
 		}
 		if err := extendVBAFileForSeek(file, *position); err != nil {
