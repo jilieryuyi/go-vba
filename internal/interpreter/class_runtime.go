@@ -3853,7 +3853,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 							if o.context != nil {
 								o.context.pendingVariantCleanup = append(o.context.pendingVariantCleanup, o.context.trackVariantCleanup(previous))
 							}
-						stagedGroupValueCleanupErr = errors.Join(stagedGroupValueCleanupErr, cleanupErr)
+							stagedGroupValueCleanupErr = errors.Join(stagedGroupValueCleanupErr, cleanupErr)
 						}
 					}
 					for _, aliasCell := range group.cells {
@@ -3896,7 +3896,17 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 				// The staged group value is committed before sibling snapshots
 				// are refreshed. A Release failure while retiring one sibling's
 				// old snapshot must not suppress the authoritative Host array CAS.
-				group.value = value.Clone()
+				next := value.Clone()
+				previous := group.value
+				group.value = next
+				if runtime.HasOwnedObjectReferences(previous) {
+					if cleanupErr := closeOwnedObjectReferencesSafely(previous); cleanupErr != nil {
+						if o.context != nil {
+							o.context.pendingVariantCleanup = append(o.context.pendingVariantCleanup, o.context.trackVariantCleanup(previous))
+						}
+					stagedGroupValueCleanupErr = errors.Join(stagedGroupValueCleanupErr, cleanupErr)
+					}
+				}
 				for _, aliasCell := range group.cells {
 					if aliasCell == cell {
 						continue // assignValue already owns this cell's access lock.
