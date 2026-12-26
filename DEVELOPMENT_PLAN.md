@@ -9135,3 +9135,24 @@ No speculative source or test change was made. Existing same-module test ownersh
 | Focused/interpreter/full Go tests | 0% | N/A | 0% | Requires Go-enabled local checkout |
 
 **Verification boundary:** GitHub source and commit history were inspected. Go tests were not executed in this environment; no passing result is claimed.
+
+
+## 2026-12-26 — Reconcile 49-failure report: owned-reference transaction and Input scanner compile break
+
+- [x] Recorded the supplied local baseline: 49 failing tests, with three representative failures in `internal/runtime` and a package compile failure in `internal/interpreter`. CI/Actions results are ignored.
+- [x] Fixed the definite interpreter compile error in `internal/interpreter/context.go`: the three CR/LF comparisons in the unquoted Input field scanner contained two backslashes in rune literals (`'\\r'`, `'\\n'`), which Go parses as multi-character rune literals. They now use the actual CR/LF escapes (`'\r'`, `'\n'`).
+- [x] Fixed `StageBatch` partial-Clone cleanup ordering in `internal/runtime/automation_owned_reference.go`: retry the failed partial Clone rollback before releasing earlier successful candidates, preserving reverse acquisition order. This directly addresses the observed `[partial-clone, earlier-batch-candidate]` order.
+- [x] Tightened owned-reference transaction publication guards: both `Commit` and the coordinated ByRef commit now reject while any `Stage` or `StageBatch` is active, rather than checking only `activeStageBatches`. This addresses the reported Commit-during-single-Stage race.
+- [ ] Investigate and fix `TestAutomationOwnedReferenceCommitRetainsReentrantRejectedStageCleanup`: the reported `RetryCleanup` still returns a transient reentrant Release failure. Preserve the expected reverse-acquisition cleanup order (`N` before `O`) and ensure a failed reentrant obligation remains retryable without surfacing a stale first-attempt error after successful retry.
+- [ ] Run focused runtime regressions: `go test ./internal/runtime -run '^(TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwners|TestAutomationOwnedReferenceCommitRejectsInFlightStage|TestAutomationOwnedReferenceCommitRetainsReentrantRejectedStageCleanup)$' -count=1 -v`.
+- [ ] Run `go test ./internal/interpreter` to verify the rune-literal compile repair, then `go test ./internal/runtime`, and finally `go test ./... -json -timeout=300s`. No Go tests were executed from this GitHub-only environment; no pass is claimed.
+
+| Work item | Code change | Source review | Local verification | Status |
+|---|---:|---:|---:|---|
+| Input scanner CR/LF rune literals | 100% | 100% | 0% | Fixed; compile verification pending |
+| StageBatch partial-clone cleanup ordering | 100% | 100% | 0% | Fixed; focused regression pending |
+| Commit rejects in-flight Stage and StageBatch | 100% | 100% | 0% | Fixed; focused concurrency regression pending |
+| Reentrant rejected Stage cleanup retry error | 0% | Initial retry-path review | 0% | Open; needs targeted root-cause trace |
+| Full Go test suite | 0% | N/A | 0% | Not run in this environment |
+
+**Verification boundary:** changes were committed directly to `main`; source-level fixes are not represented as test passes. Existing runtime tests remain grouped in `internal/runtime/automation_owned_reference_test.go`; no new test files were added.
