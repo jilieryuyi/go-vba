@@ -93,16 +93,6 @@ func planArgumentPositions(parameters []*ast.Parameter, supplied []argumentPosit
 	if err := validateArgumentOrdering(supplied); err != nil {
 		return nil, err
 	}
-	// VBA ParamArray procedures do not accept named arguments at all.
-	// Reject every named input in the shared planner, before source argument
-	// expressions or Host argument binding can be evaluated or staged.
-	if paramArrayIndex >= 0 {
-		for _, input := range supplied {
-			if input.Name != "" {
-				return nil, fmt.Errorf("%w: named arguments are not supported for procedures with ParamArray", ErrUnsupportedArgument)
-			}
-		}
-	}
 	positions := make([]int, len(supplied))
 	assigned := make([]bool, len(parameters))
 	nextPosition := 0
