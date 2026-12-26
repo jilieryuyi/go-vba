@@ -2037,7 +2037,7 @@ func TestNativeAutomationQueryInterfaceRetainsUnexpectedOutputWhenReleaseFails(t
 	if err != nil { t.Fatal(err) }
 
 	unexpected := &nativeAutomationDispatchFixtureObject{references: 2}
-	unexpected.ownedVTable = [...]uintptr{syscall.NewCallback(nativeFixtureQueryInterface), syscall.NewCallback(nativeFixtureAddRef), 0}
+	unexpected.ownedVTable = [...]uintptr{nativeAutomationDispatchFixtureVTable[0], nativeAutomationDispatchFixtureVTable[1], 0}
 	unexpected.vtable = uintptr(unsafe.Pointer(&unexpected.ownedVTable[0]))
 	unexpectedPointer := uintptr(unsafe.Pointer(unexpected))
 	originalQuery := nativeCOMQueryInterfaceCall
