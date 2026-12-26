@@ -4271,3 +4271,26 @@ Commits in this correction pass:
 | Full runtime / repository suite | — | — | 0%; build disk full |
 
 No Go tests were run here. The supplied `E:\\go-build` no-space error remains an independent environment blocker. CI/Actions are ignored.
+
+
+## 2026-12-26 — Repeated Decimal and Property Put report does not match current main
+
+The newest user-provided run repeats the generic Property Put formatting failure and both Decimal ByRef failures. A fresh source audit of remote `main` finds:
+
+- `nativeAutomationByRefScalarSupported` explicitly includes `AutomationVTDecimal`; native storage allocates 16 bytes and calls `writeNativeAutomationDecimal`. The common ByRef base validator does not reject Decimal.
+- `FormatAutomationArgumentError` suppresses the parameter name only when `OmitParameterName` is true. Generic mapping leaves it false; native IDispatch Invoke explicitly sets it true for Property Put.
+- The checked-in generic integration test expects the named form, while the native Invoke test expects the role-only form.
+
+Consequently, the reported outputs are inconsistent with the reviewed current-main source. Avoid further source changes until the exact local checkout identity is known; otherwise a stale/partially updated checkout could lead to another incorrect regression fix.
+
+Remote main HEAD reviewed: `54195fe7de4e2c11b7ebacd6e6be5bbdd45e067c`.
+
+| Item | Current-main implementation | Local run |
+|---|---|---|
+| Decimal ByRef | Decimal accepted, 16-byte layout and write path present | Report still rejects 0x0e |
+| Generic Property Put | Keeps `parameter "Value"` | Report omits it |
+| Native Property Put | Explicit role-only flag | Not in this report |
+| Exact local checkout identity | Not yet supplied | Pending |
+| Full suite | Not run here | E: build cache disk full |
+
+No Go tests were run during this review. CI/Actions were not consulted.
