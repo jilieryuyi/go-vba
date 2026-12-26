@@ -62,10 +62,12 @@ type DispatchReferenceWriteLease interface {
 	Close() error
 }
 
-// DispatchReferenceWriteLeaseLifecycle validates a reference while its
-// exclusive write lease is held. Lease providers whose lifecycle validator
-// takes the same lock must implement this capability to avoid re-entering
-// that lock through DispatchReferenceLifecycle.
+// DispatchReferenceWriteLeaseLifecycle validates the complete reference
+// lifecycle while its exclusive write lease is held. This method replaces,
+// rather than supplements, DispatchReferenceLifecycle for that leased write:
+// implementations must preserve the same expiry/scope checks and may add
+// lease-state checks. Providers whose reference validator takes the same lock
+// must implement this capability to avoid re-entering that lock.
 type DispatchReferenceWriteLeaseLifecycle interface {
 	ValidateDispatchReferenceWriteLease() error
 }
