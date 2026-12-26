@@ -1592,12 +1592,13 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 				// callback while this batch has already completed its initial
 				// partial-Clone rollback. Its independent rollback scope is safe
 				// to retry now; do not wait for the peer operation to quiesce.
-				retryAfterConcurrentCommit = !cleanupInFlightAtAdmission &&
+				retryAuthorized := tx.retryCloneAfterConcurrentCommit || tx.activeStageBatches > 1
+				retryAfterConcurrentCommit = retryAuthorized &&
+					!cleanupInFlightAtAdmission &&
 					!cloneErr.cleanupPanicked() &&
 					!errors.Is(err, ErrAutomationResourceCleanupPanicked)
-				// Consume the overlap marker even when the normal StageBatch
-				// rollback path already authorizes this one immediate retry.
-				tx.retryCloneAfterConcurrentCommit = false
+				// Consume only the one-shot Commit authorization. A peer batch
+				// authorizes this retry independently through activeStageBatches.
 				tx.retryCloneAfterConcurrentCommit = false
 				tx.mu.Unlock()
 			}
