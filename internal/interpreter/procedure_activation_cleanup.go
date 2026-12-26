@@ -9,7 +9,7 @@ func closeProcedureActivation(frame *Environment) error {
 	if frame == nil {
 		return nil
 	}
-	return closeProcedureActivationWith(frame.Close)
+	return closeProcedureActivationWith(frame.CloseOwnedSubtree)
 }
 
 // closeProcedureActivationWith is split out so the panic boundary can be
