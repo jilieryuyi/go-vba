@@ -1,3 +1,24 @@
+## 2026-12-27 — Move package/build preflight ahead of full-suite replay
+
+The repeated user result again reports exit 1 with zero failed test cases and no captured output. Updated the diagnostic script so package discovery and compile-only build tracing run immediately after Go toolchain/environment capture, before the original-cache full-suite replay. This improves fault isolation without changing application code or test expectations.
+
+- [x] Move `go list ./...` before full-suite execution.
+- [x] Move `go test -x ./... -run '^$' -timeout=300s` before full-suite execution.
+- [x] Preserve all existing raw logs, exit codes, focused tests, cache comparison, and ZIP generation.
+- [x] Commit script change as `d61b1728c737f08005e8b194d99e9ed4a1e7a73f`; plan update as `4366678eaf668a7c2bad379319d6c322c6135413`.
+- [ ] Run the updated script on the affected local checkout; share the first failing stage's raw logs or the ZIP.
+
+| Item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Package-discovery preflight | 100% | 0% | Committed |
+| Compile-only preflight | 100% | 0% | Committed |
+| Identify zero-output exit-1 root cause | 0% | 0% | Blocked on local logs |
+| Application/test changes | 0% | N/A | No source-level failure evidenced |
+
+No local Go tests were run in this remote editing session. CI/Actions remain ignored.
+
+---
+
 ## 2026-12-27 — Put Go toolchain preflight before full-suite execution
 
 Code review found the diagnostic script attempted the original-cache full suite before recording `go version` and the effective Go environment. Reordered those preflight captures to run first, so an unavailable/old toolchain or invalid Go configuration is visible before the expensive full-suite attempt.
