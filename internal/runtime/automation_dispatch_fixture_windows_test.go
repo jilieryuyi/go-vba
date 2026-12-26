@@ -382,6 +382,9 @@ func newNativeAutomationDispatchFixture(state *nativeAutomationDispatchFixtureSt
 		vtable: uintptr(unsafe.Pointer(&nativeAutomationDispatchFixtureVTable[0])),
 		references: 1,
 	}
+	if state != nil {
+		state.fixtureObject = object
+	}
 	nativeAutomationDispatchFixtureStates.Store(uintptr(unsafe.Pointer(object)), state)
 	return object
 }
