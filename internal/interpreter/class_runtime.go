@@ -5370,6 +5370,12 @@ func (o *classInstance) disposeWithTeardownPolicy(retainOnPanic bool) (err error
 	if o == nil {
 		return nil
 	}
+	if o.context != nil {
+		if o.context.classDisposalsInFlight.Add(1) > 1 {
+			o.context.concurrentClassDisposalObserved.Store(true)
+		}
+		defer o.context.classDisposalsInFlight.Add(-1)
+	}
 	completed := false
 	defer func() {
 		if !completed {
