@@ -3417,6 +3417,24 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		positions[i] = -1
 	}
 	extras := make([]runtime.Variant, 0)
+	// Values and ParamArray extras are owned snapshots created by this
+	// binding transaction. Bound arguments take independent copies, so keep
+	// these alive through binding and retire them on every return path.
+	defer func() {
+		for _, snapshots := range [][]runtime.Variant{values, extras} {
+			for _, snapshot := range snapshots {
+				if !runtime.HasOwnedObjectReferences(snapshot) {
+					continue
+				}
+				if cleanupErr := closeOwnedObjectReferencesSafely(snapshot); cleanupErr != nil {
+					if o.context != nil {
+						o.context.pendingVariantCleanup = append(o.context.pendingVariantCleanup, o.context.trackVariantCleanup(snapshot))
+					}
+					memberErr = errors.Join(memberErr, fmt.Errorf("release Host argument value snapshot: %w", cleanupErr))
+				}
+			}
+		}
+	}()
 	for inputIndex, parameterIndex := range inputPositions {
 		if parameterIndex < 0 {
 			extras = append(extras, supplied[inputIndex].Value.Clone())
@@ -3622,6 +3640,21 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		// parameter binding. Legacy references remain independent by argument slot.
 		referenceSnapshots := make([]runtime.Variant, len(parameters))
 		hasReferenceSnapshot := make([]bool, len(parameters))
+		// Even aliases sharing one identity cache entry own separate
+		// per-parameter snapshots. Retire these after staging/commit completes.
+		defer func() {
+			for i, snapshot := range referenceSnapshots {
+				if !hasReferenceSnapshot[i] || !runtime.HasOwnedObjectReferences(snapshot) {
+					continue
+				}
+				if cleanupErr := closeOwnedObjectReferencesSafely(snapshot); cleanupErr != nil {
+					if o.context != nil {
+						o.context.pendingVariantCleanup = append(o.context.pendingVariantCleanup, o.context.trackVariantCleanup(snapshot))
+					}
+					memberErr = errors.Join(memberErr, fmt.Errorf("release per-parameter Host ByRef snapshot: %w", cleanupErr))
+				}
+			}
+		}()
 		referenceSnapshotByIdentity := make(map[hostArgumentStorageIdentity]runtime.Variant)
 		// A successful Host Read/ReadArrayWithMetadataAndVersion returns an
 		// owned snapshot. Keep that exact snapshot as the identity cache entry
