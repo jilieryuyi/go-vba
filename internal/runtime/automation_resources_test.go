@@ -4551,12 +4551,19 @@ func TestAutomationResourceScopeWaitForCloseReturnsActivePassError(t *testing.T)
 	go func() { closeDone <- scope.Close() }()
 	<-started
 
-	waitDone := make(chan error, 1)
-	go func() { waitDone <- scope.WaitForClose() }()
-	select {
-	case err := <-waitDone:
-		t.Fatalf("WaitForClose returned before active pass finished: %v", err)
-	case <-time.After(20 * time.Millisecond):
+	// Multiple observers must join the same active close attempt and receive
+	// its exact immutable error value, not independently reconstructed errors.
+	const waiterCount = 2
+	waitDone := make(chan error, waiterCount)
+	for i := 0; i < waiterCount; i++ {
+		go func() { waitDone <- scope.WaitForClose() }()
+	}
+	for i := 0; i < waiterCount; i++ {
+		select {
+		case err := <-waitDone:
+			t.Fatalf("WaitForClose waiter %d returned before active pass finished: %v", i, err)
+		case <-time.After(20 * time.Millisecond):
+		}
 	}
 
 	// Close preserves its reentrant-safe nonblocking behavior. Callers that
@@ -4566,19 +4573,22 @@ func TestAutomationResourceScopeWaitForCloseReturnsActivePassError(t *testing.T)
 	}
 	close(release)
 
-	if err := <-closeDone; !errors.Is(err, wantErr) {
-		t.Fatalf("Close error = %v, want %v", err, wantErr)
+	closeErr := <-closeDone
+	if closeErr != wantErr {
+		t.Fatalf("Close error identity = %p, want %p (%v)", closeErr, wantErr, wantErr)
 	}
-	select {
-	case err := <-waitDone:
-		if !errors.Is(err, wantErr) {
-			t.Fatalf("WaitForClose error = %v, want %v", err, wantErr)
+	for i := 0; i < waiterCount; i++ {
+		select {
+		case err := <-waitDone:
+			if err != closeErr {
+				t.Fatalf("WaitForClose waiter %d error identity = %p, want shared Close error %p", i, err, closeErr)
+			}
+		case <-time.After(time.Second):
+			t.Fatalf("WaitForClose waiter %d did not finish after active pass", i)
 		}
-	case <-time.After(time.Second):
-		t.Fatal("WaitForClose did not finish after active pass")
 	}
-	if err := scope.WaitForClose(); !errors.Is(err, wantErr) {
-		t.Fatalf("WaitForClose after completion = %v, want %v", err, wantErr)
+	if err := scope.WaitForClose(); err != closeErr {
+		t.Fatalf("WaitForClose after completion = %p, want same error %p", err, closeErr)
 	}
 }
 
