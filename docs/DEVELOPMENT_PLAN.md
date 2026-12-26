@@ -23512,3 +23512,22 @@ Latest user run reports one failure in `TestProcedureParamArrayRejectsAllNamedAr
 | Full local Go suite | 0% | Pending | Await fresh test output |
 
 No production behavior is changed in this correction. CI/Actions remain out of scope; no local test pass is claimed.
+
+
+## 2026-12-27 — Repeated report confirms stale test checkout/output
+
+The newest user report is byte-for-byte the prior failure shape: it still names `TestProcedureParamArrayRejectsAllNamedArgumentsBeforeEvaluation`, uses the old failure text `named ParamArray call error`, and points at line 184. A fresh fetch of current `main` confirms that this symbol no longer exists. It is now `TestProcedureParamArrayRejectsNamedParamArrayBeforeEvaluation`, and the source/Host calls name `values` (the actual ParamArray parameter), not `head` (the fixed parameter).
+
+- [x] Re-fetch the test file from `main`; verify old test function name is absent.
+- [x] Verify the renamed test and both call sites target `values`.
+- [ ] Require the test machine to fetch/pull latest `main` and confirm its HEAD is at least `a7d926ab27557803408830a78d9f36c59c6b1342`.
+- [ ] Confirm `git grep -n 'TestProcedureParamArrayRejectsAllNamedArgumentsBeforeEvaluation' -- internal/interpreter` returns no matches.
+- [ ] Run the renamed focused test with `-count=1 -v`, then interpreter package and full suite.
+
+| Item | Current remote source | Latest user run | Status |
+|---|---:|---|---|
+| Correct named-slot regression | 100% | Report references superseded test | Committed |
+| Verify local checkout freshness | 0% | Not supplied | Blocked |
+| Runtime test validation | 0% | Not established by stale report | Pending |
+
+Do not make another production or test-logic change based on this superseded failure. The immediate issue is to establish which commit and source tree the local runner actually executes. CI/Actions remain ignored.
