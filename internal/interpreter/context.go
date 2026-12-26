@@ -371,6 +371,11 @@ pendingLValueCleanup []trackedVariantCleanup
 	Variables                *Environment
 	resumeState              resumeExecutionState
 	executeDepth             int
+	// Atomic activity counters are authoritative for lifecycle admission. The
+	// legacy execution cursor fields above are shared interpreter state and can
+	// be transiently overwritten by concurrent class-root teardown callbacks.
+	activeExecutionFrames     atomic.Int64
+	activeProcedureInvocations atomic.Int64
 	// procedureGoSubScope points at the frame that owns the procedure's
 	// statement stream. GoSub/Return labels belong to that stream even when the
 	// GoSub is issued by a nested loop or conditional body, which owns only its
@@ -3811,6 +3816,8 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 	if procedure == nil {
 		return runtime.Variant{}, ErrUnknownProcedure
 	}
+	c.activeProcedureInvocations.Add(1)
+	defer c.activeProcedureInvocations.Add(-1)
 	// Keep the final invocation boundary defensive as well as the call-site
 	// binders: event dispatch, host adapters, and internal callers may provide
 	// already-bound arguments without passing through invokeCall. Property
@@ -8243,6 +8250,8 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 	}
 	inheritedGoSubDepth := len(cursor.frames)
 	frame := newExecutionFrame(statements, cursor.frames, &c.resumeState)
+	c.activeExecutionFrames.Add(1)
+	defer c.activeExecutionFrames.Add(-1)
 	// Nested frames that borrow the procedure's GoSub stream must also retain
 	// its immutable label namespace. Resume may be consumed by such a frame.
 	if c.procedureGoSubScope != nil {
