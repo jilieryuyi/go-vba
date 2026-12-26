@@ -5572,7 +5572,7 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 			if offsetErr != nil {
 				return fmt.Errorf("Get: position Random UDT cursor: %w", offsetErr)
 			}
-			if consumed > math.MaxInt64-int(offset) {
+			if int64(consumed) > math.MaxInt64-offset {
 				return fmt.Errorf("Get: Random UDT cursor overflows int64")
 			}
 			if err = seekVBAStreamStart(file.stream, offset+int64(consumed)); err != nil {
