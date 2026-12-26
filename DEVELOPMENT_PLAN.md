@@ -1,3 +1,17 @@
+## 2026-12-27 — Fix named fixed arguments with ParamArray and class Host fixtures
+
+Latest local report: 12 failures; retained cases exposed two independent issues.
+
+- [x] Fix `planArgumentPositions`: remove the blanket rejection of every named argument whenever a procedure has ParamArray. Named fixed parameters are valid; the existing slot-mapping check still rejects a named argument that targets the ParamArray parameter itself.
+- [x] Preserve source/Host parity by keeping both entry points on the shared planner. The retained parity case `named fixed parameters` now follows the same valid mapping; the `named ParamArray is rejected` case remains covered by the targeted slot check.
+- [x] Add `IsArray: true` to both valid ParamArray declaration fixtures in `class_arguments_test.go`, fixing the Host class invocation registration failures without weakening declaration validation.
+- [ ] Run focused source/Host argument-planning and class Host invocation tests locally, then the interpreter package and full repository suite.
+- [ ] Obtain full diagnostics for the other 9 failures omitted from the latest report.
+
+No test expectations were weakened and no test files were added.
+
+---
+
 ## 2026-12-27 — Audit ParamArray test fixture consistency
 
 - [x] Re-scan `argument_binding_test.go`, `procedure_test.go`, `project_execution_test.go`, and `class_registration_test.go` on current `main`.
