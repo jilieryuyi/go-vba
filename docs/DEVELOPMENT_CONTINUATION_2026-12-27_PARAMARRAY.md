@@ -86,3 +86,21 @@ The reported failure at `procedure_paramarray_evaluation_order_test.go:184` came
 - [ ] Run the interpreter package and full suite; fix only newly evidenced failures.
 
 No production planner change is needed for this report. CI/Actions are ignored; remote editing cannot execute Go tests.
+
+
+## 2026-12-27 — Repeated stale failure report
+
+A repeated report still references the removed test name `TestProcedureParamArrayRejectsAllNamedArgumentsBeforeEvaluation`. The current remote file has no such symbol; it contains `TestProcedureParamArrayRejectsNamedParamArrayBeforeEvaluation` and calls `Collect(values:=NextValue())` / Host `Name: "values"`. This means the report does not correspond to the test source currently committed on `main`.
+
+Before further edits, synchronize the local checkout and capture:
+```powershell
+git fetch origin
+git switch main
+git pull --ff-only origin main
+git rev-parse HEAD
+git grep -n 'TestProcedureParamArrayRejectsAllNamedArgumentsBeforeEvaluation' -- internal/interpreter
+git grep -n 'TestProcedureParamArrayRejectsNamedParamArrayBeforeEvaluation' -- internal/interpreter
+go test ./internal/interpreter -run '^TestProcedureParamArrayRejectsNamedParamArrayBeforeEvaluation$' -count=1 -v
+```
+
+The required minimum commit is `a7d926ab27557803408830a78d9f36c59c6b1342` or a later descendant. No further source change is warranted until a fresh run at that revision reports a new failure. CI/Actions remain ignored.
