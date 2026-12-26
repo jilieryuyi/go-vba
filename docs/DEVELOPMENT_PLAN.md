@@ -10192,3 +10192,26 @@ Latest local report: 160 failing tests (CI ignored). The three reported failures
 | Focused and full Interpreter/Go tests | N/A | 0% | 0% | Pending |
 
 **Commits:** `a23ef8dd1c9e57c6f029abedd6547d6e1d51858b` (retain initializer cleanup errors until the constructor boundary); `e29d9ef518566c4b076baca16fc53e61bf3fd67a` (continue Class_Initialize after nested cleanup-only failures); `ecd90b8eb8b10c67b7220808b437ca4063daa400` (reuse the already-admitted Host invocation lease).
+
+
+## 2026-12-26 — Host array committed-cleanup handling and concurrent class teardown
+
+Latest local report: 158 failing tests (CI ignored). Three regressions were reported.
+
+- [x] Host typed-object array conflict: the staged assignment path deliberately marks an assignment as committed when releasing the replaced object value fails. Host invocation previously treated that marker as an ordinary execution failure and returned before the authoritative versioned-array CAS. The Host transaction now recognizes `errAssignmentCommitted`, proceeds with CAS, and joins the retained cleanup failure with the authoritative Host conflict.
+- [x] Class_Initialize cleanup aggregation: capture the active class instance at procedure-invocation entry. The cleanup defer runs after nested class invocation defers restore `currentObject`; consulting the shared context at defer time therefore lost the initializing instance. The captured instance now receives nested cleanup-only failures, allowing subsequent initializer statements to run before constructor rollback aggregates all failures.
+- [x] Concurrent class-root teardown: `EvaluationContext.executeDepth` and `callDepth` are legacy mutable interpreter cursors, not safe lifecycle activity counters when independent class roots concurrently execute `Class_Terminate`. Added atomic active-procedure and active-execution-frame counters and made lifecycle reset/Close admission consult them in addition to the existing cursors. This prevents a completed concurrent unwind from leaving a stale positive legacy depth that incorrectly rejects the following Close.
+- [x] Reused the existing Host, Class_Initialize, and mutual-cycle tests; no new test files added.
+- [ ] Re-run `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences`; confirm the CAS is attempted exactly once and the returned error contains both the version conflict and staged Release failure.
+- [ ] Re-run `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures`; confirm cleanup order `staticB, staticA, fieldB, fieldA` and preservation of typed causes/panic detail.
+- [ ] Re-run `TestThreeMutuallyOwnedClassInstancesUnwindWithConcurrentRoots`; confirm Context.Close no longer observes stale execution activity after both root releases finish.
+- [ ] Run focused Interpreter tests, Runtime/Interpreter package tests, then full `go test ./... -json -timeout=300s` locally. CI/Actions remain ignored.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Host array CAS after committed assignment cleanup error | 100% | 100% | 0% | Implemented; tests pending |
+| Capture initializing class instance before nested cleanup defers | 100% | 100% | 0% | Implemented; tests pending |
+| Atomic execution activity for concurrent class teardown | 95% | 100% | 0% | Implemented; tests pending |
+| Focused and full Interpreter/Go tests | N/A | 0% | 0% | Pending |
+
+**Commits:** `0aa516614aa5d94430dfd863bfb0309b2b52ba7f` (Host array CAS after committed cleanup errors); `671e8ae603f540296f9090c1e924119edf4f079c` (capture initializer instance); `94630eea00d2b2f0768c781ff990881f68f58a5d`, `3b13d65a71b9d6da0615cf851dbcf9ba88c8c268`, `e90ed4a7bbb286298986b09e2e6d2e3ea39f5802` (atomic activity tracking and lifecycle gates).
