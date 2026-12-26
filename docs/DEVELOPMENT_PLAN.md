@@ -1,3 +1,27 @@
+## 2026-12-27 — Repeated full-suite exit 1 with no captured failing tests
+
+The latest supplied local result is again `go test ./... -json -timeout=300s`, exit 1, with zero failing test cases and zero retained output. It adds no raw Go stdout/stderr, package name, compiler diagnostic, signal, or timeout evidence. This is not sufficient to identify a source-level regression.
+
+- [x] Record the exact repeated command and wrapper result.
+- [x] Re-inspect the current `main` diagnostic script: it captures Go version/environment, package listing, compile-only output, original-cache JSON run, focused tests, package tests, and JSON/plain full-suite runs into per-stage stdout/stderr/exit files.
+- [x] Confirm the diagnostic script's preflight gate prevents test execution after a Go environment, package-discovery, or compile-only failure.
+- [x] Confirm `go.mod` requires Go 1.23 and related ParamArray/planner tests remain in their existing interpreter test files.
+- [ ] Obtain the diagnostic ZIP from the exact checkout that produced this result, or at minimum `checkout.log`, `diagnostic-summary.txt`, and the first failing stage's stdout/stderr/exit files.
+- [ ] Compare local HEAD and working-tree status with current `origin/main` before interpreting logs.
+- [ ] Fix only the earliest reproducible cause; then run focused regressions, affected package tests, and the complete local suite.
+
+| Work item | Repository-side readiness | Local evidence / execution | Progress |
+|---|---:|---:|---:|
+| Diagnostic workflow and stage capture | 100% committed | 0% new raw evidence | Ready / blocked |
+| Classification of package, build, process, or test failure | 100% stages prepared | 0% | Blocked |
+| Root-cause correction | 0% | No actionable diagnostic | Not justified |
+| Focused regression verification | Prepared | 0% | Pending |
+| Full local suite verification | Prepared | 0% | Pending |
+
+No production or test code was changed because the repeated summary does not establish a defect location. Keep related tests grouped in their existing module test files. No Go test pass is claimed. CI/Actions are ignored.
+
+---
+
 ## 2026-12-27 — Audit diagnostic script against current ParamArray regressions
 
 - [x] Re-fetch the current `main` versions of `scripts/diagnose-go-tests.ps1`, `procedure_paramarray_evaluation_order_test.go`, and `argument_binding_test.go`.
