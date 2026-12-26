@@ -5118,7 +5118,7 @@ func (c *EvaluationContext) ReleaseObject(value runtime.Variant) error {
 	// temporarily releases the disposal gate while unwinding an invocation.
 	// A nested/concurrent Release must never be mistaken for an unrelated
 	// event/member release and silently deferred.
-	internalCaller := instance.isInternalCaller()
+	internalCaller := instance.isInternalCaller() || (c != nil && c.eventDispatchSource == instance)
 	instance.referenceMu.Lock()
 	if instance.disposing || instance.terminating {
 		instance.referenceMu.Unlock()
