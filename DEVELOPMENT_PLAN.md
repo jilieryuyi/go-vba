@@ -10583,3 +10583,17 @@ Commits:
 - `30c21e44` — correct rejected UDT Property Get ownership assertions.
 
 No CI/Actions results were consulted. No test pass is claimed.
+
+
+## 2026-12-26 — Reconcile repeated Property Set / UDT ownership failures against current main
+
+- [x] Rechecked the exact reported diagnostic strings against live `main` after the reported 188-failure run.
+- [x] Confirmed the runner's old assertion text is absent from current source:
+  - `property_test.go` no longer contains `failed binding leaked object references`; at the reported test location it asserts `state.clones == 0` after `ctx.Close()`.
+  - `property_test.go` no longer contains `wrong object references unbalanced`; the Resume Next test also asserts zero outstanding clones after teardown.
+  - `udt_test.go` no longer contains `rejected getter left temporary object references unbalanced`; it compares outstanding live clones before/after the rejected assignment and checks zero after teardown.
+- [x] Verified current main source blobs: `property_test.go` = `c8ad0aeab6c64f84e8660c256c93220c5a7328e7`; `udt_test.go` = `997a1d6f8f6e9088143d1b75e8e8df35e72e11c4`; `environment_test.go` = `8deea4957515fae4669da28997bf49ccecca16f4`.
+- [x] Verified latest main commit is `89b5e08023463a6ab83bba2039c8cf9d61537425`.
+- [ ] User's test runner must synchronize to this exact main commit before the next test report. Suggested local reconciliation: `git fetch origin && git switch main && git reset --hard origin/main && git rev-parse HEAD`; expected HEAD: `89b5e08023463a6ab83bba2039c8cf9d61537425`. Then rerun the three focused tests and full suite.
+- [ ] If the three failures persist at that exact HEAD, provide `git rev-parse HEAD`, `git status --short`, and the current on-disk source around the failing assertions; investigate the new diagnostic rather than reapplying the already committed test change.
+- No source changes in this reconciliation step. The reported 188 count is not treated as validation because all three retained diagnostics match obsolete assertion text. CI/Actions ignored; no test pass is claimed.
