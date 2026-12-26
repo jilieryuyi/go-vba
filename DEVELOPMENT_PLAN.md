@@ -1,3 +1,32 @@
+## 2026-12-26 — Preserve Binary Loc after zero-progress Get/Put
+
+Latest local report: 50 failing tests. The retained failures expose two variants of the same Binary Loc publication bug.
+
+### Root cause
+
+- Explicit Binary Get at exact EOF or beyond EOF moves the provider cursor, then returns EOF with zero bytes consumed. The failure path left `binaryLocPreserved` false, so Loc exposed the attempted position (4 or 6) instead of the last confirmed logical position (2).
+- Explicit Binary Put can move the provider cursor and then accept zero bytes. The zero-progress path likewise left the guard false, so Loc exposed offset 1 instead of the prior confirmed position 3.
+- Binary Loc intentionally may report the provider cursor after ordinary successful positioning, but failed/no-progress I/O must not publish a new logical byte boundary.
+
+### Implementation
+
+- [x] In `GetFileBytes`, when a read fails without publishing consumed-byte progress, set `binaryLocPreserved` so Loc retains the last confirmed position. Existing partial EOF / bounded no-progress reads that consume bytes still publish their consumed boundary.
+- [x] In `PutFileBytes`, mark Loc preserved for zero-progress writes and invalid provider byte counts. Writes that accept bytes continue to publish the accepted boundary.
+- [x] Reuse the existing exact-EOF, beyond-EOF, and zero-progress Put regression tests; no new test file or expected-value changes.
+- [ ] Run focused Binary Get/Put tests, then the interpreter package and full suite.
+- [ ] Diagnose the remaining 47 failures from complete local output.
+
+| Work item | Implementation | Local verification | Progress |
+|---|---:|---:|---:|
+| Zero-progress / EOF Get retains Binary Loc | 100% | Pending | Implemented |
+| Zero-progress Put retains Binary Loc | 100% | Pending | Implemented |
+| Partial-progress Get/Put publication | Preserved | Pending | Regression-sensitive |
+| Remaining 47 failures | 0% | Pending diagnostics | Not yet diagnosed |
+
+Source commit: `bc91e2128c5509abe4e349252a58f250d5ae6139`. No Go tests were executed in this remote editing session. CI/Actions remain ignored; no runtime pass is claimed.
+
+---
+
 ## 2026-12-26 — Correct mode-specific Seek preservation assertion
 
 Latest user-provided local run reports 57 failures. The three retained failures are all Random-mode subtests of `TestSeekPositionVariantLetCoercionErrorsPreserveFileState`; they stop at a diagnostic assertion that incorrectly requires `binaryLocPreserved` for Random files.
