@@ -4574,8 +4574,12 @@ func TestAutomationResourceScopeWaitForCloseReturnsActivePassError(t *testing.T)
 	close(release)
 
 	closeErr := <-closeDone
-	if closeErr != wantErr {
-		t.Fatalf("Close error identity = %p, want %p (%v)", closeErr, wantErr, wantErr)
+	// Scope.Close aggregates resource failures with errors.Join, so preserve
+	// the original cleanup error as a cause rather than requiring interface
+	// identity with the callback's raw error. WaitForClose observers below
+	// must still receive the exact same aggregate result as Close.
+	if !errors.Is(closeErr, wantErr) {
+		t.Fatalf("Close error = %v, want it to retain cleanup error %v", closeErr, wantErr)
 	}
 	for i := 0; i < waiterCount; i++ {
 		select {
