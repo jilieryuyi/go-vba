@@ -10558,3 +10558,28 @@ No CI/Actions results were consulted.
 | Focused/full Go tests | 0% | Not run in this GitHub editing environment |
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Correct object-reference ownership assertions in Property Set and UDT regressions
+
+- [x] Recorded the latest user-reported baseline: 190 failing tests. Representative failures were `TestPropertySetByRefObjectBindingFailurePreservesIndexAndReleasesObject`, `TestPropertySetByRefBindingFailureResumeNextAllowsValidRetry`, and `TestUDTArrayFieldPropertyGetRejectedAssignmentBalancesNestedObjectOwnership`. CI/Actions are ignored.
+- [x] Traced the shared `environmentOwnedObjectState` fixture in the existing `environment_test.go`: `clones` is the *current outstanding AddRef count* and is decremented by every successful `Close`; `releases` is the cumulative successful Release count. The failing assertions incorrectly treated both fields as cumulative totals.
+- [x] Corrected both Property Set tests in the existing `property_test.go`: while the context is open, assert exactly one outstanding reference for the source variable; after `ctx.Close`, assert zero outstanding references. This preserves the checks that a failed binding does not enter the setter and Resume Next can perform one valid retry.
+- [x] Corrected the UDT array Property Get test in the existing `udt_test.go`: compare outstanding references before and after the rejected assignment (they must be unchanged), then assert zero outstanding references after context teardown. A positive Release delta is expected when temporary getter references are acquired and released; it must not be compared to the live-reference count.
+- [x] Added field comments to the shared test fixture documenting the distinct counter semantics. No new test files and no production-code changes were needed: the three reported failures were invalid reference-count assertions, not evidence of a production ownership leak.
+- [ ] Run the three focused tests locally and then the full `go test ./... -json -timeout=300s`; this GitHub editing environment cannot execute Go tests. Ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Property Set ByRef binding failure preserves index and releases temporary ownership | 100% test assertion corrected | Local focused test pending |
+| Resume Next retries valid Property Set after invalid binding | 100% test assertion corrected | Local focused test pending |
+| Rejected UDT array Property Get assignment preserves source graph | 100% test assertion corrected | Local focused test pending |
+| Shared object-reference test fixture counter semantics | 100% documented | Local focused test pending |
+| Focused/full Go tests | 0% | Not run in this GitHub editing environment |
+
+Commits:
+- `8d174546` — document live-reference and cumulative-Release counter semantics in the shared fixture.
+- `fef8b8d9` — correct Property Set ownership assertions.
+- `30c21e44` — correct rejected UDT Property Get ownership assertions.
+
+No CI/Actions results were consulted. No test pass is claimed.
