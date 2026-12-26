@@ -208,6 +208,9 @@ func TestFunctionVariantArrayReturnTransfersNestedObjectOwnership(t *testing.T) 
 	if _, err := objectValue.Object(); err != nil {
 		t.Fatalf("returned nested object was invalidated by frame cleanup: %v", err)
 	}
+	if err := runtime.CloseOwnedObjectReferences(objectValue); err != nil {
+		t.Fatalf("release returned array object inspection snapshot: %v", err)
+	}
 	// Source array and final returned array are the only remaining owners.
 	if live := state.clones; live != 2 {
 		t.Fatalf("outstanding nested object references after return = %d; want source + caller result (2), cumulative Release=%d", live, state.releases)
