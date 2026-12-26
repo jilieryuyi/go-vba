@@ -6837,9 +6837,18 @@ type rollbackStageCloneObject struct {
 func (o *rollbackStageCloneObject) CloneAutomationObjectReference() (Object, error) {
 	o.gate.mu.Lock()
 	block, started, release := o.gate.block, o.gate.started, o.gate.release
+	if block && started != nil {
+		// The barrier remains enabled after its first waiter is released.
+		// Later legitimate snapshots may pass through the same gate, so signal
+		// the observation channel at most once instead of panicking on close.
+		select {
+		case <-started:
+		default:
+			close(started)
+		}
+	}
 	o.gate.mu.Unlock()
 	if block {
-		close(started)
 		<-release
 	}
 	return &rollbackStageCloneObject{gate:o.gate}, nil
