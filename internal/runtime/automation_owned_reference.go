@@ -559,15 +559,16 @@ func (cell *AutomationOwnedReferenceCell) retryCleanupStatus(forceRetry bool) (c
 		// Restore failed owners ahead of the newly registered work so the next
 		// explicit retry preserves acquisition order (newest owner first).
 		if hasNewWork && (len(failed) != 0 || len(failedScopes) != 0) {
-			// Reentrant work is newer than the detached batch, but a failed
-			// retry must not consume it in the same call. Restore both sets in
-			// acquisition order so the next explicit pass releases the newest
-			// reentrant owner first, followed by the older failed owners.
-			cell.pending = append(failed, cell.pending...)
-			cell.pendingCleanup = append(failedScopes, cell.pendingCleanup...)
-			cell.cleanupMu.Unlock()
+			// The detached older batch has failed, but newly registered
+			// reentrant owners still need their first Release attempt. Detach
+			// that batch for a subsequent iteration while keeping older failed
+			// obligations local; they are restored for the next explicit retry.
+			pending = cell.pending
+			scopes = cell.pendingCleanup
+			cell.pending = nil
+			cell.pendingCleanup = nil
 			cell.mu.Unlock()
-			return false, result
+			continue
 		}
 		if !hasNewWork {
 			for left, right := 0, len(failedScopes)-1; left < right; left, right = left+1, right-1 {

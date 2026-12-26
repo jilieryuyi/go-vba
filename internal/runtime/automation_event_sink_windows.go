@@ -599,7 +599,12 @@ func nativeEventFreeSinkState(state *nativeAutomationEventSinkState) error {
 	if state == nil {
 		return nil
 	}
-	state.freeMu.Lock()
+	// Concurrent retry callers must not queue behind an active native free.
+	// The active pass owns both allocations and publishes the final registry
+	// removal; an overlapping caller must not start a second free epoch.
+	if !state.freeMu.TryLock() {
+		return nil
+	}
 	defer state.freeMu.Unlock()
 	// Retry callers snapshot the registry before taking freeMu. A concurrent
 	// retry may therefore arrive here with a stale state pointer after the

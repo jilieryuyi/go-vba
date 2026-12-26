@@ -10361,3 +10361,23 @@ No CI/Actions results were consulted.
 - [x] Preserve parent fields only when a still-pending Static Environment is actually a child of that field Environment. Independent Static Environments continue to receive cleanup attempts alongside fields, preserving aggregate cleanup behavior.
 - [x] Keep the no-argument \`finishDisposeUnderGuard()\` call shape source-compatible for existing internal tests/helpers while allowing the termination-specific retry policy.
 - [ ] Re-run the three reported disposal tests plus constructor rollback and termination-created Static regressions; tests are not executable in this editing environment.
+
+
+## 2026-12-26 — Follow-up: concurrent native frees and reentrant cell cleanup
+
+- [x] Make a native sink cleanup retry that overlaps an active per-state free pass return without queuing another free epoch. The active pass remains the sole owner of both allocation releases and registry removal.
+- [x] When a cell retry's older owner fails while a Release callback registers a new owner, give the newly registered owner its first cleanup attempt in a subsequent batch of the same pass, while retaining the older failed owner for the next explicit retry and aggregating both errors.
+- [ ] Verify \`TestNativeAutomationEventSinkConcurrentCleanupRetriesSerializeFinalFree\` and \`TestAutomationOwnedReferenceCellReentrantOwnerReleaseFailureIsRetryable\`.
+- [ ] Investigate and fix the still-reported Commit ordering case: the partial Clone scope is retried, but the transaction-private staged/snapshot owner batch is not fully represented in the terminal cleanup pass.
+- [ ] Confirm the variadic \`finishDisposeUnderGuard(...bool)\` compatibility signature is present in the exact tested main revision; current main source has it, despite the supplied compiler output reporting a required bool parameter.
+- [ ] Run focused/full Go tests when an execution environment is available. Tests not run here; no pass claimed. Ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Concurrent native final-free retry coalescing | 100% | Code updated; tests not run |
+| Cell reentrant cleanup error aggregation | 100% | Code updated; tests not run |
+| Commit partial-clone + private-owner ordering | 50% | Still unresolved |
+| Class disposal call compatibility | 100% | Current main signature is variadic; verify local checkout is up to date |
+| Focused/full Go tests | 0% | Not run in this GitHub editing environment |
+
+No CI/Actions results were consulted.
