@@ -10751,3 +10751,24 @@ For Interpreter, retain the existing unresolved ownership boundaries:
 | Full `go test ./... -json -timeout=300s` | N/A | N/A | 0% | 146 failures reported; pending |
 
 No production source or test expectation was changed in this pass. This GitHub editing environment cannot execute Go tests; no pass is claimed. Ignore CI/Actions completely.
+
+
+## 2026-12-26 — Dispatch batch lease regression and refreshed 144-failure report
+
+Latest user-provided local report: 144 failing tests. Two newly retained Dispatch regressions were traced to a concrete fallback condition in `writeBackBatchDomains`: it returned to per-reference writes when all references belonged to exactly one batch domain (`len(domains) < 2`). The batch capability is required for one shared domain as well as multiple domains. Updated the condition to fall back only when no domains are present. This makes the two-reference same-domain case acquire exactly one batch lease and perform every revision check while that lease is held, before any write.
+
+Source commit: `dc1eb7e37189072661727439abf1b72d2ee463a6` (`fix(runtime): use batch lease for a single shared domain`). Existing tests in `internal/runtime/automation_dispatch_reference_test.go`; no new test file and no expectation changes.
+
+The remaining `TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwners` failure remains open. Static inspection confirms Commit captures the exact private snapshot owners before the clone-only retry, restores their original sequence reservations, detaches private owners afterward, and appends the captured snapshot identities to the isolated cleanup batch. The observed missing snapshot callbacks therefore need an exact lifecycle trace through the clone-only retry and `closeOwnersIsolated`; no speculative Release or test weakening is justified.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Same-domain Dispatch batch lease | Source fix committed; local test pending | 100% implementation |
+| Stale same-domain batch preflight | Source fix committed; local test pending | 100% implementation |
+| Runtime Commit snapshot cleanup | Open; identity/state transition unresolved | 85% diagnosis |
+| Host typed object-array CAS cleanup | Open; identity trace required | 75% diagnosis |
+| Failed Class_Initialize duplicate cleanup | Open; owner path unresolved | 80% diagnosis |
+| Focused runtime tests | Pending local execution | 0% |
+| Full local Go suite | Latest report: 144 failures; rerun pending | 0% |
+
+No Go tests were executed in this environment; no pass is claimed. CI/Actions are ignored.
