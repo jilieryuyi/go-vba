@@ -1,3 +1,24 @@
+## 2026-12-26 — Repair file-I/O regression test fixtures exposed by latest run
+
+Latest user report: local full suite has 57 failures. The retained failures show two fixture defects in the existing file-I/O tests; the Random partial-read case also revealed that the in-memory test stream zero-fills at EOF and therefore cannot itself model a strict short-reading io.Reader.
+
+### BD. File-I/O provider test fixtures
+
+- [x] Seed an empty existing file in `TestLineInputRejectsInvalidProviderReadCounts` before opening in Input mode. The test now reaches the injected invalid Read count instead of failing during Open with “not found”.
+- [x] Add a small `strictEOFVBAStream` test adapter and use it only in `TestRandomLOFEOFAndPositionQueriesAtPartialAndBeyondEOF`. It caps reads at the underlying stream size and reports `io.EOF` at the physical end, allowing the Random Get test to verify the intended 2-byte partial record and `io.ErrUnexpectedEOF` independently of the memory provider's zero-fill behavior.
+- [ ] Run the two focused tests and adjacent Random/Line Input regression tests.
+- [ ] Run the full local Go test suite after focused tests pass. Ignore CI/Actions.
+
+| Work item | Code status | Test verification | Progress |
+|---|---|---|---:|
+| Line Input invalid provider byte counts | Existing-file fixture seeded | Pending | Test change 100%; verification 0% |
+| Random partial record at physical EOF | Strict EOF adapter added to test fixture | Pending | Test change 100%; verification 0% |
+| Other 55 failures | Detailed diagnostics omitted | Pending | 0% |
+
+No Go tests were executed during this GitHub editing session; no pass is claimed.
+
+---
+
 ## 2026-12-26 — Align Random partial-read fixture and Seek/Loc assertions
 
 Latest user report: local full suite has 58 failures. The three retained failures reveal two test-contract mismatches; the remaining 55 omitted failures are not diagnosable from the supplied output.
