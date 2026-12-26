@@ -211,9 +211,10 @@ func (c *EvaluationContext) registeredExternalMember(object runtime.Object, memb
 		}
 		if len(identityCandidates) > 0 {
 			if identityProvider, ok := object.(ExternalInterfaceTypeIdentityProvider); ok {
-				for _, candidate := range identityCandidates {
-					interfaceIdentity := strings.TrimSpace(identityProvider.VBAInterfaceTypeIdentity(candidate.TypeName))
-					if interfaceIdentity != "" && externalBoundTypeIdentity(candidate) == interfaceIdentity {
+				candidateIdentities := make([]string, len(identityCandidates))
+				for i, candidate := range identityCandidates {
+					candidateIdentities[i] = strings.TrimSpace(identityProvider.VBAInterfaceTypeIdentity(candidate.TypeName))
+					if candidateIdentities[i] != "" && externalBoundTypeIdentity(candidate) == candidateIdentities[i] {
 						return candidate
 					}
 				}
@@ -221,12 +222,11 @@ func (c *EvaluationContext) registeredExternalMember(object runtime.Object, memb
 				// provider interface while having no canonical identity to report
 				// (for example, QueryExternalInterface by an unambiguous name).
 				// Empty is absence of identity evidence, not a negative answer.
-				if len(identityCandidates) > 1 {
-					return nil
-				}
-				if strings.TrimSpace(identityProvider.VBAInterfaceTypeIdentity(identityCandidates[0].TypeName)) == "" {
+				if len(identityCandidates) == 1 && candidateIdentities[0] == "" {
 					return identityCandidates[0]
 				}
+				// Multiple same-named declarations require positive identity
+				// evidence; never select one by map iteration order.
 				return nil
 			}
 			if len(identityCandidates) > 1 {
