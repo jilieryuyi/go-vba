@@ -28,6 +28,11 @@ type nativeAutomationDispatchFixtureObject struct {
 	vtable      uintptr
 	references  uint32
 	invocations uint32
+	// ownedVTable keeps test-only interface tables inside the same Go object
+	// whose address is exposed to native code as a uintptr. The self-pointer
+	// in vtable is intentionally not a GC pointer, so the embedded backing
+	// storage avoids a separate lifetime edge for retryable fake interfaces.
+	ownedVTable [3]uintptr
 }
 
 type nativeAutomationDispatchFixtureState struct {
@@ -2032,9 +2037,9 @@ func TestNativeAutomationQueryInterfaceRetainsUnexpectedOutputWhenReleaseFails(t
 	unknown, err := NewNativeAutomationUnknownReference(pointer)
 	if err != nil { t.Fatal(err) }
 
-	badVTable := new([3]uintptr)
-	*badVTable = [...]uintptr{syscall.NewCallback(nativeFixtureQueryInterface), syscall.NewCallback(nativeFixtureAddRef), 0}
-	unexpected := &nativeAutomationDispatchFixtureObject{vtable: uintptr(unsafe.Pointer(&badVTable[0])), references: 2}
+	unexpected := &nativeAutomationDispatchFixtureObject{references: 2}
+	unexpected.ownedVTable = [...]uintptr{syscall.NewCallback(nativeFixtureQueryInterface), syscall.NewCallback(nativeFixtureAddRef), 0}
+	unexpected.vtable = uintptr(unsafe.Pointer(&unexpected.ownedVTable[0]))
 	unexpectedPointer := uintptr(unsafe.Pointer(unexpected))
 	originalQuery := nativeCOMQueryInterfaceCall
 	defer func() { nativeCOMQueryInterfaceCall = originalQuery }()
@@ -2052,7 +2057,11 @@ func TestNativeAutomationQueryInterfaceRetainsUnexpectedOutputWhenReleaseFails(t
 	if unexpected.references != 2 { t.Fatalf("unexpected pointer refs after failed Release = %d, want 2", unexpected.references) }
 	if err := cleanupErr.RetryCleanup(); err == nil { t.Fatal("RetryCleanup succeeded while Release vtable entry was NULL") }
 
-	badVTable[2] = syscall.NewCallback(nativeFixtureRelease)
+	unexpected.ownedVTable[2] = syscall.NewCallback(nativeFixtureRelease)
+	if got := *(*uintptr)(unsafe.Pointer(unexpected.vtable + 2*unsafe.Sizeof(uintptr(0)))); got == 0 {
+		t.Fatal("Release vtable slot remained NULL after restoring fixture callback")
+	}
+	runtime.KeepAlive(unexpected)
 	if err := cleanupErr.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup after restoring Release: %v", err) }
 	if unexpected.references != 1 { t.Fatalf("unexpected pointer refs after successful retry = %d, want 1", unexpected.references) }
 	if err := cleanupErr.RetryCleanup(); err != nil { t.Fatalf("idempotent RetryCleanup: %v", err) }
@@ -2062,7 +2071,6 @@ func TestNativeAutomationQueryInterfaceRetainsUnexpectedOutputWhenReleaseFails(t
 	if object.references != 1 { t.Fatalf("source references = %d, want 1", object.references) }
 	runtime.KeepAlive(cleanupErr)
 	runtime.KeepAlive(unexpected)
-	runtime.KeepAlive(badVTable)
 	runtime.KeepAlive(unknown)
 	runtime.KeepAlive(object)
 }
