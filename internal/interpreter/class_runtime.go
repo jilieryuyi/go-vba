@@ -3669,15 +3669,16 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 			cell.publishStagedAliasSnapshot(group.value, false)
 			cell.readValue = func() (runtime.Variant, error) { return group.value.Clone(), nil }
 			cell.writeValue = func(value runtime.Variant, _ ast.AssignmentKind) error {
+				// The staged group value is committed before sibling snapshots
+				// are refreshed. A Release failure while retiring one sibling's
+				// old snapshot must not suppress the authoritative Host array CAS.
 				group.value = value.Clone()
 				for _, aliasCell := range group.cells {
 					if aliasCell == cell {
 						continue // assignValue already owns this cell's access lock.
 					}
-					// Other aliases need their own revision advanced as their
-					// observable staged snapshot changes.
 					if err := aliasCell.publishStagedAliasSnapshot(group.value, true); err != nil {
-						return err
+						return markAssignmentCommitted(err)
 					}
 				}
 				return nil
