@@ -3183,6 +3183,16 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 	if paramArrayIndex >= 0 {
 		fixedCount = paramArrayIndex
 	}
+	// Keep the ParamArray-specific diagnostic independent of the generic
+	// name-to-parameter lookup. The ParamArray slot is positional-only, and
+	// this preflight must run before any caller-owned ByRef reference is read.
+	if paramArrayIndex >= 0 {
+		for i, argument := range supplied {
+			if name := strings.TrimSpace(argument.Name); name != "" {
+				return runtime.Variant{}, updated, fmt.Errorf("%w: named arguments are not valid for ParamArray procedure %s (argument %d)", ErrUnsupportedArgument, procedure.Name, i+1)
+			}
+		}
+	}
 	inputs := make([]hostArgumentBindingInput, len(supplied))
 	for i, argument := range supplied {
 		inputs[i] = hostArgumentBindingInput{
