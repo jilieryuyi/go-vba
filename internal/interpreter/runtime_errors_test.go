@@ -440,6 +440,31 @@ func TestMapExecutionErrorPreservesAutomationExceptionInfo(t *testing.T) {
 }
 
 
+func TestMapExecutionErrorPreservesWrappedAutomationExceptionInfo(t *testing.T) {
+	info := runtime.AutomationExceptionInfo{
+		WCode: 17,
+		InvokeHRESULT: int32(-2147352567),
+		Description: "Wrapped provider failure",
+		Source: "Example.WrappedProvider",
+	}
+	wrapped := fmt.Errorf("dispatch operation: %w", runtime.NewAutomationExceptionHostError(info))
+
+	mapped := MapExecutionError(wrapped)
+	if mapped == nil || mapped.Number != 17 || mapped.Description != info.Description ||
+		mapped.Source != info.Source {
+		t.Fatalf("wrapped Automation exception metadata = %#v", mapped)
+	}
+	var exception *runtime.AutomationExceptionError
+	if !errors.As(mapped, &exception) {
+		t.Fatal("wrapped AutomationExceptionError is not discoverable after mapping")
+	}
+	if exception.HRESULT() != info.InvokeHRESULT {
+		t.Fatalf("wrapped Automation HRESULT = %#x, want %#x",
+			uint32(exception.HRESULT()), uint32(info.InvokeHRESULT))
+	}
+}
+
+
 // A cleanup HostError in a later errors.Join branch must not override the
 // primary VBA error. The full joined tree remains available for diagnostics.
 func TestMapExecutionErrorKeepsPrimaryVBAErrorAheadOfCleanupHostError(t *testing.T) {
