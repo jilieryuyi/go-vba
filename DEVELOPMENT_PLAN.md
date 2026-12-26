@@ -1,3 +1,31 @@
+## 2026-12-26 — Reassess Binary UDT cursor/EOF and nested Resume
+
+- [x] Recorded the latest user-supplied local baseline: 254 failures from `go test ./... -json -timeout=300s` (down from 255); CI/Actions remain excluded.
+- [x] Re-evaluated the Binary cursor assertion against the implementation's 1-based byte-position contract. The test reads a 5-byte UDT from explicit Binary position 3; the next byte position is 8 (zero-based stream offset 7 plus one), not 6. Updated the existing test assertion to expect 8 rather than treating the start offset as position 1.
+- [x] Added a direct truncated nested-UDT decoder assertion to the existing fixed-array/nested-UDT test. It requires a positive completed-prefix count and an `io.ErrUnexpectedEOF`, separating codec classification from Get/EOF bookkeeping.
+- [x] Added an explicit procedure activation recovery snapshot in `executeProcedure` before entering `Execute`. This supplements the execution-frame snapshot so named Resume can retain the procedure's lexical statement stream even if execution enters through a nested frame/depth path.
+- [x] Added a direct AST-level assertion to `TestResumeLabelTargetsNestedIfLabel` that the parsed procedure body exposes the nested `Recovery` label to `nestedBranchTarget`. This isolates AST traversal from runtime recovery-source selection.
+- [ ] Re-run the Binary UDT round-trip test locally. The revised cursor expectation follows the 1-based Binary Seek contract, but still requires execution confirmation.
+- [ ] Re-run the nested UDT truncation test. The new direct assertion will establish whether the decoder returns the expected prefix/error; if it passes while EOF remains false, continue tracing the Get commit path and stream position.
+- [ ] Re-run `TestResumeLabelTargetsNestedIfLabel`. If the AST-level assertion passes but runtime Resume still fails, instrument/trace the selected recovery source and procedure snapshot lifetime; do not further broaden label traversal without evidence.
+- [ ] Run focused interpreter tests and then `go test ./... -json -timeout=300s` locally. Current GitHub-only environment cannot execute Go tests; do not claim a pass. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Binary UDT Long+Byte round-trip | Earlier Byte accessor correction remains; cursor assertion corrected to next 1-based byte position 8; local verification pending | 90% |
+| Binary UDT partial-prefix truncation/EOF | Direct decoder prefix/error assertion added; end-to-end EOF bookkeeping still unresolved | 75% |
+| Resume nested If label | Activation-level procedure snapshot and AST traversal assertion added; runtime failure still unverified | 80% |
+| Focused and full local Go tests | Not executable in current GitHub-only environment | 0% |
+
+Commits in this pass on `main`:
+- `3bb2c872` — retain the procedure-wide Resume statement stream on activation recovery state.
+- `fb86dfbd` — correct the Binary Seek assertion to the next 1-based byte position and add direct truncated nested-UDT decoder checks.
+- `5181c8e6` — assert the nested Resume label is visible in the parsed procedure AST.
+
+Verification boundary: no Go tests were run here. The 254-failure count is user-reported and predates these commits. The cursor expectation change is a test-semantics correction, not a claim that a post-change test passed. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Continue Binary UDT truncation and nested Resume fixes
 
 - [x] Recorded the new user-supplied local test baseline: 255 failures from `go test ./... -json -timeout=300s`; CI/Actions remain excluded.
