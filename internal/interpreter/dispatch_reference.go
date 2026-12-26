@@ -318,5 +318,6 @@ var _ runtime.DispatchReferenceWriteBatchProvider = (*environmentDispatchReferen
 var _ runtime.DispatchReferenceWriteBatchOrderProvider = (*environmentDispatchReference)(nil)
 var _ runtime.DispatchReferenceWriteBatchLease = (*environmentDispatchReferenceWriteBatchLease)(nil)
 var _ runtime.DispatchReferenceWriteLeaseVersion = (*environmentDispatchReferenceWriteLease)(nil)
+var _ runtime.DispatchReferenceWriteLeaseLifecycle = (*environmentDispatchReferenceWriteLease)(nil)
 var _ runtime.DispatchReferenceVersion = (*environmentDispatchReference)(nil)
 var _ runtime.DispatchReferenceSnapshot = (*environmentDispatchReference)(nil)
