@@ -203,7 +203,7 @@ func TestSameDynamicArrayPassedTwiceByRefSharesRankChangingReDim(t *testing.T) {
 				arrayParameter("first"), arrayParameter("second"),
 			}, nil, "Erase first\nReDim second(0 To 1, 0 To 1)\nsecond(1, 1) = 73\nfirst(0, 0) = second(1, 1) + 1"),
 			procedure("RunScenario", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
-				"Dim values() As Long\nReDim values(0 To 2)\nvalues(2) = 99\nRebuildThroughSecond values, values\nRunScenario = values(0, 0)"),
+				"Dim values() As Long\nReDim values(0 To 2)\nvalues(2) = 99\nRebuildThroughSecond values, values\nReDim Preserve values(0 To 1, 0 To 2)\nRunScenario = values(0, 0)"),
 		},
 	}
 	if err := ctx.RegisterModule(module); err != nil {
