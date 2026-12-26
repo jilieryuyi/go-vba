@@ -1,3 +1,19 @@
+## 2026-12-26 — Add explicit coverage for lease-aware lifecycle validation
+
+A follow-up source audit confirmed that the new lease-aware lifecycle capability is intentionally limited to the Environment single-reference write lease. Environment batch writes use a separate batch lease contract: acquisition checks `owner.closed` while holding `dispatchMu`, and the batch lease keeps that lock through validation, publication, and compensation. The single-reference compensation retry path uses `DispatchReferenceWriteLeaseLifecycle` to avoid recursive `RWMutex` acquisition.
+
+Added:
+- A compile-time assertion that `environmentDispatchReferenceWriteLease` implements `runtime.DispatchReferenceWriteLeaseLifecycle`.
+- `TestEnvironmentDispatchReferenceWriteLeaseValidatesLifecycleWithoutReenteringLock`, covering successful validation under an active lease and rejection after lease release.
+
+Commits:
+- `c77383df` — add the compile-time capability assertion.
+- `840bd361` — cover active/released lease lifecycle validation.
+
+Verification: source review only. The new focused test and full local suite still require execution in the user's Windows checkout. No test pass is claimed; CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Reconcile 141-failure runtime report
 
 Latest local report: `go test ./... -json -timeout=300s` exited 1 with 141 failures. Three retained failures were reviewed against current `main`:
