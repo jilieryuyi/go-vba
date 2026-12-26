@@ -294,8 +294,11 @@ func (p *Parser) parseOpenFileStatement() ast.Statement {
 		case "write":
 			p.advance()
 			lockMode = ast.VBAFileLockWrite
+		case "shared":
+			p.advance()
+			lockMode = ast.VBAFileShared
 		default:
-			p.errorAt(p.peek(), diagPAR102, "expected Read, Write, or Read Write after Lock")
+			p.errorAt(p.peek(), diagPAR102, "expected Read, Write, Read Write, or Shared after Lock")
 			return nil
 		}
 	}
