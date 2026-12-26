@@ -1874,3 +1874,11 @@ Important newly verified contract conflict:
 - Fix in `execution_frame.go`: generic `nestedBranchTarget` now skips any `isStatefulStatementBlock` (For, For Each, Do, While, With). Ordinary If/Select/Block nesting still resolves there. Stateful labels fall through to `findStatefulBranchTarget` and `procedureGoSubStatefulTargetTail`, which preserve the outermost owner and all nested boundary/tail semantics.
 - Commit: `ec551d12`. Plan update: `27ba895a`.
 - Next focused tests: the three reported cases; direct For Each GoSub boundary; numeric For procedure-level Resume Next regression; ordinary nested If/Select GoSub, GoTo, and Resume labels. Then adjacent interpreter tests and full suite. No Go tests were run via GitHub source access; no pass claimed. Ignore CI/Actions.
+
+
+## 2026-12-26 — External registry atomicity continuation
+
+- Current remote `main` includes the external Enum/object-name collision check in the staged Type Library registration validation path, the early ParamArray setter assigned-value-slot diagnostic, and the captured-snapshot semantics for chained indexed-property ByRef proxies.
+- Strengthened the existing `TestRegisterExternalObjectTypeRejectsRegisteredEnumCollisionAtomically` in `internal/interpreter/external_registry_test.go` to verify no compatibility/canonical definitions, references, per-library name entries, or member indexes leak on rejection, and that the prior Enum remains registered. No new test file.
+- Commit for the test expansion: `1af4d7dd9ec59b1146e93ea02b6af7e0ebc93700`.
+- Next: run the three focused tests listed in `docs/DEVELOPMENT_PLAN.md`; then interpreter package and full Go suite. The repository integration did not execute Go tests, so all runtime verification remains pending. Ignore CI/Actions.
