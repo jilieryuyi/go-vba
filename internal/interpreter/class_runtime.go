@@ -1840,6 +1840,13 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 			// Constructor rollback has a distinct cleanup policy: attempt
 			// independent field owners even when a procedure Static scope fails.
 			instance.constructorRollback = true
+			// A nested procedure activation can already have failed its first
+			// Environment cleanup and remain attached below a Static scope.
+			// Do not let constructor rollback recursively retry that same scope
+			// in this pass: preserve the registered instance for Context.Close.
+			if errors.Is(resultErr, ErrEnvironmentCleanupPending) {
+				return
+			}
 			// Field declaration and Class_Initialize can fail after the
 			// instance has acquired owned references or event subscriptions.
 			// Preserve cleanup failures alongside the construction failure so
@@ -5233,6 +5240,13 @@ func (o *classInstance) disposeUnderPanicBoundary(retainOnPanic bool) error {
 	// terminationDone flag already prevents a replay) so the next Close pass
 	// finishes the release with fresh information. An explicit release has no
 	// later pass, so it retires the instance here.
+	// A procedure activation below a Static scope may have failed its
+	// first cleanup while Class_Terminate was running. Preserve the instance
+	// and its Static/field environments for a later disposal pass instead of
+	// recursively retrying that activation in this same pass.
+	if errors.Is(terminationErr, ErrEnvironmentCleanupPending) {
+		return terminationErr
+	}
 	if retainOnPanic {
 		var panicErr *classLifecyclePanicError
 		if errors.As(terminationErr, &panicErr) {
