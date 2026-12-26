@@ -22,3 +22,25 @@ The latest supplied local result remains `go test ./... -json -timeout=300s`: ex
 | Focused, package, and full-suite local verification | Commands prepared | 0% verifiable results | Pending |
 
 **Verification boundary:** no Go test pass is claimed. The wrapper's exit-1/zero-test summary is not treated as an assertion failure. CI/Actions are explicitly ignored. Remote GitHub editing cannot execute the local Windows PowerShell/Go environment.
+
+
+## 2026-12-27 — Gate test execution on successful Go preflight
+
+A review of `scripts/diagnose-go-tests.ps1` found that it recorded package-discovery and compile-only failures but still proceeded to launch the full suite and every focused/package test. That could generate redundant downstream errors and obscure the earliest actionable failure.
+
+- [x] Keep the Go version/environment, `go list ./...`, and compile-only stages as the diagnostic preflight.
+- [x] Gate all test execution stages on successful preflight; when a preflight fails, report the first failing stage and stop before launching test binaries.
+- [x] Preserve original-cache reproduction, focused ParamArray/planner regressions, package tests, cleanup-transfer stress, Windows recovery-root regression, and JSON/plain full-suite stages after preflight succeeds.
+- [x] Keep the change in the existing diagnostic script; no new test file or production-code change.
+- [ ] Run the revised PowerShell script on the affected local checkout and inspect the first failing stage's raw stdout/stderr/exit files.
+- [ ] Once preflight succeeds, run focused regressions → package tests → full suite and update this plan from actual local results.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Preflight failure gating | 100% committed | 0% | Awaiting local run |
+| Raw stdout/stderr/exit capture | 100% committed | 0% | Awaiting local run |
+| Root cause of reported exit-1/zero-test result | 0% | 0% | Still unknown |
+| Runtime regression verification | Prepared | 0% | Pending |
+| Full local Go suite | Prepared | 0% | Pending |
+
+No Go tests were executed in the remote editing environment. No test pass is claimed. CI/Actions remain ignored.
