@@ -69,8 +69,8 @@ func BuildExternalDispatchRequest(bound *semantic.BoundExternalMember, slots []s
 		if parameter.Direction != "" && parameter.Direction != typelib.DirectionIn && parameter.Direction != typelib.DirectionOut && parameter.Direction != typelib.DirectionInOut {
 			return runtime.DispatchRequest{}, fmt.Errorf("external dispatch: parameter %q has invalid direction %q", parameter.Name, parameter.Direction)
 		}
-        // [out] and [in,out] imply writable Automation storage even when
-        // the producer omitted the redundant ByReference metadata bit.
+		// [out] and [in,out] imply writable Automation storage even when
+		// the producer omitted the redundant ByReference metadata bit.
 		if err := validateExternalParameterFlags(parameter); err != nil {
 			return runtime.DispatchRequest{}, err
 		}
