@@ -362,3 +362,12 @@ No Go tests were executed remotely. The new assertions are committed but unverif
 - [x] Extend the existing 16-waiter `TestAutomationResourceScopeMultipleWaitersObserveSameCloseResult` to compare each waiter's error interface directly with the initiating `Close` aggregate, while retaining the `errors.Is` cause check.
 - [x] Keep the coverage in `internal/runtime/automation_resources_test.go`; no production code or additional test file.
 - [ ] Run both close waiter identity regressions and the Runtime package locally; execution remains pending because the GitHub editing environment cannot run Go tests.
+
+
+## 2026-12-27 — Diagnose zero-test full-suite failures with Runtime isolation
+
+- [x] Extend `scripts/diagnose-go-tests.ps1` with a repeated focused run of the four AutomationResourceScope close/wait regressions (`-count=20 -v`).
+- [x] Add an independent `./internal/runtime` package run before the root-package and full-suite stages, preserving separate stdout, stderr, and exit-code artifacts.
+- [ ] Run the updated script on the affected Windows checkout and share `go-test-diagnostics.zip`; the current exit-1/zero-failed-tests summary cannot distinguish package startup, test process, output capture, or environment failures.
+- [ ] Based on the first failing diagnostic stage, fix the identified cause; do not infer a source regression from an aggregate exit code.
+- [ ] Local Go execution remains pending; CI/Actions are ignored.
