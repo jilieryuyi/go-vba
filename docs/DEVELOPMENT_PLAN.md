@@ -1,3 +1,23 @@
+## 2026-12-26 — Diagnose renewed Input # unquoted-field EOF regressions
+
+- [x] Recorded the latest supplied local result: `go test ./... -json -timeout=300s` failed with 53 tests; the three retained failures are `TestInputFileBooleanAndDateDeclaredTypeRules/non-true_text_assigns_false` (line 273), its `Date_input_requires_delimiters` subtest (line 327), and `TestInputFileReadsUnquotedStringField` (line 478). CI/Actions results remain explicitly out of scope.
+- [x] Re-read `main` source in `internal/interpreter/context.go`. The current unquoted-field scanner already treats comma as a field delimiter and CR/LF as a record delimiter for non-String targets; declared String fields intentionally continue across physical records until comma. Numeric declared targets use their dedicated scanner, and hash-delimited Date parsing is separate.
+- [x] Confirmed the failing cases all report the same `unterminated unquoted field` error, including Boolean and Date inputs whose fixtures contain CRLF, plus the second field read after an unquoted String. This points to a shared stream/record-boundary interaction rather than three independent coercion defects.
+- [ ] Trace the concrete test stream implementation (`memoryVBAStream`) and its `Read`/ `Seek` contract, especially readers that return data together with a non-nil error and CRLF lookahead/rewind. Verify whether the current local test binary is built from this exact `main` revision.
+- [ ] Add focused regression assertions to the existing `internal/interpreter/get_put_file_test.go`; do not create a new test file. Cover CRLF and LF, data-plus-error reads, CR lookahead rewind, Boolean text, undelimited Date conversion, and the following numeric field after an unquoted String.
+- [ ] Apply a source fix only after identifying the shared stream-boundary defect. Then run the focused Input # tests, the interpreter package, and the full local Go suite; record assertion failures and timeouts separately. Ignore CI/Actions.
+
+| Work item | Source diagnosis | Regression coverage | Local verification | Status |
+|---|---:|---:|---:|---|
+| Boolean/Date unquoted record boundary failures | 60% | 0% | 0% | Shared stream boundary suspected; exact read/seek path pending |
+| Unquoted String followed by numeric field | 60% | 0% | 0% | Same error signature; trace stream cursor/pending error state |
+| Focused Input # regression group | 0% | 0% | 0% | Pending diagnosis and local run |
+| Interpreter/full Go suite | 0% | 0% | 0% | Pending; latest supplied run reports 53 failures |
+
+**Verification boundary:** The GitHub repository interface can inspect and commit source/documentation but cannot execute `go test`. No test pass is claimed. The supplied local test output is diagnostic evidence only; CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Continue Error/CVErr regression reconciliation on main
 - [x] Recorded the newest supplied local full-suite result: `go test ./... -json -timeout=300s` exceeded 5m15s and reported 119 failures; this is a local assertion-failure/timeout report, not a passing run.
 - [x] New lifecycle failure: `TestThreeMutuallyOwnedClassInstancesUnwindWithConcurrentRoots` fails at `class_mutual_reference_cycle_cleanup_test.go:229`. Concurrent release reaches `Class_Terminate CycleNode2: unknown VBA procedure`, then leaves owner-aware references and class cleanup pending. Treat this as a separate concurrent class-termination/callback-dispatch defect; do not conflate it with the earlier ByRef/COM cleanup cases.
