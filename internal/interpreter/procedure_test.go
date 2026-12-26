@@ -434,7 +434,7 @@ func TestParamArrayPacksZeroAndMultipleArguments(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{Declarations: []ast.Declaration{
 		procedure("Collect", ast.FunctionProcedure, []*ast.Parameter{
-			{Name: "items", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+			{Name: "items", Passing: ast.ByVal, ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 		}, nil, "Collect = items"),
 	}}
 	if err := ctx.RegisterModule(module); err != nil {
@@ -471,7 +471,7 @@ func TestParamArrayMustBeFinalVariantByValParameter(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{Declarations: []ast.Declaration{
 		procedure("InvalidParamArray", ast.SubProcedure, []*ast.Parameter{
-			{Name: "items", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+			{Name: "items", Passing: ast.ByVal, ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 			{Name: "later", Passing: ast.ByVal},
 		}, nil, ""),
 	}}
@@ -1835,7 +1835,7 @@ func TestIsMissingDistinguishesParamArrayAndExplicitNull(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.RegisterModule(&ast.Module{Declarations: []ast.Declaration{
 		procedure("CheckItems", ast.FunctionProcedure, []*ast.Parameter{
-			{Name: "items", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+			{Name: "items", Passing: ast.ByVal, ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 		}, nil, "CheckItems = IsMissing(items)"),
 		procedure("CheckOptional", ast.FunctionProcedure, []*ast.Parameter{
 			{Name: "value", Passing: ast.ByVal, Optional: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
@@ -1953,7 +1953,7 @@ func TestParamArrayCanBePassedAsSingleVariantArrayArgument(t *testing.T) {
 			{Name: "values", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 		}, &ast.TypeReference{Name: "Long"}, "ReadFirst = values(0)"),
 		procedure("ForwardItems", ast.FunctionProcedure, []*ast.Parameter{
-			{Name: "items", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+			{Name: "items", Passing: ast.ByVal, ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 		}, &ast.TypeReference{Name: "Long"}, "ForwardItems = ReadFirst(items)"),
 	}}
 	if err := ctx.RegisterModule(module); err != nil {
@@ -1980,7 +1980,7 @@ func TestParamArrayPassedToByValVariantIsolatedFromCallerMutation(t *testing.T) 
 			{Name: "values", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 		}, nil, "values(0) = 99"),
 		procedure("MutateParamArray", ast.FunctionProcedure, []*ast.Parameter{
-			{Name: "items", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+			{Name: "items", Passing: ast.ByVal, ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 		}, &ast.TypeReference{Name: "Long"}, "OverwriteFirst items\nMutateParamArray = items(0)"),
 	}}
 	if err := ctx.RegisterModule(module); err != nil {
