@@ -23494,3 +23494,21 @@ Get-Content full-test.jsonl
 If the JSON stream is empty, also run `go test -x ./... -run '^$' -timeout=300s` and capture it with `*> compile-test.log`. This surfaces compiler and package-loader diagnostics without executing test bodies. Do not use CI/Actions as a substitute; CI is out of scope.
 
 No code change is justified by the zero-test summary alone. The remote GitHub editor cannot execute the Go toolchain, so all runtime verification remains pending.
+
+
+## 2026-12-27 — Align obsolete ParamArray evaluation-order regression with named-slot semantics
+
+Latest user run reports one failure in `TestProcedureParamArrayRejectsAllNamedArgumentsBeforeEvaluation`: `Collect(head:=NextValue())` succeeds, while the test expects all named arguments to be rejected. That expectation conflicts with the corrected shared-planner contract already recorded above: named fixed parameters are valid even when the procedure has a trailing ParamArray; only naming the ParamArray parameter itself is unsupported.
+
+- [x] Trace the failing line to the exact test input: it names fixed parameter `head`, not ParamArray parameter `values`.
+- [x] Confirm current planner rejects a name resolving to the ParamArray slot and accepts a name resolving to a fixed slot.
+- [x] Update the existing evaluation-order test (same file; no new test file) to use `Collect(values:=NextValue())` and Host `Name: "values"`, preserving the assertion that rejected argument expressions are not evaluated.
+- [ ] Run the renamed focused regression, the argument-binding planner tests, the interpreter package, and the full suite.
+
+| Item | Diagnosis / edit | Runtime verification | Status |
+|---|---:|---:|---|
+| Distinguish named fixed slot from named ParamArray slot | 100% | Pending | Failure was an obsolete test expectation, not a planner regression |
+| Preserve pre-evaluation rejection for named ParamArray slot | 100% | Pending | Regression updated; run pending |
+| Full local Go suite | 0% | Pending | Await fresh test output |
+
+No production behavior is changed in this correction. CI/Actions remain out of scope; no local test pass is claimed.
