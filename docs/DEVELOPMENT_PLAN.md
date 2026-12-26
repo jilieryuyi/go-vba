@@ -1,3 +1,24 @@
+## 2026-12-26 — Fix external Enum collision, ParamArray setter diagnostics, and chained ByRef snapshot expectation
+
+- [x] Fixed atomic external object-type registration validation: check the already-published `externalEnums` name index in addition to VBA module Enum declarations. The previous check only called `lookupEnumType`, which intentionally searches AST/module declarations and therefore missed Enum types imported from another Type Library.
+- [x] Added an early, narrowly-scoped validation for a Property Put/PutRef whose final source-visible value parameter is ParamArray. It returns `ErrUnsupportedArgument` with the specific assigned-value-slot diagnostic before `typelib.Library.Validate` can return the less-specific accessor shape error. Hidden LCID/retval descriptors are skipped consistently with setter binding.
+- [x] Corrected `TestChainedExternalIndexedPropertyForwardsByRefWriteBack` in the existing `external_registry_test.go`: the proxy performs one initial Property Get, subsequent reads through the captured ByRef reference use its snapshot, and successful write-back performs one Property Put. The previous three-dispatch expectation contradicted the snapshot contract implemented by `registeredExternalPropertyCell`.
+- [x] Reused the existing `external_registry.go` and `external_registry_test.go`; no new files.
+- [ ] Run focused regression tests:
+  `go test ./internal/interpreter -run 'TestRegisterExternalObjectTypeRejectsRegisteredEnumCollisionAtomically|TestExternalDefaultPropertyPutRejectsParamArrayAsValueSlot|TestChainedExternalIndexedPropertyForwardsByRefWriteBack' -count=1 -v`.
+- [ ] Run `go test ./internal/interpreter`, then `go test ./... -json -timeout=300s`; capture timeout separately from assertion failures. Ignore CI/Actions.
+
+| Work item | Source/test change | Local test verification | Status |
+|---|---:|---:|---|
+| Imported Enum vs object type name collision | 100% | 0% | Fix committed |
+| ParamArray cannot be setter assigned-value slot; preserve error contract | 100% | 0% | Fix committed |
+| Chained indexed ByRef snapshot dispatch count | 100% | 0% | Existing regression corrected to snapshot contract |
+| Interpreter/full suite | 0% | 0% | Pending local run; latest report timed out after 5m15s |
+
+**Verification boundary:** Source changes are committed to remote `main`. Go tests were not run through the GitHub repository interface; no pass is claimed. The full-suite timeout is recorded as a local report, not treated as a CI result.
+
+---
+
 ## 2026-12-26 — Strengthen optional-Missing and projected-interface identity regression guards
 
 - [x] Extended the existing `TestOptionalExternalOutParameterPreservesOmissionSemantics` in `internal/interpreter/external_dispatch_test.go`: an omitted/explicit-Missing optional `[out]` argument must have `Named == false`, and the resulting DISPPARAMS must contain no named DISPIDs. This makes the exact reported failure mode explicit at both dispatch boundaries.
