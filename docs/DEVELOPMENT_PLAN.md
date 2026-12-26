@@ -10504,3 +10504,23 @@ Latest user-provided report: 154 failing tests. The retained failures are in ind
 | Host typed-array CAS cleanup | 50% | 0% | 0% | Pending verification |
 
 Commits: 25230cd9 (failed-only stage cleanup retention); 4c284458 (preserve retry order).
+
+
+## 2026-12-26 — Runtime cleanup dependency ordering follow-up
+
+Latest user-provided report: 152 failing tests. The visible failures cover BSTR rollback order, native Event Sink partial-construction cleanup, and owned-reference transaction snapshot release ordering.
+
+- BSTR rollback uses `AutomationResourceScope`, whose documented and implemented policy is reverse acquisition order. Updated the Windows test expectation to assert LIFO cleanup (`Description`, then `HelpFile`/`Source` as applicable) rather than forward allocation order; production cleanup behavior remains unchanged.
+- Native Event Sink construction now models the native object allocation as dependent on its vtable allocation. The vtable is registered first; object cleanup is registered with `OwnAfter(..., vtableResource)`. If freeing the vtable fails, the object is retained as a dependent resource and cannot be freed until a later retry successfully releases the vtable.
+- The owned-reference Commit snapshot regression remains unresolved. Commit still performs the clone-only retry before detaching staged/snapshot owners, then submits those owners to isolated cleanup in descending acquisition sequence. The observed missing snapshot callbacks indicate that the snapshot owners are already clean or their cleanup scopes are empty by the time this batch is claimed; the next investigation must establish where that state transition occurs before changing ownership semantics.
+
+- [x] Align BSTR rollback test with the resource scope's LIFO contract.
+- [x] Enforce vtable-before-object dependency during partial construction rollback.
+- [ ] Trace why begin-time snapshot owners do not invoke their observable Release callbacks during Commit.
+- [ ] Run focused Windows runtime tests and the full local suite. GitHub editing environment cannot run Go tests; CI/Actions ignored.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| BSTR rollback order | 100% | 100% | 0% | Test corrected; pending |
+| Event Sink allocation dependency | 100% | 100% | 0% | Implemented; pending |
+| Commit snapshot cleanup | 55% | 0% | 0% | Open |
