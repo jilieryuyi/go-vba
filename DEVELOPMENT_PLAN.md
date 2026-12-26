@@ -10117,3 +10117,20 @@ No CI/Actions results were consulted.
 | Focused/full Go tests | 0% | Not run in this GitHub editing environment |
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Follow-up: scalar ByRef Property Set temporary ownership
+
+- [x] Correct the previous reference-balance fix's branch placement. The earlier cleanup was added only to the array-valued ByRef setter branch, but all three reported regressions use scalar Object ByRef setter values. Apply the same getter-proxy detection and redundant snapshot release to the scalar `Property Set` ByRef branch.
+- [x] Preserve aliasing for ordinary caller storage: only cells backed by `readValue` proxy callbacks are converted to the assignment evaluator's already captured temporary; ordinary variable cells remain ByRef aliases. A Property Get proxy remains writable in normal procedure argument positions.
+- [ ] Re-run the three focused indexed Property Set reference-balance tests and the broader suite. This editing environment cannot run Go tests; no pass is claimed. Ignore CI/Actions.
+- [ ] Continue three-instance concurrent cycle cleanup separately; no teardown behavior changed in this commit.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Scalar Object ByRef Property Set temporary ownership | 100% | Correct branch now performs getter snapshot release; execution pending |
+| Array-valued Property Set cleanup | 100% | Previous cleanup remains in array branch; execution pending |
+| Three-instance concurrent cycle cleanup | 70% | Unchanged; coordinated retry remains pending |
+| Focused/full Go tests | 0% | Not run in this GitHub editing environment |
+
+No CI/Actions results were consulted.

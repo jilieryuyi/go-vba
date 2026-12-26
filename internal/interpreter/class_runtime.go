@@ -2576,6 +2576,17 @@ func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast
 		// The shared binder reports that case as ErrInvalidAssignment; constant
 		// l-values use ErrUnsupportedArgument and must still be rejected.
 		bound, bindErr := bindProcedureArgumentValue(caller, valueParameter, valueExpression, len(parameters))
+		if bindErr == nil && bound.cell != nil && bound.cell.readValue != nil {
+			// A getter-backed property location is not caller storage for the
+			// assigned value of a Property Set. The assignment evaluator already
+			// captured that r-value, so discard the extra getter snapshot created
+			// while probing the ByRef binding and pass the original snapshot as a
+			// temporary instead. Ordinary writable caller cells keep their alias.
+			if closeErr := caller.closeTemporaryVariants([]runtime.Variant{bound.value}); closeErr != nil {
+				return fmt.Errorf("release Property Set getter argument %s: %w", valueParameter.Name, closeErr)
+			}
+			bound = procedureArgument{value: value.Clone(), forcedByVal: true}
+		}
 		if bindErr != nil {
 			if !errors.Is(bindErr, ErrInvalidAssignment) {
 				return fmt.Errorf("property value argument %s: %w", valueParameter.Name, bindErr)
