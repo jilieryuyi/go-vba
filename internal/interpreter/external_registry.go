@@ -1812,7 +1812,7 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 	if c == nil {
 		return fmt.Errorf("external type library registration: nil evaluation context")
 	}
-	for libraryIndex, library := range libraries {
+	for _, library := range libraries {
 		if library == nil {
 			return fmt.Errorf("external type library registration: nil Type Library")
 		}
