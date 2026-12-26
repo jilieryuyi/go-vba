@@ -792,15 +792,17 @@ func validateUDTArrayElementDeclaration(value, expectedDefault runtime.Variant) 
 		if elementErr != nil {
 			return fmt.Errorf("%w: read UDT array element %v: %v", ErrUDTTypeMismatch, indices, elementErr)
 		}
+		var validationErr error
 		if element.Kind() != runtime.UserDefinedKind {
-			return fmt.Errorf("%w: UDT array element %v has kind %s, want %s", ErrUDTTypeMismatch, indices, element.Kind(), expectedName)
+			validationErr = fmt.Errorf("%w: UDT array element %v has kind %s, want %s", ErrUDTTypeMismatch, indices, element.Kind(), expectedName)
+		} else {
+			actualName, nameErr := element.UserDefinedTypeName()
+			actualIdentity, identityErr := element.UserDefinedTypeIdentity()
+			if nameErr != nil || identityErr != nil || !strings.EqualFold(actualName, expectedName) || actualIdentity != expectedIdentity {
+				validationErr = fmt.Errorf("%w: UDT array element %v requires %s (%s), got %s (%s)", ErrUDTTypeMismatch, indices, expectedName, expectedIdentity, actualName, actualIdentity)
+			}
 		}
-		actualName, nameErr := element.UserDefinedTypeName()
-		actualIdentity, identityErr := element.UserDefinedTypeIdentity()
-		if nameErr != nil || identityErr != nil || !strings.EqualFold(actualName, expectedName) || actualIdentity != expectedIdentity {
-			return fmt.Errorf("%w: UDT array element %v requires %s (%s), got %s (%s)", ErrUDTTypeMismatch, indices, expectedName, expectedIdentity, actualName, actualIdentity)
-		}
-		return nil
+		return errors.Join(validationErr, closeOwnedObjectReferencesSafely(element))
 	}
 	return visit(0)
 }
