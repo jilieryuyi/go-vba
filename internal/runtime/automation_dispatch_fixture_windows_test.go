@@ -2330,7 +2330,11 @@ func TestNativeAutomationGenericInterfaceReferenceConcurrentCloseIsIdempotent(t 
 	defer nativeAutomationDispatchFixtureStates.Delete(pointer)
 	dispatch, err := NewNativeAutomationDispatchReference(pointer)
 	if err != nil { t.Fatal(err) }
-	generic, err := dispatch.QueryInterface(NativeAutomationInterfaceID{Data1: 0x12345678})
+	customIID := NativeAutomationInterfaceID{
+		Data1: 0x12345678, Data2: 0x9abc, Data3: 0xdef0,
+		Data4: [8]byte{1, 2, 3, 4, 5, 6, 7, 8},
+	}
+	generic, err := dispatch.QueryInterface(customIID)
 	if err != nil { t.Fatalf("QueryInterface: %v", err) }
 
 	const workers = 32
