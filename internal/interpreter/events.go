@@ -509,19 +509,43 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 						if stagingErr != nil {
 							return stagingErr
 						}
-						for i := 0; i < argumentCount; i++ {
-							argument := arguments[i]
-							value := argument.Value.Clone()
-							if argument.Missing {
-								value = runtime.Missing()
+						var defaultValues []runtime.Variant
+					defer func() {
+						if cleanupErr := o.context.closeTemporaryVariants(defaultValues); cleanupErr != nil {
+							callbackErr = errors.Join(callbackErr, cleanupErr)
+						}
+					}()
+					for i := 0; i < argumentCount; i++ {
+						argument := arguments[i]
+						value := argument.Value.Clone()
+						if argument.Missing {
+							// Host event adapters signal an omitted Optional argument with
+							// Missing. Evaluate the handler's VBA default in the declaring
+							// class scope, not the source interface's default value.
+							defaultArgument, defaultErr := bindOptionalClassProcedureArgument(o.context, o, handler.Parameters[i])
+							if defaultErr != nil {
+								return defaultErr
 							}
-							supplied[i] = HostCallArgument{Value: value, Reference: stagedReferences[i]}
+							value = defaultArgument.value.Clone()
+							defaultValues = append(defaultValues, defaultArgument.value)
 						}
-						_, updated, invokeErr := o.invokeNamedProcedure(handler, supplied)
-						if invokeErr != nil {
-							return invokeErr
+						if !argument.Missing && i < len(handler.Parameters) && handler.Parameters[i] != nil &&
+							handler.Parameters[i].Passing == ast.ByRef && argument.ByReference && argument.Direction == "inout" && handler.Parameters[i].Type != nil {
+							_, expectedKind, typed, typeErr := o.context.variableDefault(handler.Parameters[i].Type)
+							if typeErr != nil {
+								return fmt.Errorf("WithEvents %s.%s parameter %s type: %w", fieldName, eventName, handler.Parameters[i].Name, typeErr)
+							}
+							if typed && value.Kind() != expectedKind {
+								return fmt.Errorf("%w: WithEvents %s.%s ByRef parameter %s requires %s storage, got %s", ErrUnsupportedArgument, fieldName, eventName, handler.Parameters[i].Name, expectedKind, value.Kind())
+							}
 						}
-						return writeBackAutomationEventArguments(fieldName, eventName, handler.Parameters, arguments, updated)
+						supplied[i] = HostCallArgument{Value: value, Reference: stagedReferences[i]}
+					}
+					_, updated, invokeErr := o.invokeNamedProcedure(handler, supplied)
+					if invokeErr != nil {
+						return invokeErr
+					}
+					return writeBackAutomationEventArguments(fieldName, eventName, handler.Parameters, arguments, updated)
 					})
 					if callbackErr != nil && o.context != nil {
 						o.context.recordRuntimeError(callbackErr)
