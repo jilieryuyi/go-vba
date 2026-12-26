@@ -4103,3 +4103,21 @@ Commits: `841e22f2` (retryable temporary SAFEARRAY cleanup) and `93e5fc2e` (ByRe
 | Full test execution | 0% | 0% | 0% |
 
 Commits: `b9814824` (separate raw-byte policy) and `68048d5d` (regression coverage). Tests not executed in this environment.
+
+## 2026-12-26 — Pending ByRef output duplicate-reference fix
+
+- [x] Removed the redundant `pendingCellValue` deep clone after failed caller writeback.
+- [x] `pendingValue` is now the sole owner of the adopted native VARIANT/SAFEARRAY output while writeback is pending; the structural reference cell borrows it.
+- [x] Close continues to zero the borrowed cell before releasing the pending graph, preserving retryability on Release failure.
+- [x] Existing VARIANT retry, pending VARIANT Close, and SAFEARRAY retry tests cover the reported AddRef/Release expectations.
+- [ ] Run the three reported Windows/amd64 tests and adjacent nested COM cleanup/retry tests locally.
+- [ ] Run runtime package and full local suites; ignore CI/Actions.
+
+| Work item | Implementation | Local verification | Progress |
+|---|---:|---:|---:|
+| Single pending COM owner | 100% | 0% | 100% |
+| Retry/Close ownership ordering | 100% | 0% | 100% |
+| Focused Windows tests | 0% | 0% | 0% |
+| Full local suite | 0% | 0% | 0% |
+
+Commit: `e5893807` — avoid duplicate COM lease for pending ByRef output. Go tests not run in this environment.
