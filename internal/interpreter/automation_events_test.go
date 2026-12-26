@@ -1029,6 +1029,9 @@ func TestWithEventsRejectsByValHandlerForWritableAutomationParameter(t *testing.
 			if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
 				t.Fatalf("register Type Library: %v", err)
 			}
+			if test.direction == typelib.DirectionOut && !test.byRef && library.Types[0].Members[0].Parameters[0].ByReference {
+				t.Fatal("registration mutated caller-owned source-interface metadata")
+			}
 			sinkModule := &ast.Module{
 				Name: "AutomationWritableSignatureSink",
 				Kind: ast.ClassModule,
