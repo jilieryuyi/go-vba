@@ -9564,3 +9564,24 @@ Commit:
 - 5132af0e — reject ReleaseObject while Class_Terminate is active.
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Active Host ByRef write-back release and Close diagnostics (185-failure report)
+
+- [x] ReleaseObject still marks an active instance unavailable, closes event ingress, and schedules final disposal at the last invocation safe point, but now returns ErrClassInstanceInvocationsInProgress with the active count instead of reporting nil. This makes a deferred release distinguishable from a completed synchronous release and preserves the live field environment until write-back exits.
+- [x] Context.Close now seals new Host operation admission without aborting solely because an already-admitted class-member operation remains active. The instance invocation lease remains authoritative: the disposal pass reports ErrClassInstanceInvocationsInProgress, the registered instance produces ErrClassInstanceCleanupPending, and dependent scopes remain attached for a later Close retry.
+- [ ] Run TestPropertyByRefWritebackKeepsInstanceAliveDuringConcurrentRelease for Property Let and Property Set; verify the release reports ErrClassInstanceInvocationsInProgress, the instance remains live during write-back, and final release succeeds after the lease drains.
+- [ ] Run TestEvaluationContextCloseRetainsClassDuringHostByRefLease; verify Close reports both ErrClassInstanceCleanupPending and ErrClassInstanceInvocationsInProgress, retains the active class and Host lease, then succeeds on retry after write-back completes.
+- [ ] Re-run TestReleaseObjectDefersDisposalUntilActiveInvocationLeaves, Property Get/Property Setter ByRef binding tests, Class_Terminate concurrency/reentrancy tests, and the full go test ./... -json -timeout=300s suite. Tests cannot be executed in this GitHub editing environment; no passing result is claimed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| ReleaseObject active-invocation diagnostics | Deferred release now returns the invocation-in-progress sentinel while retaining safe-point cleanup | 98% |
+| Context.Close active Host operation handling | Admission is sealed; active instance leases gate disposal and preserve retryable scopes | 95% |
+| Focused/adjacent/full Go verification | Not run in this GitHub editing environment | 0% |
+
+Commits:
+- 1e958d80 — report deferred class release while invocations remain active.
+- 1a5c088b — let Context.Close retain active class invocations for retry.
+
+No CI/Actions results were consulted.
