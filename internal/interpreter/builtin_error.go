@@ -47,7 +47,18 @@ func (c *EvaluationContext) builtinError(arguments []runtime.Variant) (runtime.V
 	if err != nil {
 		return runtime.Variant{}, fmt.Errorf("Error: %w", err)
 	}
-	if number < 0 || number > 65535 {
+	if number < 0 {
+		// Error(number) normally accepts VBA error numbers, but callers at
+		// the Automation boundary may supply a signed HRESULT. Translate only
+		// HRESULTs explicitly recognized by the runtime; unknown negative
+		// values remain invalid VBA error numbers.
+		mapped, ok := runtime.VBAErrorNumberFromHRESULT(number)
+		if !ok {
+			return runtime.Variant{}, fmt.Errorf("Error: %w", runtime.ErrOverflow)
+		}
+		number = int64(mapped)
+	}
+	if number > 65535 {
 		return runtime.Variant{}, fmt.Errorf("Error: %w", runtime.ErrOverflow)
 	}
 	if number == 0 {
