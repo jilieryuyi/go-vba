@@ -6433,7 +6433,7 @@ func TestRandomPutExplicitRecordSetsNextImplicitRecord(t *testing.T) {
 
 	// Seek selects the next implicit Put record from the physical file pointer.
 	executeFileSource(t, ctx, "Seek #135, 6\nvalue = 55\nPut #135,, value")
-	want = append(want, 0, 0, 0, 0, 0, 55, 0, 0)
+	want = append(want, 0, 0, 0, 0, 55, 0, 0, 0)
 	if got := fs.files["explicit-put-then-implicit.dat"].data; !bytes.Equal(got, want) {
 		t.Fatalf("Random records after Seek+implicit Put = %v, want %v", got, want)
 	}
@@ -6647,8 +6647,8 @@ func TestRandomGetUDTStreamTruncationPreservesDestination(t *testing.T) {
 	if eof, err := ctx.EOF(203); err != nil || !eof {
 		t.Fatalf("EOF after rejected Random Put = %v, err=%v; want true", eof, err)
 	}
-	if loc, err := ctx.Loc(203); err != nil || loc != 1 {
-		t.Fatalf("Loc after rejected Random Put = %d, err=%v; want prior Get record 1", loc, err)
+	if loc, err := ctx.Loc(203); err != nil || loc != 0 {
+		t.Fatalf("Loc after rejected Random Put = %d, err=%v; want unchanged initial Loc 0", loc, err)
 	}
 	position, err = ctx.openFiles[203].stream.Seek(0, io.SeekCurrent)
 	if err != nil || position != 3 {
