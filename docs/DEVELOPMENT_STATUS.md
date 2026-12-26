@@ -4121,3 +4121,20 @@ Commits: `b9814824` (separate raw-byte policy) and `68048d5d` (regression covera
 | Full local suite | 0% | 0% | 0% |
 
 Commit: `e5893807` — avoid duplicate COM lease for pending ByRef output. Go tests not run in this environment.
+
+## 2026-12-26 — Windows Go build blocked by disk exhaustion
+
+- [x] Classified latest `go test ./...` result: compile-time file creation under `E:\\go-build` failed with “There is not enough space on the disk”.
+- [x] Confirmed reported failed test case count is zero; tests did not run.
+- [x] No source or assertion changes made for this environmental error.
+- [ ] Free build-volume space and rerun focused runtime regressions, then full suite.
+- [ ] Resume behavioral triage only when an actual compile or test failure is reported.
+
+| Work item | Implementation | Verification | Progress |
+|---|---:|---:|---:|
+| Environment failure classification | 100% | Supplied output inspected | 100% |
+| ByRef/SAFEARRAY source audit | In progress | Source-only | In progress |
+| Focused Windows test run | 0% | 0% | Blocked |
+| Full suite | 0% | 0% | Blocked |
+
+No Go test passed or failed in this run; compilation could not complete. CI/Actions are ignored.
