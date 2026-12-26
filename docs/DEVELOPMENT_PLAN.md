@@ -1,3 +1,27 @@
+## 2026-12-26 — Continuation audit of owned-reference fixes
+
+- [x] Re-read the latest `main` versions of `automation_owned_reference.go`, `automation_owned_reference_test.go`, `automation_value.go`, and `context.go`; confirmed the PutFile `cell` reference is now guarded through `putCell`.
+- [x] Confirmed Commit's admission guard is limited to `activeStageBatches`, while a single admitted Stage increments `activeStages` only. Thus the prior "Stage operations in progress" report is not explained by the current Commit admission guard; it must be verified against the exact tested HEAD before further changing this path.
+- [x] Confirmed StageBatch's partial-Clone retry is gated by the original clone's `deferFirstRetry` classification and cleanup activity at batch admission, then calls the clone-only retry mode before releasing successful peers. Keep nested-clone and panic deferrals intact.
+- [x] Confirmed Commit's published-owner cleanup uses an isolated release pass and that the explicit retry path excludes owner queues; re-entrant rejected Stage owners must remain queued for explicit `RetryCleanup`.
+- [ ] Reproduce the three original runtime tests on the exact current `main` HEAD and record `git rev-parse HEAD` with the output.
+- [ ] Run the interpreter/runtime package tests and full local suite after the focused tests pass.
+- [ ] If the re-entrant cleanup test still reproduces, trace whether `pendingImmediate` is drained inside the isolated close callback path; do not change the expected event order or add another broad retry.
+- [ ] If StageBatch ordering still reproduces, inspect the concrete `AutomationCloneError.deferFirstRetry` value and cleanup scope status at enqueue and retry admission before changing retry flags.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| PutFile compile fix | Source inspected; compile not run | 90% |
+| StageBatch partial-Clone retry | Source path inspected; focused reproduction pending | 85% |
+| Commit re-entrant cleanup boundary | Source path inspected; focused reproduction pending | 85% |
+| Commit vs single Stage admission | Current source guard inspected; focused reproduction pending | 90% |
+| Exact-HEAD local test reproduction | Blocked: local clone cannot resolve `github.com` in this environment | 0% |
+| Interpreter/runtime and full suite | Pending exact-HEAD reproduction | 0% |
+
+Verification boundary: latest observed `main` HEAD is `3586e7b8f3e0a6391d359d8ff74174ffd7f0f4fc`. A local `git clone https://github.com/jilieryuyi/go-vba.git` was attempted but failed because this environment could not resolve `github.com`; therefore no Go compile/test pass is claimed. CI/Actions remain ignored.
+
+---
+
 ## 2026-12-26 — Repair reported interpreter compile error and owned-reference terminal boundaries
 
 - [x] Fixed `executePutFile`'s out-of-scope `cell` reference by retaining the identifier's resolved variable as `putCell` and guarding the Binary dynamic-array declaration check when the value expression is not a simple identifier.
