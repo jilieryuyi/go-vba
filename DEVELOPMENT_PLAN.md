@@ -9075,3 +9075,23 @@ Implementation commits:
 - `d5736ad3ebb3b14abf5001bf8027d9b88182ffd5` — distinguish homogeneous Binary arrays from Variant arrays.
 
 No Go tests were run in this environment; no passing result is claimed.
+
+
+## 2026-12-26 — Repeated failures after numeric EOF and Binary array dispatch fixes
+
+The newly supplied failure signatures still match the pre-fix implementation, not the current `main` source at `36643da903fd2dbe4c56f34a3bff8aa44b8e97b3`:
+
+- [x] Confirmed the exact diagnostic `numeric Input # field has no terminating character` no longer exists in `internal/interpreter/context.go`. The numeric scanner now breaks on EOF and passes the accumulated lexeme to `decodeWriteRecord`.
+- [x] Confirmed the Binary Put Variant-array branch now requires `cell.arrayDeclared && arrayElementDefault.Kind() == runtime.EmptyKind`. The reported test constructs its String array directly with `ctx.Variables.Declare("values", values, false)`; `Environment.declare` does not set `arrayDeclared`, so this current-main path selects `encodeVBAFileArrayWithCodec`, which writes homogeneous String elements without Variant descriptors.
+- [ ] Establish test checkout provenance before further code changes: run `git rev-parse HEAD`, `git status --short`, and `git log -1 --oneline`; fetch/switch/pull `origin/main` with fast-forward only.
+- [ ] Re-run `go test ./internal/interpreter -run '^(TestInputFileFloatingPointLexemes|TestPutGetBinaryStringArrayUsesEvaluationContextANSIFileCodec)$' -count=1 -v` on the reported HEAD. If the diagnostic persists, the tested checkout is not using the current scanner implementation. If array descriptors persist, inspect the exact identifier cell metadata at the Binary Put dispatch.
+- [ ] After focused tests pass, run `go test ./internal/interpreter` and `go test ./... -json -timeout=300s`. CI/Actions remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Numeric Input EOF fix | Present in current main; new failure message proves the reported run did not execute this source | 100% code, test provenance blocked |
+| Binary homogeneous String array fix | Present in current main; test's direct Environment declaration has no Variant-array metadata and routes to homogeneous codec | 100% code, test provenance blocked |
+| Exact test checkout identification | HEAD/status/log not included in supplied output | Blocked |
+| Focused/full Go tests | Not run in this environment; awaiting a run against identified current main | 0% |
+
+No further implementation change is justified until the test checkout is identified. The reported output alone cannot establish a regression in the current main revision.
