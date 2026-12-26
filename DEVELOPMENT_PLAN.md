@@ -12521,3 +12521,13 @@ Latest user-provided local run: `go test ./... -json -timeout=300s` timed out af
 | Host CAS per-clone ownership diagnostics | Added to existing class_host_test.go | 0% | Ready for focused execution |
 | Host CAS production cleanup defect | No speculative production edit | 0% | Root cause still open |
 | Concurrent Class_Terminate execution-frame isolation | Reentrancy-safe design still pending | 0% | Open |
+
+
+## 2026-12-26 — Fix native IDispatch ByRef object ownership
+
+- [x] Changed native ByRef owned-cell construction to clone the borrowed initial Automation object graph before adopting it. Previously the staging cell adopted the caller's existing wrapper; replacing the cell could therefore Release the caller's original wrapper, matching the reported old-object count dropping from 2 to 1.
+- [x] On rejected VT_DISPATCH caller writeback, immediately release both independently owned unpublished pieces: the wrapper adopted from native IDispatch** output and the clone committed into the owned staging cell. Preserve retry state if either Release fails. Scalar and non-dispatch retry behavior is unchanged.
+- [x] Existing Windows fixture regressions cover both behaviors: ReplacesDispatchByRef verifies the old caller wrapper remains alive, and ReleasesDispatchOutputWhenCallerWritebackFails verifies only fixture/source-wrapper references remain before scope teardown.
+- [ ] Run the two focused Windows tests and the broader runtime/interpreter suites. No Go tests were run in this session.
+- Host stage cleanup test on current main already expects 3 initial attempts and 4 total attempts (source snapshot + original + current); the user's latest reported expectation of 2 matches a pre-correction test revision and should be checked against the current commit before further changes.
+- Latest user-supplied full-suite baseline: 118 failures; overall test command exceeds 5m15s. Latest reported Windows runtime failures were old Dispatch reference count 1 (want 2) and rejected writeback replacement count 4 (want 2). CI/Actions not consulted.
