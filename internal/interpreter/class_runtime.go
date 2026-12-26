@@ -3265,6 +3265,39 @@ func (k hostArgumentStorageIdentity) leaseKey() string {
 	return fmt.Sprintf("argument:%020d", k.position)
 }
 
+// isAssignmentCommittedError traverses interpreter and VBA RuntimeError
+// wrappers. MapExecutionError stores the original error in RuntimeError.Cause;
+// callers deciding whether a staged Host write must be published need to see
+// the commit marker even after that mapping boundary.
+func isAssignmentCommittedError(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, errAssignmentCommitted) {
+		return true
+	}
+	var runtimeErr *runtime.RuntimeError
+	if errors.As(err, &runtimeErr) && runtimeErr != nil && runtimeErr.Cause != nil && runtimeErr.Cause != err {
+		if isAssignmentCommittedError(runtimeErr.Cause) {
+			return true
+		}
+	}
+	if joined, ok := err.(interface{ Unwrap() []error }); ok {
+		for _, cause := range joined.Unwrap() {
+			if isAssignmentCommittedError(cause) {
+				return true
+			}
+		}
+	}
+	if wrapped, ok := err.(interface{ Unwrap() error }); ok {
+		cause := wrapped.Unwrap()
+		if cause != err {
+			return isAssignmentCommittedError(cause)
+		}
+	}
+	return false
+}
+
 func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration, supplied []HostCallArgument) (result runtime.Variant, updated []HostCallArgument, err error) {
 	updated = cloneHostCallArguments(supplied)
 	// Keep the instance alive across the entire Host call transaction, not
@@ -3779,7 +3812,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		// itself (rather than inside procedureInvocationCleanupError), with
 		// additional ByVal cleanup failures joined by the outer Host boundary.
 		// Inspect the complete chain before deciding whether Host CAS is safe.
-		if err != nil && !errors.Is(err, errAssignmentCommitted) &&
+		if err != nil && !isAssignmentCommittedError(err) &&
 			(!errors.As(err, &invocationCleanup) || invocationCleanup.executionErr != nil) {
 			return result, updated, err
 		}
