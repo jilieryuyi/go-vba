@@ -152,8 +152,12 @@ func (reference *NativeAutomationUnknownReference) close(registeredCleanup bool)
 	reference.closing = true
 	reference.mu.Unlock()
 
-	err := releaseNativeAutomationInterface(pointer)
+	err := runNativeAutomationCallback("IUnknown::Release", func() error {
+		return releaseNativeAutomationInterface(pointer)
+	})
 
+	// Always reopen the wrapper after a failed or panicking Release. The
+	// pointer remains owned and Close must be able to retry the exact lease.
 	reference.mu.Lock()
 	if err == nil {
 		reference.pointer = 0
