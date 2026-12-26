@@ -2057,3 +2057,11 @@ Latest commits on `main`:
 - `68048d5d` — add Binary/Random raw-write tests in the existing `builtin_file_io_test.go`.
 
 The reported failures came from conflating the VBA `Write #` statement policy with the shared low-level raw byte stream. `WriteFileNumber` now validates `WriteBytes`; the operation-matrix test continues to validate `Write`. Next run the matrix test, raw-byte regression, invalid byte-count tests, adjacent Print/Put tests, then interpreter/full suite. Ignore CI/Actions. No Go test was run by the GitHub integration.
+
+## 2026-12-26 — Pending ByRef COM lease follow-up
+
+Latest runtime commit on `main`: `e5893807`.
+
+The reported extra AddRef was caused by cloning `pendingValue` into `pendingCellValue` after caller writeback failed. That second graph was unnecessary: the non-owning reference cell borrows the wrapper while `pendingValue` retains the sole owning lease. Removed the extra clone and its cleanup. On abandonment, Close clears the borrowed cell before releasing the pending graph; if Release fails, the pending graph remains reachable for scope retry.
+
+Run the three supplied VARIANT/SAFEARRAY tests and adjacent nested interface retry/Close tests on Windows/amd64, then runtime/full suite. Ignore CI/Actions. The GitHub editing integration does not run Go tests.
