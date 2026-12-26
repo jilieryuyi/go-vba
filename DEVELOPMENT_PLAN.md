@@ -1,3 +1,30 @@
+## 2026-12-26 — Correct Close unopened-number expectation; reconcile stale Random failures
+
+Re-inspection of current remote `main` against the repeated report establishes:
+- `SeekFileRecord` currently sets `lastLoc = record - 1`, matching the assertion for Loc at the start of record 2.
+- The Put mismatch subtest currently opens with `VBAFileReadWrite`, so the reported access=1 rejection can only come from a checkout that does not include the current test fixture.
+- `EvaluationContext.executeCloseFile` explicitly skips valid file numbers that are not open. Its source comment cites MS-VBAL §5.4.5.2: Close ignores each valid unopened number. Thus `Close #1` under `On Error Resume Next` should leave `Err.Number = 0`; expecting 52 in the shared error-mapping table was a test defect, not a production error-mapping defect.
+
+### BM. Align Close test with specified semantics and current main
+
+- [x] Verify current Random Loc implementation and Put test access against the reported assertions.
+- [x] Verify `executeCloseFile` ignores valid unopened file numbers by design.
+- [x] Change the Close-unopened-number case in `TestFileIOStatementsMapHandleFailuresToErrNumber` to expect 0, preserving error 52 expectations for actual operations on unopened files (Print, Write, Input, Line Input).
+- [ ] Synchronize the test workspace to latest `origin/main` before rerunning; capture `git rev-parse HEAD` and `git status --short`.
+- [ ] Run the focused Random/Put/Close tests. If Random/Put still fail on current HEAD, provide the HEAD SHA and complete focused output; inspect runtime state before altering semantics.
+- [ ] Run interpreter package and full suite, then triage the other 36 failures from fresh complete diagnostics.
+
+| Work item | Remote-main status | Local verification | Progress |
+|---|---|---|---:|
+| Random Loc at start of record N | Implementation is record-1 | Stale report contradicts current source; rerun pending | Source 100%; verification pending |
+| Put mismatched-seek fixture | Uses ReadWrite | Stale report contradicts current source; rerun pending | Fixture 100%; verification pending |
+| Close unopened valid number | Correct behavior is ignore; test now expects Err.Number 0 | Pending | Code/spec review 100%; verification pending |
+| Other 36 failures | Diagnostics omitted | Pending fresh report | 0% |
+
+Latest test file blob SHA after this change: pending confirmation. No Go tests were executed in this GitHub editing session. CI/Actions remain ignored; no test pass is claimed.
+
+---
+
 ## 2026-12-26 — Fix Random Loc positioning and seek-mismatch test setup
 
 The latest report has three distinct failures. Source inspection found two concrete causes: Random `SeekFileRecord` moved the cursor without updating the logical Loc value expected at the preceding record boundary; and the Put mismatch subtest opened the Random file with Read-only access, so operation validation correctly rejected Put before the seek wrapper could be exercised.
