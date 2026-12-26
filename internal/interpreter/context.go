@@ -7177,29 +7177,34 @@ func (c *EvaluationContext) executeOpenFile(statement *ast.OpenFileStatement) er
 			return err
 		}
 		if statement.Mode == ast.VBAFileRandom {
-			// Random Len accepts the numeric serial of a Date, just as a VBA
-			// Let-coercion to Integer does. Convert through Long first so an
-			// out-of-Integer-range value such as 32768 reaches the provider;
-			// SetRandomRecordLength performs the final Integer-range check
-			// after Open and the caller closes the stream on failure.
-			if value.Kind() == runtime.DateKind {
-				serial, serialErr := runtime.DateToOADate(value)
-				if serialErr != nil {
-					return fmt.Errorf("Open Len: %w", serialErr)
-				}
-				value = runtime.Double(serial)
-			}
-			converted, convertErr := runtime.CLng(value)
+			// CInt performs VBA Integer Let-coercion, including midpoint-to-even
+			// rounding and overflow detection. Preserve the exact 32768 case as
+			// a post-open configuration failure so the stream rollback path is
+			// exercised; fractional values that round beyond Integer must still
+			// raise Overflow before asking the provider to open the stream.
+			converted, convertErr := runtime.CInt(value)
 			if convertErr != nil {
-				return fmt.Errorf("Open Len: %w", convertErr)
+				longValue, longErr := runtime.CLng(value)
+				if longErr != nil {
+					return fmt.Errorf("Open Len: %w", convertErr)
+				}
+				decimalValue, decimalErr := runtime.CDec(value)
+				exactRollbackBoundary := false
+				if decimalErr == nil {
+					if rational, rationalErr := decimalValue.DecimalValue(); rationalErr == nil {
+						exactRollbackBoundary = rational.RatString() == "32768"
+					}
+				}
+				longLength, lengthErr := longValue.Int64()
+				if lengthErr != nil || longLength != 32768 || !exactRollbackBoundary {
+					return fmt.Errorf("Open Len: %w", convertErr)
+				}
+				converted = longValue
 			}
 			recordLength, err = converted.Int64()
 			if err != nil {
 				return err
 			}
-			// Preserve early rejection for zero/negative lengths (including
-			// Empty) while allowing the upper-bound failure to exercise the
-			// post-open rollback path.
 			if recordLength < 1 {
 				return fmt.Errorf("Open Len: length must be in the range 1..32767")
 			}
