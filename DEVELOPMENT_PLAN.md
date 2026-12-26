@@ -13250,3 +13250,27 @@ Commits:
 ### Superseded decision
 
 The later 2026-12-26 Line Input/Spc correction removes Width modulo because it discards complete lines. The current contract is to preserve all requested spaces, wrap at Width boundaries, and reject unallocatable counts with `runtime.ErrOverflow`. The Output EOF assertion correction remains in effect.
+
+
+## 2026-12-26 — Reconcile 56-failure report: Binary Line Input and portable WAL lease marker
+
+Latest user report: `go test ./... -json -timeout=300s` failed with 56 tests. Only three failures were retained; the other 53 have no actionable diagnostics in the report.
+
+### BI. Triage and next actions
+
+- [x] Re-read current `main` implementation of `validateVBAFileOperation`: the Line Input matrix already explicitly permits Binary/Read and Binary/ReadWrite, and rejects Binary/Write-only. This matches the MS-VBAL operation matrix and the existing test intent. The two reported Line Input failures therefore do not match the checked-in implementation at current `main`; do not reintroduce a sequential-only restriction. Verify local checkout synchronization before modifying this code.
+- [x] Confirmed current `main` includes the integration test for Binary/ReadWrite Line Input. No production or test change is warranted from the two stale-looking messages alone.
+- [ ] Diagnose `TestWALWriterLeaseMarkerCreationRejectsReplacedParentDirectory` on the exact failing non-Linux target. The test captures the original parent identity, renames that directory, installs a replacement at the same path, and requires marker creation to reject the replacement without touching it. Inspect the selected GOOS-specific `createHostArgumentTransactionWALWriterLeaseMarker` implementation and its directory-open helper; fix the platform implementation, not the test expectation.
+- [ ] Add/retain the regression in the existing grouped `host_argument_platform_nonlinux_test.go`; do not create another platform test file.
+- [ ] Run focused Line Input matrix/integration tests and the WAL marker replacement test on the target platform, then rerun the local full suite. Ignore CI/Actions.
+- [ ] Obtain complete diagnostics for the remaining 53 failures before classifying or changing unrelated modules.
+
+| Work item | Current-main source review | Code change | Local verification | Progress |
+|---|---|---|---|---:|
+| Line Input Binary/Read | Existing validator permits it | None indicated | Pending checkout sync + focused test | Review 100%; verification pending |
+| Line Input Binary/ReadWrite | Existing validator permits it | None indicated | Pending checkout sync + focused test | Review 100%; verification pending |
+| WAL lease marker after parent replacement | Platform-specific helper remains to be isolated for failing GOOS | Pending | Failing in supplied report | Diagnosis 35%; implementation 0% |
+| Other 53 failures | Diagnostics omitted | Not started | Unknown | 0% |
+| CI/Actions | Explicitly ignored | — | Not considered | N/A |
+
+**Verification boundary:** this was a remote `main` source review. No Go tests were executed in this session; no pass is claimed. Current `main` HEAD at review time: `7af5a6357745b0a5e2a13e8929f682a6224a931c`.
