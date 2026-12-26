@@ -221,7 +221,7 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) (resultE
 				return fmt.Errorf("%w: invalid array dimension %d for %s", ErrUnsupportedStatement, i+1, targetName)
 			}
 		}
-		if cell.arrayDeclared && cell.arrayRank > 0 && len(target.Dimensions) != cell.arrayRank {
+		if cell.arrayDeclared && cell.arrayRank > 0 && len(target.Dimensions) != cell.arrayRank && !cell.arrayRankMutableAlias {
 			return fmt.Errorf("%w: ReDim %s has %d dimensions; declaration requires %d", ErrInvalidAssignment, targetName, len(target.Dimensions), cell.arrayRank)
 		}
 		plans[len(plans)-1].dimensions = target.Dimensions
@@ -300,7 +300,7 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) (resultE
 	// Commit declaration metadata only after every backing cell accepted its
 	// new value; a failed multi-target ReDim must leave ranks untouched.
 	for _, item := range pending {
-		if item.cell.arrayDeclared && item.cell.arrayRank == 0 {
+		if item.cell.arrayDeclared && (item.cell.arrayRank == 0 || item.cell.arrayRankMutableAlias) {
 			item.cell.arrayRank = item.rank
 		}
 	}
