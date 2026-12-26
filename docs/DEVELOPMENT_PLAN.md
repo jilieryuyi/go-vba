@@ -22720,3 +22720,27 @@ Commits: `4ebd7173991b4f736b22d817d5c264d2169374c2` (implementation), `e83236288
 | Scientific percent midpoint rounding | 100% | 100% | 0% | Retain half-up behavior expected by regression test |
 | Other 111 failures from latest 114-failure run | 0% — diagnostics omitted | 0% | 0% | Await complete diagnostics |
 | Focused interpreter tests and full `go test ./...` | N/A | N/A | 0% | Not run in this session; no pass claimed; ignore CI/Actions |
+
+
+## 2026-12-26 — VT_UNKNOWN ByRef output lease and failed Invoke rollback
+
+The latest user-local run still reports 114 failures (three retained diagnostics). The three visible failures identify two related COM ownership gaps:
+
+- VT_UNKNOWN ByRef decoding adopted the native cell's output pointer directly. That conflated the native cell's lease with the decoded Go wrapper lease, so no independent AddRef occurred. The decoder now creates an independently owned wrapper with AddRef, releases the native cell's original lease, and clears the cell only after that Release succeeds. A later pending-value Close therefore releases the wrapper lease independently and remains retryable if Release panics/fails.
+- A failed caller-storage writeback during `IDispatch::Invoke` left the multi-argument synchronization's decoded dispatch output and staged cell clone alive until the outer scope was closed. At the Invoke boundary the writeback failure is terminal for that call (unlike an explicit standalone `SyncByReferences` retry), so the Invoke error path now closes each ByRef argument and its transaction cleanup immediately. The cleanup errors are joined with the original writeback error; argument Close retains failed COM Release obligations for scope retry.
+
+Implemented on `main`:
+- `internal/runtime/automation_byref_windows.go`: VT_UNKNOWN output gets a separate AddRef'd wrapper lease; release and clear the native cell's original output lease.
+- `internal/runtime/automation_invoke_windows.go`: on successful Invoke followed by ByRef caller-writeback failure, close ByRef arguments and transaction snapshots immediately; explicit standalone ByRef synchronization retry behavior is unchanged.
+- Existing regression tests are reused in `automation_byref_windows_test.go` and `automation_dispatch_fixture_windows_test.go`; no new test files.
+
+Commits: `dfc481b627e86b995dfba391b8c95d960e35352f` (IUnknown lease), `62a6806c670acd1d3e71843e1c8fce8600d02e89` (Invoke rollback).
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| VT_UNKNOWN ByRef independent output ownership | 100% | 100% | 0% | AddRef wrapper lease; release original cell lease |
+| VT_UNKNOWN pending Release failure retry | 100% | 100% | 0% | Pending wrapper remains on Close failure; retry via scope |
+| IDispatch Invoke rejected ByRef writeback cleanup | 100% | 100% | 0% | Immediate ByRef argument and transaction cleanup at Invoke boundary |
+| Explicit standalone `SyncByReferences` retry semantics | 100% | unchanged | 0% | Kept separate from terminal Invoke rollback |
+| Other 111 failures from latest 114-failure run | 0% — diagnostics omitted | 0% | 0% | Await complete diagnostics |
+| Focused Windows/amd64 runtime tests and full `go test ./...` | N/A | N/A | 0% | Not run in this session; no pass claimed; ignore CI/Actions |
