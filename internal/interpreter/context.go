@@ -329,6 +329,7 @@ type EvaluationContext struct {
 	// may re-enter the same Context on the same goroutine.
 	operationMu sync.Mutex
 	activeOperations int
+	activeCloseBlockingOperations int
 	// activeExternalOperations are caller-owned invocations whose complete lifetime must precede teardown.
 	activeExternalOperations int
 	eventSubscriptionsMu sync.Mutex
