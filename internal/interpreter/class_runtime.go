@@ -2875,10 +2875,14 @@ func (o *classInstance) bindHostMemberArguments(procedure *ast.ProcedureDeclarat
 			return nil, nil, fmt.Errorf("%w: nil class member parameter", ErrUnsupportedArgument)
 		}
 		if parameter.ParamArray {
-			if isPropertySetter || paramArrayIndex >= 0 || i != len(parameters)-1 || parameter.Optional || parameter.Passing != ast.ByVal || !isVariantParameter(parameter) {
+			// Ordinary procedure signatures were already validated above and
+			// supplied paramArrayIndex. Do not reject the valid declaration merely
+			// because that index is populated; only property setters cannot use
+			// ParamArray (their final value parameter has separate semantics).
+			if isPropertySetter || paramArrayIndex != i || i != len(parameters)-1 ||
+				parameter.Optional || parameter.Passing != ast.ByVal || !isVariantParameter(parameter) {
 				return nil, nil, fmt.Errorf("%w: ParamArray must be the final ByVal Variant parameter", ErrUnsupportedArgument)
 			}
-			paramArrayIndex = i
 			continue
 		}
 		if parameter.Optional {
@@ -3180,12 +3184,6 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		fixedCount = paramArrayIndex
 	}
 	inputs := make([]hostArgumentBindingInput, len(supplied))
-	for _, argument := range supplied {
-		name := strings.TrimSpace(argument.Name)
-		if name != "" && paramArrayIndex >= 0 && strings.EqualFold(name, parameters[paramArrayIndex].Name) {
-			return runtime.Variant{}, updated, fmt.Errorf("%w: unknown named argument %s", ErrUnsupportedArgument, name)
-		}
-	}
 	for i, argument := range supplied {
 		inputs[i] = hostArgumentBindingInput{
 			Name: argument.Name,
