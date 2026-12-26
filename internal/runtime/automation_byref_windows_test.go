@@ -77,7 +77,7 @@ func TestNativeAutomationByRefSyncRejectsReentrantClose(t *testing.T) {
 }
 
 func TestNativeAutomationByRefRejectsUnsupportedTypes(t *testing.T) {
-	cell, err := NewAutomationReferenceCell("byref-unsupported-record", Long(1))
+	cell, err := NewAutomationReferenceCell("byref-unsupported-record", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)})
 	if err != nil { t.Fatal(err) }
 	// VT_RECORD (0x24) is not supported by the native scalar ByRef builder.
 	descriptor := AutomationValue{VARTYPE: AutomationVARTYPE(0x24) | AutomationVTByRef, Reference: cell}
