@@ -1572,9 +1572,9 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 		owner, err := NewAutomationOwnedValue(values[cell])
 		if err != nil {
 			// CloneOwnedAutomationValue has already made the initial rollback
-			// attempt. Ordinarily retain a failed scope for explicit RetryCleanup
-			// or a terminal quiescence handoff; an overlapping peer StageBatch or
-			// rejected Commit may establish one additional transaction retry below.
+			// attempt. Retain its cleanup scope and make one transaction-level
+			// retry before releasing successful peers; a failed retry remains
+			// queued for a later explicit RetryCleanup.
 			var cloneErr *AutomationCloneError
 			if errors.As(err, &cloneErr) && cloneErr != nil && cloneErr.Cleanup != nil {
 				tx.mu.Lock()
