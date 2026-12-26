@@ -4773,10 +4773,16 @@ func (o *classInstance) finishDispose() error {
 		return fmt.Errorf("%w: %d WithEvents commit(s) still executing", ErrClassInstanceDisposalInProgress, commitsInFlight)
 	}
 	defer func() {
+		// Reset lifecycle admission even if ending the Host recovery shutdown
+		// unexpectedly panics. A completed one-shot termination callback must
+		// never leave the instance permanently marked as terminating.
+		defer func() {
+			o.referenceMu.Lock()
+			o.disposing = false
+			o.terminating = false
+			o.referenceMu.Unlock()
+		}()
 		o.endHostByRefRecoveryShutdown()
-		o.referenceMu.Lock()
-		o.disposing = false
-		o.referenceMu.Unlock()
 	}()
 	if err := o.beginHostByRefRecoveryShutdown(); err != nil {
 		return err
@@ -5185,10 +5191,16 @@ func (o *classInstance) disposeUnderPanicBoundary(retainOnPanic bool) error {
 		return fmt.Errorf("%w: %d WithEvents commit(s) still executing", ErrClassInstanceDisposalInProgress, commitsInFlight)
 	}
 	defer func() {
+		// Reset lifecycle admission even if ending the Host recovery shutdown
+		// unexpectedly panics. A completed one-shot termination callback must
+		// never leave the instance permanently marked as terminating.
+		defer func() {
+			o.referenceMu.Lock()
+			o.disposing = false
+			o.terminating = false
+			o.referenceMu.Unlock()
+		}()
 		o.endHostByRefRecoveryShutdown()
-		o.referenceMu.Lock()
-		o.disposing = false
-		o.referenceMu.Unlock()
 	}()
 	if err := o.beginHostByRefRecoveryShutdown(); err != nil {
 		return err
