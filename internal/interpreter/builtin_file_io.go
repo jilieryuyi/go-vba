@@ -865,14 +865,17 @@ func (c *EvaluationContext) EOF(number int) (bool, error) {
 	if file.mode == VBAFileOutput {
 		return true, nil
 	}
+	// Validate the provider cursor for every stream-backed mode, even when
+	// Random/Binary EOF is determined by the most recent Get rather than by
+	// comparing the cursor with the physical file length.
+	position, err := seekVBAStreamCurrent(file.stream)
+	if err != nil {
+		return false, fmt.Errorf("EOF %d: get position: %w", number, err)
+	}
 	// Random and Binary EOF is driven by the most recent Get attempt:
 	// positioning beyond the current length alone does not establish EOF.
 	if file.mode == VBAFileRandom || file.mode == VBAFileBinary {
 		return file.lastGetIncomplete, nil
-	}
-	position, err := seekVBAStreamCurrent(file.stream)
-	if err != nil {
-		return false, fmt.Errorf("EOF %d: get position: %w", number, err)
 	}
 	size, err := vbaStreamSize(file.stream)
 	if err != nil {
@@ -905,14 +908,14 @@ func (c *EvaluationContext) Loc(number int) (int64, error) {
 	if file == nil {
 		return 0, fmt.Errorf("%w: Loc file number %d is not open", ErrBadFileNumber, number)
 	}
+	position, err := seekVBAStreamCurrent(file.stream)
+	if err != nil {
+		return 0, fmt.Errorf("Loc %d: get position: %w", number, err)
+	}
 	switch file.mode {
 	case VBAFileRandom, VBAFileBinary:
 		return file.lastLoc, nil
 	default:
-		position, err := seekVBAStreamCurrent(file.stream)
-		if err != nil {
-			return 0, fmt.Errorf("Loc %d: get position: %w", number, err)
-		}
 		return position / 128, nil
 	}
 }
