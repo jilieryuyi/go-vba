@@ -12112,3 +12112,11 @@ No production code changed in this pass. The existing constructor regression's a
 - [x] Traced the two unmatched references to repeated writes replacing `stagedReferenceGroup.value` with `value.Clone()` without retiring the previous owned graph. In the reproducer, the initial snapshot is replaced by `replacement-a`, then `replacement-a` is replaced by `replacement-b`; both superseded graphs were stranded.
 - [x] Both array and non-array Host ByRef staging callbacks now close the superseded group value after publishing its replacement. Failed closes are retained through the context's tracked variant-cleanup queue and surfaced as committed cleanup errors, so they do not prevent the Host CAS publication path.
 - [ ] Run `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences` and the three related interpreter tests on this exact main revision. GitHub editing did not execute Go tests.
+
+
+### AA. Close retained Host ByRef staged-group snapshots
+
+- [x] Extended the Host class-call ownership audit beyond replaced intermediate values: each distinct staged group also owns an `original` rollback clone and a final `value` clone. Neither belongs to a temporary argument cell, so the existing cell cleanup cannot release them.
+- [x] Register cleanup for both group-owned snapshots as soon as the staging phase begins, covering successful CAS, write conflict, binding failure, and early return. Intermediate `value` snapshots continue to be retired on replacement.
+- [x] Assign the bound argument slice to the cleanup scope before per-parameter staging, so an early staging error does not leave already-created temporary cells outside cleanup.
+- [ ] Validate the CAS-conflict regression and related ByRef ownership tests on this exact main revision; no local Go test execution is available in the GitHub editing session.
