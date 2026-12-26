@@ -1593,11 +1593,13 @@ func TestErrorHRESULTArgumentConversionStages(t *testing.T) {
 		magnitude  string
 		want       int64
 		wantNumber int
+		wantMapped bool
 		wantText   string
 	}{
-		{name: "dispatch type mismatch", magnitude: "2147352571", want: -2147352571, wantNumber: 13, wantText: "Type mismatch"},
-		{name: "dispatch division by zero", magnitude: "2147352558", want: -2147352558, wantNumber: 11, wantText: "Division by zero"},
-		{name: "class not registered", magnitude: "2147221164", want: -2147221164, wantNumber: 429, wantText: "ActiveX component can't create object or return reference to object"},
+		{name: "dispatch type mismatch", magnitude: "2147352571", want: -2147352571, wantNumber: 13, wantMapped: true, wantText: "Type mismatch"},
+		{name: "dispatch division by zero", magnitude: "2147352558", want: -2147352558, wantNumber: 11, wantMapped: true, wantText: "Division by zero"},
+		{name: "class not registered", magnitude: "2147221164", want: -2147221164, wantNumber: 429, wantMapped: true, wantText: "ActiveX component can't create object or return reference to object"},
+		{name: "unrecognized vbObjectError identifier", magnitude: "2147221503", want: -2147221503, wantText: "Application-defined or object-defined error"},
 	}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	for _, tc := range cases {
@@ -1626,8 +1628,8 @@ func TestErrorHRESULTArgumentConversionStages(t *testing.T) {
 				t.Fatalf("CLng result = %d, %v; want %d", convertedNumber, err, tc.want)
 			}
 			mapped, ok := runtime.VBAErrorNumberFromHRESULT(convertedNumber)
-			if !ok || mapped != tc.wantNumber {
-				t.Fatalf("VBAErrorNumberFromHRESULT(%d) = %d, %t; want %d", convertedNumber, mapped, ok, tc.wantNumber)
+			if ok != tc.wantMapped || (ok && mapped != tc.wantNumber) {
+				t.Fatalf("VBAErrorNumberFromHRESULT(%d) = %d, %t; want mapped=%t number=%d", convertedNumber, mapped, ok, tc.wantMapped, tc.wantNumber)
 			}
 			result, err := ctx.builtinError([]runtime.Variant{converted})
 			if err != nil {
