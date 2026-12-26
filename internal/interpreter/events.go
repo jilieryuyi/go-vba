@@ -532,11 +532,14 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 							}
 							if !argument.Missing && handler.Parameters[i] != nil &&
 								handler.Parameters[i].Passing == ast.ByRef && argument.ByReference && argument.Direction == "inout" && handler.Parameters[i].Type != nil {
-								_, expectedKind, typed, typeErr := o.context.variableDefault(handler.Parameters[i].Type)
+								_, expectedKind, _, typeErr := o.context.variableDefault(handler.Parameters[i].Type)
 								if typeErr != nil {
 									return fmt.Errorf("WithEvents %s.%s parameter %s type: %w", fieldName, eventName, handler.Parameters[i].Name, typeErr)
 								}
-								if typed && value.Kind() != expectedKind {
+								// Variant and object declarations have no scalar storage
+								// kind to enforce. Concrete scalar/UDT ByRef parameters
+								// require matching storage rather than coercion.
+								if expectedKind != runtime.EmptyKind && expectedKind != runtime.NothingKind && value.Kind() != expectedKind {
 									return fmt.Errorf("%w: WithEvents %s.%s ByRef parameter %s requires %v storage, got %v", ErrUnsupportedArgument, fieldName, eventName, handler.Parameters[i].Name, expectedKind, value.Kind())
 								}
 							}
