@@ -1,3 +1,21 @@
+## 2026-12-27 — Align procedure runtime ParamArray fixtures
+
+Latest local report: 19 failing tests. The three retained failures are in `procedure_test.go` and all stop during module registration because manually constructed ParamArray parameters omit the AST's `IsArray` marker. The shared declaration validator correctly requires the empty `()` array suffix representation; the runtime behavior tests must construct that valid declaration shape.
+
+- [x] Add `IsArray: true` to the valid ParamArray runtime fixtures covering Missing-vs-Null, forwarding a Variant array as one argument, and ByVal mutation isolation.
+- [x] Mark the non-final ParamArray negative fixture as an otherwise well-formed array declaration, so it continues to isolate the final-position rule.
+- [ ] Run the focused ParamArray procedure tests locally.
+- [ ] Run the interpreter package and full suite; diagnose the other 16 failures from complete diagnostics.
+
+| Work item | Implementation | Local verification | Progress |
+|---|---:|---:|---:|
+| Procedure runtime ParamArray fixtures | Complete | Pending | 100% code |
+| Remaining 16 failures | Not diagnosed | Need complete diagnostics | 0% |
+
+The remote GitHub editing session cannot execute local Go tests; no test pass is claimed. CI/Actions results remain ignored.
+
+---
+
 ## 2026-12-27 — Align manually constructed ParamArray test ASTs with declaration contract
 
 Latest local report: 23 failing tests. The three retained failures share one cause: tests that construct `ast.Parameter` values directly intended to exercise valid ParamArray calls but omitted `IsArray: true`. Parser-created declarations already set this marker when the required `()` suffix is present. The strict production validation is correct; the affected fixtures must model valid VBA declarations rather than weakening the validator.
