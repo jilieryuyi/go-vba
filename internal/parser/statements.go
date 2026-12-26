@@ -466,13 +466,10 @@ func (p *Parser) parseWriteFileStatement() ast.Statement {
 	}
 	p.advance()
 	stmt := &ast.WriteFileStatement{FileNumber: number}
-	// The output list is optional. A bare trailing comma after the file
-	// number therefore represents an empty record, unlike a comma that
-	// separates two values in a non-empty list.
 	if p.peek().Kind == token.Newline || p.peek().Kind == token.EOF ||
 		p.peek().Kind == token.Colon || p.peek().Kind == token.Comment {
-		stmt.NodeBase = ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: number.GetSpan().End}}
-		return stmt
+		p.errorAt(p.peek(), diagPAR102, "expected value in Write # field list")
+		return nil
 	}
 	for {
 		value := p.parse(0)
