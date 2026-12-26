@@ -9218,3 +9218,24 @@ No Go tests were executed through GitHub source access.
 | Focused and package/full-suite verification | 0% | 0% | Pending |
 
 **Verification boundary:** This follow-up is a source-level defensive correction. The supplied test output does not establish whether it was run against the preceding commit or the current checkout. Go tests cannot be executed through the available GitHub source-editing interface; no test pass is claimed. CI/Actions are ignored.
+
+
+### 2026-12-26 follow-up — Make all UDT stream decode failures transactional
+
+- [x] Diagnosed the new scalar numeric matrix: a valid 4-byte `Prefix` followed by a malformed scalar returned `offset + consumed`; even a truncated scalar with zero local consumption exposed the earlier 4-byte offset. Invalid Decimal scale/sign can additionally report bytes inspected by the failing scalar decoder.
+- [x] Replaced array-specific rollback conditions with a uniform UDT transaction boundary: any member decode/validation error returns `nil, 0, wrapped error`. This covers malformed Byte/Integer/floating/Currency/Date/LongLong/Decimal members, arrays, Variants, strings, and nested UDTs without a growing type-specific allowlist.
+- [x] Removed the now-redundant recursive atomic-array predicate and field-level array special case. Successful decodes still report the exact consumed length and preserve following record data.
+- [x] Kept all regression cases in `internal/interpreter/vba_udt_layout_test.go`; no new test files.
+- [ ] Run `TestVBAUDTStreamScalarFieldNumericMalformedPayloadMatrix` and the previous `TestVBAUDTStreamVariantArraysRejectMalformedRecognizedPayloadsAtomically` with `-count=1`.
+- [ ] Run adjacent UDT stream malformed/truncation and successful sentinel/round-trip tests to catch callers that depended on partial consumed counts.
+- [ ] Run `go test ./internal/interpreter`, then `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Uniform UDT rollback on any field error | 100% | 0% | Committed; tests pending |
+| Numeric malformed payload regression | 100% | 0% | Existing matrix; tests pending |
+| Variant-array malformed payload regression | 100% | 0% | Existing matrix; tests pending |
+| Successful exact-consumption compatibility | 100% | 0% | Logic unchanged; regression tests pending |
+| Interpreter/full-suite verification | 0% | 0% | Pending; Go runner unavailable via GitHub source interface |
+
+**Verification boundary:** Source edit committed; no Go tests executed and no pass claimed. The reported 281 failures are not assumed to share this root cause. CI/Actions remain ignored.
