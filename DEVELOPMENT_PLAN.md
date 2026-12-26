@@ -4,7 +4,7 @@ Latest user report: local full suite has 58 failures. The three retained failure
 
 ### BC. Random partial reads and Loc semantics
 
-- [x] Changed `TestRandomLOFEOFAndPositionQueriesAtPartialAndBeyondEOF` to open the Random file read-only. Its purpose is to test a physical partial record at EOF; writable Random Seek intentionally extends the selected record's extent, which otherwise zero-fills the short suffix before Get.
+- [x] Changed `TestRandomLOFEOFAndPositionQueriesAtPartialAndBeyondEOF` to open the Random file read-only. A first broad text replacement changed a different fixture; this follow-up applies the access-mode change in the exact target test function. Its purpose is to test a physical partial record at EOF; writable Random Seek intentionally extends the selected record's extent, which otherwise zero-fills the short suffix before Get.
 - [x] Updated `TestRandomSeekExtendsWritableFileToSelectedRecord` to expect Loc 0 after Seek, while retaining the file-extension and cursor assertions. Seek changes the cursor and file extent but does not constitute a successful Get/Put; Loc remains the last completed I/O record.
 - [ ] Run focused tests for partial Random Get, writable Random Seek extension, Random Loc preservation, and provider failure/negative-position regressions.
 - [ ] Run the full local Go test suite after focused tests pass. Ignore CI/Actions.
@@ -16,7 +16,7 @@ Latest user report: local full suite has 58 failures. The three retained failure
 | Random Loc remains last successful Get/Put | Covered by existing and updated tests | Pending | Code 100%; verification 0% |
 | Other 55 failures | Diagnostics omitted | Pending | 0% |
 
-No Go tests were run in this GitHub editing session; no pass is claimed.
+No Go tests were run in this GitHub editing session; no pass is claimed. The prior commit's read-only replacement did not hit this exact function, which was caught by re-reading the target function and corrected in the follow-up commit.
 
 ---
 
