@@ -12264,3 +12264,23 @@ The latest user run still reported the same 122-failure count. The retained diag
 - Commit: `df39c31b`.
 
 **Verification boundary:** these changes are committed but not locally tested in this editing session. The previously reported 122 failures remain the latest observed test result until a new local run is supplied. CI/Actions remain out of scope.
+
+
+## 2026-12-26 — Continue duplicate-array rank propagation audit
+
+### AM. Persist rank changes from duplicate ByRef staging to the caller declaration
+
+- [x] Added `arrayRankMutableAlias` to variable metadata and preserved it in `stagedCopy`.
+- [x] Marked only proven duplicate dynamic-array ByRef proxies as rank-mutable.
+- [x] `executeReDim` now bypasses the stale declaration-rank check only for those proxies and records the new rank after a successful resize.
+- [x] `sourceByRefAliasStage.commit` now publishes the resulting array rank back to the original caller cell after the value commit succeeds. This prevents the caller from retaining its pre-ReDim rank after the callee returns.
+- [ ] Verify `TestSameDynamicArrayPassedTwiceByRefSharesRankChangingReDim`, `TestSameDynamicArrayPassedTwiceByRefSharesPreserveResize`, nested forwarding, and unaliased rank mismatch.
+- Commits: `63f1ebfb`, `52f95d53`, `f4c02d13`, `c451418f`.
+
+### Current verification queue
+
+- [ ] Re-run `TestArrayBuiltinTransfersSuccessfulObjectArgumentsToResult` against the Array per-element retained-copy implementation committed in `3267bc32` / `6685f81e` / `c6599891`.
+- [ ] Re-run Host CAS cleanup test against invocation-scoped cells and independent snapshot clones committed in `81ebaebd` / `df39c31b`.
+- [ ] Run focused duplicate ByRef tests after AM.
+- [ ] Re-run `go test ./... -json -timeout=300s` and compare the full failure count with the latest user-provided 122-failure baseline.
+- CI/Actions remain explicitly excluded. No local Go test execution or test pass is claimed in this session.
