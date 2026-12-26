@@ -1140,24 +1140,24 @@ func TestNativeIDispatchInvokeClearsMalformedSafeArrayResultAfterElementDecodeFa
 		t.Fatalf("VariantClear first source element failed: %#x", uint32(clearHR))
 	}
 
-	dispatchPointer, err := resultReference.AddRefPointer()
-	if err != nil { procSafeArrayDestroy.Call(arrayPointer); t.Fatal(err) }
+	// VT_INT (22) is a valid VARIANT type that this decoder deliberately
+	// does not support. VT_DISPATCH is supported and therefore cannot exercise
+	// the partial-decode rollback path anymore.
 	var second nativeVARIANTARGLayout
-	second.vt = uint16(AutomationVTDispatch)
-	binary.LittleEndian.PutUint64(second.unionBytes(), uint64(dispatchPointer))
+	second.vt = uint16(22) // VT_INT
+	binary.LittleEndian.PutUint32(second.unionBytes(), 2718)
 	secondIndex := int32(1)
 	hr, _, _ = procSafeArrayPutElement.Call(arrayPointer, uintptr(unsafe.Pointer(&secondIndex)), uintptr(unsafe.Pointer(&second)))
 	runtime.KeepAlive(&second)
 	if int32(uint32(hr)) < 0 {
 		procSafeArrayDestroy.Call(arrayPointer)
-		releaseNativeAutomationDispatch(dispatchPointer)
 		t.Fatalf("SafeArrayPutElement second element failed: HRESULT %#x", uint32(hr))
 	}
 	if clearHR, _, _ := procVariantClear.Call(uintptr(unsafe.Pointer(&second))); int32(uint32(clearHR)) < 0 {
 		procSafeArrayDestroy.Call(arrayPointer)
 		t.Fatalf("VariantClear second source element failed: %#x", uint32(clearHR))
 	}
-	if resultObject.references != 3 { t.Fatalf("references after array insertion = %d, want 3", resultObject.references) }
+	if resultObject.references != 2 { t.Fatalf("references after array insertion = %d, want 2", resultObject.references) }
 
 	state := &nativeAutomationDispatchFixtureState{expectedArguments: []AutomationVARTYPE{}, resultArray:arrayPointer}
 	serverObject := newNativeAutomationDispatchFixture(state)
@@ -1188,12 +1188,12 @@ func TestNativeIDispatchInvokeClearsMalformedSafeArrayResultAfterElementDecodeFa
 	// element fails. The temporary copy's first VariantClear is injected to
 	// fail; its cleanup must remain in the Invoke scope even after decoding
 	// returns and the original result VARIANT destroys the SAFEARRAY.
-	if resultObject.references != 3 { t.Fatalf("references before result scope close = %d, want 3", resultObject.references) }
+	if resultObject.references != 2 { t.Fatalf("references before result scope close = %d, want 2", resultObject.references) }
 	if err := scope.Close(); err == nil || !strings.Contains(err.Error(), "VariantClear SAFEARRAY element") {
 		t.Fatalf("first scope Close error = %v, want retained element cleanup failure", err)
 	}
-	if resultObject.references != 3 {
-		t.Fatalf("references after first scope close = %d, want 3 (temporary copied VARIANT still owns one reference)", resultObject.references)
+	if resultObject.references != 2 {
+		t.Fatalf("references after first scope close = %d, want 2", resultObject.references)
 	}
 	if err := scope.Close(); err != nil { t.Fatalf("retry malformed result cleanup: %v", err) }
 	if clearCalls != 4 {
@@ -1216,7 +1216,7 @@ func TestNativeIDispatchInvokeScalarBSTRResultVariantClearFailureCanRetry(t *tes
 	originalClear := variantClearCall
 	defer func() { variantClearCall = originalClear }()
 	resultValue := AutomationValue{VARTYPE: AutomationVTBSTR, Value: "native invoke result"}
-	state := &nativeAutomationDispatchFixtureState{resultValue: &resultValue}
+	state := &nativeAutomationDispatchFixtureState{expectedArguments: []AutomationVARTYPE{}, resultValue: &resultValue}
 	object := newNativeAutomationDispatchFixture(state)
 	objectPointer := uintptr(unsafe.Pointer(object))
 	defer nativeAutomationDispatchFixtureStates.Delete(objectPointer)
@@ -2048,10 +2048,14 @@ func TestNativeAutomationQueryInterfaceRetainsUnexpectedOutputWhenReleaseFails(t
 	unknown, err := NewNativeAutomationUnknownReference(pointer)
 	if err != nil { t.Fatal(err) }
 
-	unexpected := &nativeAutomationDispatchFixtureObject{references: 2}
+	// Register the fixture object so the Go runtime must keep its backing
+	// storage on the heap while native cleanup retains only uintptr handles.
+	unexpected := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
+	unexpected.references = 2
 	unexpected.ownedVTable = [...]uintptr{nativeAutomationDispatchFixtureVTable[0], nativeAutomationDispatchFixtureVTable[1], 0}
 	unexpected.vtable = uintptr(unsafe.Pointer(&unexpected.ownedVTable[0]))
 	unexpectedPointer := uintptr(unsafe.Pointer(unexpected))
+	defer nativeAutomationDispatchFixtureStates.Delete(unexpectedPointer)
 	originalQuery := nativeCOMQueryInterfaceCall
 	defer func() { nativeCOMQueryInterfaceCall = originalQuery }()
 	nativeCOMQueryInterfaceCall = func(function, receiver, iid, result uintptr) uintptr {
