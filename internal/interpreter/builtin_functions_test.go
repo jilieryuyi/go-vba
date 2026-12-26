@@ -1547,6 +1547,19 @@ func TestVBAErrorFunctionProtocolCases(t *testing.T) {
 		}
 	}
 
+	// Error(number) accepts signed Long application-defined identifiers
+	// as well as recognized Automation HRESULTs. Values outside the Long
+	// range and values above the VBA error-number range remain invalid.
+	for _, expression := range []string{
+		"Error(65536)", "Error(2147483648)", "Error(-1)", "Error(-2147352500)",
+		"Error(-2147483648)", "Error(-2147483649)",
+		"Error(\"not a number\")", "Error(Null)", "Error(1, 2)",
+	} {
+		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil {
+			t.Errorf("%s: expected an error", expression)
+		}
+	}
+
 	if err := ctx.DeclareVariable("result", runtime.Double(0)); err != nil {
 		t.Fatal(err)
 	}
@@ -1564,18 +1577,6 @@ func TestVBAErrorFunctionProtocolCases(t *testing.T) {
 		}
 	}
 
-	// Error(number) accepts signed Long application-defined identifiers
-	// as well as recognized Automation HRESULTs. Values outside the Long
-	// range and values above the VBA error-number range remain invalid.
-	for _, expression := range []string{
-		"Error(65536)", "Error(2147483648)", "Error(-1)", "Error(-2147352500)",
-		"Error(-2147483648)", "Error(-2147483649)",
-		"Error(\"not a number\")", "Error(Null)", "Error(1, 2)",
-	} {
-		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil {
-			t.Errorf("%s: expected an error", expression)
-		}
-	}
 }
 
 
