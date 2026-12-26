@@ -8765,6 +8765,33 @@ func TestVBAFileOperationModeAccessMatrix(t *testing.T) {
 }
 
 
+// TestWriteFileNumberUsesRawBytePermissionsWithoutBroadeningWriteStatementMatrix
+// keeps the low-level byte stream capability separate from the VBA Write #
+// statement's sequential text mode restrictions.
+func TestWriteFileNumberUsesRawBytePermissionsWithoutBroadeningWriteStatementMatrix(t *testing.T) {
+	for _, mode := range []VBAFileMode{VBAFileBinary, VBAFileRandom} {
+		for _, access := range []VBAFileAccess{VBAFileWrite, VBAFileReadWrite} {
+			t.Run(fmt.Sprintf("mode-%d/access-%d", mode, access), func(t *testing.T) {
+				ctx, fs := newFileIOContext()
+				path := fmt.Sprintf("raw-write-%d-%d.dat", mode, access)
+				if err := ctx.OpenFileNumber(320, path, mode, access); err != nil {
+					t.Fatal(err)
+				}
+				if n, err := ctx.WriteFileNumber(320, []byte("raw")); err != nil || n != 3 {
+					t.Fatalf("WriteFileNumber = %d, %v; want 3, nil", n, err)
+				}
+				if got := string(fs.files[path].data); got != "raw" {
+					t.Fatalf("raw file contents = %q; want raw", got)
+				}
+				if err := ctx.CloseFileNumber(320); err != nil {
+					t.Fatal(err)
+				}
+			})
+		}
+	}
+}
+
+
 // TestFileInputStatementsFollowBinaryAndSequentialModeMatrix exercises the
 // actual Input # and Line Input # entry points in addition to the policy table.
 func TestFileInputStatementsFollowBinaryAndSequentialModeMatrix(t *testing.T) {
