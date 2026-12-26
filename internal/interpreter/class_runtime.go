@@ -1722,9 +1722,9 @@ func (c *EvaluationContext) resolveImplementedInterface(reference string) (*clas
 }
 
 // RegisterClassModuleWithIdentity registers a Class Module under an explicit
-// owning project identity. The legacy name index remains available for VBA
-// name resolution; duplicate names across projects are rejected rather than
-// silently resolving to whichever project registered last.
+// owning project identity. The identity index permits equal VBA class names in
+// distinct projects, while the legacy name index remains first-registration
+// stable for callers that do not carry semantic project identity.
 func (c *EvaluationContext) RegisterClassModuleWithIdentity(projectIdentity string, module *ast.Module) error {
 	if c == nil || strings.TrimSpace(projectIdentity) == "" {
 		return fmt.Errorf("%w: Class registration requires a project identity", ErrUnsupportedStatement)
