@@ -10622,3 +10622,15 @@ No CI/Actions results were consulted. No test pass is claimed.
 Commit: `ef160786a5d3322f13bd3b9f447cd71fd70aeebe` — `test: use live reference counts in property ownership tests`.
 
 No CI/Actions results were consulted. No test pass is claimed.
+
+
+## 2026-12-26 — Confirm repeated Variant-array failures are from pre-fix checkout
+
+- [x] Re-read the exact current `main` source blob for `internal/interpreter/property_test.go`: `32e0228e43296a1094521c725ffa8ced91827394`.
+- [x] Compared current assertions at the reported locations:
+  - line 2299 evaluates `state.clones` directly, not `state.clones - state.releases`;
+  - line 2367 evaluates `oldState.clones` directly;
+  - line 2436 evaluates `state.clones` directly.
+- [x] The new report still shows values that can only arise from the old subtraction assertions: with AddRef=3/Release=3 it reports live=0, and with AddRef=0/Release=1 it reports live=-1. The current direct-count assertions would report 3 and 0 respectively. Thus the test process did not execute the current `main` test source (or its output is from a stale test binary/cache/worktree); this report does not establish a remaining defect in the committed fix.
+- [ ] Before changing code again, synchronize the exact worktree and confirm `git rev-parse HEAD`, `git status --short`, and the source around lines 2299, 2367, and 2436. Expected main HEAD after the latest plan/status commits: `73d305639ce8118a1d6e1096bdec610c3a6b663c`. Then run focused tests with `-count=1` to bypass test-result caching.
+- No source changes in this reconciliation. No test pass claimed; Go tests cannot be executed in this GitHub editing environment. CI/Actions ignored.
