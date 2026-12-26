@@ -3052,7 +3052,10 @@ func TestFreeFileArgumentCoercionAndValidation(t *testing.T) {
 
 
 func TestFileAttrReturnsVBAFileModeValues(t *testing.T) {
-	ctx, _ := newFileIOContext()
+	ctx, fs := newFileIOContext()
+	// Input mode opens an existing file; unlike Output/Random/Binary, it
+	// must not rely on the provider creating a missing path.
+	fs.files["Input.dat"] = &memoryVBAStream{data: []byte("input")}
 	for _, test := range []struct {
 		name   string
 		number int
@@ -3138,7 +3141,8 @@ func TestFileStatementNumberCoercionUsesIntegerAndMapsError52(t *testing.T) {
 }
 
 func TestFileAttrValidatesArgumentsAndUnsupportedReturnTypes(t *testing.T) {
-	ctx, _ := newFileIOContext()
+	ctx, fs := newFileIOContext()
+	fs.files["fileattr-input.dat"] = &memoryVBAStream{data: []byte("input")}
 	if err := ctx.OpenFileNumber(106, "fileattr-input.dat", VBAFileInput, VBAFileRead); err != nil {
 		t.Fatal(err)
 	}
@@ -3697,7 +3701,10 @@ func TestOpenLockRequiresOptionalProviderCapabilityOnlyWhenExplicit(t *testing.T
 }
 
 func TestOpenAccessModeRestrictionsMatchVBASpecification(t *testing.T) {
-	ctx, _ := newFileIOContext()
+	ctx, fs := newFileIOContext()
+	// The matrix tests access validation, not path existence. Seed the one
+	// Input-mode path because VBA Input requires an existing file.
+	fs.files["Input Read"] = &memoryVBAStream{}
 	tests := []struct {
 		name   string
 		mode   VBAFileMode
