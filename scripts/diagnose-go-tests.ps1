@@ -26,16 +26,23 @@ function Invoke-Captured {
 @(
     "DATE=$(Get-Date -Format o)"
     "REPOSITORY_ROOT=$(Get-Location)"
+    "POWERSHELL_VERSION=$($PSVersionTable.PSVersion)"
+    "POWERSHELL_EDITION=$($PSVersionTable.PSEdition)"
+    "PROCESS_ARCHITECTURE=$([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture)"
     "HEAD=$(& git rev-parse HEAD 2>&1)"
     "GIT_STATUS_BEGIN"
     (& git status --short 2>&1)
     "GIT_STATUS_END"
+    "FILESYSTEM_DRIVES_BEGIN"
+    (Get-PSDrive -PSProvider FileSystem | Select-Object Name,Root,Free,Used | Format-Table -AutoSize | Out-String)
+    "FILESYSTEM_DRIVES_END"
 ) | Set-Content -Encoding UTF8 (Join-Path $OutputDirectory "checkout.log")
 
 Invoke-Captured -Name "go-version" -Executable "go" -Arguments @("version")
 Invoke-Captured -Name "go-env" -Executable "go" -Arguments @("env", "GOTOOLCHAIN", "GOTOOLDIR", "GOCACHE", "GOOS", "GOARCH", "GOMOD", "GOPROXY", "GOFLAGS")
 Invoke-Captured -Name "go-list" -Executable "go" -Arguments @("list", "./...")
 Invoke-Captured -Name "compile-only" -Executable "go" -Arguments @("test", "-x", "./...", "-run", "^$", "-timeout=300s")
+Invoke-Captured -Name "full-test-json" -Executable "go" -Arguments @("test", "./...", "-json", "-timeout=300s")
 Invoke-Captured -Name "windows-recovery-root-focused" -Executable "go" -Arguments @("test", ".", "-run", "^TestWindowsRecoveryLeaseMarkerRootRejectsReplacement$", "-count=1", "-v")
 Invoke-Captured -Name "full-test-plain" -Executable "go" -Arguments @("test", "./...", "-count=1", "-timeout=300s", "-v")
 
