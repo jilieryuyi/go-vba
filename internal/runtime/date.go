@@ -75,6 +75,24 @@ func DateToOADate(value Variant) (float64, error) {
 }
 
 func parseCDateText(value string) (Variant, error) {
+	// Accept slash-separated dates only when the ordering is unambiguous.
+	// VBA date literals commonly use M/D/YYYY; values such as 1/1/1900
+	// are unambiguous, while 02/03/2024 must not silently pick a locale.
+	var slashDate time.Time
+	slashDateFound := false
+	for _, layout := range []string{"1/2/2006", "2/1/2006"} {
+		parsed, err := time.ParseInLocation(layout, value, time.UTC)
+		if err != nil {
+			continue
+		}
+		if slashDateFound && !parsed.Equal(slashDate) {
+			return Variant{}, conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
+		}
+		slashDate, slashDateFound = parsed, true
+	}
+	if slashDateFound {
+		return Date(slashDate), nil
+	}
 	layouts := []string{
 		"2006-01-02",
 		"2006-01-02 15:04",
