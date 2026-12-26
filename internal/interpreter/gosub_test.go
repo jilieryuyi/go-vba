@@ -4693,6 +4693,11 @@ func TestResumeLabelTargetsNestedIfLabel(t *testing.T) {
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register module: %v", err)
 	}
+	procedureDecl, ok := module.Declarations[0].(*ast.ProcedureDeclaration)
+	if !ok { t.Fatal("expected procedure declaration") }
+	if _, _, found := nestedBranchTarget(procedureDecl.Body, "Recovery"); !found {
+		t.Fatal("procedure AST does not expose nested If Recovery label to nestedBranchTarget")
+	}
 	for name, value := range map[string]runtime.Variant{
 		"recovered": runtime.Long(0),
 		"completed": runtime.Long(0),
