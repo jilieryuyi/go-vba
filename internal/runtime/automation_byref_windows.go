@@ -48,6 +48,7 @@ type NativeAutomationByRefArgument struct {
 	// writeback. The reference cell holds a borrowed structural view until
 	// writeback succeeds or Close clears it; no second COM lease is required.
 	pendingValue *AutomationValue
+	pendingCellValue *AutomationValue
 	pendingCellWritten bool
 	scope *AutomationResourceScope
 	writeback func(Variant) error
@@ -550,24 +551,10 @@ func (argument *NativeAutomationByRefArgument) sync() error {
 			converted, err := AutomationValueToVariant(value)
 			if err == nil { err = writeNativeAutomationByRefCallback(argument.writeback, converted) }
 			if err != nil {
-				// The host rejected publication. Roll back the independently
-				// owned staging-cell clone and release the adopted native output
-				// now, rather than retaining two unreachable references until
-				// the enclosing scope eventually closes.
-				var cleanupErr error
-				if argument.pendingDispatchValue != nil {
-					cleanupErr = closeNativeAutomationDispatchValue(*argument.pendingDispatchValue)
-				}
-				if cleanupErr == nil && argument.pendingDispatchCellWritten {
-					cleanupErr = writeAutomationReference(argument.cell, AutomationValue{VARTYPE: AutomationVTDispatch})
-				}
-				if cleanupErr == nil {
-					argument.pendingDispatchValue = nil
-					argument.pendingDispatchCellWritten = false
-					argument.dispatchSynced = true
-					argument.syncComplete = true
-				}
-				return errors.Join(err, cleanupErr)
+				// Keep the adopted output and its borrowed cell publication alive
+				// until Close or a later successful Sync. The cell must not retain
+				// a wrapper whose sole owning lease has already been released.
+				return err
 			}
 		}
 		// The caller's Variant reference receives this wrapper through Writeback;
@@ -593,21 +580,42 @@ func (argument *NativeAutomationByRefArgument) sync() error {
 		converted, err := AutomationValueToVariant(value)
 		if err == nil { err = writeNativeAutomationByRefCallback(argument.writeback, converted) }
 		if err != nil {
-			// pendingValue remains the sole owner of the adopted native output
-			// while caller writeback is pending. The reference cell contains
-			// only a borrowed view and is cleared before pendingValue is released
-			// if the argument is abandoned.
+			// An ordinary AutomationReferenceCell is non-owning. Keep an
+			// independent lease for the value published into that cell while
+			// caller writeback is pending; Close clears the borrowed cell first
+			// and then releases both this lease and the adopted native output.
+			if argument.base == AutomationVTUnknown && argument.pendingCellValue == nil {
+				cellValue, cloneErr := CloneOwnedAutomationValue(value)
+				if cloneErr != nil { return errors.Join(err, cloneErr) }
+				argument.pendingCellValue = &cellValue
+				if writeErr := writeAutomationReference(argument.cell, cellValue); writeErr != nil {
+					return errors.Join(err, writeErr)
+				}
+			}
 			return err
 		}
 	}
 	// The caller's Variant storage receives the decoded wrapper through
-	// writeback. The owned staging cell keeps its own independent clone.
+	// writeback. If a retry succeeds, restore the cell's borrowed view to the
+	// original pending owner before releasing the temporary retry lease.
+	if argument.pendingCellValue != nil {
+		if err := writeAutomationReference(argument.cell, *argument.pendingValue); err != nil { return err }
+		if err := runAutomationResourceCleanup(func() error { return closeNativeAutomationUnknownValue(*argument.pendingCellValue) }); err != nil { return err }
+		argument.pendingCellValue = nil
+	}
 	argument.pendingValue = nil
 	argument.pendingCellWritten = false
 	argument.syncComplete = true
 	return nil
 }
 
+
+func closeNativeAutomationUnknownValue(value AutomationValue) error {
+	if value.VARTYPE != AutomationVTUnknown || value.Value == nil { return nil }
+	reference, ok := value.Value.(*NativeAutomationUnknownReference)
+	if !ok { return nil }
+	return reference.Close()
+}
 
 func closeNativeAutomationDispatchValue(value AutomationValue) error {
 	if value.VARTYPE != AutomationVTDispatch || value.Value == nil { return nil }
@@ -697,12 +705,14 @@ func (argument *NativeAutomationByRefArgument) close() error {
 		return nil
 	}
 	if argument.pendingDispatchValue != nil {
-		if err := closeNativeAutomationDispatchValue(*argument.pendingDispatchValue); err != nil { return err }
+		// The reference cell borrows this wrapper. Remove that view before
+		// releasing the pending owner so observers cannot see a closed wrapper.
 		if argument.pendingDispatchCellWritten {
 			if err := writeAutomationReference(argument.cell, AutomationValue{VARTYPE: AutomationVTDispatch}); err != nil { return err }
+			argument.pendingDispatchCellWritten = false
 		}
+		if err := closeNativeAutomationDispatchValue(*argument.pendingDispatchValue); err != nil { return err }
 		argument.pendingDispatchValue = nil
-		argument.pendingDispatchCellWritten = false
 	}
 	if argument.pendingValue != nil {
 		if argument.pendingCellWritten {
@@ -710,6 +720,10 @@ func (argument *NativeAutomationByRefArgument) close() error {
 			if err != nil { return err }
 			if err := writeAutomationReference(argument.cell, zero); err != nil { return err }
 			argument.pendingCellWritten = false
+		}
+		if argument.pendingCellValue != nil {
+			if err := runAutomationResourceCleanup(func() error { return closeNativeAutomationUnknownValue(*argument.pendingCellValue) }); err != nil { return err }
+			argument.pendingCellValue = nil
 		}
 		// A decoded array or VARIANT may contain several independently
 		// AddRef'd interfaces. Keep the pending graph until every Release
