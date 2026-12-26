@@ -1334,8 +1334,16 @@ func resolveVBATypeKind(valueType *ast.TypeReference, context *EvaluationContext
 	if hasVisibleEnumType(context, module, name, make(map[*EvaluationContext]bool)) {
 		return vbaTypeEnum
 	}
-	if context != nil && (context.classes[name] != nil || context.objectFactories[name] != nil) {
-		return vbaTypeClass
+	if context != nil {
+		if _, exists := context.externalObjectTypes[name]; exists {
+			// Imported Automation interfaces and dispatch types are legal
+			// declared object-reference types even though they are not VBA
+			// class modules and cannot be instantiated with As New.
+			return vbaTypeObject
+		}
+		if context.classes[name] != nil || context.objectFactories[name] != nil {
+			return vbaTypeClass
+		}
 	}
 	if module != nil && normalizeIdentifier(module.Name) == name {
 		return vbaTypeClass
