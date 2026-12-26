@@ -14638,3 +14638,24 @@ Implementation commit: `d72c5ddc630bb3232b2286d964a5bea7ee5ee3d3`. No Go tests w
 - [x] Add `TestMapExecutionErrorPreservesWrappedAutomationExceptionInfo` to the existing `runtime_errors_test.go`. It verifies that a contextual `fmt.Errorf("%w")` wrapper does not hide the AutomationExceptionError, EXCEPINFO metadata, or Invoke HRESULT after mapping.
 - [ ] Execute the new test and the previously failing Automation/Join cases locally; full-suite verification remains pending.
 - Test-only commit: `06aacc136b10f22e436dc0b91889946f59fec595`. This adds coverage only; it does not claim runtime verification.
+
+## 2026-12-27 — Correct array ownership regression assertions
+
+Latest local report: 31 failures; the three retained cases are in `internal/interpreter/array_runtime_test.go`.
+
+### Findings
+
+- The shared `environmentOwnedObjectState.clones` counter is the **current outstanding AddRef count**; `Close` decrements it. `releases` is a cumulative successful Release count. Comparing the two as if both were cumulative totals falsely reports imbalance (for example, outstanding=0 and cumulative releases=35 is balanced).
+- [x] Correct all stale final-balance assertions in the existing array test file to require `state.clones == 0`.
+- [x] Correct preflight/snapshot delta assertions to require the outstanding count to return to its pre-operation value and successful Releases to increase, rather than comparing an outstanding-count delta with a cumulative Release delta.
+- [x] Update the failed ReDim snapshot-cleanup test to assert that the failed cleanup obligation is retained by either its owning variable or the EvaluationContext cleanup queues. Transaction snapshots are context-owned; they are not required to appear in `cell.pendingObjectCleanup`.
+- [ ] Run the affected array tests, then `go test ./internal/interpreter` and `go test ./...` locally. No test execution is available in this remote editing session; results remain unverified.
+
+| Work item | Diagnosis | Test correction | Local verification | Status |
+|---|---:|---:|---:|---|
+| Multidimensional Preserve final reference balance | 100% | 100% | Pending | Corrected assertion; unverified |
+| ReDim/Erase final reference balance | 100% | 100% | Pending | Corrected assertion; unverified |
+| Failed ReDim snapshot cleanup retry ownership | 100% | 100% | Pending | Assert durable cell/context owner; unverified |
+| Other array transaction reference-balance assertions | 100% | 100% | Pending | Corrected in existing test file; unverified |
+
+Test commits: `149293b24a46b892d711a0e6b11cdab9ba8a38c0`, `a00c718705fccc628b4e36cf930bda92e4e6d0bc`.
