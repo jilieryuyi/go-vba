@@ -3720,6 +3720,18 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 			}
 			referenceSnapshots[parameterIndex] = current.Clone()
 			hasReferenceSnapshot[parameterIndex] = true
+			// The initial HostCallArgument value was cloned into values before
+			// the authoritative caller-owned ByRef snapshot was read. Retire
+			// that placeholder before replacing it; otherwise object graphs in
+			// the placeholder have no remaining cleanup owner.
+			if runtime.HasOwnedObjectReferences(values[parameterIndex]) {
+				if cleanupErr := closeOwnedObjectReferencesSafely(values[parameterIndex]); cleanupErr != nil {
+					if o.context != nil {
+						o.context.pendingVariantCleanup = append(o.context.pendingVariantCleanup, o.context.trackVariantCleanup(values[parameterIndex]))
+					}
+					return runtime.Variant{}, updated, fmt.Errorf("release superseded Host ByRef value for %s: %w", parameter.Name, cleanupErr)
+				}
+			}
 			values[parameterIndex] = current.Clone()
 		}
 		values = append(values, extras...)
