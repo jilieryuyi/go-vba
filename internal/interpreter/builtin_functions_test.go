@@ -1534,6 +1534,8 @@ func TestVBAErrorFunctionProtocolCases(t *testing.T) {
 		{expression: "Error(11.5)", want: "Application-defined or object-defined error"},
 		{expression: "Error(65535)", want: "Application-defined or object-defined error"},
 		{expression: "Error(-2147221503)", want: "Application-defined or object-defined error"},
+		{expression: "Error(-2147221504)", want: "Application-defined or object-defined error"},
+		{expression: "Error(-2147155969)", want: "Application-defined or object-defined error"},
 	}
 	for _, test := range textCases {
 		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
@@ -1547,12 +1549,12 @@ func TestVBAErrorFunctionProtocolCases(t *testing.T) {
 		}
 	}
 
-	// Error(number) accepts signed Long application-defined identifiers
-	// as well as recognized Automation HRESULTs. Values outside the Long
-	// range and values above the VBA error-number range remain invalid.
+	// Error(number) accepts recognized Automation HRESULTs and the
+	// complete vbObjectError user-defined identifier interval. Values
+	// outside that interval and the Long range remain invalid.
 	for _, expression := range []string{
 		"Error(65536)", "Error(2147483648)", "Error(-1)", "Error(-2147352500)",
-		"Error(-2147483648)", "Error(-2147483649)",
+		"Error(-2147221505)", "Error(-2147155968)", "Error(-2147483648)", "Error(-2147483649)",
 		"Error(\"not a number\")", "Error(Null)", "Error(1, 2)",
 	} {
 		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil {
