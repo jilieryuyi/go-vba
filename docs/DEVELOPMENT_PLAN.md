@@ -371,3 +371,11 @@ No Go tests were executed remotely. The new assertions are committed but unverif
 - [ ] Run the updated script on the affected Windows checkout and share `go-test-diagnostics.zip`; the current exit-1/zero-failed-tests summary cannot distinguish package startup, test process, output capture, or environment failures.
 - [ ] Based on the first failing diagnostic stage, fix the identified cause; do not infer a source regression from an aggregate exit code.
 - [ ] Local Go execution remains pending; CI/Actions are ignored.
+
+
+## 2026-12-27 — Run Runtime isolation before the opaque full-suite failure
+
+- [x] Reorder diagnostic execution so the repeated close/wait regressions and complete Runtime package run before either full-suite invocation.
+- [x] Preserve the exact full-suite JSON command with the original cache as a later comparison stage; package-local failures can now be captured first rather than being obscured by the initial full-suite exit.
+- [ ] Execute the updated script locally and inspect the first failing stage plus its separate stdout/stderr logs.
+- [ ] No source-code defect is established by the current aggregate exit-1 report; CI/Actions remain ignored.
