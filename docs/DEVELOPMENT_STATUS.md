@@ -4498,3 +4498,21 @@ Rechecked current main at 6eebc8c9e49d0090b799266a13bb5dc02aef317f:
 Next action: before changing production code again, run git fetch origin; git rev-parse HEAD; git status --short; git log -5 --oneline; then fast-forward/switch to origin/main and rerun the two focused tests. If the failures reproduce on commit 6eebc8c9e49d0090b799266a13bb5dc02aef317f, provide the exact HEAD and complete focused-test output for a fresh diagnosis. The 37 other failures remain unclassified because their diagnostics were omitted.
 
 No source change made in this reconciliation; no Go tests run in this GitHub editing session. CI/Actions ignored.
+
+
+## 2026-12-26 — Preserve Binary Loc across failed-Seek retries
+
+Latest user-local run: 41 failures, with three retained failures showing that successful retry after a failed Binary Seek changed Loc from its previously published value (3 or 2) to the provider cursor (8).
+
+Root cause: the successful explicit Binary Seek path unconditionally assigned current to lastLoc. Failure paths correctly set binaryLocPreserved to retain the previous logical boundary, but retry success then overwrote that boundary.
+
+Change on main:
+- [x] Successful explicit Binary Seek publishes current into lastLoc only when no earlier operation has already set binaryLocPreserved.
+- [x] A retry after a failed positioning/query/restore operation repairs the physical cursor while retaining the previous Loc boundary.
+- [x] Ordinary successful explicit Seek after normal Get/Put still publishes the newly requested zero-based byte offset.
+- [ ] Run focused Binary Loc and Seek retry tests locally.
+- [ ] Re-run the full suite and classify remaining failures.
+
+Commit: 6f40ab73 — preserve Binary Loc across Seek retries.
+
+No Go tests were run in this GitHub editing session. Runtime verification pending; CI/Actions ignored.
