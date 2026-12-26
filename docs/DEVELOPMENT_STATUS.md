@@ -3156,3 +3156,17 @@ Open investigations:
 - Verify the typed Host object-array conflict leak against the new failed-only retry behavior.
 
 No local Go tests were run. CI/Actions ignored; no new test file added.
+
+
+## 2026-12-26 — Runtime cleanup dependency ordering (152-failure report)
+
+Committed two corrections to main:
+
+- `cleanupNativeAutomationEventSinkAllocations` now represents the object allocation as dependent on the vtable allocation. `AutomationResourceScope` therefore skips object free if vtable free fails, retains both allocations, and retries object free only after vtable cleanup succeeds.
+- `TestNativeAutomationEventExceptionInfoRollsBackAtEveryBSTRAllocationBoundary` now expects reverse acquisition order, matching the existing LIFO contract of `AutomationResourceScope`. No production BSTR cleanup ordering was changed.
+
+Commits: `9c3e682f` (dependency-ordered Event Sink allocation cleanup), `72460fb3` (BSTR LIFO test expectation).
+
+Still open: `TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwners`. Commit's clone-only retry and later isolated owner close are still present; snapshot A/B callbacks are absent from the final event list. Do not weaken `isClosedAndClean` or remove in-flight deduplication without proving the snapshot owner state transition. Trace Begin snapshot adoption and any cleanup pass that can close the snapshots before Commit.
+
+No local Go tests were run. CI/Actions ignored; no new test file added.
