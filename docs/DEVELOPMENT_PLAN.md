@@ -10285,3 +10285,25 @@ The repeated report showed that the previous iteration's changes had not reached
 | Focused and full Interpreter/Go tests | N/A | 0% | 0% | Pending |
 
 **Commits:** `63a4fb05265a63aa1a44efdc3bb59149bd1484d1` (Host open gate); `3156ee1bba09192ca12c88fa86c0580a345519d4` (array lvalue committed cleanup); `2b5d62d7777621a26b02b52b433ab72438beb6c1` and `5e601c49eaf54e588fa0188af14221c9601ef40a` (constructor initializer scope).
+
+
+## 2026-12-26 — Follow-up: preflight Host array identity and single-pass constructor unwind
+
+Latest local report: 156 failing tests (CI ignored). This pass addresses the newly exposed lease ordering regression, the still-masked committed array write, and repeated cleanup of constructor activation frames.
+
+- [x] Host split-capability array identity: sample each array wrapper's `ArrayStorageIdentity` and compare it with its ByRef storage identity before calling `acquireHostArgumentLeasesForContext`. Pass both sampled maps into metadata capture so callbacks are not sampled again. A mismatched pair is rejected with zero lease acquire/release callbacks and zero reads/snapshots.
+- [x] Host array committed marker: `MapExecutionError` can wrap the original execution error in `runtime.RuntimeError.Cause`. Add `isAssignmentCommittedError` to traverse that cause and joined/wrapped errors, and use it in both the Host CAS gate and array lvalue cleanup path.
+- [x] Constructor rollback activation order: do not explicitly close retained activation frames before closing their owning procedure Static Environments. The frames remain attached as children, so each Static subtree owns one bottom-up cleanup pass; explicitly closing the frame first caused its Static parent to revisit the same failed child in the same rollback.
+- [ ] Re-run `TestClassHostArraySplitCapabilitiesRejectMismatchedArrayStorageIdentityBeforeAccess`; confirm lease acquire/release and all storage reads remain zero on identity mismatch.
+- [ ] Re-run `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences`; confirm RuntimeError-wrapped commit marker reaches Host CAS and version conflict remains primary.
+- [ ] Re-run `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures`; confirm exactly one attempt per Static/field owner during rollback, then one retry during Context.Close, in order Static B/A then field B/A.
+- [ ] Run focused Interpreter tests, package tests, and full `go test ./... -json -timeout=300s` locally. CI/Actions remain ignored.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Reject split Host array identity before acquiring leases | 100% | 100% | 0% | Implemented; tests pending |
+| Preserve committed assignment marker through RuntimeError mapping | 100% | 100% | 0% | Implemented; tests pending |
+| Avoid duplicate activation-frame cleanup during constructor rollback | 100% | 100% | 0% | Implemented; tests pending |
+| Focused and full Interpreter/Go tests | N/A | 0% | 0% | Pending |
+
+**Commits:** `98b17d9b8179d395e42c6d3785c53ee5ffccb6d7`, `00488b6169192fb8ef3f35840e478728e0453a1e` (array identity preflight); `d18fdd77e0dd5188950ad7057f98f7b7c85af2bd`, `c84f9fa60e866925eb86d663af64cf7222d52737` (committed marker traversal); `ee65f44019a1365022e558e3928b236a66672920` (single-pass Static subtree rollback).
