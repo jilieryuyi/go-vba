@@ -164,9 +164,13 @@ func validateVBAFileOperation(file *vbaOpenFile, operation string) error {
 		allowed = (file.mode == VBAFileAppend && (file.access == VBAFileWrite || file.access == VBAFileReadWrite)) ||
 			(file.mode == VBAFileOutput && file.access == VBAFileWrite)
 	case "Write":
-		// WriteFileNumber is the shared raw-byte stream primitive. Binary and
-		// Random modes may write bytes when their access permits it; Print #
-		// remains constrained by its separate "Print" validation above.
+		// Write # is a sequential text operation, like Print #.
+		allowed = (file.mode == VBAFileAppend && (file.access == VBAFileWrite || file.access == VBAFileReadWrite)) ||
+			(file.mode == VBAFileOutput && file.access == VBAFileWrite)
+	case "WriteBytes":
+		// The shared raw-byte primitive backs Put as well as sequential
+		// Print/Write output. Keep its broader Binary/Random permission
+		// separate from the VBA Write # statement's mode matrix.
 		allowed = ((file.mode == VBAFileBinary || file.mode == VBAFileRandom) &&
 			(file.access == VBAFileWrite || file.access == VBAFileReadWrite)) ||
 			(file.mode == VBAFileAppend && (file.access == VBAFileWrite || file.access == VBAFileReadWrite)) ||
@@ -560,7 +564,7 @@ func (c *EvaluationContext) WriteFileNumber(number int, data []byte) (int, error
 	if file == nil {
 		return 0, fmt.Errorf("%w: Write file number %d is not open", ErrBadFileNumber, number)
 	}
-	if err := validateVBAFileOperation(file, "Write"); err != nil {
+	if err := validateVBAFileOperation(file, "WriteBytes"); err != nil {
 		return 0, fmt.Errorf("Write file number %d: %w", number, err)
 	}
 	n, err := file.stream.Write(data)
