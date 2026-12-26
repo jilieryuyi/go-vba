@@ -1,3 +1,31 @@
+## 2026-12-26 — Preserve Binary Loc when explicit Get/Put positioning is rejected
+
+Latest user-provided local run: 53 tests failed; the three retained failures are:
+- `TestBinaryGetPositionSeekFailurePreservesStateAndCanRetry`: Loc became 1 instead of the prior logical Loc 4 after a rejected explicit Get seek.
+- `TestBinaryPutPositionSeekFailurePreservesStateAndCanRetry`: Loc became 1 instead of prior logical Loc 2 after a rejected explicit Put seek.
+- `TestBinaryAndRandomGetRejectInconsistentSuccessfulSeek/Binary`: Loc became 0 instead of prior logical Loc 1 after the provider returned an inconsistent successful seek result.
+
+### BS3. Make Binary Get/Put positioning failure preserve the last published Loc
+
+- [x] Trace all three tests to `GetFileBytes` and `PutFileBytes` in `internal/interpreter/binary_file_io.go`.
+- [x] Confirm `seekVBAStreamStart` already restores and verifies the original physical cursor when the provider errors or returns an inconsistent position.
+- [x] Set `binaryLocPreserved` when explicit Binary Get positioning fails, including inconsistent-success results returned as errors by `seekVBAStreamStart`.
+- [x] Set `binaryLocPreserved` when explicit Binary Put positioning fails, after the original cursor query but before any write.
+- [x] Keep successful Get/Put byte progress publication unchanged; successful reads/writes still update `lastLoc` and clear the preservation guard.
+- [ ] Run the three retained regressions with `-count=1`; then run the full focused Binary Loc/EOF/Seek group and interpreter package.
+- [ ] Obtain the other 50 failure names/diagnostics and continue triage without changing test expectations.
+
+| Work item | Implementation | Local verification | Progress |
+|---|---:|---:|---:|
+| Binary Get explicit positioning rollback | 100% | 0% | Guard added |
+| Binary Put explicit positioning rollback | 100% | 0% | Guard added |
+| Inconsistent successful Binary Get seek result | 100% | 0% | Covered by same seek-error guard |
+| Other 50 failures | 0% | 0% | Full diagnostics not supplied |
+
+No Go tests were run in this GitHub editing session. CI/Actions remain ignored. Implementation is committed but not yet runtime-verified.
+
+---
+
 ## 2026-12-26 — Re-open Binary Seek Loc regression after unchanged local failures
 
 The latest user-provided local run still reports 59 failures, including the same Binary non-numeric String and Boolean Seek Loc assertions. This means the previous implementation commits have **not** been verified as a fix and the root cause remains open.
