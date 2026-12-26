@@ -1,3 +1,36 @@
+## 2026-12-26 — Reconcile expanded 140-failure report against current main
+
+Latest user-provided local run: `go test ./... -json -timeout=300s` exceeded 5m15s and exited 1 with 140 failing tests. The three retained failure messages include the expanded diagnostics currently present in `class_byref_test.go`, `class_host_test.go`, and `class_initialize_test.go`; unlike the earlier compact report, these are consistent with the diagnostic revisions already on remote `main`. Do not classify this report as stale solely from the assertion wording.
+
+### Current source findings
+
+- [x] Confirmed the reported ByRef test is the nested chain `ForwardOuterAliases -> ForwardAliases -> MutateAliases`, with both outer parameters bound to the same indexed class Property Get/Let location (`value.Item(2)`). The indexed-property proxy captures evaluated named index snapshots in `classIndexedPropertyCell`; forwarding then relies on `Environment.BindReference` preserving that exact proxy cell. The getter failure reports that a later read reaches the Property Get without its required `index` argument. The exact point where the captured proxy is lost has not yet been isolated; no speculative binder change made.
+- [x] Confirmed constructor rollback retains initializer activation frames under procedure Static scopes, closes Static subtrees first, then releases the separate caller-side ByVal argument bindings. The reported repeated Release callbacks occur during this cleanup boundary (Static B/A each observed twice before field B/A), but the precise duplicated owner/clone identity is not yet proven. Do not simply suppress duplicate callbacks: that could leak a distinct ByVal or Static owner.
+- [x] Confirmed the Host typed-object-array test forces `CompareAndWriteArray` to return `ErrHostArrayVersionConflict` after publishing an external replacement, and then relies on `hostProcedureStage.closeOwned` plus Context teardown retry to release staged replacement clones. The expanded report shows both replacement IDs had two Release attempts, yet aggregate AddRef/Release remains 5/4. The missing ownership obligation has not yet been identified.
+- [x] Re-read the Host staging cleanup path: `hostProcedureStage.closeOwned` releases source snapshots, current/original staged copies, and retired candidates, retaining only failed values for retry. Further tracing must follow the specific object-reference owner token/candidate that accounts for the unmatched AddRef.
+
+### Next actions
+
+- [ ] Capture the exact local tested revision with `git rev-parse HEAD`, `git status --short`, and `git log -1 --oneline`; confirm it is the intended remote `main` revision `8edc2ed9d101d2f185476f7f6902c4154217188b` (or a later commit).
+- [ ] Run the three retained tests individually with `-count=1 -v` against that exact revision, preserving their complete expanded diagnostics.
+- [ ] Instrument/trace the indexed property proxy identity and captured index count across each `BindReference` frame before changing ByRef forwarding.
+- [ ] Identify the exact Environment/Static/frame/argument owner tokens and Release order in failed constructor rollback; ensure each successfully acquired clone is released once and only failed obligations are retried.
+- [ ] Trace the Host array staged replacement objects through `CloneOwnedObjectReferencesFor`, element assignment, failed CAS, `closeOwned`, and Context retry; reconcile the fifth clone to a concrete owner.
+- [ ] Re-run the focused tests, then the full local suite with enough time to complete. Ignore CI/Actions.
+
+### Progress
+
+| Work item | Status | Progress |
+|---|---|---:|
+| ByRef indexed-property forwarding | Current report matches diagnostic source; forwarding boundary narrowed to captured proxy/BindReference path | Diagnosis 70%; fix pending |
+| Host typed object array CAS cleanup | CAS and staged cleanup path confirmed; unmatched clone owner not isolated | Diagnosis 65%; fix pending |
+| Class Initialize cleanup duplication | Rollback cleanup order confirmed; duplicate owner identity not isolated | Diagnosis 70%; fix pending |
+| Local revision and focused reproduction | Awaiting exact local HEAD and isolated test outputs | 0% |
+
+Verification boundary: remote source review and documentation update only. No Go tests were run here and no pass is claimed. The full suite remains failing and timed out. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Cover panic containment during lease lifecycle validation
 
 Extended the existing runtime lifecycle test fixture so its acquired write lease implements `DispatchReferenceWriteLeaseLifecycle` and can inject a panic from the in-lease validation callback. Added `TestAutomationDispatchReferenceSetContainsLeaseLifecycleValidationPanic` to assert:
