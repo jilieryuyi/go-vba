@@ -9239,3 +9239,20 @@ No Go tests were executed through GitHub source access.
 | Interpreter/full-suite verification | 0% | 0% | Pending; Go runner unavailable via GitHub source interface |
 
 **Verification boundary:** Source edit committed; no Go tests executed and no pass claimed. The reported 281 failures are not assumed to share this root cause. CI/Actions remain ignored.
+
+
+### 2026-12-26 investigation — Reconcile repeated Decimal consumed=4 report with committed decoder
+
+- [x] Verified `main` currently points to `d328db9a4ce94e1b56c8d4bf48344c71e8dcd6c0`, whose parent `ec99fde71cbe0407380f57539b094d5e912b6e5f` contains the uniform rollback change.
+- [x] Re-read `DecodeRandomWithCodec` on `main`: its sole per-field `err != nil` branch returns `nil, 0, wrapped error` unconditionally. `DecodeBinaryWithCodec` delegates directly to `DecodeRandomWithCodec`; `DecodeRandom` also delegates to it. Therefore this exact source cannot return `consumed=4` for a field decode error after the 4-byte Prefix.
+- [x] Re-read the existing numeric malformed matrix: it invokes `layout.DecodeRandom` and `layout.DecodeBinary`; both route through the verified method. No second UDT stream decoder implementation was found in the Go source tree.
+- [ ] Reconcile the local test checkout before making another source change: capture `git rev-parse HEAD`, `git status --short`, and confirm `internal/interpreter/vba_udt_layout.go` contains the unconditional `return nil, 0, fmt.Errorf(...)` in the field-error branch. The supplied result is inconsistent with the committed `main` implementation and would be made worse by another speculative patch.
+- [ ] Once the checkout is confirmed at or beyond `ec99fde`, rerun only `go test ./internal/interpreter -run 'TestVBAUDTStreamScalarFieldNumericMalformedPayloadMatrix' -count=1 -v`; if it still reports 4, capture the exact local method body and full test output for divergence analysis.
+
+| Work item | Source verification | Local verification | Status |
+|---|---:|---:|---|
+| Uniform UDT failure rollback on `main` | 100% | Not available | Committed and inspected |
+| Decimal malformed matrix reconciliation | 100% | 0% | Report contradicts current source; checkout confirmation required |
+| Further implementation changes | 0% | 0% | Deliberately blocked pending reproducible source/HEAD evidence |
+
+**Verification boundary:** No Go tests were run through the GitHub source interface. This entry records a source/test-checkout inconsistency, not a test pass. CI/Actions remain ignored.
