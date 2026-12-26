@@ -1284,7 +1284,7 @@ func TestRandomOperationsRejectMismatchedSuccessfulAbsoluteSeek(t *testing.T) {
 			ctx, fs := newFileIOContext()
 			path := "random-mismatched-successful-seek.dat"
 			fs.files[path] = &memoryVBAStream{data: []byte("AAAABBBB")}
-			if err := ctx.OpenFileNumber(86, path, VBAFileRandom, VBAFileRead); err != nil {
+			if err := ctx.OpenFileNumber(86, path, VBAFileRandom, VBAFileReadWrite); err != nil {
 				t.Fatal(err)
 			}
 			if err := ctx.SetRandomRecordLength(86, 4); err != nil {
