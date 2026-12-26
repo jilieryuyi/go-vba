@@ -2049,3 +2049,11 @@ Latest commits on `main`:
 - `93e5fc2e` — the mixed COM array test's fake VariantClear now releases temporary Dispatch/Unknown references; the failed snapshot cleanup test resets the source fixture's failClose flag after retrying the snapshot.
 
 No new test files were added; regression tests remain in `internal/runtime/automation_byref_windows_test.go`. The three reported cases have code/test changes but have NOT been executed locally. Next: run focused Windows/amd64 tests, adjacent SAFEARRAY and owned-reference lifecycle tests, then runtime/full suite. Ignore CI/Actions. The current environment cannot clone GitHub because DNS/network access is unavailable.
+
+## 2026-12-26 — Strict Write # matrix follow-up
+
+Latest commits on `main`:
+- `b9814824` — restore the public `Write` operation matrix to sequential Append/Output semantics; introduce `WriteBytes` for the raw `WriteFileNumber` stream primitive.
+- `68048d5d` — add Binary/Random raw-write tests in the existing `builtin_file_io_test.go`.
+
+The reported failures came from conflating the VBA `Write #` statement policy with the shared low-level raw byte stream. `WriteFileNumber` now validates `WriteBytes`; the operation-matrix test continues to validate `Write`. Next run the matrix test, raw-byte regression, invalid byte-count tests, adjacent Print/Put tests, then interpreter/full suite. Ignore CI/Actions. No Go test was run by the GitHub integration.
