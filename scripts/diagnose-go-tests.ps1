@@ -14,10 +14,23 @@ function Invoke-Captured {
     )
 
     $logPath = Join-Path $OutputDirectory ($Name + ".log")
-    & $Executable @Arguments *> $logPath
-    $exitCode = $LASTEXITCODE
-    if ($null -eq $exitCode) { $exitCode = 1 }
-    $capturedOutput = Get-Content -Raw $logPath -ErrorAction SilentlyContinue
+    $resolved = Get-Command $Executable -ErrorAction SilentlyContinue
+    if ($null -eq $resolved) {
+        $exitCode = 127
+        $capturedOutput = "ERROR: executable not found on PATH: $Executable"
+    } else {
+        try {
+            $global:LASTEXITCODE = 0
+            & $resolved.Source @Arguments *> $logPath
+            $exitCode = $LASTEXITCODE
+            if ($null -eq $exitCode) { $exitCode = 1 }
+            $capturedOutput = Get-Content -Raw $logPath -ErrorAction SilentlyContinue
+        } catch {
+            $exitCode = 1
+            $capturedOutput = ($_ | Out-String)
+            $capturedOutput | Set-Content -Encoding UTF8 $logPath
+        }
+    }
     ("COMMAND: {0} {1}`r`nEXIT_CODE={2}`r`n{3}" -f $Executable, ($Arguments -join " "), $exitCode, $capturedOutput) | Set-Content -Encoding UTF8 $logPath
     "EXIT_CODE=$exitCode" | Set-Content -Encoding UTF8 (Join-Path $OutputDirectory ($Name + ".exit"))
     Write-Host ("{0}: exit {1} (log: {2})" -f $Name, $exitCode, $logPath)
