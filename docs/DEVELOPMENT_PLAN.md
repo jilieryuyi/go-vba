@@ -614,3 +614,24 @@ A static review of the committed diagnostic runner found that its focused ParamA
 | ParamArray source/test runtime verification | Implementation committed | Focused tests not yet run here | 0% verification |
 
 No Go tests were run in this GitHub-only continuation. No test pass is claimed. CI/Actions ignored.
+
+
+## 2026-12-27 — Add traced replay for silent full-suite failures
+
+The newly supplied report is again identical: `go test ./... -json -timeout=300s` exits 1 with zero failed test cases and zero retained output. The summary still cannot identify the failing layer. To make the existing diagnostic bundle more discriminating, the runner now follows the exact original-cache replay with a separately captured `go test -x ./... -json -timeout=300s` replay. Go's trace output records build and test commands, helping distinguish package/build orchestration from test-binary execution when ordinary JSON output is empty.
+
+- [x] Record the repeated exit-1 / zero-event result without treating it as a source-level regression.
+- [x] Extend the existing diagnostic script with a separately named traced full-suite replay, preserving independent stdout, stderr, and exit-code files.
+- [x] Keep the trace replay in the existing diagnostic workflow; no duplicate script or test file added.
+- [ ] Sync latest `main` on the affected Windows checkout and run the diagnostic script.
+- [ ] Inspect `full-test-json-original-cache.*` and `full-test-json-trace-original-cache.*`, along with the first failing preflight stage if any.
+- [ ] Make a source/test change only after the first reproducible failure is identified; then run focused, package, and full local tests.
+
+| Work item | Implementation | Local verification | Progress |
+|---|---:|---:|---:|
+| Diagnostic trace capture | Added to existing runner | Windows execution pending | 100% / 0% |
+| Full-suite exit-1 root cause | Still unknown | Raw logs not supplied | 0% |
+| ParamArray implementation/regressions | Committed | Local tests pending | 100% implementation / 0% verification |
+| Evidence-based source correction for this failure | Not justified by summary | Awaiting trace and raw output | 0% |
+
+No Go source or test code was changed. No Go tests were run in this GitHub-only continuation and no pass is claimed. CI/Actions ignored.
