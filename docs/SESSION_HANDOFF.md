@@ -2096,3 +2096,13 @@ go env GOCACHE
 go test ./internal/runtime -run 'TestNativeAutomationByRefCloseDisposesPendingDispatchAfterWritebackFailure|TestNativeAutomationUnknownByRefCloseDisposesPendingAfterWritebackFailure|TestNativeAutomationUnknownByRefCloseRetriesPendingReleaseFailure' -count=1
 ```
 Then run the seven omitted failures, the runtime package, and finally `go test ./...`. Do not assume D: exists; substitute a drive with adequate free space. Avoid clearing/deleting arbitrary cache contents as a substitute for free space. Ignore CI/Actions.
+
+## 2026-12-26 — Invalid ByRef cleanup fixtures corrected
+
+Runtime test commit: `5d8635b6`.
+
+The latest three visible failures happened while constructing test reference cells/arrays, before cleanup was exercised:
+- In `TestNativeAutomationByRefInitializeOutputRetainsBSTRWhenFreeFails` and `TestNativeAutomationByRefCloseRetainsBSTRWhenFreeFails`, the initial VT_BSTR value had nil payload. Both now use an empty string.
+- In `TestNativeAutomationByRefInitializeOutputRetainsSafeArrayWhenDestroyFails`, the one-element SAFEARRAY passed to `BuildNativeAutomationSafeArray` lacked bounds. It now declares lower=0, upper=0.
+
+Only fixture inputs changed; failure injection, retry checks, and assertions remain intact. No production code change. Three of the six reported failures were omitted, so inspect those from the next local result. The same run also failed compilation due to insufficient space under `E:\\go-build`; redirect GOCACHE to a volume with free space before the next focused and full runs. CI/Actions ignored. Tests are not yet verified.
