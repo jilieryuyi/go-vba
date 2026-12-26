@@ -8636,3 +8636,26 @@ NaN
 | Focused/interpreter/full local Go tests | Not run in this environment | 0% |
 
 **Verification boundary:** source change committed, but no local Go tests were executed and no pass is claimed. CI/Actions remain ignored.
+
+
+## 2026-12-26 — Random UDT field staging and nested Resume recovery triage
+
+- [x] Confirmed latest main is cf062b1718366860d410ffeeb64c97e00202d9c8; the supplied 254-failure report is newer than the prior plan checkpoint.
+- [x] Re-read the exact Random UDT regressions in the existing internal/interpreter/get_put_file_test.go. The round-trip test registers a source-built Long + Byte stream layout and writes a 16-byte Random record; the serialized payload begins 04 03 02 01 05, but Get currently publishes the second field as zero. The truncation test requires destination atomicity while still reporting the physical short read through lastGetIncomplete, EOF, Loc, and the physical stream cursor.
+- [x] Traced Random UDT Get through executeGetFile: it reads via GetFileRecord, decodes with VBAUDTStreamLayout.DecodeRandomWithCodec, wraps the decoded field map with newVBAUDTLayoutValue, then assigns through cell.assignValue. This narrows the Long+Byte mismatch to the Random record read/decode/value-application path; no speculative change has been made before isolating which stage loses the Byte.
+- [x] Confirmed the current Random UDT decoder stages each decoded field in a map and only returns that map after all fields decode. The truncation regression therefore needs the Random short-read contract reconciled with staged destination assignment: do not expose a partially decoded UDT, but preserve the file API's established physical EOF/Loc/cursor semantics.
+- [x] Re-read TestResumeLabelTargetsNestedIfLabel and the named-Resume dispatcher. The failure snapshot reports only one recovery statement and an empty label index, despite the procedure containing a nested If label. The current dispatcher probes recovery-owned, frame-owned, procedure-owner, and nested-branch sources; the remaining defect is upstream snapshot ownership/lifetime, not a missing test or a reason to add another generic label fallback.
+- [ ] Isolate the Random Long+Byte mismatch with a stage-level assertion/trace (record bytes, decoder field map, constructed UDT fields, post-assignValue fields); add regression coverage beside the existing Random UDT tests in get_put_file_test.go.
+- [ ] Fix Random short-record handling so failed composite UDT Get leaves destination untouched while preserving the documented Random EOF/Loc/cursor contract; extend the existing truncation test in get_put_file_test.go.
+- [ ] Trace why the procedure activation's immutable statement/label snapshot collapses to one statement before named Resume; correct the owning frame/recovery-state handoff and keep coverage in gosub_test.go.
+- [ ] Run the three reported tests with -count=1, adjacent Random UDT and named Resume regressions, then go test ./internal/interpreter and go test ./... -json -timeout=300s on the exact updated checkout.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Random UDT Long+Byte mismatch | Read/decode/construct/assign path narrowed; exact stage not yet isolated | 50% |
+| Random UDT short-read atomicity and EOF semantics | Required contract confirmed; Random read path still needs correction | 35% |
+| Nested If named Resume snapshot | Failure narrowed to recovery snapshot lifetime/ownership; exact overwrite point pending | 35% |
+| Focused and adjacent interpreter tests | Not executed in this environment | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+**Verification boundary:** GitHub source inspection only. This environment did not execute Go tests, so no local pass is claimed. Ignore CI/Actions. Keep tests in the existing module test files; do not create additional test files for these cases.
