@@ -1,3 +1,34 @@
+## 2026-12-26 — Continue Binary UDT truncation and nested Resume fixes
+
+- [x] Recorded the new user-supplied local test baseline: 255 failures from `go test ./... -json -timeout=300s`; CI/Actions remain excluded.
+- [x] Rechecked the current `main` source and confirmed the earlier Byte accessor correction is present. Added a direct `VBAUDTStreamLayout.DecodeBinary` assertion to the existing `TestBinaryGetPutUDTStreamLayoutFromSource`, so the test now separates wire decoding from the subsequent Get/variable assignment path.
+- [x] Changed short scalar-buffer decode errors to wrap `io.ErrUnexpectedEOF`, preserving typed error classification instead of relying on error-string matching.
+- [x] Changed `DecodeRandomWithCodec` to report the number of complete UDT bytes consumed before a later field fails. Nested UDT decoders propagate their completed prefix to the parent.
+- [x] Updated Binary UDT Get failure handling: when a later scalar is truncated after at least one complete member, the destination remains unchanged while the Binary cursor advances to physical EOF and `EOF()` reports the incomplete Get. If the first member is already truncated (zero completed prefix), the original cursor and prior EOF state are restored. This retains the existing short-first-field regression expectation while addressing the nested-tail case.
+- [x] Seeded the shared procedure-wide Resume statement/label snapshot immediately after indexing the procedure-level frame, before handler dispatch can rewrite the active stream or nested frames borrow a scope.
+- [ ] Verify the direct Binary UDT decoder assertion and the end-to-end Get assignment test locally; the supplied failure output still reports `(16909060, 0)`, and the direct assertion is intended to identify whether the remaining issue is decoder output or the Get assignment path.
+- [ ] Verify both truncation tests together: short first member must preserve the original cursor; truncation after complete fixed-array/nested members must preserve destination, advance cursor to physical EOF, and set EOF true.
+- [ ] Verify `TestResumeLabelTargetsNestedIfLabel` and adjacent Resume/GoSub tests against the procedure-entry snapshot change.
+- [ ] Run `go test ./internal/interpreter` and `go test ./... -json -timeout=300s` locally. Current GitHub-only tool access does not execute Go tests; do not claim a pass. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Binary UDT Long+Byte | Byte accessor corrected; direct decoder assertion added to isolate remaining Get path | 95% |
+| Binary UDT partial-prefix truncation/EOF | Partial byte accounting and incomplete-Get commit implemented; paired local verification pending | 90% |
+| Resume nested If label | Procedure-entry shared snapshot seeded; local verification pending | 75% |
+| Focused and full local Go tests | Not executable in current GitHub-only environment | 0% |
+
+Implementation commits on `main` in this pass:
+- `da054878` — classify short scalar buffers as `io.ErrUnexpectedEOF`.
+- `7c22de7a` — propagate completed UDT prefix length on decode errors.
+- `319eedab` — commit incomplete Binary cursor/EOF after a truncated later member and seed procedure Resume snapshot.
+- `ee217d9e` — add direct decoder assertion (initial placement subsequently corrected).
+- `d97be114` — place the direct decoder assertion in the intended Binary UDT round-trip test.
+
+Verification boundary: source changes are committed, but no Go tests were run in this environment. The 255-failure count is user-reported baseline data, not a post-change result. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Binary UDT Byte assertion correction
 
 - [x] Isolated the `TestBinaryGetPutUDTStreamLayoutFromSource` mismatch: the UDT stream decoder reads the Byte field through `decodeVBAFileValue(runtime.ByteKind, ...)`, which returns a Byte value. The test then incorrectly called `Variant.Int64()`; the runtime intentionally exposes Byte through `Uint64()`, while `Int64()` returns `ErrKindMismatch` (the old test discarded that error and compared the resulting zero).
