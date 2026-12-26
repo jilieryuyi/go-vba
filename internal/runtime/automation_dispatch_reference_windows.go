@@ -30,6 +30,8 @@ type NativeAutomationDispatchReference struct {
 	closed  bool
 	closing bool
 	activeCalls int
+	activeInvocations int
+	invokeCond *sync.Cond
 	registered bool
 	registering bool
 }
@@ -81,15 +83,22 @@ func (reference *NativeAutomationDispatchReference) Invoke(call AutomationInvoke
 		return Variant{}, fmt.Errorf("IDispatch reference is closed")
 	}
 	pointer := reference.pointer
-	reference.activeCalls++
+	if reference.invokeCond == nil {
+		reference.invokeCond = sync.NewCond(&reference.mu)
+	}
+	reference.activeInvocations++
 	reference.mu.Unlock()
 
 	// Invoke can call back into the host and re-enter this wrapper. Keep the
-	// native reference pinned with activeCalls instead of holding mu across it.
+	// native reference pinned without holding mu across the callback. Close
+	// prevents new invocations and waits for all admitted invocations to drain.
 	// The defer also releases the pin if host-side code panics during Invoke.
 	defer func() {
 		reference.mu.Lock()
-		reference.activeCalls--
+		reference.activeInvocations--
+		if reference.invokeCond != nil {
+			reference.invokeCond.Broadcast()
+		}
 		reference.mu.Unlock()
 		runtime.KeepAlive(reference)
 	}()
@@ -174,10 +183,10 @@ func (reference *NativeAutomationDispatchReference) Pointer() uintptr {
 // Close releases the owned COM reference with IUnknown::Release on the
 // calling thread. For apartment-bound objects, the caller must arrange for
 // Close (including resource-scope cleanup) to run in a permitted apartment.
-// A failed
-// Release lookup leaves the reference retryable. Registration in progress
-// returns ErrNativeAutomationReferenceRegistrationInProgress; concurrent or
-// re-entrant calls return ErrNativeAutomationReferenceCloseInProgress.
+// A failed Release lookup leaves the reference retryable. Registration in
+// progress returns ErrNativeAutomationReferenceRegistrationInProgress. Close
+// seals admission and waits for already-running Invoke calls to finish; calls
+// racing with an active AddRef/QueryInterface or another Close remain retryable.
 func (reference *NativeAutomationDispatchReference) Close() error {
 	return reference.close(false)
 }
@@ -206,6 +215,17 @@ func (reference *NativeAutomationDispatchReference) close(registeredCleanup bool
 		reference.mu.Unlock()
 		return ErrNativeAutomationReferenceCloseInProgress
 	}
+	// Seal admission before waiting so no new Invoke can extend the drain.
+	// QueryInterface/AddRef use activeCalls and remain fail-fast above: unlike
+	// Invoke, they do not own a long-running dispatch callback that Close must
+	// join as part of ordinary invocation teardown.
+	reference.closing = true
+	if reference.invokeCond == nil && reference.activeInvocations > 0 {
+		reference.invokeCond = sync.NewCond(&reference.mu)
+	}
+	for reference.activeInvocations > 0 {
+		reference.invokeCond.Wait()
+	}
 	pointer := reference.pointer
 	if pointer == 0 {
 		reference.closed = true
@@ -214,7 +234,6 @@ func (reference *NativeAutomationDispatchReference) close(registeredCleanup bool
 	}
 	// Never hold the wrapper mutex while invoking native Release. COM object
 	// destruction can call back into Go and re-enter this wrapper.
-	reference.closing = true
 	reference.mu.Unlock()
 
 	err := releaseNativeAutomationInterface(pointer)
