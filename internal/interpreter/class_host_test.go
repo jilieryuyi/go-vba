@@ -111,7 +111,10 @@ type classHostArrayLeaseWrapper struct { storage *classHostArrayLeaseStorage }
 func (r *classHostArrayLeaseWrapper) ArgumentReferenceIdentity() string { return "class-host-array-location" }
 func (r *classHostArrayLeaseWrapper) ArrayStorageIdentity() string { return "class-host-array-location" }
 func (r *classHostArrayLeaseWrapper) HostArgumentTransactionIdentity() string { return "class-host-array-transaction" }
-func (r *classHostArrayLeaseWrapper) Read() (runtime.Variant, error) { r.storage.reads++; return r.storage.value.Clone(), nil }
+func (r *classHostArrayLeaseWrapper) Read() (runtime.Variant, error) {
+	r.storage.reads++
+	return runtime.CloneOwnedObjectReferences(r.storage.value)
+}
 func (r *classHostArrayLeaseWrapper) Write(value runtime.Variant) error {
 	r.storage.legacyWrites++
 	r.storage.value = value.Clone()
@@ -133,7 +136,10 @@ type classHostVersionedArrayWrapper struct { storage *classHostArrayLeaseStorage
 func (r *classHostVersionedArrayWrapper) ArgumentReferenceIdentity() string { return "class-host-array-location" }
 func (r *classHostVersionedArrayWrapper) ArrayStorageIdentity() string { return "class-host-array-location" }
 func (r *classHostVersionedArrayWrapper) HostArgumentTransactionIdentity() string { return "class-host-array-transaction" }
-func (r *classHostVersionedArrayWrapper) Read() (runtime.Variant, error) { r.storage.reads++; return r.storage.value.Clone(), nil }
+func (r *classHostVersionedArrayWrapper) Read() (runtime.Variant, error) {
+	r.storage.reads++
+	return runtime.CloneOwnedObjectReferences(r.storage.value)
+}
 func (r *classHostVersionedArrayWrapper) Write(value runtime.Variant) error {
 	r.storage.legacyWrites++
 	r.storage.value = value.Clone()
@@ -144,7 +150,11 @@ func (r *classHostVersionedArrayWrapper) ArrayMetadata() (runtime.ArrayArgumentM
 }
 func (r *classHostVersionedArrayWrapper) ReadArrayWithMetadataAndVersion() (runtime.Variant, runtime.ArrayArgumentMetadata, string, error) {
 	r.storage.snapshots++
-	return r.storage.value.Clone(), r.storage.metadata.Clone(), r.storage.version, nil
+	value, err := runtime.CloneOwnedObjectReferences(r.storage.value)
+	if err != nil {
+		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, "", err
+	}
+	return value, r.storage.metadata.Clone(), r.storage.version, nil
 }
 func (r *classHostVersionedArrayWrapper) CompareAndWriteArray(expected string, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) (string, error) {
 	r.storage.compares++
