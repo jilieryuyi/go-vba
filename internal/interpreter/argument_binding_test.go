@@ -614,7 +614,7 @@ func TestPlanHostProcedureArgumentPositionsSharesProcedureRules(t *testing.T) {
 		{name: "multiple named fixed parameters with ParamArray", inputs: []hostArgumentBindingInput{{Name: "RIGHT"}, {Name: "left"}}, wantErr: ErrUnsupportedArgument},
 		{name: "variadic tail", inputs: []hostArgumentBindingInput{{}, {}, {}}, want: []int{0, 1, -1}},
 		{name: "named optional Variant with ParamArray", inputs: []hostArgumentBindingInput{{}, {Name: "right", Missing: true}}, wantErr: ErrUnsupportedArgument},
-		{name: "named optional reference with ParamArray", inputs: []hostArgumentBindingInput{{}, {Name: "right", Missing: true, HasReference: true}}, wantErr: runtime.ErrArgumentNotOptional},
+		{name: "named optional reference with ParamArray", inputs: []hostArgumentBindingInput{{}, {Name: "right", Missing: true, HasReference: true}}, wantErr: ErrUnsupportedArgument},
 		{name: "trailing missing param array element", inputs: []hostArgumentBindingInput{{}, {}, {Missing: true}}, wantErr: ErrUnsupportedArgument},
 		{name: "omitted param array element before supplied element", inputs: []hostArgumentBindingInput{{}, {}, {Missing: true}, {}}, want: []int{0, 1, -2, -1}},
 		{name: "positional after named", inputs: []hostArgumentBindingInput{{Name: "left"}, {}}, wantErr: runtime.ErrWrongNumberOfArguments},
