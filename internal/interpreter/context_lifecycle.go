@@ -98,14 +98,14 @@ func (c *EvaluationContext) beginExternalOperation() (func(), error) {
 }
 
 // sealOperationsForClose prevents new external proxy operations from entering.
-// Existing operations are never waited on: Close returns a retryable admission
-// error rather than blocking or deadlocking a Host callback that re-enters it.
+// Existing class-member operations retain their instance invocation leases. Close
+// may therefore continue its retry-safe cleanup pass: the active instance rejects
+// disposal with ErrClassInstanceInvocationsInProgress and remains registered, so
+// dependent scopes stay alive. The operation counter is not a reason to abort
+// before that lifecycle diagnostic and cleanup-pending state can be reported.
 func (c *EvaluationContext) sealOperationsForClose() error {
 	c.operationMu.Lock()
 	defer c.operationMu.Unlock()
-	if c.activeOperations != 0 {
-		return ErrEvaluationContextCloseReentrant
-	}
 	c.closing = true
 	c.closingState.Store(true)
 	return nil
