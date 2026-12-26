@@ -1,3 +1,19 @@
+## 2026-12-26 — Binary Loc guard for zero-progress I/O
+
+The latest local run retained failures for Binary Get at exact/beyond EOF and zero-progress Binary Put. Both operations had moved the provider cursor but published no byte progress; Loc then exposed the attempted cursor instead of the prior confirmed logical position.
+
+- [x] Get failure paths that publish no consumed-byte boundary now activate `binaryLocPreserved`.
+- [x] Partial EOF / bounded no-progress reads that consume bytes still publish the consumed boundary and clear the guard.
+- [x] Put zero-progress and invalid byte-count paths now activate the guard; positive accepted-byte progress continues to publish the new boundary.
+- [x] Existing tests are reused; no new test file and no expected-value changes.
+- [ ] Focused and full local Go test verification pending.
+
+Commit: `bc91e2128c5509abe4e349252a58f250d5ae6139`.
+
+No Go tests were executed in this session. CI/Actions are ignored; runtime verification remains pending.
+
+---
+
 ## 2026-12-26 — Scope Binary Loc diagnostic to Binary Seek cases
 
 Latest local report showed three Random-mode failures in the shared Seek Variant coercion test. The failures were caused by a test-only diagnostic assertion that unconditionally required the Binary-specific `binaryLocPreserved` flag.
