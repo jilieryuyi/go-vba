@@ -13972,3 +13972,11 @@ The latest report retains three failures from the 37-test suite. The current bui
 | Focused and full Go tests | Not executable in remote GitHub editing session | Pending |
 
 Commits: de0c63d64128685f9ca761abba4c9c3728580274 (state and Loc/Seek behavior), 1dd0beeee9498faa711b6751ed5f1b0190286396 (clear recovery guard on Binary I/O), and c81544a3c2715b037dde866634354e20289570ea (publish Loc only after complete Seek). No Go tests were run here; do not treat these source changes as test-verified. CI/Actions remain ignored. Next run the two reported tests plus the three failed-Seek recovery tests, then provide the full remaining failure diagnostics.
+
+
+### Follow-up hardening — overflow must not publish Binary Loc
+
+A final review found that SeekFileNumber checked the 1-based return-position overflow after publishing the Binary cursor to lastLoc. Reordered the operation so overflow is rejected first; an explicit Binary Seek that reaches this error now activates binaryLocPreserved and leaves the previously confirmed Loc untouched. This preserves the same publish-only-after-complete-success invariant as provider query failures.
+
+- Source commit: f092e879a5c4eec0ad9df675b5ef3ed3ec69d8cb.
+- Status: implemented; focused runtime test pending (the remote editing session cannot run Go tests).
