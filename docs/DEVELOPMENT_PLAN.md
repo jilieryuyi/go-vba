@@ -1,3 +1,17 @@
+## 2026-12-27 — Another identical zero-output test wrapper report
+
+The newest user report is unchanged: `go test ./... -json -timeout=300s`, exit 1, zero failed test cases, and zero retained output. It contains no new evidence compared with the preceding checkpoint.
+
+- [x] Reconfirm current `main` includes the staged diagnostic runner: Go version/environment, `go list`, per-package non-executing `go test -c`, raw stdout/stderr/exit files, focused tests, package tests, and JSON/plain full-suite runs.
+- [x] Reconfirm failed diagnostic stages propagate a nonzero process exit code.
+- [ ] Run `scripts/diagnose-go-tests.ps1` on the exact Windows checkout and share its ZIP. Repeating only the wrapper's aggregate summary cannot narrow the failure.
+- [ ] Inspect the first failing stage's raw logs and correct only the demonstrated environment, package-load, compile, process-startup, or test defect.
+- [ ] Re-run focused regressions, adjacent tests, and full local suite after the first failure is understood. Ignore CI/Actions.
+
+No source or test change is justified by this duplicate summary. No Go test was run in this repository integration; no pass is claimed.
+
+---
+
 ## 2026-12-27 — Repeated zero-detail full-suite failure; runtime StageBatch work remains unverified
 
 The latest user-supplied local result again reports `go test ./... -json -timeout=300s` exiting 1 with zero failed test cases and zero retained output. This is a command-level failure summary, not a Go test failure record: it contains no package, compiler diagnostic, test event, panic, timeout stack, signal, or stdout/stderr. It does not identify a source-level regression and does not supersede the pending focused runtime checks below.
