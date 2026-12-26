@@ -22598,3 +22598,10 @@ No Go tests were run remotely. The 128-failure count remains the user's local re
 - [ ] Run the focused Error protocol test and the Windows runtime tests `TestNativeIDispatchInvokeFixtureReplacesDispatchByRef` and `TestNativeAutomationReferenceCloseAllowsReentrantClose`, then run `go test ./...` locally. No test pass is claimed from this GitHub-only editing session; ignore CI/Actions.
 
 - [x] Updated the generic-interface concurrent-Close regression to retry the documented `ErrNativeAutomationReferenceCloseInProgress` result until another caller completes the release; this preserves exactly-once release while keeping re-entrant callbacks non-blocking.
+
+## 2026-12-26 — Tighten Error identifier documentation and boundary coverage
+
+- [x] Corrected the `builtinError` comment so it no longer implies that every negative signed Long is accepted; the supported custom identifier interval is explicitly the `vbObjectError` range.
+- [x] Extended `TestVBAErrorFunctionProtocolCases` to cover both inclusive endpoints of the 65,536-value `vbObjectError` interval and the immediately adjacent values outside it, in addition to the previously reported invalid negatives.
+- [ ] Microsoft’s `Format` documentation confirms scientific notation and digit-placeholder rounding behavior, but does not define midpoint tie-breaking for the reported scientific examples. Keep the original regression expectations pending an Office/VBA oracle; do not infer rounding semantics from Go’s `strconv`.
+- [ ] Focused Windows and interpreter tests plus `go test ./...` remain unexecuted in this GitHub editing environment. No test pass is claimed; CI/Actions are ignored.
