@@ -13807,3 +13807,27 @@ Latest local report: 34 failures; the retained cases include Binary Loc after Se
 | Other 31 failures | Details omitted from report | Need complete fresh diagnostics | 0% |
 
 Commit: `a106238c3ff5d1a9ff33948172299cbd84046a60`. No Go tests were executed in this remote editing session. CI/Actions remain ignored. Next run the three reported tests with `-count=1`, then obtain the full 34-failure diagnostics before triaging the remaining cases.
+
+
+## 2026-12-26 — Resolve Binary Loc regression and Random Get beyond-EOF cursor
+
+Follow-up to the 34-failure report and the prior Loc change. Source/test review found two independent causes and one stale assertion set.
+
+### Changes
+
+- `internal/interpreter/builtin_file_io.go`: Binary Loc is explicitly the current zero-based byte cursor; Random Loc remains the last successfully completed record. The prior implementation split is retained, and the public comment now states the Binary contract.
+- `internal/interpreter/builtin_file_io_test.go`: aligned the older Binary Loc subtests with the current-cursor contract. Seek to VBA byte position 129 now expects Loc 128; after seeking back to VBA byte position 1, Loc expects 0. Existing read/write boundary assertions remain in place. No new test file was added.
+- `internal/interpreter/binary_file_io.go`: Random Get no longer clamps a requested record offset beyond physical EOF back to the file size. It seeks to the requested record offset and lets the stream return EOF there. This preserves the logical file pointer, so after `Seek` to record 3 and a Get of record 3 beyond EOF, no-argument Seek still reports record 3. A partial read beginning within the file still naturally leaves the cursor at physical EOF.
+
+### Progress / verification
+
+| Item | Implementation | Test changes | Runtime verification | Progress |
+|---|---|---|---|---:|
+| Binary Loc after Seek | Current zero-based byte cursor | Updated stale expectations in existing test | Pending | Code/test 100% |
+| Random Loc after partial Get | Retains last completed record | Existing coverage retained | Pending | Source/test review 100% |
+| Random Get beyond EOF cursor | Cursor remains at requested record offset | Existing EOF/Seek regression covers record 3 | Pending | Code 100%; test coverage existing |
+| Other 31 reported failures | Not included in supplied diagnostics | Need complete output | Pending | 0% |
+
+Commits on `main` (in order): `89b3921d98662c3141e4d903894dfaaa933beaee` (Random beyond-EOF cursor), `e51b3d5dd5b49bffa211a5cba2b824cb04e5ac54` (Binary Loc contract), `4cf361233119ac9298aebf97472c951ef1102ac7` (align existing Loc tests).
+
+No Go tests were executed in this remote editing session; test status remains pending, not passed. CI/Actions are intentionally ignored. Next run the focused tests `TestSeekFileNumberRetainsOneBasedBinaryBytePositions`, the Binary Loc subtests in the Loc matrix, `TestRandomGetPartialRecordReadLeavesCursorAtActualEOF`, and `TestRandomLOFEOFAndPositionQueriesAtPartialAndBeyondEOF` with `-count=1`, then obtain all 34 diagnostics for the remaining work.
