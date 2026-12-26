@@ -10715,3 +10715,15 @@ No production code or test expectations were changed in this pass. The next usef
 | Failed Class_Initialize cleanup | Duplicate Static callbacks during rollback; frame and ByVal argument cleanup have separate owners | No cleanup path removed | Not run locally | Open; ownership-path trace required |
 | Owned Automation Commit snapshots | Clone-only retry disables owner queue draining; Commit captures snapshot identities and sequences | No speculative fallback Release added | Not run locally | Open; locate where snapshot scopes become clean/unreachable |
 | Full Go test suite | 148 failures in latest user report | N/A | Not run locally | Pending |
+
+
+## 2026-12-26 — Repair native ByRef fixture setup and isolate remaining Commit cleanup loss
+
+The latest user report contains 146 failures and retains three runtime failures. Two are local test-fixture regressions, not evidence of a production behavior defect:
+
+- `TestNativeDISPPARAMSByRefDecodeFailurePublishesNoOwnedCells` attempted to construct an owned cell whose initial Automation value had VARTYPE `VT_VARIANT` (0x0c) with a raw `int32`. `AutomationValue.Validate` rejects that representation before the intended malformed native VARIANT decode is reached. The cell now starts with a valid `VT_I4` value; the later native memory still contains the intentionally unsupported VARTYPE, and the test continues to assert that no owned cell is partially published.
+- `TestNativeDISPPARAMSMixedByRefTransactionsPublishTogether` manually assembled native DISPPARAMS without its required resource scope. It now supplies a local `AutomationResourceScope` and closes it after assertions. This mirrors the resource-scope requirement already present in the mixed-conflict fixtures.
+
+The remaining `TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwners` failure is still open. The Commit path captures snapshot owner pointers, performs the clone-only retry with owner draining disabled, then detaches snapshots/staged values and passes them to isolated cleanup. The test currently proves the owners are non-clean before Commit, but the observed missing snapshot callbacks show that they are skipped or become clean between that point and isolated close. No speculative Release or assertion change was made. Next step is to instrument the existing test around the clone-only retry boundary and isolated close claim, recording each snapshot owner's closed/clean state and in-flight membership; keep the production fix scoped to the exact transition found.
+
+No local Go tests were run in this environment. The user-provided 146-failure report remains the only verification evidence for this pass; no test pass is claimed. CI/Actions remain ignored.
