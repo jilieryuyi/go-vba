@@ -1267,6 +1267,14 @@ func classArrayFieldElementCell(context *EvaluationContext, instance *classInsta
 	if context == nil || instance == nil || instance.class == nil {
 		return nil, false, ErrInvalidAssignment
 	}
+	// Do not probe an arbitrary member through memberCell before confirming
+	// that it is a declared field. memberCell's read callback dispatches
+	// ReadMember, which invokes a same-named Property Get without indexes.
+	// For an indexed Property Get this probe raises "Argument not optional"
+	// before the indexed-property l-value path below can capture its indexes.
+	if _, isField := instance.class.fieldAccess[normalizeIdentifier(name)]; !isField {
+		return nil, false, nil
+	}
 	base := instance.memberCell(name)
 	if base == nil {
 		return nil, false, nil
