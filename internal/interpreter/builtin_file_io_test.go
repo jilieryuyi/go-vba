@@ -6587,7 +6587,7 @@ func TestVBAPrintSpcWidthWrappingAndTabAtCurrentColumn(t *testing.T) {
 		if err := ctx.WritePrintSpacesFileNumber(121, 5); err != nil {
 			t.Fatal(err)
 		}
-		if got, want := string(fs.files["spc-width-wrap.txt"].data), "    \\r\\n "; got != want {
+		if got, want := string(fs.files["spc-width-wrap.txt"].data), "    \r\n "; got != want {
 			t.Fatalf("Spc(5) with Width 4 = %q, want %q", got, want)
 		}
 		if got := ctx.openFiles[121].lineColumn; got != 1 {
