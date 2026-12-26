@@ -6736,7 +6736,8 @@ func TestBinaryGetPutUDTStreamLayoutFromSource(t *testing.T) {
 	got, err := ctx.Variables.Get("record")
 	if err != nil { t.Fatal(err) }
 	first, _ := got.Field("First"); firstValue, _ := first.Int64()
-	second, _ := got.Field("Second"); secondValue, _ := second.Int64()
+	second, _ := got.Field("Second"); secondValue, secondErr := second.Uint64()
+	if secondErr != nil { t.Fatalf("Binary UDT Get Second kind/value: %v", secondErr) }
 	if firstValue != 0x01020304 || secondValue != 5 { t.Fatalf("Binary UDT Get = (%d, %d)", firstValue, secondValue) }
 	position, err := ctx.SeekFileNumber(204, nil)
 	if err != nil { t.Fatal(err) }
