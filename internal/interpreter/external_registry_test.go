@@ -853,6 +853,33 @@ func TestRegisterExternalObjectTypeRejectsRegisteredEnumCollisionAtomically(t *t
 	if ctx.registeredExternalMember(&conflictingNameRegistrationHost{}, "Refresh", typelib.InvokeMethod) != nil {
 		t.Fatal("Enum collision partially committed external member")
 	}
+	// Registration is a single publication transaction: rejecting the
+	// conflicting object library must leave every canonical and compatibility
+	// index untouched, not merely the two lookup paths exercised above.
+	objectIdentity := (typelib.TypeIdentity{
+		Library: objectLibrary.Identity, Name: "IConflictingName", Kind: typelib.KindDispatch,
+	}).Key()
+	if _, exists := ctx.externalTypeDefinitions[normalizeIdentifier("IConflictingName")]; exists {
+		t.Fatal("Enum collision partially committed external type definition")
+	}
+	if _, exists := ctx.externalTypeDefinitionsByIdentity[objectIdentity]; exists {
+		t.Fatal("Enum collision partially committed canonical external type definition")
+	}
+	if _, exists := ctx.externalTypeReferencesByIdentity[objectIdentity]; exists {
+		t.Fatal("Enum collision partially committed external type reference")
+	}
+	if _, exists := ctx.externalTypeNamesByLibrary[objectLibrary.Identity.Key()]; exists {
+		t.Fatal("Enum collision partially committed per-library type-name index")
+	}
+	if _, exists := ctx.externalMembers[normalizeIdentifier("IConflictingName")]; exists {
+		t.Fatal("Enum collision partially committed compatibility member index")
+	}
+	if _, exists := ctx.externalMembersByIdentity[objectIdentity]; exists {
+		t.Fatal("Enum collision partially committed canonical member index")
+	}
+	if _, exists := ctx.externalEnums[normalizeIdentifier("IConflictingName")]; !exists {
+		t.Fatal("rejected object registration damaged the previously registered Enum")
+	}
 }
 
 type derivedInterfaceRegistrationHost struct{}
