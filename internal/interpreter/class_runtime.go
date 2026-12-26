@@ -3595,7 +3595,6 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 
 	result, updated, err, invocationPanicValue, invocationPanicked = invokeHostMemberBodySafely(func() (memberResult runtime.Variant, memberUpdated []HostCallArgument, memberErr error) {
 		var stagedArgumentCells []procedureArgument
-		var stagedArgumentCells []procedureArgument
 		defer func() {
 			memberErr = errors.Join(memberErr, o.cleanupTemporaryArgumentCells(stagedArgumentCells))
 		}()

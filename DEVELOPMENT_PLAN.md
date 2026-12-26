@@ -1,3 +1,21 @@
+## 2026-12-26 — Fix compile blocker and coordinator test scope
+
+- Removed the duplicate `stagedArgumentCells` declaration in `classInstance.invokeNamedProcedure`; the duplicate was a definite package compile failure.
+- Updated `TestNativeAutomationByRefCoordinatorContainsDirectWritebackPanic` to attach the already-created `AutomationResourceScope` to its manually assembled `NativeAutomationDispatchParameters`. The test is specifically exercising panic containment; previously it failed at the coordinator's required scope guard before reaching the callback.
+- The three remaining reported Windows COM ownership failures are not patched yet. Inspection confirms the dispatch coordinator publishes an owned cell transaction before invoking caller writeback, while direct `NativeAutomationByRefArgument.Sync` has a separate rollback path. The reference-count mismatches need a focused ownership trace across native IDispatch** output adoption, transaction staging/commit, and scope cleanup; no reference-count assertion has been weakened.
+
+Verification: no Go tests were run in this editing session. The duplicate declaration is removed by source edit, but compilation and Windows-specific behavior remain unverified. CI/Actions were not consulted.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Interpreter duplicate declaration | Fixed in source | Tests not run |
+| Coordinator panic test | Scope fixture corrected | Tests not run |
+| IDispatch ByRef replacement ownership | Old pointer count mismatch unresolved | Diagnosis pending |
+| Rejected caller writeback cleanup | Output refs mismatch unresolved | Diagnosis pending |
+| Go test suite | Not run in this session | 0% |
+
+---
+
 ## 2026-12-26 — Refine remaining ByRef and constructor-cleanup trace
 
 ### Indexed class Property ByRef

@@ -1637,7 +1637,7 @@ func TestNativeAutomationByRefCoordinatorContainsDirectWritebackPanic(t *testing
 	if err != nil { t.Fatal(err) }
 	if err := argument.writeNative(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(2)}); err != nil { t.Fatal(err) }
 	argument.SetWriteback(func(Variant) error { panic("coordinator writeback exploded") })
-	parameters := &NativeAutomationDispatchParameters{byReferences: []*NativeAutomationByRefArgument{argument}}
+	parameters := &NativeAutomationDispatchParameters{scope: &scope, byReferences: []*NativeAutomationByRefArgument{argument}}
 	err = parameters.SyncByReferences()
 	var panicErr *DispatchReferenceCallbackPanicError
 	if !errors.As(err, &panicErr) || panicErr.Operation != "NativeAutomationByRef.Writeback" {
