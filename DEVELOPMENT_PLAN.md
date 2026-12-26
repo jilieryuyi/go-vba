@@ -13785,3 +13785,25 @@ The latest report (56 failures; three shown) exposed an over-broad effect of the
 | Other 53 failures | 0% diagnosed | Need complete diagnostics |
 
 Commit: `84722c24bd0c4a4949423507de328db97214d271`. No tests were executed in this environment. Run the focused `TestInputFileBooleanAndDateDeclaredTypeRules`, `TestInputFileReadsUnquotedStringField`, and multiline String tests, followed by the full suite. CI/Actions remain excluded.
+
+
+## 2026-12-26 — Correct Binary Loc and triage Random EOF position
+
+Latest local report: 34 failures; the retained cases include Binary Loc after Seek, Random Loc after an incomplete second-record Get, and Random Seek's no-argument result after a beyond-EOF Get.
+
+### Change
+
+- `internal/interpreter/builtin_file_io.go`: split `Loc` semantics by mode. Binary Loc now returns the current zero-based byte cursor (so `Seek #n, 3` yields Loc 2); Random Loc continues to return `lastLoc`, the last successfully completed Get/Put record. This preserves Random Loc across Seek and incomplete Get.
+- Existing tests already cover both contracts in `builtin_file_io_test.go`; no additional test file or duplicate test was added.
+- Investigated `TestRandomLOFEOFAndPositionQueriesAtPartialAndBeyondEOF`: it intentionally uses a read-only `strictEOFVBAStream` with a six-byte file and a four-byte Random record. A partial second-record Get leaves the cursor at physical EOF 6 and Loc 1; an explicit Seek to record 3 places the cursor at byte 8; the subsequent Get-at-beyond-EOF and no-argument Seek interaction needs a focused runtime reproduction before changing the established cursor-clamping rule.
+
+### Progress / verification
+
+| Item | Implementation | Local verification | Progress |
+|---|---|---|---:|
+| Binary Loc after explicit Seek | Returns zero-based current byte offset | Pending focused test | Code 100%; runtime pending |
+| Random Loc after incomplete Get | Retains last completed record | Existing implementation retained; pending focused test | Source review 100%; runtime pending |
+| Random Seek no-argument after beyond-EOF Get | Semantics isolated to strict-EOF wrapper/cursor interaction | Pending focused reproduction | 0% |
+| Other 31 failures | Details omitted from report | Need complete fresh diagnostics | 0% |
+
+Commit: `a106238c3ff5d1a9ff33948172299cbd84046a60`. No Go tests were executed in this remote editing session. CI/Actions remain ignored. Next run the three reported tests with `-count=1`, then obtain the full 34-failure diagnostics before triaging the remaining cases.
