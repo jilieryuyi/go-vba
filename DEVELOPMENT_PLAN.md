@@ -1,3 +1,26 @@
+## 2026-12-26 — Triage Binary UDT stream reads and nested Resume label resolution
+
+- [x] Recorded the new user-supplied local test baseline: `go test ./... -json -timeout=300s` failed with 257 tests; CI/Actions results are explicitly excluded.
+- [x] Re-read the exact reported regression tests on `main`. Both Binary UDT tests are already grouped in `internal/interpreter/get_put_file_test.go`; the nested-label regression is in the existing `internal/interpreter/gosub_test.go`. No new test files are needed.
+- [x] Confirmed the Binary round-trip test constructs a two-field UDT (`Long`, then `Byte`), writes at Binary position 3, and expects both fields to decode from the same 5-byte stream layout. The observed `(16909060, 0)` means the first Long decoded but the trailing Byte did not reach the destination.
+- [x] Confirmed the truncation regression requires all-or-nothing UDT destination updates and restoration of the pre-Get cursor (position 1) after a short 5-byte source cannot satisfy the 5-byte UDT payload.
+- [x] Confirmed `TestResumeLabelTargetsNestedIfLabel` deliberately places `Recovery` inside a multiline If block and expects procedure-wide Resume-label resolution consistent with GoTo; runtime currently reports the label missing.
+- [ ] Trace Binary UDT stream layout encode/decode and staged Get rollback to the production implementation; fix the common root cause, retaining the existing tests in `get_put_file_test.go`.
+- [ ] Trace procedure-wide label indexing/Resume target resolution through nested If statement blocks; fix the common label lookup path, retaining the regression in `gosub_test.go`.
+- [ ] Run the three focused tests, then `go test ./internal/interpreter`, then `go test ./... -json -timeout=300s` against the exact resulting `main` revision. Ignore CI/Actions entirely.
+- [ ] Do not claim verification until those local commands have actually run. The supplied failure count is a baseline only, not evidence that unrelated older failures are current.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Binary UDT consecutive-field layout/Get | Reproduced from supplied failure; production root cause pending | 20% |
+| Binary UDT truncation atomicity/cursor rollback | Reproduced from supplied failure; production root cause pending | 20% |
+| Resume label lookup inside nested If | Reproduced from supplied failure; production root cause pending | 20% |
+| Focused, interpreter-package, full local tests | Not run in this pass | 0% |
+
+Verification note: the test fixtures and assertions are present on current `main`. The two Binary symptoms are related and should be investigated together; nested Resume label lookup is a separate interpreter control-flow concern. This entry records triage only—no implementation fix or test pass is claimed.
+
+---
+
 ## 2026-12-26 — Correct remaining caller error-mode assertions
 
 - [x] `TestProcedureParamArrayRejectsAllNamedArgumentsBeforeEvaluation`: the test uses a top-level caller without an installed error handler; changed the final frame assertion to `assertProcedureFrameRestoredWithoutHandler`.
