@@ -520,6 +520,9 @@ func TestMapErrorPreservesDirectHostErrorTypeAndCause(t *testing.T) {
 	if !errors.Is(mapped, providerSentinel) {
 		t.Fatal("mapped error chain does not preserve provider cause")
 	}
+	if mapped.Cause == nil || mapped.Cause.Error() != providerSentinel.Error() {
+		t.Fatalf("mapped Cause = %v, want original provider cause %q", mapped.Cause, providerSentinel.Error())
+	}
 	if mapped.Number != host.Number || mapped.Description != host.Description ||
 		mapped.Source != host.Source || mapped.HelpFile != host.HelpFile || mapped.HelpContext != host.HelpContext {
 		t.Fatalf("mapped VBA metadata = %#v, want HostError metadata", mapped)
