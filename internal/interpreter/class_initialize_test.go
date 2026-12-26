@@ -339,13 +339,27 @@ func TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures(t 
 	if got := ctx.classInstanceCount(); got != 0 {
 		t.Fatalf("registered instances after context retry = %d, want 0", got)
 	}
+	// Static procedure arguments and Static locals are independent owned
+	// snapshots of the same source object. Rollback releases both snapshots;
+	// Context.Close then retries the failed snapshot and releases the original
+	// source variable. Field assignments have one class-field snapshot plus
+	// the original source variable, so their total is one attempt lower.
+	wantAttempts := map[string]int{
+		"fieldA":  3,
+		"fieldB":  3,
+		"staticA": 4,
+		"staticB": 4,
+	}
 	for _, source := range sources {
-		if got := state.attempts[source.name]; got != 2 {
-			t.Errorf("total attempts for %s = %d, want failed rollback plus one successful retry/caller release (all attempts=%v; remaining causes=%v)", source.name, got, state.attempts, state.causes)
+		if got, want := state.attempts[source.name], wantAttempts[source.name]; got != want {
+			t.Errorf("total attempts for %s = %d, want %d for independent source, activation/Static, and retry owners (all attempts=%v; remaining causes=%v)", source.name, got, want, state.attempts, state.causes)
 		}
 	}
-	if got, want := state.order, []string{"staticB", "staticA", "fieldB", "fieldA", "staticB", "staticA", "fieldB", "fieldA"}; !reflect.DeepEqual(got, want) {
-		t.Fatalf("cleanup order across retry and caller teardown = %v, want %v", got, want)
+	if got, want := state.order, []string{
+		"staticB", "staticB", "staticA", "staticA", "fieldB", "fieldA",
+		"staticB", "staticA", "fieldB", "fieldA",
+	}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("cleanup order across rollback and caller teardown = %v, want %v", got, want)
 	}
 }
 
