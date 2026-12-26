@@ -1,3 +1,30 @@
+## 2026-12-26 — Fix Random Loc positioning and seek-mismatch test setup
+
+The latest report has three distinct failures. Source inspection found two concrete causes: Random `SeekFileRecord` moved the cursor without updating the logical Loc value expected at the preceding record boundary; and the Put mismatch subtest opened the Random file with Read-only access, so operation validation correctly rejected Put before the seek wrapper could be exercised.
+
+### BK. Align Random Loc and Put mismatch coverage
+
+- [x] Update `SeekFileRecord` so Loc is record-1 at the start of a 1-based Random record; a completed Get/Put still publishes the completed record number.
+- [x] Open the Random Put mismatch fixture with ReadWrite access so the test reaches the intended mismatched-successful-seek path.
+- [ ] Run focused Random Loc/Seek and mismatched-seek tests, then the interpreter package and full suite.
+
+### BL. Diagnose Close unopened-number Err.Number mapping
+
+- [ ] Trace the Close statement execution/error-resume path: direct `CloseFileNumber` returns `ErrBadFileNumber`, but the source-level `Close #1` test observes `Err.Number = 0` under `On Error Resume Next`.
+- [ ] Verify the statement handler maps the underlying error through the same VBA error protocol as Print/Write/Input.
+- [ ] Add/fix a regression assertion in the existing `builtin_file_io_test.go`; do not add a separate test file.
+
+| Work item | Code status | Local verification | Progress |
+|---|---:|---|---:|
+| Random Loc after Seek | Fixed | Pending focused test | Code 100%; test pending |
+| Put mismatched-seek test access | Fixed | Pending focused test | Fixture 100%; test pending |
+| Close unopened-number Err.Number | Root cause isolated to source-statement error path; fix pending | Pending | Diagnosis 40%; code 0% |
+| Other 36 failures | Diagnostics omitted | Pending | 0% |
+
+No Go tests were executed in this GitHub editing session. CI/Actions remain ignored; no test pass is claimed.
+
+---
+
 ## 2026-12-26 — Reconcile repeated Input fixture failures against main
 
 The repeated report still points to the pre-fixture-change line locations and the same three missing Input paths. A fresh read of remote `main` confirms that the fixture seeds are present before each corresponding Open call. The current first test has the new `ctx, fs := newFileIOContext()` setup and `fs.files["Input.dat"]` seed; the validation test similarly seeds `fileattr-input.dat`, and the access matrix seeds `Input Read`. Therefore the supplied result does not demonstrate a failure of the current remote-main source; it is consistent with a local checkout/test run that predates commits `53fa4c7` and `a542b7d`.
