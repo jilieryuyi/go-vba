@@ -1,3 +1,31 @@
+## 2026-12-26 — Reconcile Binary Seek/Loc regressions with current main
+
+The latest local report still observes two states that the current remote-main implementation is intended to prevent:
+
+- Boolean Seek is rejected after Variant-to-Long coercion, but the following Binary Loc reports the provider cursor (3) instead of the previously published logical Loc (2).
+- A provider that rejects current-position queries causes Binary EOF/Loc to fall back to the saved logical state (5), but after replacing the provider with the healthy stream, Loc reports its physical cursor (0) instead of retaining 5.
+
+### BS. Trace Binary Loc preservation through source-level Seek and provider recovery
+
+- [x] Re-fetch current `binary_file_io.go`, `builtin_file_io.go`, and both failing test bodies from `main`.
+- [x] Confirm `SeekFileNumber` sets `binaryLocPreserved` for non-positive coerced positions and for provider positioning/query failures.
+- [x] Confirm `Loc` returns `lastLoc` while `binaryLocPreserved` is set, and sets the guard after a provider cursor-query error.
+- [x] Confirm the provider test double fails every Seek call, while the test swaps back to the original stream before the recovery assertions.
+- [ ] Trace the source-level Seek statement's Variant Let-coercion and dispatch path to establish why the Boolean case does not leave the preservation guard active.
+- [ ] Trace every write/reset of `binaryLocPreserved` and `lastLoc` between failed provider query and recovery Loc; add a focused regression for the exact reset path.
+- [ ] Fix the underlying state transition without weakening either assertion or changing Binary Loc's successful-Seek semantics.
+- [ ] Run the two focused tests with `-count=1`, then the interpreter package and full suite; capture complete diagnostics for the other 58 failures.
+
+| Work item | Remote-main source review | Runtime verification | Progress |
+|---|---|---|---:|
+| Boolean Seek rejection preserves Binary Loc | Guard exists in `SeekFileNumber`; source-level dispatch path remains unverified | Failing local report | Diagnosis 50%; fix 0% |
+| Provider query failure survives recovery | `Loc` sets guard on query error; no reset appears in inspected EOF/Loc code | Failing local report | Diagnosis 60%; fix 0% |
+| Remaining 58 failures | Details omitted | Pending complete fresh diagnostics | 0% |
+
+No Go tests were executed in this GitHub editing session. CI/Actions remain ignored; no test pass is claimed. Do not make a speculative production change until the actual reset/dispatch path is identified.
+
+---
+
 ## 2026-12-26 — Restore fixed Random record extent after short Put
 
 The latest failures establish that Random records must occupy the configured `Record Length`, even when the serialized value is shorter:
