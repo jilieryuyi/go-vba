@@ -4521,12 +4521,12 @@ func TestPropertySetByRefObjectBindingFailurePreservesIndexAndReleasesObject(t *
 	if got, valueErr := index.Int64(); valueErr != nil || got != 19 {
 		t.Fatalf("indexValue = %v, %v; want 19 because failed value binding must not execute setter", index, valueErr)
 	}
-	if live := state.clones - state.releases; live != 1 {
-		t.Fatalf("live source-object references after failed binding = %d (AddRef=%d Release=%d); want source variable only", live, state.clones, state.releases)
+	if live := state.clones; live != 1 {
+		t.Fatalf("live source-object references after failed binding = %d; want source variable only (Release calls=%d)", live, state.releases)
 	}
 	if err := ctx.Close(); err != nil { t.Fatalf("close evaluation context: %v", err) }
-	if state.clones != state.releases {
-		t.Fatalf("failed binding leaked object references: AddRef=%d Release=%d", state.clones, state.releases)
+	if state.clones != 0 {
+		t.Fatalf("failed binding left %d outstanding object references after context close (Release calls=%d)", state.clones, state.releases)
 	}
 }
 
@@ -4606,13 +4606,13 @@ func TestPropertySetByRefBindingFailureResumeNextAllowsValidRetry(t *testing.T) 
 	if got, valueErr := mCalls.Int64(); valueErr != nil || got != 1 {
 		t.Fatalf("setter mCalls = %v, %v; want 1", mCalls, valueErr)
 	}
-	if live := state.clones - state.releases; live != 1 {
-		t.Fatalf("wrong object live references after Resume Next = %d; want source variable only", live)
+	if live := state.clones; live != 1 {
+		t.Fatalf("wrong object live references after Resume Next = %d; want source variable only (Release calls=%d)", live, state.releases)
 	}
 	assertProcedureFrameRestored(t, ctx)
 	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
-	if state.clones != state.releases {
-		t.Fatalf("wrong object references unbalanced: AddRef=%d Release=%d", state.clones, state.releases)
+	if state.clones != 0 {
+		t.Fatalf("wrong object references remain after context close: outstanding=%d (Release calls=%d)", state.clones, state.releases)
 	}
 }
 
