@@ -99,6 +99,12 @@ func (l *leasedAutomationDispatchWriteLease) ValidateDispatchReferenceWriteLease
 	if l.owner.panicLeaseValidation {
 		panic("lease lifecycle validation panic")
 	}
+	// The lease validator is authoritative while the lock is held, so it
+	// must preserve the reference's scope-expiry semantics as well.
+	l.owner.validations++
+	if l.owner.failLease {
+		return errors.New("reference scope has expired")
+	}
 	return nil
 }
 
