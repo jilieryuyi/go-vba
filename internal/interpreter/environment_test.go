@@ -1794,6 +1794,39 @@ func TestEnvironmentOwnsCOMReferencesAcrossDeclareAssignAndClose(t *testing.T) {
 	if state.releases != 3 { t.Fatalf("repeated Close released twice: %d", state.releases) }
 }
 
+// A parent subtree's first close must not retry a child whose first cleanup
+// already failed in the current owner lifecycle pass. A later subtree close
+// is a distinct retry opportunity and may drain that child.
+func TestCloseOwnedSubtreeDefersFailedChildRetryUntilLaterPass(t *testing.T) {
+	state := &environmentOwnedObjectState{failNext: 1}
+	parent := NewEnvironment()
+	child, err := NewChildEnvironmentChecked(parent)
+	if err != nil {
+		t.Fatalf("create child: %v", err)
+	}
+	if err := child.Declare("item", runtime.ObjectValue(&environmentOwnedObject{state: state}), false); err != nil {
+		t.Fatalf("declare child object: %v", err)
+	}
+	if err := child.Close(); err == nil {
+		t.Fatal("expected child's first Release attempt to fail")
+	}
+	if err := parent.CloseOwnedSubtree(); !errors.Is(err, ErrEnvironmentCleanupPending) {
+		t.Fatalf("first parent subtree close = %v, want ErrEnvironmentCleanupPending", err)
+	}
+	if state.releases != 0 {
+		t.Fatalf("child Release was retried in the same pass: %d successful releases", state.releases)
+	}
+	if child.closeComplete.Load() {
+		t.Fatal("child marked complete after its failed first cleanup")
+	}
+	if err := parent.CloseOwnedSubtree(); err != nil {
+		t.Fatalf("later parent subtree retry: %v", err)
+	}
+	if state.releases != 1 {
+		t.Fatalf("successful child releases after later pass = %d, want 1", state.releases)
+	}
+}
+
 func TestEnvironmentCloseDoesNotReleaseBorrowedByRefAlias(t *testing.T) {
 	state := &environmentOwnedObjectState{}
 	parent := NewEnvironment()
