@@ -11062,3 +11062,35 @@ Latest user-provided full test report remains 128 failures. The same three retai
 | Focused and full Go tests | N/A | N/A | 0% | Pending local execution |
 
 No production or test source changed in this pass. No new test file was created. Existing tests remain grouped in class_byref_test.go, class_host_test.go, and class_initialize_test.go. GitHub source APIs do not execute Go tests; no pass is claimed.
+
+
+## 2026-12-26 — Latest 128-failure report: native IDispatch ByRef replacement and rejected writeback
+
+Latest user-provided local run remains 128 failures. The retained failures now include the Class_Initialize cleanup duplicate plus two Windows native IDispatch ByRef regressions. The previous indexed-property ByRef and Host object-array CAS cases are no longer among the three retained examples; this does not prove they are fixed. CI/Actions are ignored.
+
+### Native IDispatch ByRef — source trace
+
+- [x] Re-read TestNativeIDispatchInvokeFixtureReplacesDispatchByRef and TestNativeIDispatchInvokeFixtureReleasesDispatchOutputWhenCallerWritebackFails in the existing automation_dispatch_fixture_windows_test.go.
+- [x] Confirmed the fixture follows COM replacement ownership: it releases the old IDispatch pointer in the IDispatch** cell, AddRefs the replacement, then writes the new pointer. Do not alter this fixture to hide the observed old-object count.
+- [x] Confirmed BuildNativeAutomationByRefArgument takes an independent AddRef for the initial dispatch pointer and records it as initialDispatchPointer. NativeAutomationByRefArgument.readNative adopts the replacement pointer and zeros the native cell, transferring that output reference into pendingDispatchValue.
+- [x] Confirmed the single-argument NativeAutomationByRefArgument.Sync path already contains immediate rollback logic when caller writeback fails: close the adopted pending dispatch, clear the staging reference cell, and mark the argument terminally synchronized when cleanup succeeds.
+- [x] Confirmed NativeAutomationDispatchParameters.syncByReferencesWithScopeLease has a separate batch synchronization implementation. Its caller-writeback loop currently records writebackErr and continues without performing the corresponding immediate pending-dispatch/staging-cell cleanup. The later resource-scope Close is currently responsible for cleanup, which is too late for the failing test's assertion immediately after Invoke.
+- [ ] Implement a shared helper for failed dispatch writeback cleanup and use it in both single-argument Sync and batch sync. Preserve retry ownership if either Release or staging-cell clearing fails; do not drop pendingDispatchValue on a failed cleanup. Add/adjust coverage in the existing Windows fixture test file.
+- [ ] The old-object count mismatch in TestNativeIDispatchInvokeFixtureReplacesDispatchByRef remains to be traced separately. The fixture releases the old native IDispatch** value once; inspect the caller-reference Write implementation and ownership transfer of its prior Variant before deciding whether the extra Release is production behavior or a fixture ownership mismatch.
+
+### Class_Initialize cleanup
+
+- [x] The current main source explicitly leaves failed-construction activation frames under their Static Environment parent and closes Static scopes via CloseOwnedSubtree; finishDisposeUnderGuard documents avoiding direct frame cleanup followed by a second Static subtree pass.
+- [ ] Latest counts still show two additional Static Release attempts and one additional field attempt beyond the expected retry/caller teardown. Trace whether a retained failed Environment is visited once by the context pending-frame queue and again by the Static/root subtree. Preserve separate retry passes and exact cleanup order.
+
+### Progress
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Native IDispatch ByRef failed caller writeback | 95% — batch path diverges from existing single-argument immediate cleanup path | 0% | 0% | Open; helper implementation next |
+| Native IDispatch ByRef old-object count | 55% — native callee release confirmed; caller Variant replacement ownership still untraced | 0% | 0% | Open |
+| Failed Class_Initialize cleanup | 92% — Static frame ownership policy confirmed; duplicate context/root visit still unlocated | 0% | 0% | Open |
+| Earlier indexed-property ByRef and Host array CAS | Not present in latest retained-three sample; full 128 failures remain, so unresolved absent proof | 0% new implementation | 0% | Monitor full report |
+| Focused and full Go tests | N/A | N/A | 0% | Pending user-local execution |
+
+No production code or test assertions changed in this pass. No new test file was created. GitHub repository APIs cannot run Go tests; no pass is claimed. CI/Actions were not consulted.
