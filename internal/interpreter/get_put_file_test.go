@@ -5656,7 +5656,7 @@ func TestRandomGetDynamicUDTArrayMalformedDescriptorMatrixPreservesDestination(t
 			copy(record, tt.descriptor)
 			filePath := "random-dynamic-udt-descriptor-matrix.dat"
 			fs.files[filePath] = &memoryVBAStream{data: record}
-			executeFileSource(t, ctx, `Open "random-dynamic-udt-descriptor-matrix.dat" For Random Access Read As #129 Len = ${recordLength}`)
+			executeFileSource(t, ctx, fmt.Sprintf(`Open "random-dynamic-udt-descriptor-matrix.dat" For Random Access Read As #129 Len = %d`, recordLength))
 			tokens, lexDiagnostics := lexer.New("Get #129, 1, points").Scan()
 			if len(lexDiagnostics) != 0 {
 				t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
