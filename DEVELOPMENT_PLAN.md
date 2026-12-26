@@ -9192,3 +9192,13 @@ No speculative source or test change was made. Existing same-module test ownersh
 | `Write #1,` missing output field | Reject empty field list with parser diagnostic | Fixed in source; test pending |
 | Runtime `retryPartialCloneAfterBatch` compile error | Remove unused local/calculation; preserve retry-before-peer-close behavior | Fixed in source; compile pending |
 
+
+
+## 2026-12-26 — Recheck repeated parser/runtime failure report
+
+- [x] Re-read `internal/parser/statements.go` on remote `main`: `parseWriteFileStatement` rejects both a missing comma after the file number and an empty field list after the comma, reporting `diagPAR102`. The exact reported `Write #1,` regression is fixed in commit `7d8c0f2da4ad977da4286554f07a9ecadcc4eb57`.
+- [x] Re-read `internal/runtime/automation_owned_reference.go` on remote `main`: the reported `retryPartialCloneAfterBatch` identifier does not exist in `StageBatch` or the file's current source. The unused local was removed in commit `df6d0498fa586eb41e10881f7bc860dd7077ef37`.
+- [x] Confirmed latest remote `main` is `4f59c565bc669ffad9bac43ff51e59a7a5988f4c`.
+- [ ] The latest test report still reflects a checkout older than the two fix commits (or an unsaved/stale build input). Do not apply duplicate source changes; first sync the failing checkout to the latest main revision and verify `git rev-parse HEAD`.
+- [ ] Re-run `go test ./internal/parser -run TestWriteInputParserRejectsMissingFields` and `go test ./internal/runtime` after syncing. If the same failures persist at `4f59c565bc669ffad9bac43ff51e59a7a5988f4c`, capture `git status --short` and the exact parser source around `parseWriteFileStatement` / Runtime source around StageBatch before further edits.
+
