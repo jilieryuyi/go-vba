@@ -3793,6 +3793,15 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 			snapshot := referenceSnapshots[parameterIndex].Clone()
 			if metadata, isArray := arrayMetadataByParameter[parameterIndex]; isArray {
 				boundArgument, bindErr := o.hostMemberArgumentWithArrayMetadata(parameter, snapshot, reference, &snapshot, &metadata)
+				// hostMemberArgumentWithArrayMetadata clones the supplied snapshot
+				// into its staged cell. The local snapshot is a separate owned
+				// Variant and must be retired even when binding fails.
+				if snapshotCleanupErr := closeOwnedObjectReferencesSafely(snapshot); snapshotCleanupErr != nil {
+					if o.context != nil {
+						o.context.pendingVariantCleanup = append(o.context.pendingVariantCleanup, o.context.trackVariantCleanup(snapshot))
+					}
+					bindErr = errors.Join(bindErr, fmt.Errorf("release temporary Host array snapshot for %s: %w", parameter.Name, snapshotCleanupErr))
+				}
 				if bindErr != nil {
 					return runtime.Variant{}, updated, bindErr
 				}
@@ -3826,6 +3835,12 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 				continue
 			}
 			boundArgument, bindErr := o.hostMemberArgumentWithReferenceSnapshot(parameter, snapshot, reference, &snapshot)
+			if snapshotCleanupErr := closeOwnedObjectReferencesSafely(snapshot); snapshotCleanupErr != nil {
+				if o.context != nil {
+					o.context.pendingVariantCleanup = append(o.context.pendingVariantCleanup, o.context.trackVariantCleanup(snapshot))
+				}
+				bindErr = errors.Join(bindErr, fmt.Errorf("release temporary Host ByRef snapshot for %s: %w", parameter.Name, snapshotCleanupErr))
+			}
 			if bindErr != nil {
 				return runtime.Variant{}, updated, bindErr
 			}
