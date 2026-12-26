@@ -862,7 +862,11 @@ func (c *EvaluationContext) arrayElementCellFromBaseCached(name string, base *va
 			}
 			writeCommitted := false
 			defer func() {
-				if cleanupErr := runtime.CloseOwnedObjectReferences(array); cleanupErr != nil {
+				// The array is an independently owned snapshot. If a Host
+				// Release callback fails while closing it, transfer the exact
+				// snapshot to the EvaluationContext cleanup queue before this
+				// closure drops its last reference to the Variant.
+				if cleanupErr := c.closeTransactionSnapshot(array, "array element assignment"); cleanupErr != nil {
 					if writeCommitted {
 						cleanupErr = markAssignmentCommitted(cleanupErr)
 					}
