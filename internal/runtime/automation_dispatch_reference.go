@@ -62,6 +62,14 @@ type DispatchReferenceWriteLease interface {
 	Close() error
 }
 
+// DispatchReferenceWriteLeaseLifecycle validates a reference while its
+// exclusive write lease is held. Lease providers whose lifecycle validator
+// takes the same lock must implement this capability to avoid re-entering
+// that lock through DispatchReferenceLifecycle.
+type DispatchReferenceWriteLeaseLifecycle interface {
+	ValidateDispatchReferenceWriteLease() error
+}
+
 // DispatchReferenceWriteBatchProvider allows several references owned by one
 // storage domain to share a single exclusive write lease. The identity must
 // be comparable and equal for references whose writes share the same lock.
@@ -578,7 +586,13 @@ func writeDispatchReferenceScopedAtVersion(reference DispatchReference, value Va
 		// Revalidate after acquiring the exclusive lease. The set-wide
 		// preflight is intentionally optimistic; a reference may expire in
 		// the gap before this destination's individual write begins.
-		if lifecycleErr := validateDispatchReferenceLifecycle(reference); lifecycleErr != nil {
+		var lifecycleErr error
+		if leaseLifecycle, ok := lease.(DispatchReferenceWriteLeaseLifecycle); ok {
+			lifecycleErr = validateDispatchReferenceWriteLease(leaseLifecycle)
+		} else {
+			lifecycleErr = validateDispatchReferenceLifecycle(reference)
+		}
+		if lifecycleErr != nil {
 			return false, errors.Join(fmt.Errorf("reference is no longer valid: %w", lifecycleErr), closeDispatchReferenceWriteLease(lease))
 		}
 		writeErr := writeDispatchReferenceLease(lease, value)
@@ -589,6 +603,18 @@ func writeDispatchReferenceScopedAtVersion(reference DispatchReference, value Va
 		return false, fmt.Errorf("reference is no longer valid: %w", err)
 	}
 	return true, writeDispatchReference(reference, value)
+}
+
+func validateDispatchReferenceWriteLease(lease DispatchReferenceWriteLeaseLifecycle) (err error) {
+	completed := false
+	defer func() {
+		if !completed {
+			err = &DispatchReferenceCallbackPanicError{Operation: "DispatchReferenceWriteLease.ValidateLifecycle", Value: recover()}
+		}
+	}()
+	err = lease.ValidateDispatchReferenceWriteLease()
+	completed = true
+	return err
 }
 
 func dispatchReferenceLeaseVersion(lease DispatchReferenceWriteLeaseVersion) (version uint64, err error) {
