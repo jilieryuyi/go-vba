@@ -9010,3 +9010,26 @@ Follow-up implementation commit:
 - `5cb6484fddf396d7c50e78b5f6b4809a56a1974d` — restore Binary Variant payload cursor when truncation is discovered by the scalar decoder rather than the stream reader.
 
 No Go tests were run in this environment; no passing result is claimed.
+
+
+## 2026-12-26 — ANSI File I/O: Binary Variant String descriptors and Input field fixtures
+
+- [x] Correct scalar Variant String serialization: unlike a plain Binary String (whose byte width comes from the destination), a scalar Variant String carries its own 16-bit byte-length descriptor in both Random and Binary modes. The scalar Variant Put path now uses the length-prefixed representation in either mode.
+- [x] Correct Binary Variant String Get: read the 16-bit length descriptor after the Variant subtype descriptor, validate it against the supported maximum, read exactly that many ANSI bytes, and decode using the length-prefixed Variant String codec. Random Variant String decoding continues to use the same descriptor representation.
+- [x] Align the ANSI Input # regression fixture with the established Input-field contract: unquoted fields terminate at commas; CRLF alone is not substituted for the comma terminator. Preserve the separate multiline-field behavior covered by existing tests.
+- [x] Align the Windows-1250 plain Binary String round-trip fixture with Binary Get's width contract by pre-sizing the destination to 16 characters before Get. Plain Binary String remains raw bytes with no length descriptor.
+- [ ] Run focused tests: `TestPutGetVariantStringUsesEvaluationContextANSIFileCodec`, `TestInputFileStringUsesEvaluationContextANSIFileCodec`, `TestPutGetWindows1250StringsUseEvaluationContextCodec`, plus the existing Input multiline/comma-terminator tests.
+- [ ] Run `go test ./internal/interpreter` and `go test ./... -json -timeout=300s` after focused tests pass. CI/Actions remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Scalar Binary Variant String wire format | Length prefix emitted and consumed in Binary and Random scalar Variant paths | 100% code, unverified |
+| Input ANSI field boundary fixture | Uses comma terminator; existing multiline semantics remain unchanged | 100% fixture, unverified |
+| Windows-1250 plain Binary String fixture | Destination pre-sized to encoded character width before Get | 100% fixture, unverified |
+| Focused/full Go tests | Awaiting execution in Go-enabled checkout | 0% |
+
+Implementation commits:
+- `64667c782b5e524f6653ace2bc1854c8e32b9e4c` — preserve length descriptors for Binary Variant strings.
+- `cd98be4ffae1c3267cf3401dcd30e9c7df8a24fd` — align ANSI Input and Binary String fixtures with field and width rules.
+
+No Go tests were run in this environment; no passing result is claimed.
