@@ -1,3 +1,22 @@
+## 2026-12-27 — Diagnostic selector consistency audit
+
+- [x] Verified all three focused test selectors in `scripts/diagnose-go-tests.ps1` match test functions in the existing interpreter test files.
+- [x] Verified preflight gating and per-command stdout/stderr/exit-code capture are present.
+- [ ] Obtain and inspect the local diagnostic ZIP / first failing stage.
+- [ ] Fix the evidenced root cause and complete focused → package → full local test verification.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Script/test selector consistency | Complete | 100% |
+| Diagnostic workflow source review | Complete | 100% |
+| Raw local failure evidence | Blocked; not supplied | 0% |
+| Root-cause correction | Not started; no actionable evidence | 0% |
+| Local Go test verification | Pending | 0% |
+
+No production or test code changed in this audit. No Go test pass is claimed. CI/Actions ignored.
+
+---
+
 ## 2026-12-27 — Reconcile plan revision pointer; repeated report still lacks raw diagnostics
 
 - [x] Rechecked the current repository tree and confirmed the diagnostic PowerShell script is committed with package-discovery and compile-only preflight stages.
