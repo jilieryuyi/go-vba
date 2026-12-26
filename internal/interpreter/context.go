@@ -8410,8 +8410,11 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 			// Accepting Resume consumes the post-GoTo--1 permission as well
 			// as the ordinary active-handler state.
 			frame.resumeState.resumePending = false
-			frame.resumeState.procedureStatements = nil
-			frame.resumeState.procedureLabels = nil
+			// Keep the immutable procedure activation snapshot until the
+			// procedure frame completes. The post-completion Resume validator
+			// still needs the procedure-wide label namespace after a named
+			// Resume has replaced the active statement stream with a nested
+			// branch tail.
 			continuation := recovery.continuation
 			retryContinuation := recovery.retryContinuation
 			savedGoSubFrames := cloneGoSubReturnFrames(recovery.goSubFrames)
