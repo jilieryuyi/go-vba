@@ -228,3 +228,10 @@ if ([string]::IsNullOrWhiteSpace($script:SelectedGoCache)) {
 } else {
     Write-Host ("Diagnostic GOCACHE: {0}" -f $script:SelectedGoCache)
 }
+
+# Propagate diagnostic failure to callers (including CI-independent local wrappers).
+# Preserve the first failing stage's exit code; return zero only when every stage passed.
+if ($failedStages.Count -gt 0) {
+    exit [int]$failedStages[0].ExitCode
+}
+exit 0
