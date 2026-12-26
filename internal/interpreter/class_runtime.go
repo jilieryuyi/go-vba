@@ -1727,7 +1727,7 @@ func (c *EvaluationContext) resolveImplementedInterface(reference string) (*clas
 		target.classRegistrationMu.Unlock()
 	}
 	if contract == nil || contract.module == nil || contract.module.Kind != ast.ClassModule {
-		return nil, fmt.Errorf("interface Class %s is not registered in the referenced project", reference)
+		return nil, fmt.Errorf("%w: interface Class %s is not registered in the referenced project", ErrInvalidInterfaceImplementation, reference)
 	}
 	return contract, nil
 }
