@@ -10549,3 +10549,25 @@ CI/Actions are ignored.
 | Focused and full Go tests | N/A | 0% | 0% | Pending local execution |
 
 Commits: 28de07006239b5125eec83e34819c1528a8952e3 and 972a3c5d46274126e6504d57511c3961ee18c065 — make Event Sink GetIDsOfNames output atomic and initialize every caller output to DISPID_UNKNOWN before resolution.
+
+
+## 2026-12-26 — Continue 151-failure lifecycle triage; add Commit pre-detach ownership guard
+
+Latest confirmed remote main before this entry: 00cc250204cfa17ae4a36b5a2f72d3ffbbf157d3. User-provided baseline remains 151 failures; CI/Actions ignored.
+
+- [x] Re-read Event Sink and current Commit/Class_Initialize teardown paths on main. Event Sink initializes every caller DISPID to -1 before resolution, resolves into a private slice, and publishes only after complete success.
+- [x] Reused `internal/runtime/automation_owned_reference_test.go` and added a pre-Commit guard asserting staged and begin-time snapshot owners are not already closed/clean before terminal cleanup starts. This distinguishes early ownership loss from later detach/claim omission without weakening the callback-order assertion.
+- [x] Confirmed Commit retains staged/snapshot owners in `tx.staged`/`tx.snapshots` during `retryCleanupStatusMode(true, false)`, then detaches them and calls `closeOwnersIsolated`. That isolated path skips owners for which `isClosedAndClean()` is true. The new guard localizes whether this state is reached before Commit.
+- [ ] Run `TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwners` and adjacent Commit/RetryCleanup/StageBatch tests. If the guard passes but callbacks remain absent, inspect owner state immediately after clone-only retry and before `closeOwnersIsolated`; if it fails, trace which earlier operation closed the snapshot owner.
+- [x] Re-read Class_Initialize ownership tracking. `retainInitializationFrame` stores both the activation Environment and a separate copy of caller-side ByVal argument values. `cleanupInitializationArguments` releases those argument values after the Static subtree closes its activation frame. The Static Environment's `CloseOwnedSubtree` also closes child activation frames. Do not remove argument cleanup until frame cells and retained argument values are proven to be the same ownership or separate acquired references.
+- [ ] Extend assertions in existing `internal/interpreter/class_initialize_test.go` only after tracing ByVal bind/transfer and mapping each `multiCauseReleaseObject` clone to its owning cell/frame/argument list. Preserve failed-only retry obligations and LIFO cleanup.
+- [ ] Run focused Event Sink and Class_Initialize tests, Runtime and Interpreter package suites, then full `go test ./... -json -timeout=300s` locally. GitHub repository editing cannot execute Go tests; no pass is claimed.
+
+| Work item | Source review / diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Event Sink GetIDsOfNames atomic output | 100% | 100% | 0% | Fixed on main; test pending |
+| Commit staged/snapshot owner cleanup order | 80% | 25% | 0% | Pre-Commit liveness guard added; root cause open |
+| Class_Initialize frame vs caller ByVal ownership | 70% | 0% | 0% | Paths mapped; duplicate source not proven |
+| Focused and full Go regression suite | N/A | 0% | 0% | Pending local execution |
+
+Commit: 740b6540c8b2d07d64db7e57b8c0941efcc2e71e — add pre-Commit guard for transaction-private owner liveness.
