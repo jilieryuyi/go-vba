@@ -10434,3 +10434,25 @@ Latest user-provided local report: 156 failing tests. The three retained diagnos
 | Focused and full Go tests | N/A | 0% | 0% | Pending |
 
 **Commits:** `26271c9ba42d3545fd6b491a452a7ecd61c919c7` (runtime handoff and Commit owner timing); `69a3f0e55be2b1329177dcdd22d57247bda58db2` (clear one-shot Close handoff marker).
+
+
+## 2026-12-26 — Restore Close legacy execution preflight without concurrent-cycle false positives
+
+Latest user-provided report: 158 failing tests; the three retained failures all exercise `EvaluationContext.Close` with `executeDepth = 1` and expect `ErrResetDuringExecution`.
+
+- Restored Close's compatibility check for `executeDepth` and `callDepth`, in addition to the atomic execution/procedure counters and project execution depth.
+- To preserve the previously fixed mutually-owned concurrent class-root teardown case, track overlapping class-instance disposal entries on the owning Context. Once disposal roots overlap, the shared legacy depth cursors are marked unreliable for that Context; Close then relies on the atomic counters rather than stale/interleaved cursor values.
+- The overlap marker is monotonic for the Context lifetime. This is intentionally conservative: it avoids treating a legacy cursor that may have been interleaved by nested/cross-root teardown as an active execution after all atomic execution leases have ended.
+
+- [x] Restore direct legacy marker rejection for ordinary Close preflight.
+- [x] Mark Contexts whose class disposal roots overlap, so Close does not trust shared legacy cursors in that case.
+- [ ] Verify all three retained Close tests and the previously passing concurrent-cycle cleanup test locally.
+- [ ] Run Interpreter package, Runtime package, and full suite. GitHub editing environment cannot run Go tests; CI/Actions ignored.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Close direct legacy execution marker compatibility | 100% | 100% | 0% | Implemented; pending |
+| Concurrent class-root cursor reliability tracking | 100% | 100% | 0% | Implemented; pending |
+| Focused and full Go tests | N/A | 0% | 0% | Pending |
+
+**Commits:** `3fb7a04cdccc458b730f1730e405ccfb6a35e519` (Context overlap tracking fields); `529eaf4da95f06288d05d7fc53be69ea0e763202` (mark overlapping class disposal); `60664b107a7a2bf838237c08f54b4280690955e9` (restore Close legacy depth preflight with overlap exception).
