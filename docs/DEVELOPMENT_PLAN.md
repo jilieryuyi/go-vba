@@ -9641,3 +9641,20 @@ No Go tests were executed through GitHub source access.
 | Synchronized checkout identity | Unknown | Not supplied | 0% |
 
 **Verification boundary:** Remote source and commit history were checked; Go tests were not executed in this environment. CI/Actions are ignored.
+
+## 2026-12-26 — Fix quoted Variant Input fields and restore mode-specific ANSI expectations
+
+- [x] `internal/interpreter/context.go`: corrected the quoted-field dispatch in `readInputFieldFileNumber`. `runtime.EmptyKind` is the internal sentinel for an unspecified/Variant destination, not a non-String declared type. Quoted fields for that destination now flow through the normal `decodeWriteRecord` path and retain their String subtype instead of being consumed and returned as Empty. Explicit non-String declared destinations keep the existing behavior.
+- [x] This fixes `TestInputFilePreservesTrailingEmptyField`: its first untyped/Variant field is the quoted String `value`; the comma sets the pending-empty marker, and the next read returns the trailing Empty field after the record ending.
+- [x] `internal/interpreter/get_put_file_test.go`: corrected the two ANSI Variant framing expectations that were reversed. Random expects `08 00 06 00 80 20 63 61 66 e9` (VarType + 16-bit byte length + six Windows-1252 bytes); Binary expects `08 00 80 20 63 61 66 e9` (VarType + payload, with no Random length descriptor). Production codec already selects framing by file mode.
+- [ ] Run focused tests: `go test ./internal/interpreter -run 'TestInputFilePreservesTrailingEmptyField|TestPutGetVariantStringUsesEvaluationContextANSIFileCodec' -count=1 -v`.
+- [ ] Run adjacent Input # quoted String/Variant, declared non-String quoted-field, trailing-empty and record-boundary tests; run Variant String Binary/Random descriptor and cursor tests; then interpreter and full Go tests. Ignore CI/Actions.
+
+| Work item | Implementation | Source review | Local test verification | Status |
+|---|---:|---:|---:|---|
+| Quoted Input # field into Variant destination | 100% | 100% | 0% | Fixed, pending local tests |
+| Trailing empty Input # field preservation | Existing pending-empty logic retained | 100% | 0% | Root cause fixed, pending local tests |
+| Random/Binary ANSI Variant framing expectations | 100% | 100% | 0% | Test expectations corrected, pending local tests |
+| Interpreter/full Go regression suite | 0% | N/A | 0% | Pending |
+
+**Verification boundary:** Changes were committed to `main` and re-read from the repository; Go tests were not executed in this environment, so no pass is claimed. CI/Actions are ignored.
