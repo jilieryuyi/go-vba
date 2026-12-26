@@ -367,6 +367,7 @@ pendingLValueCleanup []trackedVariantCleanup
 	cleanupDependencies *CleanupDependencyRegistry
 	cleanupRegistrationErrors []error
 	hostArgumentInvocationActive atomic.Bool
+	activeClassHostOperations atomic.Int64
 	Options                  semantic.ModuleOptions
 	Variables                *Environment
 	resumeState              resumeExecutionState
