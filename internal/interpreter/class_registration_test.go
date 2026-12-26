@@ -866,14 +866,25 @@ func TestClassRegistrySupportsExactProjectIdentityLookup(t *testing.T) {
 		t.Fatalf("construct Customer by exact project identity: %v", err)
 	}
 	second := &ast.Module{Name: "Customer", Kind: ast.ClassModule}
-	if err := ctx.RegisterClassModuleWithIdentity("project.billing", second); err == nil {
-		t.Fatal("expected a clear conflict for same-name Class from another project")
+	if err := ctx.RegisterClassModuleWithIdentity("project.billing", second); err != nil {
+		t.Fatalf("register same-name Customer in another project: %v", err)
 	}
-	if _, ok := ctx.ClassDefinitionByIdentity("project.crm", "Customer"); !ok {
-		t.Fatal("failed duplicate registration damaged the existing identity entry")
+	if got, ok := ctx.ClassDefinitionByIdentity("project.crm", "Customer"); !ok || got != first {
+		t.Fatalf("CRM identity lookup after billing registration = (%p, %v), want first definition (%p, true)", got, ok, first)
 	}
-	if _, ok := ctx.ClassDefinitionByIdentity("project.billing", "Customer"); ok {
-		t.Fatal("failed duplicate registration left a partial identity entry")
+	if got, ok := ctx.ClassDefinitionByIdentity("project.billing", "Customer"); !ok || got != second {
+		t.Fatalf("billing identity lookup = (%p, %v), want second definition (%p, true)", got, ok, second)
+	}
+	if _, err := ctx.NewClassInstanceByIdentity("project.crm", "Customer"); err != nil {
+		t.Fatalf("construct CRM Customer after same-name registration: %v", err)
+	}
+	if _, err := ctx.NewClassInstanceByIdentity("project.billing", "Customer"); err != nil {
+		t.Fatalf("construct billing Customer: %v", err)
+	}
+	// The legacy name-only lookup remains deterministic and keeps the first
+	// definition; callers needing project isolation must use the identity API.
+	if got := ctx.classes[normalizeIdentifier("Customer")]; got == nil || got.module != first {
+		t.Fatalf("legacy name index = %v, want first registered Customer", got)
 	}
 }
 
