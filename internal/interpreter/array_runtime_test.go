@@ -2333,7 +2333,7 @@ ReDim values(0 To 0)
 	}
 }
 
-func TestObjectArrayReDimPreserveRetriesFailedOldGraphRelease(t *testing.T) {
+func TestObjectArrayReDimPreserveRetriesFailedTransactionSnapshotRelease(t *testing.T) {
 	state := &environmentOwnedObjectState{}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.DeclareVariable("objectValue", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
@@ -2354,7 +2354,7 @@ Set values(1) = objectValue
 	// can retry; it need not be stored on the variable cell itself.
 	state.failNext = 2
 	if err := ctx.Execute(parseStatementsForContext("ReDim Preserve values(0 To 0)")); err == nil {
-		t.Fatal("expected ReDim Preserve to report the injected old-array Release failure")
+		t.Fatal("expected ReDim Preserve to report the injected transaction-snapshot Release failure")
 	}
 	cell, err := ctx.Variables.findVariable("values")
 	if err != nil {
@@ -2367,7 +2367,7 @@ Set values(1) = objectValue
 			len(cell.pendingObjectCleanup), len(cell.pendingCloneCleanup), len(ctx.pendingVariantCleanup), len(ctx.pendingCloneCleanup))
 	}
 	if err := ctx.Close(); err != nil {
-		t.Fatalf("context Close should retry failed old graph cleanup: %v", err)
+		t.Fatalf("context Close should retry failed transaction-snapshot cleanup: %v", err)
 	}
 	if state.clones != 0 {
 		t.Fatalf("object references remain unbalanced after retry: AddRef=%d Release=%d", state.clones, state.releases)
