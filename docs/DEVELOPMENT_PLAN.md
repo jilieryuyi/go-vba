@@ -11131,3 +11131,31 @@ The latest user-local full run still reports 128 failures and retains the same t
 | Focused and full Go tests | N/A | N/A | 0% | Pending local execution |
 
 No production code or test assertions changed in this pass. No test pass is claimed. Go tests cannot be executed through the GitHub repository API. All work remains on main; no new test files were created.
+
+
+## 2026-12-26 — Host typed-object-array conflict: close the identity-cache read snapshot
+
+The repeated user-local report still contains 128 failures and the same three retained interpreter cases. This pass made one production ownership fix rather than changing test expectations.
+
+### Implemented
+
+- [x] In `classInstance.invokeNamedProcedure`, the first successful `ArgumentReference.Read` / `VersionedArrayArgumentReference.ReadArrayWithMetadataAndVersion` result is now transferred directly into `referenceSnapshotByIdentity` instead of being cloned into that cache while leaving the original returned graph unowned by any cleanup path.
+- [x] The identity-cache snapshots are closed on every return path, including validation, binding, invocation, and CAS-conflict errors. If Release fails, the exact snapshot is transferred to the Context's tracked pending-Variant cleanup queue and the cleanup error is joined to the call result.
+- [x] The existing `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences` exercises the same versioned-read/CAS-conflict path and checks clone/release balance after context teardown. No new test file and no assertion changes.
+- [ ] User-local focused/full Go test confirmation is still pending; GitHub repository APIs cannot execute Go tests.
+
+### Still open
+
+- Nested indexed Property ByRef: the property proxy retains named index arguments and the forwarding frames bind the same variable cell. The exact source-call boundary that produces the zero-index invocation has not yet been isolated; no speculative change made.
+- Failed Class_Initialize cleanup: constructor rollback defers nested activation frames to their Static Environment parents. The extra Static/field Release attempts during Context.Close remain unexplained; no cleanup ordering or expected count was altered.
+- Windows native IDispatch ByRef cases: absent from the latest retained-three sample, but still unverified rather than marked passed.
+
+### Status
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Host typed-object-array CAS cleanup | 100% — unclosed successful identity-cache Read snapshot identified | 100% — transfer snapshot ownership and retry failed cleanup | 0% | Fix committed; awaiting user-local test |
+| Nested indexed Property ByRef forwarding | 91% | 0% | 0% | Open |
+| Failed Class_Initialize cleanup | 94% | 0% | 0% | Open |
+| Windows native IDispatch ByRef failures | Not in latest retained-three sample; no focused pass supplied | 0% | 0% | Monitor |
+| Focused and full Go tests | N/A | N/A | 0% | Pending local execution |
