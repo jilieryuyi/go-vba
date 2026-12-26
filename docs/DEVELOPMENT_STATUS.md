@@ -2829,3 +2829,19 @@ For re-entrant Stage calls from Commit cleanup, the deferred-cleanup marker is n
 | Full suite | Pending | Not run here |
 
 No Go tests were run in this pass. No pass is claimed. CI/Actions are ignored.
+
+
+## 2026-12-26 — External registry Enum collision atomicity guard
+
+The latest external-registry continuation is now recorded in the plan. Current `main` rejects an external object type whose VBA-visible name collides with an already registered external Enum before publishing the staged object type/member indexes. The existing `TestRegisterExternalObjectTypeRejectsRegisteredEnumCollisionAtomically` was strengthened to check compatibility and canonical definitions, canonical references, the per-library name index, both member indexes, and preservation of the original Enum.
+
+The related ParamArray setter assigned-value-slot guard and chained indexed-property ByRef snapshot regression were re-read and remain in their existing files. No additional test file was created.
+
+| Work item | Code/source status | Local verification |
+|---|---|---|
+| Enum/object collision validation | Present on main; atomicity assertions expanded | Pending |
+| ParamArray setter value-slot validation | Present on main | Pending |
+| Chained indexed-property ByRef snapshot | Existing regression aligned with snapshot behavior | Pending |
+| Focused and full Go tests | Not run here | 0% |
+
+No Go tests were executed through the GitHub source interface. The previously reported full-suite timeout remains unverified against a local checkout of the latest `main`; CI/Actions are ignored.
