@@ -9156,3 +9156,24 @@ No speculative source or test change was made. Existing same-module test ownersh
 | Full Go test suite | 0% | N/A | 0% | Not run in this environment |
 
 **Verification boundary:** changes were committed directly to `main`; source-level fixes are not represented as test passes. Existing runtime tests remain grouped in `internal/runtime/automation_owned_reference_test.go`; no new test files were added.
+
+
+## 2026-12-26 — Reconcile repeated 48-failure report against committed main
+
+- [x] Recorded the latest user-reported result: 48 failing tests; the three retained Runtime failures and the Interpreter package compile failure are unchanged from the prior 49-failure report. CI/Actions output is ignored.
+- [x] Verified current `main` HEAD is `f77396f30b6944af8ee1e8b0b1fa8045cf897064`, with the preceding fixes in `987739c536840eba23bd7fd852cd27177f1bc8d5` and `63f17506a7dbe6109fdf5ebed0b4d0028292b05a`.
+- [x] Re-fetched current `internal/interpreter/context.go`: lines 6467, 6471, and 6477 use valid single-character escapes `\r` and `\n`; the reported multi-character rune compile error cannot occur from this file revision.
+- [x] Re-fetched current `internal/runtime/automation_owned_reference.go`: `Commit` checks `activeStages != 0`, and both `Stage` and `StageBatch` increment/decrement `activeStages`. Thus the reported successful Commit during an admitted Stage is incompatible with current `main`.
+- [x] Re-fetched current `StageBatch`: partial Clone cleanup is enqueued and an authorized retry pass is invoked before successful peer owners are closed. The reported one-event ordering is consistent with running a checkout predating commit `987739c5`, not the current source.
+- [ ] Before changing the remaining reentrant cleanup behavior, obtain the exact local `git rev-parse HEAD` and `git status --short` from the failing checkout. The supplied output is byte-for-byte the same three representative failures and compile error as the previous report, despite the relevant source fixes already being on remote `main`; editing around this stale-source symptom risks duplicating or regressing the committed fixes.
+- [ ] Sync local checkout to `f77396f30b6944af8ee1e8b0b1fa8045cf897064` (or newer), then rerun the three focused Runtime tests and compile/test `internal/interpreter`. If `TestAutomationOwnedReferenceCommitRetainsReentrantRejectedStageCleanup` still fails on that exact revision, trace the new output and fix the remaining independent retry issue.
+- [ ] After focused tests pass, rerun `go test ./internal/runtime` and `go test ./... -json -timeout=300s` locally. CI remains out of scope.
+
+| Item | Current main source | Local test evidence | Status |
+|---|---:|---:|---|
+| Input scanner rune literals | Fixed and rechecked | Report contradicts source | Await exact HEAD |
+| StageBatch partial-clone retry ordering | Retry-before-peer-close code present | Report contradicts source | Await exact HEAD |
+| Commit rejects in-flight Stage | `activeStages` guard present | Report contradicts source | Await exact HEAD |
+| Reentrant rejected Stage cleanup retry | Existing behavior still needs exact-head reproduction | Stale report only | Open pending reproduction |
+
+**Important:** the latest report does not establish a new regression in current `main`; all three representative failures were already addressed in committed source. No Go test was run by the GitHub source-editing environment, and no passing test result is claimed. The next actionable input is the failing checkout's HEAD and working-tree diff if it is already synced.
