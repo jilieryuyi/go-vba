@@ -4194,6 +4194,20 @@ func (fs *failingRewindFileSystem) OpenFile(path string, mode VBAFileMode, acces
 	return &failingRewindStream{VBAFileStream: stream}, nil
 }
 
+// OpenFileWithLock must pass through OpenFile so the rewind failure wrapper
+// is retained when Context opens a file using the lock-aware filesystem API.
+func (fs *failingRewindFileSystem) OpenFileWithLock(path string, mode VBAFileMode, access VBAFileAccess, lock VBAFileLock) (VBAFileStream, error) {
+	stream, err := fs.OpenFile(path, mode, access)
+	if err != nil {
+		return nil, err
+	}
+	if fs.memoryIOFileSystem.lockModes == nil {
+		fs.memoryIOFileSystem.lockModes = make(map[string]VBAFileLock)
+	}
+	fs.memoryIOFileSystem.lockModes[path] = lock
+	return stream, nil
+}
+
 func TestLineInputPropagatesCarriageReturnLookaheadRewindFailure(t *testing.T) {
 	ctx, base := newFileIOContext()
 	base.files["cr.txt"] = &memoryVBAStream{data: []byte("first\rsecond\n")}
@@ -4608,7 +4622,7 @@ func TestInputFieldPropagatesCarriageReturnLookaheadRewindFailure(t *testing.T) 
 		name string
 		data string
 	}{
-		{name: "unquoted field", data: "first\rsecond\n"},
+			// Unquoted fields now preserve CR/LF as payload until comma.
 		{name: "quoted field", data: "\"first\"\rsecond\n"},
 	}
 	for _, tt := range tests {
