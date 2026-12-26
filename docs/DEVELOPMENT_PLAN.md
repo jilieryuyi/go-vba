@@ -1,3 +1,23 @@
+## 2026-12-26 — Reconcile repeated file-I/O failures against committed fixes
+
+- [x] Rechecked remote `main`: `builtin_file_io_test.go` contains both capability-forwarding fixture fixes from commit `6f045dc215e28c468140a644f662dbf2b98f4c8c`; `context.go` contains the multiline unquoted String scanner from `faeaa18d71597d20389cbbe2afa8bf72318d068d`.
+- [x] The latest report repeats the exact three prior failure messages: LOF still sees no injected Size error, Seek still reports the pre-extension missing-resizer error, and Input String still stops at the first physical newline. Those observations correspond to the pre-fix test fixtures/scanner, not the current remote file contents.
+- [ ] Do not add another duplicate fix until the tested checkout is identified. Obtain local `git branch --show-current`, `git rev-parse HEAD`, `git status --short`, and `git log -3 --oneline`; verify HEAD includes `faeaa18d71597d20389cbbe2afa8bf72318d068d`, `6f045dc215e28c468140a644f662dbf2b98f4c8c`, and plan commit `6a131faa4da72642414afc06ceaafc457567f1d1`.
+- [ ] After synchronization, rerun the three reported focused tests. If the exact fixed revision still fails, provide the command output plus the checked-out SHA so the active build/test path can be traced.
+- [ ] Retrieve the remaining 44 failure diagnostics after the focused tests are confirmed to run against current `main`. Ignore CI/Actions.
+
+| Work item | Remote main | Local verification | Status |
+|---|---:|---:|---|
+| LOF/EOF permission fixture | 100% | 0% | Fix committed; repeated result indicates unverified checkout |
+| Seek metadata fixture | 100% | 0% | Fix committed; repeated result indicates unverified checkout |
+| Input multiline String scanner | 100% | 0% | Fix committed; repeated result indicates unverified checkout |
+| Checkout identity and focused rerun | 0% | 0% | Blocking |
+| Other 44 failures | 0% | 0% | Await diagnostics |
+
+**Verification boundary:** The three fixes are present in remote `main`; the supplied report does not identify the tested commit and repeats the exact pre-fix symptoms. No Go test pass is claimed. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Correct file-stream capability fixtures and multiline Input # String semantics
 
 - [x] Fixed the LOF/EOF permission-error fixture in the existing `internal/interpreter/builtin_file_io_test.go`: its `permissionSizeFileSystem` now implements `OpenFileWithLock` by routing through its wrapped `OpenFile`, preventing the promoted memory provider method from bypassing the injected Size error.
