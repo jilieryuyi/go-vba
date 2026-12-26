@@ -26,3 +26,16 @@ Review found the diagnostic script continued into full and focused test executio
 - [ ] Resume source/test fixes only after a reproducible local diagnostic identifies an actionable defect.
 
 No Go tests were run remotely; no test pass is claimed. CI/Actions remain out of scope.
+
+
+## 2026-12-27 — Repeated zero-output exit report (no new diagnostic evidence)
+
+The latest user report again shows `go test ./... -json -timeout=300s` exit 1 with zero failed test cases and zero retained output. This does not narrow the cause beyond the existing diagnostic plan.
+
+- [x] Reconfirm staged preflight gating and per-stage stdout/stderr/exit capture are present on `main`.
+- [x] Record this repeated result in `docs/DEVELOPMENT_PLAN.md`; do not infer a code regression.
+- [ ] Pull latest `main`, execute `scripts/diagnose-go-tests.ps1`, and share the diagnostic ZIP.
+- [ ] Inspect the earliest nonzero stage's raw logs; if preflight succeeds, compare original-cache JSON, isolated-cache JSON, and plain verbose test runs.
+- [ ] Apply a code or test-harness fix only when raw output establishes a reproducible cause.
+
+No source/test behavior change is warranted by this summary alone. No Go test pass is claimed. CI/Actions remain out of scope.
