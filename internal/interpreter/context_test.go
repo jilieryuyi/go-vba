@@ -13781,8 +13781,8 @@ func TestExecuteLSetUDTStatementReinterpretsBytes(t *testing.T) {
 	destination := runtime.UserDefinedValueWithIdentity("Pair", destinationIdentity, map[string]runtime.Variant{
 		"Low": runtime.Integer(0), "High": runtime.Integer(0),
 	})
-	if err := ctx.Variables.DeclareUserDefinedType("source", source, "Packed", sourceLayout.TypeIdentity, false); err != nil { t.Fatal(err) }
-	if err := ctx.Variables.DeclareUserDefinedType("destination", destination, "Pair", destinationLayout.TypeIdentity, false); err != nil { t.Fatal(err) }
+	if err := ctx.Variables.DeclareUserDefinedType("source", source, "Packed", sourceIdentity, false); err != nil { t.Fatal(err) }
+	if err := ctx.Variables.DeclareUserDefinedType("destination", destination, "Pair", destinationIdentity, false); err != nil { t.Fatal(err) }
 	tokens, lexDiagnostics := lexer.New("LSet destination = source").Scan()
 	if len(lexDiagnostics) != 0 { t.Fatalf("lexer diagnostics: %+v", lexDiagnostics) }
 	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
@@ -14108,6 +14108,12 @@ func TestTypedNumericLetAssignmentCoercesArrayElements(t *testing.T) {
 	)); err != nil {
 		t.Fatalf("assign typed numeric array elements: %v", err)
 	}
+	// counts is Private module storage. Evaluate the indexed reads with the
+	// owning module scope active rather than from the host/project scope.
+	moduleState := ctx.modules[normalizeIdentifier(module.Name)]
+	previousVariables, previousModule := ctx.Variables, ctx.currentModule
+	ctx.Variables, ctx.currentModule = moduleState.variables, moduleState
+	defer func() { ctx.Variables, ctx.currentModule = previousVariables, previousModule }()
 	for index, item := range []struct {
 		expression string
 		want       int64
