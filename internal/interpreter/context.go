@@ -5746,11 +5746,13 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 	variantValue, dynamicArray := false, false
 	dynamicElementKind := runtime.EmptyKind
 	arrayElementDefault := runtime.Variant{}
+	var putCell *variable
 	if identifier, ok := statement.Value.(*ast.IdentifierExpression); ok && identifier != nil {
 		cell, cellErr := c.findVisibleVariable(identifier.Name)
 		if cellErr != nil {
 			return cellErr
 		}
+		putCell = cell
 		variantValue = cell.declaredVariant
 		dynamicArray = value.Kind() == runtime.ArrayKind && cell.arrayDeclared && !cell.arrayFixed
 		dynamicElementKind = cell.arrayElementDefault.Kind()
@@ -5804,7 +5806,7 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 	} else {
 		switch value.Kind() {
 		case runtime.ArrayKind:
-			if file.mode == VBAFileBinary && cell.arrayDeclared && arrayElementDefault.Kind() == runtime.EmptyKind {
+			if file.mode == VBAFileBinary && putCell != nil && putCell.arrayDeclared && arrayElementDefault.Kind() == runtime.EmptyKind {
 				data, err = encodeVBAFileVariantArrayElementsWithCodec(value, false, c.currentFileTextCodec())
 			} else if file.mode == VBAFileRandom && !dynamicArray && arrayElementDefault.Kind() == runtime.EmptyKind {
 				data, err = encodeVBAFileVariantArrayElementsWithCodec(value, true, c.currentFileTextCodec())
