@@ -9586,3 +9586,21 @@ No Go tests were executed through GitHub source access.
 | Interpreter/全量 Go 测试 | 0% | N/A | 0% | 待执行 |
 
 **规范依据：** MS-VBAL Put Statement 及 Microsoft Visual Basic Put 文档规定，Variant String 在 Random 模式带 2 字节长度，Binary 模式不带；Binary Get 的字符串长度由目标 String 宽度决定。此轮据此修正运行时分支，不以修改期望值掩盖协议差异。当前环境不能执行 Go 测试，未声称通过；CI/Actions 忽略。
+
+## 2026-12-26 — Reconcile repeated 224-failure report against Random/Binary file-I/O fixes
+
+- [x] Re-read current `main` versions of `context.go`, `get_put_file_test.go`, and this plan after the repeated report.
+- [x] Confirmed the three reported failure sites now have different source content: the Random matrix test executes a source-declared `Dim matrix(0 To 1, 3 To 4) As Long` fixed array; both Binary scalar Variant String tests expect the two-byte VarType descriptor followed directly by `hello`, with no Random-only length field.
+- [x] Confirmed the production Put branch passes `file.mode == VBAFileRandom` to Variant encoding; the Get branch reads the 16-bit String length only in Random mode and decodes using the same mode flag. Binary String width is derived from the pre-sized destination.
+- [x] The reported bytes (`08 00 05 00 68 65 6c 6c 6f`) and 24-byte array width correspond to the pre-fix behavior/fixture. No new failure location or changed assertion was supplied, so no duplicate production patch was made.
+- [ ] User must synchronize local `main` to include `a3c0eb9412aa82b033b69379cce4a1ff4b79db00` and rebuild tests before treating this output as evidence against the current source. Capture `git rev-parse HEAD` with any subsequent failure report.
+- [ ] Run the three focused tests from the preceding section against the synchronized checkout, then run the related Variant array framing/cursor tests. Continue only from new failures at that exact HEAD; do not weaken assertions or change correct format rules to accommodate stale output.
+
+| Work item | Current main source | Report status | Local verification |
+|---|---:|---|---:|
+| Random multidimensional fixed Long array fixture | 100% | Report reflects old untyped fixture | 0% |
+| Binary scalar Variant String Put/Get framing | 100% | Report reflects old Random-style length prefix | 0% |
+| Exact tested checkout identification | N/A | Not provided | 0% |
+| Focused and full Go tests | N/A | Pending synchronized checkout | 0% |
+
+**Verification boundary:** Current remote `main` was re-read; no Go tests can be run through the GitHub source interface. The repeated output is not accepted as a current-main regression without an exact HEAD. CI/Actions are ignored.
