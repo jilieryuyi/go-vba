@@ -1,3 +1,23 @@
+## 2026-12-26 — Fix Random UDT logical cursor and Byte assertion
+
+- [x] Recorded the latest local baseline: 255 failures. The visible cases are Binary Seek with a Byte destination, Random UDT recovery cursor position, and nested-If named Resume. CI/Actions are ignored.
+- [x] Diagnosed the Binary Seek assertion: the test declares a Byte but reads it through `Variant.Int64()`, discarding the conversion error. The stored Byte is 22; use `Uint64()` to assert the unsigned Byte value correctly. Production Seek Long coercion already uses `runtime.CLng` (ties-to-even).
+- [x] Fixed successful Random stream-UDT Get cursor semantics: the implementation stages the full fixed-length record, but now positions the logical stream cursor at the end of the decoded serialized UDT payload (`record offset + consumed bytes`), leaving record padding outside the consumed value. Failed/truncated Get remains unchanged and does not assign the destination.
+- [ ] Re-run `TestSeekPositionUsesLongLetCoercion` and `TestRandomGetUDTStreamTruncationPreservesDestination` locally; confirm the latter ends at byte 21 after a 5-byte UDT payload in record 2.
+- [ ] Continue diagnosing `TestResumeLabelTargetsNestedIfLabel`. Current remote resolver searches activation/frame/GoSub snapshots and nested branches, but the supplied failure text omits the candidate diagnostics present on current `main`; capture local HEAD and full current error to reconcile the checkout before changing label resolution.
+- [ ] Run focused interpreter tests and full `go test ./... -json -timeout=300s` locally. This GitHub-only session cannot execute Go tests; CI/Actions ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Binary Seek Long ties-to-even | Production conversion path correct; Byte test accessor corrected | 100% code |
+| Random stream UDT cursor after successful Get | Cursor now advances by decoded payload width, not record padding | 100% code / local verification pending |
+| Random truncated UDT Get destination atomicity | Existing read-error early return retained | 95% |
+| Resume nested If label | Candidate-source mismatch still unresolved | 97% |
+| Focused/full local Go tests | Not executable in this environment | 0% |
+
+No CI/Actions results were consulted. No test pass is claimed until the updated local checkout runs the focused tests.
+---
+
 ## 2026-12-26 — Follow-up: latest report does not include committed diagnostics
 
 - [x] Recorded latest user baseline: 252 failures; the same three representative failures remain.
