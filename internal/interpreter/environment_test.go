@@ -1766,6 +1766,7 @@ func (o *environmentOwnedObject) Close() error {
 		return errors.New("simulated COM Release failure")
 	}
 	o.closed = true
+	o.state.clones--
 	o.state.releases++
 	return nil
 }
