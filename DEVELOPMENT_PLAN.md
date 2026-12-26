@@ -10045,3 +10045,20 @@ No CI/Actions results were consulted.
 | Focused/full Go tests | 0% | Not run in this GitHub editing environment |
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Follow-up: Property Get ByRef write-back and concurrent cycle release
+
+- [x] Fix direct class Property Get ByRef argument resolution: when a zero-index Property Get has a matching Property Let/Set accessor, resolve it to the same live property proxy used for indexed-property arguments. Reassignment now routes through the setter; read-only getters remain non-assignable. This targets `TestInterfaceValuedPropertyGetPassedByRefWritesBackThroughSetter`.
+- [x] Recheck `TestImplementsOptionalIndexedPropertyUsesContractDefault` against current `main`: the setter fixture is already corrected to store `replacement` without adding the index a second time (commit `9d685145`). The reported value 44 therefore came from a test checkout that did not include that commit; do not add a second behavioral workaround.
+- [ ] Continue work on `TestThreeMutuallyOwnedClassInstancesUnwindWithConcurrentRoots`. Current failure mechanism: when a cycle edge releases an instance whose disposal is already in progress, `disposeUnderPanicBoundary` deliberately returns `ErrClassInstanceDisposalInProgress`; that error remains attached to the owning Environment cleanup queue. The currently active disposal can then be blocked by its child Environment, creating a cross-instance teardown dependency cycle. A safe fix needs coordinated deferred retries after active disposals unwind, while preserving the invariant that in-flight releases never look completed. No lifecycle semantics weakened in this change.
+- [ ] Run focused interface and cycle tests, race-enabled cycle test, then full `go test ./... -json -timeout=300s`. Go tests are not executable in this GitHub editing environment; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Direct Property Get ByRef setter write-back | 100% | Existing regression path now resolves through setter proxy; local execution pending |
+| Optional indexed interface property fixture | 100% | Corrected on current main; reported 44 is stale relative to HEAD |
+| Three-instance concurrent cycle cleanup | 65% | Reentrancy dependency cycle identified; coordinated retry still needed |
+| Focused/full Go tests | 0% | Not run in this GitHub editing environment |
+
+No CI/Actions results were consulted.

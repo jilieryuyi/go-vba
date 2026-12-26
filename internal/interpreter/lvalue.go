@@ -109,6 +109,9 @@ func (c *EvaluationContext) resolveLValueCached(expression ast.Expression, cache
 				return nil, err
 			}
 			if instance, ok := object.(*classInstance); ok && instance.findProcedure(node.Name, ast.PropertyGetProcedure) != nil {
+				if cell, handled, cellErr := classIndexedPropertyCell(c, instance, node.Name, nil); handled {
+					return cell, cellErr
+				}
 				return nil, fmt.Errorf("%w: Property Get %s is a value expression, not caller storage", ErrInvalidAssignment, node.Name)
 			}
 			if cell, handled, cellErr := c.registeredExternalPropertyCell(object, node.Name, nil, cache); handled {
@@ -159,6 +162,14 @@ func (c *EvaluationContext) resolveLValueCached(expression ast.Expression, cache
 		}
 		if instance, ok := object.(*classInstance); ok {
 			if instance.findProcedure(node.Name, ast.PropertyGetProcedure) != nil {
+				// A Property Get with a matching Let/Set accessor is a writable
+				// VBA property location when passed ByRef. Resolve it through the
+				// same live proxy used for indexed properties so reassignment of
+				// the callee parameter writes back through the setter. A getter
+				// without an assignment accessor remains an r-value.
+				if cell, handled, cellErr := classIndexedPropertyCell(c, instance, node.Name, nil); handled {
+					return cell, cellErr
+				}
 				return nil, fmt.Errorf("%w: Property Get %s is a value expression, not caller storage", ErrInvalidAssignment, node.Name)
 			}
 			return instance.memberCell(node.Name), nil
