@@ -1813,6 +1813,31 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 		return fmt.Errorf("external type library registration: nil evaluation context")
 	}
 	for _, library := range libraries {
+		if library == nil {
+			return fmt.Errorf("external type library registration: nil Type Library")
+		}
+		// Report unsupported setter ParamArray signatures through the
+		// interpreter's argument-validation contract before the generic
+		// typelib validator reports the broader accessor-shape violation.
+		for _, externalType := range library.Types {
+			for _, member := range externalType.Members {
+				if member.Kind != typelib.MemberProperty ||
+					(member.InvokeKind != typelib.InvokePropertyPut && member.InvokeKind != typelib.InvokePropertyPutRef) {
+					continue
+				}
+				for i := len(member.Parameters) - 1; i >= 0; i-- {
+					parameter := member.Parameters[i]
+					if parameter.IsLCID || parameter.IsRetval {
+						continue
+					}
+					if parameter.IsParamArray {
+						return fmt.Errorf("%w: external type library registration: type %q: property %q cannot use its final ParamArray parameter %q as the assigned value",
+							ErrUnsupportedArgument, externalType.Name, member.Name, parameter.Name)
+					}
+					break
+				}
+			}
+		}
 		if err := library.Validate(); err != nil {
 			return fmt.Errorf("external type library registration: %w", err)
 		}
@@ -2309,6 +2334,9 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 			}
 			if enum, _ := current.lookupEnumType(item.name); enum != nil {
 				return fmt.Errorf("external type library registration: object type %s conflicts with an Enum", item.name)
+			}
+			if _, exists := current.externalEnums[item.key]; exists {
+				return fmt.Errorf("external type library registration: object type %s conflicts with a registered external Enum", item.name)
 			}
 		}
 		for _, item := range pending {
