@@ -832,7 +832,11 @@ func (c *EvaluationContext) registerClassModuleWithIdentity(module *ast.Module, 
 	for _, interfaceName := range module.Implements {
 		contract, err := c.resolveImplementedInterface(interfaceName)
 		if err != nil {
-			return fmt.Errorf("%w: %s implements %s: %v", ErrInvalidInterfaceImplementation, module.Name, interfaceName, err)
+			// resolveImplementedInterface already supplies the compatibility
+			// ErrInvalidInterfaceImplementation wrapper when appropriate.
+			// Preserve its complete error chain so retryable registry-busy
+			// errors remain discoverable through errors.Is.
+			return fmt.Errorf("%s implements %s: %w", module.Name, interfaceName, err)
 		}
 		identity := classDefinitionIdentityKey(contract.projectIdentity, contract.module.Name)
 		if identity == "" || seenInterfaces[identity] {
@@ -2850,6 +2854,14 @@ func (o *classInstance) hostMemberArgumentWithArrayMetadata(parameter *ast.Param
 }
 
 func (o *classInstance) bindHostMemberArguments(procedure *ast.ProcedureDeclaration, values []runtime.Variant) ([]procedureArgument, []int, error) {
+	return o.bindHostMemberArgumentsWithReferenceSlots(procedure, values, nil)
+}
+
+// bindHostMemberArgumentsWithReferenceSlots performs the ordinary arity and
+// Optional binding while leaving caller-owned ByRef slots as value snapshots.
+// invokeNamedProcedure replaces those placeholders with typed reference-backed
+// cells after it has validated and snapshotted the actual references.
+func (o *classInstance) bindHostMemberArgumentsWithReferenceSlots(procedure *ast.ProcedureDeclaration, values []runtime.Variant, referenceSlots map[int]bool) ([]procedureArgument, []int, error) {
 	if procedure == nil {
 		return nil, nil, fmt.Errorf("%w: invalid class member procedure", ErrUnsupportedArgument)
 	}
@@ -2917,11 +2929,19 @@ func (o *classInstance) bindHostMemberArguments(procedure *ast.ProcedureDeclarat
 	for i := 0; i < fixedCount; i++ {
 		parameter := parameters[i]
 		if i < providedFixed && values[i].Kind() != runtime.MissingKind {
-			argument, err := o.hostMemberArgument(parameter, values[i])
-			if err != nil {
-				return nil, nil, err
+			if referenceSlots[i] {
+				// The caller reference is validated and converted by the
+				// reference-aware staging path in invokeNamedProcedure. Do not
+				// send this placeholder through hostMemberArgument, which treats
+				// the snapshot as a standalone ByRef value and rejects it.
+				arguments[i] = procedureArgument{value: values[i].Clone()}
+			} else {
+				argument, err := o.hostMemberArgument(parameter, values[i])
+				if err != nil {
+					return nil, nil, err
+				}
+				arguments[i] = argument
 			}
-			arguments[i] = argument
 			inputPositions[i] = i
 			continue
 		}
@@ -3491,7 +3511,19 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 			values[parameterIndex] = current.Clone()
 		}
 		values = append(values, extras...)
-		bound, _, err := o.bindHostMemberArguments(procedure, values)
+		referenceSlots := make(map[int]bool)
+		for parameterIndex, inputIndex := range positions {
+			if inputIndex < 0 || parameterIndex >= len(parameters) {
+				continue
+			}
+			parameter := parameters[parameterIndex]
+			if parameter != nil && parameter.Passing == ast.ByRef &&
+				!isScalarSetterValueParameter(parameterIndex, parameter) &&
+				supplied[inputIndex].Reference != nil && hasReferenceSnapshot[parameterIndex] {
+				referenceSlots[parameterIndex] = true
+			}
+		}
+		bound, _, err := o.bindHostMemberArgumentsWithReferenceSlots(procedure, values, referenceSlots)
 		if err != nil {
 			return runtime.Variant{}, updated, err
 		}
