@@ -2720,6 +2720,23 @@ func (o *classInstance) hostMemberArgumentWithReferenceSnapshot(parameter *ast.P
 	return o.hostMemberArgumentWithArrayMetadata(parameter, value, reference, snapshot, nil)
 }
 
+// hostMemberParameterDefault resolves custom parameter declarations in the
+// owning class module. Host calls are prepared before invokeBound installs the
+// class frame, so the class-private UDT/Enum scope must be made explicit here.
+func (o *classInstance) hostMemberParameterDefault(reference *ast.TypeReference) (runtime.Variant, runtime.Kind, bool, error) {
+	if o == nil || o.context == nil || o.class == nil {
+		return variableDefault(reference)
+	}
+	previousModule, previousScope := o.context.currentModule, o.context.declarationScope
+	o.context.currentModule = nil
+	o.context.declarationScope = classDeclarationScope(o.class)
+	defer func() {
+		o.context.currentModule = previousModule
+		o.context.declarationScope = previousScope
+	}()
+	return o.context.variableDefaultForType(reference, make(map[string]bool))
+}
+
 // hostMemberArgumentWithArrayMetadata binds a ByRef cell while preserving the
 // Host array's declaration metadata. Metadata is supplied from invocation
 // preflight so this helper never performs an additional adapter callback.
@@ -2733,7 +2750,7 @@ func (o *classInstance) hostMemberArgumentWithArrayMetadata(parameter *ast.Param
 	case ast.ByRef:
 		cell := &variable{name: parameter.Name, value: value.Clone(), temporary: reference == nil}
 		if arrayMetadata == nil && parameter.Type != nil {
-			_, declaredKind, typed, typeErr := variableDefault(parameter.Type)
+			_, declaredKind, typed, typeErr := o.hostMemberParameterDefault(parameter.Type)
 			if typeErr != nil {
 				return procedureArgument{}, fmt.Errorf("parameter %s type: %w", parameter.Name, typeErr)
 			}
