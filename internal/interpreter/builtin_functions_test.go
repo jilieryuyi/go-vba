@@ -1841,8 +1841,9 @@ func TestArrayBuiltinPreflightsAllArgumentsBeforeEvaluation(t *testing.T) {
 
 func TestArrayBuiltinTransfersSuccessfulObjectArgumentsToResult(t *testing.T) {
 	state := &arrayBuiltinReferenceState{}
+	source := &arrayBuiltinObjectReference{state: state}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(&arrayBuiltinObjectReference{state: state})); err != nil {
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(source)); err != nil {
 		t.Fatal(err)
 	}
 	value, err := ctx.Evaluate(parseExpressionForContext("Array(obj)"))
@@ -1852,8 +1853,19 @@ func TestArrayBuiltinTransfersSuccessfulObjectArgumentsToResult(t *testing.T) {
 	if value.Kind() != runtime.ArrayKind {
 		t.Fatalf("Array result kind = %s, want Array", value.Kind())
 	}
+	element, err := value.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatalf("read Array result element: %v", err)
+	}
+	object, err := element.Object()
+	if err != nil || object == source {
+		t.Fatalf("Array result element = %p, err=%v; want an independently retained object reference", object, err)
+	}
+	if state.clones < 2 {
+		t.Fatalf("object reference clone count before result cleanup = %d, want environment and Array ownership clones", state.clones)
+	}
 	if !runtime.HasOwnedObjectReferences(value) {
-		t.Fatal("Array result did not retain the evaluated object's ownership")
+		t.Fatalf("Array result did not retain the evaluated object's ownership (clones=%d releases=%d)", state.clones, state.releases)
 	}
 	if err := runtime.CloseOwnedObjectReferences(value); err != nil {
 		t.Fatalf("close Array result: %v", err)
