@@ -4,6 +4,7 @@ param(
 )
 
 $ErrorActionPreference = "Continue"
+$script:StageResults = New-Object System.Collections.Generic.List[object]
 New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
 
 function Invoke-Captured {
@@ -52,6 +53,7 @@ function Invoke-Captured {
         $stderrText
     ) | Set-Content -Encoding UTF8 $logPath
     "EXIT_CODE=$exitCode" | Set-Content -Encoding UTF8 $exitPath
+    $script:StageResults.Add([pscustomobject]@{ Name = $Name; ExitCode = [int]$exitCode; Stdout = $stdoutPath; Stderr = $stderrPath })
     Write-Host ("{0}: exit {1} (stdout: {2}; stderr: {3})" -f $Name, $exitCode, $stdoutPath, $stderrPath)
 }
 
@@ -83,6 +85,29 @@ Invoke-Captured -Name "windows-recovery-root-focused" -Executable "go" -Argument
 Invoke-Captured -Name "full-test-json" -Executable "go" -Arguments @("test", "./...", "-json", "-timeout=300s")
 Invoke-Captured -Name "full-test-plain" -Executable "go" -Arguments @("test", "./...", "-count=1", "-timeout=300s", "-v")
 
+$summaryPath = Join-Path $OutputDirectory "diagnostic-summary.txt"
+$failedStages = @($script:StageResults | Where-Object { $_.ExitCode -ne 0 })
+$summaryLines = @("GO TEST DIAGNOSTIC SUMMARY", "DATE=$(Get-Date -Format o)", "STAGE_COUNT=$($script:StageResults.Count)", "FAILED_STAGE_COUNT=$($failedStages.Count)", "")
+foreach ($stage in $script:StageResults) {
+    $summaryLines += ("{0}: exit {1}" -f $stage.Name, $stage.ExitCode)
+    $summaryLines += ("  stdout: {0}" -f $stage.Stdout)
+    $summaryLines += ("  stderr: {0}" -f $stage.Stderr)
+}
+if ($failedStages.Count -gt 0) {
+    $summaryLines += ""
+    $summaryLines += ("FIRST_FAILED_STAGE={0}" -f $failedStages[0].Name)
+    $summaryLines += ("FIRST_FAILED_EXIT_CODE={0}" -f $failedStages[0].ExitCode)
+} else {
+    $summaryLines += ""
+    $summaryLines += "FIRST_FAILED_STAGE=none"
+}
+$summaryLines | Set-Content -Encoding UTF8 $summaryPath
+Write-Host ("Diagnostic summary: {0}" -f $summaryPath)
+if ($failedStages.Count -gt 0) {
+    Write-Host ("First failed stage: {0} (exit {1})" -f $failedStages[0].Name, $failedStages[0].ExitCode)
+} else {
+    Write-Host "All diagnostic stages exited successfully."
+}
 Write-Host ""
 Write-Host "Diagnostic logs saved to: $OutputDirectory"
 $archivePath = "$OutputDirectory.zip"
