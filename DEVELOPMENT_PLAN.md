@@ -12799,3 +12799,10 @@ Latest user-supplied local result: `go test ./... -json -timeout=300s` failed wi
 - [x] Reused the existing regression tests TestPutRejectsUnopenedFileBeforeEvaluatingDataExpression, TestGetRejectsUnopenedFileBeforeResolvingTarget, and TestSeekRejectsUnopenedFileBeforeEvaluatingPosition in builtin_file_io_test.go; no new test file created.
 - [ ] Run the three focused regressions, interpreter package, and full suite.
 - Implementation committed as ab0fb3bb6329b273d24be72f32033ab96eddeea5. The user's latest baseline is 97 failures; this fix addresses the three newly reported cases only. No local Go test execution is available in this session, so tests are not claimed as passing. CI/Actions were not consulted.
+## 2026-12-26 — Repeated Put/Get/Seek error-52 diagnostics
+
+- [x] Rechecked live main HEAD: 9969d0ef95c1a7b601190398c16dbeae25517483.
+- [x] Re-fetched internal/interpreter/context.go (blob SHA 80820e846da004616931176afa4aacf57feb8da0); executePutFile, executeGetFile, and executeSeekFile all wrap ErrBadFileNumber before evaluating their later operands.
+- [x] Re-fetched internal/interpreter/runtime_errors.go (blob SHA 633aa38dcb56fd3566a4dec54380ea0dee6156b5); interpreterErrorNumber maps ErrBadFileNumber to VBA error 52.
+- [ ] User test workspace must be synchronized to 9969d0ef95c1a7b601190398c16dbeae25517483 and the three focused regressions rerun. The identical error-5 output does not reflect the current main implementation.
+- No additional source change in this follow-up to avoid duplicating the already-committed fix. No local Go tests were run here; no test pass is claimed. CI/Actions were not consulted.
