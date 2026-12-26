@@ -1193,7 +1193,12 @@ func invokeExternalEventHandler(c *EvaluationContext, arguments []runtime.Varian
 	defer func() {
 		result = errors.Join(result, closeExternalEventArguments(c, arguments))
 	}()
-	return invokeEventHandler(handler, arguments)
+	// Do not convert panics here. For GoVBA class events, RaiseEvent's
+	// invokeEventHandler is the correct boundary; for external event sources,
+	// invokeHostEventCallback must see the original panic so it can attach the
+	// host callback boundary context. The caller selects the appropriate
+	// boundary based on how the event was entered.
+	return handler(arguments)
 }
 
 // closeExternalEventArguments releases in reverse acquisition order. A failed
