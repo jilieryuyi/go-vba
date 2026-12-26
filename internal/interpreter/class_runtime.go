@@ -740,9 +740,9 @@ func (c *EvaluationContext) registerClassModuleWithIdentity(module *ast.Module, 
 		return err
 	}
 	key := normalizeIdentifier(module.Name)
-	if existing := c.classes[key]; existing != nil {
-		return fmt.Errorf("%w: class %s from project %s conflicts with existing class from project %s; identity-qualified lookup is required",
-			ErrDuplicateProcedure, module.Name, projectIdentity, existing.projectIdentity)
+	identityKey := classDefinitionIdentityKey(projectIdentity, module.Name)
+	if c.classesByIdentity != nil && c.classesByIdentity[identityKey] != nil {
+		return fmt.Errorf("%w: class identity %s", ErrDuplicateProcedure, identityKey)
 	}
 	classOptions := c.Options
 	if len(module.Options) > 0 {
@@ -850,14 +850,14 @@ func (c *EvaluationContext) registerClassModuleWithIdentity(module *ast.Module, 
 		return err
 	}
 	definition.defaultMember = defaultMember
-	c.classes[key] = definition
+	// The legacy unqualified index can represent only one definition per VBA
+	// name. Keep its first registration stable; project-bound New expressions
+	// and adapters resolve through the identity index below.
+	if c.classes[key] == nil {
+		c.classes[key] = definition
+	}
 	if c.classesByIdentity == nil {
 		c.classesByIdentity = make(map[string]*classDefinition)
-	}
-	identityKey := classDefinitionIdentityKey(definition.projectIdentity, module.Name)
-	if existing := c.classesByIdentity[identityKey]; existing != nil {
-		delete(c.classes, key)
-		return fmt.Errorf("%w: class identity %s", ErrDuplicateProcedure, identityKey)
 	}
 	c.classesByIdentity[identityKey] = definition
 	return nil
