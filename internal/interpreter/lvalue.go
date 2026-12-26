@@ -701,34 +701,44 @@ func classNamedDefaultMemberCell(context *EvaluationContext, instance *classInst
 	if err != nil {
 		return nil, err
 	}
-	identityArguments := make([]semantic.ExternalArgument, len(arguments))
-	for i, argument := range arguments {
-		if argument == nil {
-			return nil, fmt.Errorf("%w: default-member argument %d is invalid", ErrUnsupportedArgument, i+1)
-		}
-		identityArguments[i] = semantic.ExternalArgument{Name: argument.Name}
+	evaluated, values, err := context.evaluateDefaultMemberArguments(arguments)
+	if err != nil {
+		return nil, err
+	}
+	owned, err := context.retainLValueVariantSnapshots(values)
+	if err != nil {
+		return nil, err
+	}
+	copied := make([]HostCallArgument, len(evaluated))
+	identityArguments := make([]semantic.ExternalArgument, len(evaluated))
+	for i, argument := range evaluated {
+		copied[i] = HostCallArgument{Name: argument.Name, Value: owned[i], Reference: argument.Reference}
+		identityArguments[i] = semantic.ExternalArgument{Name: argument.Name, Value: owned[i]}
 	}
 	cell := context.attachProxyRevision(&variable{
 		name: "(class named default member)",
 		referenceIdentity: externalPropertyReferenceIdentity(instance, nil, "(default member)", identityArguments),
 		readValue: func() (runtime.Variant, error) {
-			evaluated, _, evaluateErr := context.evaluateDefaultMemberArguments(arguments)
-			if evaluateErr != nil {
-				return runtime.Variant{}, evaluateErr
-			}
-			callArguments := make([]HostCallArgument, len(evaluated))
-			for i, argument := range evaluated {
-				callArguments[i] = HostCallArgument{Name: argument.Name, Value: argument.Value, Reference: argument.Reference}
-			}
-			value, _, invokeErr := instance.InvokeDefaultMemberWithNamedArguments(callArguments)
+			value, _, invokeErr := instance.InvokeDefaultMemberWithNamedArguments(copied)
 			return value, invokeErr
 		},
 		writeValue: func(value runtime.Variant, kind ast.AssignmentKind) error {
-			// Keep the original AST index expressions. The source-level binder
-			// resolves each ByRef location once and binds it directly to the
-			// setter frame; converting through HostCallArgument would detach
-			// expression-backed l-values and can turn them into literal targets.
-			return instance.assignPropertyWithArguments(defaultName, arguments, value, nil, kind, context)
+			procedureKind := ast.PropertyLetProcedure
+			if kind == ast.SetAssignment {
+				procedureKind = ast.PropertySetProcedure
+			}
+			procedure := instance.findProcedure(defaultName, procedureKind)
+			if procedure == nil || len(procedure.Parameters) == 0 {
+				return fmt.Errorf("%w: default Property %s has no matching assignment accessor", ErrUnsupportedMember, defaultName)
+			}
+			valueParameter := procedure.Parameters[len(procedure.Parameters)-1]
+			if valueParameter == nil {
+				return fmt.Errorf("%w: default Property %s has an invalid value parameter", ErrUnsupportedArgument, defaultName)
+			}
+			callArguments := cloneHostCallArguments(copied)
+			callArguments = append(callArguments, HostCallArgument{Name: valueParameter.Name, Value: value})
+			_, assignErr := instance.AssignDefaultPropertyWithNamedArguments(callArguments, kind)
+			return assignErr
 		},
 	})
 	return cell, nil
