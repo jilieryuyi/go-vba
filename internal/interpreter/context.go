@@ -6195,7 +6195,7 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 	if len(targetKinds) > 0 {
 		targetKind = targetKinds[0]
 	}
-	if first == '"' && targetKind != runtime.StringKind {
+	if first == '"' && targetKind != runtime.StringKind && targetKind != runtime.EmptyKind {
 		// A quoted field assigned to a non-String/non-Variant target leaves
 		// that destination at its declared default value. Consume doubled
 		// quotes as part of the field rather than mistaking one for its end.
