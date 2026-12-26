@@ -8960,3 +8960,21 @@ No Go tests were run locally and no passing result is claimed.
 | Focused/full Go tests | Not executable in this environment | 0% |
 
 No source implementation was changed in this pass because the repeated output still conflicts with the current checked-in fixture and diagnostics. No Go test pass is claimed.
+
+
+## 2026-12-26 — Partial Binary Variant payload, truncated Random UDT descriptor, and nested Resume snapshot
+
+- [x] Binary dynamic Variant-array Get now records the payload start before reading each element. When a physical EOF truncates that payload, it restores the stream cursor and Binary Loc to the payload boundary while preserving the incomplete-Get flag. The already-read complete Variant descriptor remains consumed; destination assignment remains transactional because the array is only published after all elements decode.
+- [x] Corrected the Random UDT malformed-descriptor test fixture. A 4-byte "truncated dimension" descriptor was previously copied into a 26-byte record, where zero padding completed a valid dimension descriptor. That is not a truncated stream. The case now uses a 4-byte Random record so the decoder sees the actual short descriptor; other overflow cases retain their 26-byte record.
+- [x] Named Resume no longer clears the immutable procedure statement/label snapshot immediately after taking recovery. The snapshot remains available to the procedure-completion validator after Resume has switched the active frame to a nested branch tail. The snapshot is still scoped to the owning procedure activation and is released with the execution frame.
+- [ ] Run the focused regression tests: `TestBinaryGetPartialDynamicVariantArrayPreservesAllDestinationElements`, `TestRandomGetDynamicUDTArrayMalformedDescriptorMatrixPreservesDestination`, and `TestResumeLabelTargetsNestedIfLabel`.
+- [ ] Run `go test ./internal/interpreter` and `go test ./...` after focused tests pass. Go tests cannot be executed in this environment; CI/Actions remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Binary Variant-array truncated payload cursor | Code updated to rewind incomplete payload bytes and retain incomplete-Get state | 100% code, unverified |
+| Random UDT truncated dimension fixture | Uses a physically short record instead of zero-padded descriptor bytes | 100% code, unverified |
+| Nested If named Resume completion | Procedure activation label snapshot retained through deferred validation | 100% code, unverified |
+| Focused/full Go tests | Awaiting execution in Go-enabled checkout | 0% |
+
+No Go tests were run in this environment; no passing result is claimed.
