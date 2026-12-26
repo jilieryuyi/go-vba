@@ -1056,6 +1056,24 @@ func (layout VBAUDTStreamLayout) DecodeRandom(data []byte) (map[string]runtime.V
 	return layout.DecodeRandomWithCodec(data, VBAASCIIFileTextCodec{})
 }
 
+// vbaUDTStreamLayoutContainsDynamicArray reports whether a UDT contains a
+// dynamic array at any nesting depth. A parent must use the same transactional
+// failure contract as a child whose variable-length payload is part of it.
+func vbaUDTStreamLayoutContainsDynamicArray(layout VBAUDTStreamLayout) bool {
+	for _, field := range layout.Fields {
+		if field.DynamicArray {
+			return true
+		}
+		if field.Nested != nil && vbaUDTStreamLayoutContainsDynamicArray(*field.Nested) {
+			return true
+		}
+		if field.ElementNested != nil && vbaUDTStreamLayoutContainsDynamicArray(*field.ElementNested) {
+			return true
+		}
+	}
+	return false
+}
+
 func (layout VBAUDTStreamLayout) DecodeRandomWithCodec(data []byte, codec VBAFileTextCodec) (map[string]runtime.Variant, int, error) {
 	validated, err := NewVBAUDTStreamLayout(layout.Name, layout.Fields)
 	if err != nil { return nil, 0, err }
@@ -1065,13 +1083,7 @@ func (layout VBAUDTStreamLayout) DecodeRandomWithCodec(data []byte, codec VBAFil
 	// payloads. Treat a UDT containing one as a decode transaction: publishing
 	// a consumed prefix after a later member fails would expose a record whose
 	// dynamic member was already accepted but whose enclosing value is invalid.
-	containsDynamicArray := false
-	for _, field := range validated.Fields {
-		if field.DynamicArray {
-			containsDynamicArray = true
-			break
-		}
-	}
+	containsDynamicArray := vbaUDTStreamLayoutContainsDynamicArray(validated)
 	offset := 0
 	for _, field := range validated.Fields {
 		if offset > len(data) { return nil, 0, fmt.Errorf("VBA UDT stream %s.%s: invalid stream offset", layout.Name, field.Name) }
