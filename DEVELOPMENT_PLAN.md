@@ -14198,3 +14198,47 @@ Latest user-local run reports 31 failing tests. The three retained failures were
 | Remaining 28 failures | 0% | Pending diagnostics | Not triaged |
 
 Remote editing session did not execute Go tests. CI/Actions are ignored. No test pass is claimed.
+
+
+---
+
+## 2026-12-26 — Continue Automation Events regressions (30 reported)
+
+Latest local report: 30 failures. The three retained failures identify three distinct runtime/metadata gaps.
+
+### AE. Source-interface writable direction metadata
+
+- [x] Root cause: the generic Type Library validator applied the ordinary dispatch ByRef-bit invariant to source-interface event parameters, despite the COM direction being sufficient to describe a writable event parameter.
+- [x] Scope the strict ByRef-bit requirement to non-source-interface Type Library members. Source-interface [out]/[in,out] parameters validate by direction; WithEvents handler validation still requires the corresponding VBA handler parameter to be ByRef.
+- [x] Remove the earlier registration-time snapshot-normalization workaround; keep registration metadata unchanged.
+- [x] Add a focused typelib model regression for direction-only source event parameters while retaining strict validation for ordinary dispatch members.
+- [ ] Run the source-interface model regression and `TestWithEventsRejectsByValHandlerForWritableAutomationParameter`.
+
+### AE. Event argument binding and Err state
+
+- [x] Root cause: an Automation [in,out] ByRef argument with a String runtime value could enter a Long handler cell without validating the incoming storage kind.
+- [x] Validate incoming writable [in,out] event argument storage against the handler's declared VBA parameter kind before invoking the handler or allowing write-back.
+- [x] Return the binding error through the existing host callback boundary so `recordRuntimeError` updates VBA Err; the staged reference remains uncommitted on failure.
+- [ ] Run `TestWithEventsAutomationArgumentBindingFailureUpdatesErrWithoutWriteBack` and adjacent Automation ByRef/write-back tests.
+
+### AE. Missing Optional event arguments
+
+- [x] Root cause: external Automation Missing placeholders were passed to the Host binder as Missing, bypassing evaluation of the VBA handler's own Optional default expression.
+- [x] Evaluate the handler's Optional default with `bindOptionalClassProcedureArgument` in the declaring class scope before invoking the handler.
+- [x] Retain and release temporary default Variants through the callback boundary, preserving cleanup errors.
+- [x] Read the test field through `Environment.localCell` rather than depending on the Environment's private normalized map representation.
+- [ ] Run `TestWithEventsAutomationMissingArgumentUsesHandlerOptionalDefault` and class Optional-default integration tests.
+
+### Remaining failures
+
+- [ ] Obtain the complete 30-failure diagnostics; only three latest failures were supplied.
+- [ ] Triage the remaining 27 failures by module without weakening assertions.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Source-interface direction-only writable metadata | 100% | Pending | Implemented |
+| Event ByRef incoming storage-kind validation and Err update | 100% | Pending | Implemented |
+| Handler Optional default evaluation | 100% | Pending | Implemented |
+| Remaining 27 failures | 0% | Pending full diagnostics | Not triaged |
+
+No Go tests were executed in this remote GitHub editing session. Do not treat source edits as test-verified. CI/Actions remain ignored.
