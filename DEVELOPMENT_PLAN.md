@@ -1,3 +1,25 @@
+## 2026-12-26 — Re-triage latest 254-failure report
+
+- [x] Recorded latest user baseline: 254 failures. The three visible failures are now Random stream UDT round-trip (second Byte remains zero), Random truncated UDT Get destination mutation, and Resume to nested If label. CI/Actions ignored.
+- [x] Rechecked the exact current `main` implementation for Random Get: `GetFileRecord` returns the partial buffer plus an EOF error on short records; `executeGetFile` checks that error and returns before the UDT decoder or `cell.assignValue`. This code path should preserve the target. Do not add a speculative destination rollback around a path that does not assign it.
+- [x] Rechecked Random stream UDT serialization: `executePutFile` obtains the UDT field map and calls `EncodeRandomWithCodec`; that encoder iterates declaration order and appends each field's encoded bytes. The new round-trip failure therefore needs a local observation of the actual field map/encoded record bytes to distinguish stale checkout, field mutation/lookup, or stream write behavior.
+- [x] Rechecked named Resume: activation snapshots both the statement slice and a top-level label index; the Resume resolver also calls `nestedBranchTarget` on each candidate statement stream. The failing test's own precondition confirms that helper finds `Recovery` in the parsed procedure AST. The remaining gap is which stream reaches the resolver at runtime, not simply a missing label-index build.
+- [ ] Obtain local `git rev-parse HEAD` and `git status --short` from the test checkout, plus the local diff for `context.go`, `vba_udt_layout.go`, and `binary_file_io.go`. The remote paths above are internally consistent with the intended early-return/label-search behavior, but the reported outcomes do not match them.
+- [ ] If checkout matches remote `main`, add narrowly scoped diagnostics to the existing tests (no new files): Random Put field values + encoded bytes + record bytes; Random Get error path and target field snapshot; Resume candidate source lengths, labels, and nested lookup result. Remove diagnostics after fixing the actual discrepancy.
+- [ ] Continue focused tests and full `go test ./... -json -timeout=300s` locally. Tests not run in this GitHub-only environment; CI/Actions ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Random stream UDT field round-trip | Encoder and call path reviewed; actual serialized second field unresolved | 85% |
+| Random truncated UDT Get destination | Current remote path returns before decode/assignment; discrepancy unresolved | 90% |
+| Binary composite EOF prefix | Previous code correction retained; local verification pending | 100% code |
+| Resume nested If label | Snapshot and nested resolver both exist; runtime candidate stream unresolved | 95% |
+| Focused/full local Go tests | Not executable in this environment | 0% |
+
+No source behavior was changed in this triage pass: the new failures do not yet identify a safe code correction, and speculative changes could weaken the already-established UDT atomicity and Resume invariants.
+
+---
+
 ## 2026-12-26 — Follow-up: Binary EOF prefix condition and procedure label indexing
 
 - [x] Recorded latest user baseline: 254 failures (down from 255). The same three visible regressions remain; CI/Actions ignored.
