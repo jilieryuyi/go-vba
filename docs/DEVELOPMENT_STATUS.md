@@ -3982,3 +3982,24 @@ Commits: `dfc481b627e86b995dfba391b8c95d960e35352f`, `62a6806c670acd1d3e71843e1c
 | Focused/full local tests | 0% | 0% | Not run |
 
 Commits: `9f703ec4a35e18c29136642e7c427a2ab899a5b5`, `03ec29464be1b2a4fcdfb9bd29860f214b125407`.
+
+
+## 2026-12-26 — VT_UNKNOWN ByRef duplicate AddRef correction
+
+- [x] Changed non-initial VT_UNKNOWN ByRef output decoding to adopt the native cell's existing output reference rather than AddRef and immediately Release it.
+- [x] Kept the native pointer in its cell if adoption fails and compensating Release also fails; clear the cell only after successful adoption or Release.
+- [x] Relied on the ByRef publication transaction's single clone to establish the independent cell-owned lease. The adopted pending wrapper's lease is transferred to caller storage after successful writeback.
+- [x] Reused existing tests in automation_dispatch_windows_test.go and automation_byref_windows_test.go; no new test file.
+- [ ] Run focused Windows/amd64 tests: go test ./internal/runtime -run 'TestBuildNativeDISPPARAMSInterfaceAliasBalancesNonNullObjectReferences|TestBuildNativeDISPPARAMSNonNullInterfaceAliasRetriesWritebackWithoutExtraAddRef|TestBuildNativeDISPPARAMSUnknownAliasRetriesPendingReleaseAfterWritebackFailure|TestNativeAutomationUnknownByRefClose(DisposesPendingAfterWritebackFailure|RetriesPendingReleaseFailure)$' -count=1.
+- [ ] Run full go test ./... after focused tests. Tests were not run in this session; no pass is claimed. Ignore CI/Actions.
+- [ ] Obtain the other 111 failure diagnostics from the reported run.
+
+| Item | Code progress | Verification | Status |
+|---|---:|---:|---|
+| VT_UNKNOWN native output adoption | 100% | 0% | Implemented |
+| Shared alias AddRef balance | 100% | 0% | Implemented |
+| Writeback retry / pending Release retry | 100% | 0% | Existing paths retained; 0% verified locally |
+| Remaining 111 failures | 0% | 0% | Await diagnostics |
+| Focused/full local tests | 0% | 0% | Not run |
+
+Commit: 7295314a59689a95c3ca595aa78cdb12d2ff5ffe.
