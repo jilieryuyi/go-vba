@@ -11201,3 +11201,20 @@ The repeated local run still reports the same 128 failures, so neither previous 
 | Nested indexed Property ByRef forwarding | 91% | 0% | 0% | Open |
 | Failed Class_Initialize cleanup | 94% | 0% | 0% | Open |
 | Full Go tests | N/A | N/A | 0% | Pending local execution |
+
+
+## 2026-12-26 — Superseded Host ByRef input snapshot
+
+The repeated local run still reports 128 failures. Re-auditing `invokeNamedProcedure` found another concrete ownership gap before the staged-cell cleanup: `values[parameterIndex]` is first populated by cloning `HostCallArgument.Value`, then replaced with a clone of the authoritative `reference.Read()` snapshot. For object-containing arrays, the first clone is superseded without being released. The latest patch closes that exact superseded value before assigning the snapshot, and transfers a failed Release to `pendingVariantCleanup` rather than dropping it.
+
+- [x] Release the superseded Host ByRef input placeholder before overwriting it with the authoritative snapshot.
+- [ ] Verify locally with `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences`; this is still unverified and prior local reports did not include this change.
+- [ ] Continue investigating indexed-property writeback. The current proxy captures index arguments and `BindReference` stores the same variable pointer; the remaining `omitted required parameter index` is therefore narrowed to the setter invocation path, but the exact malformed binding is not yet proven.
+- [ ] Continue investigating constructor cleanup duplicate Static attempts; no production change made without identifying the extra ownership edge.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Host typed-object-array CAS cleanup | 100% — superseded `HostCallArgument.Value` clone identified in addition to staged-cell snapshots | 100% — superseded value is explicitly released and failed cleanup is retained | 0% | Fix committed; await local test |
+| Nested indexed Property ByRef forwarding | 93% — setter boundary is the remaining narrowed path | 0% | 0% | Open |
+| Failed Class_Initialize cleanup | 94% | 0% | 0% | Open |
+| Full Go tests | N/A | N/A | 0% | Pending local execution |
