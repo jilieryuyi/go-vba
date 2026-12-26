@@ -891,7 +891,9 @@ func TestNativeDISPPARAMSMixedByRefConflictPublishesNeitherFamily(t *testing.T) 
 	if err := ordinaryCell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(99)}); err != nil { t.Fatal(err) }
 	ownedResult := AutomationValue{VARTYPE: AutomationVTI4, Value: int32(11)}
 	ordinaryResult := AutomationValue{VARTYPE: AutomationVTI4, Value: int32(22)}
+	var scope AutomationResourceScope
 	native := &NativeAutomationDispatchParameters{
+		scope: &scope,
 		ownedByRefTransaction: ownedTx,
 		ordinaryByRefTransaction: ordinaryTx,
 		byReferences: []*NativeAutomationByRefArgument{
@@ -911,6 +913,7 @@ func TestNativeDISPPARAMSMixedByRefConflictPublishesNeitherFamily(t *testing.T) 
 	if gotOrdinary.Value != int32(99) { t.Fatalf("ordinary concurrent value = %#v, want 99", gotOrdinary.Value) }
 	if err := ownedCell.Close(); err != nil { t.Fatal(err) }
 	if err := native.pendingByRefTransaction.RetryCleanup(); err != nil { t.Fatal(err) }
+	if err := scope.Close(); err != nil { t.Fatal(err) }
 }
 
 func TestNativeDISPPARAMSMixedByRefOwnedConflictPublishesNeitherFamily(t *testing.T) {
@@ -925,7 +928,9 @@ func TestNativeDISPPARAMSMixedByRefOwnedConflictPublishesNeitherFamily(t *testin
 	if err := ownedCell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(88)}); err != nil { t.Fatal(err) }
 	ownedResult := AutomationValue{VARTYPE: AutomationVTI4, Value: int32(11)}
 	ordinaryResult := AutomationValue{VARTYPE: AutomationVTI4, Value: int32(22)}
+	var scope AutomationResourceScope
 	native := &NativeAutomationDispatchParameters{
+		scope: &scope,
 		ownedByRefTransaction: ownedTx,
 		ordinaryByRefTransaction: ordinaryTx,
 		byReferences: []*NativeAutomationByRefArgument{
@@ -945,6 +950,7 @@ func TestNativeDISPPARAMSMixedByRefOwnedConflictPublishesNeitherFamily(t *testin
 	if gotOrdinary.Value != int32(2) { t.Fatalf("ordinary family partially published: %#v, want 2", gotOrdinary.Value) }
 	if err := ownedCell.Close(); err != nil { t.Fatal(err) }
 	if err := native.pendingByRefTransaction.RetryCleanup(); err != nil { t.Fatal(err) }
+	if err := scope.Close(); err != nil { t.Fatal(err) }
 }
 
 
