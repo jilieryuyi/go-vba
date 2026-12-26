@@ -4980,7 +4980,11 @@ func (o *classInstance) finishDisposeUnderGuard(deferTemporaryArgumentRetryOptio
 	o.pendingArgumentMu.Lock()
 	pendingArgumentCells := len(o.pendingArgumentCells)
 	o.pendingArgumentMu.Unlock()
-	disposed := !fieldsRemaining && staticLocalsRemaining == 0 &&
+	// A cleanup callback can fail even when the registries appear empty
+	// (for example, a failed constructor rollback whose last child detached
+	// itself while reporting a Release error). Never unregister that instance
+	// until the complete disposal pass has returned without an error.
+	disposed := cleanupErr == nil && !fieldsRemaining && staticLocalsRemaining == 0 &&
 		pendingArgumentCells == 0 && pendingRecovery == 0 && !pendingUnsubscribers
 	o.referenceMu.Lock()
 	o.disposed = disposed
