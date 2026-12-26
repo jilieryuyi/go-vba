@@ -1,3 +1,29 @@
+## 2026-12-26 — Correct Windows COM retry fixture IID and vtable stability
+
+Latest user-provided local result: `go test ./... -json -timeout=300s` failed with 136 tests. The three retained failures are Windows/amd64 COM fixture tests. CI/Actions remain out of scope.
+
+### Changes
+
+- [x] **Generic QueryInterface reentrant Close fixture:** the test requested only `Data1` of a custom IID, while `nativeFixtureQueryInterface` correctly compares the complete GUID. Updated the request to use the complete custom GUID already accepted by the fixture; production IID comparison remains unchanged.
+- [x] **Compensation Release retry fixture:** removed the separate `[3]uintptr` vtable backing and embedded the retryable table in `nativeAutomationDispatchFixtureObject.ownedVTable`, matching the object's lifetime. The restored Release slot reuses the package-level registered fixture callback.
+- [x] **Unexpected QueryInterface output retry fixture:** restored the embedded Release slot using `nativeAutomationDispatchFixtureVTable[2]` rather than allocating another syscall callback during the test. This avoids callback-pool churn and ensures the restored slot is the same stable callback entry used by the normal fixture.
+- [x] Kept the changes in the existing Windows fixture test file. No production code, retry semantics, or reference-count expectations were weakened.
+
+### Commit
+
+- `d628fa82f39957589ccf97f5993bcc41b1f3c057` — `test: stabilize native COM retry fixtures`
+
+### Verification / next step
+
+- [ ] Run focused Windows tests:
+  ```powershell
+  go test ./internal/runtime -run '^(TestNativeAutomationReferenceCloseAllowsReentrantClose|TestNativeAutomationReferenceCompensationRetainsFailedRelease|TestNativeAutomationQueryInterfaceRetainsUnexpectedOutputWhenReleaseFails)$' -count=1 -v
+  ```
+- [ ] Re-run `go test ./... -json -timeout=300s` and report the new retained failures.
+- Go tests were not executable in this editing session; the fixture corrections are committed but are not claimed to pass. The remaining earlier Interpreter ownership/ByRef investigations are still open and should be revisited if they remain in the next run.
+
+---
+
 ## 2026-12-26 — Re-triage ByRef forwarding and cleanup ownership after 136-failure run
 
 Latest user-provided local result: `go test ./... -json -timeout=300s` failed with 136 tests. The retained failures are three Interpreter cases. No CI/Actions work is included.
