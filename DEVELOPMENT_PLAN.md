@@ -8978,3 +8978,12 @@ No source implementation was changed in this pass because the repeated output st
 | Focused/full Go tests | Awaiting execution in Go-enabled checkout | 0% |
 
 No Go tests were run in this environment; no passing result is claimed.
+
+
+Implementation commits for this work batch:
+- `f749fecb65b7857916f990da635ffdd66709642b` — retain the procedure activation snapshot across named Resume.
+- `9902ae58cc93969c295b409e714c712934d1b80c` — rewind an incomplete Binary Variant-array payload to its payload boundary.
+- `649ef4c3a30fd3a6e40e59502f7c4f7bd881b2ab` — make the truncated Random descriptor fixture physically short.
+- `d3a048ec7b44df508931bbcb457e9cc876e5e45a` — format the per-case Random record length in the fixture using `fmt.Sprintf`.
+
+The current main head includes all four implementation commits. Focused and full Go test execution remains pending in a Go-enabled checkout.
