@@ -10800,3 +10800,42 @@ No production or test code changed in this pass. Existing regression tests remai
 | Full local Go suite | Latest user report: 144 failures | Pending |
 
 Next code change should add narrow assertions to the existing Runtime regression test at the clone-retry/isolated-claim boundary, or factor that boundary into a small unexported helper that the same test can exercise. Keep all test additions in existing module test files. Go tests were not run; no pass is claimed. CI/Actions are ignored.
+
+
+## 2026-12-26 — Second pass on unchanged 144-failure shortlist
+
+The latest user report is unchanged at 144 failures. All three retained failures remain open; this is a repeated observation, not a new regression delta.
+
+### Runtime Commit snapshots — refined ownership boundary
+
+Re-read the full failed-StageBatch Commit branch and the existing regression fixture:
+- Commit snapshots the exact begin-time snapshot owner pointers before the clone-only retry.
+- The clone-only retry uses `retryCleanupStatusMode(true, false)`, so it is intended to process Clone rollback scopes without detaching ordinary pending owners.
+- After the retry, Commit restores captured snapshot sequence numbers, detaches transaction-private owners, appends the captured snapshot pointers, then passes the combined set to `closeOwnersIsolated`.
+- The isolated close claims owners by pointer identity and skips only an already in-flight owner or one whose `isClosedAndClean()` reports true.
+
+The test proves all staged/snapshot owners are not clean immediately before Commit, but it does not yet observe their state immediately after the clone-only retry. This is now the precise missing observation. The shared-resource hypothesis is plausible but not established: the fixture's object wrappers and nested clone topology must be traced before changing cleanup semantics. No speculative Release was added.
+
+### Class_Initialize — duplicate cleanup path narrowed
+
+Re-read `class_runtime.go` construction and disposal:
+- Failed initialization leaves `initializationCleanupErr` joined into the construction error.
+- The constructor's deferred rollback calls `finishDispose()` with `constructorRollback=true`.
+- `finishDisposeUnderGuard` closes each registered Static environment through `closeClassEnvironment`, then closes initialization argument bindings, then closes only the fields environment's own locals during constructor rollback.
+- The code explicitly avoids recursively closing Static child scopes twice through the fields parent.
+
+The observed order `staticB, staticB, staticA, staticA, fieldB, fieldA` therefore points earlier than the final field teardown: the first Static B/A pair is likely being attempted by activation-frame teardown and then revisited by the Static environment subtree, or by a retained cleanup path invoked before constructor rollback. The next pass must inspect Environment child ownership and activation-frame registration/removal, not add more suppression flags in class disposal.
+
+### ClassHost object-array CAS — boundary narrowed
+
+The test uses two ByRef aliases to the same versioned Host array storage, mutates two object elements, and forces CompareAndWriteArray to fail with a version conflict. It expects each replacement object's initial failed Release to remain retryable until Context.Close. The Host invocation path stages one write per distinct location and deliberately does not perform a blind Write after a failed versioned CAS. The remaining imbalance is in the owned object-reference transfer/cleanup between array mutation staging and the Host conflict teardown; no safe fix is established yet.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Dispatch single-domain Batch Lease | Production fix committed in `dc1eb7e`; not present in latest three retained failures, exact local pass still unverified | Implementation 100%; verification pending |
+| Runtime Commit snapshot cleanup | Exact pointers are preserved through Commit; state transition inside clone-only retry remains unobserved | Diagnosis 92%; fix 0% |
+| ClassHost typed object-array CAS cleanup | CAS/alias boundary confirmed; one acquired object ref still lacks matching Release | Diagnosis 82%; fix 0% |
+| Failed Class_Initialize cleanup | Static subtree double-attempt is upstream of fields-only teardown | Diagnosis 85%; fix 0% |
+| Focused and full Go tests | Not executable through the connected GitHub editing interface; user report remains 144 failures | Pending |
+
+No production or test source changed in this pass. The next edits should add narrow assertions to existing tests only after the ownership transition is confirmed. Keep regression coverage in the existing module test files; do not add more standalone test files. Go tests were not run, and no pass is claimed. CI/Actions remain out of scope.
