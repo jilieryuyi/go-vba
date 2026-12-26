@@ -326,15 +326,15 @@ func TestWALWriterLeaseMarkerCreationRejectsReplacedParentDirectory(t *testing.T
 	if runtime.GOOS != "windows" && os.SameFile(expectedDirectory, currentDirectory) {
 		t.Fatalf("%s test setup did not produce a distinct replacement directory", runtime.GOOS)
 	}
+	var created *os.File
 	var createErr error
 	if runtime.GOOS == "windows" {
-		_, createErr = createHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(pinnedDirectory, markerPath, expectedDirectory, 0600)
+		created, createErr = createHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(pinnedDirectory, markerPath, expectedDirectory, 0600)
 	} else {
-		var file *os.File
-		file, createErr = createHostArgumentTransactionWALWriterLeaseMarker(markerPath, expectedDirectory, 0600)
-		if file != nil {
-			_ = file.Close()
-		}
+		created, createErr = createHostArgumentTransactionWALWriterLeaseMarker(markerPath, expectedDirectory, 0600)
+	}
+	if created != nil {
+		_ = created.Close()
 	}
 	if createErr == nil {
 		t.Fatalf("%s lease marker creation accepted a replaced parent directory", runtime.GOOS)
