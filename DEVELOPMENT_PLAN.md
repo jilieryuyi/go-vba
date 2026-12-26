@@ -12470,3 +12470,18 @@ Latest user-provided local run: `go test ./... -json -timeout=300s` timed out af
 | Error negative signed-Long fallback protocol | 100% | 0% | Test contract aligned to MS-VBAL comment; pending run |
 | Host typed-object-array CAS Release imbalance | Existing fixes + isolated stage regression | 0% | Still open |
 | Concurrent mutually-owned class teardown | Diagnosis pending | 0% | Newly surfaced failure |
+
+
+## 2026-12-26 — Refine concurrent class teardown diagnosis
+
+- [x] Confirmed the concurrent-root test invokes two independent `ctx.ReleaseObject` calls simultaneously against the same `EvaluationContext`.
+- [x] Traced the failure to shared interpreter-frame mutation during class procedure invocation: `classInstance.invokeBoundWithTerminationPermitCleanupLease` saves, overwrites, and restores `ctx.Variables`, `ctx.procedures`, `ctx.Options`, `ctx.currentModule`, `ctx.declarationScope`, and `ctx.currentObject` without a context-wide execution-frame isolation mechanism. Concurrent `Class_Terminate` callbacks can therefore observe another instance's transient procedure map/frame and fail with `ErrUnknownProcedure`.
+- [x] Confirmed `EvaluationContext` explicitly documents ordinary lifecycle methods as requiring caller serialization; however, the existing regression deliberately exercises concurrent class-root release and class disposal tracks overlapping roots. This is a contract mismatch that must be resolved deliberately, not hidden by weakening the test.
+- [ ] Design a reentrancy-safe serialization/isolation boundary for top-level concurrent class disposal while allowing nested object teardown and nested VBA calls to proceed without deadlock. A plain mutex around procedure invocation is unsafe because callbacks recursively invoke class procedures.
+- [ ] Host CAS follow-up: replacement-a's missing retry is still not localized. `arrayElementCellFromBaseCached` hands failed array-snapshot cleanup to `pendingVariantCleanup`; verify the exact object-reference owner token and dependency readiness for that snapshot against the stage's retired clones. Do not add a broad second release or weaken the count assertion.
+- Latest user report remains 120 failures and a 5m15s timeout. No local Go tests were executed in this session; CI results remain excluded.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Concurrent Class_Terminate frame corruption | Root cause narrowed to unsynchronized shared Context frame save/restore | 0% | Fix design required; avoid non-reentrant mutex |
+| Host typed-object-array CAS Release imbalance | Failed snapshot handoff path identified as next trace target | 0% | Still open |
