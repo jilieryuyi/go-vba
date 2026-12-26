@@ -6747,7 +6747,7 @@ func TestBinaryGetPutUDTStreamLayoutFromSource(t *testing.T) {
 	if firstValue != 0x01020304 || secondValue != 5 { t.Fatalf("Binary UDT Get = (%d, %d)", firstValue, secondValue) }
 	position, err := ctx.SeekFileNumber(204, nil)
 	if err != nil { t.Fatal(err) }
-	if position != 6 { t.Fatalf("Binary cursor = %d, want 6 after 5-byte UDT", position) }
+	if position != 8 { t.Fatalf("Binary cursor = %d, want 8 (next 1-based byte after reading 5 bytes from position 3)", position) }
 }
 
 func TestBinaryGetUDTStreamTruncationPreservesDestinationAndCursor(t *testing.T) {
@@ -7915,6 +7915,10 @@ func TestBinaryGetUDTFixedArrayAndNestedUDTTruncationPreservesDestinationAtNonze
 	})
 	if err != nil { t.Fatal(err) }
 	if len(encoded) < 2 { t.Fatalf("encoded UDT unexpectedly short: %x", encoded) }
+	_, decodedPrefix, directDecodeErr := layout.DecodeBinary(encoded[:len(encoded)-1])
+	if directDecodeErr == nil || !errors.Is(directDecodeErr, io.ErrUnexpectedEOF) || decodedPrefix <= 0 {
+		t.Fatalf("truncated nested UDT direct decode = prefix %d, err %v; want a positive prefix and io.ErrUnexpectedEOF", decodedPrefix, directDecodeErr)
+	}
 
 	// Keep a two-byte prefix, then truncate the final byte of the UDT tail.
 	// This ensures the read starts at a nonzero Binary byte position.
