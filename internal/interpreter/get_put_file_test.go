@@ -6567,7 +6567,7 @@ func TestRandomGetPutUDTStreamLayoutFromSource(t *testing.T) {
 	secondValue, _ := second.Int64()
 	gotIdentity, _ := got.UserDefinedTypeIdentity()
 	if firstValue != 0x01020304 || secondValue != 5 || gotIdentity != layout.TypeIdentity {
-		t.Fatalf("Random stream UDT Get = (%d, %d), identity %q", firstValue, secondValue, gotIdentity)
+		t.Fatalf("Random stream UDT Get = (%d, %d), identity %q; record bytes %v; layout fields %+v", firstValue, secondValue, gotIdentity, fs.files["stream-roundtrip.dat"].data, layout.Fields)
 	}
 	if len(fs.files["stream-roundtrip.dat"].data) != 16 {
 		t.Fatalf("Random record length = %d, want 16", len(fs.files["stream-roundtrip.dat"].data))
@@ -6605,7 +6605,7 @@ func TestRandomGetUDTStreamTruncationPreservesDestination(t *testing.T) {
 	second, _ := got.Field("Second")
 	secondValue, _ := second.Int64()
 	if firstValue != 77 || secondValue != 88 {
-		t.Fatalf("truncated Get changed destination: (%d, %d), want (77, 88)", firstValue, secondValue)
+		t.Fatalf("truncated Get changed destination: (%d, %d), want (77, 88); Get err=%v; incomplete=%v; Loc=%d; stream bytes=%v", firstValue, secondValue, err, ctx.openFiles[203].lastGetIncomplete, ctx.openFiles[203].lastLoc, fs.files["stream-truncated.dat"].data)
 	}
 	if !ctx.openFiles[203].lastGetIncomplete {
 		t.Fatal("truncated Random Get did not mark the last Get incomplete")
