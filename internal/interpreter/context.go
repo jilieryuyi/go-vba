@@ -3832,11 +3832,25 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 	// it observes their complete aggregate while retaining the body error as a
 	// separate cause for callers that must decide whether to commit staged data.
 	defer func() {
-		if invocationCleanupErr != nil {
-			resultErr = &procedureInvocationCleanupError{
-				executionErr: resultErr,
-				cleanupErr:   invocationCleanupErr,
+		if invocationCleanupErr == nil {
+			return
+		}
+		// During Class_Initialize, a completed nested procedure must not abort
+		// the remaining initializer statements solely because its activation
+		// frame or ByVal snapshot cleanup failed. Retain that error on the
+		// constructing instance and report it together with constructor rollback
+		// after the complete initializer body has run.
+		if resultErr == nil {
+			if object, objectErr := c.currentObject.Object(); objectErr == nil {
+				if instance, ok := object.(*classInstance); ok && instance.initializing {
+					instance.addInitializationCleanupError(invocationCleanupErr)
+					return
+				}
 			}
+		}
+		resultErr = &procedureInvocationCleanupError{
+			executionErr: resultErr,
+			cleanupErr:   invocationCleanupErr,
 		}
 	}()
 	// Commit after activation and binding cleanup have unwound, with the
