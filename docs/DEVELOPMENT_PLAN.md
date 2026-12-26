@@ -10091,3 +10091,26 @@ The new report says 203 failures, but its three retained diagnostics are byte-fo
 | On Error GoTo fixture target | 100% | Source inspected; test run pending | Implemented |
 | Host event callback panic conversion | 100% | Source inspected; test run pending | Implemented |
 | Reentrant source release deferral | 100% | Source inspected; test run pending | Implemented |
+
+
+## 2026-12-26 — Re-triage three remaining Interpreter cleanup regressions
+
+- [x] Recorded the latest local report: `go test ./... -json -timeout=300s` failed with 159 tests; the three retained cases are Host typed-object-array conflict cleanup, aggregation of multiple Class_Initialize rollback failures, and three-node mutually-owned class disposal under concurrent roots. CI/Actions are ignored.
+- [x] Confirmed the current test source on `main` contains the exact three reported regression tests; this report is not explained by an old assertion or a stale test filename.
+- [x] Re-read `class_runtime.go`: constructor rollback routes through `finishDisposeUnderGuard`; class procedure Static environments are stored independently in `classInstance.staticLocals`; their cleanup is intended to continue across independent failures, while failed Environment obligations remain attached for retry. The multi-failure regression still demonstrates that the current runtime does not reach/aggregate every expected owner.
+- [x] Re-read the Class Host ByRef publication path: versioned array CAS is the authoritative conflict boundary; the current report shows temporary object-reference cleanup still wins error precedence before the expected `ErrHostArrayVersionConflict` reaches the caller. Preserve the failed staged-reference cleanup obligation while returning/joining the CAS conflict.
+- [x] Re-read `EvaluationContext.Close`: it rejects teardown while `executeDepth` or `callDepth` is non-zero. The three-root test runs independent class disposal callbacks concurrently against one context; the stale execution-depth observation needs a concurrency-safe lifecycle fix, not suppression of the execution guard.
+- [ ] Trace and fix Host array staged-value cleanup ordering so a failed CAS remains discoverable with `errors.Is(err, runtime.ErrHostArrayVersionConflict)`, all staged references are still released/retryable, and cleanup errors are joined.
+- [ ] Fix constructor rollback to attempt every independent Static and field Environment in reverse acquisition order even when one release returns an error or panics; preserve all causes for `errors.Is`/`errors.As`, and retain only failed obligations for Context.Close retry.
+- [ ] Make concurrent root disposal and execution lifecycle accounting safe for a shared EvaluationContext. Preserve the rule that Close rejects genuinely active execution; do not clear or bypass execution depth while callbacks are still running.
+- [ ] Keep regressions in the existing `class_host_test.go`, `class_initialize_test.go`, and `class_mutual_reference_cycle_cleanup_test.go`; do not create additional test files.
+- [ ] Run the three focused tests, adjacent cleanup/ownership tests, then `go test ./internal/interpreter` and `go test ./... -json -timeout=300s` locally. Ignore CI/Actions.
+
+| Work item | Source/test diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Host typed-object-array CAS conflict vs staged cleanup | 90% | 0% | 0% | Open |
+| Class_Initialize multi-owner rollback aggregation/order | 85% | 0% | 0% | Open |
+| Three-node concurrent-root disposal / execution depth | 80% | 0% | 0% | Open |
+| Focused and full Interpreter/Go tests | N/A | 0% | 0% | Pending |
+
+**Verification boundary:** This pass inspected current remote `main` source and tests only. No production change was made and no Go test pass is claimed; the GitHub editing interface does not execute Go tests. CI/Actions are ignored.
