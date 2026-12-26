@@ -23564,3 +23564,22 @@ The user has repeated the same exit-1 / zero-failing-tests summary without the r
 - [ ] Continue compile-only, focused, package, and full-suite validation only after toolchain/package loading is healthy.
 
 This is a diagnostic prioritization, not a claim that the local Go version is incorrect. No code changes are justified by the summary alone. CI/Actions remain ignored.
+
+
+## 2026-12-27 — Add reproducible local Go-test diagnostic script
+
+Repeated user summaries still contain no raw process output. Added `scripts/diagnose-go-tests.ps1` to collect the local checkout identity, Go version/toolchain environment, package discovery, compile-only output, focused ParamArray regression output, and the full suite in plain (non-JSON) mode. Each command writes a complete merged log and a separate exit-code file under a timestamped temporary directory.
+
+- [x] Add the diagnostic script on `main`.
+- [ ] Run `powershell -ExecutionPolicy Bypass -File .\scripts\diagnose-go-tests.ps1` from the repository root.
+- [ ] Review `checkout.log` and each generated `.log` / `.exit` pair to identify the earliest failing stage.
+- [ ] Fix only the first reproducible source/toolchain/package issue established by those logs.
+
+| Item | Status |
+|---|---|
+| Diagnostic script committed | 100% |
+| Local script execution | Pending user |
+| Root cause of zero-test exit | Unknown until raw logs arrive |
+| Full suite | Pending |
+
+The script does not modify repository files beyond creating its temporary diagnostic output. CI/Actions remain ignored.
