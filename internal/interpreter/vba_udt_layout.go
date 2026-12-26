@@ -1089,7 +1089,6 @@ func (layout VBAUDTStreamLayout) DecodeRandomWithCodec(data []byte, codec VBAFil
 	if err != nil { return nil, 0, err }
 	validated.TypeIdentity = layout.TypeIdentity
 	values := make(map[string]runtime.Variant, len(validated.Fields))
-	atomicLayout := vbaUDTStreamLayoutRequiresAtomicDecode(validated)
 	offset := 0
 	for _, field := range validated.Fields {
 		if offset > len(data) { return nil, 0, fmt.Errorf("VBA UDT stream %s.%s: invalid stream offset", layout.Name, field.Name) }
