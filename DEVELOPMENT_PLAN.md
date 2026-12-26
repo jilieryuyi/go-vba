@@ -12361,7 +12361,9 @@ The latest user run still reported the same 122-failure count. The retained diag
 ### AU. Retry transient Release failures while staged Host values remain live
 
 - [x] Added `closeOwnedObjectReferencesRetryOnceSafely` for staged Host ByRef group values. It retries one failed Release immediately while the exact Variant graph remains strongly reachable.
-- [x] Applied the retry to superseded staged values and final group snapshot cleanup. The original Release error remains observable (preserving the Host CAS conflict test's error contract); only a second failed attempt transfers the graph to `pendingVariantCleanup`.
+- [x] Applied the retry to superseded staged values in both array-metadata and ordinary Host ByRef update paths, and to final group snapshot cleanup. The original Release error remains observable (preserving the Host CAS conflict test's error contract); only a second failed attempt transfers the graph to `pendingVariantCleanup`.
+
+- Follow-up review found the ordinary (non-array-metadata) update branch still used one-shot Release; fixed in `b5b28790e4e4f6598555ff4204a327eb2281ba19`. Both staged replacement branches now use the same retry/queue-transfer policy.
 - [ ] Re-run `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences`. Expected effect for the injected one-shot `replacement-a` failure: a second Release attempt occurs before context teardown, balancing the retained reference.
 - The repeated `IIf(True, Null, Empty)` and `Error(-1)` failures still reflect source/test behavior older than current `main`: the current IIf test checks `NullKind`, and current `builtinError` rejects unmapped negative HRESULTs. Confirm the test process is built from the checked-out HEAD and not a stale worktree/binary.
 
