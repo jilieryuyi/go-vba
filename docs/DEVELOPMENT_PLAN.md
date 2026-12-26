@@ -22589,3 +22589,10 @@ No Go tests were run remotely. The 128-failure count remains the user's local re
 - [x] Restored the original scientific Format compatibility expectations from the reported test instead of changing expected values merely to match the current implementation.
 - [ ] Scientific Format still needs a compatibility decision and implementation-level investigation: the two reported rounding expectations appear to require different outcomes for a rounded mantissa of 1.25. Do not alter the tests or introduce a special-case rounding rule without a verified VBA/Office reference.
 - [ ] Run focused Error and Format tests, then the interpreter package and full suite locally. This GitHub connection cannot execute Go tests; no passing status is claimed. Ignore CI/Actions.
+
+## 2026-12-26 — Follow-up: Error test isolation and native reference close/writeback
+
+- [x] Fixed the Error protocol test ordering: invalid `Error(number)` calls were executed after `On Error Resume Next` had been enabled in the same evaluation context, so the expected errors were intentionally suppressed. Invalid-argument assertions now run before the handler is installed; runtime Error validation was not weakened.
+- [x] Fixed a real re-entrant close deadlock in `NativeAutomationInterfaceReference.close`: a second Close during an in-flight native Release now returns `ErrNativeAutomationReferenceCloseInProgress` instead of waiting on a condition that the re-entrant callback itself must unblock.
+- [x] Corrected the dispatch ByRef fixture reference-count assertion. After writeback, the caller wrapper and scope-owned staging cell each own a distinct COM reference, so the observed count of 4 is expected before scope cleanup; the fixture now asserts that ownership state.
+- [ ] Run the focused Error protocol test and the Windows runtime tests `TestNativeIDispatchInvokeFixtureReplacesDispatchByRef` and `TestNativeAutomationReferenceCloseAllowsReentrantClose`, then run `go test ./...` locally. No test pass is claimed from this GitHub-only editing session; ignore CI/Actions.
