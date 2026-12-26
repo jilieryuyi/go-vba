@@ -23050,3 +23050,20 @@ The latest local run identifies three source-level failures (separate from the r
 | Runtime/full Go suite | 0% | 0% | Blocked; no test pass claimed |
 
 **Environment note:** The supplied report contains real assertion failures in the three named tests, followed by package compilation failures because the Go build cache volume is full. The latter prevents complete package/full-suite verification and must be resolved independently. CI/Actions are ignored.
+
+
+## 2026-12-26 — Cover uninitialized native Decimal ByRef rejection
+
+- [x] Extended the existing `TestNativeAutomationByRefRejectsUnsupportedTypes` in `internal/runtime/automation_byref_windows_test.go` to assert that both initialized and uninitialized native ByRef builders reject `VT_DECIMAL`.
+- [x] Close the resource scope after both rejected construction attempts, preserving the no-allocation/no-leaked-owner expectation.
+- [ ] Run the focused Windows test on Windows/amd64.
+- [ ] Run adjacent native ByRef scalar/VARIANT/SAFEARRAY construction tests, then the runtime package and full suite after resolving `E:\\go-build` disk exhaustion.
+- Commit: `caa9e8c45c936763e2a41227cf2ad697ebfc382c`.
+- Verification: source/test edit only; Go tests were not run here. CI/Actions ignored.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Initialized Decimal ByRef rejection | 100% | 0% | Existing assertion retained |
+| Uninitialized Decimal ByRef rejection | 100% | 0% | Added to existing test |
+| Focused Windows runtime test | 0% | 0% | Pending Windows run |
+| Runtime/full Go suite | 0% | 0% | Blocked pending build-volume recovery |
