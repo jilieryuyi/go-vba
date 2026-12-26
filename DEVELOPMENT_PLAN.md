@@ -15177,3 +15177,23 @@ This strengthens the test beyond accepting either legal schedule: it now deliber
 | Runtime verification | Pending | Remote GitHub inspection cannot execute the user's Go/PowerShell environment |
 
 No production code or test expectation was changed for this summary-only failure. The previous cleanup-race correction remains unverified until the focused and full Go commands are run on the affected checkout.
+
+## 2026-12-27 — Isolate diagnostic Go build cache from a potentially full existing volume
+
+- [x] Reconfirm current `main` and inspect the existing diagnostic script and plan; the prior local report identified insufficient space under `E:\go-build`, while the latest report still contains no raw process output.
+- [x] Add optional `-GoCacheDirectory` to `scripts/diagnose-go-tests.ps1` so the user can explicitly choose a writable cache volume.
+- [x] When the parameter is omitted, select the filesystem volume with the most free space among volumes with at least 2 GiB available and create a timestamped, dedicated diagnostic cache directory there.
+- [x] Preserve the existing cache untouched; do not delete or clear any user cache. If no volume meets the threshold, retain the current `GOCACHE` and emit an explicit warning.
+- [x] Record original/effective `GOCACHE` and whether the script selected a dedicated cache in `checkout.log`; the existing `go env` stage records the effective Go configuration.
+- [ ] Execute the updated PowerShell script on the affected local checkout and inspect `checkout.log`, `go-env.log`, `go-list.log`, `compile-only.log`, `full-test-json.log`, `full-test-plain.log`, and all `.exit` files.
+- [ ] If the isolated cache resolves the build-stage failure, run the focused ParamArray, ownership, cleanup-transfer, and Windows recovery-root tests, then the interpreter package and full local suite. If not, diagnose the first failing stage from its raw stdout/stderr before changing production code.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Dedicated diagnostic cache selection and override | Committed (`d5f77ef`) | 100% implementation |
+| Preserve existing caches and log cache selection | Committed | 100% implementation |
+| Local PowerShell execution | Pending | 0% verification |
+| Root-cause classification | Blocked on local raw logs | 0% |
+| Focused and full Go runtime verification | Pending | 0% |
+
+Remote source review only; PowerShell and Go tests were not executable through the GitHub file-editing session. This commit does not claim test success. Ignore CI/Actions.
