@@ -9946,3 +9946,23 @@ No Go tests were executed through GitHub source access.
 | Runtime/interpreter/full Go suites | 0% | 0% | Pending local execution |
 
 **Verification boundary:** This follow-up changes comments only. The preceding production/test changes remain committed on `main`; no Go test pass is claimed. CI/Actions are ignored.
+
+
+## 2026-12-26 — Preserve StageBatch explicit retry boundary except authorized Commit overlap
+
+- [x] Re-read the current StageBatch failure path alongside the existing same-file contracts: ordinary partial-Clone cleanup failures remain queued until explicit `RetryCleanup`; a cleanup panic is never retried by the failing batch; and a cleanup pass active when the batch was admitted cannot retroactively authorize a duplicate attempt.
+- [x] Found that the reordered failure path still called `retryCleanupStatusMode(true, false)` unconditionally after peer cleanup. This fixed the callback order but contradicted the existing explicit-retry tests by making a second Clone Release attempt before StageBatch returned.
+- [x] Narrowed the immediate transaction-level retry to the one documented exceptional case: a Commit attempt was rejected while this StageBatch was cloning, no cleanup was already active at batch admission, and the partial-Clone cleanup failed with an ordinary error rather than a panic. Panic scopes and ordinary non-overlap failures remain queued for caller-driven retry.
+- [x] Preserved the existing cleanup ordering: initial partial-Clone rollback, independent successful-peer cleanup, and only when the explicit concurrent-Commit retry authorization applies, one Clone-scope retry after peers.
+- [ ] Run the existing StageBatch explicit-retry regressions: `TestAutomationOwnedReferenceStageBatchCloneFailureDefersPartialRollbackRetry`, `TestAutomationOwnedReferenceTransactionStageBatchRetainsMixedCloneRollbackAndOwnerCleanup`, `TestAutomationOwnedReferenceTransactionStageBatchCloneRollbackPanicIsRetryable`, and `TestAutomationOwnedReferenceTransactionStageBatchRetainsMultipleCleanupPanics`.
+- [ ] Add/run a focused concurrent-Commit plus ordinary partial-Clone cleanup-error regression if no existing test covers the exceptional retry authorization.
+- [ ] Run the overlapping StageBatch panic/cleanup-pass tests, `go test ./internal/runtime`, then `go test ./...`. Ignore CI/Actions.
+
+| Work item | Implementation/source review | Local test verification | Status |
+|---|---:|---:|---|
+| Explicit retry boundary for ordinary StageBatch failure | 100% | 0% | Guard restored; focused tests pending |
+| Panic cleanup is not retried by failing StageBatch | 100% | 0% | Guard restored; focused tests pending |
+| Concurrent Commit exceptional retry authorization | 100% | 0% | Narrowed; dedicated regression coverage pending |
+| Runtime/full Go suites | 0% | 0% | Pending local execution |
+
+**Verification boundary:** Source change committed to `main`; GitHub source integration cannot run Go tests. No pass is claimed. CI/Actions are ignored.
