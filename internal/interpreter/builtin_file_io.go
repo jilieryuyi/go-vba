@@ -681,10 +681,14 @@ func (c *EvaluationContext) WritePrintSpacesFileNumber(number int, count int64) 
 	if count < 0 {
 		return runtime.ErrInvalidProcedureCall
 	}
-	// Spc emits the requested number of spaces. Width # wraps those
-	// characters across physical lines; it does not reduce the count modulo
-	// the configured line width.
+	// Spc positions output within the current Width # line. Reduce the
+	// requested column modulo the configured width before allocating; the
+	// resulting spaces still use the normal writer so crossing a line
+	// boundary from the current column is handled consistently.
 	spaces := count
+	if file.lineWidth > 0 && file.mode != VBAFileBinary && file.mode != VBAFileRandom {
+		spaces %= int64(file.lineWidth)
+	}
 	// strings.Repeat / strings.Builder must be given a size comfortably
 	// below MaxInt: the runtime may reject near-MaxInt allocations even
 	// though the count itself is representable as an int.
