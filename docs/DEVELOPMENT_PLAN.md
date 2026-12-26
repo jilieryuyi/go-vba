@@ -23427,3 +23427,20 @@ Latest full-suite report has one remaining failure: `TestPublicHostTransactionAd
 | Full-suite regression validation | 0% | Pending | Await fresh user run |
 
 No production ownership behavior was changed. The remote GitHub editor cannot run Go tests; no passing test result is claimed.
+
+
+## 2026-12-27 — ParamArray named fixed-argument planner correction
+
+- [x] Re-inspected the current source and discovered the blanket ParamArray named-argument rejection remained in the shared planner, contrary to the earlier continuation note.
+- [x] Removed that blanket rejection while preserving explicit rejection of a name resolving to the ParamArray slot.
+- [x] Updated the existing interpreter argument-binding tests for named fixed parameters, multiple named fixed parameters, named Optional Variant Missing, Host reference Missing, unknown names, and source/Host parity. No test file was added.
+- [ ] Run the focused planner tests, interpreter package, and full local suite once raw package/build diagnostics are available.
+ 
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Named fixed argument with ParamArray | 100% | 0% | Corrected on main; runtime pending |
+| Named ParamArray rejection | 100% | 0% | Preserved; runtime pending |
+| Source/Host planner parity cases | 100% | 0% | Updated in existing test file; runtime pending |
+| Zero-test Go command diagnosis | 0% | 0% | Await raw stdout/stderr and exact exit codes |
+
+**Verification boundary:** Remote source and regression expectations updated; no local Go tests executed. CI/Actions ignored.
