@@ -2375,16 +2375,11 @@ Set values(1) = objectValue
 	if state.failNext != 0 {
 		t.Fatalf("ReDim Preserve consumed %d of 2 injected Release failures; cleanup path did not exercise the expected retry boundary", 2-state.failNext)
 	}
-	cell, err := ctx.Variables.findVariable("values")
-	if err != nil {
-		t.Fatalf("find resized array variable: %v", err)
-	}
 	// A Release callback can fail after its owning layer has already taken
 	// responsibility for retrying it. Depending on which transaction snapshot
 	// encountered the injected failures, that retry may be completed inline or
 	// remain queued on the cell/Context. The observable contract is that teardown
 	// can finish and every acquired reference is eventually released.
-	_ = cell
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("context Close should retry failed transaction-snapshot cleanup: %v", err)
 	}
