@@ -14300,3 +14300,34 @@ Latest supplied run stops during compilation with an unused `libraryIndex` decla
 | Previously reported runtime failures | Pending | Blocked by compile error | Not yet revalidated |
 
 CI/Actions results are intentionally ignored.
+
+
+---
+
+## 2026-12-26 — Continue array snapshot ownership regressions (46 reported)
+
+Latest supplied run reports 46 failures. The three retained cases all involve object references nested in arrays/UDTs or Property Get results.
+
+### Root-cause corrections
+
+- [x] `validateUDTArrayElementDeclaration` reads each array element through the independently-owned `ArrayAt` contract. It now closes the per-element snapshot after extracting and validating declaration metadata, including mismatch paths.
+- [x] Expression-level array indexing now closes the evaluated array receiver after acquiring the independently-owned element result. Receiver cleanup errors are preserved; if receiver cleanup fails after element acquisition, the element result is also released.
+- [x] Update the retained Property Get array ownership regression to close its owned element inspection snapshot as well as the containing array snapshot.
+- [x] Update the nested UDT typed-object-array ReDim regression helper to close each owned element snapshot after extracting the object identity.
+- [x] Close the owned UDT element snapshot in the rejected Property Get assignment regression after inspecting its nested object.
+
+### Verification still required
+
+- [ ] Run the three retained tests: `TestPropertyGetVariantArrayAssignmentSurvivesSubsequentResumeNextError`, `TestUDTArrayFieldPropertyGetRejectedAssignmentBalancesNestedObjectOwnership`, and `TestNestedUDTTypedObjectArrayReDimPreserveAndEraseOwnership`.
+- [ ] Audit remaining `ArrayAt` call sites for owned-snapshot cleanup, especially tests that inspect nested object/UDT elements.
+- [ ] Obtain the complete diagnostics for all 46 failures; only the latest three were supplied.
+- [ ] Run `go test ./...` after focused tests. No Go tests were executed in this remote GitHub editing session.
+
+| Work item | Implementation | Verification | Status |
+|---|---:|---:|---|
+| UDT array declaration validation snapshot cleanup | 100% | Pending | Implemented |
+| Expression array receiver cleanup | 100% | Pending | Implemented |
+| Property/UDT regression inspection snapshot cleanup | 100% | Pending | Implemented |
+| Remaining 43 reported failures | 0% | Pending full diagnostics | Not triaged |
+
+CI/Actions results remain intentionally ignored. Source changes are not considered test-verified until the local Go test output confirms them.
