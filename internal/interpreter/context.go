@@ -5801,8 +5801,8 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 			data, err = EncodeVBAUDTValueWithCodec(layout, value, c.currentFileTextCodec())
 		}
 	} else if variantValue {
-		// Scalar Variant Strings carry a length descriptor in both Random and Binary modes.
-		data, err = encodeVBAFileVariantWithCodec(value, true, c.currentFileTextCodec())
+		// Variant Strings carry their length descriptor in both Random and Binary modes.
+		data, err = encodeVBAFileVariantWithCodec(value, file.mode == VBAFileRandom, c.currentFileTextCodec())
 	} else {
 		switch value.Kind() {
 		case runtime.ArrayKind:
