@@ -6452,7 +6452,10 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 		for {
 			ch, err := readByte()
 			if errors.Is(err, io.EOF) {
-				return runtime.Variant{}, fmt.Errorf("%w: unterminated unquoted String field", ErrInputPastEnd)
+				// EOF terminates a non-empty unquoted field. Delimited
+				// special values (for example #TRUE#) and declared scalar
+				// values are valid at the end of the file as well.
+				break
 			}
 			if err != nil {
 				return runtime.Variant{}, err
@@ -6461,9 +6464,28 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 				file.inputPendingEmpty = true
 				goto fieldDone
 			}
-			// MS-VBAL defines an unquoted String field as every character
-			// through the next comma. Physical line endings are data here;
-			// only leading whitespace before the field is discarded.
+			if ch == '\\r' || ch == '\\n' {
+				// A physical record ending terminates an unquoted field.
+				// Consume CRLF as one boundary, preserving a non-LF byte
+				// for the next read when the stream supports seeking.
+				if ch == '\\r' {
+					position, seekErr := file.stream.Seek(0, io.SeekCurrent)
+					if seekErr != nil {
+						return runtime.Variant{}, seekErr
+					}
+					following, followingErr := readByte()
+					if followingErr == nil && following != '\\n' {
+						if _, seekErr := file.stream.Seek(position, io.SeekStart); seekErr != nil {
+							return runtime.Variant{}, seekErr
+						}
+						file.inputPendingReadErr = nil
+					}
+					if followingErr != nil && !errors.Is(followingErr, io.EOF) {
+						return runtime.Variant{}, followingErr
+					}
+				}
+				break
+			}
 			raw.WriteByte(ch)
 		}
 	}
