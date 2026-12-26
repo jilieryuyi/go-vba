@@ -10354,3 +10354,10 @@ No CI/Actions results were consulted.
 ### Additional guard: retain all instance environments after termination argument cleanup failure
 
 - [x] If \`Class_Terminate\` leaves a failed temporary ByVal argument cleanup obligation, stop the current disposal pass before touching Static or field Environments. This retains the termination-created Static scope and all of its references until the next explicit retry drains the failed argument, rather than releasing later owners in the same pass.
+
+
+### Refine Static/field dependency to actual Environment parentage
+
+- [x] Preserve parent fields only when a still-pending Static Environment is actually a child of that field Environment. Independent Static Environments continue to receive cleanup attempts alongside fields, preserving aggregate cleanup behavior.
+- [x] Keep the no-argument \`finishDisposeUnderGuard()\` call shape source-compatible for existing internal tests/helpers while allowing the termination-specific retry policy.
+- [ ] Re-run the three reported disposal tests plus constructor rollback and termination-created Static regressions; tests are not executable in this editing environment.

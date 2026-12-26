@@ -4829,10 +4829,11 @@ func closeClassEnvironmentLocals(environment *Environment, description string) (
 	return err
 }
 
-func (o *classInstance) finishDisposeUnderGuard(deferTemporaryArgumentRetry bool) error {
+func (o *classInstance) finishDisposeUnderGuard(deferTemporaryArgumentRetryOption ...bool) error {
 	if o == nil {
 		return nil
 	}
+	deferTemporaryArgumentRetry := len(deferTemporaryArgumentRetryOption) != 0 && deferTemporaryArgumentRetryOption[0]
 	// A WithEvents field assignment may release the previous source and invoke
 	// its Class_Terminate callback. Do not tear down fields while that assignment
 	// is in flight; the caller retains the instance and can retry disposal.
@@ -4933,20 +4934,21 @@ func (o *classInstance) finishDisposeUnderGuard(deferTemporaryArgumentRetry bool
 	// still attempt the independent field Environment so both cleanup errors
 	// are observed and both retry obligations remain attached.
 	newStaticScopesRemaining := false
+	pendingStaticChildOfFields := false
 	for key, environment := range o.staticLocals {
 		if staticScopesAtStart[key] != environment {
 			newStaticScopesRemaining = true
-			break
+		}
+		if environment != nil && environment.parent == fields {
+			pendingStaticChildOfFields = true
 		}
 	}
 	o.staticLocalsMu.Unlock()
-	// For a fully initialized instance, its fields are the backing state
-	// used by the one-shot Class_Terminate callback and remain observable while
-	// a pre-existing Static scope still needs an explicit retry. Constructor
-	// rollback is different: Class_Terminate never ran, so independent fields
-	// must still be released even when a Static cleanup failed.
-	staticCleanupPending := len(o.staticLocals) != 0
-	preserveFieldsForStaticRetry := staticCleanupPending && !o.constructorRollback
+	// Only a Static scope that is structurally nested under fields creates a
+	// child-before-parent dependency. Some lifecycle/internal callers register
+	// independent Static Environments; those must not suppress best-effort
+	// field cleanup when their own release fails.
+	preserveFieldsForStaticRetry := pendingStaticChildOfFields && !o.constructorRollback
 	if fields != nil && !newStaticScopesRemaining && !preserveFieldsForStaticRetry {
 		if err := closeClassEnvironmentLocals(fields, fmt.Sprintf("release fields of %s", o.className())); err != nil {
 			cleanupErr = errors.Join(cleanupErr, err)
