@@ -1584,9 +1584,10 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 				if cleanupInFlightAtAdmission {
 					tx.retryDeferredCloneAtQuiescence = true
 				}
-				// A Commit rejected while this batch was cloning authorizes one
-				// transaction-level retry for an ordinary cleanup error, but not
-				// for a panic or a cleanup pass already active at admission.
+				// A Commit overlapping this batch, or a peer StageBatch still
+				// cloning, authorizes one transaction-level retry for an ordinary
+				// cleanup error, but not for a panic or a cleanup pass already
+				// active at admission.
 				// A peer StageBatch can remain in its own provider Clone
 				// callback while this batch has already completed its initial
 				// partial-Clone rollback. Its independent rollback scope is safe
@@ -1881,9 +1882,9 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	tx.reserveCleanupOrderLocked(ownersToClose)
 	tx.mu.Unlock()
 	// Keep Commit's published-owner cleanup isolated from rejected Stage calls
-	// made re-entrantly by a provider Release callback. Decide whether to make
-	// their first Release attempt only after the original batch's outcome is
-	// known, so a failed original cleanup preserves the re-entrant queue.
+	// made re-entrantly by a provider Release callback. Once the original batch
+	// has exited, give those separately queued candidates their own first
+	// isolated Release attempt, even if an older published owner failed.
 	closeErr := tx.closeOwnersIsolated(ownersToClose)
 	// A RetryCleanup request made while the terminal Release callback was
 	// active explicitly asks Commit to merge the re-entrant immediate queue
