@@ -12598,3 +12598,12 @@ Latest user-provided local run: `go test ./... -json -timeout=300s` timed out af
   go test ./internal/interpreter
   ```
 - [ ] Then run `go test ./...` and report its local result. No local execution is available in this session; CI remains excluded.
+
+
+### Follow-up investigation — signed HRESULT expression evaluation
+
+- [x] Traced the failing `Error(-...)` expressions through the current implementation: integer literal parsing, unary-minus evaluation via `runtime.Sub`, `CLng`, signed-32-bit HRESULT validation, and `VBAErrorNumberFromHRESULT`.
+- [x] Confirmed the three reported values are within signed 32-bit range and correspond to recognized constants: `-2147352571` / `0x80020005` -> VBA 13; `-2147352558` / `0x80020012` -> VBA 11; `-2147221164` / `0x80040154` -> VBA 429.
+- [x] Confirmed the current `TestErrorFunctionMapsKnownAutomationHRESULTsToVBACatalog` exercises the public expression path for all three cases. The current source path has no apparent range overflow for these literals.
+- [ ] Re-run that focused test against the current `main` HEAD. If it still reports Overflow, capture the complete failure output and add temporary/local instrumentation at the stages above to identify the first failing conversion; do not alter HRESULT mappings without that evidence.
+- [ ] Keep interpreter/runtime/full-suite local verification pending until the focused test is reproduced and resolved. No local Go tests were run in this session; CI/Actions remain excluded.
