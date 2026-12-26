@@ -1,3 +1,27 @@
+## 2026-12-27 — Property Get nested UDT ownership source audit and test-environment blocker
+
+Continued from the phase-level diagnostics added to `TestPropertyGetUDTTransfersNestedObjectOwnership` and the adjacent direct-assignment ownership tests.
+
+### Static ownership audit
+
+- [x] Re-fetch the current `invokeProcedureDeclarationWithParent` implementation and trace the Function/Property Get return path.
+- [x] Confirm `Environment.Get` delegates to `variable.currentValue`; ordinary stored cells return a shallow Variant clone whose nested object references remain borrowed from the activation cell.
+- [x] Confirm the return path calls `cloneOwnedObjectReferences(value)` before activation cleanup, creating the independent returned graph.
+- [x] Confirm activation cleanup releases the frame-owned return-slot graph, while a cleanup failure also closes/queues the detached result rather than silently losing it.
+- [x] Re-fetch the existing nested UDT Property Get tests and verify they check the three nested object leaves across Property Let, repeated Property Get, result release, and Context.Close. No additional test file is needed.
+- [ ] Run `TestPropertyGetUDTTransfersNestedObjectOwnership`, `TestPropertyGetUDTAssignmentRetainsNestedObjectOwnership`, and `TestPropertyGetUDTAssignmentReleasesDisplacedNestedObjectOwnership` locally.
+- [ ] Run adjacent Function return / Property Get UDT / array-element ownership tests, then `go test ./internal/interpreter -count=1` and `go test ./... -json -timeout=300s`.
+
+### Current test blocker and next local action
+
+The previous local full-suite invocation failed before running tests because Go could not create build artifacts under `E:\\go-build` (insufficient disk space). This is an environment/build-cache blocker, not a test assertion failure. Do not modify production ownership behavior based on that result.
+
+Choose an existing volume with sufficient free space; do not assume `D:` exists. In PowerShell, create a cache directory on that volume and point `GOCACHE` to it before running the focused tests. Capture `go env GOCACHE`, `go version`, `git rev-parse HEAD`, `git status --short`, and complete stdout/stderr if package loading or compilation still exits before test events.
+
+### Result and scope
+
+The source audit found the intended ownership sequence in the current implementation; it did not establish runtime correctness. No production code or test assertions were changed in this continuation. Keep the Property Get tests in the existing `property_test.go`. CI/Actions remain explicitly out of scope and must not be used as a verification signal.
+
 ## 2026-12-27 — Fix named fixed arguments with ParamArray and class Host fixtures
 
 Latest local report: 12 failures; retained cases exposed two independent issues.

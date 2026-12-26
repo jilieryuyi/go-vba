@@ -2115,3 +2115,14 @@ Commits:
 - `bcbcaf48` — Native ByRef descriptor validation rejects VT_DECIMAL, whose replacement semantics are unsupported.
 
 No test assertions were weakened and no tests were executed in this environment. The user's full run also reports the recurring `E:\\go-build` no-space compiler failure. Run the three named regressions first after redirecting `GOCACHE` to a volume with adequate free space, then rerun `go test ./...`. CI/Actions ignored.
+
+
+## 2026-12-27 — Property Get nested UDT ownership audit / local build-cache blocker
+
+Current branch `main` was re-fetched at the start of this continuation. Static source inspection confirms the intended return ownership sequence in `invokeProcedureDeclarationWithParent`: `frame.Get` reads the activation return slot as a borrowed value; `cloneOwnedObjectReferences` creates the caller-owned graph before activation teardown; the activation frame then releases its own graph. If frame teardown fails after result creation, the code closes or retains cleanup ownership for the unusable detached result.
+
+Existing coverage is consolidated in `internal/interpreter/property_test.go`: `TestPropertyGetUDTTransfersNestedObjectOwnership`, `TestPropertyGetUDTAssignmentRetainsNestedObjectOwnership`, and `TestPropertyGetUDTAssignmentReleasesDisplacedNestedObjectOwnership`. The first test checks the three nested object leaves through Property Let, repeated Property Get, result release, and Context.Close. No new test file or production edit was justified by static inspection alone.
+
+Verification is still pending. The previous local full-suite run stopped before tests because Go could not create build artifacts under `E:\\go-build` due to insufficient disk space (zero failed test cases). Redirect `GOCACHE` to a real volume with adequate free space, then run the three focused tests, adjacent Function/Property Get UDT ownership tests, the interpreter package, and the full suite. Capture complete raw output and local HEAD if the command again exits before test events.
+
+Do not treat disk exhaustion as a code regression or a pass. Do not weaken assertions or alter production ownership semantics without a reproducible failure against current `main`. Ignore CI/Actions per user instruction.
