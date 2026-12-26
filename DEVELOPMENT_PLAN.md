@@ -12768,3 +12768,11 @@ Latest user-supplied local result: `go test ./... -json -timeout=300s` failed wi
 - [x] Re-fetched the updated source from main and confirmed the undefined identifier is no longer referenced.
 - [ ] Compile and run internal/runtime tests locally, then rerun go test ./....
 - The supplied current result is a compile failure with zero test cases executed; no local compilation is available in this session. No test pass is claimed and CI/Actions were not consulted.
+## 2026-12-26 — Repeated stale-source compile report
+
+- [x] Re-read the live GitHub main branch ref: it resolves to 49cd23bf1cc52ba53e8180e4f6689032622e0382.
+- [x] Re-fetched internal/runtime/errors.go from main: blob SHA is 338cfbb5c8d78e760917b8feb0bc930ef84c21e1; the file contains no isDirectHost identifier.
+- [x] Compared the reported location with the live file: line 373 is a comment, and the former if !isDirectHost statement is absent. Therefore the repeated compiler diagnostic cannot have been produced from the current main source snapshot.
+- [ ] User-side test workspace must be synchronized to the current branch head (49cd23bf1cc52ba53e8180e4f6689032622e0382) before treating this diagnostic as a new source defect.
+- [ ] After synchronization, rerun the package build and full test suite; investigate any new diagnostics against their actual checked-out commit.
+- No source code was changed in this follow-up because the live source already contains the fix. Local compilation remains unavailable here; no tests are claimed as passing. CI/Actions were not consulted.
