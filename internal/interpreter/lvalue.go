@@ -92,7 +92,15 @@ func (c *EvaluationContext) resolveLValueAndValue(expression ast.Expression) (*v
 	}
 	// currentLValueValue caches the final cell's snapshot. Transfer that exact
 	// owner to the caller and close only intermediate receiver/parent snapshots.
-	return cell, value, cache.close(c, cell)
+	cleanupErr := cache.close(c, cell)
+	if cleanupErr != nil {
+		// The caller will discard a value returned alongside an error. Retire
+		// the transferred result as well, preserving any failed Release on the
+		// context's retry queue.
+		cleanupErr = errors.Join(cleanupErr, c.closeTransactionSnapshot(value, "l-value result after traversal cleanup failure"))
+		return cell, runtime.Variant{}, cleanupErr
+	}
+	return cell, value, nil
 }
 
 // resolveLValueCached memoizes AST locations and proxy snapshots during one
