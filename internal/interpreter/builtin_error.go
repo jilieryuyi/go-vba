@@ -54,7 +54,11 @@ func (c *EvaluationContext) builtinError(arguments []runtime.Variant) (runtime.V
 		// values remain invalid VBA error numbers.
 		mapped, ok := runtime.VBAErrorNumberFromHRESULT(number)
 		if !ok {
-			return runtime.Variant{}, fmt.Errorf("Error: %w", runtime.ErrOverflow)
+			// Negative values outside the recognized Automation HRESULT
+			// catalog are still valid application-defined error identifiers
+			// (for example, vbObjectError + n). Preserve VBA's generic
+			// description instead of treating them as a Long overflow.
+			return runtime.String("Application-defined or object-defined error"), nil
 		}
 		number = int64(mapped)
 	}
