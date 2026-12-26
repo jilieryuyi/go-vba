@@ -1,3 +1,15 @@
+## 2026-12-27 — Full-suite run exits before reporting test cases
+
+- [x] Confirm current remote `main` is `33b36c3abeb5dd668e2d578fdd46f8cb59f9ebcf`, including the ParamArray diagnostic preconditions.
+- [x] Re-inspect the diagnostic test imports and types: it uses already imported `ast`, `errors`, and existing declaration/AST types; no obvious source-level compile issue was found by static review.
+- [x] Re-confirm the source call path performs `planProcedureArgumentPositions` before `bindPlannedProcedureArguments`, and the shared planner rejects named arguments for ParamArray before slot allocation.
+- [ ] Capture the raw package/build failure locally; `go test ./... -json -timeout=300s` reporting zero failed tests and no test events is not evidence of an assertion regression or a pass.
+- [ ] Verify local `git rev-parse HEAD`, `git status --short`, `go version`, `go env GOCACHE`, and free disk space before rerunning.
+- [ ] Redirect `GOCACHE` to a writable volume with adequate free space; do not assume a drive letter and do not delete arbitrary caches.
+- [ ] Run `go test ./internal/interpreter -run '^TestProcedureParamArrayRejectsAllNamedArgumentsBeforeEvaluation$' -count=1 -v`, then `go test ./... -json -timeout=300s`, preserving complete stdout/stderr and the actual process exit code.
+
+Current remote source inspection only; no Go test execution. CI/Actions remain out of scope.
+
 ## 2026-12-27 — Diagnose repeated ParamArray named-argument regression report
 
 - [x] Re-fetch `main` and verify commit `4b646dd` is present: the shared source/Host planner rejects every named argument when a ParamArray parameter exists, before argument evaluation.

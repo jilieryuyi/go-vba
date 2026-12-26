@@ -2144,3 +2144,11 @@ The user reported the same source-call failure again after commit `4b646dd`. Rei
 Updated the existing `TestProcedureParamArrayRejectsAllNamedArgumentsBeforeEvaluation` to assert (a) the Collect declaration validates with ParamArray index 1, and (b) parsing `Collect(head:=NextValue())` yields a one-argument CallExpression whose argument name is `head`, before exercising Evaluate. This makes the next failure diagnostic: a precondition failure points to declaration/parser state; if preconditions pass and Evaluate still returns nil, the runtime call path must be instrumented/fixed.
 
 Important operational check: the user's test environment may not have synchronized the latest `main`. Confirm `git rev-parse HEAD` is at least `4b646dd880799a74d5e880ceea26181af63d476e` before interpreting the repeated failure as a new code defect. Do not claim tests passed; remote editing cannot run Go tests. Ignore CI/Actions.
+
+## 2026-12-27 — Full-suite failure with zero test cases
+
+Latest user report: `go test ./... -json -timeout=300s` exits 1, but reports zero failed test cases and captures no test events. This is a pre-test failure category (package loading/compilation, toolchain startup, process failure, or build-cache/disk issue), not a specific assertion regression.
+
+Current remote `main` is `33b36c3abeb5dd668e2d578fdd46f8cb59f9ebcf`. Static reinspection confirms the ParamArray planner guard is present before slot allocation and `context.go` invokes the planner before the binder. The diagnostic test uses existing imports and valid AST/declaration field types; no obvious compile error was found by source review. This is not equivalent to compiling or running tests.
+
+Next local diagnostics, in order: `git rev-parse HEAD`; `git status --short`; `go version`; `go env GOCACHE`; inspect free space on all writable volumes; set `GOCACHE` to a writable directory on a volume with adequate free space; run the focused ParamArray test; then run the full suite while capturing the entire raw output and preserving `$LASTEXITCODE`. If the wrapper still reports zero tests, run `go test -x ./internal/interpreter -run '^$'` and capture stderr to expose the actual package/build failure. Do not assume D: exists or clear arbitrary caches. Do not change production code or weaken tests without a concrete compiler/runtime diagnostic. Ignore CI/Actions.
