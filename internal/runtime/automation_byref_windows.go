@@ -44,9 +44,11 @@ type NativeAutomationByRefArgument struct {
 	writebackComplete bool
 	pendingDispatchValue *AutomationValue
 	pendingDispatchCellWritten bool
-	// pendingValue retains decoded non-dispatch values (including arrays
-	// containing COM references) across a failed caller-storage writeback.
+	// pendingValue retains the adopted native output across failed caller
+	// writeback. pendingCellValue is an independent clone published into a
+	// non-owning AutomationReferenceCell while that writeback remains pending.
 	pendingValue *AutomationValue
+	pendingCellValue *AutomationValue
 	pendingCellWritten bool
 	scope *AutomationResourceScope
 	writeback func(Variant) error
@@ -251,6 +253,15 @@ func (argument *NativeAutomationByRefArgument) writeNative(value AutomationValue
 	}
 	if argument.base == AutomationVTVariant {
 		layout := (*nativeVARIANTARGLayout)(argument.storage)
+		if value.VARTYPE == AutomationVTVariant {
+			// The portable marker denotes an empty VARIANT. The allocation is
+			// zeroed on initial construction; when replacing a non-empty cell,
+			// clear its owned payload before publishing the empty state.
+			if layout.vt == uint16(AutomationVTEmpty) { return nil }
+			if err := argument.clearVariantCell(); err != nil { return err }
+			*layout = nativeVARIANTARGLayout{}
+			return nil
+		}
 		if value.VARTYPE&AutomationVTArray != 0 {
 			if value.VARTYPE != AutomationVTArray|AutomationVTVariant {
 				return fmt.Errorf("native ByRef VARIANT does not support array VARTYPE %#x", value.VARTYPE)
@@ -579,7 +590,21 @@ func (argument *NativeAutomationByRefArgument) sync() error {
 	if argument.writeback != nil {
 		converted, err := AutomationValueToVariant(value)
 		if err == nil { err = writeNativeAutomationByRefCallback(argument.writeback, converted) }
-		if err != nil { return err }
+		if err != nil {
+			// The native output wrapper remains owned by pendingValue. A
+			// non-owning reference cell must receive a separate COM lease while
+			// caller writeback is pending, otherwise cleanup of pendingValue
+			// would leave the published cell pointing at a closed wrapper.
+			if argument.pendingCellValue == nil && argument.pendingCellWritten {
+				cellValue, cloneErr := CloneOwnedAutomationValue(value)
+				if cloneErr != nil { return errors.Join(err, fmt.Errorf("retain failed ByRef cell publication: %w", cloneErr)) }
+				if writeErr := writeAutomationReference(argument.cell, cellValue); writeErr != nil {
+					return errors.Join(err, writeErr, closeAutomationValueReferences(cellValue))
+				}
+				argument.pendingCellValue = &cellValue
+			}
+			return err
+		}
 	}
 	// The caller's Variant storage receives the decoded wrapper through
 	// writeback. The owned staging cell keeps its own independent clone.
@@ -657,13 +682,19 @@ func (argument *NativeAutomationByRefArgument) close() error {
 			zero, err := zeroAutomationByRefValue(argument.base)
 			if err != nil { return err }
 			if err := writeAutomationReference(argument.cell, zero); err != nil { return err }
+			argument.pendingCellWritten = false
+		}
+		// Release the cell's independent clone first. Keep each exact owner
+		// reachable until its own Release has completed so Close can retry.
+		if argument.pendingCellValue != nil {
+			if err := runAutomationResourceCleanup(func() error { return closeAutomationValueReferences(*argument.pendingCellValue) }); err != nil { return err }
+			argument.pendingCellValue = nil
 		}
 		// A decoded array or VARIANT may contain several independently
 		// AddRef'd interfaces. Keep the pending graph until every Release
 		// succeeds so the resource scope can retry this Close safely.
-		if err := closeAutomationValueReferences(*argument.pendingValue); err != nil { return err }
+		if err := runAutomationResourceCleanup(func() error { return closeAutomationValueReferences(*argument.pendingValue) }); err != nil { return err }
 		argument.pendingValue = nil
-		argument.pendingCellWritten = false
 	}
 	if err := procCoTaskMemFree.Find(); err != nil { return err }
 	if argument.base == (AutomationVTArray|AutomationVTVariant) {
