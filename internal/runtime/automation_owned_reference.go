@@ -1608,15 +1608,15 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 			tx.reserveCleanupOrderLocked(owners)
 			tx.mu.Unlock()
 			stageErr := fmt.Errorf("stage owned Automation cell %q: %w", cell.identity, err)
-			cleanupErr := tx.closeOwnersIsolated(owners)
-			// A peer StageBatch still cloning, or a Commit rejected because this
-			// Clone was in flight, establishes a transaction retry boundary. The
-			// retry pass may claim this partial scope independently of that peer.
+			// Retry the failed partial Clone before releasing successful peers
+			// from this batch. The partial Clone was acquired later, so its
+			// cleanup must precede those earlier candidates in reverse order.
 			var cloneRetryErr error
 			if retryCloneNow {
 				_, cloneRetryErr = tx.retryCleanupStatusMode(true, false)
 			}
-			return errors.Join(stageErr, cleanupErr, cloneRetryErr)
+			cleanupErr := tx.closeOwnersIsolated(owners)
+			return errors.Join(stageErr, cloneRetryErr, cleanupErr)
 		}
 		tx.mu.Lock()
 		tx.assignPendingOrderSequenceLocked(owner, sequence)
