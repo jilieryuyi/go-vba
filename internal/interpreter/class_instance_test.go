@@ -376,15 +376,17 @@ func TestFailedClassInitializeReleasesMethodStaticLocals(t *testing.T) {
 	if state.clones != 1 {
 		t.Fatalf("Static local retained references = %d, want 1", state.clones)
 	}
-	if state.releases != 1 {
-		t.Fatalf("failed-construction cleanup releases = %d, want the Static local only", state.releases)
+	// Failed construction releases both the KeepObject ByVal parameter
+	// and its method-level Static local. The caller's source reference remains.
+	if state.releases != 2 {
+		t.Fatalf("failed-construction cleanup releases = %d, want ByVal parameter + Static local (2)", state.releases)
 	}
 
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close context: %v", err)
 	}
-	if state.releases != 2 {
-		t.Fatalf("final releases = %d, want Static local plus caller reference", state.releases)
+	if state.releases != 3 {
+		t.Fatalf("final releases = %d, want ByVal parameter + Static local + caller reference (3)", state.releases)
 	}
 }
 
