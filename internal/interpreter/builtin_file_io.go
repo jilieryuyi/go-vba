@@ -870,6 +870,13 @@ func (c *EvaluationContext) EOF(number int) (bool, error) {
 	// comparing the cursor with the physical file length.
 	position, err := seekVBAStreamCurrent(file.stream)
 	if err != nil {
+		// Random/Binary EOF is logical Get state, not a query of the
+		// provider cursor. Preserve that state if the provider cannot
+		// report its cursor, while still rejecting an invalid negative
+		// position.
+		if (file.mode == VBAFileRandom || file.mode == VBAFileBinary) && !errors.Is(err, errInvalidVBAStreamPosition) {
+			return file.lastGetIncomplete, nil
+		}
 		return false, fmt.Errorf("EOF %d: get position: %w", number, err)
 	}
 	// Random and Binary EOF is driven by the most recent Get attempt:
@@ -910,6 +917,12 @@ func (c *EvaluationContext) Loc(number int) (int64, error) {
 	}
 	position, err := seekVBAStreamCurrent(file.stream)
 	if err != nil {
+		// Random/Binary Loc is the last successfully completed I/O
+		// position. A provider cursor query failure must not hide it;
+		// malformed negative positions remain errors.
+		if (file.mode == VBAFileRandom || file.mode == VBAFileBinary) && !errors.Is(err, errInvalidVBAStreamPosition) {
+			return file.lastLoc, nil
+		}
 		return 0, fmt.Errorf("Loc %d: get position: %w", number, err)
 	}
 	switch file.mode {
