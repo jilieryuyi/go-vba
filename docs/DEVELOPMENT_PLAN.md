@@ -453,3 +453,28 @@ The three scripts serve different purposes: the staged diagnostic script preserv
 | Local regression and full-suite verification | Not run in this session | 0% |
 
 No Go source or test file was changed because the repeated summary contains no new failure location. No test pass is claimed.
+
+
+
+## 2026-12-27 — Continue after another zero-test-event full-suite failure
+
+Latest user report: `go test ./... -json -timeout=300s` exited 1, but the harness captured zero failed test cases and zero retained output. This does not identify a failing package, compiler diagnostic, test binary, panic, or timeout. CI/Actions are explicitly excluded from all decisions.
+
+- [x] Re-read the plan and the diagnostic-runner handoff on the current `main`.
+- [x] Reconcile branch metadata: current `main` HEAD is `e76527f0a4206c0717c1bb025ccbe2ef23653a67`; the preceding plan checkpoint's `57a4c024` reference was the parent snapshot, not current HEAD.
+- [x] Confirm `scripts/diagnose-go-tests.ps1` is already tracked and captures checkout/toolchain/environment, package discovery, per-package compile-only output, focused tests, Runtime package output, and per-stage stdout/stderr/exit codes. Do not add a duplicate diagnostic script.
+- [x] Confirm the existing ParamArray evaluation-order regressions remain grouped in `internal/interpreter/procedure_paramarray_evaluation_order_test.go`; no new test file is warranted for this issue.
+- [ ] Obtain the diagnostic ZIP from the exact Windows checkout that produced the latest report. If the ZIP cannot be shared, obtain `checkout.log`, `diagnostic-summary.txt`, and the first failed stage's complete `.stdout.log`, `.stderr.log`, and `.exit` files.
+- [ ] Compare the diagnostic checkout's `git rev-parse HEAD`, `git status --short`, `go version`, effective `GOCACHE`, and available disk space with the reported run.
+- [ ] Fix only the earliest failure proven by the raw stage logs; add/update the regression in the existing module test file.
+- [ ] Run the focused regression, affected package, and full local `go test ./... -json -timeout=300s` after the cause is corrected. Do not use CI/Actions results.
+
+| Work item | Repository-side status | Local evidence / execution | Progress |
+|---|---|---|---:|
+| Branch and plan reconciliation | Complete | Current `main` re-read at `e76527f` | 100% |
+| Staged diagnostic tooling | Complete | Existing script inspected; execution artifacts still unavailable | 100% implementation |
+| Root cause of exit 1 with zero test events | Blocked | No raw stdout/stderr or first-failure stage | 0% |
+| Evidence-based code/test correction | Not started | No actionable failure location | 0% |
+| Focused, package, and full-suite verification | Pending | Not executed in this GitHub-only session | 0% |
+
+No Go source or test code was changed: the aggregate report contains no new failure evidence. Do not interpret zero captured test failures as a pass. Keep same-module tests together in existing test files. CI/Actions remain ignored.
