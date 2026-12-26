@@ -5467,7 +5467,7 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 	}
 	file := c.openFile(number, "Get")
 	if file == nil {
-		return fmt.Errorf("Get: file number %d is not open", number)
+		return fmt.Errorf("%w: Get file number %d is not open", ErrBadFileNumber, number)
 	}
 
 	// Evaluate and coerce the optional position before evaluating the target.
@@ -5941,7 +5941,7 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 	}
 	file := c.openFile(number, "Put")
 	if file == nil {
-		return fmt.Errorf("Put: file number %d is not open", number)
+		return fmt.Errorf("%w: Put file number %d is not open", ErrBadFileNumber, number)
 	}
 
 	// MS-VBAL §5.4.5.11 defines the optional record number as a Long
@@ -6173,7 +6173,7 @@ func (c *EvaluationContext) executeSeekFile(statement *ast.SeekFileStatement) er
 		return err
 	}
 	if c.openFile(number, "Seek") == nil {
-		return fmt.Errorf("Seek: file number %d is not open", number)
+		return fmt.Errorf("%w: Seek file number %d is not open", ErrBadFileNumber, number)
 	}
 	value, err := c.Evaluate(statement.Position)
 	if err != nil {
