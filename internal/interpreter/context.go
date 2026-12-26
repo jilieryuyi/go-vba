@@ -8842,7 +8842,16 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 		return err
 	}
 	if isProcedureLevel {
-		if err := validateProcedureResumeLabelTargets(frame.statements); err != nil {
+		// Resume statements can execute from a handler continuation whose
+		// active frame contains only the handler tail. Their labels still
+		// belong to the owning procedure's lexical namespace, including
+		// labels nested inside If/Select bodies. Validate against the
+		// activation snapshot rather than the temporary handler stream.
+		validationStatements := frame.statements
+		if frame.resumeState != nil && len(frame.resumeState.procedureStatements) > 0 {
+			validationStatements = frame.resumeState.procedureStatements
+		}
+		if err := validateProcedureResumeLabelTargets(validationStatements); err != nil {
 			return err
 		}
 	}
