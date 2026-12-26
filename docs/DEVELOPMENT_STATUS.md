@@ -4984,3 +4984,20 @@ No Go test pass is claimed. CI/Actions ignored.
 | Local Go test verification | Not performed here | 0% |
 
 No Go test pass is claimed. CI/Actions ignored.
+
+
+## 2026-12-27 — Direct capture native executable resolution hardened
+
+- [x] Static review identified that the direct-process stage could select a PowerShell alias/function instead of the native Go executable.
+- [x] Updated the stage to select an actual `Application` from `Get-Command -All`, leaving the ordinary invocation capture path unchanged.
+- [x] Committed as `6a830846`.
+- [ ] Run the updated diagnostic script on Windows and share the ZIP/raw logs.
+
+| Item | Status | Progress |
+|---|---|---:|
+| Direct-process native executable resolution | Implemented | 100% |
+| Repeated full-suite exit-1 root cause | Awaiting raw local logs | 0% |
+| Go source/test correction | No evidence to justify yet | 0% |
+| Local Go test verification | Not run here | 0% |
+
+No Go test pass is claimed. CI/Actions ignored.
