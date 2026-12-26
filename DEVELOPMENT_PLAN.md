@@ -13,7 +13,7 @@ Latest user report: local full suite has 57 failures. The retained failures show
 |---|---|---|---:|
 | Line Input invalid provider byte counts | Existing-file fixture seeded | Pending | Test change 100%; verification 0% |
 | Random partial record at physical EOF | Strict EOF adapter added to test fixture | Pending | Test change 100%; verification 0% |
-| Other 55 failures | Detailed diagnostics omitted | Pending | 0% |
+| Other 54 failures | Detailed diagnostics omitted (54 of 57 failures) | Pending | 0% |
 
 No Go tests were executed during this GitHub editing session; no pass is claimed.
 
