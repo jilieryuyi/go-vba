@@ -9033,3 +9033,24 @@ Implementation commits:
 - `cd98be4ffae1c3267cf3401dcd30e9c7df8a24fd` — align ANSI Input and Binary String fixtures with field and width rules.
 
 No Go tests were run in this environment; no passing result is claimed.
+
+
+## 2026-12-26 — Recheck repeated ANSI File I/O failures against current main
+
+- [x] Re-fetched current `main` at `2666a39d4239633e5114ed10c150ad055f2eee1c` and compared the three reported regressions with the checked-in sources.
+- [x] Binary scalar Variant Put currently detects the declared-Variant cell and calls `encodeVBAFileVariantWithCodec(value, true, ...)`; the Variant codec therefore emits the 16-bit string byte-length prefix. The reported bytes `08008020636166e9` are the no-prefix representation and do not match this current-main path for a correctly marked `Dim value As Variant` cell. The declaration path `declareLocal` uses `Environment.DeclareVariant`, which sets `declaredVariant`.
+- [x] The current ANSI Input fixture contains a comma after the unquoted second field (before CRLF), matching the parser's documented comma-terminated unquoted-field rule. A run that reports an unterminated field against this test likely used the older fixture without that comma.
+- [x] The current Windows-1250 Binary String fixture assigns a 16-character destination before Get, matching the width-driven Binary Get contract. A failure showing an empty decoded value is inconsistent with that checked-in fixture unless the test was built from another revision or the local tree has uncommitted changes.
+- [ ] Before changing these paths again, capture the exact test checkout: `git rev-parse HEAD`, `git status --short`, `git diff -- internal/interpreter/context.go internal/interpreter/get_put_file_test.go`, and `git log -1 --oneline`. Compare with `2666a39d4239633e5114ed10c150ad055f2eee1c` or a newer main commit.
+- [ ] Re-run only the three reported tests at that exact checkout. If Binary Variant still omits the prefix, inspect the runtime `cell.declaredVariant` value at `executePutFile` for this declaration; if it is false, trace why the active declaration was not installed through `DeclareVariant`. If Input still fails, print the exact fixture bytes and stream cursor immediately before the second field. If Windows-1250 still returns empty, inspect the pre-Get destination text length and the exact bytes returned by `GetFileBytes`.
+- [ ] Do not modify correct current-main behavior based solely on output from an unidentified/stale checkout. Go tests remain unrun in this environment; CI/Actions remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Binary Variant ANSI length prefix | Current-main implementation and declaration metadata path verified by source inspection; reported output not yet reproducible against identified HEAD | 100% code, unverified |
+| ANSI Input unquoted field | Current-main fixture includes required comma; reported failure likely stale fixture | 100% fixture, unverified |
+| Windows-1250 Binary String | Current-main fixture pre-sizes destination to 16 characters; runtime result needs exact-HEAD reproduction | 100% fixture, unverified |
+| Test checkout provenance | Exact HEAD and local diff not supplied | Blocked |
+| Focused/full Go tests | Awaiting exact-HEAD execution in Go-enabled checkout | 0% |
+
+No implementation change was made in this recheck because all three supplied failure signatures conflict with the corresponding current-main source/fixture state. No Go tests were run and no passing result is claimed.
