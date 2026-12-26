@@ -10451,3 +10451,22 @@ No CI/Actions results were consulted.
 | Focused/full Go tests | 0% | Not run in this GitHub editing environment |
 
 No CI/Actions results were consulted.
+
+## 2026-12-26 — Distinguish unattempted descendants from failed descendants
+
+- [x] Refined Environment subtree cleanup: a first pass closes descendants that have never been attempted, but skips descendants that already failed in the current owner pass; later independent passes retry all unfinished descendants.
+- [x] Changed procedure activation teardown to close its owned subtree, ensuring nested scopes created during a procedure receive their first cleanup attempt before the activation returns.
+- [x] Added TestCloseOwnedSubtreeClosesUnattemptedDescendantsOnFirstPass to the existing environment_test.go; retained the existing deferred-retry regression beside it.
+- [x] Hardened class disposal guard teardown so disposing and terminating are reset even if Host recovery-shutdown finalization panics.
+- [ ] Verify the three reported Class lifecycle tests, both subtree regressions, and adjacent procedure activation cleanup tests.
+- [ ] Run focused tests and full go test ./... -json -timeout=300s locally. Go tests are not run in the GitHub editing environment; ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| First-pass cleanup of never-attempted descendants | 100% | Code and regression committed; tests pending |
+| Defer same-pass retry of previously failed descendants | 100% | Existing regression retained; tests pending |
+| Procedure activation closes owned descendants | 100% | Code committed; lifecycle tests pending |
+| Guaranteed class lifecycle guard reset | 100% | Code committed; lifecycle tests pending |
+| Focused/full Go tests | 0% | Not run in this GitHub editing environment |
+
+No CI/Actions results were consulted.
