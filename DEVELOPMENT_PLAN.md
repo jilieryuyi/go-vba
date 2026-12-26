@@ -8803,3 +8803,22 @@ NaN
 | Focused/full Go tests | Not run in this environment | 0% |
 
 **Verification note:** The repeated failure report cannot be treated as evidence that the current main still fails these assertions. No local Go execution or passing test result is claimed.
+
+
+## 2026-12-26 — Seek coercion, Random Loc, and nested Resume validation
+
+- [x] Fixed `TestSeekPositionLongCoercionTiesAndRange/Binary_Seek_3.5_rounds_to_byte_4`: the Seek itself uses `CLng` and correctly positions at byte 4; the test read a Byte using `Variant.Int64()` even though Byte is stored/read through `Uint64()`. Changed the assertion to use `Uint64()`.
+- [x] Fixed `TestRandomGetUDTStreamTruncationPreservesDestination`: after the incomplete Get, a successful Put to record 2 updates Loc to 2. A subsequent Seek to record 2 does not change the last completed record, so the expected Loc is 2 (not the earlier Get record 1). Updated the assertion and wording.
+- [x] Fixed the nested Resume post-completion validation source. Runtime named Resume resolves against the owning procedure's statement snapshot, but the procedure-level completion validator was validating `frame.statements`, which may be only a temporary handler continuation. It now validates named Resume targets against `frame.resumeState.procedureStatements` when available, falling back to the active frame only when no procedure snapshot exists.
+- [ ] Run the focused Seek/Random/Resume tests against the resulting main head, then adjacent named Resume and nested If/Select tests.
+- [ ] Run `go test ./... -json -timeout=300s` after focused tests are green.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Binary Seek 3.5 Byte assertion | Correct accessor (`Uint64`) | 100% code/test change; unverified |
+| Random Get/Put/Seek Loc continuity | Correctly expects last completed Put record 2 | 100% code/test change; unverified |
+| Nested If named Resume validation | Validator now uses owning procedure snapshot | 90% code change; focused verification pending |
+| Focused Go tests | Not run in this environment | 0% |
+| Full Go suite | Not run in this environment | 0% |
+
+**Commits:** `c2ad1ff2` (Seek Byte accessor and Random Loc expectation); `5b38e21c` (procedure-scope Resume validation). No Go tests were run locally; no pass is claimed.
