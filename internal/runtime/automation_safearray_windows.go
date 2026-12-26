@@ -16,6 +16,8 @@ var (
 	procSafeArrayCreate     = oleaut32Variant.NewProc("SafeArrayCreate")
 	procSafeArrayDestroy    = oleaut32Variant.NewProc("SafeArrayDestroy")
 	procSafeArrayPutElement = oleaut32Variant.NewProc("SafeArrayPutElement")
+	procSafeArrayAccessData = oleaut32Variant.NewProc("SafeArrayAccessData")
+	procSafeArrayUnaccessData = oleaut32Variant.NewProc("SafeArrayUnaccessData")
 	procSafeArrayGetElement = oleaut32Variant.NewProc("SafeArrayGetElement")
 	procSafeArrayGetDim     = oleaut32Variant.NewProc("SafeArrayGetDim")
 	procSafeArrayGetLBound  = oleaut32Variant.NewProc("SafeArrayGetLBound")
