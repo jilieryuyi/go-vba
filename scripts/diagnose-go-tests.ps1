@@ -56,10 +56,12 @@ function Invoke-ProcessCaptured {
     $stderrPath = Join-Path $OutputDirectory ($Name + ".stderr.log")
     $exitPath = Join-Path $OutputDirectory ($Name + ".exit")
     $logPath = Join-Path $OutputDirectory ($Name + ".log")
-    $resolved = Get-Command $Executable -ErrorAction SilentlyContinue
+    $resolved = Get-Command $Executable -All -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandType -eq "Application" -and -not [string]::IsNullOrWhiteSpace($_.Source) } |
+        Select-Object -First 1
     $process = $null
     $failure = ""
-    if ($null -eq $resolved -or [string]::IsNullOrWhiteSpace($resolved.Source)) {
+    if ($null -eq $resolved) {
         $exitCode = 127
         $failure = "Executable could not be resolved to a native file path: $Executable"
         Set-Content -Encoding UTF8 -Path $stdoutPath -Value ""
