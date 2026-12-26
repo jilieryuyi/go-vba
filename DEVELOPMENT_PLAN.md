@@ -1,3 +1,26 @@
+## 2026-12-26 — Reconcile repeated 271-failure scalar UDT report
+
+- [x] Re-fetched `internal/interpreter/vba_udt_layout.go` from `main`; confirmed the committed condition includes `len(remaining) == 0` before returning a non-zero prefix.
+- [x] Re-fetched the existing malformed numeric matrix; it supplies 7 bytes for LongLong and 15 bytes for truncated Decimal after the 4-byte Long prefix, so `len(remaining)` is non-zero in both reported truncation cases.
+- [x] Verified the field-error handler's only non-zero-error return is now gated on an exactly empty next-member slice; all other errors return `nil, 0, wrappedErr`. Binary still delegates to this same decoder.
+- [ ] Reconcile the local test checkout with remote `main`. A test run executing this committed source cannot report consumed=4 for the supplied 7-/15-byte malformed tails; the repeated result is consistent with testing the pre-`759b25d3` implementation or another worktree/source copy. Confirm local HEAD includes `759b25d3197a0a80f4eb6095dab78037583e9a54` and inspect `git diff -- internal/interpreter/vba_udt_layout.go`.
+- [ ] After syncing, rerun only `go test ./internal/interpreter -run '^TestVBAUDTStreamScalarFieldNumericMalformedPayloadMatrix$' -count=1`; if it still fails, capture the actual local field-error handler and decoder tuple.
+- [ ] Then verify the record-boundary EOF regression, dynamic/nested array matrices, and continue Binary UDT EOF and Resume nested-label work.
+- [ ] Run full local Go tests when the focused regression is resolved. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Scalar numeric malformed UDT payload atomicity | Fix committed; repeated report contradicts current `main`; local checkout reconciliation is blocking | 99% |
+| Dynamic-array UDT decode atomicity | Recursive transaction detection committed; local verification pending | 98% |
+| Binary UDT Long+Byte round-trip/cursor | Earlier corrections committed; local verification pending | 90% |
+| Binary UDT partial-prefix truncation/EOF | Boundary behavior needs local regression verification | 70% |
+| Resume nested If label | Activation snapshot and AST assertion committed; runtime verification pending | 80% |
+| Focused/full local Go tests | Not run in this GitHub-only environment | 0% |
+
+Verification boundary: the latest 271-failure result is user-reported. Remote `main` source has been inspected but no Go tests were run here. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Roll back partial scalar payloads without losing clean record-boundary EOF
 
 - [x] Reproduced the control-flow defect from current `main`: the prefix-preservation branch treated every `io.ErrUnexpectedEOF` with `consumed == 0` as a clean member-boundary EOF, even when the failing member had a non-empty truncated payload. With a 4-byte Long prefix followed by 7 bytes of LongLong/15 bytes of Decimal, it returned the prior offset (4).
