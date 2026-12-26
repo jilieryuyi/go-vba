@@ -3878,3 +3878,21 @@ Plan update commit: `6bc7bc5641f06277e7d2bf8ca0aa8dc5ec70b8d6`. No CI/Actions re
 | 13 omitted failures | 0% | 0% | Await details |
 
 Plan entry is recorded in `docs/DEVELOPMENT_PLAN.md`; this status entry records only confirmed source observations, not a test pass.
+
+
+## 2026-12-26 — VBA Error signed-Long correction
+
+- [x] Fixed `builtinError` to accept the full signed 32-bit VBA Long domain for negative values; known Automation HRESULTs retain their standard mapping and unknown negative values use the application-defined fallback.
+- [x] Updated the existing `TestVBAErrorFunctionProtocolCases` in `builtin_functions_test.go` to cover `Error(-2147483648)`, `Error(-1)`, and an unknown negative HRESULT; retained rejection tests for values outside Long range and positive values above 65535. Kept tests in the existing interpreter module test file.
+- [x] Confirmed existing `err_object_test.go` covers both `Error(-2147483648)` and `Error$(-2147483648)`.
+- [ ] Run focused interpreter tests: `go test ./internal/interpreter -run 'Test(VBACVErrAndErrorBuiltins|BuiltinErrorFunctionLookupAndLastRaisedError|BuiltinErrorDollarAndHRESULTLookup|VBAErrorFunctionProtocolCases)$' -count=1`.
+- [ ] Run `go test ./...` against current main; user reports 117 failures with only three retained diagnostics, so the other 114 remain unclassified. No test pass is claimed. Ignore CI/Actions.
+
+| Item | Code progress | Verification | Status |
+|---|---:|---:|---|
+| Error negative Long handling | 100% | 0% | Implemented, committed |
+| Error / Error$ boundary regression coverage | 100% | 0% | Updated existing test file, committed |
+| Remaining 114 reported failures | 0% | 0% | Await full diagnostics |
+| Focused/full local tests | 0% | 0% | Not run |
+
+Implementation commit: `d8ed5868b6b31552dbcf6ec2765160e90e7c47cd`; regression-test commit: `fee5e40ccffbef83363aa40eb800483d46503302`.
