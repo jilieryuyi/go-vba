@@ -3017,3 +3017,13 @@ Rechecked current `main` after the latest 185-failure report. The current source
 - line 2436: `state.clones` (expected three).
 
 The reported values 0 for AddRef=3/Release=3 and -1 for AddRef=0/Release=1 correspond to the old `clones - releases` formula, not the current source. Do not alter source again based on this stale diagnostic. Expected main HEAD after this documentation update: `73d305639ce8118a1d6e1096bdec610c3a6b663c`. User should synchronize worktree, check status and exact source lines, then run focused tests with `-count=1`. Tests not run here; no pass claimed. CI/Actions ignored.
+
+
+## 2026-12-26 — Cleanup and procedure ownership test counter expectations
+
+Corrected three existing interpreter tests based on the shared fixture's counter contract (`clones` is outstanding live references; `releases` is cumulative successful Release calls):
+- Nested graph replacement with one injected Release failure now expects 3 outstanding references: two in the replacement UDT graph and one old graph reference retained for retry. One old reference was successfully released, so the live count has decreased.
+- ByVal procedure parameter panic cleanup now expects 1 outstanding reference after unwinding: only the caller's source slot remains; one activation reference has been released.
+- COM-returning function cleanup now expects 2 outstanding references after the call: caller slot and returned owner. ByVal parameter and return slot have already been released; cumulative Release count is 2.
+
+No production code changed and no new test files were added. Commits: `e81d52f1`, `34c066f0`, `2d309d0f`. Tests not run in this GitHub editing environment; no pass claimed. CI/Actions ignored.
