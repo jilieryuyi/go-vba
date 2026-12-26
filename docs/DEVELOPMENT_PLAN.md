@@ -9623,3 +9623,21 @@ No Go tests were executed through GitHub source access.
 **Diagnosis:** The Write # failure exposed a parser gap: the optional output list was treated as mandatory even though an empty list is valid after the required comma. The Random failure was caused by injecting arrays without fixed element declaration metadata, not by a Random record-width defect. The Binary ANSI mismatch was a stale test expectation that still included Random's length prefix. Production serialization rules were not weakened.
 
 **Verification boundary:** Changes were committed to `main` and require local Go test execution; the GitHub source interface does not execute Go tests. No test pass is claimed. CI/Actions are ignored.
+
+## 2026-12-26 — Reconcile repeated 223-failure report against Write/Random/Binary fixes
+
+- [x] Re-read current `main` parser and interpreter tests after the repeated report. `parseWriteFileStatement` now accepts a bare empty list after `Write #n,` when the next token is newline/EOF/colon/comment; it still rejects a separator after a real value.
+- [x] Confirmed `TestRandomGetPutHomogeneousArrayAndRejectOversizedRecord` on current `main` declares `values` and `tooLarge` in VBA source as fixed `Long` arrays. Its oversized Put is now parsed and executed separately against a 4-byte record, with assertions that the error is 59 and the stream bytes/cursor remain unchanged. This is not the old `executeFileSource` case that reports a 12-byte payload against an 8-byte record.
+- [x] Confirmed the Binary ANSI expected bytes on current `main` are `08 00 80 20 63 61 66 e9`, without the Random-only `06 00` prefix. The old expected sequence `08 00 06 00 80 20 63 61 66 e9` is no longer present as the Binary expectation.
+- [x] The repeated report reproduces all three pre-fix signatures (including the old Binary expectation and old Random fixture execution path). No additional source change is justified from this output.
+- [ ] Obtain exact local `git rev-parse HEAD`, `git branch --show-current`, and `git status --short` from the machine that ran the tests. Synchronize `main` with `git fetch origin && git checkout main && git pull --ff-only origin main`; verify it includes `0e75f53afbb43f019ad6e46fd01d0cae842130a7` before rerunning.
+- [ ] After synchronizing, run the focused parser/interpreter tests and report the exact HEAD alongside any new failure. Do not use the repeated old output as evidence of a regression in current `main`.
+
+| Item | Current `main` | Report signature | Local verification |
+|---|---:|---|---:|
+| Empty `Write #` output list parser | Fixed | Same pre-fix diagnostic | Pending |
+| Random fixed-Long array test fixture | Corrected | Old 12-byte vs 8-byte in-source failure | Pending |
+| Binary ANSI Variant framing expectation | Corrected | Old Random length prefix still expected | Pending |
+| Synchronized checkout identity | Unknown | Not supplied | 0% |
+
+**Verification boundary:** Remote source and commit history were checked; Go tests were not executed in this environment. CI/Actions are ignored.
