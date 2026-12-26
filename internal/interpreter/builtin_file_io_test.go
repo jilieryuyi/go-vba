@@ -7894,6 +7894,9 @@ func TestLocAndSeekEnforceVBALongResultBoundary(t *testing.T) {
 		} {
 			t.Run(test.name, func(t *testing.T) {
 				file.lastLoc = test.lastLoc
+				// Exercise the published-position path without letting the
+				// provider's default cursor overwrite the boundary fixture.
+				file.binaryLocPreserved = true
 				got, err := ctx.Loc(1)
 				if err != nil || got != test.lastLoc {
 					t.Fatalf("Loc primitive = %d, %v; want %d", got, err, test.lastLoc)
