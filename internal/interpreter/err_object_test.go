@@ -551,6 +551,9 @@ func TestBuiltinErrorFunctionLookupAndLastRaisedError(t *testing.T) {
 	if got := evaluateText("Error(-2147221503)"); got != "Application-defined or object-defined error" {
 		t.Fatalf("Error(negative HRESULT) = %q, want application-defined fallback", got)
 	}
+	if got := evaluateText("Error(-2147483648)"); got != "Application-defined or object-defined error" {
+		t.Fatalf("Error(minimum signed Long HRESULT) = %q, want application-defined fallback", got)
+	}
 	if _, err := ctx.Evaluate(parseExpressionForContext("Error(65536)")); !errors.Is(err, runtime.ErrOverflow) {
 		t.Fatalf("Error(65536) = %v, want Overflow", err)
 	}
@@ -596,6 +599,7 @@ func TestBuiltinErrorDollarAndHRESULTLookup(t *testing.T) {
 		"Error$(-2146828282)": "Overflow", // 0x800A0006
 		"Error(-2147352571)": "Type mismatch", // DISP_E_TYPEMISMATCH
 		"Error$(-2147221503)": "Application-defined or object-defined error", // vbObjectError + 1
+		"Error$(-2147483648)": "Application-defined or object-defined error", // minimum signed Long
 	} {
 		value, err := ctx.Evaluate(parseExpressionForContext(expression))
 		if err != nil {
