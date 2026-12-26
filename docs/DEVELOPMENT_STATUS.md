@@ -4861,3 +4861,24 @@ Follow-up review of the targeted retry implementation found and corrected a queu
 | Local Go verification | Pending | 0% |
 
 No Go test pass is claimed. CI/Actions are ignored.
+
+
+## 2026-12-27 — Repeated full-suite exit 1 with zero captured test events
+
+The latest supplied result again reports `go test ./... -json -timeout=300s` exiting 1, with zero failing test cases and zero retained output. It contains no new raw diagnostic evidence.
+
+- [x] Reconfirmed the main-branch diagnostic runner already captures the first failing stage's stdout, stderr, and exit code, plus checkout/toolchain/package/compile/test-stage context.
+- [x] Reconfirmed the existing workflow creates a diagnostic ZIP and returns a nonzero exit code when any stage fails.
+- [x] Kept the failure classified as undiagnosed; did not guess at a Go source defect or alter test expectations.
+- [ ] Execute `scripts/diagnose-go-tests.ps1` on the affected Windows checkout and provide the ZIP or first-failing-stage raw files.
+- [ ] Compare checkout HEAD and worktree status with `origin/main`, inspect the first failed stage, and then make an evidence-based correction if warranted.
+- [ ] Run focused regression, affected package, and full local tests; record actual command output and exit codes.
+
+| Item | Status | Progress |
+|---|---|---:|
+| Diagnostic workflow implementation | Committed | 100% |
+| Latest failure root cause | Blocked on raw local logs | 0% |
+| Evidence-based source/test fix | Not justified yet | 0% |
+| Local Go verification | Pending | 0% |
+
+No Go source/test change was made and no test pass is claimed. CI/Actions ignored.
