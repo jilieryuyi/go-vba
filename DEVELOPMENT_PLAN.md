@@ -13039,10 +13039,10 @@ Latest user-provided full-suite report: 68 failing test cases; only the three mo
 - `TestWritePrintSpacesFileNumberAppliesWidthModuloBeforeAllocationLimit`: `Spc(MaxInt64)` with Width 80 returned overflow instead of reducing the requested column before allocation.
 - `TestVBAPrintSpcModuloAndTabAtCurrentColumn/Spc_applies_modulo_before_line_wrapping`: `Spc(5)` with Width 4 emitted a full wrapped sequence rather than one space.
 
-### AZ. Correct Width-aware Spc and preserve mode-specific EOF contract
+### AZ. Historical Width-modulo Spc attempt and Output EOF test correction (Spc decision superseded)
 
-- [x] Implemented Width modulo in `WritePrintSpacesFileNumber` before the allocation-size guard. Sequential Output/Append spacing is reduced modulo the configured nonzero Width; Binary/Random modes are excluded. The resulting spaces still flow through `WriteLineFileNumber`, preserving wrapping from the current column.
-- [x] The modulo behavior now handles `MaxInt64 % 80 = 47` without attempting a huge allocation, and `Spc(5)` with Width 4 emits one space.
+- [x] Historical change: Width modulo was initially implemented in `WritePrintSpacesFileNumber` before the allocation-size guard. This decision was superseded by the 2026-12-26 follow-up below after reviewing the existing Width-wrap contract and the `Print Spc(7)` regression.
+- [x] Historical test expectation: the modulo-specific cases were subsequently replaced; `Spc(n)` now preserves all requested spaces and delegates line wrapping to `WriteLineFileNumber`.
 - [x] Reconciled the Output EOF assertion with the existing documented VBA mode rule: `EOF` returns True for files opened For Output regardless of stream position. Updated the combined Seek-extension test to expect True for Output and retain the Binary-mode expectation based on its last-Get state; no production EOF behavior was weakened.
 - [ ] Run the focused interpreter tests:
   `go test ./internal/interpreter -run 'TestSeekPastEOFExtendsWritableByteModeFiles|TestWritePrintSpacesFileNumberAppliesWidthModuloBeforeAllocationLimit|TestVBAPrintSpcModuloAndTabAtCurrentColumn|TestVBAPrintSpcPreservesSpacesAcrossWidthWrap' -count=1`
@@ -13060,3 +13060,7 @@ Commits:
 - `cce650969605a7f1e0e77e14cff1cb312dace407` — Output EOF test expectation aligned with mode semantics.
 
 **Verification boundary:** no Go tests were run in this GitHub editing session. The two reported behavior/test mismatches are addressed in source, but no test pass is claimed.
+
+### Superseded decision
+
+The later 2026-12-26 Line Input/Spc correction removes Width modulo because it discards complete lines. The current contract is to preserve all requested spaces, wrap at Width boundaries, and reject unallocatable counts with `runtime.ErrOverflow`. The Output EOF assertion correction remains in effect.
