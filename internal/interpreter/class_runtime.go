@@ -5141,7 +5141,7 @@ func (o *classInstance) disposeUnderPanicBoundary(retainOnPanic bool) error {
 		}
 	}
 	if terminationErr != nil {
-		terminationErr = fmt.Errorf("%w: Class_Terminate %s: %w", ErrClassTerminateFailed, o.class.module.Name, preserveClassLifecycleError(terminationErr))
+		terminationErr = fmt.Errorf("%w: Class_Terminate %s: %w", ErrClassTerminateFailed, o.className(), preserveClassLifecycleError(terminationErr))
 	}
 	// During a snapshot-driven Context.Close pass a panicking terminator leaves
 	// owned resources in an unknown state. Keep the instance registered (its

@@ -10169,3 +10169,19 @@ No CI/Actions results were consulted.
 | Focused/full Go tests | 0% | Not run |
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Follow-up: disposal diagnostic and explicit project type resolution
+
+- [x] Make the Class_Terminate failure diagnostic use nil-safe `className()`. This closes the remaining direct class-module dereference in the disposal error path for minimal classInstance fixtures.
+- [x] Make an explicit `TypeReference.ProjectAliases` path authoritative before semantic-identity fallback, and guard class registry reads with the target registry mutex. Unqualified references continue to use semantic identity and then the local registry.
+- [ ] Re-run `TestClassInstanceProcedureStaticEnvironmentPublishesDistinctConcurrentScopes` and `TestQualifiedObjectAssignmentChecksReferencedProjectIdentity`; previous fixes did not clear these failures in the user's run, so this round remains unverified.
+- [ ] Diagnose and repair `TestThreeMutuallyOwnedClassInstancesUnwindWithConcurrentRoots`. Current evidence points to nested Environment cleanup remaining pending during concurrent Class_Terminate invocation; do not mask it by treating pending cleanup as success.
+- [ ] Run focused tests and full Go suite when a Go test environment is available. No test pass is claimed; ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Nil-safe Class_Terminate disposal diagnostics | 100% | Execution pending |
+| Explicit project-qualified class resolution | 100% | Execution pending |
+| Concurrent three-instance cycle cleanup | 70% | Root cause not fully isolated |
+| Focused/full Go tests | 0% | Not run |

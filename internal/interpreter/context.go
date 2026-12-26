@@ -2183,24 +2183,36 @@ func (c *EvaluationContext) declaredClassDefinition(reference *ast.TypeReference
 	if moduleName := strings.TrimSpace(reference.ModuleName); moduleName != "" && !strings.EqualFold(moduleName, reference.Name) {
 		return nil
 	}
-	// Prefer the semantic snapshot's canonical declaration identity. Runtime
-	// project contexts are located by identity, never by a potentially
-	// ambiguous same-named Class in the consumer project.
-	if binding, ok := c.semanticBindings.LookupType(reference); ok {
-		if target := c.contextForProjectIdentity(binding.Resolved.ProjectIdentity, make(map[*EvaluationContext]bool)); target != nil {
-			if definition := target.classes[normalizeIdentifier(binding.Resolved.Name)]; definition != nil {
-				return definition
-			}
-		}
-	}
+	// An explicit source-level project path is authoritative. Resolve it
+	// before consulting semantic identities so a partially populated semantic
+	// snapshot cannot shadow the exact runtime reference chain.
 	if len(reference.ProjectAliases) > 0 {
 		target, err := c.resolveReferencedProjectPath(reference.ProjectAliases)
 		if err != nil || target == nil {
 			return nil
 		}
-		return target.classes[normalizeIdentifier(reference.Name)]
+		target.classRegistrationMu.Lock()
+		definition := target.classes[normalizeIdentifier(reference.Name)]
+		target.classRegistrationMu.Unlock()
+		return definition
 	}
-	return c.classes[normalizeIdentifier(reference.Name)]
+	// Prefer the semantic snapshot's canonical declaration identity for
+	// unqualified names. Runtime project contexts are located by identity,
+	// never by a potentially ambiguous same-named Class in the consumer.
+	if binding, ok := c.semanticBindings.LookupType(reference); ok {
+		if target := c.contextForProjectIdentity(binding.Resolved.ProjectIdentity, make(map[*EvaluationContext]bool)); target != nil {
+			target.classRegistrationMu.Lock()
+			definition := target.classes[normalizeIdentifier(binding.Resolved.Name)]
+			target.classRegistrationMu.Unlock()
+			if definition != nil {
+				return definition
+			}
+		}
+	}
+	c.classRegistrationMu.Lock()
+	definition := c.classes[normalizeIdentifier(reference.Name)]
+	c.classRegistrationMu.Unlock()
+	return definition
 }
 
 func (c *EvaluationContext) declaredObjectIdentity(reference *ast.TypeReference) string {
