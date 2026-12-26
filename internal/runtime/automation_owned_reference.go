@@ -1578,6 +1578,11 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 			var cloneErr *AutomationCloneError
 			retryCloneNow := false
 			if errors.As(err, &cloneErr) && cloneErr != nil && cloneErr.Cleanup != nil {
+				// Preserve the Clone operation's own retry classification before
+				// StageBatch marks the retained scope as caller-retry-only. Nested
+				// rollback scopes have already consumed their first cleanup attempt
+				// and must not be retried by this batch.
+				deferCloneRetry := cloneErr.deferFirstRetry
 				tx.mu.Lock()
 				cloneErr.deferFirstRetry = true
 				tx.enqueueCloneCleanupWithOrderModeLocked(cloneErr, sequence, false)
@@ -1592,7 +1597,7 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 				// transaction cleanup pass while another Release callback is
 				// already in flight; the retained scope is queued for RetryCleanup.
 				retryCloneNow = !errors.Is(err, ErrAutomationResourceCleanupPanicked) &&
-					!cloneErr.cleanupPanicked() && !cloneErr.deferFirstRetry &&
+					!cloneErr.cleanupPanicked() && !deferCloneRetry &&
 					!cleanupInFlightAtAdmission && tx.activeCleanupOperations == 0 &&
 					// activeStages includes this StageBatch itself. Only a peer
 					// admitted Stage operation (or a rejected concurrent Commit)
