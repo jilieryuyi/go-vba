@@ -10656,3 +10656,22 @@ Commits:
 - `e81d52f1` — correct outstanding refs after failed nested graph cleanup.
 - `34c066f0` — correct caller reference after panic unwind.
 - `2d309d0f` — correct COM return ownership count.
+
+
+## 2026-12-26 — Reconcile repeated pre-fix cleanup ownership diagnostics
+
+- [x] Re-fetched the three affected test files from `main` after the repeated 168-failure report.
+- [x] Confirmed `object_reference_graph_cleanup_test.go` now checks `state.clones == 3` and reports `outstanding references after replacement`; the reported `AddRef count after replacement ... want 4` text is absent.
+- [x] Confirmed `procedure_frame_test.go` now checks `state.clones == 1` and reports `outstanding references after panic`; the reported `AddRef count after panic ... want 2` text is absent.
+- [x] Confirmed `procedure_test.go` now checks `state.clones == 2` and reports `outstanding COM references after call`; the reported `COM AddRef count after call ... want 4` text is absent.
+- [x] Verified latest documentation commit on `main`: `57f6b6256c6b714363d120da9aed327626caee86`. No additional source changes are appropriate for this repeated old diagnostic.
+- [ ] Synchronize the test runner to `origin/main`, verify `git rev-parse HEAD` and clean/expected worktree state, then rerun the focused tests with `-count=1`.
+- [ ] Run full Go suite after focused tests. Not run in this GitHub editing environment; ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Three cleanup/procedure ownership assertions | 100% corrected on main | Runner synchronization pending |
+| Focused tests | 0% | Not run here |
+| Full Go suite | 0% | Not run here |
+
+No source changes in this reconciliation. No test pass is claimed.
