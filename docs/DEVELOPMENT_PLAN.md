@@ -10328,3 +10328,21 @@ Latest user-supplied local report: 157 failing tests (CI ignored). The array ide
 | Focused and full Interpreter/Go tests | N/A | 0% | 0% | Pending |
 
 **Commits:** `f0d47c6be79d712d9b19a0f9d8379e0882d43e2b` (parent retry handoff); `a75d0b2b47f66aeb8b621f014e01344b470bc8c3` and `37831336b96186517bca43fe4b8e48057b4ecb4f` (atomic activity admission).
+
+
+## 2026-12-26 — Latest regression triage: do not mask unresolved ownership and shared-context races
+
+Latest user-supplied local report: 156 failing tests (CI ignored). The report narrows the remaining lifecycle failures:
+
+- `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences`: the invocation now returns the expected Host array version conflict and preserves the staged Release error (the assertion proceeds to explicit disposal). The remaining failure is instance teardown: the procedure Static Environment still reports retryable cleanup obligations. The next investigation must distinguish the retained activation-frame child from its temporary ByVal argument cell; these are separate owners and must each be retried exactly once. Do not suppress the Static cleanup error or mark the instance disposed while either owner remains.
+- `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures`: rollback still observes duplicate Static B/A Release attempts before Context.Close. The current `initializationFrames` batch and the Static Environment child tree both refer to activation cleanup, while ByVal argument cells have their own ownership. A fix must establish one authoritative cleanup owner for each frame and argument cell, preserve reverse call order, and retain failed obligations for exactly one Context.Close retry. No implementation is marked complete.
+- `TestThreeMutuallyOwnedClassInstancesUnwindWithConcurrentRoots`: the failure has moved from stale execution-depth admission to `Class_Terminate CycleNode2: unknown VBA procedure`. Inspection shows class invocation temporarily swaps shared `EvaluationContext` fields (`Variables`, `procedures`, `currentObject`, `currentModule`, and declaration scope). Concurrent root disposal can interleave these swaps and restore another invocation's procedure table. This is a shared-context execution-frame race, not a missing class declaration. Do not add a non-reentrant global mutex around callbacks: nested cycle disposal must remain possible. The safe correction needs invocation-local procedure/context frames or an explicitly reentrant execution-context design.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Host typed-array conflict: Static child/temporary ByVal cleanup ownership | 85% | 0% | 0% | Open; isolate owner identities and retry order |
+| Constructor rollback: single owner for activation frame and argument cleanup | 85% | 0% | 0% | Open; duplicate Static releases remain |
+| Concurrent class roots: invocation-local context frame | 90% | 0% | 0% | Open; shared mutable context race identified |
+| Focused and full Go tests | N/A | 0% | 0% | Pending |
+
+No source-code change is made in this triage entry: the remaining fixes affect ownership and reentrant execution invariants, and the available GitHub workflow cannot run Go tests. Avoid speculative changes that could hide a cleanup obligation or deadlock mutually-owned instance teardown.
