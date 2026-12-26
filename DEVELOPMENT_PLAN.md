@@ -14715,3 +14715,20 @@ Commits: `442e3a6a449790594fc904496dc6f7d18308bfd4`, `85dbf5f44eff46e03777f047d8
 | Existing array transaction preflight corrections | 100% | 100% | Pending latest-main run | Fixed, unverified |
 
 The added checks are relative to the observed post-Let baseline for the three-leaf UDT, so they do not assume how many temporary references the setup itself requires. No production ownership behavior was changed. No Go tests were executed in this remote editing session; no runtime pass is claimed.
+
+## 2026-12-27 — Fix indexed UDT assignments and correct array preflight/string regressions
+
+- [x] Add an `IndexExpression` assignment branch to the shared interpreter assignment dispatcher. `resolveLValue` already supported explicit index expressions; the missing dispatcher case rejected writes to explicit UDT array-field indexes. The branch delegates to the common l-value resolver and assignment pipeline.
+- [x] Correct `TestArrayTransactionPreflightReleasesEarlierSnapshots`: `Erase first, objectValue` rejects the later non-array target during the all-target kind preflight, before taking any owned snapshots. It must cause zero snapshot Release traffic. The ReDim variant still acquires the earlier snapshot and must release it.
+- [x] Correct the fixed-length string ByRef test body. The original `code = code & "Z"` expected trailing padding to disappear during concatenation, but VBA fixed-width strings retain their padding and concatenation preserves those spaces. Use a direct `code = "ABZ"` assignment to test the intended ByRef write-back and fixed-width normalization without asserting trim semantics.
+- [ ] Run the three focused regressions and adjacent array/ByRef tests locally. Then run `go test ./internal/interpreter -count=1` and `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+- [ ] Review the phase-level Property Get nested UDT ownership diagnostic from the previous entry once its focused local test result is available.
+
+| Regression | Change | Static review | Local verification |
+|---|---|---:|---:|
+| Explicit indexed UDT array-field assignment | Shared l-value dispatch for `IndexExpression` | Complete | Pending |
+| Erase invalid later target preflight | Expect no snapshot traffic | Complete | Pending |
+| ReDim invalid later target preflight | Keep earlier snapshot Release assertion | Preserved | Pending |
+| Fixed-length String array element ByRef | Test explicit fixed-width write-back, not padded-string concatenation trimming | Complete | Pending |
+
+No Go tests were executed in this remote editing session. The fixed-string test change corrects its expression to match VBA fixed-width padding semantics; it does not change production string concatenation behavior.
