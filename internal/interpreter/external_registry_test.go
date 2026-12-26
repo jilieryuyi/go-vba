@@ -3651,12 +3651,10 @@ func TestChainedExternalIndexedPropertyForwardsByRefWriteBack(t *testing.T) {
 	if len(root.requests) != 2 || root.requests[0].MemberName != "Document" || root.requests[1].MemberName != "UpdateValue" {
 		t.Fatalf("root dispatch sequence = %#v, want Document Get then UpdateValue", root.requests)
 	}
-	// A ByRef argument carries both a live reference and the flattened value
-	// used by dispatch hosts that only inspect DispatchArgument.Value. Reading
-	// the proxy cell to fill that snapshot and the host dereferencing the
-	// reference are two independent Item Getter invocations.
+	// The indexed property is read once to initialize the ByRef proxy.
+	// The host's subsequent reference read observes that captured snapshot;
+	// only the final write-back crosses the Automation boundary again.
 	wantKinds := []runtime.DispatchInvokeKind{
-		runtime.DispatchInvokePropertyGet,
 		runtime.DispatchInvokePropertyGet,
 		runtime.DispatchInvokePropertyPut,
 	}
@@ -3673,8 +3671,8 @@ func TestChainedExternalIndexedPropertyForwardsByRefWriteBack(t *testing.T) {
 			t.Fatalf("Item dispatch %d index = %v, want 3", i, request.Arguments[0].Value)
 		}
 	}
-	if got, _ := document.requests[2].Arguments[1].Value.Int64(); got != 88 {
-		t.Fatalf("Item Put value = %v, want 88", document.requests[2].Arguments[1].Value)
+	if got, _ := document.requests[1].Arguments[1].Value.Int64(); got != 88 {
+		t.Fatalf("Item Put value = %v, want 88", document.requests[1].Arguments[1].Value)
 	}
 	if document.value != 88 {
 		t.Fatalf("host property value = %d, want 88 after ByRef write-back", document.value)
