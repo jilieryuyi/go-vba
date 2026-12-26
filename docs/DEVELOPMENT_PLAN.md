@@ -9659,3 +9659,19 @@ No Go tests were executed through GitHub source access.
 
 **Verification boundary:** Changes were committed to `main` and re-read from the repository; Go tests were not executed in this environment, so no pass is claimed. CI/Actions are ignored.
 - [x] Follow-up verification caught an edit collision because the two expected byte literals are inverses of one another. Reapplied the change within each named subtest boundary: Random now explicitly expects the `06 00` prefix; Binary explicitly omits it. The final file was re-read after commit `36010114d8cf9ae8d67c999fe2c9a2df12aac944`.
+
+## 2026-12-26 — Reconcile repeated Input # / ANSI Variant failures
+
+- [x] Re-read the exact failing tests and implementation on current `main`. `readInputFieldFileNumber` now excludes both explicit String and unspecified/Variant (`runtime.EmptyKind`) destinations from the quoted-non-String discard branch. The test's call has no `targetKinds`, so it follows the quoted-field parser and `decodeWriteRecord` returns the actual String subtype.
+- [x] Re-read `TestPutGetVariantStringUsesEvaluationContextANSIFileCodec` by subtest boundary. The Random descriptor test expects `08 00 06 00 80 20 63 61 66 e9`; the Binary pre-sized-destination test expects `08 00 80 20 63 61 66 e9`. Both match the mode-specific implementation.
+- [x] The new report still contains the exact inverse pre-fix ANSI expectations, so it cannot have been produced by the current `main` test file. The Input # report likewise needs a checkout identity before it can be treated as a regression; current source follows the quoted String decode path.
+- [ ] Request the exact test-runner checkout identity: `git rev-parse HEAD`, `git branch --show-current`, and `git status --short`. Synchronize with `git fetch origin && git checkout main && git pull --ff-only origin main`, then confirm the checkout includes `618e054da5d0d4d77d3bb6e0c36818938633defd`.
+- [ ] Re-run the two named test groups on that exact HEAD. If `TestInputFilePreservesTrailingEmptyField` still fails, provide the complete `first.Kind()` and `first` value diagnostics (not only `.Text()`), plus exact HEAD; then trace the runtime path against the synchronized source.
+
+| Reported failure | Current `main` source/test | Assessment |
+|---|---|---|
+| `TestInputFilePreservesTrailingEmptyField` returns empty text | Unspecified target (`runtime.EmptyKind`) now reaches quoted-field decode; quoted ``value`` decodes as `runtime.String` | No current-main reproduction evidence; local HEAD required |
+| Random ANSI expected bytes | Random subtest includes `06 00` byte-length descriptor | Report has old/reversed expectation |
+| Binary ANSI expected bytes | Binary subtest omits Random descriptor | Report has old/reversed expectation |
+
+**Verification boundary:** Current remote source was inspected; Go tests were not run here. CI/Actions are ignored.
