@@ -1337,8 +1337,14 @@ func classIndexedPropertyCell(context *EvaluationContext, instance *classInstanc
 			}
 		}
 	}
-	return context.attachProxyRevision(&variable{
+	cell := &variable{
 		name: name,
+		// The getter's return declaration is the storage contract exposed by
+		// this property location. Preserve it on the ByRef proxy so interface-
+		// typed parameters validate and retain their declared identity just as
+		// they do for ordinary class fields.
+		declaredObjectType:     context.declaredObjectType(getter.ReturnType),
+		declaredObjectIdentity: context.declaredObjectIdentity(getter.ReturnType),
 		referenceIdentity: externalPropertyReferenceIdentity(instance, nil, name, identityArguments),
 		readValue: func() (runtime.Variant, error) {
 			value, _, err := instance.ReadMemberWithNamedArguments(name, copied)
@@ -1353,7 +1359,8 @@ func classIndexedPropertyCell(context *EvaluationContext, instance *classInstanc
 			_, err := instance.AssignPropertyWithNamedArguments(name, supplied, kind)
 			return err
 		},
-	}), true, nil
+	}
+	return context.attachProxyRevision(cell), true, nil
 }
 
 func indexedMemberCell(context *EvaluationContext, object runtime.Object, name string, indices []runtime.Variant) (*variable, error) {

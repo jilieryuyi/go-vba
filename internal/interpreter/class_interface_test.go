@@ -1662,16 +1662,22 @@ func identityOf(t *testing.T, object runtime.Object) string {
 // an interface-typed variable still owns a reference.
 func TestInterfaceProjectionKeepsObjectAliveAfterConcreteAliasSetNothing(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	contract := &ast.Module{Name: "ISharedLifetime", Kind: ast.ClassModule}
+	contract := &ast.Module{
+		Name: "ISharedLifetime",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Ping"},
+		},
+	}
 	concrete := &ast.Module{
 		Name: "SharedLifetimeImplementation",
 		Kind: ast.ClassModule,
 		Implements: []string{"ISharedLifetime"},
 		Declarations: []ast.Declaration{
 			&ast.ProcedureDeclaration{
-				Access: ast.PublicAccess,
+				Access: ast.PrivateAccess,
 				Kind: ast.SubProcedure,
-				Name: "Ping",
+				Name: "_ISharedLifetime_Ping",
 				Body: parseStatementsForContext(""),
 			},
 		},

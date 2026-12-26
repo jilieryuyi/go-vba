@@ -10062,3 +10062,22 @@ No CI/Actions results were consulted.
 | Focused/full Go tests | 0% | Not run in this GitHub editing environment |
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Follow-up: interface projection contract and ByRef property type metadata
+
+- [x] Correct `TestInterfaceProjectionKeepsObjectAliveAfterConcreteAliasSetNothing`: declare `Ping` on `ISharedLifetime` and implement the required private `_ISharedLifetime_Ping` member. The test now exercises a valid interface dispatch instead of calling an undeclared implementation-only method through the interface view; interface contract enforcement remains strict.
+- [x] Fix the class Property Get ByRef proxy to carry the getter return type's declared object type and exact project/type identity. Without this metadata, an interface-valued property proxy was treated as untyped storage and rejected when bound to a ByRef interface parameter, so the setter never ran. This addresses the persistent `TestInterfaceValuedPropertyGetPassedByRefWritesBackThroughSetter` failure.
+- [x] Re-read `TestImplementsOptionalIndexedPropertyUsesContractDefault` in current `main`: its setter already stores `replacement` (not `replacement + position`), so the reported 44 is inconsistent with current source and indicates a stale test checkout/result. No additional workaround added.
+- [ ] Continue investigation of `TestThreeMutuallyOwnedClassInstancesUnwindWithConcurrentRoots`. Current reference-lease code decrements an edge while peer disposal is in progress, but child Environment cleanup can still remain pending across concurrent teardown. Need instrument the precise parent/child ownership edge and introduce a deterministic coordinated retry after active disposals unwind. Preserve retryable cleanup obligations and exactly-once Class_Terminate.
+- [ ] Run the focused interface tests and cycle test (including `-race`), then full `go test ./... -json -timeout=300s`. This GitHub editing environment cannot execute Go tests; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Interface projection lifetime test contract | 100% | Fixture now declares and implements Ping consistently; execution pending |
+| Interface-valued Property Get ByRef setter write-back | 100% | Proxy now carries declared interface type and identity; execution pending |
+| Optional indexed property fixture | 100% | Current source verified corrected; reported 44 is stale relative to HEAD |
+| Three-instance concurrent cycle cleanup | 65% | Reference decrement behavior reviewed; coordinated retry still unresolved |
+| Focused/full Go tests | 0% | Not run in this GitHub editing environment |
+
+No CI/Actions results were consulted.
