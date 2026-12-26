@@ -2958,3 +2958,17 @@ Latest report: 203 failures, with the same three diagnostics:
 Live `main` ref is `59c40e3377559e729f7418d842915ebdd97d5034`. Current test source expects the full four-node path (including `BlockStatement`) and does not contain the old Resume assertion string. Repository search on the default branch also returns no matches for either stale expectation.
 
 Conclusion: the runner is compiling a different/older checkout or module source. The failure count changing from 197 to 203 does not change this conclusion. Do not patch the same tests again. Next action is to reconcile runner HEAD, remotes, dirty state, and the exact on-disk test lines. No Go test pass is claimed; CI/Actions ignored.
+
+## 2026-12-26 — Event dispatch and Err test regressions
+
+Latest report: 199 failures; retained:
+- `TestOnErrorStatementsAutomaticallyClearErrProperties/GoTo_label`: missing Handler target in a test intended to verify Err clearing.
+- `TestRaiseEventStopsDispatchWhenHandlerReleasesSource`: explicit source release was rejected while Fire remained active.
+- `TestRaiseEventConvertsHandlerPanicToError`: external callback panic crossed the event-handler conversion boundary and was labeled as a host callback panic.
+
+Changes committed to `main`:
+- `err_object_test.go`: add a real `Handler:` label to the On Error reset fixture.
+- `events.go`: invoke external event subscribers via `invokeEventHandler`, preserving the event-handler panic diagnostic.
+- `class_runtime.go`: defer reentrant `ReleaseObject` teardown while class procedures are active; close event ingress immediately, then dispose at the final invocation exit. Direct `dispose()` remains strict and still reports active invocations.
+
+Source-level checks confirm all three edits are present. Go tests were not executable through the GitHub connector; no test pass is claimed. Next run focused tests, then package and full suites. Ignore CI/Actions.
