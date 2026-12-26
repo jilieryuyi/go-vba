@@ -9585,3 +9585,22 @@ Commits:
 - 1a5c088b — let Context.Close retain active class invocations for retry.
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Scope Close admission to caller-owned operations (192-failure follow-up)
+
+- [x] Restored the Close reentrancy boundary without undoing the active class-instance cleanup behavior: `beginExternalOperation` now tracks caller-owned operation leases separately from ordinary class-member `beginOperation` leases.
+- [x] `sealOperationsForClose` rejects while any caller-owned external operation remains active. This covers Host procedure lease-release callbacks and both sides of referenced-project invocation/construction, preventing teardown while caller/target handoff state is still live.
+- [x] Class-member Host ByRef write-back continues to use the ordinary operation lease plus its class-instance invocation lease. Close can therefore enter retryable cleanup, retain the active class, and report cleanup-pending rather than prematurely rejecting the operation.
+- [ ] Run `TestEvaluationContextCloseRejectsCallFromHostLeaseReleaseCallback`, `TestReferencedPublicProcedureHoldsBothContextOperationLeases`, and `TestReferencedClassInterfaceConstructionRetainsCallerAndOwnerContexts`.
+- [ ] Re-run `TestEvaluationContextCloseRetainsClassDuringHostByRefLease` and `TestPropertyByRefWritebackKeepsInstanceAliveDuringConcurrentRelease` to ensure the permitted class-member path remains intact.
+- [ ] Run adjacent Close/reentrancy, project-reference, Host lease, and full `go test ./... -json -timeout=300s` suites. Go tests cannot be executed in this GitHub editing environment; no passing result is claimed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Separate caller-owned operation accounting | External leases are counted independently under operationMu | 95% |
+| Close rejection for callback/project handoffs | Admission seal rejects until external operation leases drain | 95% |
+| Preserve active class Host ByRef cleanup | Ordinary class-member leases remain eligible for retryable teardown diagnostics | 95% |
+| Focused/adjacent/full Go verification | Not run in this GitHub editing environment | 0% |
+
+No CI/Actions results were consulted.
