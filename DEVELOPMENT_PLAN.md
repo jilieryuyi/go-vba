@@ -11308,3 +11308,30 @@ Latest user-provided local result: `go test ./... -json -timeout=300s` failed wi
 | Focused/full Go tests | 0% | Not run here |
 
 No production changes or test expectation changes in this triage pass. No test pass is claimed. CI/Actions ignored.
+
+## 2026-12-26 — Fix three current Windows Invoke fixture failures (131-failure run)
+
+Latest user-provided local result: 131 failures. Retained diagnostics:
+- `TestNativeIDispatchInvokeClearsMalformedSafeArrayResultAfterElementDecodeFailure`: expected unsupported second-element VARTYPE, but Invoke returned nil.
+- `TestNativeIDispatchInvokeScalarBSTRResultVariantClearFailureCanRetry`: fixture rejected the zero-argument call because it fell through to the one-argument ByRef fixture branch.
+- `TestNativeAutomationQueryInterfaceRetainsUnexpectedOutputWhenReleaseFails`: retry still observed a NULL Release slot after the test restored the embedded vtable.
+
+### Changes committed to main
+
+- [x] In the malformed SAFEARRAY test, replaced `VT_DISPATCH` as the malformed second element with valid-but-not-yet-decoded `VT_INT` (VARTYPE 22). VT_DISPATCH is now explicitly supported by the production decoder, so it no longer represents malformed/unsupported input. Kept the test in `automation_dispatch_fixture_windows_test.go`.
+- [x] Updated reference-count expectations in that test to reflect that the unsupported scalar element does not own a COM interface reference.
+- [x] Configured the scalar BSTR result fixture with an explicit empty `expectedArguments` slice. This selects the generic Invoke fixture branch and correctly accepts a zero-argument method call while populating the scalar result.
+- [x] Changed the unexpected QueryInterface output fixture to use `newNativeAutomationDispatchFixture`, which registers the object in the fixture state map and forces its backing storage to escape to the heap. The cleanup scope retains the native pointer as a uintptr; an unregistered stack-eligible fixture object could otherwise leave the retained vtable pointer referring to stale stack storage. The test still starts with a NULL Release slot and restores it before retry.
+- [x] Kept all test changes in the existing fixture test file; no new test files.
+- [ ] Run the three focused Windows/amd64 tests and full `go test ./... -json -timeout=300s` locally. Not executable in this GitHub editing environment. Ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Malformed SAFEARRAY unsupported-element coverage | 100% test setup corrected | Focused test pending |
+| Scalar BSTR zero-argument fixture setup | 100% test setup corrected | Focused test pending |
+| QueryInterface retry fixture lifetime | 100% fixture allocation corrected | Focused test pending |
+| Focused/full Go tests | 0% | Not run here |
+
+Commit: `3adbf930` — test: fix native Invoke fixture edge cases.
+
+No production code changes. No test pass is claimed.
