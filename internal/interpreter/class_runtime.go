@@ -4611,13 +4611,6 @@ func (o *classInstance) fieldsEnvironment() (*Environment, error) {
 	if o == nil {
 		return nil, ErrObjectDisposed
 	}
-	// Constructor rollback defers nested initializer frames to their Static
-	// Environment owners. Once each Static subtree has had its cleanup attempt,
-	// release the separate caller-side ByVal argument bindings without closing
-	// those frames a second time.
-	if err := o.cleanupInitializationArguments(); err != nil {
-		cleanupErr = errors.Join(cleanupErr, err)
-	}
 	o.staticLocalsMu.Lock()
 	fields := o.fields
 	o.staticLocalsMu.Unlock()
@@ -5131,6 +5124,13 @@ func (o *classInstance) finishDisposeUnderGuard(deferTemporaryArgumentRetryOptio
 			delete(o.staticLocals, key)
 		}
 		o.staticLocalsMu.Unlock()
+	}
+	// Constructor rollback defers nested initializer frames to their Static
+	// Environment owners. Once each Static subtree has had its cleanup attempt,
+	// release the separate caller-side ByVal argument bindings without closing
+	// those frames a second time.
+	if err := o.cleanupInitializationArguments(); err != nil {
+		cleanupErr = errors.Join(cleanupErr, err)
 	}
 	o.staticLocalsMu.Lock()
 	fields := o.fields
