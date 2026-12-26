@@ -668,3 +668,16 @@ Static review of the independent capture stage found that `Get-Command go` could
 - [ ] Diagnose the original exit 1 from raw output; no source fix is justified without it.
 
 Commit: `6a830846`. No Go source/test code changed. No local Go tests were run. CI/Actions ignored.
+
+
+## 2026-12-27 — Compare full-suite results across original and isolated Go caches
+
+The repeated user summary still reports exit 1 with zero failed test events and no retained output. Static review found a remaining gap in the diagnostic matrix: the script performed package discovery and compile-only preflight with its selected diagnostic cache, but all full-suite replays used the caller's original GOCACHE. Thus a full-suite failure isolated to the original cache could not be compared against a full test run on the cache that passed preflight.
+
+- [x] After restoring the selected diagnostic GOCACHE, add a complete `go test ./... -json -timeout=300s` replay named `full-test-json-diagnostic-cache`.
+- [x] Preserve the original-cache, traced-original-cache, direct-process-original-cache, and isolated-diagnostic-cache runs as separate artifacts.
+- [ ] Run the updated script on Windows and compare exit codes and stdout/stderr across cache variants.
+- [ ] If both caches fail, use the earliest package/compile/process evidence to isolate the next layer; do not infer a source defect from an empty summary.
+- [ ] Apply and verify only an evidence-backed fix.
+
+Commit: `370e48a0`. No Go source/test code changed. Local Go tests were not run in this editing environment. CI/Actions ignored.
