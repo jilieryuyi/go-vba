@@ -155,8 +155,10 @@ func TestSeekFileNumberRetainsOneBasedBinaryBytePositions(t *testing.T) {
 	if got, err := ctx.SeekFileNumber(6, &position); err != nil || got != 3 {
 		t.Fatalf("Seek = %d, %v", got, err)
 	}
-	if got, err := ctx.Loc(6); err != nil || got != 2 {
-		t.Fatalf("Loc = %d, %v; want zero-based byte offset 2", got, err)
+	// Explicit Seek changes the provider cursor, not the last completed
+	// Binary Get/Put boundary. No transfer has completed, so Loc stays zero.
+	if got, err := ctx.Loc(6); err != nil || got != 0 {
+		t.Fatalf("Loc = %d, %v; want last completed Get/Put position 0", got, err)
 	}
 }
 
@@ -741,11 +743,14 @@ func TestGetPutRejectProviderAbsoluteSeekMismatch(t *testing.T) {
 			put  bool
 		}{{name: "Get"}, {name: "Put", put: true}} {
 			t.Run(mode.name, func(t *testing.T) {
-				ctx, _ := newFileIOContext()
+				ctx, fs := newFileIOContext()
 				access := VBAFileRead
 				if mode.put {
 					access = VBAFileReadWrite
 				}
+				// Ensure record 2 begins within the file so GetFileRecord reaches
+				// absolute-seek validation instead of its beyond-EOF fast path.
+				fs.files["mismatched-random.dat"] = &memoryVBAStream{data: []byte("AAAABBBB")}
 				if err := ctx.OpenFileNumber(72, "mismatched-random.dat", VBAFileRandom, access); err != nil {
 					t.Fatal(err)
 				}
