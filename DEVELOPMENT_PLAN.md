@@ -9964,3 +9964,24 @@ Commits:
 - 2470c975 — align Property Set getter index passing.
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Follow-up: property accessor passing-mode fixtures and valid ByVal arrays (162-failure report)
+
+- [x] Align both default Property Let and Property Set getter index parameters with their corresponding setter index parameters (ByRef). Read back through the caller's index variable after the setter writes it back; do not use a ByRef-incompatible literal expression.
+- [x] Correct the ordinary-procedure registration test: ByVal array parameters are explicitly supported by validateProcedureParameters (the callee receives a value snapshot of the array container). Remove this valid signature from the invalid-signature matrix and add a positive class-registration regression test.
+- [ ] Run TestRegisterClassModuleRejectsInvalidOrdinaryProcedureSignature and TestRegisterClassModuleAcceptsByValArrayProcedureParameter.
+- [ ] Run TestClassDefaultPropertyLetAndSetBindNamedByRefIndexArguments and related indexed property signature tests.
+- [ ] Run focused interpreter/runtime tests and full go test ./... -json -timeout=300s. Go tests are not executable in this GitHub editing environment; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Property Let/Set getter-setter index contract fixtures | 100% | Pending focused interpreter tests |
+| ByVal array registration acceptance regression | 100% | Pending focused interpreter tests |
+| Interpreter/runtime/full repository tests | 0% | Not run |
+
+Commits:
+- f328a637 — align Property Let getter index passing.
+- 9d402694 — accept valid ByVal array procedure parameters in registration tests.
+
+No CI/Actions results were consulted.
