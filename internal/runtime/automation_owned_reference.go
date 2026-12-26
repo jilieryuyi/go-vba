@@ -1604,17 +1604,16 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 			tx.reserveCleanupOrderLocked(owners)
 			tx.mu.Unlock()
 			stageErr := fmt.Errorf("stage owned Automation cell %q: %w", cell.identity, err)
-			// The initial partial-Clone rollback has already run. Release
-			// successful peers now, but leave the failed scope queued for the
-			// explicit retry boundary (or a terminal quiescence handoff).
-			cleanupErr := tx.closeOwnersIsolated(owners)
-			if retryPartialCloneAfterBatch {
-				// This retry belongs to the transaction-level overlap boundary,
-				// not to every failed StageBatch. Clone scopes are identity-
-				// claimed, so this can safely overlap an unrelated peer Clone.
+			// Retry the partial Clone rollback before releasing successful
+			// peers. The failed Clone acquired its native resources after the
+			// batch candidates reserved their cleanup sequence, so its retry
+			// obligation must be discharged first (or retained on failure).
+			var cleanupErr error
+			if errors.As(err, &cloneErr) && cloneErr != nil && cloneErr.Cleanup != nil {
 				_, retryErr := tx.retryCleanupStatusMode(true, false)
 				cleanupErr = errors.Join(cleanupErr, retryErr)
 			}
+			cleanupErr = errors.Join(cleanupErr, tx.closeOwnersIsolated(owners))
 			return errors.Join(stageErr, cleanupErr)
 		}
 		tx.mu.Lock()
@@ -1695,14 +1694,11 @@ func ownedValueMapValues(cells []*AutomationOwnedReferenceCell, owners map[*Auto
 		ordinary.mu.Unlock()
 		return fmt.Errorf("ByRef transaction coordinator: transaction is closed")
 	}
-	if owned.activeStageBatches != 0 {
+	if owned.activeStages != 0 {
 		owned.mu.Unlock()
 		ordinary.mu.Unlock()
-		return fmt.Errorf("ByRef transaction coordinator: owned StageBatch operations are in progress")
+		return fmt.Errorf("ByRef transaction coordinator: owned Stage operations are in progress")
 	}
-	// An admitted single owned Stage may still be running provider Clone code.
-	// The coordinated terminal publication wins; the late Stage observes the
-	// closed transaction and discharges its candidate without publishing it.
 
 	// Use a fixed global-lock order. Cell writes take only their own family's
 	// commit lock, so no reverse nested acquisition exists.
@@ -1821,15 +1817,12 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 		tx.mu.Unlock()
 		return fmt.Errorf("owned Automation transaction is closed")
 	}
-	if tx.activeStageBatches != 0 {
-		// StageBatch is admitted atomically as a group: Commit must not publish
-		// while any member can still produce a candidate or partial-Clone
-		// rollback obligation. A single Stage is different: Commit may win the
-		// terminal transition, and that late candidate is rejected and released
-		// by the already-admitted Stage operation when its Clone returns.
+	if tx.activeStages != 0 {
+		// Neither a single Stage nor a StageBatch may overlap publication:
+		// both can still produce a candidate or partial-Clone cleanup scope.
 		tx.retryCloneAfterConcurrentCommit = true
 		tx.mu.Unlock()
-		return fmt.Errorf("owned Automation transaction has StageBatch operations in progress")
+		return fmt.Errorf("owned Automation transaction has Stage operations in progress")
 	}
 	automationOwnedReferenceCommitMu.Lock()
 	cells := make([]*AutomationOwnedReferenceCell, 0, len(tx.snapshots))
