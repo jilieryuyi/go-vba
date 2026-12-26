@@ -5645,12 +5645,18 @@ func TestRandomGetDynamicUDTArrayMalformedDescriptorMatrixPreservesDestination(t
 			cell.arrayFixed = false
 			cell.arrayElementDefault = defaultPoint
 
-			const recordLength = 26
+			// The truncated-dimension case must be physically shorter than
+			// its descriptor, not padded to a full record with zero bytes:
+			// those padding bytes are valid descriptor data on the wire.
+			recordLength := 26
+			if tt.name == "truncated dimension descriptor" {
+				recordLength = len(tt.descriptor)
+			}
 			record := make([]byte, recordLength)
 			copy(record, tt.descriptor)
 			filePath := "random-dynamic-udt-descriptor-matrix.dat"
 			fs.files[filePath] = &memoryVBAStream{data: record}
-			executeFileSource(t, ctx, `Open "random-dynamic-udt-descriptor-matrix.dat" For Random Access Read As #129 Len = 26`)
+			executeFileSource(t, ctx, `Open "random-dynamic-udt-descriptor-matrix.dat" For Random Access Read As #129 Len = ${recordLength}`)
 			tokens, lexDiagnostics := lexer.New("Get #129, 1, points").Scan()
 			if len(lexDiagnostics) != 0 {
 				t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
