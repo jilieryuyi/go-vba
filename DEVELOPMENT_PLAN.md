@@ -9349,3 +9349,26 @@ No test pass is claimed. No CI/Actions results were consulted.
 
 - [x] Follow-up cleanup hardening: if a proxy-backed currentKind read returns independently owned references and their Release fails, retain the exact Variant in the proxy EvaluationContext cleanup queue (or the ordinary variable cleanup queue) before returning the error. Latest implementation commits: 3d13943380553fd8e06c79ac4169f59999225618, 64f2b480e4d05c3d99a27b30b2a083189de785db, and b0f68473e599dd838bca1db8250ed499262655fd.
 - [ ] Latest source fetch confirms parentErr precedence, external host callback wrapper, and Erase currentKind preflight are present on main. These source checks are not substitutes for running the tests against the same commit.
+
+
+## 2026-12-26 — Repeated 207-failure report: verify tested revision before further edits
+
+- [x] Recorded the latest user report: 207 failures; the same three representative assertions recur.
+- [x] Re-fetched current main source and verified `NewChildEnvironment` stores the checked-constructor error in `parentErr`, while `Environment.Close` returns `parentErr` before checking `closeComplete`. With a parent successfully closed before construction, the current source path cannot produce the reported nil Close result.
+- [x] Re-fetched `SubscribeEvent`: every non-`*classInstance` EventSource is registered through `invokeHostEventCallback`; `invokeExternalEventHandler` deliberately lets panic propagate to that outer guard. The reported `event handler panic` string is not produced by this external-source path.
+- [x] Re-fetched Erase and l-value resolution: the preflight calls `currentKind`, and a plain identifier resolves directly to its variable cell. The ordinary-cell `currentKind` path reads `value.Kind()` without cloning its Variant. The reported +2/-2 object-reference operations therefore need a fresh trace on the exact tested revision; the compact assertion alone does not identify the operation that produced them.
+- [ ] Before changing these three production paths again, verify the local checkout includes latest main commit `e5447a3952569583903389c326ff5e973f14a867` or later. Capture `git rev-parse HEAD` and `git status --short` alongside a clean focused run of the three named tests (`go test ./internal/interpreter -run 'TestLegacyChildEnvironmentConstructorReturnsExpiredScopeForClosedParent|TestMultiTargetEraseValidatesAllTargetsBeforeChangingAnyArray|TestPublicSubscribeEventConvertsHostCallbackPanicToError' -count=1`).
+- [ ] If the exact latest revision still reproduces the failures, add temporary stage-level diagnostics to the Erase test/path to identify whether AddRef/Release occurs during l-value resolution, type inspection, statement execution, or cleanup; do not guess or weaken ownership semantics.
+- [ ] If the two other failures persist on the exact latest revision, capture the constructor error/parent state and event-source dynamic type plus registered callback path at runtime, then fix the demonstrated path.
+- [ ] Focused and full Go tests remain unrun in this GitHub editing environment. CI/Actions ignored; no test pass claimed.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Rejected child Close | Current main source matches the intended test contract; local revision/runtime confirmation required | 100% implementation |
+| Multi-target Erase no-side-effect preflight | Current direct-cell path avoids Variant clone; source of reported reference churn unresolved | 95% |
+| External event callback panic boundary | Current external source path reaches host panic guard; local revision/runtime confirmation required | 100% implementation |
+| On Error label regression | Previous fix still requires fresh test evidence | 70% |
+| Event-source reentrant release | Still unresolved | 40% |
+| Focused/full local Go verification | Await exact tested revision and local execution | 0% |
+
+No production source changes were made for the three repeated assertions because the current main control flow already contradicts two reported outcomes and the Erase report does not identify the stage producing reference operations. No CI/Actions results were consulted.
