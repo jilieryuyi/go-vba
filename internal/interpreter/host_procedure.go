@@ -447,7 +447,7 @@ func (s *hostProcedureStage) closeOwned(c *EvaluationContext) error {
 		c.retainPendingHostLeaseCleanup(func() error {
 			var retryErr error
 			remaining := make([]runtime.Variant, 0, len(pending))
-			for i := len(pending)-1; i >= 0; i-- {
+			for i := 0; i < len(pending); i++ {
 				if closeErr := safeCloseHostStageValue(pending[i]); closeErr != nil {
 					retryErr = errors.Join(retryErr, closeErr)
 					remaining = append(remaining, pending[i])
