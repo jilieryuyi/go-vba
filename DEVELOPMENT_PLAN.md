@@ -12306,3 +12306,29 @@ The latest user run still reported the same 122-failure count. The retained diag
 - **Version alignment:** latest supplied run still reports the 122-failure baseline, but its Array assertion text predates the current test source. Treat the run as non-current until the working tree is updated to HEAD `84bd756f`.
 - Commit: `e107ef58`, `84bd756f`.
 - No Go tests were run in this editing session; no test pass is claimed. CI/Actions remain excluded.
+
+
+## 2026-12-26 — Follow-up on 120-failure local run
+
+### AP. Preserve Variant subtype in IIf regression coverage
+
+- [x] The selected-branch implementation already returns the selected Variant without coercion. Updated `TestVBAIIfIntrinsicAndEagerEvaluation` so `IIf(True, Null, Empty)` asserts `NullKind` rather than incorrectly calling `Int64()` on a Null Variant.
+- [ ] Re-run the IIf eager-evaluation and subtype tests.
+
+### AQ. Reject unsupported negative Error numbers
+
+- [x] `Error(number)` now accepts a negative input only when `VBAErrorNumberFromHRESULT` recognizes it. Unknown negative values (including `-1` and unrecognized application HRESULTs) return overflow instead of silently becoming the generic application-defined error description.
+- [ ] Re-run `TestVBAErrorFunctionProtocolCases` and the recognized-HRESULT mapping cases.
+
+### AR. Retain staged Host ByRef object graphs explicitly
+
+- [x] Replaced borrowed `Variant.Clone()` copies for the staged Host ByRef group's rollback snapshot and current value with `runtime.CloneOwnedObjectReferences`.
+- [x] Updated both array-metadata and ordinary Host ByRef staged-write callbacks to acquire an independent owned graph before publishing a replacement. Superseded group values continue through the retryable cleanup queue when Release fails.
+- [ ] Re-run `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences`; the reported 14/13 count showed one outstanding reference, with the injected replacement Release failure exhausted but not fully balanced.
+- [ ] Inspect per-object clone/release accounting after the current checkout; do not treat attempt-count equality as proof of successful Release.
+
+### Verification
+
+- Latest supplied full-suite baseline: 120 failures, timed out after 5m15s.
+- Commits: `d2befe07`, `8e6e377d`, `35b9d2db`, `b0df4169`.
+- Go tests were not run in this editing session. No pass is claimed. CI/Actions remain excluded.
