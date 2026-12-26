@@ -3937,3 +3937,26 @@ Commits: `6b87c5c1efaa5167cada9bf6666c489e18bc538f`, `8615c15e375cb12346b55582c2
 | Focused/full local tests | 0% | 0% | Not run |
 
 Commits: `4ebd7173991b4f736b22d817d5c264d2169374c2`, `e832362887938c86d96cc0ab3d37c947bcc7cc4f`.
+
+
+## 2026-12-26 — VT_UNKNOWN ByRef ownership and Invoke cleanup
+
+- [x] Changed VT_UNKNOWN native ByRef output decoding to AddRef an independent Go wrapper lease, then release the original native cell lease and clear the cell. If the original Release fails, the cell pointer remains available and the new wrapper is compensated.
+- [x] Kept pending VT_UNKNOWN wrapper cleanup retryable: failed Release leaves the pending value reachable and the native ByRef allocation alive for a later scope Close.
+- [x] Added terminal cleanup at the successful Invoke / failed caller-writeback boundary: close every ByRef argument and transaction cleanup immediately, joining cleanup errors with the writeback error.
+- [x] Preserved explicit standalone `SyncByReferences` retry behavior; cleanup policy differs only at Invoke's failed caller-storage publication boundary.
+- [x] Reused tests in `automation_byref_windows_test.go` and `automation_dispatch_fixture_windows_test.go`; no new test files.
+- [ ] Run focused Windows/amd64 tests: `go test ./internal/runtime -run 'TestNativeAutomationUnknownByRefClose(DisposesPendingAfterWritebackFailure|RetriesPendingReleaseFailure)$|TestNativeIDispatchInvokeFixtureReleasesDispatchOutputWhenCallerWritebackFails|TestBuildNativeDISPPARAMSNonNullInterfaceAliasRetriesWritebackWithoutExtraAddRef' -count=1`.
+- [ ] Run full `go test ./...` after focused tests. Tests were not run in this session; no pass is claimed. Ignore CI/Actions.
+- [ ] Obtain the other 111 failure diagnostics from the reported run.
+
+| Item | Code progress | Verification | Status |
+|---|---:|---:|---|
+| VT_UNKNOWN ByRef independent lease | 100% | 0% | Implemented |
+| Pending VT_UNKNOWN Release retry | 100% | 0% | Implemented |
+| Invoke failed-writeback rollback | 100% | 0% | Implemented |
+| Standalone explicit ByRef retry | 100% | 0% | Preserved |
+| Remaining 111 failures | 0% | 0% | Await diagnostics |
+| Focused/full local tests | 0% | 0% | Not run |
+
+Commits: `dfc481b627e86b995dfba391b8c95d960e35352f`, `62a6806c670acd1d3e71843e1c8fce8600d02e89`.
