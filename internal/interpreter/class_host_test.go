@@ -2079,7 +2079,7 @@ func TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences(t *test
 		}
 	}
 	if state.releases != state.clones {
-		t.Fatalf("owned object references leaked after CAS conflict: AddRef=%d Release=%d", state.clones, state.releases)
+		t.Fatalf("owned object references leaked after CAS conflict: AddRef=%d Release=%d attempts=%v remainingFailures=%v (replacementA/B=%d/%d)", state.clones, state.releases, state.releaseAttempts, state.releaseFailures, state.releaseAttempts["replacement-a"], state.releaseAttempts["replacement-b"])
 	}
 }
 
