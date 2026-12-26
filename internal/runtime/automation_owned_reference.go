@@ -1871,7 +1871,9 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	automationOwnedReferenceCommitMu.Unlock()
 	tx.closed = true
 	tx.state = AutomationOwnedReferenceTransactionCommitted
-	tx.retryCloneAfterConcurrentCommit = false
+	// Preserve the admission-time authorization until an in-flight Stage
+	// publishes (or discharges) its partial-Clone rollback obligation.
+	tx.retryCloneAfterConcurrentCommit = tx.activeStages != 0
 	if tx.activeOperations != 0 {
 		tx.retryOwnersAtQuiescence = true
 	}
