@@ -1,3 +1,24 @@
+## 2026-12-26 — Fix optional Missing DISPPARAMS and identity-less projected interface ByRef dispatch
+
+- [x] `internal/interpreter/external_dispatch.go`: when a bound optional parameter is explicitly `Missing`, do not retain its source named-argument flag in the dispatch request. Missing is an omission sentinel, not a supplied named value; it is marshaled positionally as the Automation Missing sentinel and therefore does not require a named DISPID. Supplied optional `[out]` arguments still retain their ByRef reference and named status.
+- [x] `internal/interpreter/external_registry.go`: a typed `externalInterfaceView` implements `ExternalInterfaceTypeIdentityProvider` even when it has no canonical identity (for example, `QueryExternalInterface` by name). Treat an empty interface identity as absence of evidence: select the sole canonical binding when unambiguous, but continue rejecting multiple same-named identity candidates. A non-empty reported identity must match exactly.
+- [x] Reused existing tests in `internal/interpreter/external_dispatch_test.go` (`TestOptionalExternalOutParameterPreservesOmissionSemantics`) and `internal/interpreter/external_interface_test.go` (`TestExternalInterfaceViewDispatchesByRefAndNothingProperty`, `TestExternalInterfaceDispatchRunsAutomationByRefWriteBackPipeline`). No test files were added.
+- [ ] Run focused tests: `go test ./internal/interpreter -run 'TestOptionalExternalOutParameterPreservesOmissionSemantics|TestSuppliedOptionalExternalOutParameterRetainsWritebackReference|TestExternalInterfaceViewDispatchesByRefAndNothingProperty|TestExternalInterfaceDispatchRunsAutomationByRefWriteBackPipeline|TestExternalInterfaceDispatchDoesNotPublishAutomationCellOnInvokeFailure' -count=1 -v`.
+- [ ] Run adjacent Automation DISPPARAMS named/optional/Missing and interface identity/inheritance/ByRef tests, then `go test ./internal/interpreter -count=1` and `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+
+| Work item | Implementation/source review | Local test verification | Status |
+|---|---:|---:|---|
+| Explicit Missing optional `[out]` DISPPARAMS without named DISPID | 100% | 0% | Fixed on main; pending focused tests |
+| ByRef dispatch through name-projected external interface with no explicit identity | 100% | 0% | Fixed on main; pending focused tests |
+| Automation ByRef cell write-back pipeline through interface view | 100% | 0% | Routing fix applied; pending focused tests |
+| Interpreter/full Go regression suite | 0% | 0% | Pending |
+
+**Diagnosis:** The Missing `[out]` slot was still marked `Named` after its omission had removed the caller reference, so `BuildAutomationDispatchParameters` correctly demanded a DISPID for a value that should be represented as an omitted positional slot. Separately, the projected interface wrapper advertised the optional identity-provider capability but returned an empty identity; the registry incorrectly treated that absence as a definitive mismatch and bypassed the registered signature-aware ByRef pipeline. The Automation test then indexed an empty ByRef binding result and panicked because the dispatch had reached the generic path without a ByRef reference.
+
+**Verification boundary:** Both implementation changes were committed to `main` and source-reviewed. Go tests cannot be executed through the GitHub repository interface; no test pass is claimed. The user-reported full run had 206 failures. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Preserve read-only Host properties in chained external ByRef arguments
 
 - [x] Re-read the current main implementation and the reported TestChainedExternalPropertyByRefAndByValRemainDistinct fixture. The indexed Item l-value resolver first tried to classify its intermediate application.Document expression as a UDT field parent. Because Document is a read-only Automation Property Get (no matching Put/PutRef), resolveLValueCached returned ErrUnsupportedMember; the UDT-parent probe propagated that non-assignability error instead of allowing the caller to evaluate Document as an Object receiver.
