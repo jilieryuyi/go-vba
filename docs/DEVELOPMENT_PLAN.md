@@ -2,7 +2,7 @@
 
 The latest report is unchanged: `go test ./... -json -timeout=300s` exits 1, with zero reported failed test cases and no retained output. A zero-test count is compatible with package loading or compilation failing before test binaries execute; it is not evidence that a particular test regressed. The diagnostic script already captures Go environment, `go list`, compile-only `go test -x`, raw stdout/stderr, and per-stage exit codes. No source change can be responsibly selected from the wrapper summary alone.
 
-- [x] Reconfirm `main` is `cb48d937fe48eb8aaace42300dfe8a7b7e24b3a3` and diagnostic script is present.
+- [x] Reconfirm `main` is `822a9855e5b0c636c1306619ad4cad89423918a2` and diagnostic script is present (the plan/status commits below subsequently advanced the branch).
 - [x] Review the script's command capture and confirm package discovery/compile-only run before the full suite.
 - [ ] Run the diagnostic script from the repository root on the machine producing this result; this execution is distinct from the external wrapper's normal `go test` run.
 - [ ] Inspect the first nonzero stage. A `go list` failure points to module/workspace/package loading; compile-only failure points to compiler/linker/build configuration; only a later package/test failure should drive source/test debugging.
