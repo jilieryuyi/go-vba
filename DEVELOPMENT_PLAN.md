@@ -14138,3 +14138,26 @@ Latest local report: 60 failures, with two distinct Binary Loc regressions in th
 | Focused and full Go tests | Not executable in remote GitHub editing session | Pending |
 
 Source commit: c14a67a26b7d6193e7b20b9ff9241066b50d22f7. No Go tests were run in this remote editing session. CI/Actions remain ignored. Next run the two reported tests and the previously tracked Binary Loc/Seek recovery tests, then provide the remaining failure details.
+
+
+## 2026-12-26 — Preserve Binary Loc across successful Seek and zero-byte Get
+
+### Root cause
+
+The Binary Loc guard covered rejected Seek operations and zero-progress failures, but two successful positioning-only operations still exposed the provider cursor:
+
+- A successful explicit Binary Seek updated lastLoc from the physical cursor, even though Seek does not complete a Get/Put transfer. This affected read-only seeks as well as writable seeks.
+- A zero-byte Binary Get cleared the previous incomplete-Get EOF state and returned successfully without consuming bytes, but did not enable the Loc guard. Consequently implicit and explicit zero-byte Gets reported the provider cursor (0 or the explicit offset) instead of the previously confirmed Loc.
+
+### Implementation
+
+- Successful explicit Binary Seek now preserves lastLoc and sets binaryLocPreserved; the physical cursor still moves and writable Seek may still extend the file.
+- A zero-byte Binary Get still clears lastGetIncomplete, performs no read, and leaves the physical cursor untouched, while preserving the last confirmed Loc.
+- Subsequent successful/partial Get or Put continues to publish byte progress and clear the guard.
+- Existing Random and sequential semantics are unchanged.
+
+### Verification and progress
+
+- Implementation committed to main; local Go tests were not run in this environment.
+- Focused verification required: go test ./internal/interpreter -run '^(TestBinarySeekDoesNotExtendReadOnlyFile|TestBinarySeekExtendsWritableFileToSelectedByte|TestBinarySeekPositionFailureRetainsExtendedFileAndCanRetry|TestBinaryGetZeroByteCountClearsEOFWithoutConsumingBytes)$' -count=1 -v.
+- Full verification remains pending; the user's latest run reports 41 failures, with the three retained Binary Loc failures addressed by this change but not yet locally revalidated.
