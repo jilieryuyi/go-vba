@@ -14614,3 +14614,21 @@ Source commits: `da991400bb92de0c9ad5e65bf26e35a17c7ba496`, `4a694bbbad8c6b55b2c
 
 
 Follow-up review: staged clone-cleanup handoff now checks the live cell's queued slice independently of the shared deduplication map. `stagedCopy` shares the map but has a separate slice header; checking only the map could otherwise mistake a newly staged handle for one already queued on the live cell. Follow-up commit: `55637c24df4ed638f7ad4ed91436477e9f1dda5c`. Local verification remains pending.
+
+## 2026-12-27 — Preserve Automation exception metadata through interpreter error mapping
+
+Latest local report: 37 tests failed; the three retained failures identify two manifestations of one error-chain regression.
+
+### Root cause and correction
+
+- Root cause: the explicit-number `HostError` branch in `MapExecutionError` called `runtime.MapError(err)` and then replaced the mapped `RuntimeError.Cause` with `host.Cause`. For an `AutomationExceptionError`, this discarded the outer exception wrapper, including its EXCEPINFO payload and `HRESULT()` implementation. For a wrapped `errors.Join`, it also discarded the complete joined tree and any secondary cleanup `HostError`.
+- [x] Keep the runtime mapper's cause chain intact for explicit-number HostErrors. The runtime mapper already exposes the provider's original cause text while retaining the full unwrap chain for `errors.Is`/`errors.As`.
+- [x] Reuse existing regression coverage in `runtime_errors_test.go`: `TestMapExecutionErrorPreservesAutomationExceptionInfo` (wCode and Invoke HRESULT fallback) and `TestMapExecutionErrorKeepsPrimaryErrorThroughWrappedJoin` (secondary cleanup HostError).
+- [ ] Run the two focused tests, `go test ./internal/interpreter`, and `go test ./...` locally. Ignore CI/Actions.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Preserve AutomationExceptionError / EXCEPINFO / HRESULT chain | 100% | 100% | Pending | Implemented, unverified |
+| Preserve secondary HostError in wrapped joined failures | 100% | 100% | Pending | Implemented, unverified |
+
+Implementation commit: `d72c5ddc630bb3232b2286d964a5bea7ee5ee3d3`. No Go tests were run in this remote editing session; no runtime pass is claimed.
