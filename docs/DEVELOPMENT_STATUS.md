@@ -2933,3 +2933,17 @@ Updated `internal/interpreter/execution_frame_test.go`:
 - The missing Resume-label test now invokes `validateProcedureResumeLabelTargets`, while GoTo/GoSub/On GoTo/On GoSub/On Error GoTo continue to use `validateProcedureLabelTargets`. This matches the implementation's two-phase validation contract: named Resume labels are checked after normal statement-stream completion, preserving VBA error 20 precedence for a reachable Resume without an active error.
 
 No production behavior was changed. No new test file was created. Focused tests and package/full suites have not been run through the GitHub source connector; no pass is claimed. CI/Actions are ignored.
+
+
+## 2026-12-26 — Repeated interpreter report is from pre-fix test source
+
+The user repeated the same 197-failure report for:
+- `TestFindStatefulBranchTargetTraversesEveryLexicalBlockKind/While`
+- `TestFindStatefulBranchTargetTraversesEveryLexicalBlockKind/With`
+- `TestValidateProcedureLabelTargetsRejectsMissingTargetsInEveryBranchForm/Resume_label`
+
+Re-fetched current `main` and verified:
+- The expected lexical path includes the `BlockStatement` wrapper, i.e. four nodes rather than three.
+- The old assertion string `expected missing branch target to be rejected before execution` no longer exists. The current test routes Resume through `validateProcedureResumeLabelTargets` and uses the updated assertion text.
+
+Therefore this repeated report was generated from a checkout that does not contain commit `a8686c08d462f469737af205996188e96d1d2f3e` (or equivalent test source). No further source changes were made. Request the local `git rev-parse HEAD` after fast-forwarding `main` to `origin/main`, then rerun the two focused test functions. If they fail at current HEAD, inspect exact source/build context. No Go test pass is claimed; CI/Actions ignored.
