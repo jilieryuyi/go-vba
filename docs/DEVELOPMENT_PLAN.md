@@ -9928,3 +9928,21 @@ No Go tests were executed through GitHub source access.
 | Runtime/interpreter/full Go suites | 0% | 0% | Pending local execution |
 
 **Verification boundary:** Production ordering change and test changes are committed to `main`. This GitHub source interface cannot execute Go tests; no pass is claimed. CI/Actions are ignored.
+
+
+## 2026-12-26 — Reconcile StageBatch cleanup-order documentation with implementation
+
+- [x] Re-read `StageBatch`, `closeOwnersIsolated`, and `retryCleanupStatusMode` around the two reported Runtime regressions. The isolated owner path claims owner identities in `inFlightOwners`, attempts each peer cleanup independently, and preserves failed owners in the retry ledger; the explicit Clone retry is then scoped to the retained partial-Clone cleanup.
+- [x] Corrected both stale comments in `StageBatch` that incorrectly said the partial Clone retry happened before successful peer cleanup. The comments now describe the actual and regression-tested order: initial Clone rollback, successful peer cleanup attempt, then transaction-level Clone retry.
+- [x] Confirmed the multiple-cleanup-panic regression asserts both panic causes remain discoverable with `errors.Is`, each initial cleanup callback is attempted exactly once, and explicit `RetryCleanup` retries each retained obligation once.
+- [ ] Execute the focused Runtime and Interpreter tests recorded in the preceding plan section; source review is not a substitute for runtime verification.
+- [ ] After focused tests pass, run both affected packages and the full Go suite. Ignore CI/Actions.
+
+| Work item | Source audit | Local test verification | Status |
+|---|---:|---:|---|
+| StageBatch cleanup execution order/comments | 100% | 0% | Comments aligned; runtime pending |
+| Independent cleanup panic retention | 100% | 0% | Assertions reviewed; runtime pending |
+| Retain-vs-Close race test | 100% | 0% | Race outcomes reviewed; runtime pending |
+| Runtime/interpreter/full Go suites | 0% | 0% | Pending local execution |
+
+**Verification boundary:** This follow-up changes comments only. The preceding production/test changes remain committed on `main`; no Go test pass is claimed. CI/Actions are ignored.
