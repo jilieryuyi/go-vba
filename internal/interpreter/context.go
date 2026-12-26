@@ -6678,10 +6678,39 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 				file.inputPendingEmpty = true
 				goto fieldDone
 			}
-			// Unquoted fields end at either a comma or a physical record
-			// boundary, regardless of the destination type. Quoted String
-			// fields may contain line endings and are handled above.
+			// Unquoted non-String fields end at a physical record boundary.
+			// Unquoted String fields may span physical lines through the comma;
+			// a final line ending at EOF also terminates the field.
 			if ch == '\r' || ch == '\n' {
+				if targetKind == runtime.StringKind {
+					lineEnding := []byte{ch}
+					if ch == '\r' {
+						following, followingErr := readByte()
+						if followingErr != nil {
+							if errors.Is(followingErr, io.EOF) {
+								break
+							}
+							return runtime.Variant{}, followingErr
+						}
+						if following == '\n' {
+							lineEnding = append(lineEnding, following)
+						} else {
+							raw.Write(lineEnding)
+							raw.WriteByte(following)
+							continue
+						}
+					}
+					following, followingErr := readByte()
+					if followingErr != nil {
+						if errors.Is(followingErr, io.EOF) {
+							break
+						}
+						return runtime.Variant{}, followingErr
+					}
+					raw.Write(lineEnding)
+					raw.WriteByte(following)
+					continue
+				}
 				if ch == '\r' {
 					position, seekErr := file.stream.Seek(0, io.SeekCurrent)
 					if seekErr != nil {
