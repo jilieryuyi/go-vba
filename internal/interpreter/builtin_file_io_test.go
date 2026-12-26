@@ -5257,7 +5257,10 @@ func TestSequentialTextStatementsRejectIncompatibleFileModes(t *testing.T) {
 		}
 	}
 
-	for _, mode := range []VBAFileMode{VBAFileOutput, VBAFileAppend, VBAFileBinary, VBAFileRandom} {
+	// Binary ReadWrite is a valid Line Input source (covered by the
+	// Binary/ReadWrite matrix test); only modes without sequential line-read
+	// semantics belong in this rejection table.
+	for _, mode := range []VBAFileMode{VBAFileOutput, VBAFileAppend, VBAFileRandom} {
 		number := int(mode) + 90
 		access := VBAFileWrite
 		if mode == VBAFileBinary || mode == VBAFileRandom {
