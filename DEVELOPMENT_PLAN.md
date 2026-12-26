@@ -14565,3 +14565,17 @@ These are observer-accounting corrections only. The owned `ArrayAt` snapshots re
 | Source-interface writable parameter binding | 100% | 100% | Pending | Fixed, unverified |
 
 Production change: internal/semantic/external_binding.go. The two ReDim changes are regression-test corrections in the existing internal/interpreter/array_runtime_test.go; no extra test file was added.
+
+
+## 2026-12-26 — Restore builtin evaluator compilation
+
+- [x] Add the missing standard-library errors import required by errors.Join in EvaluationContext.evaluateBuiltinFunction.
+- [x] Remove the unused loop index from the builtin argument evaluation loop; argument position was not used after validation was simplified.
+- [ ] Run go test ./internal/interpreter and go test ./... locally; verify compile and regression tests. Ignore CI/Actions.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| builtin_functions.go undefined errors | 100% | 100% | Pending | Fixed, unverified |
+| builtin argument loop unused index | 100% | 100% | Pending | Fixed, unverified |
+
+Commit: 57502d6be32a84ce332d3d11712ff0797978baba.
