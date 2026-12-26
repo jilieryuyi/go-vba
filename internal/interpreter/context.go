@@ -3777,6 +3777,36 @@ func sourceByRefAliasProxies(c *EvaluationContext, arguments []procedureArgument
 	return proxies, initialStages, stages, nil
 }
 
+// procedureInvocationCleanupError separates a completed VBA body from cleanup
+// failures raised while its activation frame and ByVal argument snapshots unwind.
+// Host ByRef transactions may still need to publish their staged values after a
+// successful body, even when releasing those temporary snapshots failed.
+type procedureInvocationCleanupError struct {
+	executionErr error
+	cleanupErr   error
+}
+
+func (e *procedureInvocationCleanupError) Error() string {
+	if e == nil {
+		return "procedure invocation cleanup failed"
+	}
+	return errors.Join(e.executionErr, e.cleanupErr).Error()
+}
+
+func (e *procedureInvocationCleanupError) Unwrap() []error {
+	if e == nil {
+		return nil
+	}
+	causes := make([]error, 0, 2)
+	if e.executionErr != nil {
+		causes = append(causes, e.executionErr)
+	}
+	if e.cleanupErr != nil {
+		causes = append(causes, e.cleanupErr)
+	}
+	return causes
+}
+
 func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.ProcedureDeclaration, moduleState *moduleRuntime, arguments []procedureArgument, parentFrame *projectExecutionFrame) (result runtime.Variant, resultErr error) {
 	if procedure == nil {
 		return runtime.Variant{}, ErrUnknownProcedure
@@ -3797,6 +3827,18 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 	// This is essential when caller and callee each declare a same-named Private Type.
 	previousBindingModule := c.currentModule
 	var sourceAliasStages []*sourceByRefAliasStage
+	var invocationCleanupErr error
+	// This defer is registered before the individual cleanup defers below, so
+	// it observes their complete aggregate while retaining the body error as a
+	// separate cause for callers that must decide whether to commit staged data.
+	defer func() {
+		if invocationCleanupErr != nil {
+			resultErr = &procedureInvocationCleanupError{
+				executionErr: resultErr,
+				cleanupErr:   invocationCleanupErr,
+			}
+		}
+	}()
 	// Commit after activation and binding cleanup have unwound, with the
 	// caller's module context restored. The stages are populated only after
 	// every source argument has been captured and grouped.
@@ -3865,7 +3907,7 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 	// borrowed caller storage and are skipped by the helper.
 	defer func() {
 		if releaseErr := c.releaseBoundArgumentValues(arguments); releaseErr != nil {
-			resultErr = errors.Join(resultErr, releaseErr)
+			invocationCleanupErr = errors.Join(invocationCleanupErr, releaseErr)
 		}
 	}()
 	defer func() {
@@ -3877,7 +3919,7 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 			// a retryable cleanup error, preventing it from replacing the primary
 			// procedure panic currently unwinding.
 			if handoffErr := c.retainPendingFrameCleanup(frame); handoffErr != nil {
-				resultErr = errors.Join(resultErr, handoffErr)
+				invocationCleanupErr = errors.Join(invocationCleanupErr, handoffErr)
 			}
 			// A Function/Property Get result has already been cloned out of the
 			// activation by the time this defer runs. If frame teardown fails,
@@ -3886,10 +3928,10 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 			// its independent object-reference graph.
 			if cleanupErr := closeOwnedObjectReferencesSafely(result); cleanupErr != nil {
 				c.pendingVariantCleanup = append(c.pendingVariantCleanup, c.trackVariantCleanup(result))
-				resultErr = errors.Join(resultErr, fmt.Errorf("release unusable %s result after activation cleanup failure: %w", procedure.Name, cleanupErr))
+				invocationCleanupErr = errors.Join(invocationCleanupErr, fmt.Errorf("release unusable %s result after activation cleanup failure: %w", procedure.Name, cleanupErr))
 			}
 			result = runtime.Variant{}
-			resultErr = errors.Join(resultErr, closeErr)
+			invocationCleanupErr = errors.Join(invocationCleanupErr, closeErr)
 		}
 	}()
 	aliasProxies, sourceAliasInitialStages, sourceAliasStages, stageErr := sourceByRefAliasProxies(c, arguments, procedure.Parameters)
