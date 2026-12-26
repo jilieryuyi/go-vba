@@ -525,3 +525,26 @@ No Go production or test source was changed. The diagnostic script change is not
 | Focused, package, and full local verification | Commands prepared | Not verified in this session | 0% |
 
 No production or test code is changed in this checkpoint: the available failure summary is unchanged and contains no actionable source-level evidence. No Go test pass is claimed. Ignore all CI/Actions results; only local execution evidence is relevant.
+
+
+## 2026-12-27 — Repeated zero-event full-suite failure; preserve the diagnostic-first gate
+
+The newest supplied result is still `go test ./... -json -timeout=300s`, exit 1, with zero failing test cases and zero retained output. It adds no package name, raw stdout/stderr, compiler diagnostic, panic, signal, timeout stack, or process-startup detail. This does not justify a Go source or test-expectation change.
+
+- [x] Reconfirm the repository default branch is `main` and push permission is available.
+- [x] Re-read the committed diagnostic runner and verify it already records checkout identity/status, Go command resolution and environment, package discovery, per-package compile-only results, exact JSON full-suite replay, focused/package tests, plain-output full-suite replay, and per-stage stdout/stderr/exit files.
+- [x] Confirm the runner archives its output and propagates the first failing stage's exit code; retain this existing runner rather than creating another script or a duplicate test file.
+- [x] Record that this report is identical in diagnostic value to the preceding zero-output reports.
+- [ ] Run `powershell -ExecutionPolicy Bypass -File .\\scripts\\diagnose-go-tests.ps1` from the exact Windows checkout that produced the failure.
+- [ ] Share the generated ZIP, or at minimum `checkout.log`, `diagnostic-summary.txt`, and the first failed stage's matching `.stdout.log`, `.stderr.log`, and `.exit` files.
+- [ ] Compare logged HEAD/branch/worktree state with current `origin/main`; classify the first failed layer before modifying production or test code.
+- [ ] Apply only a reproducible fix; add any regression to the existing test file for that module, then run focused → affected package → full local suite.
+
+| Work item | Repository preparation | Local evidence / verification | Progress |
+|---|---:|---:|---:|
+| Diagnostic runner and stage-level artifact capture | Complete and committed | Windows execution pending | 100% implementation / 0% execution |
+| Latest exit-1 / zero-event root cause | No new evidence | Raw diagnostic files unavailable | 0% |
+| Evidence-based production/test correction | Not justified by current summary | Awaiting first failing stage | 0% |
+| Focused, package, and full local verification | Commands prepared | No verifiable local output | 0% |
+
+No production or test source was changed in this continuation. No Go test pass is claimed. CI/Actions are ignored.
