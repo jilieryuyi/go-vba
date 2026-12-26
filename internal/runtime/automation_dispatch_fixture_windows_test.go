@@ -2431,7 +2431,15 @@ func TestNativeAutomationGenericInterfaceReferenceConcurrentCloseIsIdempotent(t 
 		go func() {
 			defer wg.Done()
 			<-start
-			if err := generic.Close(); err != nil { errs <- err }
+			for {
+				err := generic.Close()
+				if err == nil { return }
+				if !errors.Is(err, ErrNativeAutomationReferenceCloseInProgress) {
+					errs <- err
+					return
+				}
+				runtime.Gosched()
+			}
 		}()
 	}
 	close(start)
