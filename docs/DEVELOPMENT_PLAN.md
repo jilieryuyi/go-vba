@@ -326,3 +326,7 @@ The new assertions are committed but have not been executed in this remote GitHu
 
 
 - [x] Follow-up review: keep the transaction mutex released before any fatal test assertion, including the initial pending-scope cardinality check (`182604c423f364e2ac342e0b0f9f36b8e1c19a6c`).
+
+
+- [x] Extend the existing panic-path regression `TestAutomationOwnedReferenceStageBatchRetainsCleanupPanicWhilePeerBatchIsInFlight` to capture the exact deferred Clone scope and acquisition-order sequence, then verify both survive peer-batch completion before Rollback retries them (`2a85adb1b1e78393564ed827eee9b724d33b9338`).
+- [ ] Execute both StageBatch scope/order regressions locally; these assertions are committed but not yet run.
