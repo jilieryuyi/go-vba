@@ -656,3 +656,15 @@ The latest supplied summary again contains only the same full-suite exit 1 with 
 | Local Go test verification | Not run here | Pending | 0% |
 
 No Go source or test code was changed. No local Go test pass is claimed. CI/Actions ignored.
+
+
+## 2026-12-27 — Ensure direct-process capture resolves a native executable
+
+Static review of the independent capture stage found that `Get-Command go` could return an alias or function before the native application. Such a command has no executable `.Source`, causing the supposed direct-process replay to record a resolver error instead of launching Go. The stage now searches all command resolutions and selects the first native `Application` with a nonempty executable path. The normal PowerShell invocation stage remains unchanged so its behavior still reflects the user's interactive command resolution.
+
+- [x] Restrict the direct-process resolver to native application commands.
+- [x] Preserve the native executable path in process metadata and use it for `Start-Process`.
+- [ ] Run the script on the affected Windows checkout and inspect the three full-suite capture variants.
+- [ ] Diagnose the original exit 1 from raw output; no source fix is justified without it.
+
+Commit: `6a830846`. No Go source/test code changed. No local Go tests were run. CI/Actions ignored.
