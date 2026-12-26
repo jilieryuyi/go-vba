@@ -10077,3 +10077,17 @@ No Go tests were executed through GitHub source access.
 The new report says 203 failures, but its three retained diagnostics are byte-for-byte the pre-fix expectations. This is stronger evidence of a stale/different test source than of a regression in current `main`. Do not alter production behavior or reapply the existing test fix based on this report.
 
 **Required diagnostic from the runner:** `git rev-parse HEAD`, `git status --short`, `git remote -v`, and `grep -n -E 'wantPath :=|expected missing branch target' internal/interpreter/execution_frame_test.go`. No Go tests were run through GitHub integration; no pass is claimed. CI/Actions ignored.
+
+## 2026-12-26 — Reentrant event-source release and callback panic regressions
+
+- [x] Correct the Err reset test fixture so `On Error GoTo Handler` names an existing label; this test is about clearing Err properties, not missing-label validation.
+- [x] Normalize panics from host-side event subscribers through the same `invokeEventHandler` boundary as in-process RaiseEvent handlers.
+- [x] Make explicit `ReleaseObject` during an active class procedure mark the instance as release-pending and close event ingress immediately.
+- [x] Complete deferred disposal when the final active procedure invocation exits; preserve the existing direct-disposal rejection while invocations remain active.
+- [ ] Run focused Err and event dispatch tests, then Interpreter and full Go suites in a local Go toolchain.
+ 
+| Work item | Implementation | Verification | Status |
+|---|---:|---|---|
+| On Error GoTo fixture target | 100% | Source inspected; test run pending | Implemented |
+| Host event callback panic conversion | 100% | Source inspected; test run pending | Implemented |
+| Reentrant source release deferral | 100% | Source inspected; test run pending | Implemented |
