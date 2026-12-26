@@ -6557,7 +6557,7 @@ func TestRandomGetPutUDTStreamLayoutFromSource(t *testing.T) {
 	if decodeErr != nil {
 		t.Fatalf("decode Random stream UDT record: %v; bytes=%v", decodeErr, fs.files["stream-roundtrip.dat"].data)
 	}
-	decodedSecond, fieldErr := decodedFields["Second"].Int64()
+	decodedSecond, fieldErr := decodedFields["Second"].Uint64()
 	if fieldErr != nil || decodedSecond != 5 || consumed != 5 {
 		t.Fatalf("Random stream UDT decoder = Second:%d consumed:%d err:%v; want Second:5 consumed:5; fields=%v bytes=%v", decodedSecond, consumed, fieldErr, decodedFields, fs.files["stream-roundtrip.dat"].data)
 	}
