@@ -13274,3 +13274,29 @@ Latest user report: `go test ./... -json -timeout=300s` failed with 56 tests. On
 | CI/Actions | Explicitly ignored | — | Not considered | N/A |
 
 **Verification boundary:** this was a remote `main` source review. No Go tests were executed in this session; no pass is claimed. Current `main` HEAD at review time: `7af5a6357745b0a5e2a13e8929f682a6224a931c`.
+
+
+## 2026-12-26 — Reconcile 53-failure report: Input # delimiters and Line Input mode matrix
+
+Latest user report: local `go test ./... -json -timeout=300s` failed with 53 tests; only the three latest interpreter failures were retained. CI/Actions are explicitly excluded.
+
+### BII. Findings and changes
+
+- [x] `TestSequentialTextStatementsRejectIncompatibleFileModes` incorrectly classified Binary/ReadWrite as incompatible with Line Input. The shared validator explicitly allows readable Binary streams, and the dedicated Binary ReadWrite Line Input matrix case establishes that contract. Removed Binary from this test's rejection set; retained Output, Append, and Random rejection cases. Change committed in `internal/interpreter/builtin_file_io_test.go`.
+- [x] Confirmed `ReadLineFileNumber` checks the operation matrix before reading; the reported EOF in the former Binary case was caused by the test expecting a mode error for an allowed mode, not by a production mode-validation regression.
+- [ ] Fix Input # field termination: unquoted String and numeric fields ending at physical EOF without a comma/terminating character must return `ErrInputPastEnd`, not success. Preserve successful comma-terminated parsing and pending-read/error behavior. Locate and inspect the actual Input-field parser before changing implementation; do not change the test expectation.
+- [ ] Add the EOF-without-delimiter cases to the existing `builtin_file_io_test.go` group (already present in the supplied failing report); keep related tests together.
+- [ ] Run focused tests for both Input-field cases and `TestSequentialTextStatementsRejectIncompatibleFileModes`, then the full local suite. No CI results.
+- [ ] Request complete diagnostics for the other 50 failures before touching unrelated code.
+
+| Work item | Diagnosis | Change | Verification | Progress |
+|---|---|---|---|---:|
+| Binary Line Input rejection test | Test contradicted current operation matrix | Removed Binary from incompatible mode list | Not run in this GitHub session | Change 100%; verification pending |
+| Unquoted String requires comma at EOF | EOF currently accepted by parser | Pending parser location/review | Failing in supplied report | Diagnosis 50%; fix 0% |
+| Numeric field requires terminator at EOF | EOF currently accepted by parser | Pending parser location/review | Failing in supplied report | Diagnosis 50%; fix 0% |
+| Other 50 failures | Full diagnostics unavailable | Not started | Unknown | 0% |
+| CI/Actions | Explicitly ignored | — | Not considered | N/A |
+
+**Verification boundary:** source/test review and one test correction were committed; no Go tests were executed here and no passing result is claimed.
+
+Commit: `57cbb9107b355ae7b5fdb96c2f123410edabfc4f` — `test: align Line Input rejection matrix with Binary support`.
