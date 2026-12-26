@@ -41,4 +41,11 @@ Invoke-Captured -Name "full-test-plain" -Executable "go" -Arguments @("test", ".
 
 Write-Host ""
 Write-Host "Diagnostic logs saved to: $OutputDirectory"
-Write-Host "Share checkout.log plus each .log and .exit file; do not share only the test summary."
+$archivePath = "$OutputDirectory.zip"
+try {
+    Compress-Archive -Path (Join-Path $OutputDirectory "*") -DestinationPath $archivePath -Force -ErrorAction Stop
+    Write-Host "Diagnostic archive: $archivePath"
+} catch {
+    Write-Warning "Could not create diagnostic archive: $_"
+}
+Write-Host "Share the ZIP (or checkout.log plus every .log and .exit file); do not share only the test summary."
