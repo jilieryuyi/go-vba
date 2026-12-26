@@ -1,3 +1,41 @@
+## 2026-12-26 — Correct QueryInterface retry fixture ownership and re-triage remaining cleanup leaks
+
+Latest user-provided local run: `go test ./... -json -timeout=300s` failed with 137 tests. The latest retained failures are one Windows COM retry fixture and two Interpreter ownership-cleanup regressions. CI/Actions remain out of scope.
+
+### Changes
+
+- [x] **Unexpected QueryInterface output fixture:** the previous heap-array change still left the fake COM object's vtable pointer represented as a uintptr that did not describe storage owned by the fake COM object. Moved the three IUnknown slots into an embedded `ownedVTable` array on `nativeAutomationDispatchFixtureObject`; the object's lifetime now directly anchors its vtable backing storage. The test restores Release in that embedded table, verifies the native Release slot is non-NULL before retry, and keeps the object alive across cleanup.
+- [x] Kept the correction in the existing Windows fixture test file; no new test file.
+
+### Remaining Interpreter diagnostics
+
+- [x] **Host typed-object array CAS conflict:** confirmed the stage owns its original/current snapshots and retired stage values, while alias publication also materializes cell-owned copies. The current test's aggregate clone/release count does not identify which layer's cell copy remains live. No cleanup path was changed without tracing the exact alias-cell ownership transfer.
+- [x] **Class_Initialize cleanup:** confirmed the extra Static release callbacks are not explained by the Static scope's own cleanup queue alone; constructor rollback intentionally defers temporary argument retry and then closes Static subtrees. The observed repeated Static IDs suggest activation-frame ownership overlaps Static local ownership during subtree retry. Exact frame/Static handoff still needs to be traced. No retry suppression or expectation relaxation applied.
+
+### Commit
+
+- `e39eb06208dee40c321f4cfb148dbd4b49ba5968` — `test: anchor retryable COM vtable in fixture object`
+
+### Progress
+
+| Work item | Status | Progress |
+|---|---|---:|
+| QueryInterface unexpected-output retry fixture | Vtable backing is embedded in the retained fake COM object | Fixture correction 100%; Windows verification pending |
+| Host object-array CAS cleanup | Stage snapshots vs alias-cell copies identified as separate owners; exact missing owner unresolved | Diagnosis 85%; implementation pending |
+| Failed Class_Initialize cleanup | Static subtree vs activation-frame ownership overlap isolated as area to trace | Diagnosis 85%; implementation pending |
+| Full local suite | Latest supplied run remains 137 failures; it predates commit e39eb062 | Pending |
+
+### Focused verification
+
+```powershell
+go test ./internal/runtime -run '^TestNativeAutomationQueryInterfaceRetainsUnexpectedOutputWhenReleaseFails$' -count=1 -v
+go test ./internal/interpreter -run '^(TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences|TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures)$' -count=1 -v
+```
+
+No Go tests were executed in this environment. The fixture change is committed but is not claimed to pass. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Fix Windows dispatch Close drain and COM retry fixture address stability
 
 Latest user-provided local run: `go test ./... -json -timeout=300s` failed with 137 tests. The three newest diagnostics are Windows/amd64 native Automation runtime tests. CI/Actions remain out of scope.
