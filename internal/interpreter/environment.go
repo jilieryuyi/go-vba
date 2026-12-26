@@ -492,6 +492,50 @@ func (v *variable) currentValue() (runtime.Variant, error) {
 	return value, nil
 }
 
+// currentKind reads only the storage kind needed by statement preflight.
+// Unlike currentValue, it does not clone the stored Variant, so inspecting an
+// array containing Automation references cannot trigger AddRef/Release work.
+// Proxy-backed cells still have to invoke their getter; any independently
+// owned result is closed before returning the kind.
+func (v *variable) currentKind() (runtime.Kind, error) {
+	if v == nil {
+		return runtime.EmptyKind, ErrUnknownVariable
+	}
+	releaseContext, err := v.acquireContextOperationLease()
+	if err != nil {
+		return runtime.EmptyKind, err
+	}
+	defer releaseContext()
+	releaseOwner, err := v.acquireOwnerLease()
+	if err != nil {
+		return runtime.EmptyKind, err
+	}
+	defer releaseOwner()
+	if !v.accessMu.TryRLock() {
+		return runtime.EmptyKind, ErrVariableBusy
+	}
+	defer v.accessMu.RUnlock()
+	if v.proxyContext != nil {
+		if err := v.ensureAdmittedOpen(); err != nil {
+			return runtime.EmptyKind, err
+		}
+	}
+	if v.readValue == nil {
+		return v.value.Kind(), nil
+	}
+	value, err := v.readValue()
+	if err != nil {
+		return runtime.EmptyKind, err
+	}
+	kind := value.Kind()
+	if runtime.HasOwnedObjectReferences(value) {
+		if err := closeOwnedObjectReferencesSafely(value); err != nil {
+			return runtime.EmptyKind, fmt.Errorf("release Erase preflight read: %w", err)
+		}
+	}
+	return kind, nil
+}
+
 // currentOwnedValue returns a snapshot whose contained Automation references
 // are owned by the caller: every nested reference is AddRef'd and must be
 // matched by CloseOwnedObjectReferences. currentValue alone yields a borrowed
