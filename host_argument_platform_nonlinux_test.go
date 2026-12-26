@@ -319,10 +319,9 @@ func TestWALWriterLeaseMarkerCreationRejectsReplacedParentDirectory(t *testing.T
 	if statErr != nil {
 		t.Fatal(statErr)
 	}
-	// Windows os.SameFile may report a recycled directory file ID as the
-	// same entry after rename/recreate. The Windows production path additionally
-	// compares the directory creation timestamp; keep this generic fixture check
-	// on platforms where os.SameFile is sufficient for this assertion.
+	// The Windows branch above keeps the original handle open, so the
+	// replacement cannot inherit its file ID. Other platforms can assert
+	// replacement identity directly with os.SameFile.
 	if runtime.GOOS != "windows" && os.SameFile(expectedDirectory, currentDirectory) {
 		t.Fatalf("%s test setup did not produce a distinct replacement directory", runtime.GOOS)
 	}
