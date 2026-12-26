@@ -1641,7 +1641,7 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 			// shared acquisition order requires the failed Clone scope to retain
 			// priority over earlier batch candidates.
 			if retryAfterConcurrentCommit {
-				_, retryErr := tx.retryCleanupStatusMode(true, false)
+				_, retryErr := tx.retryCleanupStatusModeForClone(true, false, cloneErr)
 				cleanupErr = errors.Join(cleanupErr, retryErr)
 			}
 			cleanupErr = errors.Join(cleanupErr, tx.closeOwnersIsolated(owners))
@@ -2398,6 +2398,14 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatus(allowDeferredC
 // rollback scopes. Reentrant rejected Stage owners published by a Release
 // callback belong to a later explicit RetryCleanup pass, not this handoff.
 func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatusMode(allowDeferredCloneRetry, retryOwners bool) (complete bool, err error) {
+	return tx.retryCleanupStatusModeForClone(allowDeferredCloneRetry, retryOwners, nil)
+}
+
+// retryCleanupStatusModeForClone optionally limits a concurrent StageBatch retry
+// to the partial-Clone scope admitted by that batch. A peer batch may authorize
+// one retry while another Clone callback is blocked, but that authorization
+// must not consume older scopes that still require an explicit RetryCleanup.
+func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatusModeForClone(allowDeferredCloneRetry, retryOwners bool, onlyClone *AutomationCloneError) (complete bool, err error) {
 	if tx == nil {
 		return true, nil
 	}
@@ -2542,6 +2550,21 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatusMode(allowDefer
 		if owner != nil { tx.inFlightOwners[owner] = struct{}{} }
 	}
 	cloneCleanup := tx.pendingCloneCleanup
+	if onlyClone != nil {
+		// The current failed StageBatch owns this retry authorization. Preserve
+		// every older queued scope for its caller's explicit RetryCleanup.
+		selected := make([]*AutomationCloneError, 0, 1)
+		retained := make([]*AutomationCloneError, 0, len(tx.pendingCloneCleanup))
+		for _, candidate := range tx.pendingCloneCleanup {
+			if candidate == onlyClone {
+				selected = append(selected, candidate)
+			} else {
+				retained = append(retained, candidate)
+			}
+		}
+		cloneCleanup = selected
+		tx.pendingCloneCleanup = retained
+	}
 	// Clone rollback scopes are deferred during ordinary overlapping passes:
 	// a final-operation handoff is not an explicit retry boundary for a failed
 	// partial Clone. Explicit/authorized retries may process them concurrently
