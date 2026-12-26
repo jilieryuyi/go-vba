@@ -1576,6 +1576,7 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 			// then make one transaction-level retry. A failed retry remains
 			// queued for a later explicit RetryCleanup.
 			var cloneErr *AutomationCloneError
+			retryAfterConcurrentCommit := false
 			if errors.As(err, &cloneErr) && cloneErr != nil && cloneErr.Cleanup != nil {
 				tx.mu.Lock()
 				cloneErr.deferFirstRetry = true
@@ -1583,12 +1584,14 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 				if cleanupInFlightAtAdmission {
 					tx.retryDeferredCloneAtQuiescence = true
 				}
-				// Retry the partial Clone rollback only after the successful
-				// peers have had their independent cleanup attempt. The retained
-				// scope remains queued if this attempt fails, for explicit retry.
-				if tx.retryCloneAfterConcurrentCommit {
-					tx.retryCloneAfterConcurrentCommit = false
-				}
+				// A Commit rejected while this batch was cloning authorizes one
+				// transaction-level retry for an ordinary cleanup error, but not
+				// for a panic or a cleanup pass already active at admission.
+				retryAfterConcurrentCommit = tx.retryCloneAfterConcurrentCommit &&
+					!cleanupInFlightAtAdmission &&
+					!cloneErr.cleanupPanicked() &&
+					!errors.Is(err, ErrAutomationResourceCleanupPanicked)
+				tx.retryCloneAfterConcurrentCommit = false
 				tx.mu.Unlock()
 			}
 			owners := ownedValueMapValues(cells, next)
@@ -1605,7 +1608,7 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 			// cleanup must not be skipped or reordered behind a second attempt
 			// at the partial Clone rollback.
 			cleanupErr := tx.closeOwnersIsolated(owners)
-			if errors.As(err, &cloneErr) && cloneErr != nil && cloneErr.Cleanup != nil {
+			if retryAfterConcurrentCommit {
 				_, retryErr := tx.retryCleanupStatusMode(true, false)
 				cleanupErr = errors.Join(cleanupErr, retryErr)
 			}
