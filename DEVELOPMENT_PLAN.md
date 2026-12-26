@@ -11948,3 +11948,27 @@ No production or test source was changed in this pass. No Go tests or CI/Actions
 | CI/Actions | Intentionally ignored | Out of scope |
 
 Next action: trace the expression-side owned array passed into `assignAndPublish` and the corresponding temporary cleanup path; only then change the owner ledger. No production or test source was changed in this pass, and no test pass is claimed.
+
+
+## 2026-12-26 — Reconcile latest interpreter ownership regressions and accessor diagnostic expectation
+
+### O. Latest local test report
+
+The latest supplied run timed out after 5m15s (`go test ./... -json -timeout=300s`, exit 1; 126 failures retained). Treat the three retained failures separately; do not infer that the omitted 123 are duplicates.
+
+- [x] `TestTypeLibraryValidationRejectsDuplicateSameInvokeKind`: production validation intentionally emits the more precise `more than one Property Get` diagnostic from `validatePropertyAccessorFamilies` before generic duplicate-member validation. Updated the existing assertion in `internal/interpreter/external_registry_test.go` to require that accessor-specific diagnostic. No new test file.
+- [ ] `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences`: observed `AddRef=11`, successful `Release=8`; Release attempts cover initial=5, replacement-a=3, replacement-b=2, with both injected failures eventually cleared. The stage owns source snapshot, original/current values, and retired candidates; alias cells publish shallow snapshots. The remaining mismatch is one acquired reference without a corresponding Release attempt, so continue tracing the array candidate/temporary ownership edge and preserve the conflict and retry assertions. No production change until the missing owner is identified.
+- [ ] `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures`: the report shows repeated cleanup attempts within constructor rollback (`staticB`/`staticA` each attempted twice before `fieldB`/`fieldA`) and then additional caller teardown attempts. Trace activation-frame close, Static-subtree close, and `releaseBoundArgumentValues` ownership to identify the duplicated owner. Preserve reverse cleanup order and all injected failure/panic assertions; do not weaken expected attempt counts.
+- [ ] Re-run the focused tests on the exact current `main` checkout after the test assertion update, then run `go test ./internal/interpreter`; run the full suite only after focused ownership paths stop timing out.
+
+### Progress
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Duplicate Property Get diagnostic expectation | Existing assertion aligned with current validator | Diagnosis 100%; test edit 100%; execution unverified |
+| Typed-object-array CAS conflict cleanup | One unaccounted acquired reference remains; exact owner not yet isolated | Diagnosis 94%; code 0%; tests 0% |
+| Failed Class_Initialize cleanup | Same-pass repeated cleanup attempts observed; overlapping owner not yet isolated | Diagnosis 92%; code 0%; tests 0% |
+| Local Go tests | User-reported full suite timed out; this GitHub editing session did not execute Go tests | 0% verified here |
+| CI/Actions | Intentionally ignored | Out of scope |
+
+Production source remains unchanged in this pass. The only source-tree change is the corrected existing regression assertion. No Go test pass is claimed.
