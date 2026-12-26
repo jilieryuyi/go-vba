@@ -3208,3 +3208,31 @@ The remaining `TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBefore
 | Full local Go suite | Latest report: 144 failures; rerun pending | 0% |
 
 No Go tests were executed in this environment; no pass is claimed. CI/Actions are ignored.
+
+
+## 2026-12-26 — Reconcile repeated 144-failure report; narrow Commit snapshot investigation
+
+Latest user-provided local report remains at 144 failures and again retains:
+- `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences`: AddRef=5, Release=4.
+- `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures`: field cleanup attempts=3, Static attempts=4, and duplicated first-pass Static B/A callbacks.
+- `TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwners`: Commit emits `partial-clone` and `older-staged-owner`, but not snapshot-B/A.
+
+The two same-domain Dispatch failures from the prior report are not among the latest three retained failures. Treat that as a changed failure shortlist, not as proof that the tests passed; no local test output was supplied for those exact tests.
+
+Runtime source re-inspection confirms:
+- `BeginAutomationOwnedReferenceTransaction` pins each source cell owner, clones a snapshot, adopts the cloned snapshot into a distinct `AutomationOwnedValue`, and reserves its acquisition sequence immediately.
+- Commit's clone-only call is `retryCleanupStatusMode(true, false)`; `retryOwners=false` means the pass does not detach ordinary pending owners. `adoptOrphanedPendingOrderLocked` sees snapshot owners in `tx.snapshots` as live. Commit then captures those owner identities before retry, restores missing sequence entries, detaches snapshots/staged owners, and explicitly appends the captured snapshot identities before isolated close.
+- `closeOwnersIsolated` de-duplicates by owner pointer and skips only owners already reporting closed-and-clean or currently in-flight. The retained test already verifies all three owners are not clean before Commit. Therefore the next diagnostic must observe the same snapshot pointers and `isClosedAndClean` / `cleanupPendingStatus` immediately after clone-only retry and immediately before isolated claim. Do not add a second Release or alter the expected order without that observation.
+
+No production or test code changed in this pass. Existing regression tests remain grouped in `automation_owned_reference_test.go`, `class_host_test.go`, and `class_initialize_test.go`; no new files are needed.
+
+| Work item | Latest status | Progress |
+|---|---|---:|
+| Same-domain Dispatch batch lease | Fix committed in `dc1eb7e`; latest shortlist no longer shows the two failures, exact local pass unverified | Implementation 100%; verification pending |
+| Runtime Commit snapshot cleanup | Owner capture/detach path verified statically; state transition during clone-only retry still unobserved | Diagnosis 90%; fix 0% |
+| Host typed object-array CAS cleanup | One owned object reference remains unbalanced; exact clone identity missing | Diagnosis 75%; fix 0% |
+| Failed Class_Initialize cleanup | Duplicate Static B/A attempts; overlapping teardown owner identity missing | Diagnosis 80%; fix 0% |
+| Focused local tests | Not run in this GitHub editing environment | 0% |
+| Full local Go suite | Latest user report: 144 failures | Pending |
+
+Next code change should add narrow assertions to the existing Runtime regression test at the clone-retry/isolated-claim boundary, or factor that boundary into a small unexported helper that the same test can exercise. Keep all test additions in existing module test files. Go tests were not run; no pass is claimed. CI/Actions are ignored.
