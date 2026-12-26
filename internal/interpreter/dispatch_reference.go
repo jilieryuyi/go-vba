@@ -219,6 +219,19 @@ type environmentDispatchReferenceWriteLease struct {
 	closed    bool
 }
 
+// ValidateDispatchReferenceWriteLease runs under dispatchMu's exclusive
+// lease. Reacquiring ValidateDispatchReference's read lock here would deadlock
+// because sync.RWMutex is not reentrant.
+func (l *environmentDispatchReferenceWriteLease) ValidateDispatchReferenceWriteLease() error {
+	if l == nil || l.closed || l.owner == nil || l.reference == nil {
+		return ErrEnvironmentClosed
+	}
+	if l.owner.closed {
+		return ErrEnvironmentClosed
+	}
+	return nil
+}
+
 func (l *environmentDispatchReferenceWriteLease) WriteDispatchReference(value runtime.Variant) error {
 	if l == nil || l.closed || l.reference == nil || l.owner == nil {
 		return ErrEnvironmentClosed
