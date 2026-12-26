@@ -3997,7 +3997,6 @@ Verification performed here: fetched the updated source from `main` and confirme
 
 
 ## Runtime follow-up — second-pass source trace (2026-12-24, based on local failures supplied after HEAD `ed3d3629bdbf9a0c41e03b34136ab248685c6961`)
-
 Re-read the exact current `main` implementations and the three grouped regressions. No new production change is safe to claim without executing the focused tests or obtaining a goroutine dump.
 
 ### Findings
@@ -5997,7 +5996,6 @@ Static review only; no Go compilation or tests were executed. No runtime pass is
 - [x] Added per-ID active lease accounting to the existing Host array transaction test fixture and included remaining IDs in the independent-failed-leaf teardown assertion. This makes the 4-reference leak attributable on the next focused local run without adding a test file.
 
 ## 2026-12-25 — Follow-up: nested Host array lease diagnostics
-
 - [x] Re-read the current `main` version of the three failing regressions and the runtime array/UDT close traversal. The two nested fixture failures reported previously are from before commit `0b173be`; current source now enables their one-shot ID failures only after temporary source graphs have been closed.
 - [x] Extended both nested teardown assertions in the existing `host_array_transaction_outcome_test.go` to report per-ID active lease counts, matching the independent-leaf regression. Commit: `fd50ac6`.
 - [x] Cross-checked runtime semantics: `SetArrayAt` clones the assigned object graph before publishing; array cleanup visits elements in reverse and then the declared default; UDT cleanup writes each updated field value back into its map. Failed leaves retain their close state and should be retried without releasing successful siblings twice.
@@ -7997,7 +7995,6 @@ CI/Actions are intentionally ignored.
 CI/Actions are intentionally ignored.
 
 ## 2026-12-26 — UDT nested identity fixture, ANSI fixed-width expectations, and dynamic Enum arrays
-
 - [x] Traced TestVBAUDTStreamRejectsForeignNestedDeclarationIdentity to test setup rather than encoder behavior: foreignHomes used a local-identity UDT as its array default, then attempted to assign a foreign declaration into that typed array. The runtime correctly rejected the assignment immediately with VBA error 13. Changed the array default to the foreign UDT so the test reaches the intended EncodeRandom rejection path.
 - [x] Traced the two Host Codec padding assertions to a fixture mismatch: Items and FixedItems declare ElementSize=4 bytes. Windows-1252 encodes the Euro sign as one byte, so the decoded fixed-width value correctly contains three trailing spaces. Updated both expected values to the declared four-byte width; production padding behavior is unchanged.
 - [x] Enabled ElementEnumName/ElementEnumID metadata for both fixed and dynamic Long arrays in NewVBAUDTStreamLayout. The dynamic encoder already validates every element's Enum declaration identity, and the dynamic decoder already constructs a tagged Long default before decoding array contents; the constructor's fixed-only guard was the blocker.
@@ -11997,7 +11994,6 @@ No production code changed in this pass. The existing constructor regression's a
 
 
 ## 2026-12-26 — Fix generic COM QueryInterface reentrant Close deadlock
-
 ### R. Generic interface active-call Close behavior
 
 - [x] Traced the timeout in `TestNativeAutomationQueryInterfacePinsSourceDuringReentrantCallback/generic_interface`: `NativeAutomationInterfaceReference.close` waited on `activeCond` while `activeCalls > 0`; the in-flight QueryInterface was waiting for the native callback to return, and that callback re-entered `Close` on the same wrapper. This formed a callback/active-call wait cycle.
@@ -12156,3 +12152,35 @@ Latest user-provided local result: `go test ./... -json -timeout=300s` timed out
 | CI/Actions | Explicitly ignored | Out of scope |
 
 **Verification boundary:** this GitHub editing session cannot execute Go tests. The duplicate-array fix is committed but unverified. No test pass is claimed. CI/Actions were not consulted.
+
+
+## 2026-12-26 — Host typed-object-array CAS conflict: close every independent invocation snapshot
+
+### AE. Host ByRef invocation snapshot ownership
+
+- [x] Re-audited `invokeNamedProcedure` from input binding through Host snapshot, staged-group creation, invocation cleanup, and return-value publication.
+- [x] Found an unretired ownership layer: each parameter's `referenceSnapshots[parameterIndex] = current.Clone()` was an independently owned graph, including repeated aliases sharing the same identity cache entry. Group snapshots and argument cells cloned from it, but the per-parameter snapshots had no cleanup owner.
+- [x] Found a second unretired layer: the initial Host argument values and ParamArray extras were cloned into the local `values`/`extras` binding buffers. Binding produced independent argument values/cells, but the source buffers were not retired on early return or after invocation.
+- [x] Added deferred cleanup for every per-parameter ByRef snapshot and for the local Host value/ParamArray buffers. Failed Releases are registered with the Context's tracked Variant cleanup queue and joined into the invocation error.
+- [x] Explicitly transfer ParamArray extra snapshot cleanup ownership into `values` after append, preventing double Release.
+- [x] Updated the existing CAS conflict regression in `internal/interpreter/class_host_test.go` to retain and release the independently owned Host argument snapshots returned by the private invocation helper. These are caller-owned return values, not interpreter staging temporaries, and must be retired by the test caller before asserting the global reference balance.
+- Commits:
+  - `681c986c` — `fix(interpreter): release Host ByRef staging snapshots`
+  - `ea114d3b` — `fix(interpreter): transfer ParamArray snapshot cleanup ownership`
+  - `40841660` — `test(interpreter): release returned Host argument snapshots`
+- [ ] Run `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences` and adjacent Host typed-object-array alias/CAS cleanup tests on this exact main revision.
+- [ ] Confirm the injected Release failures are still retried during teardown and the primary CAS conflict remains observable.
+- [ ] Re-run the Property Get / ByVal / nested ByRef cleanup regression and duplicate dynamic-array rank-changing ReDim regression.
+- [ ] Re-run `go test ./... -json -timeout=300s`; report the local result only. Ignore CI/Actions.
+
+### Updated progress
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Duplicate dynamic-array ByRef aliases with rank-changing ReDim | Narrow duplicate-alias exception committed; ordinary mismatch rejection preserved | Code 100%; tests pending |
+| Property Get / ByVal / nested ByRef cleanup | Current-main assertion source reconciled; no production change made without fresh failure evidence | Diagnosis 100%; verification pending |
+| Host typed-object-array CAS conflict | Per-parameter ByRef snapshots and local Host value/ParamArray buffers now have explicit cleanup owners; caller-owned returned values are released by regression test | Code 100%; focused tests pending |
+| Full Go test suite | Previous user run timed out after >5m15s with 123 failures | Pending |
+| CI/Actions | Explicitly ignored | Out of scope |
+
+**Verification boundary:** GitHub editing tools cannot execute Go tests. Commits above are committed to `main`, but this round's production cleanup change remains unverified until the focused local tests run. No test pass is claimed.
