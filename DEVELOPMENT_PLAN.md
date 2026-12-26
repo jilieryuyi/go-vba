@@ -15086,3 +15086,25 @@ Static review of the diagnostic helper found that a missing `go` executable coul
 - [ ] Once raw output identifies the first failure, make a narrow correction and verify with focused and full local Go tests.
 
 Commit: `24e22230d787ac1deb87698b06f08913560b3f53`. Static PowerShell source review only; no Go tests or PowerShell execution were performed remotely. No production behavior or test expectations changed. CI/Actions remain out of scope.
+
+
+## 2026-12-27 — Repeated summary-only full-suite failure; preserve diagnostic gate
+
+Latest user report again states that `go test ./... -json -timeout=300s` exits 1 while the harness captures zero failing test cases and no package/test output.
+
+- [x] Re-fetch `main` and confirm the repository is still at `facf6cb71635dd7623376b4de4fc994e02ee1426`; no newer user-supplied raw diagnostic artifact or test log is available in this turn.
+- [x] Re-inspect `scripts/diagnose-go-tests.ps1`: it already captures checkout metadata, Go version/environment, package listing, compile-only output, the exact JSON-mode full-suite output, the Windows recovery-root focused probe, plain full-suite output, per-command exit-code files, and a ZIP archive.
+- [x] Confirm the current report is identical in diagnostic value to the previous summary-only report; it does not identify a package, compiler error, test process failure, or assertion regression.
+- [ ] Obtain and inspect the generated diagnostic ZIP from the affected local checkout. The required evidence is `checkout.log`, `go-list.log`, `compile-only.log`, `full-test-json.log`, their matching `.exit` files, and `go-env.log`.
+- [ ] Classify the first concrete failure before changing production code or test expectations. In particular, distinguish Go executable/toolchain resolution, package loading/dependency resolution, compile/build-cache/disk failure, test-binary startup, and test execution.
+- [ ] Apply the smallest evidence-backed correction, keeping related tests in their existing module test files; then rerun the focused regression, affected package, and full local suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reconfirm remote main and existing diagnostic coverage | Complete | 100% |
+| Obtain raw local diagnostic evidence | Blocked; not attached | 0% |
+| Root-cause classification | Blocked on raw output | 0% |
+| Evidence-backed correction | Not started; no source diagnosis | 0% |
+| Focused and full-suite runtime verification | Pending | 0% |
+
+No production source, test expectations, or diagnostic script were changed in this continuation. Remote GitHub source inspection cannot execute the user's local Go toolchain. No Go test pass is claimed.
