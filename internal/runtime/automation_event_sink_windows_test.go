@@ -1858,8 +1858,12 @@ func TestNativeAutomationEventExceptionInfoRollsBackAtEveryBSTRAllocationBoundar
 			if attempts != failAt {
 				t.Fatalf("allocation attempts=%d want=%d", attempts, failAt)
 			}
+			// AutomationResourceScope releases independent BSTRs in
+			// reverse acquisition order (LIFO) during rollback.
 			var wantFreed []uintptr
-			for i := 0; i < failAt-1; i++ { wantFreed = append(wantFreed, uintptr(0x2001+i)) }
+			for i := failAt - 2; i >= 0; i-- {
+				wantFreed = append(wantFreed, uintptr(0x2001+i))
+			}
 			if !reflect.DeepEqual(freed, wantFreed) {
 				t.Fatalf("freed pointers=%#v want=%#v", freed, wantFreed)
 			}
