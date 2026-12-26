@@ -1,3 +1,27 @@
+## 2026-12-27 — Align class registration ParamArray fixtures
+
+Latest local report: 15 failures; the three retained failures all stopped while registering the interface contract with `invalid ParamArray parameter values`.
+
+- [x] Trace the class registration failures to hand-built AST fixtures in `internal/interpreter/class_registration_test.go`: valid ParamArray declarations omitted `IsArray: true`, so signature validation rejected them before Implements metadata comparison or interface dispatch.
+- [x] Add `IsArray: true` to all six ParamArray fixture shapes in this test file, including the unsupported-property-setter cases and both sides of the positive/negative Implements metadata cases. This keeps each test focused on its intended rule (unsupported setter parameter, omitted/extra ParamArray contract metadata, or matching interface dispatch).
+- [x] Keep the production ParamArray declaration validator strict; no production behavior was relaxed and no new test file was added.
+- [ ] Run the focused class registration regressions, then `go test ./internal/interpreter -count=1` and `go test ./... -json -timeout=300s`. Diagnose the remaining 12 earlier failures from their full error output.
+- [ ] Confirm the local checkout includes commit `fc3f022e3d303121fc4807006f39c595edf650d5` before interpreting another test run.
+
+| Work item | Static diagnosis | Fixture correction | Local verification |
+|---|---:|---:|---:|
+| ParamArray property-setter negative fixtures | Complete | Complete | Pending |
+| Implements ParamArray mismatch fixture | Complete | Complete | Pending |
+| Matching ParamArray/Optional contract fixture | Complete | Complete | Pending |
+| Interface dispatch ByRef/Optional/ParamArray fixture | Complete | Complete | Pending |
+| Interpreter and full-suite regressions | Pending | N/A | Pending |
+
+No Go tests were executed in this remote editing session. The code/test fixture update is committed; runtime success is not claimed.
+
+Commit: `fc3f022e3d303121fc4807006f39c595edf650d5`.
+
+---
+
 ## 2026-12-27 — Align procedure runtime ParamArray fixtures
 
 Latest local report: 19 failing tests. The three retained failures are in `procedure_test.go` and all stop during module registration because manually constructed ParamArray parameters omit the AST's `IsArray` marker. The shared declaration validator correctly requires the empty `()` array suffix representation; the runtime behavior tests must construct that valid declaration shape.
