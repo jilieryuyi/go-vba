@@ -9719,6 +9719,79 @@ func (reference *stageBatchNestedCloneErrorReference) CloneAutomationObjectRefer
 	}
 }
 
+func TestAutomationOwnedReferenceStageBatchRetriesOrdinaryPartialCloneAfterRejectedCommit(t *testing.T) {
+	cloneCleanupStarted := make(chan struct{})
+	allowCloneCleanup := make(chan struct{})
+	var mu sync.Mutex
+	cleanupAttempts := 0
+	partialClone := AutomationValue{VARTYPE: AutomationVTUnknown, Value: &stageBatchNestedCloneErrorReference{
+		onCleanup: func() error {
+			mu.Lock()
+			cleanupAttempts++
+			attempt := cleanupAttempts
+			mu.Unlock()
+			if attempt == 1 {
+				close(cloneCleanupStarted)
+				<-allowCloneCleanup
+				return errors.New("injected first partial Clone cleanup failure")
+			}
+			return nil
+		},
+	}}
+
+	cell, err := NewAutomationOwnedReferenceCell("com/transaction/stage-batch/rejected-commit-retry", AutomationValue{
+		VARTYPE: AutomationVTI4, Value: int32(1),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	stageDone := make(chan error, 1)
+	go func() {
+		stageDone <- tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+			cell: partialClone,
+		})
+	}()
+	select {
+	case <-cloneCleanupStarted:
+	case <-time.After(2 * time.Second):
+		t.Fatal("StageBatch did not enter partial Clone cleanup")
+	}
+
+	if err := tx.Commit(); err == nil {
+		t.Fatal("Commit succeeded while StageBatch Clone cleanup was in flight")
+	}
+	close(allowCloneCleanup)
+	select {
+	case err := <-stageDone:
+		if err == nil {
+			t.Fatal("StageBatch unexpectedly succeeded after provider Clone failure")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("StageBatch did not finish after partial Clone cleanup was released")
+	}
+
+	mu.Lock()
+	gotAttempts := cleanupAttempts
+	mu.Unlock()
+	if gotAttempts != 2 {
+		t.Fatalf("partial Clone cleanup attempts = %d, want initial attempt plus the authorized rejected-Commit retry", gotAttempts)
+	}
+	if len(tx.pendingCloneCleanup) != 0 {
+		t.Fatalf("pending partial Clone cleanup scopes = %d, want 0 after authorized retry", len(tx.pendingCloneCleanup))
+	}
+	if err := tx.Rollback(); err != nil {
+		t.Fatalf("Rollback: %v", err)
+	}
+	if err := cell.Close(); err != nil {
+		t.Fatalf("Close cell: %v", err)
+	}
+}
+
 func TestAutomationOwnedReferenceTransactionStageBatchRetainsMixedCloneRollbackAndOwnerCleanup(t *testing.T) {
 	var mu sync.Mutex
 	ownerReleaseAttempts := 0
