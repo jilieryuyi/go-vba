@@ -12292,3 +12292,17 @@ The latest user run still reported the same 122-failure count. The retained diag
 - [x] Extended the existing duplicate dynamic-array ByRef test in `byref_nested_test.go` with a caller-side `ReDim Preserve` after the callee returns. This checks that rank metadata is committed back to the original caller cell, not left only on the temporary alias proxy.
 - [ ] Execute both focused tests and confirm object clone/release balance and caller-side rank persistence.
 - Commits: `2b7b4030`, `7e0aa2e4`.
+
+
+## 2026-12-26 — Follow-up on unchanged 122-failure report
+
+### AO. Preserve retryable cleanup during partial Array-result construction
+
+- [x] Changed `buildOwnedArrayResult` to hand partial-clone rollback to the EvaluationContext cleanup owner. If releasing an earlier cloned element fails while a later element cannot be retained, the failed Release remains registered for Context.Close retry instead of being dropped by a direct runtime cleanup call.
+- [x] Routed both the expression-specialized Array path and the registered builtin Array handler through the same context-aware helper.
+- [ ] Re-run the Array ownership test on the current `main`; the supplied failure text still matches the earlier assertion wording, whereas current `main` has the stronger element-clone and ownership assertions.
+- [ ] Re-run duplicate dynamic-array ByRef tests on the current `main`; the latest submitted code carries `arrayRankMutableAlias` through the staged proxy and commits rank back to the original caller cell.
+- [ ] Re-run the Host typed-object-array CAS cleanup test on the current `main`; AddRef/Release remains unresolved until a current checkout demonstrates balanced teardown.
+- **Version alignment:** latest supplied run still reports the 122-failure baseline, but its Array assertion text predates the current test source. Treat the run as non-current until the working tree is updated to HEAD `84bd756f`.
+- Commit: `e107ef58`, `84bd756f`.
+- No Go tests were run in this editing session; no test pass is claimed. CI/Actions remain excluded.
