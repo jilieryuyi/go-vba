@@ -10478,3 +10478,29 @@ Latest user-provided report: 157 failing tests. The two retained Windows Event S
 | Owned-reference Commit snapshot cleanup | 60% | 0% | 0% | Open |
 
 Commit: d25c6a06b0c1ff87de0a8034125f2d5c117fbce7 (fail the second VirtualFree to produce the asserted partial-free state).
+
+
+## 2026-12-26 — Host ByRef stage cleanup narrows retry ownership
+
+Latest user-provided report: 154 failing tests. The retained failures are in indexed-property ByRef forwarding, typed Host object-array CAS-conflict cleanup, and failed Class_Initialize cleanup aggregation.
+
+- Updated hostProcedureStage.closeOwned so a failed cleanup callback retains only the exact Variant values whose Release failed. Successfully released values are not republished into the retry closure.
+- The retry closure preserves the original reverse-acquisition order while filtering out values that complete on retry. This avoids retrying completed stage references and keeps the retry ledger scoped to outstanding ownership only.
+- The indexed-property forwarding failure remains open. The l-value cell currently captures getter/setter index arguments and Environment.BindReference borrows the exact cell; further trace is needed to identify where the index vector is lost during the nested procedure chain.
+- The Class_Initialize cleanup aggregate remains open. Current constructor rollback closes Static subtrees and subsequently releases retained caller-side ByVal argument bindings; the reported repeated static/field callbacks require tracing the ownership boundary between argument snapshots, activation cells, and Static locals before changing teardown ordering.
+- The typed Host array CAS-conflict leak remains pending focused verification against the narrowed failed-only retry closure.
+
+- [x] Retain only failed Host stage values for deferred cleanup.
+- [x] Preserve retry ordering and prune values once Release succeeds.
+- [ ] Resolve indexed class-property ByRef forwarding through two nested procedures.
+- [ ] Eliminate duplicate Class_Initialize rollback cleanup attempts without dropping caller-side ByVal ownership.
+- [ ] Verify typed Host object-array CAS conflict and run focused/full Go tests. GitHub editing environment cannot run Go tests; CI/Actions ignored.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Host stage failed-only retry ownership | 100% | 100% | 0% | Implemented; pending |
+| Indexed-property ByRef forwarding | 40% | 0% | 0% | Open |
+| Class_Initialize duplicate cleanup | 45% | 0% | 0% | Open |
+| Host typed-array CAS cleanup | 50% | 0% | 0% | Pending verification |
+
+Commits: 25230cd9 (failed-only stage cleanup retention); 4c284458 (preserve retry order).
