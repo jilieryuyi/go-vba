@@ -471,9 +471,11 @@ func (c *EvaluationContext) evaluateArrayBuiltin(name string, arguments []*ast.A
 			}
 			values[i] = value
 		}
-		// ArrayWithLowerBound takes ownership of the evaluated argument graph;
-		// do not release these values after successful construction.
-		return runtime.ArrayWithLowerBound(values, int64(c.Options.Base)), true, nil
+		// Transfer the evaluated argument graphs into the result. The ordinary
+		// ArrayWithLowerBound constructor is a borrowed value-copy operation and
+		// Variant.Clone deliberately drops object-reference ownership metadata.
+		// This constructor makes the returned array the cleanup owner.
+		return runtime.ArrayWithLowerBoundOwned(values, int64(c.Options.Base)), true, nil
 	case "lbound", "ubound":
 		if len(arguments) < 1 || len(arguments) > 2 || arguments[0] == nil || arguments[0].Value == nil || arguments[0].Name != "" {
 			return runtime.Variant{}, true, fmt.Errorf("%w: %s expects an array and optional dimension", ErrUnsupportedArgument, name)
