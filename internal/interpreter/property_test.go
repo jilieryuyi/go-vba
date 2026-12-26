@@ -1825,9 +1825,20 @@ func TestPropertyGetUDTTransfersNestedObjectOwnership(t *testing.T) {
 	if err := ctx.DeclareVariable("holder", holder); err != nil {
 		t.Fatalf("declare holder: %v", err)
 	}
+	beforeLet := state.clones
 	if err := ctx.Execute(parseStatementsForContext("holder.Record = sourceRecord")); err != nil {
 		t.Fatalf("assign UDT through Property Let: %v", err)
 	}
+	// The UDT has three nested object leaves. Property Let must leave one
+	// additional independently owned graph in the class field.
+	assertOutstanding := func(stage string, want int) {
+		t.Helper()
+		if state.clones != want {
+			t.Fatalf("%s: outstanding object references = %d, want %d (successful Releases=%d)", stage, state.clones, want, state.releases)
+		}
+	}
+	assertOutstanding("after Property Let", beforeLet+3)
+	afterLet := state.clones
 
 	returned, err := ctx.Evaluate(parseExpressionForContext("holder.Record"))
 	if err != nil {
@@ -1868,12 +1879,14 @@ func TestPropertyGetUDTTransfersNestedObjectOwnership(t *testing.T) {
 	if err := runtime.CloseOwnedObjectReferences(arrayItem); err != nil {
 		t.Fatalf("release UDT array item inspection snapshot: %v", err)
 	}
+	assertOutstanding("after first Property Get", afterLet+3)
 
 	// The returned UDT owns its nested object reference independently of the
 	// source variable and the class field.
 	if err := runtime.CloseOwnedObjectReferences(returned); err != nil {
 		t.Fatalf("release returned UDT: %v", err)
 	}
+	assertOutstanding("after releasing first Property Get result", afterLet)
 	again, err := ctx.Evaluate(parseExpressionForContext("holder.Record"))
 	if err != nil {
 		t.Fatalf("read Property Get after releasing previous UDT: %v", err)
@@ -1906,16 +1919,16 @@ func TestPropertyGetUDTTransfersNestedObjectOwnership(t *testing.T) {
 	if err := runtime.CloseOwnedObjectReferences(againItem); err != nil {
 		t.Fatalf("release subsequent UDT array item inspection snapshot: %v", err)
 	}
+	assertOutstanding("after second Property Get", afterLet+3)
 	if err := runtime.CloseOwnedObjectReferences(again); err != nil {
 		t.Fatalf("release subsequent UDT: %v", err)
 	}
+	assertOutstanding("after releasing second Property Get result", afterLet)
 
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close evaluation context: %v", err)
 	}
-	if state.clones != 0 {
-		t.Fatalf("nested UDT object references unbalanced after teardown: AddRef=%d Release=%d", state.clones, state.releases)
-	}
+	assertOutstanding("after Context.Close", 0)
 }
 
 // Assigning a UDT-valued Property Get directly into a local Variant must
