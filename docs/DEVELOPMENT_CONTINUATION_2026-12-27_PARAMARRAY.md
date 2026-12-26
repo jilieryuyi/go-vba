@@ -73,3 +73,16 @@ The latest report again contains only exit 1 and zero captured failing tests. Cu
 - [ ] Resume focused tests, interpreter package, and full suite once diagnostics are available.
 
 CI/Actions remain ignored. No Go test pass is claimed.
+
+
+## 2026-12-27 — Correct stale all-named-arguments ParamArray test
+
+The reported failure at `procedure_paramarray_evaluation_order_test.go:184` came from `Collect(head:=NextValue())`. Here `head` is the fixed parameter, not the ParamArray parameter. The shared planner intentionally accepts named fixed parameters and rejects only a name resolving to the ParamArray slot. The prior test name and expected behavior ("rejects all named arguments") were therefore stale after the named-fixed-argument correction.
+
+- [x] Rename the regression to `TestProcedureParamArrayRejectsNamedParamArrayBeforeEvaluation`.
+- [x] Change its source call to `Collect(values:=NextValue())` and Host call name to `values`, so both actually target the ParamArray slot.
+- [x] Keep the side-effect counter assertion to prove the rejected expression is not evaluated.
+- [ ] Run the focused regression and surrounding planner tests with `-count=1`.
+- [ ] Run the interpreter package and full suite; fix only newly evidenced failures.
+
+No production planner change is needed for this report. CI/Actions are ignored; remote editing cannot execute Go tests.
