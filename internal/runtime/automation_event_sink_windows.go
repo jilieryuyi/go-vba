@@ -704,9 +704,12 @@ func nativeEventGetIDsOfNamesCore(this, iid, names, count, lcid, dispids uintptr
 	defer nativeEventRelease(this)
 	namePointers := unsafe.Slice((*unsafe.Pointer)(unsafe.Pointer(names)), int(count))
 	ids := unsafe.Slice((*int32)(unsafe.Pointer(dispids)), int(count))
-	// IDispatch requires unknown names to be reported as DISPID_UNKNOWN,
-	// rather than leaving caller-provided output memory untouched.
-	for index := range ids { ids[index] = -1 }
+	// Build the complete result privately. IDispatch requires every output
+	// DISPID to remain DISPID_UNKNOWN when any name in the request is invalid;
+	// publishing the member ID before validating its parameter would expose a
+	// partially successful result to the caller.
+	resolvedIDs := make([]int32, int(count))
+	for index := range resolvedIDs { resolvedIDs[index] = -1 }
 	for index, namePointer := range namePointers {
 		if namePointer == nil { return nativeCOMDispEUnknownName }
 		units := make([]uint16, 0, 32)
@@ -720,15 +723,16 @@ func nativeEventGetIDsOfNamesCore(this, iid, names, count, lcid, dispids uintptr
 		var id int32
 		var ok bool
 		if len(state.members) != 0 && index > 0 {
-			parameterIDs, exists := state.parameterNameIDs[ids[0]]
+			parameterIDs, exists := state.parameterNameIDs[resolvedIDs[0]]
 			if !exists { return nativeCOMDispEUnknownName }
 			id, ok = parameterIDs[name]
 		} else {
 			id, ok = state.nameIDs[name]
 		}
 		if !ok { return nativeCOMDispEUnknownName }
-		ids[index] = id
+		resolvedIDs[index] = id
 	}
+	copy(ids, resolvedIDs)
 	return nativeCOMSOK
 }
 
