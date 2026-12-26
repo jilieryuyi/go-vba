@@ -7423,6 +7423,17 @@ func (fs *failOnceCloseFileSystem) OpenFile(path string, mode VBAFileMode, acces
 	return &failOnceCloseVBAFileStream{VBAFileStream: stream, closeErr: fs.closeErr}, nil
 }
 
+// OpenFileWithLock must wrap the stream too: OpenFileNumberWithLock prefers
+// this optional provider capability whenever it is implemented by the
+// embedded memory filesystem, bypassing the OpenFile override above.
+func (fs *failOnceCloseFileSystem) OpenFileWithLock(path string, mode VBAFileMode, access VBAFileAccess, lock VBAFileLock) (VBAFileStream, error) {
+	stream, err := fs.memoryIOFileSystem.OpenFileWithLock(path, mode, access, lock)
+	if err != nil {
+		return nil, err
+	}
+	return &failOnceCloseVBAFileStream{VBAFileStream: stream, closeErr: fs.closeErr}, nil
+}
+
 // TestVBACloseStatementCanRetryProviderFailureFromSource verifies that a
 // provider Close failure is surfaced by Close # without unregistering the file
 // number, and that a later source-level Close # can complete the same handle.
