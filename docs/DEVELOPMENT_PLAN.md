@@ -10635,3 +10635,21 @@ Latest user-provided full-suite report remains 150 failing tests. The three reta
 | Focused/full Go regression suite | N/A | 0% | 0% | Pending local execution |
 
 No source-code commit in this pass. The latest production HEAD remains `f47f0c3a615d8eb6546ee3a524ed27756bcee022`; this document-only update records the new user-supplied regression evidence and reopens the two previously overconfident diagnoses.
+
+
+## 2026-12-26 — Reopened Commit snapshot cleanup after latest full-suite report
+
+Latest user-provided `go test ./... -json -timeout=300s` report contains 148 failing tests (CI/Actions remain intentionally ignored). The three retained failures are:
+
+- `internal/runtime/TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwners`: Commit reports cleanup events `[partial-clone older-staged-owner]`, omitting the expected begin-time snapshot releases `snapshot-B snapshot-A`. This directly disproves the prior claim that the Commit snapshot preservation change was sufficient. Source inspection confirms the test's snapshot owners are live and have reserved acquisition sequences immediately before Commit; Commit captures their identities before `retryCleanupStatusMode(true, false)`, then appends them to the detached private-owner batch. The next investigation must determine whether the clone-only retry or its callbacks mutate/close the snapshot owners, or whether the isolated close path incorrectly classifies them as already clean. Do not change the test expectation or add synthetic releases.
+- `internal/interpreter/TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences`: still reports AddRef=5 / Release=4 after CAS conflict; exact missing candidate ownership transfer remains unresolved.
+- `internal/interpreter/TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures`: still reports duplicate first-pass cleanup attempts (field A/B three each, Static A/B four each) and duplicate Static B/A events. Existing cleanup still separately visits Static subtrees and drains retained initializer argument values; trace exact ownership of the parameter binding, activation frame, and Static local before changing either cleanup path.
+
+No production source change is made in this pass: the new Runtime failure contradicts the previous diagnosis, and the remaining Interpreter deltas still do not identify a safe ownership transfer fix. Re-run the three focused tests, adjacent Runtime transaction/cleanup tests, Interpreter Host array and constructor activation tests, package suites, and full `go test ./... -json -timeout=300s` locally. GitHub editing cannot execute Go tests; no pass is claimed.
+
+| Work item | Latest report | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Owned Reference Commit partial-Clone + snapshot cleanup order | snapshot-B/A omitted after clone retry | 100% (prior attempt) | 0% | Reopened; prior implementation regressed / incomplete |
+| Host typed object-array CAS conflict cleanup | AddRef=5, Release=4 | 0% | 0% | Open |
+| Failed Class_Initialize duplicate cleanup | Static/field cleanup attempted repeatedly in rollback | 0% | 0% | Open |
+| Focused/full Go regression suite | 148 failures reported by user | 0% | 0% | Pending local execution |
