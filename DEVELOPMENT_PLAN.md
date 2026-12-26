@@ -10998,7 +10998,6 @@ No CI/Actions results were consulted.
 | Concurrent three-instance cycle cleanup | 70% | Root cause not fully isolated |
 | Focused/full Go tests | 0% | Not run |
 
-
 ## 2026-12-26 — Follow-up: defer parent teardown and resolve compile-time-only qualified Classes
 
 - [x] Keep the instance field Environment open while any procedure Static scope remains registered. A Static Release callback can enqueue a new Static child after the current key snapshot; recursively closing the parent in that same pass violates retry ordering and prematurely releases the newly enqueued scope.
@@ -12190,3 +12189,49 @@ Latest user-provided local result: `go test ./... -json -timeout=300s` timed out
 - [x] Changed the reference-slot branch to return an empty placeholder. The staged-cell path remains responsible for the actual ByRef value and owns its cleanup.
 - Commit: `b1002566` (`fix(interpreter): avoid cloning Host ByRef placeholder values`).
 - [ ] Focused and full local tests remain pending; no test pass is claimed.
+
+## 2026-12-26 — Reconcile latest 122-failure run: Array result ownership, duplicate ByRef rank, Host CAS cleanup
+
+Latest user-provided local run: `go test ./... -json -timeout=300s` exceeded 5m15s and reported 122 failures. The retained failures were:
+- `TestArrayBuiltinTransfersSuccessfulObjectArgumentsToResult`: special Array expression evaluation used `ArrayWithLowerBound`, whose ordinary `Variant.Clone` copies intentionally drop object-reference ownership.
+- `TestSameDynamicArrayPassedTwiceByRefSharesRankChangingReDim`: the duplicate ByRef alias group was not being recognized in some cases because the storage identity can contain non-comparable path data; the old grouping predicate discarded such cells.
+- `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences`: invocation-scoped Host ByRef cells were excluded from temporary argument cleanup whenever they had an external Reference, even though the cells themselves and their owned snapshots are local to the invocation.
+
+### AG. Array builtin result retains object references
+
+- [x] Confirmed the actual source-level `Array(...)` path is the special handler `EvaluationContext.evaluateArrayBuiltin` in `internal/interpreter/arrays.go`, not only the registered builtin fallback.
+- [x] Changed the special path to create a normal array value, retain its complete object-reference graph using `runtime.CloneOwnedObjectReferences`, and release all evaluated argument temporaries on both success and failure. If cleanup fails after retention, the unusable result is also released and the errors are joined.
+- [x] Kept the registered builtin fallback consistent with the same ownership-aware result construction.
+- [x] Reused `TestArrayBuiltinTransfersSuccessfulObjectArgumentsToResult` and `TestArrayBuiltinReleasesEarlierObjectArgumentsWhenLaterEvaluationFails` in `builtin_functions_test.go`; no new test file.
+- Commits: `a28c0423` (special evaluator ownership), `14867dad` (registered fallback ownership).
+
+### AH. Duplicate ByRef alias identity fallback
+
+- [x] Confirmed `sourceByRefAliasProxies` previously skipped cells when their storage identity was non-comparable, even though repeated arguments can resolve to the exact same cell.
+- [x] Added `sourceByRefAliasIdentity`: use the declared storage identity when safely comparable; otherwise use the exact resolved cell pointer as a conservative alias key. Proxies carry that normalized key forward for nested ByRef calls.
+- [x] Kept the rank mismatch exception dependent on an actual generated alias proxy; ordinary single-argument rank validation remains strict.
+- [x] Reused the rank-changing duplicate-array regression and existing nested alias tests in `byref_nested_test.go`.
+- Commit: `3663574a`.
+- [ ] Run duplicate rank-changing ReDim, Preserve, nested forwarding, and single-argument rank-mismatch tests on this exact revision.
+
+### AI. Host ByRef invocation cells must be cleaned even when backed by external references
+
+- [x] Rechecked the CAS test's return path: `cloneHostCallArguments` uses borrowed `Variant.Clone` values, so the previous test-side attempt to close returned values was not a valid ownership fix and has been removed.
+- [x] Confirmed `hostMemberArgumentWithArrayMetadata` creates a fresh per-invocation parameter cell for both local ByRef arguments and externally referenced Host ByRef arguments. The external Reference is leased separately; it does not own the parameter cell's retained snapshots.
+- [x] Changed every such Host ByRef parameter cell to be invocation-temporary, so `cleanupTemporaryArgumentCells` releases its owned value and retries pending cleanup regardless of whether an external Reference backs its writes.
+- [x] Kept the existing CAS regression's injected Release failures and aggregate AddRef/Release equality assertion intact.
+- Commit: `81ebaebd`.
+- [ ] Run `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences` and adjacent Host typed-object-array cleanup tests. Confirm Release failures retry and CAS conflict remains the primary error.
+
+### Updated progress
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Array builtin successful object ownership | Special evaluator and fallback now retain nested object-reference graph and retire evaluated temporaries | Code 100%; tests pending |
+| Duplicate dynamic-array ByRef rank-changing ReDim | Non-comparable storage identity fallback added using exact resolved-cell identity | Code 100%; tests pending |
+| Host typed-object-array CAS cleanup | Invocation-scoped Host ByRef cells now enter cleanup regardless of external Reference presence; misleading test-side borrowed-value cleanup removed | Code 100%; tests pending |
+| Property Get / ByVal / nested ByRef cleanup | No new failure evidence in latest retained output; prior source reconciliation stands | Verification pending |
+| Full Go test suite | Latest user run timed out after >5m15s with 122 failures | Pending |
+| CI/Actions | Explicitly ignored | Out of scope |
+
+**Verification boundary:** no Go test execution is available in this GitHub editing session. All changes above are committed to `main`, but focused tests and the full suite remain unverified. No pass is claimed; CI/Actions remain out of scope.
