@@ -1209,10 +1209,13 @@ func (c *EvaluationContext) Close() error {
 	if c.moduleStaticResetActive {
 		return rejectClose(ErrModuleStaticResetInProgress)
 	}
-	// The atomic counters are the lifecycle admission source of truth.
-	// executeDepth/callDepth are legacy shared cursors and may be transiently
-	// restored out of order by concurrent class-root teardown callbacks.
-	if c.activeExecutionFrames.Load() > 0 || c.activeProcedureInvocations.Load() > 0 || (c.projectExecution != nil && c.projectExecution.depth() > 0) {
+	// Atomic counters are authoritative for ordinary execution. Preserve
+	// compatibility with internal adapters that set legacy depth markers
+	// directly, except after overlapping class disposal roots have shared and
+	// transiently interleaved those non-atomic cursors.
+	legacyExecutionActive := !c.concurrentClassDisposalObserved.Load() && (c.executeDepth > 0 || c.callDepth > 0)
+	if c.activeExecutionFrames.Load() > 0 || c.activeProcedureInvocations.Load() > 0 ||
+		legacyExecutionActive || (c.projectExecution != nil && c.projectExecution.depth() > 0) {
 		return rejectClose(ErrResetDuringExecution)
 	}
 	var result error
