@@ -2356,6 +2356,9 @@ Set values(1) = objectValue
 	if err := ctx.Execute(parseStatementsForContext("ReDim Preserve values(0 To 0)")); err == nil {
 		t.Fatal("expected ReDim Preserve to report the injected transaction-snapshot Release failure")
 	}
+	if state.failNext != 0 {
+		t.Fatalf("ReDim Preserve consumed %d of 2 injected Release failures; cleanup path did not exercise the expected retry boundary", 2-state.failNext)
+	}
 	cell, err := ctx.Variables.findVariable("values")
 	if err != nil {
 		t.Fatalf("find resized array variable: %v", err)
