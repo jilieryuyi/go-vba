@@ -120,3 +120,23 @@ The newest local report again contains only `go test ./... -json -timeout=300s` 
 | Focused/package/full-suite validation | Prepared | 0% | Pending |
 
 No Go tests were run remotely and no pass is claimed. CI/Actions remain ignored.
+
+
+## 2026-12-27 — Scope concurrent StageBatch partial-Clone retries
+
+Static review found that a failed StageBatch could receive a one-shot retry authorization because a peer batch was still active, then call the generic cleanup drain. That drain detached every queued partial-Clone scope, including older failed scopes whose contract still required the caller's explicit RetryCleanup.
+
+- [x] Restrict the peer-authorized retry to the exact AutomationCloneError produced by the currently failing StageBatch.
+- [x] Preserve older queued Clone scopes and their acquisition-order metadata for a later explicit retry.
+- [x] Add TestAutomationOwnedReferenceStageBatchRetryDoesNotConsumeOlderDeferredCloneScope to the existing automation_owned_reference_test.go.
+- [ ] Run the new regression and neighboring StageBatch retry/concurrency tests on the local Windows checkout.
+- [ ] Run the affected runtime package and complete go test ./... after focused tests pass.
+
+| Work item | Repository implementation | Local execution | Progress |
+|---|---:|---:|---:|
+| Retry authorization scoped to current Clone scope | 100% | Pending | 100% / 0% |
+| Regression coverage in existing test file | 100% | Pending | 100% / 0% |
+| Focused StageBatch concurrency verification | Prepared | 0% | Pending |
+| Runtime package and full-suite verification | Prepared | 0% | Pending |
+
+No Go test was executed in this remote GitHub editing session. This is a statically identified ownership-boundary fix, not a claim that the new regression passes. CI/Actions remain ignored.
