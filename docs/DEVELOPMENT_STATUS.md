@@ -4434,3 +4434,10 @@ Latest user-provided local run: `go test ./... -json -timeout=300s` failed with 
 | Other 68 reported failures | Not diagnosable from retained output | Awaiting full diagnostics | 0% |
 
 No Go tests were run in this GitHub editing session. Do not treat these changes as verified or claim the suite passes. Ask for the next local focused/full test result and exact HEAD if the same failures persist. CI/Actions ignored.
+
+
+## 2026-12-26 — Binary Loc positioning-only operations
+
+- **Implemented:** successful explicit Binary Seek preserves the last completed Get/Put Loc while still moving the physical cursor; zero-byte Get clears incomplete-Get EOF state without publishing a new Loc.
+- **Scope:** Binary mode only; Random and sequential behavior unchanged.
+- **Validation:** pending user-local focused and full Go test runs. No test-pass claim; CI results ignored.
