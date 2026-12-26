@@ -585,7 +585,7 @@ func TestUDTArrayFieldPropertyGetRejectedAssignmentBalancesNestedObjectOwnership
 		t.Fatalf("store incoming array: %v", err)
 	}
 
-	clonesBefore, releasesBefore := objectState.clones, objectState.releases
+	clonesBefore := objectState.clones
 	err = ctx.ExecuteModule(module.Name, parseStatementsForContext("On Error Resume Next\ntarget.Items = holder.Values\ncontinued = 1"))
 	if err != nil {
 		t.Fatalf("Resume Next should handle rejected Property Get assignment: %v", err)
@@ -604,8 +604,8 @@ func TestUDTArrayFieldPropertyGetRejectedAssignmentBalancesNestedObjectOwnership
 	if number, numberErr := errNumber.Int64(); numberErr != nil || number == 0 {
 		t.Fatalf("Err.Number after rejected assignment = %v, %v; want nonzero", errNumber, numberErr)
 	}
-	if gotClones, gotReleases := objectState.clones-clonesBefore, objectState.releases-releasesBefore; gotClones != gotReleases {
-		t.Fatalf("rejected getter left temporary object references unbalanced: AddRef delta=%d Release delta=%d", gotClones, gotReleases)
+	if gotLive := objectState.clones; gotLive != clonesBefore {
+		t.Fatalf("rejected getter changed live object ownership: before=%d after=%d; want unchanged", clonesBefore, gotLive)
 	}
 
 	// The source property's stored graph must remain usable after the rejected
@@ -639,8 +639,8 @@ func TestUDTArrayFieldPropertyGetRejectedAssignmentBalancesNestedObjectOwnership
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close context: %v", err)
 	}
-	if objectState.clones != objectState.releases {
-		t.Fatalf("object references unbalanced after teardown: AddRef=%d Release=%d", objectState.clones, objectState.releases)
+	if objectState.clones != 0 {
+		t.Fatalf("object references remain after teardown: outstanding=%d (Release calls=%d)", objectState.clones, objectState.releases)
 	}
 }
 
