@@ -9920,3 +9920,23 @@ Commits:
 - 2f15810 — declare default Property Get fixture indices ByVal.
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Follow-up: preserve Implements error identity for unresolved project paths
+
+- [x] Wrap failures resolving a project-qualified Implements alias path with ErrInvalidInterfaceImplementation while preserving the underlying project-reference error via a second %w. This retains the compatibility classification without losing ErrUnknownProcedure or semantic cyclic-reference identities.
+- [x] Extend the existing TestImplementsRequiresRegisteredInterfaceContract in class_runtime_test.go with an unresolved project-alias case. The regression asserts both ErrInvalidInterfaceImplementation and the underlying ErrUnknownProcedure through errors.Is; no additional test file is needed.
+- [ ] Run TestImplementsRequiresRegisteredInterfaceContract, TestCrossProjectClassRegistrationBusyErrorIsRetryable, and adjacent project-reference cycle/alias tests.
+- [ ] Re-run both named default Property Let/Set ByRef subtests, then focused interpreter and full go test ./... -json -timeout=300s. Go tests are not executable in this GitHub editing environment; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Classify unresolved Implements project paths and preserve underlying error identities | 100% | Pending focused tests |
+| Implements and default-member regression tests | 100% | Pending focused tests |
+| Interpreter and full-repository Go tests | 0% | Not run |
+
+Commits:
+- 6e932978 — classify unresolved Implements project paths.
+- ad9cf448 — cover unresolved Implements project paths.
+
+No CI/Actions results were consulted.
