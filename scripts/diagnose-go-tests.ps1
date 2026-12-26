@@ -197,6 +197,10 @@ if ($preflightFailures.Count -eq 0) {
             $env:GOCACHE = $script:OriginalGoCache
         }
         Invoke-Captured -Name "full-test-json-original-cache" -Executable "go" -Arguments @("test", "./...", "-json", "-timeout=300s")
+        # A traced replay records the Go build/test commands on stdout/stderr. It
+        # helps distinguish a silent wrapper/process failure from a failure that
+        # occurs while Go is loading packages or launching test binaries.
+        Invoke-Captured -Name "full-test-json-trace-original-cache" -Executable "go" -Arguments @("test", "-x", "./...", "-json", "-timeout=300s")
     } finally {
         if ([string]::IsNullOrWhiteSpace($script:DiagnosticGoCache)) {
             Remove-Item Env:GOCACHE -ErrorAction SilentlyContinue
