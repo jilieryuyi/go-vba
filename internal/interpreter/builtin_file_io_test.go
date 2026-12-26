@@ -5782,7 +5782,7 @@ func TestRandomLOFEOFAndPositionQueriesAtPartialAndBeyondEOF(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	path := "random-lof-eof-position.dat"
 	fs.files[path] = &memoryVBAStream{data: []byte("ABCDEF")}
-	if err := ctx.OpenFileNumber(86, path, VBAFileRandom, VBAFileReadWrite); err != nil {
+	if err := ctx.OpenFileNumber(86, path, VBAFileRandom, VBAFileRead); err != nil {
 		t.Fatal(err)
 	}
 	if err := ctx.SetRandomRecordLength(86, 4); err != nil {
