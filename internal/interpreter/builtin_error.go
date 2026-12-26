@@ -47,22 +47,8 @@ func (c *EvaluationContext) builtinError(arguments []runtime.Variant) (runtime.V
 	if err != nil {
 		return runtime.Variant{}, fmt.Errorf("Error: %w", err)
 	}
-	if number > 65535 {
+	if number < 0 || number > 65535 {
 		return runtime.Variant{}, fmt.Errorf("Error: %w", runtime.ErrOverflow)
-	}
-	if number < 0 {
-		mapped, ok := runtime.VBAErrorNumberFromHRESULT(number)
-		if !ok {
-			// Any signed 32-bit HRESULT is a valid Error lookup input. The
-			// runtime only maps HRESULTs it recognizes; an unknown HRESULT
-			// (including vbObjectError + application-defined codes) uses the
-			// documented application-defined fallback rather than Overflow.
-			if number < -1<<31 {
-				return runtime.Variant{}, fmt.Errorf("Error: %w", runtime.ErrOverflow)
-			}
-			return runtime.String("Application-defined or object-defined error"), nil
-		}
-		number = int64(mapped)
 	}
 	if number == 0 {
 		return runtime.String(""), nil
