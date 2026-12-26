@@ -10973,3 +10973,15 @@ Current remote HEAD observed before this plan update: `d5dbee1699975b0fd2aef68fb
 | Focused and full local Go tests | N/A | N/A | 0% | Pending local execution |
 
 No production or test source changed in this pass. No new test file was created. Existing tests remain grouped in `class_byref_test.go`, `class_host_test.go`, and `class_initialize_test.go`. CI/Actions were not consulted.
+
+
+### 2026-12-26 — Confirm ByRef assignment dispatch boundary
+
+- [x] Re-read `variable.assignValueWithOwnerLease` in `internal/interpreter/environment.go`: when the target is a proxy cell with `writeValue != nil`, the assignment is forwarded directly to that closure after conversion/preparation; it does not replace the proxy with scalar storage.
+- [x] Combined with the earlier checks, the normal forwarding chain preserves the same cell pointer, the same staged-copy closures, and the same `propertyGetLocation` marker. This rules out `Environment.BindReference`, `stagedCopy`, and the generic `assignValue` dispatch as the point that drops the index.
+- [ ] The remaining unverified transition is now inside class Property accessor dispatch: determine whether `AssignPropertyWithNamedArguments` or its internal procedure argument binder discards the supplied index arguments, or whether a second read/set path constructs a zero-index proxy. Trace the exact call and argument slice at that boundary before modifying the accessor binder.
+- [ ] Do not infer a fix from the presence of an omitted-required-parameter error alone; preserve required-index validation and the live-alias semantics.
+
+| Work item | Diagnosis | Implementation | Verification | Status |
+|---|---:|---:|---:|---|
+| Indexed Property ByRef forwarding | 82% — proxy creation, forwarding, staged copy, and write dispatch preserve captured state; class accessor binder remains uninspected | 0% new fix | 0% | Open |
