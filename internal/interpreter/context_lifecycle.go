@@ -164,8 +164,7 @@ func (c *EvaluationContext) ensureOpen() error {
 	// binding arguments. The already-admitted transaction must still execute
 	// its VBA body and publish ByRef values; new Host transactions are rejected
 	// by beginClassHostOperation after closing starts.
-	if c.closingState.Load() && c.teardownDepth.Load() == 0 &&
-		(c.activeClassHostOperations.Load() == 0 || c.activeProcedureInvocations.Load() == 0) {
+	if c.closingState.Load() && c.teardownDepth.Load() == 0 && c.activeClassHostOperations.Load() == 0 {
 		return ErrEvaluationContextClosed
 	}
 	return nil
