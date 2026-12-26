@@ -1,3 +1,28 @@
+## 2026-12-26 — Make malformed dynamic Variant-array UDT fields atomic
+
+- [x] Recorded the latest user-supplied local baseline: 367 failures from `go test ./... -json -timeout=300s`; CI/Actions remain excluded.
+- [x] Traced the three reported subtest failures to the UDT-level error accounting: the dynamic Variant-array decoder correctly returns zero bytes for an invalid element, but `DecodeRandomWithCodec` added the already-decoded preceding UDT field offset and exposed a misleading partial-consumption count (2 bytes).
+- [x] Updated the UDT decoder so a dynamic Variant-array field (`DynamicArray && ElementKind == EmptyKind`) is atomic at the enclosing UDT boundary. Any malformed descriptor or element payload returns a nil field map and consumed count 0, regardless of preceding members. This applies to both Random and Binary because Binary delegates to the same decoder.
+- [ ] Verify all malformed Variant element cases (unknown descriptor, truncated Long payload, truncated Currency payload) in both Random and Binary modes.
+- [ ] Re-run adjacent dynamic Variant array round-trip, ANSI encoding, nested array, and UDT partial-prefix truncation tests to ensure the atomic-field rule does not regress valid decode or other truncation semantics.
+- [ ] Continue unresolved Binary UDT EOF and nested Resume regressions from the prior plan entries; do not mark those complete based on this isolated fix.
+- [ ] Run focused and full Go tests locally. Current GitHub-only environment cannot execute Go tests; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Malformed dynamic Variant-array UDT decode | Decoder now returns consumed=0 and nil field map on malformed array field; local verification pending | 90% |
+| Binary UDT Long+Byte round-trip/cursor | Prior assertion and accessor corrections are committed; local verification pending | 90% |
+| Binary UDT partial-prefix truncation/EOF | Previous end-to-end EOF regression remains unresolved | 75% |
+| Resume nested If label | Activation snapshot and AST assertion committed; runtime verification pending | 80% |
+| Focused and full local Go tests | Not executable in current GitHub-only environment | 0% |
+
+Commit in this pass on `main`:
+- `61c1d387` — make malformed dynamic Variant-array UDT fields atomic in decode error accounting.
+
+Verification boundary: the 367-failure count is user-reported and predates this commit. No Go tests were run here. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Reassess Binary UDT cursor/EOF and nested Resume
 
 - [x] Recorded the latest user-supplied local baseline: 254 failures from `go test ./... -json -timeout=300s` (down from 255); CI/Actions remain excluded.
