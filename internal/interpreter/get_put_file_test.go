@@ -10667,8 +10667,8 @@ func TestSeekPositionNumericStringCoercionMovesBinaryCursor(t *testing.T) {
 	if size, err := ctx.LOF(194); err != nil || size != 12 {
 		t.Fatalf("LOF after Random numeric String Seek = %d, %v; want record-3 extent 12", size, err)
 	}
-	if loc, err := ctx.Loc(194); err != nil || loc != 3 {
-		t.Fatalf("Loc after Random numeric String Seek = %d, %v; want record 3", loc, err)
+	if loc, err := ctx.Loc(194); err != nil || loc != 0 {
+		t.Fatalf("Loc after Random numeric String Seek = %d, %v; want 0 before any successful Get/Put", loc, err)
 	}
 	if err := ctx.CloseFileNumber(194); err != nil {
 		t.Fatal(err)
