@@ -7747,6 +7747,16 @@ func TestAutomationOwnedReferenceStageBatchRetryDoesNotConsumeOlderDeferredClone
 	if state.calls["OlderDeferredClone"] != 1 {
 		t.Fatalf("older partial Clone attempts after initial failure = %d, want 1", state.calls["OlderDeferredClone"])
 	}
+	tx.mu.Lock()
+	if len(tx.pendingCloneCleanup) != 1 {
+		t.Fatalf("pending Clone scopes after initial failure = %d, want 1", len(tx.pendingCloneCleanup))
+	}
+	olderDeferredScope := tx.pendingCloneCleanup[0]
+	olderDeferredOrder, hasOlderDeferredOrder := tx.pendingCloneOrder[olderDeferredScope]
+	tx.mu.Unlock()
+	if !hasOlderDeferredOrder {
+		t.Fatal("older deferred Clone scope has no acquisition-order record")
+	}
 
 	gate.mu.Lock()
 	gate.block = true
@@ -7797,6 +7807,16 @@ func TestAutomationOwnedReferenceStageBatchRetryDoesNotConsumeOlderDeferredClone
 	tx.mu.Unlock()
 	if pendingCloneScopes != 1 {
 		t.Fatalf("pending Clone scopes after scoped retry = %d, want only the older deferred scope", pendingCloneScopes)
+	}
+	tx.mu.Lock()
+	retainedOlderScope := len(tx.pendingCloneCleanup) == 1 && tx.pendingCloneCleanup[0] == olderDeferredScope
+	retainedOlderOrder, hasRetainedOlderOrder := tx.pendingCloneOrder[olderDeferredScope]
+	tx.mu.Unlock()
+	if !retainedOlderScope {
+		t.Fatal("peer-authorized retry replaced or consumed the older deferred Clone scope")
+	}
+	if !hasRetainedOlderOrder || retainedOlderOrder != olderDeferredOrder {
+		t.Fatalf("older deferred Clone acquisition order after scoped retry = (%d, %v), want (%d, true)", retainedOlderOrder, hasRetainedOlderOrder, olderDeferredOrder)
 	}
 
 	unblock()
