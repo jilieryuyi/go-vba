@@ -22628,3 +22628,24 @@ The latest user-local run reports 17 failures and three retained runtime diagnos
 | Full `go test ./...` | N/A | N/A | 0% | Pending local execution; ignore CI/Actions |
 
 No Go tests were executed through the GitHub editing connection. No passing test status is claimed. CI/Actions were not consulted.
+
+
+## 2026-12-26 — Follow-up: Unknown ByRef adoption and aliased writeback retry
+
+Latest user-local run reports 16 failing tests, including two Unknown ByRef lifecycle failures, one aliased interface writeback retry failure, and the already-fixed unused `sync` import. Current remote main was inspected at HEAD `efb1eec68430cbd579e1e131fa9ca8f382e2450b`:
+
+- The unused `sync` import is absent from the current main file. The repeated compiler diagnostic therefore comes from a checkout that has not incorporated commit `eaf4931ea49bff92255c9d6fa3f7127c93215736` (or an equivalent stale worktree).
+- `NativeAutomationByRefArgument.readNative` adopts the returned VT_UNKNOWN pointer into a wrapper and clears the native pointer cell. `sync` then publishes a separate owned copy into the reference cell and retains `pendingValue` across caller writeback failure. The test's expected AddRef is associated with that cell publication; its observed zero means the publication path did not acquire the independent cell reference. Do not add an unconditional AddRef until the exact cell clone contract is traced, or it risks double-owning pointers.
+- `NativeAutomationByRefArgument.close` zeroes the shared reference cell before calling `closeAutomationValueReferences`, and retains `pendingValue` if cleanup returns an error. The reported successful Close despite injected Release panic means the cleanup helper or panic-to-error boundary is not propagating the failure; trace that boundary and preserve the pending wrapper for retry.
+- `NativeAutomationDispatchParameters.syncByReferencesWithScopeLease` skips already-complete arguments, stages ordinary cells transactionally, and only marks caller writeback complete after callback success. For the custom alias fixture, inspect whether the first failure occurs during custom reference publication or caller writeback, and whether all aliases share the same argument identity. The expected second write must not be achieved by repeating a successful AddRef/publication.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Remove stale interpreter import error | 100% on remote main | 100% | 0% | Fixed remotely; local checkout needs sync |
+| Unknown ByRef cell publication AddRef | 75% | 0% | 0% | Open — trace clone ownership |
+| Unknown ByRef Release panic propagation | 70% | 0% | 0% | Open — trace cleanup helper/recovery boundary |
+| Aliased interface writeback retry | 60% | 0% | 0% | Open — distinguish cell publication from caller writeback |
+| Remaining 13 failures | 0% — diagnostics omitted | 0% | 0% | Await complete failure list |
+| Focused Windows runtime and full Go suite | N/A | N/A | 0% | Not run here; no pass claimed; ignore CI/Actions |
+
+No production ownership change is made in this update because the precise clone/release helper implementation has not yet been confirmed. Avoiding a speculative AddRef or swallowing/retrying a Release without preserving its ownership token is safer than masking the observed counts.
