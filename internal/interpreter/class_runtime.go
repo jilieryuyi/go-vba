@@ -3430,7 +3430,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 					if o.context != nil {
 						o.context.pendingVariantCleanup = append(o.context.pendingVariantCleanup, o.context.trackVariantCleanup(snapshot))
 					}
-					memberErr = errors.Join(memberErr, fmt.Errorf("release Host argument value snapshot: %w", cleanupErr))
+					err = errors.Join(err, fmt.Errorf("release Host argument value snapshot: %w", cleanupErr))
 				}
 			}
 		}
@@ -3770,6 +3770,8 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 			values[parameterIndex] = current.Clone()
 		}
 		values = append(values, extras...)
+		// Ownership of the extra snapshots has moved into values.
+		extras = nil
 		referenceSlots := make(map[int]bool)
 		for parameterIndex, inputIndex := range positions {
 			if inputIndex < 0 || parameterIndex >= len(parameters) {
