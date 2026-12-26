@@ -1,3 +1,26 @@
+## 2026-12-27 — Continue diagnosis of zero-output full-suite exit
+
+The latest report still contains only the wrapper summary: `go test ./... -json -timeout=300s` exits 1, while zero failing test cases and zero retained output are reported. The diagnostic script and the status entry are already committed, but the local raw logs have not been supplied. Remote GitHub editing can inspect and commit repository content; it cannot execute the user's Windows PowerShell/Go environment.
+
+- [x] Reconfirm that the current development target is `main`; the preceding status-record commit is `57a33094b31bf9e51fc03a74d24569c3d182261c`.
+- [x] Re-read the diagnostic script and confirm it preserves original-cache and isolated-cache full-suite runs, command stdout/stderr, per-stage exit codes, Go environment, package discovery, compile-only output, focused regressions, package runs, and JSON/plain full-suite logs.
+- [x] Reconfirm the report contains no test name, compiler diagnostic, package error, or raw process output that would justify a production-code change.
+- [ ] Execute `powershell -ExecutionPolicy Bypass -File .\scripts\diagnose-go-tests.ps1` from the same local checkout that produced the exit-1 report.
+- [ ] Inspect `diagnostic-summary.txt`; for the first nonzero stage inspect its `.stdout.log`, `.stderr.log`, and `.exit`. Also verify `checkout.log` HEAD and working-tree status.
+- [ ] If the first failure is toolchain/package discovery/compile, fix that layer before running behavioral tests. If focused tests pass but package/full tests fail, use the first raw failure to isolate the affected module.
+- [ ] Update this plan with the evidenced root cause and resume focused → package → full-suite verification. Keep same-module tests in existing test files.
+
+| Work item | Implementation / review | Local verification | Status |
+|---|---:|---:|---|
+| Diagnostic workflow and raw-output capture | 100% committed | 0% | Ready; execution required on affected machine |
+| Checkout/toolchain/package failure classification | 100% diagnostic coverage | 0% | Blocked on local logs |
+| Source-level fix for current zero-output report | 0% | N/A | No code change justified yet |
+| Focused and full-suite verification | Commands prepared | 0% | Pending local diagnostics |
+
+**Verification boundary:** No Go test pass is claimed. CI/Actions are ignored. Do not infer a source regression from an exit code without the raw first-failing-stage output.
+
+---
+
 ## 2026-12-26 — Restore VBA numeric Print # field spacing
 
 The latest local failures exposed a conflict between the numeric formatter and the established MSVBAL30/type-matrix expectations. Numeric Print # values retain the VBA positive-number leading blank and trailing field blank; the earlier change that removed both spaces made the formatter and the existing variant-kind/source-format tests disagree.
