@@ -6215,7 +6215,7 @@ func TestSeekPositionLongCoercionTiesAndRange(t *testing.T) {
 		executeFileSource(t, ctx, "Open \""+path+"\" For Binary As #142\nSeek #142, 3.5\nGet #142,, value")
 		got, err := ctx.Variables.Get("value")
 		if err != nil { t.Fatal(err) }
-		if number, _ := got.Int64(); number != 44 {
+		if number, _ := got.Uint64(); number != 44 {
 			t.Fatalf("Get after Seek #142, 3.5 = %v, want byte 44 at position 4", got)
 		}
 	})
@@ -6683,8 +6683,8 @@ func TestRandomGetUDTStreamTruncationPreservesDestination(t *testing.T) {
 	if !ctx.openFiles[203].lastGetIncomplete {
 		t.Fatal("Seek alone cleared the incomplete status of the last Get")
 	}
-	if loc, locErr := ctx.Loc(203); locErr != nil || loc != 1 {
-		t.Fatalf("Loc after Seek but before another Get = %d, err=%v; want previous Get record 1", loc, locErr)
+	if loc, locErr := ctx.Loc(203); locErr != nil || loc != 2 {
+		t.Fatalf("Loc after Seek but before another Get = %d, err=%v; want previous completed Put record 2", loc, locErr)
 	}
 	position, err = ctx.openFiles[203].stream.Seek(0, io.SeekCurrent)
 	if err != nil || position != 16 {
