@@ -9888,3 +9888,22 @@ No Go tests were executed through GitHub source access.
 | Interpreter/full Go regression suite | 0% | N/A | 0% | Pending |
 
 **Verification boundary:** Production change committed to `main`; Go tests were not executed in this environment. CI/Actions are ignored.
+
+
+## 2026-12-26 — Strengthen external Enum/object registration atomicity regression
+
+- [x] Re-read current `main` implementation and the three external-registry regressions referenced by the latest continuation. The imported-Enum collision is rejected during the pre-publication validation pass by checking `current.externalEnums[item.key]`; the ParamArray setter guard runs before the TypeLib accessor-shape validator; the chained indexed-property test now expects one initial Get and one final Put because intervening ByRef reads use the captured proxy snapshot.
+- [x] Extended the existing `TestRegisterExternalObjectTypeRejectsRegisteredEnumCollisionAtomically` in `internal/interpreter/external_registry_test.go` to assert that rejection leaves all relevant indexes untouched: compatibility and canonical object definitions, canonical references, per-library name index, compatibility and canonical member indexes. It also asserts that the previously registered Enum remains present.
+- [x] Kept the additional assertions in the existing external registry test file; no new test file.
+- [ ] Run the focused external registry tests: `go test ./internal/interpreter -run 'TestRegisterExternalObjectTypeRejectsRegisteredEnumCollisionAtomically|TestExternalDefaultPropertyPutRejectsParamArrayAsValueSlot|TestChainedExternalIndexedPropertyForwardsByRefWriteBack' -count=1 -v`.
+- [ ] After focused tests pass, run `go test ./internal/interpreter`, then `go test ./... -json -timeout=300s`; distinguish assertion failures from the reported 5m15s timeout. Ignore CI/Actions.
+- [ ] If the focused run still reports the Enum collision failure, capture `git rev-parse HEAD`, `git branch --show-current`, and `git status --short` from that same checkout before changing production code again.
+
+| Work item | Implementation/source review | Local test verification | Status |
+|---|---:|---:|---|
+| Imported Enum collision rejected before any registry publication | 100% | 0% | Guard strengthened; runtime pending |
+| ParamArray setter assigned-value slot rejection | 100% | 0% | Existing guard/test retained; runtime pending |
+| Chained indexed-property ByRef snapshot dispatch count | 100% | 0% | Existing regression aligned to snapshot contract; runtime pending |
+| Focused/interpreter/full Go tests | 0% | 0% | Pending local execution |
+
+**Verification boundary:** The current remote `main` source contains the imported-Enum collision check and the regression now verifies all relevant publication indexes remain unchanged. This GitHub source integration cannot execute Go tests; no pass is claimed. CI/Actions are ignored.
