@@ -1,3 +1,29 @@
+## 2026-12-26 — Prefer active Resume stream; recheck UDT rollback report
+
+- [x] Recorded the latest user-reported baseline: 255 failures, with the nested-If named Resume case and truncated-Byte Random/Binary cases still visible. CI/Actions remain ignored.
+- [x] Re-read the current `main` implementation. `DecodeRandomWithCodec` returns `nil, 0, wrappedErr` for every field decode error, and `DecodeBinaryWithCodec` delegates directly to it. The existing zero-length Byte truncation matrix is present on remote `main`. Thus a local result of consumed=4 is not reproducible from the currently fetched decoder source and indicates the test checkout is not executing this revision (or has a divergent local edit).
+- [x] Changed named Resume lookup precedence to search the currently executing handler frame first, then its immutable procedure stream, active GoSub owner streams, and finally the recovery-state snapshot. This avoids a stale shared recovery snapshot masking a valid label in the active activation.
+- [ ] Reconcile the test checkout to commit `becddf1d5287ad0e3a2d338a30b03ead5093d590` (or later) and verify `git diff -- internal/interpreter/context.go internal/interpreter/vba_udt_layout.go` is clean.
+- [ ] Run `go test ./internal/interpreter -run '^(TestResumeLabelTargetsNestedIfLabel|TestVBAUDTStreamScalarFieldNumericMalformedPayloadMatrix)$' -count=1`. If Resume still fails, capture the selected `resumeSource` lengths and whether `nestedBranchTarget(frame.statements, "Recovery")` succeeds at the Resume statement.
+- [ ] Run Binary UDT partial-prefix/EOF and cursor tests, then interpreter UDT/Resume suites and full `go test ./... -json -timeout=300s`.
+- [ ] Continue remaining regressions after the focused tests. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Scalar numeric malformed UDT payload atomicity | Remote implementation now unconditionally rolls back decode errors; reported consumed=4 requires checkout/source reconciliation | 100% code / verification blocked |
+| Dynamic-array UDT decode atomicity | Existing recursive transaction handling; local verification pending | 98% |
+| Binary UDT Long+Byte round-trip/cursor | Revalidate after uniform rollback | 85% |
+| Binary UDT partial-prefix truncation/EOF | Decoder rollback committed; caller cursor compatibility pending | 80% |
+| Resume nested If label | Active executing stream now searched before cached snapshots; local verification pending | 98% |
+| Focused/full local Go tests | Not run in this GitHub-only environment | 0% |
+
+Commits in this pass:
+- `becddf1d` — prefer the active executing statement stream for named Resume lookup.
+
+Verification boundary: inspected remote source only; no Go tests were run. The reported local failures are not treated as passing or fixed until reproduced against the updated checkout. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Fix nested Resume label snapshot and scalar UDT rollback
 
 - [x] Recorded the new user-reported local baseline: 256 failures; latest visible failures are `TestResumeLabelTargetsNestedIfLabel` and zero-byte/truncated-Byte Random/Binary UDT decode. CI/Actions are ignored.
