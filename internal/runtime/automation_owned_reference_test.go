@@ -2054,6 +2054,18 @@ func TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwner
 	if stagedOwner == nil || snapshotOwnerA == nil || snapshotOwnerB == nil {
 		t.Fatalf("Commit private owners missing: staged=%p snapshotA=%p snapshotB=%p", stagedOwner, snapshotOwnerA, snapshotOwnerB)
 	}
+	// Commit must still own every private value before its terminal cleanup
+	// pass. If a snapshot has already become clean here, the missing Release
+	// callback originates before detachPrivateOwnersLocked/closeOwnersIsolated.
+	for name, owner := range map[string]*AutomationOwnedValue{
+		"staged": stagedOwner,
+		"snapshot-A": snapshotOwnerA,
+		"snapshot-B": snapshotOwnerB,
+	} {
+		if owner.isClosedAndClean() {
+			t.Fatalf("%s owner was already closed before Commit cleanup", name)
+		}
+	}
 	if !(cloneSequence > stagedSequence && stagedSequence > snapshotSequenceB && snapshotSequenceB > snapshotSequenceA) {
 		t.Fatalf("cleanup acquisition sequence = clone:%d staged:%d snapshotB:%d snapshotA:%d; want strict descending release order", cloneSequence, stagedSequence, snapshotSequenceB, snapshotSequenceA)
 	}
