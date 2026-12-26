@@ -1,3 +1,24 @@
+## 2026-12-26 — Correct Random EOF state assertion and verify fixture synchronization
+
+Latest user report retains the Line Input Open-not-found failure and reports a new Random EOF assertion failure.
+
+### BE. Follow-up on file-I/O regressions
+
+- [x] Re-read remote `main`: `TestLineInputRejectsInvalidProviderReadCounts` already seeds `fs.files["invalid-line-read-count.txt"]` before Input open. The supplied Open-not-found output therefore does not correspond to the current remote-main test source; synchronize the local checkout before treating that failure as unresolved.
+- [x] Correct the Random EOF expectation after Seek beyond EOF. The same test has already performed an incomplete Random Get of record 2, setting `lastGetIncomplete`; a subsequent Seek must not clear that logical EOF state. The test now expects EOF to remain true after Seek. The earlier check immediately after Seek to record 2, before any incomplete Get, continues to verify EOF is false.
+- [ ] Run focused Line Input and Random EOF tests against the synchronized main checkout.
+- [ ] Run the full local suite; the other 54 failures remain unknown without their diagnostics.
+
+| Work item | Code status | Test verification | Progress |
+|---|---|---|---:|
+| Line Input invalid provider byte counts | Remote main fixture already seeded; local checkout synchronization required | Pending | Remote source 100%; local verification pending |
+| Random EOF state across Seek | Assertion corrected to preserve last incomplete-Get state | Pending | Test change 100%; verification 0% |
+| Other 54 failures | Diagnostics omitted | Pending | 0% |
+
+No Go tests were executed in this GitHub editing session. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Repair file-I/O regression test fixtures exposed by latest run
 
 Latest user report: local full suite has 57 failures. The retained failures show two fixture defects in the existing file-I/O tests; the Random partial-read case also revealed that the in-memory test stream zero-fills at EOF and therefore cannot itself model a strict short-reading io.Reader.
