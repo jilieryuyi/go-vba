@@ -923,28 +923,22 @@ func (c *EvaluationContext) Loc(number int) (int64, error) {
 	if file == nil {
 		return 0, fmt.Errorf("%w: Loc file number %d is not open", ErrBadFileNumber, number)
 	}
-	position, err := seekVBAStreamCurrent(file.stream)
-	if err != nil {
-		// Random/Binary Loc is the last successfully completed I/O
-		// position. A provider cursor query failure must not hide it;
-		// malformed negative positions remain errors.
-		if (file.mode == VBAFileRandom || file.mode == VBAFileBinary) && !errors.Is(err, errInvalidVBAStreamPosition) {
-			return file.lastLoc, nil
-		}
-		return 0, fmt.Errorf("Loc %d: get position: %w", number, err)
-	}
-	switch file.mode {
-	case VBAFileRandom:
+	if file.mode == VBAFileRandom {
 		// Random Loc is the last successfully completed Get/Put record;
 		// explicit Seek and incomplete reads do not publish a new record.
 		return file.lastLoc, nil
-	case VBAFileBinary:
-		// Binary Loc reports the current zero-based byte offset. Seek's
-		// public position is one-based, so this is the exact cursor offset.
-		return position, nil
-	default:
-		return position / 128, nil
 	}
+	if file.mode == VBAFileBinary {
+		// Binary Loc is the last confirmed zero-based byte position. All
+		// successful Binary operations publish it; rejected operations and
+		// transient provider cursor-query failures cannot change the value.
+		return file.lastLoc, nil
+	}
+	position, err := seekVBAStreamCurrent(file.stream)
+	if err != nil {
+		return 0, fmt.Errorf("Loc %d: get position: %w", number, err)
+	}
+	return position / 128, nil
 }
 
 // SeekFileNumber gets the current 1-based logical position when position is
@@ -984,6 +978,10 @@ func (c *EvaluationContext) SeekFileNumber(number int, position *int64) (int64, 
 		}
 		if err := seekVBAStreamStart(file.stream, *position-1); err != nil {
 			return 0, fmt.Errorf("Seek %d: set position: %w", number, err)
+		}
+		if file.mode == VBAFileBinary {
+			// Publish the logical Loc only after the provider accepted Seek.
+			file.lastLoc = *position - 1
 		}
 		// A successful explicit reposition starts a new Input # read
 		// sequence; deferred state belongs to the previous stream position.
