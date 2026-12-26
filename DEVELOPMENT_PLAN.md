@@ -15277,3 +15277,26 @@ This is diagnostic metadata only. No production code or tests were changed, and 
 | Root-cause classification and runtime repair | Blocked on raw local logs | 0% |
 
 This adds diagnostic output only. No production code or tests were changed, and no local Go test pass is claimed.
+
+
+
+## 2026-12-27 — Ensure diagnostic commands run from the checked-out repository
+
+- [x] Reconcile the canonical root `DEVELOPMENT_PLAN.md` with the script change already committed to `main`.
+- [x] Resolve the diagnostic output path before changing directories.
+- [x] Derive the repository root from the script's `$PSScriptRoot` and set it as the working directory before invoking relative Go package patterns.
+- [x] Record the resolved repository root and current Git branch in `checkout.log`.
+- [ ] Run the updated diagnostic script from a directory outside the checkout on the affected Windows machine; confirm `go list ./...` and subsequent stages operate on the intended repository.
+- [ ] Inspect the first failed stage's stdout, stderr, and exit code. The repeated wrapper summary (exit 1, zero test failures, zero retained output) still does not identify the Go failure.
+- [ ] Apply only a correction supported by the captured output, then run focused, package, and full local tests. Keep same-module regressions in existing test files; ignore CI/Actions.
+
+Commit: `da1027e5e18fd1be3b316d10dcab30314b6f2663` (script); the canonical plan update is this commit.
+
+| Work item | Implementation | Local verification |
+|---|---:|---:|
+| Diagnostic repository-root selection | 100% | Pending |
+| Root cause of zero-event exit 1 | 0% | Blocked on local logs |
+| Evidence-based Go source/test correction | 0% | Not justified yet |
+| Focused and full-suite verification | 0% | Not executed here |
+
+The earlier `docs/DEVELOPMENT_PLAN.md` checkpoint is a secondary note; this root-level `DEVELOPMENT_PLAN.md` is the canonical plan and is updated here. No Go source or test file was changed. No Go test pass is claimed.
