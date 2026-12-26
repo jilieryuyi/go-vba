@@ -12434,3 +12434,18 @@ Latest user-provided local run: `go test ./... -json -timeout=300s` timed out af
 - [x] Rechecked the repository-wide call sites: `closeTransactionSnapshot` is an established `EvaluationContext` helper already used for UDT field snapshot cleanup. Restored its use for the array snapshot as well; the intermediate direct-queue change was unnecessary.
 - Follow-up commit: `41d0f326c6e81ec1f83d584c6e703d1960c76ba0`.
 - [ ] Compile and run the focused regression; source changes remain unverified locally.
+
+
+## 2026-12-26 — Isolate Host stage Release retry handoff
+
+- [x] Added `TestHostProcedureStageCloseRetriesFailedOwnedArrayRelease` to the existing `internal/interpreter/class_host_test.go`.
+- [x] The focused regression isolates `hostProcedureStage.closeOwned`: two owner-token clones are created from a typed object array, one one-shot Release fails during stage teardown, and the test requires the failed exact Variant to be retried by `EvaluationContext.Close`.
+- [x] Assertions distinguish the initial stage teardown (two Release attempts, one success) from the Context retry (one additional attempt and success); they also verify no injected failure remains.
+- Commit: `e17027c32b6a8a9ed588e26b2df5c9c28c737ca7`.
+- [ ] Run the isolated test. No Go test execution is available in this session; this is diagnostic coverage, not a claimed pass.
+- [ ] If the isolated test passes but the end-to-end CAS conflict still leaks, trace the failing replacement-a clone through the array-element snapshot and alias-stage ownership paths. Do not modify teardown logic based only on aggregate counts.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Host stage failed-Release handoff regression | 100% | 0% | Added, pending execution |
+| End-to-end typed object array CAS conflict | Existing regression | 0% | Root cause still unconfirmed |
