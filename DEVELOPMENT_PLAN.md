@@ -12776,3 +12776,11 @@ Latest user-supplied local result: `go test ./... -json -timeout=300s` failed wi
 - [ ] User-side test workspace must be synchronized to the current branch head (49cd23bf1cc52ba53e8180e4f6689032622e0382) before treating this diagnostic as a new source defect.
 - [ ] After synchronization, rerun the package build and full test suite; investigate any new diagnostics against their actual checked-out commit.
 - No source code was changed in this follow-up because the live source already contains the fix. Local compilation remains unavailable here; no tests are claimed as passing. CI/Actions were not consulted.
+## 2026-12-26 — Sequential Input/Write preflight and wrapped HostError cause
+
+- [x] Fixed executeInputFile and executeWriteFile preflight paths to wrap unopened file numbers with ErrBadFileNumber, matching Print # and the existing VBA error 52 contract. This preserves preflight-before-operand-evaluation behavior.
+- [x] Fixed MapError's wrapped typed-HostError branch: preserve the complete outer error chain for errors.Is/errors.As, but expose HostError.Cause as RuntimeError.Cause.Error() rather than the contextual RmDir wrapper text.
+- [x] Added TestMapErrorWrappedHostErrorKeepsProviderCauseTextAndOuterChain to the existing runtime/errors_test.go; reused the existing sequential file statement regression and RmDir provider-cause regression in their current test files.
+- [x] Commits: b4b7724b (Input/Write file-number classification), 51c801a4 (wrapped HostError cause), ec932f40 (runtime regression test).
+- [ ] Run the focused Input/Write, RmDir and MapError regressions, then the interpreter/runtime packages and full suite.
+- The user-reported baseline is 102 failures, including the three named regressions. No local Go test execution is available in this session; implementation is committed but not test-verified. CI/Actions were not consulted.
