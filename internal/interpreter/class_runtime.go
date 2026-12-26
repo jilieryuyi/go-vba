@@ -693,6 +693,9 @@ type classInstance struct {
 	byRefRecoveryActive      bool
 	byRefRecoveryClosing     bool
 	initialized              bool
+	initializing              bool
+	initializationCleanupMu   sync.Mutex
+	initializationCleanupErr  error
 	constructorRollback      bool
 	terminating              bool
 	terminationDone          bool
@@ -715,6 +718,15 @@ type classInstance struct {
 	references               int64
 	referenceDisposing       bool
 	cleanupToken             *CleanupDependencyToken
+}
+
+func (o *classInstance) addInitializationCleanupError(err error) {
+	if o == nil || err == nil {
+		return
+	}
+	o.initializationCleanupMu.Lock()
+	o.initializationCleanupErr = errors.Join(o.initializationCleanupErr, err)
+	o.initializationCleanupMu.Unlock()
 }
 
 func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
@@ -1963,11 +1975,18 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 		if len(initializer.Parameters) != 0 {
 			return runtime.Variant{}, fmt.Errorf("%w: Class_Initialize must not declare parameters", ErrUnsupportedArgument)
 		}
-		if err := invokeClassInitialize(func() error {
+		instance.initializing = true
+		initializeErr := invokeClassInitialize(func() error {
 			_, invokeErr := instance.invoke(initializer, nil)
 			return invokeErr
-		}); err != nil {
-			return runtime.Variant{}, fmt.Errorf("%w: Class_Initialize %s: %w", ErrClassInitializeFailed, name, err)
+		})
+		instance.initializing = false
+		instance.initializationCleanupMu.Lock()
+		initializeErr = errors.Join(initializeErr, instance.initializationCleanupErr)
+		instance.initializationCleanupErr = nil
+		instance.initializationCleanupMu.Unlock()
+		if initializeErr != nil {
+			return runtime.Variant{}, fmt.Errorf("%w: Class_Initialize %s: %w", ErrClassInitializeFailed, name, initializeErr)
 		}
 	}
 	instance.initialized = true
