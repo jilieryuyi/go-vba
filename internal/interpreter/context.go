@@ -6114,11 +6114,9 @@ func (c *EvaluationContext) executeLockUnlockFile(fileNumber ast.Expression, rec
 	if file == nil {
 		return fmt.Errorf("%w: Lock/Unlock file number %d is not open", ErrBadFileNumber, number)
 	}
-	// VBA treats range arguments as absent for sequential Input/Output/Append
-	// files. In particular, their expressions are not evaluated.
-	if file.mode == VBAFileInput || file.mode == VBAFileOutput || file.mode == VBAFileAppend {
-		recordRange = nil
-	}
+	// Keep the caller's exact range as the logical Lock/Unlock identity for
+	// every mode. LockFileNumber coalesces sequential-mode provider locks to
+	// the whole file while retaining these requested ranges for pairing.
 	var start, end *int64
 	if recordRange != nil {
 		startValue := int64(1)
@@ -7040,7 +7038,7 @@ func (c *EvaluationContext) executePrintFile(statement *ast.PrintFileStatement) 
 		return err
 	}
 	if c.openFile(number, "Print") == nil {
-		return fmt.Errorf("Print: file number %d is not open", number)
+		return fmt.Errorf("%w: Print file number %d is not open", ErrBadFileNumber, number)
 	}
 	for _, item := range statement.Items {
 		if item.Expression != nil {
