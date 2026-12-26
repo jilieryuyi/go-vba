@@ -6045,17 +6045,6 @@ func encodeWriteField(value runtime.Variant) (string, error) {
 			return "#" + date + "#", nil
 		}
 		return "#" + date + " " + clock + "#", nil
-	case runtime.DateKind:
-		date, err := value.Time()
-		if err != nil {
-			return nil, err
-		}
-		// Reconstruct Date values through VBA's CDate conversion so Input #
-		// can assign the parsed Date subtype using normal expression semantics.
-		dateText := date.Format("2006-01-02 15:04:05")
-		argument := &ast.LiteralExpression{Token: token.Token{Kind: token.StringLiteral, Lexeme: "\"" + dateText + "\"", Span: span}}
-		callee := &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: span}, Name: "CDate"}
-		return &ast.CallExpression{NodeBase: ast.NodeBase{Span: span}, Callee: callee, Arguments: []*ast.Argument{{NodeBase: ast.NodeBase{Span: span}, Value: argument}}}, nil
 	case runtime.ErrorKind:
 		code, err := value.ErrorCode()
 		if err != nil {
@@ -6653,6 +6642,17 @@ func variantLiteralExpression(value runtime.Variant, span source.Span) (ast.Expr
 	case runtime.SingleKind, runtime.DoubleKind:
 		n, _ := value.Float64()
 		kind, lexeme = token.FloatingLiteral, strconv.FormatFloat(n, 'g', -1, 64)
+	case runtime.DateKind:
+		date, err := value.Time()
+		if err != nil {
+			return nil, err
+		}
+		// Reconstruct Date values through VBA's CDate conversion so Input #
+		// can assign the parsed Date subtype using normal expression semantics.
+		dateText := date.Format("2006-01-02 15:04:05")
+		argument := &ast.LiteralExpression{Token: token.Token{Kind: token.StringLiteral, Lexeme: "\"" + dateText + "\"", Span: span}}
+		callee := &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: span}, Name: "CDate"}
+		return &ast.CallExpression{NodeBase: ast.NodeBase{Span: span}, Callee: callee, Arguments: []*ast.Argument{{NodeBase: ast.NodeBase{Span: span}, Value: argument}}}, nil
 	case runtime.ErrorKind:
 		code, err := value.ErrorCode()
 		if err != nil {
