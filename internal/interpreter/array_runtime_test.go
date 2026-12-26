@@ -1786,7 +1786,7 @@ Set first(1) = objectValue
 	}
 }
 
-func TestArrayTransactionPreflightReleasesSnapshotOnDuplicateTarget(t *testing.T) {
+func TestArrayTransactionPreflightSnapshotOwnershipOnDuplicateTarget(t *testing.T) {
 	for _, operation := range []string{
 		"ReDim first(0 To 1), first(0 To 2)",
 		"Erase first, first",
@@ -1835,7 +1835,7 @@ Set first(0) = objectValue
 }
 
 // Source: internal/interpreter/array_transaction_preflight_snapshot_cleanup_test.go
-func TestArrayTransactionPreflightReleasesSnapshotForInvalidTargetKind(t *testing.T) {
+func TestArrayTransactionPreflightSnapshotOwnershipForInvalidTargetKind(t *testing.T) {
 	for _, operation := range []string{
 		"ReDim objectValue(0 To 1)",
 		"Erase objectValue",
