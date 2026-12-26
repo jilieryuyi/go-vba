@@ -1894,6 +1894,11 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	ownersToClose = append(ownersToClose, tx.detachPrivateOwnersLocked()...)
 	tx.reserveCleanupOrderLocked(ownersToClose)
 	tx.mu.Unlock()
+	// Commit is the terminal boundary for an eligible partial Clone rollback.
+	// Clone scopes and owner wrappers share one acquisition sequence: a
+	// partial Clone created after Begin/Stage is newer than the staged owner
+	// and begin-time snapshots, so retry it before releasing those older owners.
+	_, cloneRetryErr := tx.retryCleanupStatusMode(true, false)
 	// Keep Commit's published-owner cleanup isolated from rejected Stage calls
 	// made re-entrantly by a provider Release callback. Once the original batch
 	// has exited, give those separately queued candidates their own first
@@ -1916,10 +1921,6 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	if closeErr == nil || retryImmediate {
 		immediateErr = tx.closeImmediateOwnersIsolated()
 	}
-	// Commit is also the terminal boundary for an eligible partial Clone
-	// rollback. This retry remains restricted to clone scopes and never drains
-	// older owner obligations.
-	_, cloneRetryErr := tx.retryCleanupStatusMode(true, false)
 	if cleanupErr := errors.Join(closeErr, immediateErr, cloneRetryErr); cleanupErr != nil {
 		return &AutomationOwnedReferenceCommitCleanupError{Err: cleanupErr}
 	}
