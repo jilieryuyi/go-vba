@@ -1,3 +1,23 @@
+## 2026-12-27 — Same exit-1 / zero-output summary repeated
+
+The latest test report contains no new diagnostic detail. Rechecked the committed script: it records Go version/environment, package discovery, compile-only trace, focused/package tests, and JSON/plain full-suite output in separate stdout/stderr/exit files. The likely failure layer cannot be narrowed beyond "before any test failure was reported" without those files.
+
+- [x] Recheck script and current plan; no repository-side script defect found in the reviewed capture flow.
+- [x] Update development plan to distinguish package-loading, build, and behavioral-test failure paths.
+- [ ] Run the script locally from the affected repository root and share its ZIP or first-failing-stage raw files.
+- [ ] Make source/test changes only after the raw output identifies a reproducible cause.
+
+| Item | Status |
+|---|---:|
+| Diagnostic script and stage capture | 100% committed |
+| Root cause | 0% — no raw local output |
+| Production/test correction | 0% — not justified by current evidence |
+| Local full-suite verification | Pending |
+
+No Go test pass is claimed. CI/Actions remain ignored.
+
+---
+
 ## 2026-12-27 — Repeated report still has no failing test or raw output
 
 The latest user result repeats the same wrapper summary: full-suite command exit 1, zero failed test cases, and zero retained output. The repository-side diagnostic sequence is already prepared; this new report does not provide evidence for a source-level fix.
