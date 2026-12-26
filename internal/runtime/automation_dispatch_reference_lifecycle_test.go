@@ -152,7 +152,7 @@ func TestAutomationDispatchReferenceSetLeaseAcquisitionFailureDoesNotCreateCompe
 	if reference.writes!=0{t.Fatalf("writes=%d, want 0",reference.writes)}
 	if got,_:=storage.Int64();got!=23{t.Fatalf("storage=%d, want unchanged 23",got)}
 	if status:=set.Status();status.Outcome!=AutomationDispatchReferenceSetWriteBackFailed || status.PendingCompensations!=0{
-		t.Fatalf("status=%+v, want failed with no compensation",status)
+		t.Fatalf("status=%+v, want failed with no compensation (validations=%d beginCalls=%d leaseWrites=%d writes=%d order=%v closed=%t)",status,reference.validations,reference.beginCalls,reference.leaseWriteCalls,reference.writes,reference.order,set.closed)
 	}
 	if !reflect.DeepEqual(reference.order,[]string{"begin"}){
 		t.Fatalf("lease operation order=%v, want [begin]",reference.order)
@@ -350,7 +350,7 @@ func TestAutomationDispatchReferenceSetRejectsExpiryAfterPreflightBeforeIndividu
 	}
 	if got,_ := storage.Int64(); got != 17 { t.Fatalf("caller storage = %d, want unchanged 17",got) }
 	if status:=set.Status(); status.Outcome != AutomationDispatchReferenceSetWriteBackFailed || status.PendingCompensations != 0 {
-		t.Fatalf("status = %+v, want failed writeback with no compensation",status)
+		t.Fatalf("status = %+v, want failed writeback with no compensation (validations=%d beginCalls=%d leaseWrites=%d writes=%d order=%v closed=%t)",status,reference.validations,reference.beginCalls,reference.leaseWriteCalls,reference.writes,reference.order,set.closed)
 	}
 }
 
