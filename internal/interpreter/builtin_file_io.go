@@ -933,8 +933,14 @@ func (c *EvaluationContext) Loc(number int) (int64, error) {
 		return 0, fmt.Errorf("Loc %d: get position: %w", number, err)
 	}
 	switch file.mode {
-	case VBAFileRandom, VBAFileBinary:
+	case VBAFileRandom:
+		// Random Loc is the last successfully completed Get/Put record;
+		// explicit Seek and incomplete reads do not publish a new record.
 		return file.lastLoc, nil
+	case VBAFileBinary:
+		// Binary Loc reports the current zero-based byte offset. Seek's
+		// public position is one-based, so this is the exact cursor offset.
+		return position, nil
 	default:
 		return position / 128, nil
 	}
