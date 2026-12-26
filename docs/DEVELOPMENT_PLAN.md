@@ -11094,3 +11094,40 @@ Latest user-provided local run remains 128 failures. The retained failures now i
 | Focused and full Go tests | N/A | N/A | 0% | Pending user-local execution |
 
 No production code or test assertions changed in this pass. No new test file was created. GitHub repository APIs cannot run Go tests; no pass is claimed. CI/Actions were not consulted.
+
+
+## 2026-12-26 — Reconcile latest 128-failure report and refine three interpreter traces
+
+The latest user-local full run still reports 128 failures and retains the same three interpreter cases: nested indexed Property ByRef forwarding, Host typed-object-array CAS cleanup, and failed Class_Initialize cleanup. The two Windows IDispatch cases from the preceding report are no longer in the retained-three sample; this is not evidence that they passed. CI/Actions are ignored.
+
+### Nested indexed Property ByRef — current source boundary
+
+- [x] Re-read classIndexedPropertyCell: it captures the complete `[]runtime.NamedArgument` list, including each argument Name, in the getter and setter closures. The getter calls ReadMemberWithNamedArguments(name, copied); the setter appends the assigned value while preserving index names.
+- [x] Re-read ReadMemberWithNamedArguments and invokeNamedProcedure: the named arguments are forwarded to the shared host procedure planner; the class adapter does not intentionally discard the index list.
+- [x] Re-read bindProcedureArgumentValue and Environment.BindReference: ByRef identifiers resolve to their existing cell and BindReference installs that exact cell pointer; it does not create a zero-argument replacement proxy. This confirms that the earlier “generic alias proxy drops index” hypothesis is not supported by the normal source call route.
+- [ ] Remaining boundary is the call-site argument planner used by nested class source calls: verify that the expression argument `outerLeft` is represented as a ByRef `procedureArgument` with the same cell pointer at both nested call boundaries, and that the captured indexed cell is not replaced during class method invocation/host argument adaptation. Add a focused assertion in the existing class_byref_test.go only after the precise branch is found.
+
+### Host typed-object-array CAS — ownership graph
+
+- [x] Re-read the staged Host array path in class_runtime.go. Each aliased ByRef parameter receives its own temporary cell, while the distinct logical Host array location is committed once through CompareAndWriteArray.
+- [x] The temporary argument cells are collected in `stagedArgumentCells` and released by cleanupTemporaryArgumentCells after the Host body transaction. The staged group keeps `original` and `value` snapshots and the write closures replace `group.value` with `value.Clone()`.
+- [ ] The observed AddRef=8 / Release=7 means one acquired object-reference leaf is outside the temporary-cell cleanup set or is represented by a snapshot whose ownership was not transferred. Trace the initial `reference.ReadArrayWithMetadataAndVersion()` result and the distinct clones in `referenceSnapshotByIdentity`, `referenceSnapshots`, `group.original`, `group.value`, and `snapshot` passed to hostMemberArgumentWithArrayMetadata. Establish which values carry owned-reference metadata before adding any cleanup; do not release a borrowed Clone or change CAS conflict atomicity.
+
+### Failed Class_Initialize — retry ordering
+
+- [x] Re-read Environment.CloseOwnedSubtree: a first owner pass closes unattempted children, while a later pass retries incomplete descendants. Direct child attempts are counted so a parent cannot immediately retry a child that already failed in the same lifecycle pass.
+- [x] Re-read finishDisposeUnderGuard: registered Static scopes are closed individually in reverse key order; during constructor rollback, Fields are closed locals-only so a failed Static child is not recursively retried through Fields in the same pass.
+- [x] Re-read EvaluationContext.Close: if a Class instance remains registered after its disposal pass, Context.Close returns before closing project/module environments. Therefore the duplicate attempts are not explained by a later root-environment close in that same Context.Close pass.
+- [ ] Verify whether any initializer activation is inserted into both `classInstance.initializationFrames` and `EvaluationContext.pendingFrameCleanup`. The intended path defers activation frames to Static subtree ownership; any call to cleanupInitializationFrames or retainPendingFrameCleanup for those same frames would create a second cleanup owner. Inspect all call sites and the exact test fixture frame/Static parent identities before changing ownership.
+
+### Progress
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Nested indexed Property ByRef forwarding | 91% — named index capture and exact-cell BindReference verified; source call planner boundary remains | 0% | 0% | Open |
+| Host typed-object-array CAS cleanup | 93% — temp-cell cleanup boundary verified; one owned array leaf still unaccounted | 0% | 0% | Open |
+| Failed Class_Initialize cleanup | 94% — same-pass root teardown ruled out; duplicate activation cleanup ownership still to locate | 0% | 0% | Open |
+| Windows native IDispatch ByRef failures | Not in latest retained-three sample; unresolved without a passing local focused result | 0% | 0% | Monitor |
+| Focused and full Go tests | N/A | N/A | 0% | Pending local execution |
+
+No production code or test assertions changed in this pass. No test pass is claimed. Go tests cannot be executed through the GitHub repository API. All work remains on main; no new test files were created.
