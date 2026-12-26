@@ -12431,6 +12431,6 @@ Latest user-provided local run: `go test ./... -json -timeout=300s` timed out af
 
 ### AU. Follow-up correction — use the established Context cleanup queue API
 
-- [x] Corrected the previous array-snapshot cleanup change to use the actual existing API (`closeOwnedObjectReferencesSafely`, `pendingVariantCleanup`, and `trackVariantCleanup`). The earlier note referred to a `closeTransactionSnapshot` helper that is not defined in this repository; that call has been removed.
-- Commit: `858b513084ca61e4abc7319ffa7d79cd374d23cd`.
-- [ ] Compile and run the focused regression; this correction has not been locally tested.
+- [x] Rechecked the repository-wide call sites: `closeTransactionSnapshot` is an established `EvaluationContext` helper already used for UDT field snapshot cleanup. Restored its use for the array snapshot as well; the intermediate direct-queue change was unnecessary.
+- Follow-up commit: `41d0f326c6e81ec1f83d584c6e703d1960c76ba0`.
+- [ ] Compile and run the focused regression; source changes remain unverified locally.
