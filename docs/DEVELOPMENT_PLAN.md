@@ -22863,3 +22863,24 @@ Latest supplied local report: `go test ./... -json -timeout=300s` failed with 94
 | Focused/parser/interpreter/full local tests | 0% | 0% | Pending local execution |
 
 **Verification boundary:** GitHub source changes and branch updates were completed, but this repository integration cannot execute `go test`. No test pass is claimed. The 94-failure report predates the two fixes in this section. CI/Actions are not consulted.
+
+## 2026-12-26 — Native COM ByRef VARIANT cleanup follow-up
+
+Input baseline: the supplied local `go test ./... -json -timeout=300s` report has 94 failures; the three retained failures are in `internal/runtime/automation_byref_windows_test.go`. CI/Actions results are explicitly excluded.
+
+- [x] Mixed COM SAFEARRAY test: make its injected `VariantClear` callback model COM semantics by releasing the temporary `VT_DISPATCH`/`VT_UNKNOWN` reference after `SafeArrayPutElement` copies the array-owned reference. The production temporary VARIANT cleanup path remains responsible for calling VariantClear.
+- [x] Transactional array replacement: add `clearTemporaryNativeArrayVariant`, a narrow, retryable cleanup owner for the staged `VT_ARRAY|VT_VARIANT` replacement. It calls `SafeArrayDestroy` directly and preserves the pointer/VARTYPE on HRESULT or callback failure. This avoids counting a second generic VariantClear for a known SAFEARRAY-only temporary while keeping the original VARIANT unchanged when its clear fails.
+- [x] Failed owned snapshot cleanup test: after retrying the intentionally failed snapshot Release, reset the adopted source fixture's `failClose` switch before closing the cell. The test now isolates snapshot cleanup retry rather than configuring both snapshot and source Release to fail.
+- [x] Reused `internal/runtime/automation_byref_windows_test.go`; no new test file.
+- [ ] Run the three reported Windows/amd64 regressions locally, plus adjacent ByRef SAFEARRAY cleanup/replacement and owned-cell cleanup tests.
+- [ ] Run the runtime package Windows/amd64 tests, then the full suite on the supported local platform. Do not consult CI/Actions.
+
+| Work item | Source/test implementation | Local test verification | Status |
+|---|---:|---:|---|
+| Mixed COM array temporary Release accounting | 100% | 0% | Committed; test callback corrected |
+| Transactional VARIANT array replacement cleanup | 100% | 0% | Committed; dedicated retryable SafeArrayDestroy owner |
+| Failed snapshot cleanup retry test isolation | 100% | 0% | Committed; source owner reset after snapshot retry |
+| Focused Windows/amd64 tests | 0% | 0% | Pending |
+| Runtime/full local suite | 0% | 0% | Pending |
+
+**Verification boundary:** source and test changes are committed and re-fetched from `main`. This environment cannot resolve GitHub for a local clone, and the GitHub editing integration does not run Go tests. No runtime pass is claimed.
