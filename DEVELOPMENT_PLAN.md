@@ -8922,3 +8922,21 @@ No Go tests were run locally; no passing test result is claimed.
 | Focused/full Go tests | Not executable in this environment | 0% |
 
 No local Go tests were run and no pass is claimed.
+
+
+## 2026-12-26 — Random malformed dynamic UDT record boundary and nested Resume reconciliation
+
+- [x] Corrected the malformed dynamic UDT descriptor matrix fixture: its backing record is 26 bytes and the assertion expects the stream at byte 26, but the Random file was opened with `Len = 24`. `GetFileRecord` correctly reads exactly the configured fixed record length, so the prior fixture necessarily stopped at byte 24. The test now opens with `Len = 26`; destination preservation and the expected record-boundary assertion remain intact.
+- [x] Re-inspected the nested-If Resume path on current main. `execution_frame.go` recursively indexes/validates labels through `nestedStatementBodies`; `nestedBranchTarget` resolves ordinary nested If labels; the Resume resolver searches the immutable procedure activation snapshot and emits candidate diagnostics if lookup fails. The reported plain `resume label not found: Recovery` is not enough to identify which lookup path ran and does not match the detailed resolver diagnostic currently present on main.
+- [ ] Re-run `TestRandomGetDynamicUDTArrayMalformedDescriptorMatrixPreservesDestination` against the updated fixture and confirm both malformed overflow cases now finish at byte 26 while preserving the destination.
+- [ ] Re-run `TestResumeLabelTargetsNestedIfLabel` against exact current main. If it still fails, capture the complete error (including any candidate trace) and provide `git rev-parse HEAD`, `git status --short`, and `git log -1 --oneline`; do not weaken nested-label validation or alter the test's expected semantics.
+- [ ] Run focused interpreter tests, then the interpreter package and full `go test ./...`. Go tests are not executable in this environment; CI/Actions remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Random malformed descriptor record boundary | Test fixture now configures the same 26-byte record boundary it asserts; implementation unchanged | 100% code, unverified |
+| Random malformed Get destination atomicity | Existing assertions retained; requires focused execution | 95% |
+| Resume nested If label lookup | Current main contains procedure-snapshot and recursive nested-label resolution; user's plain error requires exact-checkout reproduction | 95% |
+| Focused/full interpreter tests | Not run in this environment | 0% |
+
+No Go tests were run locally and no passing result is claimed.
