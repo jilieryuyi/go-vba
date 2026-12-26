@@ -610,15 +610,15 @@ func TestPlanHostProcedureArgumentPositionsSharesProcedureRules(t *testing.T) {
 		want []int
 		wantErr error
 	}{
-		{name: "named fixed parameter rejected with ParamArray", inputs: []hostArgumentBindingInput{{}, {Name: "right"}}, wantErr: ErrUnsupportedArgument},
-		{name: "multiple named fixed parameters rejected with ParamArray", inputs: []hostArgumentBindingInput{{Name: "RIGHT"}, {Name: "left"}}, wantErr: ErrUnsupportedArgument},
+		{name: "named fixed parameter with ParamArray", inputs: []hostArgumentBindingInput{{}, {Name: "right"}}, want: []int{0, 1}},
+		{name: "multiple named fixed parameters with ParamArray", inputs: []hostArgumentBindingInput{{Name: "RIGHT"}, {Name: "left"}}, want: []int{1, 0}},
 		{name: "variadic tail", inputs: []hostArgumentBindingInput{{}, {}, {}}, want: []int{0, 1, -1}},
-		{name: "named optional Variant rejected with ParamArray", inputs: []hostArgumentBindingInput{{}, {Name: "right", Missing: true}}, wantErr: ErrUnsupportedArgument},
-		{name: "named optional reference rejected with ParamArray", inputs: []hostArgumentBindingInput{{}, {Name: "right", Missing: true, HasReference: true}}, wantErr: ErrUnsupportedArgument},
+		{name: "named optional Variant with ParamArray", inputs: []hostArgumentBindingInput{{}, {Name: "right", Missing: true}}, want: []int{0, 1}},
+		{name: "named optional reference with ParamArray", inputs: []hostArgumentBindingInput{{}, {Name: "right", Missing: true, HasReference: true}}, wantErr: runtime.ErrArgumentNotOptional},
 		{name: "trailing missing param array element", inputs: []hostArgumentBindingInput{{}, {}, {Missing: true}}, wantErr: ErrUnsupportedArgument},
 		{name: "omitted param array element before supplied element", inputs: []hostArgumentBindingInput{{}, {}, {Missing: true}, {}}, want: []int{0, 1, -2, -1}},
 		{name: "positional after named", inputs: []hostArgumentBindingInput{{Name: "left"}, {}}, wantErr: runtime.ErrWrongNumberOfArguments},
-		{name: "unknown named rejected when ParamArray declared", inputs: []hostArgumentBindingInput{{Name: "unknown"}}, wantErr: ErrUnsupportedArgument},
+		{name: "unknown named rejected when ParamArray declared", inputs: []hostArgumentBindingInput{{Name: "unknown"}}, wantErr: runtime.ErrNamedArgumentNotFound},
 		{name: "ParamArray cannot be named", inputs: []hostArgumentBindingInput{{}, {Name: "tail"}}, wantErr: ErrUnsupportedArgument},
 	}
 	for _, tc := range tests {
@@ -659,7 +659,7 @@ func TestSourceAndHostArgumentPlanningStayInLockstep(t *testing.T) {
 		wantErr error
 	}{
 		{name: "mixed fixed and ParamArray", inputs: []hostArgumentBindingInput{{}, {}, {}}, want: []int{0, 1, -1}},
-		{name: "named fixed parameters rejected with ParamArray", inputs: []hostArgumentBindingInput{{Name: "OPTIONAL"}, {Name: "first"}}, wantErr: ErrUnsupportedArgument},
+		{name: "named fixed parameters with ParamArray", inputs: []hostArgumentBindingInput{{Name: "OPTIONAL"}, {Name: "first"}}, want: []int{1, 0}},
 		{name: "named ParamArray is rejected", inputs: []hostArgumentBindingInput{{Name: "tail"}}, wantErr: ErrUnsupportedArgument},
 		{name: "required argument omitted", inputs: []hostArgumentBindingInput{{Missing: true}}, wantErr: runtime.ErrArgumentNotOptional},
 		{name: "positional after named rejected", inputs: []hostArgumentBindingInput{{Name: "first"}, {}}, wantErr: runtime.ErrWrongNumberOfArguments},
