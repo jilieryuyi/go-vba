@@ -1142,6 +1142,14 @@ func TestResolveClassDefaultMemberValidatesUserMemIDMetadata(t *testing.T) {
 			wantErrorText: "no publicly callable",
 		},
 		{
+			name:       "public setter-only member is a valid default member",
+			attributes: []*ast.Attribute{attribute("WriteOnly.VB_UserMemId", "0")},
+			procedures: map[string][]*ast.ProcedureDeclaration{
+				"writeonly": {{Name: "WriteOnly", Kind: ast.PropertyLetProcedure, Access: ast.PublicAccess}},
+			},
+			wantMember: "WriteOnly",
+		},
+		{
 			name:       "public Function is a valid default member",
 			attributes: []*ast.Attribute{attribute("Lookup.VB_UserMemId", "0")},
 			procedures: map[string][]*ast.ProcedureDeclaration{
