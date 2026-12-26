@@ -15127,3 +15127,21 @@ No production source, test expectations, or diagnostic script were changed in th
 | Targeted correction and full-suite verification | Not started | Not available | Blocked |
 
 No source or test expectation change is justified by the repeated summary-only exit. Remote source inspection cannot execute the affected Windows Go toolchain; no Go test pass is claimed.
+
+
+## 2026-12-27 — Correct rejected-cleanup transfer race expectation
+
+- [x] Inspect the concrete failure in `TestHostArgumentTransactionRejectedCleanupTransferSerializesWithRetry` and trace both state machines under the mutex.
+- [x] Confirm the API contract: while owner registration is still executing, a concurrent `RetryCleanup` must return `ErrHostArgumentTransactionCleanupInProgress`; after successful registration commits `transferred=true`, it must return `ErrHostArgumentTransactionCleanupTransferred`.
+- [x] Fix the race test to accept either valid linearization result. The test still requires transfer to succeed, exactly one callback to be retained, and no extra transaction Close before the owner callback.
+- [ ] Run the focused regression repeatedly (including `-count=100`), the root package tests, and `go test ./... -json -timeout=300s` on the affected checkout.
+- [ ] If any subsequent failure remains, diagnose that exact failure before changing production behavior. Ignore CI/Actions.
+
+| Work item | Status | Evidence |
+|---|---|---|
+| State-machine/API contract review | Complete | `RetryCleanup` checks committed transfer before in-progress state; transfer marks ownership only after owner registration succeeds |
+| Race assertion correction | Committed | Accepts only the two documented sentinels |
+| Ownership safety assertions | Preserved | Callback count remains one; Close count remains one before owner callback |
+| Runtime verification | Pending | No local Go execution available in this environment |
+
+The prior assertion required the transferred sentinel even when the retry goroutine wins the mutex before owner registration commits. That outcome is legitimately `ErrHostArgumentTransactionCleanupInProgress`, since owner registration may still fail and ownership has not yet moved. Returning the transferred sentinel early would falsely report a completed ownership transfer. This is a test expectation correction, not a production behavior change.
