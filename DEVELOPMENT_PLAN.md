@@ -8822,3 +8822,23 @@ NaN
 | Full Go suite | Not run in this environment | 0% |
 
 **Commits:** `c2ad1ff2` (Seek Byte accessor and Random Loc expectation); `5b38e21c` (procedure-scope Resume validation). No Go tests were run locally; no pass is claimed.
+
+
+## 2026-12-26 — Same three failures reported again after fixes
+
+- [x] Verified live `main` is `19a5eed368a6224c77b9f10c908b214ad203bc02`.
+- [x] Rechecked the Seek test: it already reads the Byte with `got.Uint64()`. The reported failure's rendered Variant contains unsigned value 44; the old `Int64()` accessor returns no usable value for Byte. This exact failure text is consistent with a test binary built from the pre-`c2ad1ff2` test source, not the current test source.
+- [x] Rechecked the Random Loc assertion: current source expects Loc 2 and says "previous completed Put record 2". The report still says "want previous Get record 1", which is the pre-`c2ad1ff2` assertion.
+- [x] Rechecked Resume: current runtime not-found branch includes frame/procedure/scope/candidate diagnostics, and the completion validator now uses the owning procedure snapshot. The supplied short inner error `resume label not found: Recovery` is not the current branch's diagnostic.
+- [ ] Do not make further code changes from these repeated stale diagnostics. Reconcile the test checkout and rebuild the test binary from the exact main SHA below.
+- [ ] Once source provenance is confirmed, rerun the three focused tests before acting on the remaining 253 failures.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Seek Byte assertion | Fixed in current main; report is from older test source | 100% code change; verification blocked |
+| Random Loc after Seek | Fixed in current main; report is from older test source | 100% code change; verification blocked |
+| Nested If Resume | Procedure-scope validator fix is in current main; report lacks current diagnostic | 90% code change; verification blocked |
+| Test checkout / binary provenance | Exact tested SHA still missing | 0% |
+| Focused and full Go tests | Not run in this environment | 0% |
+
+**Current main:** `19a5eed368a6224c77b9f10c908b214ad203bc02`. No Go tests were run locally; no pass is claimed.
