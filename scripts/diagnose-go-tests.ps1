@@ -125,6 +125,11 @@ Invoke-Captured -Name "go-version" -Executable "go" -Arguments @("version")
 Invoke-Captured -Name "go-env" -Executable "go" -Arguments @("env", "GOTOOLCHAIN", "GOTOOLDIR", "GOCACHE", "GOOS", "GOARCH", "GOMOD", "GOPROXY", "GOFLAGS")
 Invoke-Captured -Name "go-env-all" -Executable "go" -Arguments @("env", "-json")
 
+# Validate package loading and compile all test packages before running the full suite.
+# This separates package/build failures from test-binary execution and test failures.
+Invoke-Captured -Name "go-list" -Executable "go" -Arguments @("list", "./...")
+Invoke-Captured -Name "compile-only" -Executable "go" -Arguments @("test", "-x", "./...", "-run", "^$", "-timeout=300s")
+
 # Re-run the exact JSON full-suite command with the original cache before
 # switching to the isolated diagnostic cache. This distinguishes a cache-specific
 # failure from a failure that persists with a fresh cache.
@@ -144,8 +149,6 @@ try {
     }
 }
 
-Invoke-Captured -Name "go-list" -Executable "go" -Arguments @("list", "./...")
-Invoke-Captured -Name "compile-only" -Executable "go" -Arguments @("test", "-x", "./...", "-run", "^$", "-timeout=300s")
 Invoke-Captured -Name "paramarray-focused" -Executable "go" -Arguments @("test", "./internal/interpreter", "-run", "^TestProcedureParamArrayRejectsNamedParamArrayBeforeEvaluation$", "-count=1", "-v")
 Invoke-Captured -Name "argument-planner-focused" -Executable "go" -Arguments @("test", "./internal/interpreter", "-run", "^(TestPlanHostProcedureArgumentPositionsSharesProcedureRules|TestSourceAndHostArgumentPlanningStayInLockstep)$", "-count=1", "-v")
 Invoke-Captured -Name "interpreter-package" -Executable "go" -Arguments @("test", "./internal/interpreter", "-count=1")
