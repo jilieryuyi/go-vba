@@ -700,14 +700,20 @@ type nativeLeaseObservingArrayStageTransaction struct {
 
 func (tx *nativeLeaseObservingArrayStageTransaction) StageArray(_ context.Context, _ HostArgumentLocation, value Value, metadata HostArrayArgumentMetadata) error {
 	tx.retainsDuringCallback = tx.owner.retains
-	element, err := value.inner.ArrayAt([]int64{0})
+	// Elements returns semantic inspection copies without acquiring native
+	// leases. The callback only observes identity here; ArrayAt would create
+	// an unrelated temporary lease and consume injected Release failures
+	// before the adapter's snapshot cleanup is exercised.
+	elements, err := value.inner.Elements()
 	if err != nil {
 		return err
 	}
-	tx.observedElement, err = element.Object()
-	closeErr := runtimebridge.CloseOwnedObjectReferences(element)
-	if err != nil || closeErr != nil {
-		return errors.Join(err, closeErr)
+	if len(elements) != 1 {
+		return fmt.Errorf("callback array has %d elements, want 1", len(elements))
+	}
+	tx.observedElement, err = elements[0].Object()
+	if err != nil {
+		return err
 	}
 	tx.observedDefault, err = metadata.ElementDefault.inner.Object()
 	if err != nil {
@@ -821,10 +827,8 @@ func TestPublicHostTransactionAdapterStageArrayReleasesSnapshotsAfterCallbackPan
 	if err == nil || !strings.Contains(err.Error(), "injected array Stage panic") {
 		t.Fatalf("StageArray error = %v, want callback panic", err)
 	}
-	if owner.retains != 5 || owner.releases != 4 {
-		// The callback reads its array element with ArrayAt, which creates and
-		// then closes one additional independent lease before panicking.
-		t.Fatalf("native retain/release after panic = %d/%d, want 5/4 including the callback ArrayAt lease", owner.retains, owner.releases)
+	if owner.retains != 4 || owner.releases != 3 {
+		t.Fatalf("native retain/release after panic = %d/%d, want 4/3 for the callback snapshot after panic recovery", owner.retains, owner.releases)
 	}
 	if err := adapter.Close(); err != nil {
 		t.Fatalf("Close after callback panic: %v", err)
