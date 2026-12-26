@@ -14374,3 +14374,12 @@ The latest supplied run reports 42 failures. The three retained Property Get tes
 | Remaining 39 reported failures | 0% | Pending full diagnostics | Not triaged |
 
 CI/Actions results remain intentionally ignored. Test-source ownership cleanup does not establish that the production ownership paths are fully correct; verification is pending.
+
+
+### Follow-up ownership distinction for the 42-failure report
+
+A closer review of the three retained tests found that two additional array values were ordinary identifier reads (`copied` and `result`), hence borrowed snapshots from `EvaluationContext.Resolve`. The tests had incorrectly called `CloseOwnedObjectReferences` on those borrowed values. That releases the Environment variable's own nested references without a matching AddRef. The tests now close only the separately-owned `ArrayAt` element snapshots and leave the borrowed identifier reads alone.
+
+- [x] Remove cleanup of borrowed identifier-read arrays in the direct-assignment and replacement tests.
+- [x] Clarify the l-value snapshot ownership comment to distinguish borrowed Environment reads from independently-owned proxy getter results.
+- [ ] Re-run all three retained tests and `go test ./...`; pending user-side execution.
