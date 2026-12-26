@@ -1,3 +1,30 @@
+## 2026-12-26 — Make dynamic-array UDT decoding transactional
+
+- [x] Recorded latest user-reported baseline: 359 failures (down from 364); CI/Actions remain excluded.
+- [x] Traced the descriptor-boundary failure: nested dynamic-array decode correctly returned zero on element failure, but the enclosing UDT added the already-decoded 2-byte Prefix.
+- [x] Traced the trailing-member failures: the dynamic array decoded successfully (descriptor + element = 11 bytes), then the following Tail scalar failed; the enclosing UDT returned its 13-byte prefix even though the test requires the composite UDT decode to be atomic.
+- [x] Generalized the transaction boundary in `DecodeRandomWithCodec`: when the validated UDT contains any dynamic-array member, any field decode error now returns a nil field map and consumed=0, including failures in members after the array. Random and Binary share this decoder.
+- [ ] Verify `TestVBAUDTStreamDynamicNestedArrayDescriptorBoundaryMatrix` in Random and Binary modes, especially element-payload and trailing-member truncation.
+- [ ] Re-run dynamic Variant-array malformed descriptor/payload matrix and valid dynamic nested/Variant-array round-trip tests to check that the wider transaction boundary preserves successful decoding.
+- [ ] Re-check Binary UDT partial-prefix/EOF behavior: the new rule applies to stream UDT layouts containing dynamic arrays, so ensure file-level incomplete-Get semantics remain intentionally handled by the caller and are not regressed.
+- [ ] Continue nested Resume-label regression after this decoder cluster is verified.
+- [ ] Run focused/full Go tests locally. Current GitHub-only environment cannot execute Go tests; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Dynamic-array UDT decode atomicity | Transactional error accounting committed; local verification pending | 95% |
+| Binary UDT Long+Byte round-trip/cursor | Earlier corrections committed; local verification pending | 90% |
+| Binary UDT partial-prefix truncation/EOF | End-to-end EOF regression unresolved; interaction with transaction boundary needs regression check | 70% |
+| Resume nested If label | Activation snapshot and AST assertion committed; runtime verification pending | 80% |
+| Focused/full local Go tests | Not executable in current GitHub-only environment | 0% |
+
+Commit in this pass on `main`:
+- `a527d9ec` — make UDT decoding transactional whenever a dynamic-array member is present.
+
+Verification boundary: the 359-failure count is user-reported and predates this commit. No Go tests were run here. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Reconcile remaining dynamic Variant-array failures
 
 - [x] Recorded the latest user-supplied local baseline: 364 failures (down from 367); CI/Actions remain excluded.
