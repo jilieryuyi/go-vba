@@ -1,3 +1,23 @@
+## 2026-12-27 — Enforce zero-rank ParamArray suffix in semantic validation
+
+Static review of the parser/AST contract found that parameter suffix rank is stored in `ast.Parameter.ArrayRank`, not in `Dimensions`. The previous semantic validator checked `IsArray` but did not reject an explicitly ranked suffix when a caller constructs or supplies an AST directly.
+
+- [x] Require `IsArray` for ParamArray declarations.
+- [x] Require `ArrayRank == 0` so only the empty `()` suffix is accepted.
+- [x] Add the ranked-suffix regression case to the existing `argument_binding_test.go` table; no new test file.
+- [ ] Run focused parameter-validation and source/Host parity tests locally.
+- [ ] Run the interpreter package and full `go test ./... -json -timeout=300s` suite; continue diagnosing the other 13 reported failures from complete local output.
+
+| Work item | Implementation | Verification | Progress |
+|---|---:|---:|---:|
+| Empty suffix required | Complete | Pending local Go tests | 100% code |
+| Ranked suffix rejected | Complete | Pending local Go tests | 100% code |
+| Remaining reported failures | Not yet diagnosed | Need full diagnostics | 0% |
+
+Local test execution is currently unavailable in this session because the environment cannot resolve `github.com`; this is not treated as a test result. CI/Actions results remain intentionally ignored.
+
+---
+
 ## 2026-12-27 — Restore ParamArray argument-error precedence and declaration shape
 
 Latest local report: 16 failing tests. The retained failures isolate two related declaration/planning contract gaps in the shared source/Host argument binder.
