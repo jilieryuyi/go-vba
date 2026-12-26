@@ -14697,3 +14697,6 @@ Commits: `442e3a6a449790594fc904496dc6f7d18308bfd4`, `85dbf5f44eff46e03777f047d8
 
 - [x] Rename the two preflight regressions to describe snapshot ownership rather than unconditional release; Erase's validation path intentionally performs no snapshot acquisition for duplicate or invalid-kind targets.
 - Follow-up test naming commit: `a33140472173bdd7c998598b7e49e9a0b742b015`.
+
+- [x] Clarify the ReDim injected-failure regression comment and failure message: the contract is durable ownership and eventual release, not that the pending queue must be non-empty at one particular point.
+- Follow-up diagnostic commit: `b1146b6102c85f4e36bbf5a192813efbbd8a72b8`.
