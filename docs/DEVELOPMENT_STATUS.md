@@ -4552,3 +4552,27 @@ Change on main:
 Commit: 45f76a3a — preserve Binary Loc across explicit Seek.
 
 No Go tests were run in this GitHub editing session. Runtime verification pending; CI/Actions ignored.
+
+
+## 2026-12-26 — Reconcile unchanged Binary Seek Loc failures
+
+Latest user-local run still reports 37 failures and repeats the same three assertions from the previous report: explicit Binary Seek returns Loc=8 rather than the prior Get/Put positions 2 or 3.
+
+Rechecked main at b740cc0584cce69d21086c237392c515ecdb810b and verified the actual source:
+- `SeekFileNumber` sets `binaryLocPreserved = true` on every successful explicit Binary Seek.
+- It no longer assigns the post-Seek provider cursor to `lastLoc`.
+- `Loc` returns `lastLoc` immediately whenever `binaryLocPreserved` is true.
+- The current tests at the reported line numbers still seed `lastLoc` to 2 or 3 and then execute `Seek #...` before calling `Loc`.
+
+For this exact source and test sequence, Loc returning 8 is not consistent with the checked-in implementation. No further production edit is justified until the local checkout is identified. The repeated test names, line numbers, failure count, and values suggest the reported run may be using an older or different worktree, but this is not confirmed without its HEAD and file contents.
+
+Please compare these exact outputs locally:
+- `git rev-parse HEAD`
+- `git status --short`
+- `git show HEAD:internal/interpreter/builtin_file_io.go` and inspect `SeekFileNumber`'s final Binary block.
+- `git show origin/main:internal/interpreter/builtin_file_io.go` and inspect the same block.
+- `git diff HEAD..origin/main -- internal/interpreter/builtin_file_io.go`
+
+If the worktree is clean, switch to main and `git pull --ff-only origin main`, then rerun the three reported tests. If HEAD already equals b740cc0 or a descendant and the source block matches, provide the command output and full focused test output; then trace the source-level Seek statement dispatch and state mutation rather than changing the same branch again.
+
+No Go tests were run in this GitHub editing session. CI/Actions ignored. The 34 omitted failures remain unclassified.
