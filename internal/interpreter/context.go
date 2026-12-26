@@ -3704,6 +3704,12 @@ func (s *sourceByRefAliasStage) commit() (err error) {
 	s.committed = true
 	value := s.value.Clone()
 	original := s.original
+	arrayRank := -1
+	if original != nil && original.arrayDeclared && !original.arrayFixed {
+		if bounds, boundsErr := s.value.ArrayBounds(); boundsErr == nil {
+			arrayRank = len(bounds)
+		}
+	}
 	s.mu.Unlock()
 	kind := ast.LetAssignment
 	if value.Kind() == runtime.ObjectKind || value.Kind() == runtime.NothingKind {
@@ -3712,7 +3718,18 @@ func (s *sourceByRefAliasStage) commit() (err error) {
 	if original == nil {
 		return ErrUnknownVariable
 	}
-	return original.assignValue(value, kind)
+	if err := original.assignValue(value, kind); err != nil {
+		return err
+	}
+	// The source variable's declared rank follows a successful rank-changing
+	// duplicate ByRef transaction. Updating only the ephemeral proxy would
+	// leave the caller's declaration stale for the next ReDim after return.
+	if arrayRank >= 0 {
+		original.accessMu.Lock()
+		original.arrayRank = arrayRank
+		original.accessMu.Unlock()
+	}
+	return nil
 }
 
 func (s *sourceByRefAliasStage) closeOwned(c *EvaluationContext) error {
