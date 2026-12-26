@@ -1,3 +1,24 @@
+## 2026-12-27 — Repeated report still has no failing test or raw output
+
+The latest user result repeats the same wrapper summary: full-suite command exit 1, zero failed test cases, and zero retained output. The repository-side diagnostic sequence is already prepared; this new report does not provide evidence for a source-level fix.
+
+- [x] Recheck current `main` and confirm diagnostic script remains present.
+- [x] Recheck Go 1.23 module requirement and the version/env → package/compile → focused/package → full-suite diagnostic ordering.
+- [x] Record that no production or test-assertion changes are justified by this summary alone.
+- [ ] Run `git pull --ff-only origin main` in the checkout that produced the report.
+- [ ] Run `powershell -ExecutionPolicy Bypass -File .\scripts\diagnose-go-tests.ps1` and provide its ZIP, or `checkout.log`, `diagnostic-summary.txt`, and the first failed stage's `.stdout.log`, `.stderr.log`, and `.exit`.
+
+| Item | Implementation | Local evidence | Status |
+|---|---:|---:|---|
+| Diagnostic workflow | 100% committed | No archive/logs supplied | Ready |
+| Root cause | 0% | Exit 1 only | Blocked |
+| Source/test fix | 0% | No failing test or compiler error | Not justified |
+| Full suite | 0% verified | No raw execution record | Pending |
+
+No Go test pass is claimed. CI/Actions remain ignored.
+
+---
+
 ## 2026-12-27 — Move package/build preflight ahead of full-suite replay
 
 The repeated user result again reports exit 1 with zero failed test cases and no captured output. Updated the diagnostic script so package discovery and compile-only build tracing run immediately after Go toolchain/environment capture, before the original-cache full-suite replay. This improves fault isolation without changing application code or test expectations.
