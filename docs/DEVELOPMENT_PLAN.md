@@ -23067,3 +23067,25 @@ The latest local run identifies three source-level failures (separate from the r
 | Uninitialized Decimal ByRef rejection | 100% | 0% | Added to existing test |
 | Focused Windows runtime test | 0% | 0% | Pending Windows run |
 | Runtime/full Go suite | 0% | 0% | Blocked pending build-volume recovery |
+
+
+## 2026-12-26 — Reconcile Decimal ByRef and Property Put diagnostic regressions
+
+- [x] Restore native `VT_DECIMAL | VT_BYREF` support: allocate the full 16-byte OLE DECIMAL structure, marshal with `writeNativeAutomationDecimal`, and retain the existing `readNativeAutomationDecimal` / output-zeroing behavior.
+- [x] Keep `VT_RECORD` rejected by both initialized and uninitialized native ByRef builders; the existing unsupported-type test now checks the genuinely unsupported record type instead of contradicting Decimal's existing round-trip contract.
+- [x] Make Property Put parameter-name suppression explicit with `AutomationArgumentErrorDetail.OmitParameterName`. Generic argument mapping retains `parameter "Value", property value`; native IDispatch puArgErr marks the dedicated property-value slot to format as `property value` while retaining `Name="Value"` in structured metadata.
+- [x] Updated the existing formatter regression to set the explicit omission flag; kept the integration mapping assertion and native Invoke assertion in their existing test files.
+- [ ] Run focused Windows runtime tests for Decimal round-trip/output initialization, unsupported VT_RECORD, generic property-value mapping, and native Property Put puArgErr formatting.
+- [ ] Run adjacent ByRef and argument mapping tests, then `go test ./internal/runtime -count=1` and `go test ./... -json -timeout=300s` after resolving the `E:\\go-build` disk-space error.
+- [ ] Do not mark this work verified until the local Windows run reports the exact tested HEAD and a successful focused result.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Native Decimal ByRef 16-byte layout/read/write | 100% | 0% | Restored; focused Windows run pending |
+| Decimal [out] initialization | Existing implementation retained | 0% | Existing regression retained |
+| Unsupported VT_RECORD ByRef | 100% | 0% | Both builder entry points covered |
+| Generic Property Put mapping diagnostic | 100% | 0% | Formal name retained |
+| Native Property Put diagnostic | 100% | 0% | Explicit role-only formatting |
+| Runtime/full Go suite | 0% | 0% | Disk-space blocker unresolved |
+
+Verification boundary: source and test changes committed to `main`; Go tests were not run in this editing session. CI/Actions are ignored.
