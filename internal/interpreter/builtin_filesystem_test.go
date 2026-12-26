@@ -251,6 +251,25 @@ func TestFileCopyDistinguishesMissingFileFromMissingPath(t *testing.T) {
 }
 
 // Source: internal/interpreter/builtin_filesystem_kill_path_errors_test.go
+func TestKillDelegatesMissingTargetClassificationToMutator(t *testing.T) {
+	provider := &filesystemMutationFailureProvider{
+		testFileSystem: filesystemFixture(),
+		statErr:        fs.ErrNotExist,
+		removeErr:      fs.ErrNotExist,
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.SetFileSystem(provider)
+
+	_, err := ctx.Evaluate(parseExpressionForContext(`Kill("missing.txt")`))
+	if !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("Kill error %v does not retain fs.ErrNotExist", err)
+	}
+	mapped := MapExecutionError(err)
+	if mapped == nil || mapped.Number != 53 || mapped.Description != "File not found" {
+		t.Fatalf("Kill mapped error = %#v, want VBA 53 File not found", mapped)
+	}
+}
+
 func TestKillPreservesProviderPathNotFoundClassification(t *testing.T) {
 	provider := &filesystemMutationFailureProvider{
 		testFileSystem: filesystemFixture(),
