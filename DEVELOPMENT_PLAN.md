@@ -14632,3 +14632,9 @@ Latest local report: 37 tests failed; the three retained failures identify two m
 | Preserve secondary HostError in wrapped joined failures | 100% | 100% | Pending | Implemented, unverified |
 
 Implementation commit: `d72c5ddc630bb3232b2286d964a5bea7ee5ee3d3`. No Go tests were run in this remote editing session; no runtime pass is claimed.
+
+### Follow-up regression coverage
+
+- [x] Add `TestMapExecutionErrorPreservesWrappedAutomationExceptionInfo` to the existing `runtime_errors_test.go`. It verifies that a contextual `fmt.Errorf("%w")` wrapper does not hide the AutomationExceptionError, EXCEPINFO metadata, or Invoke HRESULT after mapping.
+- [ ] Execute the new test and the previously failing Automation/Join cases locally; full-suite verification remains pending.
+- Test-only commit: `06aacc136b10f22e436dc0b91889946f59fec595`. This adds coverage only; it does not claim runtime verification.
