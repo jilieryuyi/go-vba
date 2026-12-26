@@ -3082,3 +3082,21 @@ Source commits:
 Plan update: `59e828f6f23005d12fcf59783655a39cdd185092`.
 
 No local Go tests were run in this GitHub editing environment, so these fixes are implementation-complete but unverified. Do not infer a pass from CI/Actions. Existing test files were reused; no test files were added.
+
+
+## 2026-12-26 — Follow-up: split concurrent Close admission from legacy reset markers
+
+The newest user report still has 158 failures, with three retained interpreter diagnostics. The earlier attempt to restore legacy `executeDepth`/`callDepth` checks exposed an important distinction:
+
+- Top-level `EvaluationContext.Close` must rely on atomic active execution/procedure counters (plus project execution depth). Concurrent class-root teardown may interleave restoration of the legacy shared cursor fields, so using those fields in Close can falsely report `ErrResetDuringExecution` after all roots have completed.
+- Explicit `ResetModuleStaticLocals` continues checking legacy `executeDepth`/`callDepth` as compatibility markers for internal callers that bypass public execution helpers.
+- `RetryHostByRefCompensations` also checks those legacy markers, because its existing contract rejects recovery attempted during execution and its direct-adapter test sets `executeDepth` without an atomic execution frame.
+
+Changes on `main`:
+- Removed legacy depth fields from Close's top-level concurrent admission check, retaining atomic counters and project execution depth.
+- Added legacy depth checks to Host ByRef compensation recovery.
+- Kept Static reset's legacy-marker compatibility check.
+
+Commits: `2c364ba7`, `42fa4846`, `a4cadbb0`; plan update `33e8f784`.
+
+No local Go tests were run in the GitHub editing environment. The three reported cases remain unverified; no pass is claimed. CI/Actions ignored. No new test files added.
