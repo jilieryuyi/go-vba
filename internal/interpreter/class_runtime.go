@@ -4957,7 +4957,7 @@ func (o *classInstance) finishDisposeUnderGuard(deferTemporaryArgumentRetryOptio
 	// child-before-parent dependency. Some lifecycle/internal callers register
 	// independent Static Environments; those must not suppress best-effort
 	// field cleanup when their own release fails.
-	preserveFieldsForStaticRetry := pendingStaticChildOfFields && !o.constructorRollback
+	preserveFieldsForStaticRetry := pendingStaticChildOfFields
 	if fields != nil && !newStaticScopesRemaining && !preserveFieldsForStaticRetry {
 		if err := closeClassEnvironmentLocals(fields, fmt.Sprintf("release fields of %s", o.className())); err != nil {
 			cleanupErr = errors.Join(cleanupErr, err)
