@@ -199,6 +199,57 @@ func TestProcedureParamArrayRejectsNamedParamArrayBeforeEvaluation(t *testing.T)
 }
 
 
+func TestProcedureParamArrayRejectsNamedFixedArgumentsBeforeEvaluation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("counter", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{
+		Name: "ParamArrayNamedFixedArguments",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("NextValue", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+				"counter = counter + 1\nNextValue = counter"),
+			procedure("Collect", ast.FunctionProcedure, []*ast.Parameter{
+				{Name: "head", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal},
+				{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true, IsArray: true},
+			}, &ast.TypeReference{Name: "Long"}, "Collect = head"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	// The fixed parameter name must be rejected just like the ParamArray name,
+	// and rejection must happen before evaluating NextValue().
+	expression := parseExpressionForContext("Collect(head:=NextValue())")
+	call, ok := expression.(*ast.CallExpression)
+	if !ok || call == nil || len(call.Arguments) != 1 || call.Arguments[0] == nil || call.Arguments[0].Name != "head" {
+		t.Fatalf("parsed named fixed-parameter call = %#v, want head:= argument", expression)
+	}
+	if _, err := ctx.Evaluate(call); !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("named fixed-parameter source call error = %v, want ErrUnsupportedArgument", err)
+	}
+	if _, _, err := ctx.InvokePublicProcedureWithHostArguments("ParamArrayNamedFixedArguments", "Collect", []HostCallArgument{
+		{Name: "head", Value: runtime.Long(1)},
+	}); !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("named fixed-parameter Host call error = %v, want ErrUnsupportedArgument", err)
+	}
+
+	counter, err := ctx.Resolve("counter")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := counter.Int64(); valueErr != nil || got != 0 {
+		t.Fatalf("named argument expression ran before ParamArray call rejection: %v (%v)", counter, valueErr)
+	}
+	assertProcedureFrameRestoredWithoutHandler(t, ctx)
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
+
+
 // A fixed positional parameter before ParamArray must not shift the meaning
 // of an omitted ParamArray placeholder when calls enter through any bridge.
 func TestParamArrayOmittedElementsAfterFixedArgumentAcrossInvocationBridges(t *testing.T) {
