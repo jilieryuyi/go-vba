@@ -3427,6 +3427,37 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		}
 		arrayRequests = append(arrayRequests, hostArrayMetadataRequest{inputIndex: inputIndex, parameter: parameter, reference: arrayReference})
 	}
+	// Sample array storage identities and reject split-capability wrappers
+	// before acquiring any Host lease. Identity methods are adapter callbacks;
+	// invoke each exactly once and reuse the result during metadata capture.
+	arrayStorageIdentities := make(map[int]string, len(arrayRequests))
+	arrayIdentities := make(map[int]string, len(arrayRequests))
+	for _, request := range arrayRequests {
+		for parameterIndex, inputIndex := range positions {
+			if inputIndex != request.inputIndex || parameterIndex >= len(referenceKeyByParameter) {
+				continue
+			}
+			key := referenceKeyByParameter[parameterIndex]
+			if key.kind == hostArgumentStorageByAdapter {
+				arrayIdentities[inputIndex] = key.identity
+			}
+			break
+		}
+		identified, ok := request.reference.(runtime.ArrayArgumentReferenceIdentity)
+		if !ok {
+			continue
+		}
+		arrayIdentity, identityErr := sampleHostArrayStorageIdentity(identified)
+		if identityErr != nil {
+			return runtime.Variant{}, updated, fmt.Errorf("sample Host array storage identity for %s: %w", request.parameter.Name, identityErr)
+		}
+		byRefIdentity := arrayIdentities[request.inputIndex]
+		if arrayIdentity == "" || byRefIdentity == "" || arrayIdentity != byRefIdentity {
+			return runtime.Variant{}, updated, fmt.Errorf("%w: Host array storage identity for %s must be non-empty and match its ByRef storage identity", ErrUnsupportedArgument, request.parameter.Name)
+		}
+		arrayStorageIdentities[request.inputIndex] = arrayIdentity
+	}
+
 	// Class-member Host calls use the same per-location lease boundary as
 	// ordinary Host procedures. Negotiate the lease and versioned-array
 	// capabilities independently across aliases, but require both wrappers
@@ -3507,24 +3538,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		defer func() {
 			memberErr = errors.Join(memberErr, o.cleanupTemporaryArgumentCells(stagedArgumentCells))
 		}()
-		arrayIdentities := make(map[int]string, len(arrayRequests))
-		for _, request := range arrayRequests {
-			for parameterIndex, inputIndex := range positions {
-				if inputIndex != request.inputIndex || parameterIndex >= len(referenceKeyByParameter) {
-					continue
-				}
-				key := referenceKeyByParameter[parameterIndex]
-				if key.kind == hostArgumentStorageByAdapter {
-					arrayIdentities[inputIndex] = key.identity
-				} else {
-					// A sampled empty identity is meaningful: this wrapper uses
-					// positional isolation and must not be probed a second time.
-					arrayIdentities[inputIndex] = ""
-				}
-				break
-			}
-		}
-		arrayMetadataByInput, _, metadataErr := o.context.snapshotHostArrayArgumentMetadata(arrayRequests, arrayIdentities)
+		arrayMetadataByInput, _, metadataErr := o.context.snapshotHostArrayArgumentMetadata(arrayRequests, arrayIdentities, arrayStorageIdentities)
 		if metadataErr != nil {
 			return runtime.Variant{}, updated, metadataErr
 		}
