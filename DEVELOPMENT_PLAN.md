@@ -11845,3 +11845,28 @@ No local Go test command was run in this GitHub editing session; the fix is comm
 
 Production fix commit: `fb593177eecdd58b218bdd081c7f551f690a379e`.
 The indexed-property ByRef failure is no longer present in the three retained failures supplied in this report, but this alone is not treated as proof that the test passed. No local Go tests were run in this GitHub-only pass.
+
+
+## 2026-12-26 — Follow-up: nested ByVal Property Get cleanup and remaining ownership regressions
+
+Latest user-supplied local run: `go test ./... -json -timeout=300s` failed with 126 tests (only the latest three retained). This is a user-reported local result; no tests were run by the GitHub editing session.
+
+### K. Nested ByVal Property Get → ByRef error releases too many object references
+
+- [ ] Failure: `TestPropertyGetObjectByValNestedByRefErrorReleasesTemporaries` reports live references = -2 (AddRef=2, Release=4), while the source variable and holder field should remain alive.
+- [x] Traced the source call path: `bindProcedureArgumentValue` evaluates a ByVal actual once; `invokeProcedureDeclarationWithParent` separately owns the ByVal argument snapshot and the activation's cloned parameter cell; nested ByRef binds the caller cell directly. The ByRef invocation also closes any owned read snapshot after declaration validation.
+- [ ] Exact double-release site is not yet proven. Do not change the expected count or suppress cleanup. Next step is to trace ownership metadata for the Property Get return slot, the outer ByVal binding, and the nested ByRef read/write through `Environment.Get`, `frame.Declare`, and `variable.assignValue`, then add/adjust a regression in the existing same-module test file only after the owner transitions are established.
+
+### L. Host typed-object-array CAS conflict still leaves three references
+
+- [ ] Latest observed counters remain AddRef=11 / Release=8, with replacement A/B live counts 3/2 and no remaining injected release failures.
+- [x] Re-read `hostProcedureStage.initializeOwned`, `assignAndPublish`, and `closeOwned`. The stage retains source snapshots, original/current snapshots, and retired candidates; a failed candidate release is appended to `retired`, while final teardown closes retained values and transfers only failed releases to the Context retry queue.
+- [ ] The aggregate counters do not identify which three owner obligations are missing. Next step is to map each AddRef acquisition to a concrete stage slot and each Release attempt, especially ownership transferred by array Read/ReadArray and CAS-conflict cleanup. No counter adjustment or test weakening is acceptable.
+
+### M. Failed Class_Initialize cleanup still retries Static values twice in the first rollback pass
+
+- [ ] Latest observed attempts: fieldA/B=3 each, staticA/B=4 each; initial cleanup order begins `staticB, staticB, staticA, staticA`, before field cleanup.
+- [x] Re-read `finishDisposeUnderGuard`: registered Static scopes are closed individually before the fields Environment; constructor rollback uses a locals-only close for fields to avoid recursively retrying registered Static children. Initialization caller-side ByVal arguments are released separately after the Static subtree pass.
+- [ ] The duplicate Static attempts therefore need tracing below the class-instance loop, in Environment child/subtree close-attempt accounting and the initializer activation-frame parent edges. Do not reorder the cleanup list or change attempt expectations until the duplicate owner traversal is identified.
+
+The previously reported Generic COM interface concurrent QueryInterface/Close failure and indexed Property Get ByRef failure are absent from this run's three retained failures; this is not proof that either test passed. Their production commits remain unverified pending targeted local tests.
