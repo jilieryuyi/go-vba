@@ -358,10 +358,17 @@ func (c *EvaluationContext) GetFileRecord(number int, record int64) ([]byte, err
 	if err != nil {
 		return nil, fmt.Errorf("Get: %w", err)
 	}
-	// Position at the requested record even when it begins beyond physical
-	// EOF. A read at that position returns io.EOF while preserving the logical
-	// file pointer, so a subsequent Seek #n without an argument still reports
-	// the record that was attempted.
+	// A record whose start is beyond EOF does not move the stream cursor.
+	// A record beginning exactly at EOF is still positioned at that boundary,
+	// allowing the subsequent read to distinguish EOF from a truncated record.
+	size, err := vbaStreamSize(file.stream)
+	if err != nil {
+		return nil, fmt.Errorf("Get: get stream size: %w", err)
+	}
+	if offset > size {
+		file.lastGetIncomplete = true
+		return nil, fmt.Errorf("Get: read record %d: read 0 of %d bytes: %w", record, file.recordLen, io.EOF)
+	}
 	if err := seekVBAStreamStart(file.stream, offset); err != nil {
 		return nil, fmt.Errorf("Get: seek record %d: %w", record, err)
 	}
