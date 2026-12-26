@@ -5,7 +5,7 @@
 - [ ] Re-run the focused tests on a local checkout synchronized to current `main`. The historical overflow report predates the current diagnostic and fallback commits; without a local execution result, do not mark the issue verified.
 - [ ] Refresh checkout identity and capture the first failing diagnostic stage if the overflow persists. Do not alter numeric arithmetic or HRESULT mapping without a reproduced failing stage.
 
-- [x] Confirmed the repository branch is `main`; current HEAD is `f8880ff4d7f2b2b58a975bbcae225b5e0359b42b`.
+- [x] Confirmed the repository branch is `main`. The source-fix series reviewed here includes `6d03341d506881e89ee7c717c8d175111cf06947` and `093ee70ab81dfca3b4894c8089001b18882458f9`; later commits `356f1da` and `06634ef` only update this development plan.
 - [x] Reconciled the latest supplied local report naming `TestVBACVErrAndErrorBuiltins` with the subsequent main-branch changes. The latest commits now preserve the generic application-defined description for unrecognized negative Error identifiers, including `vbObjectError + 1`, and add signed-Long-minimum coverage for both `Error` and `Error$`.
 - [x] Confirmed the related changes are in the existing `internal/interpreter/builtin_error.go` and `internal/interpreter/err_object_test.go`; no new test file was added.
 - [x] Confirmed `TestErrorHRESULTArgumentConversionStages` now separates positive literal parsing, signed subtraction, `CLng`, HRESULT catalog lookup, direct builtin invocation, and public `Error(-...)` evaluation. This is the diagnostic boundary for any remaining known-HRESULT failure.
