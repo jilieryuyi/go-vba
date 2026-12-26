@@ -1109,7 +1109,17 @@ func (layout VBAUDTStreamLayout) DecodeRandomWithCodec(data []byte, codec VBAFil
 			value, consumed, err = decodeVBAFileValue(field.Kind, remaining)
 			if err == nil && field.EnumID != "" { value, err = value.WithEnumType(field.EnumName, field.EnumID) }
 		}
-		if err != nil { return nil, offset + consumed, fmt.Errorf("VBA UDT stream %s.%s: %w", layout.Name, field.Name, err) }
+		if err != nil {
+			// A dynamic Variant array is one indivisible field: its descriptor
+			// and every element payload must validate before the enclosing UDT
+			// can report any consumed bytes. In particular, a valid earlier UDT
+			// member must not make a malformed Variant element look partially
+			// consumed to callers.
+			if field.DynamicArray && field.ElementKind == runtime.EmptyKind {
+				return nil, 0, fmt.Errorf("VBA UDT stream %s.%s: %w", layout.Name, field.Name, err)
+			}
+			return nil, offset + consumed, fmt.Errorf("VBA UDT stream %s.%s: %w", layout.Name, field.Name, err)
+		}
 		if consumed < 1 || consumed > len(remaining) { return nil, 0, fmt.Errorf("VBA UDT stream %s.%s: invalid consumed length %d", layout.Name, field.Name, consumed) }
 		values[field.Name] = value
 		offset += consumed
