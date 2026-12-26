@@ -1804,11 +1804,11 @@ func TestPutRejectsFixedNestedUDTArrayIdentityMismatchAtomically(t *testing.T) {
 			wrongChild := runtime.UserDefinedValueWithIdentity("ArrayChild", "project:foreign:ArrayChild", map[string]runtime.Variant{
 				"Value": runtime.Long(99),
 			})
-			items, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: 0}}, defaultChild)
+			// Construct the malformed value as the array's initial element.
+			// SetArrayAt correctly enforces the declared element identity and
+			// therefore cannot be used to manufacture this invalid Put input.
+			items, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: 0}}, wrongChild)
 			if err != nil {
-				t.Fatal(err)
-			}
-			if err := items.SetArrayAt([]int64{-1}, wrongChild); err != nil {
 				t.Fatal(err)
 			}
 			parent := runtime.UserDefinedValueWithIdentity("ArrayParent", parentLayout.TypeIdentity, map[string]runtime.Variant{
@@ -2085,9 +2085,10 @@ func TestPutRejectsMixedNestedAndFixedUDTArrayIdentityMismatchAtomically(t *test
 			wrongLeaf := runtime.UserDefinedValueWithIdentity("MixedLeaf", "project:foreign:MixedLeaf", map[string]runtime.Variant{
 				"Value": runtime.Long(99),
 			})
-			items, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 1, Upper: 2}}, defaultLeaf)
+			// SetArrayAt rejects a foreign declaration identity. Seed the
+			// malformed element through the initial array default instead.
+			items, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 1, Upper: 2}}, wrongLeaf)
 			if err != nil { t.Fatal(err) }
-			if err := items.SetArrayAt([]int64{2}, wrongLeaf); err != nil { t.Fatal(err) }
 			middle := runtime.UserDefinedValueWithIdentity("MixedMiddle", middleLayout.TypeIdentity, map[string]runtime.Variant{
 				"Items": items, "Tail": runtime.Long(22),
 			})
