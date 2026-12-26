@@ -3764,3 +3764,23 @@ This is a source-level ownership fix only; no Go tests were run in this session.
 | Concurrent cycle termination | Safe frame isolation pending | Diagnosis 85% |
 | Go tests | Not run in this session | 0% |
 
+
+
+## 2026-12-26 — Correct Host snapshot ownership and record concurrent teardown regression
+
+Committed `5e6e14740dba1c1737dbf99842c784fef5fa48ef` to remove the extra outer release of a successful adapter-read ByRef snapshot. Source review confirmed that `hostProcedureStage.initializeOwned` transfers that snapshot into `sourceSnapshots`, and `closeOwned` already releases it. The previous outer release duplicated the stage's ownership and was not a valid solution to the AddRef/Release mismatch. The exact unmatched stage clone remains to be found.
+
+The new concurrent cycle failure reports that a Class_Terminate activation is attached after its Static Environment parent has closed. Static scope publication is guarded against disposal by `referenceMu` and `staticLocalsMu`; the next investigation must explain how a termination activation can reach that path after teardown has progressed. The shared EvaluationContext frame swap remains a separate race surface. A global non-reentrant mutex is not a safe fix for cyclic callbacks.
+
+Failed Class_Initialize cleanup still needs call-site-level ownership tracing for `cleanupInitializationArguments` versus `cleanupInitializationFrames`. No assertions were weakened.
+
+No Go tests were run in this session; the 130-failure user report predates the corrective commit. No pass is claimed. CI/Actions were ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Host stage clone accounting | Exact unmatched owner pending | Diagnosis 90%; tests 0% |
+| Concurrent Static parent close | Late activation admission path pending | Diagnosis 75% |
+| Class_Initialize cleanup | Duplicate argument owner pending | Diagnosis 80% |
+| Indexed-property forwarding | Empty-index proxy path pending | Diagnosis 90% |
+| Go tests | Not run in this session | 0% |
+

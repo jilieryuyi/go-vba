@@ -1,3 +1,39 @@
+## 2026-12-26 — Reconcile Host stage ownership and concurrent teardown report
+
+### Corrective change
+
+- [x] Reverted the extra outer release of successful adapter-read ByRef snapshots from `classInstance.invokeNamedProcedure`.
+- [x] Confirmed `hostProcedureStage.initializeOwned` takes ownership of the transferred source snapshot by appending it to `sourceSnapshots`; `hostProcedureStage.closeOwned` releases that snapshot together with the stage's original/current/retired owned clones and retains only failed releases for retry.
+- [x] The prior outer release duplicated this ownership responsibility and was not a valid fix for the remaining AddRef/Release imbalance.
+- Commit: `5e6e14740dba1c1737dbf99842c784fef5fa48ef` (`fix: preserve Host stage snapshot ownership`).
+- [ ] The original Host-array regression remains unresolved: the new ownership audit narrows the remaining mismatch to the stage clone lifecycle, but the exact acquired clone missing a successful release is not yet identified. Continue by reconciling each `CloneOwnedObjectReferencesFor` acquisition in `initializeOwned`, `assignAndPublish`, and `closeOwned`, including failures during publication and CAS rollback.
+
+### New concurrent cycle report
+
+- [x] New user report is `TestThreeMutuallyOwnedClassInstancesUnwindWithConcurrentRoots`, failing while attaching a Class_Terminate activation to a Static Environment whose parent has already closed.
+- [x] Confirmed the relevant lifecycle boundary: `procedureStaticEnvironment` linearizes Static-scope publication against instance disposal using `referenceMu` then `staticLocalsMu`; `finishDisposeUnderGuard` eventually closes the Static scopes and the fields parent. The error means an activation attempted to attach after the parent close won.
+- [ ] Still need to identify why a Class_Terminate activation reaches Static-scope creation after that instance's disposal has advanced to parent teardown. The shared `EvaluationContext` frame swap in `invokeBoundWithTerminationPermitCleanupLease` remains an independent race surface; do not infer that it alone explains the closed-parent error.
+- [ ] Do not add a non-reentrant global mutex: cyclic Class_Terminate callbacks can synchronously invoke peer teardown.
+
+### Constructor cleanup report
+
+- [ ] The reported duplicate Release attempts remain unresolved. `cleanupInitializationArguments` drains caller-side argument records after Static subtree teardown; `cleanupInitializationFrames` is a separate path that closes frames and releases their arguments. Trace all call sites and prove which path owns each retained argument before changing either cleanup path.
+
+### Verification
+
+- User's latest supplied run has 130 failures and predates corrective commit `5e6e147`.
+- Go tests were not run in this GitHub editing session. No test pass is claimed. CI/Actions were not consulted.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Host typed-object-array ownership | Reverted duplicate outer release; exact unmatched stage clone pending | Diagnosis 90%; tests 0% |
+| Concurrent Class_Terminate / Static parent | Closed-parent race surface confirmed; late activation admission path pending | Diagnosis 75% |
+| Failed Class_Initialize cleanup | Duplicate argument owner/call path pending | Diagnosis 80% |
+| Indexed-property ByRef forwarding | Previous empty-index proxy reconstruction diagnosis remains | Diagnosis 90% |
+| Local Go tests | Not run in this session | 0% |
+
+---
+
 ## 2026-12-26 — Owned Host array snapshot release
 
 ### Production change
