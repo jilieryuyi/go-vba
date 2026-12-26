@@ -10381,3 +10381,21 @@ No CI/Actions results were consulted.
 | Focused/full Go tests | 0% | Not run in this GitHub editing environment |
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Retain constructor/termination activation cleanup failures for a later pass
+
+- [x] Trace the three reported failures to the lifecycle boundary that retries temporary ByVal activation-frame cleanup in the same pass that created the obligation. The retry can consume a transient Release failure before the owning Class instance is retained for Context.Close, and termination cleanup must not infer whether to defer from the VBA callback's returned error alone.
+- [x] During failed-constructor rollback, defer retry of temporary argument cleanup when the constructor rollback path is active. If an activation-frame Release failed during Class_Initialize, retain the instance and pending cleanup obligation for EvaluationContext.Close; ordinary successful argument cleanup remains unchanged.
+- [x] When a disposal pass invokes Class_Terminate, defer temporary argument cleanup retries for that entire pass, even if the VBA callback returned nil. The next explicit release retries the retained frame without re-entering Class_Terminate.
+- [ ] Verify `TestFailedClassInitializeReleasesMethodStaticLocals`, `TestFailedClassInitializeCleanupFailureIsRetriedByContextClose`, and `TestClassTerminateCreatesStaticLocalAndCleanupRetriesWithoutReentry`, plus adjacent constructor rollback and Static lifecycle tests.
+- [ ] Run focused interpreter tests and `go test ./... -json -timeout=300s` locally. GitHub editing tools cannot execute Go tests; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Constructor rollback retains failed temporary argument cleanup | 100% | Policy updated; focused tests pending |
+| Termination-created Static cleanup retry boundary | 100% | Deferral keyed to one-shot callback invocation; focused tests pending |
+| Static Environment reference release | 70% | Remaining first test still requires local focused execution and inspection |
+| Focused/full Go tests | 0% | Not run in this GitHub editing environment |
+
+No CI/Actions results were consulted.
