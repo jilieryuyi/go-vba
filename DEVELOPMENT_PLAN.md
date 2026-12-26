@@ -8082,3 +8082,25 @@ NaN
 | Interpreter/full suite | Not run here | 0% | Pending |
 
 **Verification boundary:** GitHub source edits only. The latest supplied report does not include the current Binary cursor assertion change. Ignore CI/Actions.
+
+
+## 2026-12-26 — Binary UDT stream and nested Resume regression follow-up
+
+- [x] Confirmed the active branch is `main` at `688e350e2d52db76b299cf10ad0c0d32e0582ba2`; re-fetched the reported test bodies from that branch. The two Binary UDT tests are present in the existing `internal/interpreter/get_put_file_test.go`, and the nested Resume test is in the existing `internal/interpreter/gosub_test.go`.
+- [x] Traced Binary UDT Get to `EvaluationContext.executeGetFile`, `PeekFileBytes`, and `VBAUDTStreamLayout.DecodeBinaryWithCodec` (which delegates to the declaration-ordered Random member decoder). The truncation failure is specifically caused by the short-fixed-layout decode branch calling `CommitIncompletePeekedFileBytes`, which advances the stream to physical EOF; this conflicts with the current regression's transactional destination/cursor contract.
+- [x] Confirmed nested named Resume already probes the recovery-owned procedure snapshot, frame snapshot, active GoSub owner, and `nestedBranchTarget`. The supplied failure therefore needs a focused same-HEAD trace of which candidate statement streams are actually present at the failing Resume; do not add another speculative label fallback.
+- [ ] Inspect and correct the Binary UDT field decode/assignment path for the Long+Byte case. Add any additional assertion to the existing `get_put_file_test.go`; keep the existing layout and round-trip tests together.
+- [ ] Make every failed staged Binary UDT decode restore the original stream cursor and leave LastLoc/EOF state unchanged, including a physical short read. Add/adjust cases in the existing `get_put_file_test.go`; do not create a new test file.
+- [ ] Instrument the candidate Resume namespaces locally or with a narrowly scoped diagnostic test, identify why `Recovery` is absent despite the nested If AST, then fix the owning snapshot/lookup path. Keep coverage in the existing `gosub_test.go`.
+- [ ] Run the three focused tests with `-count=1`, then adjacent Binary/Random UDT and named Resume tests, then `go test ./internal/interpreter` and `go test ./... -json -timeout=300s` against the exact HEAD.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Reconcile reported test source with current main | Confirmed both test bodies are present on main | 100% |
+| Binary UDT Long+Byte round-trip | Root path located; field-level defect not yet isolated | 35% |
+| Binary UDT short-read atomicity | Cause located: incomplete-read commit advances cursor | 55% |
+| Nested If named Resume | Existing lookup path inspected; failing candidate namespace not yet identified | 30% |
+| Focused and adjacent interpreter tests | Not executed in this environment | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+**Verification boundary:** this checkpoint records source inspection only. No production change or Go test pass is claimed in this entry. CI/Actions are ignored. Test files remain consolidated in their existing module files.
