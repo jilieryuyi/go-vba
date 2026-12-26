@@ -409,10 +409,16 @@ func (c *EvaluationContext) PutFileRecord(number int, record int64, data []byte)
 	if n != len(data) {
 		return fmt.Errorf("Put: write record %d: wrote %d of %d bytes: %w", record, n, len(data), io.ErrShortWrite)
 	}
-	// Random Put advances the logical cursor to the next record boundary,
-	// but a short payload must not pad a newly extended file to the full
-	// configured record length. Existing remainder bytes are left untouched;
-	// bytes beyond EOF are created only by the payload write itself.
+	// Random Put consumes the complete configured record extent even when
+	// the serialized payload is shorter. Existing bytes in the remainder are
+	// preserved; newly allocated bytes are supplied by the stream provider.
+	// Publish the payload before extending so a failed resize retains the
+	// accepted prefix and can be retried without losing the write.
+	if int64(n) < file.recordLen {
+		if err := extendVBAFileForSeek(file, offset+file.recordLen); err != nil {
+			return fmt.Errorf("Put: complete record %d extent: %w", record, err)
+		}
+	}
 	// The record has been written even if repositioning to the next
 	// implicit record subsequently fails.
 	if err := seekVBAStreamStart(file.stream, offset+file.recordLen); err != nil {
