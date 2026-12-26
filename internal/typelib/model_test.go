@@ -438,8 +438,8 @@ func TestLibraryValidateAllowsRetvalDirectionFromParamFlags(t *testing.T) {
 	parameter.ParamFlags = ParamFlagOut | ParamFlagRetval
 	parameter.HasParamFlags = true
 	parameter.ByReference = false
-	if err := library.Validate(); err == nil || !strings.Contains(err.Error(), "not ByRef") {
-		t.Fatalf("non-ByRef retval validation error = %v, want ByRef requirement", err)
+	if err := library.Validate(); err != nil {
+		t.Fatalf("non-ByRef [out, retval] ABI slot should validate: %v", err)
 	}
 	parameter.ByReference = true
 	if err := library.Validate(); err != nil {
