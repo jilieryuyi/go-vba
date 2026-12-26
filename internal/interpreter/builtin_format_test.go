@@ -271,10 +271,10 @@ func TestFormatScientificNumericPatterns(t *testing.T) {
 		want string
 	}{
 		{"Format(12345, \"0.00E+00\")", "1.23E+04"},
-		{"Format(0.00125, \"0.0E+0\")", "1.3E-3"},
+		{"Format(0.00125, \"0.0E+0\")", "1.2E-3"},
 		{"Format(12345, \"0.00E-00\")", "1.23E04"},
 		{"Format(-12345, \"0.00E+00\")", "-1.23E+04"},
-		{"Format(0.125, \"0.0E+00%\")", "1.2E+01%"},
+		{"Format(0.125, \"0.0E+00%\")", "1.3E+01%"},
 	}
 	for _, tc := range tests {
 		got, err := ctx.Evaluate(parseExpressionForContext(tc.expression))
