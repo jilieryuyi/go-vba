@@ -1,3 +1,33 @@
+## 2026-12-26 — Re-triage ByRef forwarding and cleanup ownership after 136-failure run
+
+Latest user-provided local result: `go test ./... -json -timeout=300s` failed with 136 tests. The retained failures are three Interpreter cases. No CI/Actions work is included.
+
+### Current failure set
+
+- `TestClassMethodByRefForwardsAliasedIndexedPropertyArguments`: VBA error 449, omitted required indexed-property parameter `index` while the same indexed l-value is forwarded through two ByRef frames.
+- `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences`: 5 owned clones but only 4 successful releases after teardown; each injected replacement Release failure was retried, so the outstanding ownership is not simply a missed retry.
+- `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures`: Static A/B callbacks occur twice during the initial rollback and twice again during Context.Close; field A/B occur once in each pass. Expected one initial attempt and one retry per owner.
+
+### Source tracing performed
+
+- [x] **Indexed Property ByRef:** traced `bindProcedureArgumentValue`, `Environment.BindReference`, `resolveLValueCached`, and `classIndexedPropertyCell`. BindReference stores the exact target cell, so the two ByRef frames should preserve the original proxy. The proxy captures the evaluated index arguments in `copied`, and both its getter and setter close over that slice. The remaining defect is therefore not explained by alias-cell replacement alone; the next trace must identify the call path that invokes a getter/setter with an empty argument list. No speculative change made.
+- [x] **Host array CAS ownership:** traced `hostProcedureStage.initializeOwned`, `assignAndPublish`, and `closeOwned`. The stage owns original/current snapshots, retired values, and transferred transaction snapshots; failed values are retained individually for retry. The test's five clones versus four successful closes means at least one distinct clone is not represented in the stage's teardown set or is transferred elsewhere. Need inspect the alias publication helper and its per-cell clone/rollback contract before changing the ledger.
+- [x] **Class_Initialize:** traced `retainInitializationFrame`, `cleanupInitializationFrames`, `cleanupInitializationArguments`, `finishDisposeUnderGuard`, and `Environment.CloseOwnedSubtree`. Failed-constructor rollback intentionally leaves initializer frames attached under method Static environments, then releases caller-side ByVal bindings separately. Current callback counts show the Static owners are being visited more than once within each teardown lifecycle; need identify whether the duplicate is an activation-frame cleanup callback or a second Static-owner traversal. No retry suppression applied.
+
+### Progress / verification
+
+| Work item | Status |
+|---|---|
+| Windows QueryInterface retry fixture | Embedded vtable correction committed previously; this run no longer reports that failure among the retained three |
+| Indexed Property ByRef forwarding | Call graph narrowed; empty-index invocation point not yet isolated |
+| Host object-array CAS ownership | Stage ledger mapped; alias publication ownership transfer remains to inspect |
+| Failed Class_Initialize cleanup | Frame/Static ownership paths mapped; duplicate callback source remains to isolate |
+| Full local suite | Latest supplied result: 136 failures; not executed in this environment |
+
+No production code or test expectations were changed in this pass because the remaining evidence does not yet identify a safe ownership transfer point. Continue with focused tracing rather than masking the failures by relaxing assertions or skipping retries.
+
+---
+
 ## 2026-12-26 — Correct QueryInterface retry fixture ownership and re-triage remaining cleanup leaks
 
 Latest user-provided local run: `go test ./... -json -timeout=300s` failed with 137 tests. The latest retained failures are one Windows COM retry fixture and two Interpreter ownership-cleanup regressions. CI/Actions remain out of scope.
