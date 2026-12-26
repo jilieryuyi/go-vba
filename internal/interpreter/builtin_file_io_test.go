@@ -5782,7 +5782,7 @@ func TestLocUsesModeSpecificPositionUnits(t *testing.T) {
 		}
 	})
 
-	t.Run("Binary Seek does not change last I/O position", func(t *testing.T) {
+	t.Run("Binary Loc follows current Seek cursor", func(t *testing.T) {
 		ctx, _ := newContextWithData("loc-binary.dat", bytes.Repeat([]byte{'B'}, 300))
 		if err := ctx.OpenFileNumber(92, "loc-binary.dat", VBAFileBinary, VBAFileReadWrite); err != nil {
 			t.Fatal(err)
