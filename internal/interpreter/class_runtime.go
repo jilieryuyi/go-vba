@@ -696,6 +696,7 @@ type classInstance struct {
 	initializing              bool
 	initializationCleanupMu   sync.Mutex
 	initializationCleanupErr  error
+	initializationFrames      []*classInitializationFrameCleanup
 	constructorRollback      bool
 	terminating              bool
 	terminationDone          bool
@@ -718,6 +719,64 @@ type classInstance struct {
 	references               int64
 	referenceDisposing       bool
 	cleanupToken             *CleanupDependencyToken
+}
+
+type classInitializationFrameCleanup struct {
+	frame     *Environment
+	arguments []procedureArgument
+}
+
+func (o *classInstance) isInitializing() bool {
+	if o == nil {
+		return false
+	}
+	o.initializationCleanupMu.Lock()
+	defer o.initializationCleanupMu.Unlock()
+	return o.initializing
+}
+
+func (o *classInstance) retainInitializationFrame(frame *Environment, arguments []procedureArgument) {
+	if o == nil || frame == nil {
+		return
+	}
+	copyArguments := append([]procedureArgument(nil), arguments...)
+	o.initializationCleanupMu.Lock()
+	o.initializationFrames = append(o.initializationFrames, &classInitializationFrameCleanup{frame: frame, arguments: copyArguments})
+	o.initializationCleanupMu.Unlock()
+}
+
+// cleanupInitializationFrames drains nested procedure activations in reverse
+// call order. A failed frame is transferred to the Context retry queue; failed
+// ByVal binding cleanup retains its own retry handle in the Context as usual.
+func (o *classInstance) cleanupInitializationFrames() error {
+	if o == nil {
+		return nil
+	}
+	o.initializationCleanupMu.Lock()
+	batch := o.initializationFrames
+	o.initializationFrames = nil
+	o.initializationCleanupMu.Unlock()
+	var result error
+	for i := len(batch) - 1; i >= 0; i-- {
+		item := batch[i]
+		if item == nil {
+			continue
+		}
+		if closeErr := closeProcedureActivation(item.frame); closeErr != nil {
+			result = errors.Join(result, closeErr)
+			if o.context != nil {
+				if retainErr := o.context.retainPendingFrameCleanup(item.frame); retainErr != nil {
+					result = errors.Join(result, retainErr)
+				}
+			}
+		}
+		if o.context != nil {
+			if releaseErr := o.context.releaseBoundArgumentValues(item.arguments); releaseErr != nil {
+				result = errors.Join(result, releaseErr)
+			}
+		}
+	}
+	return result
 }
 
 func (o *classInstance) addInitializationCleanupError(err error) {
