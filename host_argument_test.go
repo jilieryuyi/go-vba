@@ -705,8 +705,9 @@ func (tx *nativeLeaseObservingArrayStageTransaction) StageArray(_ context.Contex
 		return err
 	}
 	tx.observedElement, err = element.Object()
-	if err != nil {
-		return err
+	closeErr := runtimebridge.CloseOwnedObjectReferences(element)
+	if err != nil || closeErr != nil {
+		return errors.Join(err, closeErr)
 	}
 	tx.observedDefault, err = metadata.ElementDefault.inner.Object()
 	if err != nil {
@@ -883,7 +884,12 @@ func nestedUDTArrayObject(value runtimebridge.Variant) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return element.Object()
+	object, objectErr := element.Object()
+	closeErr := runtimebridge.CloseOwnedObjectReferences(element)
+	if objectErr != nil || closeErr != nil {
+		return nil, errors.Join(objectErr, closeErr)
+	}
+	return object, nil
 }
 
 func (tx *nestedUDTArrayStageTransaction) StageArray(_ context.Context, _ HostArgumentLocation, value Value, metadata HostArrayArgumentMetadata) error {
