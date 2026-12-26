@@ -1725,7 +1725,7 @@ func TestNativeAutomationReferenceCloseAllowsReentrantClose(t *testing.T) {
 		defer nativeAutomationDispatchFixtureStates.Delete(pointer)
 		dispatch, err := NewNativeAutomationDispatchReference(pointer)
 		if err != nil { t.Fatal(err) }
-		generic, err := dispatch.QueryInterface(NativeAutomationInterfaceID{Data1: 0x12345678})
+		generic, err := dispatch.QueryInterface(NativeAutomationInterfaceID{Data1: 0x12345678, Data2: 0x9abc, Data3: 0xdef0, Data4: [8]byte{1, 2, 3, 4, 5, 6, 7, 8}})
 		if err != nil { t.Fatal(err) }
 		original := nativeCOMReleaseCall
 		defer func() { nativeCOMReleaseCall = original }()
@@ -2007,9 +2007,9 @@ func TestNativeAutomationQueryInterfaceFailureReleasesUnexpectedOutput(t *testin
 
 
 func TestNativeAutomationReferenceCompensationRetainsFailedRelease(t *testing.T) {
-	badVTable := new([3]uintptr)
-	*badVTable = [...]uintptr{syscall.NewCallback(nativeFixtureQueryInterface), syscall.NewCallback(nativeFixtureAddRef), 0}
-	object := &nativeAutomationDispatchFixtureObject{vtable: uintptr(unsafe.Pointer(&badVTable[0])), references: 2}
+	object := &nativeAutomationDispatchFixtureObject{references: 2}
+	object.ownedVTable = [...]uintptr{nativeAutomationDispatchFixtureVTable[0], nativeAutomationDispatchFixtureVTable[1], 0}
+	object.vtable = uintptr(unsafe.Pointer(&object.ownedVTable[0]))
 	pointer := uintptr(unsafe.Pointer(object))
 	cause := errors.New("synthetic wrapper adoption failure")
 	cleanupErr := cleanupNativeAutomationReferenceAfterFailure(pointer, cause)
@@ -2021,14 +2021,13 @@ func TestNativeAutomationReferenceCompensationRetainsFailedRelease(t *testing.T)
 	if object.references != 2 { t.Fatalf("references after failed compensation = %d, want 2", object.references) }
 	if err := retained.RetryCleanup(); err == nil { t.Fatal("RetryCleanup succeeded with NULL Release entry") }
 
-	badVTable[2] = syscall.NewCallback(nativeFixtureRelease)
+	object.ownedVTable[2] = nativeAutomationDispatchFixtureVTable[2]
 	if err := retained.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup after restoring Release: %v", err) }
 	if object.references != 1 { t.Fatalf("references after compensation retry = %d, want 1", object.references) }
 	if err := retained.RetryCleanup(); err != nil { t.Fatalf("idempotent RetryCleanup: %v", err) }
 	if object.references != 1 { t.Fatal("compensation Release was repeated") }
 	runtime.KeepAlive(retained)
 	runtime.KeepAlive(object)
-	runtime.KeepAlive(badVTable)
 }
 func TestNativeAutomationQueryInterfaceRetainsUnexpectedOutputWhenReleaseFails(t *testing.T) {
 	object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
@@ -2057,7 +2056,7 @@ func TestNativeAutomationQueryInterfaceRetainsUnexpectedOutputWhenReleaseFails(t
 	if unexpected.references != 2 { t.Fatalf("unexpected pointer refs after failed Release = %d, want 2", unexpected.references) }
 	if err := cleanupErr.RetryCleanup(); err == nil { t.Fatal("RetryCleanup succeeded while Release vtable entry was NULL") }
 
-	unexpected.ownedVTable[2] = syscall.NewCallback(nativeFixtureRelease)
+	unexpected.ownedVTable[2] = nativeAutomationDispatchFixtureVTable[2]
 	if got := *(*uintptr)(unsafe.Pointer(unexpected.vtable + 2*unsafe.Sizeof(uintptr(0)))); got == 0 {
 		t.Fatal("Release vtable slot remained NULL after restoring fixture callback")
 	}
