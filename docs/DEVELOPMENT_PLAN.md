@@ -23625,3 +23625,23 @@ The existing diagnostic script captured package discovery, compile-only output, 
 | Full Go suite | Preserved | 0% | Blocked until raw local diagnostics are available |
 
 The diagnostic script update is committed directly to `main`. Remote GitHub editing cannot execute the Go toolchain or the user's PowerShell environment; no test pass is claimed. CI/Actions remain explicitly out of scope.
+
+
+## 2026-12-27 — Add repeated cleanup-transfer concurrency regression to local diagnostics
+
+A recent deterministic regression now forces the cleanup-transfer registration window and verifies that a concurrent retry receives the cleanup-in-progress sentinel; a neighboring regression checks reentrant retry behavior without deadlock. These root-package concurrency tests were not yet part of the local diagnostic script.
+
+- [x] Add both cleanup-transfer/reentrant-retry tests to the diagnostic script.
+- [x] Run the pair with `-count=100` to increase scheduling coverage and expose intermittent synchronization defects.
+- [x] Keep both tests in the existing root `host_argument_test.go`; do not add a separate test file.
+- [ ] Execute the repeated focused tests on the local checkout and inspect the complete log/exit pair.
+- [ ] If stable, continue to root package tests and then interpreter/full-suite stages; if failing, diagnose the first failing iteration and repair the shared synchronization behavior.
+
+| Work item | Implementation | Runtime verification | Status |
+|---|---:|---:|---|
+| Deterministic transfer-in-progress regression | 100% committed | 0% | Pending local execution |
+| Reentrant retry / deadlock regression | 100% committed | 0% | Pending local execution |
+| 100-iteration stress invocation | 100% added to script | 0% | Pending local execution |
+| Root package and full suite | Existing diagnostic stages | 0% | Pending raw logs |
+
+This change only expands local test coverage; no production behavior or assertion was weakened. CI/Actions remain ignored.
