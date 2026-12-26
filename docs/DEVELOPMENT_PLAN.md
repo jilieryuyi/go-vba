@@ -9530,3 +9530,22 @@ No Go tests were executed through GitHub source access.
 | runtime/全量 Go 测试 | 0% | N/A | 0% | 待执行 |
 
 **验证边界：** 该修复由当前 main 源码与既有测试断言之间的控制流矛盾定位；GitHub 源码接口不执行 Go 测试，未宣称测试通过。CI/Actions 忽略。
+
+## 2026-12-26 — 修正嵌套固定 UDT 数组身份不匹配测试夹具（229 failures 报告）
+
+- [x] 将失败定位到测试准备阶段的 `Array.SetArrayAt`：数组以正确声明身份的 UDT 作为 element default，随后尝试写入 foreign identity 元素；运行时数组赋值约束立即返回 VBA error 13，导致测试未进入 `Put`，不是文件写入路径提前修改文件。
+- [x] 修正 `TestPutRejectsFixedNestedUDTArrayIdentityMismatchAtomically`：以 foreign-identity UDT 作为数组初始 element default，构造待拒绝的畸形输入，避免通过正常赋值 API 绕过运行时身份约束。
+- [x] 修正 `TestPutRejectsMixedNestedAndFixedUDTArrayIdentityMismatchAtomically`：同样以 foreign-identity UDT 初始化嵌套数组，保留 MixedRoot -> MixedMiddle -> fixed UDT array -> MixedLeaf 的递归编码验证路径。
+- [x] 删除因此不再使用的合法默认值变量；两组测试继续放在既有 `internal/interpreter/get_put_file_test.go`，没有新增文件，也未放宽 `SetArrayAt` 的类型安全。
+- [x] 回读 `vba_udt_layout.go`：`encodeVBAUDTFixedArrayWithCodec` 会逐元素调用 `validateVBAUDTValueIdentity`，因此新夹具能让 Put 的实际序列化分支检查 foreign identity。
+- [ ] 本地运行 `go test ./internal/interpreter -run 'TestPutRejectsFixedNestedUDTArrayIdentityMismatchAtomically|TestPutRejectsMixedNestedAndFixedUDTArrayIdentityMismatchAtomically' -count=1 -v`。
+- [ ] 聚焦通过后补跑相邻三层嵌套 UDT identity、Fixed UDT array 编码与 Put 原子性测试，再运行 interpreter 包和完整 Go 测试。忽略 CI/Actions。
+
+| 工作项 | 实现/夹具修正 | 源码回读 | 本地验证 | 状态 |
+|---|---:|---:|---:|---|
+| Fixed nested UDT array identity mismatch fixture | 100% | 100% | 0% | 已提交，待本地验证 |
+| Mixed nested/fixed UDT array identity mismatch fixture | 100% | 100% | 0% | 已提交，待本地验证 |
+| Put 写入拒绝及文件/游标原子性 | 既有断言保留 | 100% | 0% | 待回归 |
+| Interpreter/全量 Go 测试 | 0% | N/A | 0% | 待执行 |
+
+**诊断边界：** 报告中的 VBA error 13 来自测试夹具调用 `SetArrayAt`，该 API 正确阻止了错误身份赋值。修复只调整测试构造方式，不改变运行时数组身份约束或生产序列化逻辑。GitHub 源码接口不能执行 Go 测试；未宣称测试通过。CI/Actions 忽略。
