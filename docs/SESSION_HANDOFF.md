@@ -1890,3 +1890,10 @@ Important newly verified contract conflict:
 - Runtime root cause: partial Clone rollback's initial attempt is performed by `NewAutomationOwnedValue`. StageBatch retried the retained Clone cleanup before closing successful peers. Reordered the error path to `closeOwnersIsolated(owners)` first, then `retryCleanupStatusMode(true, false)`. Commit: `83fadc71d6e449001954629878ae821a725b6579`.
 - Interpreter root cause: test-only lock inversion. Production Retain intentionally serializes with Close by acquiring `operationMu` before `referenceMu`. Replaced the manually held-lock orchestration with 64 simultaneous Retain/Close races; asserts either admitted Retain plus foreign-owner Close barrier, or Close-first plus rejected Retain. Removed unused scheduler import. Commits: `434f948018693437cd4f631c78b9eabca19cc03a`, `3baf191554412787d05f62afaa03225a1d4eee4e`.
 - Next: run the two focused tests, then runtime/interpreter packages, then `go test ./... -json -timeout=300s`. No local Go tests executed here; no pass claimed. Ignore CI/Actions.
+
+
+## 2026-12-26 — StageBatch cleanup-order comment follow-up
+
+- Re-read `StageBatch`, `closeOwnersIsolated`, and `retryCleanupStatusMode`; corrected two stale comments that contradicted the already-committed execution order. The implementation attempts peer cleanup before the transaction-level retry of the partial Clone rollback.
+- Comment-only commit: `fa6b83cf253eaddff20534e16dbaad35bfa28bcf`.
+- Focused tests remain unexecuted in this GitHub source interface. Next run the two focused commands in `docs/DEVELOPMENT_PLAN.md`, then affected packages and full suite. Ignore CI/Actions.
