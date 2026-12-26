@@ -11891,3 +11891,12 @@ Latest user-reported local run: full suite reports one failing typelib test and 
 Production commits:
 - COM compile fix: `c579ed65ad6e05e89fc102f61392762dae472c75`
 - Duplicate getter diagnostic: `c52f8e1bf49257c3c83582a9b4200b8dbb9e789d`
+
+
+## 2026-12-26 — Verification report is from a pre-fix source snapshot
+
+- [x] Compared the latest reported errors with the current `main` source. Both diagnostics are stale relative to the committed fixes:
+  - `internal/runtime/automation_interface_reference_windows.go`: the Dispatch/Unknown `QueryInterface` defers now only decrement `activeCalls`; they no longer access `activeCond`. The generic `NativeAutomationInterfaceReference` retains its condition-variable broadcasts.
+  - `internal/typelib/model.go`: `validatePropertyAccessorFamilies` now returns `property %q has more than one Property Get`; `Library.Validate` invokes this validation before generic member validation.
+- [x] Confirmed current `main` head is `f5cf913ba62b1a4a0b0a24f20aa3e095e2597e68`, which includes both production fixes.
+- [ ] Do not add duplicate code changes for these already-fixed reports. First synchronize the local checkout to this `main` head and rerun the targeted tests; capture `git rev-parse HEAD` alongside any subsequent failure output so the tested source revision is unambiguous.
