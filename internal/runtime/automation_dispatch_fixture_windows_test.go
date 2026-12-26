@@ -516,8 +516,10 @@ func TestNativeIDispatchInvokeFixtureReplacesDispatchByRef(t *testing.T) {
 	if initialObject.references != 2 {
 		t.Fatalf("old object's references after replacement = %d, want 2", initialObject.references)
 	}
-	if replacementObject.references != 3 {
-		t.Fatalf("new object's references after writeback = %d, want 3", replacementObject.references)
+	// The returned caller wrapper and the scope-owned staging cell each
+	// hold an independent COM reference until the scope is closed.
+	if replacementObject.references != 4 {
+		t.Fatalf("new object's references after writeback = %d, want 4", replacementObject.references)
 	}
 	returnedValue, err := VariantToAutomationValue(callerReference.value)
 	if err != nil { t.Fatal(err) }
