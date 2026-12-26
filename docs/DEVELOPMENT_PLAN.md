@@ -23099,3 +23099,14 @@ Verification boundary: source and test changes committed to `main`; Go tests wer
 - [ ] Resolve the independent E: Go build cache disk exhaustion before interpreting package-level compile failures.
 
 Reviewed remote HEAD: `54195fe7de4e2c11b7ebacd6e6be5bbdd45e067c`. No Go tests were executed in this review.
+
+
+## 2026-12-26 — Random Open Len and fixture correction
+
+- [x] Use an `AutomationValue` rather than `Long(1)` in the native ByRef test fixture.
+- [x] Seed the file-number minimum Input fixture in the memory provider.
+- [x] For Random mode only, convert Date to OLE Automation serial and use Long integer coercion; defer the upper 1..32767 check until after opening, where existing cleanup closes the stream and unregisters the number. Keep Empty/non-positive rejection before provider access and preserve sequential mode behavior.
+- [ ] Run the three focused Windows regressions and confirm compilation.
+- [ ] Retrieve the omitted 69 failure diagnostics before further triage.
+
+Verification remains pending; no Go tests were run in this editing session.
