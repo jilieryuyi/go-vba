@@ -12,6 +12,7 @@ Latest user-provided local result: `go test ./... -json -timeout=300s` failed wi
 ### Commit
 
 - `d628fa82f39957589ccf97f5993bcc41b1f3c057` — `test: stabilize native COM retry fixtures`
+- `080ed1dfdfa42685c19d39c30fd74aa19e905247` — `test: reuse stable COM fixture callbacks` (also reuses the static IUnknown/AddRef callbacks for the unexpected-output fixture instead of allocating new syscall callbacks).
 
 ### Verification / next step
 
