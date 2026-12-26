@@ -15249,3 +15249,18 @@ This change improves diagnosis only. No production code or tests were changed, a
 | Root-cause classification and runtime repair | Blocked on local raw logs | 0% |
 
 This is diagnostic metadata only. No production code or tests were changed, and no local Go test pass is claimed.
+## 2026-12-27 — Capture the complete effective Go environment
+
+- [x] Reconfirm `main` and review the diagnostic script's environment collection.
+- [x] Identify that process environment variables and a short allowlist of `go env` values do not show every effective Go setting (including values loaded from Go's environment configuration).
+- [x] Add a `go-env-all` stage invoking `go env -json`; retain the existing concise `go-env` stage and all test stages unchanged.
+- [ ] Run the updated diagnostic script locally and inspect `go-env-all.log/.exit` alongside `go-version`, `go-list`, `compile-only`, and both full-suite modes.
+- [ ] Use the first concrete failing stage and effective configuration to isolate the local failure. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Complete effective Go environment capture | Committed (`f28ffc8`) | 100% implementation |
+| Local diagnostic execution | Pending | 0% verification |
+| Root-cause classification and runtime repair | Blocked on raw local logs | 0% |
+
+This adds diagnostic output only. No production code or tests were changed, and no local Go test pass is claimed.
