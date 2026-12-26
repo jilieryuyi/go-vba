@@ -559,41 +559,12 @@ func (cell *AutomationOwnedReferenceCell) retryCleanupStatus(forceRetry bool) (c
 		// Restore failed owners ahead of the newly registered work so the next
 		// explicit retry preserves acquisition order (newest owner first).
 		if hasNewWork && (len(failed) != 0 || len(failedScopes) != 0) {
-			// The detached batch contains older obligations that already
-			// failed in this pass. Reentrant/late work is newer and still
-			// deserves its first Release attempt before this retry returns.
-			// Detach that newer batch, keep the older failures parked, and
-			// process the newer batch exactly once so transient failures are
-			// reported without immediately retrying the same callback.
-			newPending := cell.pending
-			newScopes := cell.pendingCleanup
-			cell.pending = nil
-			cell.pendingCleanup = nil
-			cell.mu.Unlock()
-
-			newFailed, newErr := closeOwnedValueList(newPending)
-			result = errors.Join(result, newErr)
-			newFailedScopes := make([]*AutomationResourceScope, 0, len(newScopes))
-			for i := len(newScopes) - 1; i >= 0; i-- {
-				if closeErr := newScopes[i].Close(); closeErr != nil {
-					result = errors.Join(result, closeErr)
-					newFailedScopes = append(newFailedScopes, newScopes[i])
-				}
-			}
-			for left, right := 0, len(newFailedScopes)-1; left < right; left, right = left+1, right-1 {
-				newFailedScopes[left], newFailedScopes[right] = newFailedScopes[right], newFailedScopes[left]
-			}
-
-			cell.mu.Lock()
-			// Failed obligations are restored in acquisition order: older
-			// detached failures first, then failures from the newer batch,
-			// then any work published reentrantly by that batch.
-			reentrantPending := cell.pending
-			reentrantScopes := cell.pendingCleanup
-			cell.pending = append(failed, newFailed...)
-			cell.pending = append(cell.pending, reentrantPending...)
-			cell.pendingCleanup = append(failedScopes, newFailedScopes...)
-			cell.pendingCleanup = append(cell.pendingCleanup, reentrantScopes...)
+			// Reentrant work is newer than the detached batch, but a failed
+			// retry must not consume it in the same call. Restore both sets in
+			// acquisition order so the next explicit pass releases the newest
+			// reentrant owner first, followed by the older failed owners.
+			cell.pending = append(failed, cell.pending...)
+			cell.pendingCleanup = append(failedScopes, cell.pendingCleanup...)
 			cell.cleanupMu.Unlock()
 			cell.mu.Unlock()
 			return false, result

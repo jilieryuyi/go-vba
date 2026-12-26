@@ -10264,3 +10264,20 @@ No CI/Actions results were consulted.
 | Focused/full Go tests | 0% | Not run in this GitHub editing environment |
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Follow-up: serialize stale native frees and defer reentrant cell owners
+
+- [x] Revalidate native event-sink registry identity after acquiring the per-state free mutex. Concurrent retry callers can snapshot the same zero-ref state before the winner unregisters it; stale waiters now return without invoking native free callbacks after the winning cleanup has completed.
+- [x] Restore the owned-reference cell retry boundary: when an older detached owner fails and a Release callback registers a newer owner, retain the newer owner for the next explicit retry instead of consuming it during the same call. Queue order remains acquisition order, so the next retry releases newest first.
+- [ ] Investigate why Commit's clone-only retry currently reports only the partial-Clone callback and does not subsequently release transaction-private staged/snapshot owners in the expected unified order. Preserve isolation from unrelated pending owner queues.
+- [ ] Verify the native concurrent-free test, reentrant cell retry test, Commit clone/owner ordering test, adjacent runtime cleanup tests, and full Go suite. Tests cannot be executed in this GitHub editing environment. Ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Native stale retry guard | 100% | Code updated; tests not run |
+| Cell reentrant-owner retry boundary | 100% | Code updated; tests not run |
+| Commit clone + private-owner ordering | 50% | Regression isolated to Commit cleanup sequencing; code investigation pending |
+| Focused/full Go tests | 0% | Not run in this GitHub editing environment |
+
+No CI/Actions results were consulted.

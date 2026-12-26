@@ -601,6 +601,16 @@ func nativeEventFreeSinkState(state *nativeAutomationEventSinkState) error {
 	}
 	state.freeMu.Lock()
 	defer state.freeMu.Unlock()
+	// Retry callers snapshot the registry before taking freeMu. A concurrent
+	// retry may therefore arrive here with a stale state pointer after the
+	// winning pass has already freed both allocations and unregistered it.
+	// Revalidate identity under the per-state gate before invoking native free.
+	nativeAutomationEventSinks.RLock()
+	registered := nativeAutomationEventSinks.items[state.pointer] == state
+	nativeAutomationEventSinks.RUnlock()
+	if !registered {
+		return nil
+	}
 	if !state.vtableFreed {
 		if err := nativeEventFreeCall(state.vtableStorage); err != nil {
 			return fmt.Errorf("free event sink vtable: %w", err)
