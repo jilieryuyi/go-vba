@@ -1,3 +1,24 @@
+## 2026-12-26 — Restore Random Loc as last completed Get/Put record
+
+The new failures expose a semantic regression introduced by the earlier change that assigned `file.lastLoc = record - 1` in `SeekFileRecord`. Random `Loc` is the last successfully completed Get/Put record, not the record immediately preceding the current cursor. Seek changes the cursor only and must preserve Loc, including after failed positioning and successful retry. This is also required by the existing retry/restore tests and numeric-string Seek test.
+
+### BN. Preserve Random Loc across Seek
+
+- [x] Remove the `lastLoc = record - 1` mutation from `SeekFileRecord`.
+- [x] Restore the focused documented-position test to expect Loc 0 after seeking to record 2 before any Get/Put.
+- [x] Confirm retry/restore tests already assert prior Loc survives both failed and successful Seek attempts; no changes needed to those assertions.
+- [ ] Run focused Random Seek/Loc tests with `-count=1`, then interpreter package and full suite.
+
+| Work item | Code status | Local verification | Progress |
+|---|---|---|---:|
+| Random Loc semantics | Seek no longer mutates last completed Get/Put record | Pending | Code 100%; test pending |
+| Failed Seek and retry Loc preservation | No extra mutation path remains in SeekFileRecord | Pending | Static review 100%; test pending |
+| Other 44 failures | Full diagnostics omitted | Pending fresh run | 0% |
+
+No Go tests were executed in this GitHub editing session. CI/Actions remain ignored; no test pass is claimed.
+
+---
+
 ## 2026-12-26 — Correct Close unopened-number expectation; reconcile stale Random failures
 
 Re-inspection of current remote `main` against the repeated report establishes:
