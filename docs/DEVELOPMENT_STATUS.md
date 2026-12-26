@@ -4839,3 +4839,25 @@ Runtime verification remains pending; no Go tests were run in this GitHub editin
 - Verification: remote diff reviewed; Go tests and gofmt were not executable in this GitHub editing session. The regression is committed but not yet run. Do not treat this as a passing test result. CI/Actions ignored.
 
 Follow-up review of the targeted retry implementation found and corrected a queue-detach detail: when a specific Clone scope is selected, the generic full-queue clear must not run. The unrelated deferred scopes now remain in pendingCloneCleanup with their original order records. Commit: d6fbb8f3. The new regression checks both that the older scope is not retried early and that it remains queued for explicit retry.
+
+
+## 2026-12-27 — Current main-branch continuation checkpoint
+
+- [x] Confirmed repository write access and default branch `main`.
+- [x] Reconciled current remote checkpoint before this status update: `f6d787968c6164cb1f158952da3dcb96f43bed47`.
+- [x] Re-read `docs/DEVELOPMENT_PLAN.md` and the committed `scripts/diagnose-go-tests.ps1`; no duplicate diagnostic script or test file was introduced.
+- [x] Carried forward the latest known local result: `go test ./... -json -timeout=300s` exit 1, zero failing test cases, zero retained output.
+- [ ] Obtain the raw diagnostic ZIP or first failing stage's stdout, stderr, and exit-code files from the exact Windows checkout.
+- [ ] Establish checkout HEAD/status and the first failing layer (toolchain/environment, package loading, compile-only build, process startup, or test execution).
+- [ ] Make only an evidence-backed correction and place any regression in the existing test file for that module.
+- [ ] Run focused, affected-package, and full local tests; record exact outcomes.
+
+| Item | Status | Progress |
+|---|---|---:|
+| Main branch / repository access | Confirmed | 100% |
+| Existing diagnostic script | Committed; local run pending | 100% implementation |
+| Zero-output exit-1 root cause | Blocked on raw logs | 0% |
+| Source/test correction | No actionable defect yet | 0% |
+| Local Go verification | Pending | 0% |
+
+No Go test pass is claimed. CI/Actions are ignored.
