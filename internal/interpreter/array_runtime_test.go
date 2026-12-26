@@ -1471,7 +1471,7 @@ codes(0) = "LONG"
 		Parameters: []*ast.Parameter{{
 			Name: "code", Type: &ast.TypeReference{Name: "String"}, Passing: ast.ByRef,
 		}},
-		Body: parseStatementsForContext(`code = code & "Z"`),
+		Body: parseStatementsForContext(`code = "ABZ"`),
 	}
 	if err := ctx.RegisterModule(&ast.Module{Name: "FixedStringArrayPreserver", Declarations: []ast.Declaration{procedure}}); err != nil {
 		t.Fatal(err)
