@@ -4465,3 +4465,22 @@ Latest user-provided summary: `go test ./... -json -timeout=300s` reports 41 fai
 | Remaining 40 reported failures | No diagnostics supplied | 0% | Await complete failure output |
 
 Next, run the focused test `go test ./internal/interpreter -run '^TestBinarySeekDoesNotExtendReadOnlyFile$' -count=1 -v` against the exact current `main` checkout (`815d032582e5fca40a207c4a66317b967e95213a` or a descendant). If it fails, retain the complete assertion output and report `git rev-parse HEAD` and `git status --short`; then fix the demonstrated source or fixture issue in the existing file-I/O module tests. After that, collect all remaining failure diagnostics. No Go tests were run in this GitHub editing session. CI/Actions are ignored.
+
+
+## 2026-12-26 — Fix Binary Loc after explicit Seek and boundary fixture
+
+Latest user-local run: 38 failing tests; the retained Binary Loc failures showed:
+- After a successful Binary Get followed by explicit Seek to byte 1, Loc incorrectly returned the prior Get boundary (3) instead of the new zero-based byte offset (0).
+- The Long-boundary unit test seeded lastLoc but did not enable the preserved-position path, so Loc queried the provider's default cursor and overwrote the test value with zero.
+
+Changes on main:
+- [x] Successful explicit Binary Seek now publishes the resulting zero-based byte offset into lastLoc and preserves it for subsequent Loc queries.
+- [x] The boundary test explicitly enables the published-position path, so it tests the Long boundary rather than the provider cursor.
+- [ ] Run focused Loc/Seek tests locally.
+- [ ] Re-run the full suite and collect diagnostics for the remaining failures.
+
+Commits:
+- 8d3b903d — publish Binary Loc after explicit Seek.
+- 43a78394 — cover published Binary Loc boundaries.
+
+No Go tests were run in this GitHub editing session. Runtime verification remains pending; CI/Actions are ignored.
