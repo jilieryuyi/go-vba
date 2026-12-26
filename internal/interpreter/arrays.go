@@ -444,14 +444,18 @@ func (c *EvaluationContext) executeErase(statement *ast.EraseStatement) (resultE
 
 // buildOwnedArrayResult gives the result an independent owned reference
 // for each object argument, then transfers those leases into the array.
-func buildOwnedArrayResult(values []runtime.Variant, lower int64) (runtime.Variant, error) {
+func buildOwnedArrayResult(context *EvaluationContext, values []runtime.Variant, lower int64) (runtime.Variant, error) {
 	owned := make([]runtime.Variant, len(values))
 	for i := range values {
 		cloned, err := runtime.CloneOwnedObjectReferences(values[i])
 		if err != nil {
 			var cleanupErr error
 			for j := i - 1; j >= 0; j-- {
-				cleanupErr = errors.Join(cleanupErr, runtime.CloseOwnedObjectReferences(owned[j]))
+				if context != nil {
+					cleanupErr = errors.Join(cleanupErr, context.releaseAssignmentTemporary(owned[j]))
+				} else {
+					cleanupErr = errors.Join(cleanupErr, closeOwnedObjectReferencesSafely(owned[j]))
+				}
 			}
 			return runtime.Variant{}, errors.Join(fmt.Errorf("retain Array argument %d: %w", i+1, err), cleanupErr)
 		}
@@ -491,7 +495,7 @@ func (c *EvaluationContext) evaluateArrayBuiltin(name string, arguments []*ast.A
 		}
 		// Retain each evaluated element independently, then transfer those
 		// owned values into the result array without a metadata-dropping Clone.
-		result, cloneErr := buildOwnedArrayResult(values, int64(c.Options.Base))
+		result, cloneErr := buildOwnedArrayResult(c, values, int64(c.Options.Base))
 		cleanupErr := releaseEvaluatedValues()
 		if cloneErr != nil {
 			return runtime.Variant{}, true, errors.Join(cloneErr, cleanupErr)
