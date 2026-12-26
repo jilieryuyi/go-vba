@@ -11335,3 +11335,28 @@ Latest user-provided local result: 131 failures. Retained diagnostics:
 Commit: `3adbf930` — test: fix native Invoke fixture edge cases.
 
 No production code changes. No test pass is claimed.
+
+## 2026-12-26 — Strengthen Windows COM fixture lifetime and malformed SAFEARRAY setup
+
+Follow-up review of the previous three fixes found two remaining fixture-quality issues:
+
+- The prior VT_INT change still inserted the element with SafeArrayPutElement. OLE Automation may canonicalize a VT_INT value during VariantCopy, which can turn it back into VT_I4 before the decoder sees it. The test now inserts a normal I4, then changes the stored second VARIANT's VARTYPE to VT_INT through SafeArrayAccessData / SafeArrayUnaccessData. This preserves a valid-but-unsupported VARTYPE in the actual SAFEARRAY payload.
+- The dispatch fixture state map previously retained only a uintptr key and state value. A uintptr does not keep the pointed-to Go object alive. The fixture state now has a typed `fixtureObject` root populated by both dispatch and unknown fixture constructors, so the object and its embedded test vtable remain reachable while a cleanup closure retains only a native uintptr.
+- Updated the compensation Release retry test to use the registered fixture constructor as well, removing its stack-eligible raw object.
+
+### Status
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Preserve VT_INT in SAFEARRAY storage | 100% | Windows test pending |
+| Keep native dispatch/unknown fixture object rooted | 100% | Windows tests pending |
+| Compensation retry fixture lifetime | 100% | Windows test pending |
+| Focused Windows tests | 0% | Not run in GitHub editing environment |
+| Full `go test ./... -json -timeout=300s` | 0% | Not run |
+
+Commits:
+- `a340a89e` — expose SAFEARRAY data access procedures
+- `d23660ee` — retain native fixture roots and preserve VT_INT
+- `22978ad0` — keep dispatch fixture objects GC reachable
+
+No production behavior changes. These are test-fixture correctness changes; do not mark the reported tests passing until the user runs them on Windows/amd64. Ignore CI/Actions.
