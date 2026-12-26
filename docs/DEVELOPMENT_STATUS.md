@@ -3354,3 +3354,34 @@ The test registers `RecordCycleNode0..2` using `RegisterBuiltinFunction`, then c
 | Go tests | Not run through GitHub editing tools; current user report has 145 failures | Pending |
 
 No production code or test assertions were changed in this round. No CI/Actions status is used and no local Go test pass is claimed.
+
+
+## 2026-12-26 — Dispatch writeback terminal status and snapshot fixture ownership
+
+Latest user-provided test report: 142 failures, with three retained examples:
+- Dispatch lease acquisition failure left the status as `bound` although WriteBack had entered its publication phase and failed before any destination write.
+- A lifecycle expiry occurring after set-wide preflight but before the individual destination write was not revalidated at the lease boundary; status likewise remained `bound`.
+- Runtime Commit cleanup did not emit the expected begin-snapshot Release callbacks.
+
+### Dispatch production correction
+
+Commit `a6e1937eed0d42b6b2756ad00713a85b31910b71` (`fix(runtime): report dispatch lease writeback failures`) changes the per-reference lease path to revalidate lifecycle after lease acquisition and locked-revision validation, immediately before the destination Write callback. If lease acquisition or this final validation fails before any write, WriteBack now records terminal `WriteBackFailed`, closes the set, and creates no compensation. Batch-domain acquisition failures receive the same terminal status. Earlier set-wide preflight and conversion failures remain retryable/bound because publication has not begun.
+
+Commit `c392374e7b4e71dfd0b919103c1006bd177c033a` (`test(runtime): cover expiry under dispatch write lease`) updates the existing expiry fixtures to implement a write lease, so the expiry-at-third-validation case exercises the actual post-acquisition guard. Existing tests still assert that no write and no compensation occur.
+
+### Runtime snapshot cleanup fixture correction
+
+Commit `68d1afcc7d62af9db8b40368e5bdc8a7c9c1de93` (`test(runtime): model begin snapshot clone ownership`) fixes the existing Commit cleanup test fixture. `NewAutomationOwnedReferenceCell` adopts its initial value; `BeginAutomationOwnedReferenceTransaction` then performs exactly one independent Clone for each begin-time snapshot. The old fixture inserted an extra wrapper layer (`initialSource -> cellOwner -> snapshot`) even though the transaction performs only one Clone, so the snapshot owner actually held `cellOwner` and could never invoke the `snapshot-A/B` callbacks expected by the assertion. The fixture now adopts `cellOwnerA/B` directly, making the transaction's single snapshot Clone produce the observable `snapshot-A/B` owners. Production snapshot cleanup code was not changed.
+
+### Progress
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Dispatch single-domain batch lease | Earlier fixture order correction committed; new writeback status/lifecycle fix committed; local verification pending | Implementation 100%; verification pending |
+| Runtime Commit snapshot cleanup | Existing regression fixture corrected to match Adopt + one Begin Clone semantics; local test pending | Fixture correction 100%; production diagnosis pending |
+| ClassHost typed object-array CAS cleanup | Prior AddRef/Release imbalance still needs a fresh non-omitted report and ownership trace | Diagnosis 86%; fix 0% |
+| Failed Class_Initialize cleanup | Prior Static duplicate cleanup still needs a fresh non-omitted report and Context.Close/root-subtree trace | Diagnosis 88%; fix 0% |
+| Three-instance mutual cycle | Prior Class_Terminate callback lookup issue still needs a fresh non-omitted report | Diagnosis 35%; fix 0% |
+| Go tests | Not run through GitHub editing tools; latest user report has 142 failures | Pending |
+
+No CI/Actions result is used. The three code/test commits above are not claimed as locally verified.
