@@ -4243,3 +4243,31 @@ Both must reject the same `VT_DECIMAL | VT_BYREF` descriptor. The test also clos
 Commit: `caa9e8c45c936763e2a41227cf2ad697ebfc382c`.
 
 Implementation and regression coverage are committed; local Windows test verification remains 0%. The prior report's `E:\\go-build` disk exhaustion remains an external blocker. CI/Actions ignored.
+
+
+## 2026-12-26 — Correct the over-restrictive Decimal and Property Put changes
+
+The latest supplied local run showed that two earlier changes contradicted existing supported behavior:
+
+- Native Decimal ByRef already has a 16-byte OLE DECIMAL round-trip test and a full-structure [out] zeroing test. Restored the 16-byte allocation and Decimal write path; the existing Decimal read and InitializeOutput paths remain intact.
+- The generic argument-mapping integration test intentionally includes `parameter "Value", property value`, while the native IDispatch Property Put test expects only `property value`. Added an explicit `OmitParameterName` diagnostic flag. Generic enrichment leaves it false; native Invoke sets it for a Property Put value slot. Structured metadata still retains the formal name.
+
+The unsupported-type regression now checks VT_RECORD (0x24), not Decimal, and covers both initialized and uninitialized builders.
+
+Commits in this correction pass:
+- `47285971` — restore native Decimal ByRef support.
+- `671eae4d` — add explicit property-value parameter-name formatting metadata.
+- `96067f68` — set native Invoke's role-only formatting flag.
+- `6b0fdf77` — test explicit native property-value name omission.
+- `9a9b76f0` — keep unsupported-type coverage on VT_RECORD.
+
+| Work item | Code | Test coverage | Local test execution |
+|---|---:|---:|---:|
+| Decimal native ByRef read/write/layout | 100% | Existing round-trip test | 0% |
+| Decimal output structure zeroing | Existing code | Existing test | 0% |
+| VT_RECORD rejection | 100% | Both builder entry points | 0% |
+| Generic Property Put diagnostic | 100% | Existing integration test | 0% |
+| Native Property Put diagnostic | 100% | Existing Windows Invoke test | 0% |
+| Full runtime / repository suite | — | — | 0%; build disk full |
+
+No Go tests were run here. The supplied `E:\\go-build` no-space error remains an independent environment blocker. CI/Actions are ignored.
