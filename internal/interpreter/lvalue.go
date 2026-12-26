@@ -1481,6 +1481,13 @@ func (c *EvaluationContext) resolveUDTFieldParentCached(expression ast.Expressio
 		// boundary when the Host object precedes the UDT in the chain.
 		cell, cellErr := c.resolveLValueCached(node, cache)
 		if cellErr != nil {
+			// A non-assignable Host property can still be a valid intermediate
+			// Object receiver (for example, application.Document.Item(1)).
+			// Let the enclosing indexed-member resolver evaluate that value;
+			// only genuine read/evaluation failures should abort this fallback.
+			if errors.Is(cellErr, ErrUnsupportedMember) || errors.Is(cellErr, ErrInvalidAssignment) {
+				return nil, ErrNotUDTFieldTarget
+			}
 			return nil, cellErr
 		}
 		value, valueErr := currentLValueValue(cell, cache)
