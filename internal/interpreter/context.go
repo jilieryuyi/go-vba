@@ -6550,7 +6550,13 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 		for {
 			ch, err := readByte()
 			if errors.Is(err, io.EOF) {
-				return runtime.Variant{}, fmt.Errorf("%w: unterminated numeric field", ErrInputPastEnd)
+				// Preserve the established floating-point Input # behavior:
+				// a complete decimal/exponent lexeme can end at EOF. Plain
+				// integer lexemes still require an explicit field terminator.
+				if !strings.ContainsAny(numeric.String(), ".eE") {
+					return runtime.Variant{}, fmt.Errorf("%w: unterminated numeric field", ErrInputPastEnd)
+				}
+				break
 			}
 			if err != nil {
 				return runtime.Variant{}, err
