@@ -1800,6 +1800,9 @@ func TestEnvironmentOwnsCOMReferencesAcrossDeclareAssignAndClose(t *testing.T) {
 func TestCloseOwnedSubtreeDefersFailedChildRetryUntilLaterPass(t *testing.T) {
 	state := &environmentOwnedObjectState{failNext: 1}
 	parent := NewEnvironment()
+	if err := parent.Declare("parentItem", runtime.ObjectValue(&environmentOwnedObject{state: state}), false); err != nil {
+		t.Fatalf("declare parent object: %v", err)
+	}
 	child, err := NewChildEnvironmentChecked(parent)
 	if err != nil {
 		t.Fatalf("create child: %v", err)
@@ -1814,16 +1817,19 @@ func TestCloseOwnedSubtreeDefersFailedChildRetryUntilLaterPass(t *testing.T) {
 		t.Fatalf("first parent subtree close = %v, want ErrEnvironmentCleanupPending", err)
 	}
 	if state.releases != 0 {
-		t.Fatalf("child Release was retried in the same pass: %d successful releases", state.releases)
+		t.Fatalf("first subtree pass released %d objects; want no child retry or parent release", state.releases)
 	}
 	if child.closeComplete.Load() {
 		t.Fatal("child marked complete after its failed first cleanup")
 	}
+	if parent.closeComplete.Load() {
+		t.Fatal("parent marked complete while child cleanup remains pending")
+	}
 	if err := parent.CloseOwnedSubtree(); err != nil {
 		t.Fatalf("later parent subtree retry: %v", err)
 	}
-	if state.releases != 1 {
-		t.Fatalf("successful child releases after later pass = %d, want 1", state.releases)
+	if state.releases != 2 {
+		t.Fatalf("successful child and parent releases after later pass = %d, want 2", state.releases)
 	}
 }
 
