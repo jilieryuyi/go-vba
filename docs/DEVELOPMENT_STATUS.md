@@ -2869,3 +2869,18 @@ No Go tests were executed through the GitHub source interface. CI/Actions are ig
 Reviewed the isolated cleanup and retry paths and corrected two stale comments in `internal/runtime/automation_owned_reference.go`. They now match the actual order: the failed Clone's initial rollback attempt, successful peer cleanup, then the retained partial-Clone retry. The existing multi-panic test also checks both panic causes, one initial attempt per obligation, and one retry per retained obligation.
 
 No behavioral code changed in this follow-up. Focused Runtime/Interpreter tests and package/full-suite verification remain pending; no test pass is claimed. CI/Actions are ignored.
+
+
+## 2026-12-26 — StageBatch retry-boundary correction
+
+A source audit against the existing tests found that the previous ordering correction still retried the partial Clone scope unconditionally after releasing successful peers. That contradicted the explicit-retry contract already asserted by `TestAutomationOwnedReferenceStageBatchCloneFailureDefersPartialRollbackRetry`, the mixed-cleanup test, and the multiple-panic test.
+
+The retry is now conditional: it is allowed only when Commit was rejected during this StageBatch's in-flight Clone, no cleanup callback was active when the batch was admitted, and the Clone cleanup failed without a panic. Ordinary StageBatch failures and panic scopes remain queued for explicit `RetryCleanup`; cleanup activity that began before admission cannot authorize a duplicate attempt.
+
+| Work item | Code status | Verification |
+|---|---|---|
+| StageBatch explicit retry boundary | Corrected | Source reviewed; focused tests pending |
+| Concurrent Commit exceptional retry | Narrowed to documented conditions | Dedicated regression coverage pending |
+| Runtime/full suite | Pending | Not run here |
+
+No Go tests were run in this pass. No pass is claimed. CI/Actions are ignored.
