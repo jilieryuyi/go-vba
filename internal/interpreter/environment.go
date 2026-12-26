@@ -134,6 +134,7 @@ type variable struct {
 	arrayFixed                    bool
 	arrayDeclared                 bool
 	arrayRank                     int
+	arrayRankMutableAlias         bool
 	arrayElementDefault           runtime.Variant
 	arrayElementFixedStringLength int
 	fixedStringLength             int
@@ -205,6 +206,7 @@ func (v *variable) stagedCopy() *variable {
 		arrayFixed:                    v.arrayFixed,
 		arrayDeclared:                 v.arrayDeclared,
 		arrayRank:                     v.arrayRank,
+		arrayRankMutableAlias:         v.arrayRankMutableAlias,
 		arrayElementDefault:           v.arrayElementDefault,
 		arrayElementFixedStringLength: v.arrayElementFixedStringLength,
 		fixedStringLength:             v.fixedStringLength,
