@@ -1,3 +1,25 @@
+## 2026-12-26 — Follow-up: COM fixture Release slot and interpreter ownership regressions
+
+Latest user-provided local result remains 135 failing tests. Retained failures: unexpected QueryInterface output cleanup fixture still observes a NULL Release slot; typed object-array CAS conflict has one unmatched owned clone; failed Class_Initialize cleanup invokes field/static owners more often than the contract permits.
+
+### Changes in this pass
+
+- [x] Corrected the unexpected-output fixture to restore and assert the embedded `ownedVTable[2]` field directly. The fixture uses a three-slot embedded table and keeps its backing object alive; directly assigning the field avoids relying on a uintptr-derived address for the write/read assertion.
+- [ ] Verify on Windows/amd64. No tests were run during this editing pass.
+
+### Remaining investigation
+
+- Typed object-array conflict: `hostProcedureStage.assignAndPublish` clones the complete candidate Variant tree with `runtime.CloneOwnedObjectReferencesFor`, then publishes it through `publishStagedAliasGroup`; failed publication closes `next`, and `closeOwned` closes current/original/retired/source snapshots. Runtime cloning uses `objectReferenceTransaction` to track acquired leases. The observed AddRef=5 versus Release=4 suggests one candidate leaf is not represented by the final stage ownership roots. Next trace the indexed-array write's intermediate Variant roots and alias-group publication/rollback to identify which exact tree leaf loses its cleanup root; do not add a compensating blind Release.
+
+- Failed Class_Initialize cleanup: `finishDisposeUnderGuard` closes each registered Static Environment via `closeClassEnvironment`, then calls `cleanupInitializationArguments`, and constructor rollback closes field locals separately. `Environment.CloseOwnedSubtree` deliberately tracks prior subtree attempts and avoids retrying children already failed earlier in a pass. The observed order starts `staticB staticB staticA staticA` before fields, which points to duplicate cleanup registration/ownership edges before the class disposal loop, not simply the final context retry. Trace procedure activation frame ownership, Static parent/child links, and any context pending-frame cleanup registration; retain the one-retry-per-owner lifecycle semantics.
+
+- Windows unexpected QueryInterface output: the latest test-only commit changes the restoration to direct embedded-field assignment; it remains unverified until the focused Windows test runs.
+
+### Commits
+
+- 7fb0c7bdde071d7e5dc40af71dcf56a25c2c0b1b — test: restore unexpected COM fixture Release slot directly
+
+---
 ## 2026-12-26 — Correct remaining Windows COM fixture IID and Release-slot writes
 
 Latest user-provided local result: go test ./... -json -timeout=300s failed with 135 tests. The three retained failures were two incomplete custom-IID requests and two retry fixtures whose embedded Release slot restoration was not visible at the address dereferenced by native cleanup.
