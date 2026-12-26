@@ -323,3 +323,6 @@ No production or test source was changed in this checkpoint. No Go tests were ru
 | Runtime package and full-suite verification | Prepared | 0% | Pending |
 
 The new assertions are committed but have not been executed in this remote GitHub editing session. No Go test pass is claimed. CI/Actions are ignored.
+
+
+- [x] Follow-up review: keep the transaction mutex released before any fatal test assertion, including the initial pending-scope cardinality check (`182604c423f364e2ac342e0b0f9f36b8e1c19a6c`).
