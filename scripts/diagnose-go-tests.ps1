@@ -50,6 +50,8 @@ function Invoke-Captured {
         $exitCode = 127
         $stdoutText = ""
         $stderrText = "ERROR: executable not found on PATH: $Executable"
+        Set-Content -Encoding UTF8 -Path $stdoutPath -Value ""
+        Set-Content -Encoding UTF8 -Path $stderrPath -Value $stderrText
     } else {
         try {
             Set-Content -Encoding UTF8 -Path $stdoutPath -Value ""
