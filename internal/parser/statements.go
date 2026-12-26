@@ -464,12 +464,14 @@ func (p *Parser) parseWriteFileStatement() ast.Statement {
 		p.errorAt(p.peek(), diagPAR102, "expected file number followed by comma in Write #")
 		return nil
 	}
-	p.advance()
+	comma := p.advance()
 	stmt := &ast.WriteFileStatement{FileNumber: number}
 	if p.peek().Kind == token.Newline || p.peek().Kind == token.EOF ||
 		p.peek().Kind == token.Colon || p.peek().Kind == token.Comment {
-		p.errorAt(p.peek(), diagPAR102, "expected value in Write # field list")
-		return nil
+		// Write # with an empty output list writes an empty record. Keep the
+		// required comma, but do not require a value after it.
+		stmt.NodeBase = ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: comma.Span.End}}
+		return stmt
 	}
 	for {
 		value := p.parse(0)
