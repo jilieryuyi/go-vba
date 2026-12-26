@@ -4856,7 +4856,7 @@ func (o *classInstance) finishDisposeUnderGuard() error {
 			o.staticLocalsMu.Unlock()
 			continue
 		}
-		if err := closeClassEnvironment(environment, fmt.Sprintf("release Static locals of %s", o.class.module.Name)); err != nil {
+		if err := closeClassEnvironment(environment, fmt.Sprintf("release Static locals of %s", o.className())); err != nil {
 			cleanupErr = errors.Join(cleanupErr, err)
 			continue
 		}
@@ -4870,7 +4870,7 @@ func (o *classInstance) finishDisposeUnderGuard() error {
 	fields := o.fields
 	o.staticLocalsMu.Unlock()
 	if fields != nil {
-		if err := closeClassEnvironment(fields, fmt.Sprintf("release fields of %s", o.class.module.Name)); err != nil {
+		if err := closeClassEnvironment(fields, fmt.Sprintf("release fields of %s", o.className())); err != nil {
 			cleanupErr = errors.Join(cleanupErr, err)
 		} else {
 			o.staticLocalsMu.Lock()

@@ -10152,3 +10152,20 @@ No CI/Actions results were consulted.
 | Focused/full Go tests | 0% | Not run |
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Follow-up: concurrent Static disposal and qualified object declarations
+
+- [x] Make disposal diagnostics use the nil-safe `className()` helper when closing procedure Static scopes and instance fields. The concurrent Static publication tests construct a minimal classInstance without a class definition; teardown previously dereferenced `o.class.module.Name` while formatting a cleanup label and converted that into a disposal panic.
+- [x] Resolve the full `TypeReference` through `declaredClassDefinition` in `variableDefaultForType` before rejecting a named declaration type. Project-qualified class declarations can live in a referenced EvaluationContext and therefore are intentionally absent from the consumer's local `classes` map; they still require a Nothing-initialized object slot.
+- [ ] Re-run the two concurrent Static disposal tests and `TestQualifiedObjectAssignmentChecksReferencedProjectIdentity`, then the full Go suite. Go tests are not executable in this GitHub editing environment; no pass is claimed. Ignore CI/Actions.
+- [ ] Continue the remaining reported failures and the separate three-instance concurrent cycle cleanup investigation.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Concurrent Static Environment disposal nil safety | 100% | Cleanup labels now use nil-safe className; execution pending |
+| Project-qualified class object declaration default | 100% | Full TypeReference resolver used; execution pending |
+| Three-instance concurrent cycle cleanup | 70% | Not changed |
+| Focused/full Go tests | 0% | Not run |
+
+No CI/Actions results were consulted.

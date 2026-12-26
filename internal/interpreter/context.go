@@ -2314,7 +2314,11 @@ func (c *EvaluationContext) variableDefaultForType(reference *ast.TypeReference,
 		return runtime.Long(0), runtime.LongKind, true, nil
 	}
 	key := normalizeIdentifier(reference.Name)
-	if _, exists := c.classes[key]; exists {
+	// A project-qualified class reference may resolve through a referenced
+	// EvaluationContext rather than this context's local class registry.
+	// Resolve the complete TypeReference before treating it as an unknown
+	// declaration type; the returned value is still a Nothing object slot.
+	if c.declaredClassDefinition(reference) != nil {
 		return runtime.Nothing(), runtime.NothingKind, false, nil
 	}
 	if _, exists := c.externalObjectTypes[key]; exists {
