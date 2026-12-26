@@ -1,11 +1,34 @@
 [CmdletBinding()]
 param(
-    [string]$OutputDirectory = (Join-Path ([System.IO.Path]::GetTempPath()) ("go-vba-test-diagnostics-" + (Get-Date -Format "yyyyMMdd-HHmmss")))
+    [string]$OutputDirectory = (Join-Path ([System.IO.Path]::GetTempPath()) ("go-vba-test-diagnostics-" + (Get-Date -Format "yyyyMMdd-HHmmss"))),
+    [string]$GoCacheDirectory = ""
 )
 
 $ErrorActionPreference = "Continue"
 $script:StageResults = New-Object System.Collections.Generic.List[object]
 New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
+
+# Use a fresh diagnostic cache so a previously full GOCACHE (for example E:\go-build)
+# does not prevent package loading or compilation. Never delete or modify an existing cache.
+$script:OriginalGoCache = $env:GOCACHE
+$script:SelectedGoCache = $null
+if (-not [string]::IsNullOrWhiteSpace($GoCacheDirectory)) {
+    $script:SelectedGoCache = [System.IO.Path]::GetFullPath($GoCacheDirectory)
+    New-Item -ItemType Directory -Force -Path $script:SelectedGoCache | Out-Null
+} else {
+    $cacheDrive = Get-PSDrive -PSProvider FileSystem |
+        Where-Object { $null -ne $_.Free -and $_.Free -ge 2GB } |
+        Sort-Object -Property Free -Descending |
+        Select-Object -First 1
+    if ($null -ne $cacheDrive) {
+        $cacheRoot = Join-Path $cacheDrive.Root "go-vba-diagnostic-cache"
+        $script:SelectedGoCache = Join-Path $cacheRoot (Get-Date -Format "yyyyMMdd-HHmmss")
+        New-Item -ItemType Directory -Force -Path $script:SelectedGoCache | Out-Null
+    }
+}
+if (-not [string]::IsNullOrWhiteSpace($script:SelectedGoCache)) {
+    $env:GOCACHE = $script:SelectedGoCache
+}
 
 function Invoke-Captured {
     param(
@@ -63,6 +86,9 @@ function Invoke-Captured {
     "POWERSHELL_VERSION=$($PSVersionTable.PSVersion)"
     "POWERSHELL_EDITION=$($PSVersionTable.PSEdition)"
     "PROCESS_ARCHITECTURE=$([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture)"
+    "GOCACHE_ORIGINAL=$($script:OriginalGoCache)"
+    "GOCACHE_EFFECTIVE=$($env:GOCACHE)"
+    "GOCACHE_AUTO_SELECTED=$(-not [string]::IsNullOrWhiteSpace($script:SelectedGoCache))"
     "HEAD=$(& git rev-parse HEAD 2>&1)"
     "GIT_STATUS_BEGIN"
     (& git status --short 2>&1)
@@ -118,3 +144,8 @@ try {
     Write-Warning "Could not create diagnostic archive: $_"
 }
 Write-Host "Share the ZIP (or checkout.log plus every .log and .exit file); do not share only the test summary."
+if ([string]::IsNullOrWhiteSpace($script:SelectedGoCache)) {
+    Write-Warning "No filesystem volume had at least 2 GiB free; the existing GOCACHE was retained. Supply -GoCacheDirectory on a volume with sufficient space."
+} else {
+    Write-Host ("Diagnostic GOCACHE: {0}" -f $script:SelectedGoCache)
+}
