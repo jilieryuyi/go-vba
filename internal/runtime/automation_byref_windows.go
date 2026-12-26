@@ -529,7 +529,26 @@ func (argument *NativeAutomationByRefArgument) sync() error {
 		if argument.writeback != nil {
 			converted, err := AutomationValueToVariant(value)
 			if err == nil { err = writeNativeAutomationByRefCallback(argument.writeback, converted) }
-			if err != nil { return err }
+			if err != nil {
+				// The host rejected publication. Roll back the independently
+				// owned staging-cell clone and release the adopted native output
+				// now, rather than retaining two unreachable references until
+				// the enclosing scope eventually closes.
+				var cleanupErr error
+				if argument.pendingDispatchValue != nil {
+					cleanupErr = closeNativeAutomationDispatchValue(*argument.pendingDispatchValue)
+					if cleanupErr == nil { argument.pendingDispatchValue = nil }
+				}
+				if cleanupErr == nil && argument.pendingDispatchCellWritten {
+					cleanupErr = writeAutomationReference(argument.cell, AutomationValue{VARTYPE: AutomationVTDispatch})
+					if cleanupErr == nil { argument.pendingDispatchCellWritten = false }
+				}
+				if cleanupErr == nil {
+					argument.dispatchSynced = true
+					argument.syncComplete = true
+				}
+				return errors.Join(err, cleanupErr)
+			}
 		}
 		// The caller's Variant reference receives this wrapper through Writeback;
 		// the owned staging cell has already cloned its own independent copy.
