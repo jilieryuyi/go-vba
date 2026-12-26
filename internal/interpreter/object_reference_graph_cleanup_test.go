@@ -37,12 +37,14 @@ func TestEnvironmentReplacesNestedObjectReferenceGraphAndRetriesFailedRelease(t 
 	}
 
 	// The replacement is committed after acquiring its references. One old
-	// array element deliberately fails Release while the other is still closed.
+	// array element deliberately fails Release while the other closes successfully.
+	// The failed Release remains outstanding; the successful one decrements the
+	// live clone count, so the new graph (2) plus one pending old reference = 3.
 	if err := cell.assignValue(newUDT, ast.LetAssignment); err == nil {
 		t.Fatal("expected one failed Release while replacing the array with a UDT")
 	}
-	if state.clones != 4 {
-		t.Fatalf("AddRef count after replacement = %d, want 4", state.clones)
+	if state.clones != 3 {
+		t.Fatalf("outstanding references after replacement = %d, want 3 (new graph + failed old Release)", state.clones)
 	}
 	if state.releases != 1 {
 		t.Fatalf("successful old-graph Releases before retry = %d, want 1", state.releases)
