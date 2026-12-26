@@ -1,3 +1,45 @@
+## 2026-12-26 — Triage latest 130-failure local run
+
+Latest user-provided local result: `go test ./... -json -timeout=300s` failed with 130 tests. Three retained failures are recorded below. CI/Actions are ignored.
+
+### A. Host typed object-array CAS conflict
+
+- [x] Re-read `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences`, the owned-object test doubles, and `classInstance.invokeNamedProcedure`.
+- [x] Confirmed Host-backed staged ByRef array cells are created with `temporary: reference == nil`, while the common `cleanupTemporaryArgumentCells` deliberately skips every non-temporary cell. Their array snapshot/staged-group clones are therefore not covered by that cleanup pass.
+- [ ] Trace each owned clone in `referenceSnapshots`, `stagedReferenceGroup.original/value`, and each alias cell through success, CAS conflict, and failed Release retry. Add one transaction-owned cleanup record for every acquired clone and retain failed records on the instance/context. Do not simply mark every cell temporary until the group-level clone owners are accounted for.
+
+### B. Failed Class_Initialize aggregate cleanup
+
+- [x] Re-read the fixture and disposal path. The unexpected repeated attempts are concentrated on method Static values; field values have fewer duplicate attempts.
+- [x] Confirmed constructor rollback closes registered Static subtrees and separately releases retained initializer argument bindings. This creates two distinct ownership paths that must be distinguished from the activation-frame child ownership; the observed extra attempts show that one Static/activation obligation is being visited more than once during the context retry pass.
+- [ ] Trace exact Environment parent/child membership and retained frame queue membership for `KeepStaticA` and `KeepStaticB`; ensure each failed Environment/cell has exactly one retry owner. Keep sibling field cleanup best-effort and preserve the reverse declaration order.
+- [ ] Do not weaken the exact attempt/order assertions.
+
+### C. Concurrent mutually-owned class cycle
+
+- [x] Confirmed `invokeBoundWithTerminationPermitCleanupLease` saves, replaces, and restores shared `EvaluationContext.Variables` and `EvaluationContext.procedures` around a class procedure body.
+- [x] Concurrent root disposal can execute two Class_Terminate bodies on the same Context. Interleaved save/restore of those shared frame pointers can make a registered builtin appear as an unknown VBA procedure.
+- [ ] Introduce a reentrancy-safe execution-frame ownership mechanism or isolate each class invocation's frame. A plain mutex around Class_Terminate is not safe because lifecycle callbacks can synchronously release nested objects and re-enter disposal.
+- [ ] Preserve exactly-once Class_Terminate behavior and run the concurrent cycle test repeatedly plus the race detector locally.
+
+### Changes and verification boundary
+
+- No production change was made for these three failures in this pass: each needs an ownership/frame fix that is safe under retries and reentrancy. A temporary unused lock-field experiment was reverted; no deadlock-prone mutex was retained.
+- The prior ByRef identity propagation commit remains unverified.
+- No Go tests were run in this GitHub editing session. CI/Actions were not consulted.
+
+### Progress
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Host typed object-array cleanup | Cleanup gap localized to staged Host-backed cells/group clone owners; full ownership ledger pending | Diagnosis 85% |
+| Constructor rollback Static cleanup | Duplicate retry ownership localized to Static subtree/initializer frame cleanup interaction | Diagnosis 80% |
+| Concurrent class-cycle termination | Shared Context frame save/restore race identified; safe reentrant fix pending | Diagnosis 85% |
+| Nested class ByRef identity | Code committed earlier; local verification pending | Code 100%; verification 0% |
+| Focused/full local Go tests | Not executable in this GitHub editing session | 0% |
+
+---
+
 ## 2026-12-26 — Review nested ByRef identity propagation
 
 - [x] Re-reviewed the canonical key construction: adapter identities and positional fallbacks use distinct `hostArgumentStorageIdentity` kinds, so forwarding does not merge identity-less arguments merely because their adapter strings are empty.

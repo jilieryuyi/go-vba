@@ -3703,3 +3703,27 @@ No Go tests were run in this editing session; no test pass is claimed. CI/Action
 | Local focused/full tests | Not run in this session | 0% |
 
 No additional production code change was made during this review. CI/Actions were not consulted.
+
+
+## 2026-12-26 — Triage: Host array ownership, constructor cleanup, concurrent cycle
+
+Latest user report: full local suite failed with 130 tests. Retained failures:
+- `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences`
+- `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures`
+- `TestThreeMutuallyOwnedClassInstancesUnwindWithConcurrentRoots`
+
+Findings:
+- Host array: Host-backed ByRef cells are not marked temporary, so `cleanupTemporaryArgumentCells` skips them; staged group clones and alias-cell snapshots need an explicit, retryable ownership ledger.
+- Constructor rollback: duplicate release attempts point to overlapping retry ownership between method Static subtrees and initializer activation/argument cleanup. Exact parent-child and retry-queue membership still needs tracing.
+- Concurrent cycle: class procedure invocation swaps shared `EvaluationContext.Variables` and `procedures`; concurrent Class_Terminate roots can interleave those frame save/restore operations. A plain mutex is unsafe due to nested synchronous disposal/reentrancy.
+
+No speculative production change retained. A temporary unused mutex field was reverted. Exact test assertions remain unchanged. CI/Actions ignored. No local Go tests executed in this editing session.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Host array owned-clone ledger | Root localized; per-clone ledger not implemented | Diagnosis 85% |
+| Static/initializer duplicate cleanup | Retry ownership overlap localized; exact owner edge pending | Diagnosis 80% |
+| Concurrent Class_Terminate frame race | Shared Context frame mutation identified; reentrant-safe solution pending | Diagnosis 85% |
+| ByRef identity propagation | Previously committed; focused test verification pending | Code 100%; tests 0% |
+| Go tests | Not run in this session | 0% |
+
