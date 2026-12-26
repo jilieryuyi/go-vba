@@ -4837,3 +4837,5 @@ Runtime verification remains pending; no Go tests were run in this GitHub editin
 - Added TestAutomationOwnedReferenceStageBatchRetryDoesNotConsumeOlderDeferredCloneScope to the existing automation_owned_reference_test.go.
 - Commits: dda8a368 (scoped retry implementation), 588b0fd (regression test), 98f106c (plan update).
 - Verification: remote diff reviewed; Go tests and gofmt were not executable in this GitHub editing session. The regression is committed but not yet run. Do not treat this as a passing test result. CI/Actions ignored.
+
+Follow-up review of the targeted retry implementation found and corrected a queue-detach detail: when a specific Clone scope is selected, the generic full-queue clear must not run. The unrelated deferred scopes now remain in pendingCloneCleanup with their original order records. Commit: d6fbb8f3. The new regression checks both that the older scope is not retried early and that it remains queued for explicit retry.
