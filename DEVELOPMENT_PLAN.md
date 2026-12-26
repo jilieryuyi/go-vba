@@ -8127,3 +8127,22 @@ NaN
 | Full local Go suite | Pending focused verification | 0% |
 
 **Verification boundary:** this checkpoint records source inspection only. No production change or Go test pass is claimed in this entry. CI/Actions are ignored. Test files remain consolidated in their existing module files.
+
+
+## 2026-12-26 — Binary UDT failed-read cursor rollback implemented
+
+- [x] Updated `internal/interpreter/context.go`: a failed staged Binary UDT decode now restores the actual pre-Get stream cursor for both malformed and physical-short-read failures. It also restores the prior `lastGetIncomplete` value rather than publishing EOF for a composite value that was not committed.
+- [x] Removed the short-fixed-layout path's call to `CommitIncompletePeekedFileBytes`; that path advanced the stream to EOF and changed LastLoc despite the destination remaining unchanged, contradicting `TestBinaryGetUDTStreamTruncationPreservesDestinationAndCursor`.
+- [x] Captured the pre-Get incomplete flag with the original cursor so a failed staged decode preserves prior Get bookkeeping, not merely a hard-coded false value.
+- [ ] Run `TestBinaryGetUDTStreamTruncationPreservesDestinationAndCursor` and adjacent Binary UDT malformed/truncated cases with `-count=1`.
+- [ ] Continue isolating the Long+Byte round-trip mismatch and nested If Resume label lookup failure; no speculative changes made to either path.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Binary UDT short-read cursor rollback | Implemented on main; local execution pending | 85% |
+| Binary UDT prior EOF/LastLoc preservation | Implemented by restoring original cursor and incomplete flag; local execution pending | 85% |
+| Long+Byte field decode | Not yet isolated | 35% |
+| Nested If named Resume | Candidate namespace failure still requires focused trace | 30% |
+| Focused/interpreter/full local Go tests | Not run in this environment | 0% |
+
+**Verification boundary:** source change committed, but no local Go tests were executed and no pass is claimed. CI/Actions remain ignored.
