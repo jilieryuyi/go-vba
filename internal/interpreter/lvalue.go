@@ -853,6 +853,12 @@ func (c *EvaluationContext) arrayElementCellFromBaseCached(name string, base *va
 			if cache != nil && cache.active {
 				return element, readErr
 			}
+			// Ordinary Environment cells return borrowed snapshots from
+			// currentValue; only proxy getters transfer a temporary owned graph
+			// that this callback must retire after extracting the element.
+			if base.readValue == nil || !runtime.HasOwnedObjectReferences(array) {
+				return element, readErr
+			}
 			parentCloseErr := c.closeTransactionSnapshot(array, "array element read")
 			if readErr != nil {
 				return runtime.Variant{}, errors.Join(readErr, parentCloseErr)
