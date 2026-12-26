@@ -3438,6 +3438,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 				continue
 			}
 			key := referenceKeyByParameter[parameterIndex]
+			arrayIdentities[inputIndex] = ""
 			if key.kind == hostArgumentStorageByAdapter {
 				arrayIdentities[inputIndex] = key.identity
 			}
