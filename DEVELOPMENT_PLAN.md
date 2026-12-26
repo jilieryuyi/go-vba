@@ -8784,3 +8784,22 @@ NaN
 | Full local suite | Not run in this environment | 0% |
 
 **Commits:** `ca2c4ff7` (Random Put record offset and rejected-Put Loc expectations). No Go tests were run locally; no test pass is claimed.
+
+
+## 2026-12-26 — Repeated stale test report confirmed
+
+- [x] Rechecked the newly reported line 6438 failure against live `main`: the expected payload is already `append(want, 0, 0, 0, 0, 55, 0, 0, 0)`, placing the Long at the start of record 6 (byte offset 20).
+- [x] Rechecked line 6651: the assertion already expects `Loc == 0` after the initial incomplete Get and a rejected oversized Put.
+- [x] Rechecked `context.go`: the current not-found Resume error includes frame/procedure/scope/candidate diagnostics. The supplied short `resume label not found: Recovery` error is not the diagnostic emitted by that current branch.
+- [ ] Do not change these three tests or runtime behavior based on this report: all three diagnostics are inconsistent with the current source snapshot. Obtain the exact tested commit SHA and verify the checkout/worktree before interpreting further failures.
+- [ ] Re-run focused tests on the exact current main head; if nested Resume still fails, provide the complete error including candidate trace and confirm the test binary was rebuilt from that SHA.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Random Put record offset assertion | Corrected in current main; latest report is stale | 100% code change; verification blocked |
+| Rejected Put Loc assertion | Corrected in current main; latest report is stale | 100% code change; verification blocked |
+| Nested If named Resume | Current-source diagnostic not present in report; source provenance unresolved | 55% |
+| Test workspace/source SHA reconciliation | Required before further code changes | 0% |
+| Focused/full Go tests | Not run in this environment | 0% |
+
+**Verification note:** The repeated failure report cannot be treated as evidence that the current main still fails these assertions. No local Go execution or passing test result is claimed.
