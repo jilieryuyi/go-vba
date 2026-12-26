@@ -46,6 +46,14 @@ A review of `scripts/diagnose-go-tests.ps1` found that it recorded package-disco
 No Go tests were executed in the remote editing environment. No test pass is claimed. CI/Actions remain ignored.
 
 
+## 2026-12-27 — Missing Go executable log completeness
+
+- [x] Ensure the missing-executable branch creates both per-stage stdout and stderr files, so diagnostic-summary paths always refer to captured artifacts even when `go` is absent from PATH (commit `1c9aaaba73554e9087b6d553297c56514774fea3`).
+- [ ] Pull the updated script and run it locally; confirm `go-version.stdout.log`, `go-version.stderr.log`, and `go-version.exit` are present when Go cannot be resolved (or verify normal execution when Go is installed).
+- [ ] Continue root-cause analysis from the first failed stage in the resulting diagnostic ZIP; this harness fix does not explain the reported Go test exit 1.
+
+No local PowerShell or Go test was run remotely. No Go test pass is claimed. CI/Actions remain ignored.
+
 ## 2026-12-27 — Repeated exit-1 with zero captured test failures
 
 The newest local report again contains only `go test ./... -json -timeout=300s` exit 1, zero failing test cases, and zero retained output. It is materially identical to the preceding report and adds no root-cause evidence.
