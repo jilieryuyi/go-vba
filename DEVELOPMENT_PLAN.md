@@ -9985,3 +9985,24 @@ Commits:
 - 9d402694 — accept valid ByVal array procedure parameters in registration tests.
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Follow-up: project-scoped duplicate class names (174-failure report)
+
+- [x] Update TestClassRegistrySupportsExactProjectIdentityLookup to match the implemented project-scoped registry contract: two projects may each register a Class named Customer; exact identity lookup and construction must remain isolated.
+- [x] Verify in the regression fixture that both project-qualified entries resolve to their own module, both can be instantiated, and the legacy name-only index remains stable on the first registration.
+- [x] Reconcile the two other reported failures against current main: the ByVal-array case has been removed from the invalid-signature matrix and covered by a positive registration test; the Property Let getter index is now ByRef and the post-write read uses the caller's updated variable. Those two diagnostics match superseded test contents, not the current committed files.
+- [ ] Run TestClassRegistrySupportsExactProjectIdentityLookup and related project identity registry tests.
+- [ ] Run TestRegisterClassModuleRejectsInvalidOrdinaryProcedureSignature, TestRegisterClassModuleAcceptsByValArrayProcedureParameter, and TestClassDefaultPropertyLetAndSetBindNamedByRefIndexArguments.
+- [ ] Run focused interpreter/runtime tests and full go test ./... -json -timeout=300s. Go tests are not executable in this GitHub editing environment; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Same-name class registration across project identities regression | 100% | Pending focused interpreter test |
+| Previously corrected ByVal array and Property Let fixtures | 100% | Current main contents rechecked; runtime tests pending |
+| Interpreter/runtime/full repository tests | 0% | Not run |
+
+Commit:
+- 48f2360c — allow same class names across project identities in the registry regression test.
+
+No CI/Actions results were consulted.
