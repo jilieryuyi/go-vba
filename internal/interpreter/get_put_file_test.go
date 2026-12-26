@@ -6326,8 +6326,8 @@ func TestRandomSeekExtendsWritableFileToSelectedRecord(t *testing.T) {
 			if got, err := ctx.LOF(147); err != nil || got != 12 {
 				t.Fatalf("LOF after Random Seek to record 3 = %d, %v; want 12", got, err)
 			}
-			if got, err := ctx.Loc(147); err != nil || got != 3 {
-				t.Fatalf("Loc after Random Seek to record 3 = %d, %v; want 3", got, err)
+			if got, err := ctx.Loc(147); err != nil || got != 0 {
+				t.Fatalf("Loc after Random Seek to record 3 = %d, %v; want 0 before any successful Get/Put", got, err)
 			}
 			if got, err := fs.files[path].Seek(0, io.SeekCurrent); err != nil || got != 8 {
 				t.Fatalf("cursor after Random Seek to record 3 = %d, %v; want byte offset 8", got, err)
