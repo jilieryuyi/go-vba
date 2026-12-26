@@ -1,3 +1,23 @@
+## 2026-12-26 — Preserve Binary Loc after rejected explicit Get/Put positioning
+
+Latest user-provided local run: `go test ./... -json -timeout=300s` failed with 53 tests. The three retained failures exposed one shared state-publication gap in Binary byte I/O.
+
+- [x] **Binary Get positioning:** `GetFileBytes` now sets `binaryLocPreserved` when explicit-position `seekVBAStreamStart` fails. This includes providers that report an inconsistent successful position; the helper rolls the cursor back and returns an error, and Loc must continue reporting the last confirmed logical position.
+- [x] **Binary Put positioning:** `PutFileBytes` now sets the same guard when its explicit positioning seek fails. No data is written on that failure path.
+- [x] Successful Get/Put progress still publishes `lastLoc` and clears the guard as before.
+- [x] Existing regression tests already cover failed Get positioning, failed Put positioning, and inconsistent-success Get positioning. No additional test file was added.
+- [x] Updated `DEVELOPMENT_PLAN.md` with the diagnosis, implementation status, and remaining verification steps.
+
+### Commit
+
+- The Binary Get/Put Loc preservation implementation is committed directly to `main`; the plan update follows in the next commit.
+
+### Verification
+
+The implementation has not been run in a Go environment in this editing session. Run the three reported regressions first, then the interpreter package and full suite. CI/Actions are ignored; no test pass is claimed.
+
+---
+
 ## 2026-12-26 — Preserve Binary Loc across rejected Seek and provider recovery
 
 Latest user-provided local run: `go test ./... -json -timeout=300s` failed with 59 tests; the retained failures include Variant non-numeric String Seek and both Boolean Seek cases. The relevant state-transition defects have now been corrected on remote `main`.
