@@ -140,11 +140,15 @@ func evaluateExpression(
 			return evaluateExpression(expression, resolve, options, call, member)
 		})
 		if err != nil {
-			return runtime.Variant{}, err
+			return runtime.Variant{}, errors.Join(err, closeOwnedObjectReferencesSafely(array))
 		}
 		value, err := array.ArrayAt(indices)
+		arrayCloseErr := closeOwnedObjectReferencesSafely(array)
 		if err != nil {
-			return runtime.Variant{}, fmt.Errorf("array index: %w", err)
+			return runtime.Variant{}, errors.Join(fmt.Errorf("array index: %w", err), arrayCloseErr)
+		}
+		if arrayCloseErr != nil {
+			return runtime.Variant{}, errors.Join(closeOwnedObjectReferencesSafely(value), arrayCloseErr)
 		}
 		return value, nil
 	case *ast.MemberExpression:
