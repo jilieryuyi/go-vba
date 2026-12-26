@@ -240,6 +240,13 @@ func (c *EvaluationContext) GetFileBytes(number int, position *int64, count int)
 		if (physicalEOF || errors.Is(err, io.ErrNoProgress)) && n > 0 {
 			file.lastLoc = start + int64(n)
 			file.binaryLocPreserved = false
+		} else {
+			// The attempted read did not publish a new logical byte
+			// boundary. An explicit position may have moved the provider
+			// cursor even though no bytes were consumed (for example, an
+			// exact-EOF or beyond-EOF Get); keep Loc at the last confirmed
+			// position until a later successful/partial Get or Put.
+			file.binaryLocPreserved = true
 		}
 		// Preserve bytes actually consumed. The caller must still treat the
 		// error as authoritative and must not commit a partial VBA value.
@@ -288,7 +295,14 @@ func (c *EvaluationContext) PutFileBytes(number int, position *int64, data []byt
 		file.binaryLocPreserved = false
 	}
 	if n < 0 || n > len(data) {
+		file.binaryLocPreserved = true
 		return fmt.Errorf("Put: invalid byte count %d for %d-byte buffer", n, len(data))
+	}
+	if n == 0 && (err != nil || len(data) > 0) {
+		// Explicit positioning can move the provider cursor even when the
+		// write makes no progress. Keep Loc at the last confirmed byte
+		// boundary until a later write publishes actual progress.
+		file.binaryLocPreserved = true
 	}
 	if err != nil {
 		if n > 0 && n < len(data) {
