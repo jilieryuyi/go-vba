@@ -330,3 +330,20 @@ The new assertions are committed but have not been executed in this remote GitHu
 
 - [x] Extend the existing panic-path regression `TestAutomationOwnedReferenceStageBatchRetainsCleanupPanicWhilePeerBatchIsInFlight` to capture the exact deferred Clone scope and acquisition-order sequence, then verify both survive peer-batch completion before Rollback retries them (`2a85adb1b1e78393564ed827eee9b724d33b9338`).
 - [ ] Execute both StageBatch scope/order regressions locally; these assertions are committed but not yet run.
+
+
+## 2026-12-27 — Shared WaitForClose result across concurrent observers
+
+- [x] Extend the existing `TestAutomationResourceScopeWaitForCloseReturnsActivePassError` in `internal/runtime/automation_resources_test.go` to start multiple simultaneous waiters on one active close attempt.
+- [x] Assert the initiating `Close`, both active `WaitForClose` observers, and a post-completion observer receive the exact same error interface value, preserving the attempt's immutable result.
+- [x] Keep the regression in the existing Runtime test file; no production code or new test file was added (commit `8298c30dcbf6dc06b95695ceedbe2e3ed53e0410`).
+- [ ] Run the focused waiter regression and neighboring AutomationResourceScope close/wait tests locally.
+- [ ] Run the Runtime package and full local Go suite after focused tests pass.
+
+| Work item | Repository implementation | Local execution | Status |
+|---|---:|---:|---|
+| Shared close-attempt result regression | 100% committed | Pending | Awaiting local run |
+| Runtime close/wait concurrency verification | Prepared | 0% | Pending |
+| Full-suite exit-1 root cause | Unknown | No raw logs | Blocked on diagnostic ZIP |
+
+No Go tests were executed remotely. The new assertions are committed but unverified. The repeated exit-1/zero-test summary still does not identify a source defect. CI/Actions remain ignored.
