@@ -1,3 +1,30 @@
+## 2026-12-26 — Correct Random Get beyond EOF and short Put extension
+
+The latest test report identifies two concrete Random-mode boundary defects in `binary_file_io.go`:
+
+- `GetFileRecord` sought to the requested record offset even when that offset was beyond physical EOF. For an empty file and a later record this left the stream cursor past EOF (4) instead of at the physical EOF (0). The read now clamps only the read start to the current file size; a record starting exactly at EOF still returns EOF at that exact position, and a partially present record still consumes its available suffix.
+- `PutFileRecord` extended a short payload to the full configured record extent before advancing the cursor. This appended two unwanted zero bytes in the EOF and sparse-write cases. The payload write itself now determines physical file growth; the stream cursor still advances to the next record boundary without padding the file.
+
+### BP. Random Get/Put physical EOF boundaries
+
+- [x] Clamp Random Get's physical read start to EOF when the requested record begins beyond EOF.
+- [x] Preserve exact-EOF and truncated-suffix read behavior through the same read path.
+- [x] Stop extending the physical file to the full record length for short Random Put payloads.
+- [x] Preserve the post-Put cursor at the next record boundary.
+- [ ] Run focused Random EOF/short Put tests with `-count=1`.
+- [ ] Run the interpreter package and full suite; collect complete diagnostics for the remaining 33 failures.
+
+| Work item | Code status | Local verification | Progress |
+|---|---|---|---:|
+| Empty-file Random Get cursor | Read starts at physical EOF, not beyond it | Pending | Code 100%; test pending |
+| Exact-EOF and truncated Random Get | Clamped start preserves both cases | Pending | Code review 100%; test pending |
+| Short Random Put file extent | No full-record truncate/extension | Pending | Code 100%; test pending |
+| Remaining 33 failures | Diagnostics omitted | Pending fresh full run | 0% |
+
+No Go tests were executed in this GitHub editing session. CI/Actions remain ignored; no test pass is claimed.
+
+---
+
 ## 2026-12-26 — Reconcile repeated Random Loc failures against current main
 
 The latest report repeats three assertions that still observe Loc changing during Random Seek. A fresh read of remote main after commit `c233be28a5c702ef3aa27918e486cecca46aa40c` shows the opposite implementation:
