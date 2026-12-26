@@ -355,3 +355,10 @@ No Go tests were executed remotely. The new assertions are committed but unverif
 - [x] Retain strict interface-identity checks between the aggregate returned by `Close`, active `WaitForClose` observers, and the post-completion observer.
 - [ ] Re-run the focused Runtime regression and neighboring scope close/wait tests locally; remote GitHub editing does not execute Go tests.
 - [ ] Re-run the Runtime package and full suite after focused tests pass. CI/Actions remain ignored.
+
+
+## 2026-12-27 — Strengthen high-fanout close waiter identity coverage
+
+- [x] Extend the existing 16-waiter `TestAutomationResourceScopeMultipleWaitersObserveSameCloseResult` to compare each waiter's error interface directly with the initiating `Close` aggregate, while retaining the `errors.Is` cause check.
+- [x] Keep the coverage in `internal/runtime/automation_resources_test.go`; no production code or additional test file.
+- [ ] Run both close waiter identity regressions and the Runtime package locally; execution remains pending because the GitHub editing environment cannot run Go tests.
