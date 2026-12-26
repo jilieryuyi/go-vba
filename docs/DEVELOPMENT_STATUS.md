@@ -2909,3 +2909,16 @@ The latest report repeats the exact three failure messages from before the last 
 - External registered interface types are recognized by `resolveVBATypeKind`; the type-name index is published by external registration and consulted by module registration validation.
 
 The reported duplicate-accessor message is absent from current `internal/typelib/model.go`, and the current test setup differs from the one implied by the reported nil Resolve result. No additional code was changed in this pass because repeating those edits would be a no-op. Next step is to ensure the test runner is on the current `origin/main` containing `fb605f371339585a0d68945617315b40ea0c47c3`, record its HEAD, and rerun the three focused tests. If they still fail at that exact revision, collect the local source/build-path evidence and investigate the distinct discrepancy. No test pass is claimed; CI/Actions are ignored.
+
+
+## 2026-12-26 — Runtime concurrent cleanup failures
+
+Latest user report: 199 failures in `go test ./...`, with the three retained failures in Runtime.
+
+Implemented three targeted fixes in `internal/runtime/automation_owned_reference.go`:
+
+1. Commit now publishes while previously admitted Stage/StageBatch Clone callbacks are in flight. Those operations release late candidates when they observe the terminal state. Commit preserves the overlap marker so a partial-Clone rollback returned afterward receives its one authorized transaction retry.
+2. Commit drains the separate reentrant rejected-Stage immediate queue after its original published-owner cleanup batch exits, even when that original cleanup failed. This gives the rejected candidate its initial Release attempt while retaining any failure for the caller's explicit retry.
+3. A failing StageBatch may retry its ordinary partial-Clone rollback once while a peer StageBatch remains in its own Clone callback. Panic scopes and scopes admitted while a cleanup pass was already active remain deferred.
+
+Existing tests cover the three reported cases; no new test file was added. The focused Runtime tests and package/full suites have not been run through the GitHub source connector. No pass is claimed. CI/Actions are ignored.
