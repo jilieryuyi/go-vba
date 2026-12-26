@@ -1,3 +1,24 @@
+## 2026-12-26 — Honor Invoke HRESULT and stabilize retryable Release fixture
+
+Latest user-provided local run: `go test ./... -json -timeout=300s` failed with 133 tests. The three retained failures were: mixed-argument Invoke fixture ignored its configured E_FAIL; compensation Release retry retained an extra reference; unexpected QueryInterface output retry retained an extra reference. The earlier two interpreter ownership regressions were not in the retained three, which does not establish that they pass.
+
+### Changes
+
+- [x] `nativeFixtureInvoke` now returns `state.invokeResult` after validating the complete expected argument list and optional result payload. The zero value remains S_OK, while the mixed-argument failure fixture can now actually return its configured E_FAIL so production Invoke cleanup is exercised.
+- [x] The two retry-only Release tests now inject `nativeCOMReleaseCall` after restoring the non-NULL Release slot. The injected call verifies that `releaseNativeAutomationInterface` selected the exact fixture Release function and invokes the fixture's Release implementation directly. This isolates retry-scope/ownership behavior from the Windows syscall callback trampoline; native vtable dispatch remains covered by the other COM fixture tests.
+- [ ] Verify both retry tests and the mixed-argument Invoke test on Windows/amd64. No Go tests were executed during this editing pass.
+
+### Commits
+
+- b080d52c589f048855d61fa722b824375052939c — test: honor configured HRESULT in Invoke fixture
+- 5de3d2d36947ba9a83d4f520db566301f8bd3051 — test: isolate retry cleanup from Windows callback trampoline
+
+### Follow-up
+
+- Re-run the focused Windows tests first, then the full suite. If the two Release retry tests still fail, inspect `AutomationResourceScope` retry state and callback invocation count rather than altering the reference-count expectations.
+- Continue tracking the typed Host object-array CAS clone leak and duplicate Static/field cleanup from failed Class_Initialize. Their absence from this run's three retained failures is not evidence of resolution.
+
+---
 ## 2026-12-26 — Follow-up: COM fixture Release slot and interpreter ownership regressions
 
 Latest user-provided local result remains 135 failing tests. Retained failures: unexpected QueryInterface output cleanup fixture still observes a NULL Release slot; typed object-array CAS conflict has one unmatched owned clone; failed Class_Initialize cleanup invokes field/static owners more often than the contract permits.
