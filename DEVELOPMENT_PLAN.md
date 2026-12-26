@@ -14457,3 +14457,22 @@ Source review:
 | Remaining 36 failures | 0% | 0% | 0% | Diagnostics not supplied |
 
 No production change is made in this entry: the transaction implementation file and exact ownership transition have not yet been isolated, so a speculative edit would risk masking a second regression. No Go tests were executed in this remote editing session. CI/Actions remain ignored; no runtime pass is claimed.
+
+
+## 2026-12-26 — Fix ReDim committed Host setter compensation
+
+- [x] Root cause confirmed in `internal/interpreter/arrays.go`: unlike `executeErase`, the ReDim commit loop did not append the currently failing target to its committed list when `assignValue` returned `errAssignmentCommitted`.
+- [x] Add the committed failing target before reverse-order rollback. This makes compensation run for B first and then A, and preserves both the original setter error and any committed-compensation error through the existing `errors.Join` accumulator.
+- [x] Keep the committed cleanup obligation semantics documented: a committed setter error is included in compensation, while any compensation error is retained rather than discarded.
+- [ ] Run `TestMultiTargetHostArrayTransactionsReportCommittedCompensationErrorAndContinue` and `TestMultiTargetHostArrayTransactionsReleaseObjectSnapshotsAfterCommittedCompensationErrors` locally with `-count=1`.
+- [ ] Continue tracing `TestPropertyGetUDTTransfersNestedObjectOwnership`; do not weaken the AddRef/Release assertion or change borrowed-vs-owned semantics without identifying the exact ownership handoff.
+- [ ] Run adjacent Host-array transaction and Property Get UDT ownership tests, then `go test ./...`. CI/Actions are ignored.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| ReDim committed failing target compensation | 100% | 100% | Pending | Fixed, unverified |
+| Object-bearing Host compensation snapshot cleanup | 100% | Covered by existing regression; pending execution | Pending | Verification open |
+| Property Get nested UDT ownership | In progress | 0% | Pending | Open |
+| Other 36 failures | 0% | 0% | Pending full diagnostics | Not triaged |
+
+Source commit: `0c7c0221f134200690d539a7f5f952a672bef638`. No local Go test runner was available through the connected GitHub editing session; do not interpret the source commit as a passing test result.
