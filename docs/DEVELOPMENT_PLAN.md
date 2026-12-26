@@ -478,3 +478,27 @@ Latest user report: `go test ./... -json -timeout=300s` exited 1, but the harnes
 | Focused, package, and full-suite verification | Pending | Not executed in this GitHub-only session | 0% |
 
 No Go source or test code was changed: the aggregate report contains no new failure evidence. Do not interpret zero captured test failures as a pass. Keep same-module tests together in existing test files. CI/Actions remain ignored.
+
+
+
+## 2026-12-27 — Harden diagnostic working-directory selection after repeated opaque exit 1
+
+The latest local report is again `go test ./... -json -timeout=300s` exiting 1 with zero captured failed test cases and zero retained output. It adds no raw Go diagnostic and does not establish a production-code defect. CI/Actions remain excluded.
+
+- [x] Re-read the current diagnostic runner and confirm its test stages use relative package patterns such as `./...`.
+- [x] Identify a reproducible weakness in the diagnostic entry point: it previously trusted the caller's current working directory. Launching it outside the checkout could make package discovery target the wrong directory/module, while the checkout log did not explicitly record a script-resolved repository root.
+- [x] Update `scripts/diagnose-go-tests.ps1` to resolve the output directory before changing directories, then set the working directory to the repository root derived from `$PSScriptRoot`.
+- [x] Add explicit `REPOSITORY_ROOT_RESOLVED` and `GIT_BRANCH` fields to `checkout.log`, alongside the existing HEAD and worktree status.
+- [ ] Execute the updated PowerShell diagnostic script on the same Windows checkout that produced the report. This GitHub integration cannot execute PowerShell or Go tests locally.
+- [ ] Inspect the first failed stage's raw stdout/stderr/exit code and compare the logged branch, HEAD, Go environment, GOCACHE, and free disk space.
+- [ ] Correct only a failure demonstrated by those artifacts; keep regression tests in their existing module test files.
+- [ ] Run focused regression, affected package, and full local suite after correction. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnostic runner working-directory hardening | Committed to `main` | 100% implementation; execution pending |
+| Raw cause of aggregate exit 1 | Blocked on local diagnostic artifacts | 0% |
+| Evidence-based source/test correction | Not justified yet | 0% |
+| Focused and full local verification | Not executed in this session | 0% |
+
+No Go production or test source was changed. The diagnostic script change is not claimed as the root-cause fix and has not yet been executed on Windows. No Go test pass is claimed.
