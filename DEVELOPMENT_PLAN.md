@@ -14410,3 +14410,50 @@ No local Go test execution was available in this remote-editing session. CI/Acti
 
 - [x] In `TestPropertyGetVariantArrayAssignmentReleasesDisplacedObjectOwnership`, remove the remaining `CloseOwnedObjectReferences(result)` call. `result` is obtained from ordinary identifier evaluation (`copied`) and is a borrowed inspection value; closing it releases the destination cell's references without acquiring an independent lease.
 - [ ] Verify the corrected test against the latest `main`; the user's supplied line numbers still correspond to the pre-edit file.
+
+
+## 2026-12-26 — Re-open Host array compensation outcome and nested UDT ownership
+
+Latest user-provided local run: 39 failures. The three retained failures identify two interpreter ownership/transaction workstreams; CI results are explicitly excluded.
+
+### HA. Preserve committed Host setter and compensation errors
+
+Observed:
+- `TestMultiTargetHostArrayTransactionsReportCommittedCompensationErrorAndContinue` receives only the original setter error from B; the committed compensation error is absent from the returned transaction error.
+- The same loss occurs for object-bearing arrays in `TestMultiTargetHostArrayTransactionsReleaseObjectSnapshotsAfterCommittedCompensationErrors`.
+- Both tests require compensation of B and then continued compensation of A, while retaining both errors via `errors.Is` / message inspection.
+
+Source review:
+- Existing Host member adapters mark a setter error with `errAssignmentCommitted` when the outcome callback reports `committed=true`.
+- The multi-target transaction must therefore preserve the committed marker while deciding whether to compensate the just-written target, and must join the compensation callback error even when that callback also reports `committed=true`.
+- Do not change the tests' expected write order or suppress either error.
+
+### UDT. Balance nested object ownership across Property Get and UDT traversal
+
+Observed:
+- `TestPropertyGetUDTTransfersNestedObjectOwnership` ends with AddRef=2 and Release=21.
+- The failure is a teardown imbalance, not a failed field read: nested object fields and nested UDT-array elements remain readable through the returned Property Get value and a subsequent getter result.
+
+Source review:
+- Recent `lvalue.go` changes close intermediate snapshots in `lvalueResolutionCache.close`, including the standalone `resolveUDTFieldParent` path.
+- The cache is also shared by nested UDT field and indexed-expression resolution. Ownership must be traced per independently retained snapshot/root; do not simply disable cleanup or weaken the final reference-count assertion.
+- Recent commits `b0def677` / `cee0675` are relevant to traversal snapshot cleanup and must be checked against the exact nested Property Get ownership path.
+
+### Work items
+
+- [x] Re-fetch the failing tests and current `main` implementation; confirm the three retained failures and their exact assertions.
+- [x] Confirm the Host member adapter emits the committed marker for committed-with-error setter outcomes.
+- [ ] Trace the multi-target ReDim/Erase transaction's commit and compensation error accumulator; retain both committed callback errors and continue reverse-order compensation.
+- [ ] Trace object-bearing transaction snapshot ownership through commit, compensation, and teardown; keep cleanup retries and avoid duplicate release.
+- [ ] Trace Property Get UDT traversal snapshots by ownership root, then fix the exact duplicate/missing retain-release transition.
+- [ ] Add/extend regressions only in existing module test files (`host_array_transaction_outcome_test.go` and `property_test.go`); do not add new test files for these same modules.
+- [ ] Run the three retained tests locally with `-count=1`, then adjacent Host-array/Property-Get ownership tests, interpreter package, and full Go suite. Ignore CI/Actions results.
+
+| Work item | Source diagnosis | Implementation | Local verification | Progress |
+|---|---:|---:|---:|---:|
+| Host committed compensation error aggregation | 50% | 0% | 0% | Open |
+| Object-bearing Host snapshot cleanup on compensation | 30% | 0% | 0% | Open |
+| Property Get nested UDT object ownership | 35% | 0% | 0% | Open |
+| Remaining 36 failures | 0% | 0% | 0% | Diagnostics not supplied |
+
+No production change is made in this entry: the transaction implementation file and exact ownership transition have not yet been isolated, so a speculative edit would risk masking a second regression. No Go tests were executed in this remote editing session. CI/Actions remain ignored; no runtime pass is claimed.
