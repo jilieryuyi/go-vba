@@ -74,15 +74,28 @@ function Invoke-Captured {
             $stdoutText = Get-Content -Raw $stdoutPath -ErrorAction SilentlyContinue
             $stderrText = Get-Content -Raw $stderrPath -ErrorAction SilentlyContinue
         } catch {
+            # Preserve any native stderr already captured before PowerShell raised
+            # an invocation/redirection exception; append the PowerShell error.
             $exitCode = 1
-            $stderrText = ($_ | Out-String)
             $stdoutText = Get-Content -Raw $stdoutPath -ErrorAction SilentlyContinue
+            $capturedStderr = Get-Content -Raw $stderrPath -ErrorAction SilentlyContinue
+            $invocationError = ($_ | Out-String)
+            if ([string]::IsNullOrWhiteSpace($capturedStderr)) {
+                $stderrText = $invocationError
+            } elseif ([string]::IsNullOrWhiteSpace($invocationError)) {
+                $stderrText = $capturedStderr
+            } else {
+                $stderrText = $capturedStderr.TrimEnd() + [Environment]::NewLine +
+                    "----- POWERSHELL INVOCATION ERROR -----" + [Environment]::NewLine +
+                    $invocationError
+            }
             $stderrText | Set-Content -Encoding UTF8 $stderrPath
         }
     }
 
     @(
         "COMMAND: $Executable [$($resolved.CommandType): $($resolved.Source)] $($Arguments -join ' ')"
+        "COMMAND_DEFINITION=$($resolved.Definition)"
         "EXIT_CODE=$exitCode"
         "STDOUT_LOG=$stdoutPath"
         "STDERR_LOG=$stderrPath"
