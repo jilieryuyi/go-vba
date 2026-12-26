@@ -4708,7 +4708,7 @@ func TestResumeLabelTargetsNestedIfLabel(t *testing.T) {
 	}
 
 	if err := ctx.Execute(parseStatementsForContext("ResumeNestedIfLabel")); err != nil {
-		t.Fatalf("Resume to nested If label: %v", err)
+		t.Fatalf("Resume to nested If label: %v; recovery snapshot statements=%d labels=%v handlerActive=%v resumePending=%v errorLabel=%q executeDepth=%d callStack=%d", err, len(ctx.resumeState.procedureStatements), ctx.resumeState.procedureLabels, ctx.resumeState.handlerActive, ctx.resumeState.resumePending, ctx.resumeState.errorLabel, ctx.executeDepth, len(ctx.callStack))
 	}
 	for name, want := range map[string]int64{"recovered": 1, "completed": 1} {
 		value, err := ctx.Resolve(name)
