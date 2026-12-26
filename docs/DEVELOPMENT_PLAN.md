@@ -23408,3 +23408,22 @@ The latest user report repeats the exact three pre-fix symptoms: one extra callb
 | Production StageArray ownership | Unchanged | No evidence from this stale report justifies changing it |
 
 No CI/Actions results are used. The remote GitHub editor cannot execute Go tests; no test pass is claimed.
+
+
+## 2026-12-27 — Update active-StageArray Close lease expectation
+
+Latest full-suite report has one remaining failure: `TestPublicHostTransactionAdapterCloseWaitsForActiveStageArray` expected five final native releases and still described an `ArrayAt` inspection lease. The test fixture callback has already been changed to use `Elements`, which performs identity-only inspection without acquiring a native lease. Therefore the inspection lease no longer exists.
+
+### Changes
+
+- [x] Update the final release expectation from five to four: two callback snapshot leases plus the two independently owned source leases.
+- [x] Remove the obsolete `ArrayAt` inspection lease from the assertion explanation.
+- [ ] Run the focused Close/active-StageArray test with `-count=1`.
+- [ ] Run the full test suite and review any newly surfaced failures. Ignore CI/Actions.
+
+| Work item | Code/test change | Local verification | Status |
+|---|---:|---:|---|
+| Close waits for active StageArray release accounting | 100% | Pending | Assertion now matches callback's non-owning Elements inspection |
+| Full-suite regression validation | 0% | Pending | Await fresh user run |
+
+No production ownership behavior was changed. The remote GitHub editor cannot run Go tests; no passing test result is claimed.
