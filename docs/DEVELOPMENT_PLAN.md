@@ -23531,3 +23531,23 @@ The newest user report is byte-for-byte the prior failure shape: it still names 
 | Runtime test validation | 0% | Not established by stale report | Pending |
 
 Do not make another production or test-logic change based on this superseded failure. The immediate issue is to establish which commit and source tree the local runner actually executes. CI/Actions remain ignored.
+
+
+## 2026-12-27 — Zero-failure-count full-suite exit follow-up
+
+Latest local summary reports `go test ./... -json -timeout=300s` exiting 1 with zero captured failing test cases and no retained output. This is not evidence of a test assertion regression; likely diagnostic layers include package loading/build errors, test binary startup/termination, timeout/process failure, or output-capture loss. The summary alone cannot distinguish them.
+
+- [x] Reconfirm current `main` history includes the named-ParamArray test correction and the stale-checkout follow-up.
+- [ ] Capture the local checkout identity and working tree (`git rev-parse HEAD`, `git status --short`).
+- [ ] Capture `go version`, `go env GOCACHE GOPATH GOMOD GOPROXY GOFLAGS`, and raw `go list ./...` output/exit code.
+- [ ] Run `go test -x ./... -run '^$' -timeout=300s` and retain complete stdout/stderr to expose build/package-loader failure before test execution.
+- [ ] Run focused ParamArray regression, then interpreter package, then full suite only after earlier layers succeed.
+
+| Item | Source/plan status | Runtime status |
+|---|---:|---:|
+| ParamArray named-slot test correction | 100% committed | Pending |
+| Local checkout synchronization | Not evidenced by latest summary | Pending |
+| Go package discovery/build diagnosis | Diagnostic steps documented | Pending |
+| Full Go test suite | No source-level failing case reported | Blocked on raw diagnostics |
+
+Do not change interpreter implementation based only on an exit-1 / zero-test summary. Remote GitHub editing cannot run the local Go toolchain. CI/Actions remain out of scope.
