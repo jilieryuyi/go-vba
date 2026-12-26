@@ -1,3 +1,33 @@
+## 2026-12-26 — Fix nested Resume label snapshot and scalar UDT rollback
+
+- [x] Recorded the new user-reported local baseline: 256 failures; latest visible failures are `TestResumeLabelTargetsNestedIfLabel` and zero-byte/truncated-Byte Random/Binary UDT decode. CI/Actions are ignored.
+- [x] Fixed named Resume recovery snapshot capture: pin the immutable procedure statement stream on every active error-handler entry, not only when the handler label itself is nested. This preserves procedure-wide nested If labels after the handler replaces the live frame stream with its handler tail.
+- [x] Made UDT stream field decode failures uniformly atomic: removed the special-case return of a previously consumed member prefix on `io.ErrUnexpectedEOF`. This also fixes a missing Byte payload at the next field boundary, where `len(remaining)==0` had incorrectly returned consumed=4. Binary shares the decoder path.
+- [x] Removed imports and obsolete local state made unused by the atomic rollback change. Reused existing regression tests; no test file proliferation or weakened assertions.
+- [ ] Run `TestResumeLabelTargetsNestedIfLabel` and adjacent nested Resume/GoSub label tests locally; if it still fails, inspect the active frame's procedure snapshot at handler entry and named Resume resolution.
+- [ ] Run `TestVBAUDTStreamScalarFieldNumericMalformedPayloadMatrix`, scalar truncation, invalid Decimal, and Binary UDT prefix/EOF cursor tests. Confirm that cursor semantics remain correct now that decoder failures always return consumed=0.
+- [ ] Run the wider interpreter UDT and Resume suites, then full `go test ./... -json -timeout=300s` locally.
+- [ ] Continue remaining Binary UDT EOF and nested Resume-label regressions. Ignore CI/Actions results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Scalar numeric malformed UDT payload atomicity | Atomic rollback committed, including zero-byte Byte truncation; focused local verification pending | 100% code / tests pending |
+| Dynamic-array UDT decode atomicity | Recursive transaction detection committed; local verification pending | 98% |
+| Binary UDT Long+Byte round-trip/cursor | Earlier corrections committed; revalidate cursor after uniform rollback | 85% |
+| Binary UDT partial-prefix truncation/EOF | Decoder now rolls back uniformly; caller cursor compatibility pending verification | 80% |
+| Resume nested If label | Procedure snapshot now pinned on all handler entries; local verification pending | 95% |
+| Focused/full local Go tests | Not executable in this GitHub-only environment | 0% |
+
+Commits on `main` in this pass:
+- `dbceb7ed` — make scalar UDT decode failures atomic, including an absent next Byte member.
+- `129ad875` — preserve procedure-wide labels for named Resume from a top-level handler.
+- `7088533a` — remove unused decoder imports.
+- `2a9e4ad4` — remove obsolete decoder atomicity local.
+
+Verification boundary: source changes are committed and reviewed on remote `main`; no Go tests were run in this GitHub-only environment, so no pass is claimed. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Reconcile repeated 271-failure scalar UDT report
 
 - [x] Re-fetched `internal/interpreter/vba_udt_layout.go` from `main`; confirmed the committed condition includes `len(remaining) == 0` before returning a non-zero prefix.
