@@ -22988,3 +22988,22 @@ Do not use `go clean -cache` as the primary remedy while the destination volume 
 | Repeated disk-full classification | 100% | Based on supplied compiler output | Environment blocker |
 | Focused runtime tests | 0% | 0% | Blocked |
 | Full local suite | 0% | 0% | Blocked |
+
+## 2026-12-26 — Correct invalid BSTR/SAFEARRAY fixtures in ByRef cleanup regressions
+
+Latest user result reports six failing runtime tests (only the latest three shown) and a repeated build-cache disk-full error. The visible failures occur before the cleanup behavior is exercised: two tests construct a VT_BSTR reference cell with a nil payload, which violates `AutomationValue.Validate` (VT_BSTR requires string or AutomationBSTR); the SAFEARRAY cleanup test builds a one-element array without bounds, which violates the array shape contract. These are invalid regression fixtures, not evidence that SysFreeString/SafeArrayDestroy retry is broken.
+
+- [x] Initialize BSTR reference-cell fixtures with a valid empty string payload.
+- [x] Give the one-element SAFEARRAY fixture matching bounds (lower 0, upper 0).
+- [x] Preserve all cleanup failure/retry assertions and injected failure behavior.
+- [ ] Run the three visible cleanup regressions and inspect the three omitted failures from the next full local result.
+- [ ] Resolve `E:\\go-build` disk exhaustion / redirect `GOCACHE` to a volume with sufficient capacity before relying on package-wide results.
+
+| Work item | Implementation | Verification | Status |
+|---|---:|---:|---|
+| BSTR fixture validity | 100% | 0% | Committed; pending local run |
+| SAFEARRAY bounds fixture | 100% | 0% | Committed; pending local run |
+| Cleanup behavior | No production change | 0% | Existing assertions retained |
+| Full suite | 0% | 0% | Disk-space blocker persists |
+
+No production runtime code was changed for these fixture-construction errors. CI/Actions ignored.
