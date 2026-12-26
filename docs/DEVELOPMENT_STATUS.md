@@ -3027,3 +3027,18 @@ Corrected three existing interpreter tests based on the shared fixture's counter
 - COM-returning function cleanup now expects 2 outstanding references after the call: caller slot and returned owner. ByVal parameter and return slot have already been released; cumulative Release count is 2.
 
 No production code changed and no new test files were added. Commits: `e81d52f1`, `34c066f0`, `2d309d0f`. Tests not run in this GitHub editing environment; no pass claimed. CI/Actions ignored.
+
+
+## 2026-12-26 — Repeated cleanup ownership report is from pre-fix test source
+
+The user repeated the same three diagnostics (168 failures):
+- `TestEnvironmentReplacesNestedObjectReferenceGraphAndRetriesFailedRelease`: old message expects 4 outstanding clones.
+- `TestProcedureFrameReleasesByValObjectWhenBuiltinPanics`: old message expects 2.
+- `TestFunctionReturnTransfersCOMOwnershipBeforeFrameCleanup`: old message expects 4.
+
+Re-fetched current `main` and confirmed the updated assertions are present:
+- Nested graph replacement: `state.clones == 3`, with one failed old-graph Release pending retry.
+- Panic unwind: `state.clones == 1`, because only the caller slot remains after activation cleanup.
+- COM return: `state.clones == 2`, because only the caller slot and returned owner remain after frame cleanup.
+
+The old diagnostic strings are absent from current source. Latest documentation commit: `57f6b6256c6b714363d120da9aed327626caee86`. No further source changes were made for this repeated report. The runner must fast-forward/synchronize to `origin/main`, check `git rev-parse HEAD` and `git status --short`, and rerun focused tests with `-count=1`. Tests not run here; no pass claimed. CI/Actions ignored.
