@@ -48,21 +48,14 @@ func (c *EvaluationContext) builtinError(arguments []runtime.Variant) (runtime.V
 		return runtime.Variant{}, fmt.Errorf("Error: %w", err)
 	}
 	if number < 0 {
-		// Error(number) accepts recognized Automation HRESULTs and
-		// application-defined identifiers in the vbObjectError range.
-		mapped, ok := runtime.VBAErrorNumberFromHRESULT(number)
-		if !ok {
-			// Err.Raise permits application-defined numbers in the
-			// vbObjectError range. Other negative Long values are not VBA
-			// error numbers and must not silently become generic errors.
-			const vbObjectError int64 = -2147221504
-			const maxVBObjectError int64 = vbObjectError + 65535
-			if number < vbObjectError || number > maxVBObjectError {
-				return runtime.Variant{}, fmt.Errorf("Error: %w", runtime.ErrOverflow)
-			}
+		// Error(number) accepts the complete signed VBA Long range. Known
+		// Automation HRESULTs map to their standard VBA descriptions; an
+		// unrecognized negative value remains an application-defined error.
+		if mapped, ok := runtime.VBAErrorNumberFromHRESULT(number); ok {
+			number = int64(mapped)
+		} else {
 			return runtime.String("Application-defined or object-defined error"), nil
 		}
-		number = int64(mapped)
 	}
 	if number > 65535 {
 		return runtime.Variant{}, fmt.Errorf("Error: %w", runtime.ErrOverflow)
