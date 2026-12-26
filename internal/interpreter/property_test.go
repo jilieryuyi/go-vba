@@ -2065,9 +2065,6 @@ func TestPropertyGetUDTAssignmentReleasesDisplacedNestedObjectOwnership(t *testi
 	if _, err := nestedFields["Child"].Object(); err != nil {
 		t.Fatalf("read replacement nested object: %v", err)
 	}
-	if err := runtime.CloseOwnedObjectReferences(result); err != nil {
-		t.Fatalf("release inspection copy: %v", err)
-	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close evaluation context: %v", err)
 	}
@@ -2321,9 +2318,6 @@ func TestPropertyGetVariantArrayAssignmentRetainsNestedObjectOwnership(t *testin
 	}
 	if err := runtime.CloseOwnedObjectReferences(element); err != nil {
 		t.Fatalf("release assigned array element snapshot: %v", err)
-	}
-	if err := runtime.CloseOwnedObjectReferences(copied); err != nil {
-		t.Fatalf("release borrowed inspection copy: %v", err)
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close evaluation context: %v", err)
