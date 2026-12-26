@@ -3216,7 +3216,7 @@ func TestHostByRefAliasWithEmptyParamArray(t *testing.T) {
 	instance := newHostByRefAliasTestInstance(t)
 	reference := &identityTestArgumentReference{identity: "paramarray-empty-first", value: runtime.Long(60)}
 	_, updated, err := instance.InvokeMemberWithNamedArguments("MutateWithParamArray", []HostCallArgument{
-		{Name: "first", Value: runtime.Long(int32(-1)), Reference: reference},
+		{Value: runtime.Long(int32(-1)), Reference: reference},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -3236,11 +3236,11 @@ func TestHostByRefAliasRejectsNamedParamArrayBeforeReadingReferences(t *testing.
 	instance := newHostByRefAliasTestInstance(t)
 	reference := &identityTestArgumentReference{identity: "paramarray-named-first", value: runtime.Long(70)}
 	_, _, err := instance.InvokeMemberWithNamedArguments("MutateWithParamArray", []HostCallArgument{
-		{Name: "first", Value: runtime.Long(int32(-1)), Reference: reference},
+		{Value: runtime.Long(int32(-1)), Reference: reference},
 		{Name: "rest", Value: runtime.Array([]runtime.Variant{runtime.Long(1)})},
 	})
-	if err == nil || !strings.Contains(err.Error(), "unknown named argument rest") {
-		t.Fatalf("named ParamArray error = %v, want unknown named argument rest", err)
+	if err == nil || !strings.Contains(err.Error(), "named arguments are not valid for ParamArray procedure") {
+		t.Fatalf("named ParamArray error = %v, want named-argument rejection", err)
 	}
 	if reference.reads != 0 || reference.writes != 0 {
 		t.Fatalf("ByRef reads/writes after invalid named ParamArray = %d/%d, want 0/0", reference.reads, reference.writes)
