@@ -14611,3 +14611,6 @@ Latest local report: 33 interpreter tests failed; the retained failures identifi
 | Builtin sentinel identity after cleanup | 100% | 100% | Pending | Implemented, unverified |
 
 Source commits: `da991400bb92de0c9ad5e65bf26e35a17c7ba496`, `4a694bbbad8c6b55b2c52f76dbd25980e78b4d3c`, `2cdf94819b76093d03d37059bbd3db214f9655b4`. No Go tests were run in this remote editing session. CI/Actions remain ignored; no runtime pass is claimed.
+
+
+Follow-up review: staged clone-cleanup handoff now checks the live cell's queued slice independently of the shared deduplication map. `stagedCopy` shares the map but has a separate slice header; checking only the map could otherwise mistake a newly staged handle for one already queued on the live cell. Follow-up commit: `55637c24df4ed638f7ad4ed91436477e9f1dda5c`. Local verification remains pending.
