@@ -831,11 +831,25 @@ func TestImplementsRejectsMissingOrIncompatibleMembers(t *testing.T) {
 }
 
 func TestImplementsRequiresRegisteredInterfaceContract(t *testing.T) {
-	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	module := &ast.Module{Name: "NeedsContract", Kind: ast.ClassModule, Implements: []string{"INotLoaded"}}
-	if err := ctx.RegisterClassModule(module); !errors.Is(err, ErrInvalidInterfaceImplementation) {
-		t.Fatalf("missing contract error = %v, want ErrInvalidInterfaceImplementation", err)
-	}
+	t.Run("missing local interface", func(t *testing.T) {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		module := &ast.Module{Name: "NeedsContract", Kind: ast.ClassModule, Implements: []string{"INotLoaded"}}
+		if err := ctx.RegisterClassModule(module); !errors.Is(err, ErrInvalidInterfaceImplementation) {
+			t.Fatalf("missing contract error = %v, want ErrInvalidInterfaceImplementation", err)
+		}
+	})
+
+	t.Run("unresolved project reference", func(t *testing.T) {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		module := &ast.Module{Name: "NeedsReferencedContract", Kind: ast.ClassModule, Implements: []string{"MissingLibrary.INotLoaded"}}
+		err := ctx.RegisterClassModule(module)
+		if !errors.Is(err, ErrInvalidInterfaceImplementation) {
+			t.Fatalf("unresolved project Implements error = %v, want ErrInvalidInterfaceImplementation", err)
+		}
+		if !errors.Is(err, ErrUnknownProcedure) {
+			t.Fatalf("unresolved project Implements error = %v, want underlying ErrUnknownProcedure", err)
+		}
+	})
 }
 
 func TestClassUDTFieldsAndPropertyGetEnforceDeclaredTypes(t *testing.T) {
