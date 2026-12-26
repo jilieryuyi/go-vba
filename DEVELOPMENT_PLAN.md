@@ -12485,3 +12485,13 @@ Latest user-provided local run: `go test ./... -json -timeout=300s` timed out af
 |---|---:|---:|---|
 | Concurrent Class_Terminate frame corruption | Root cause narrowed to unsynchronized shared Context frame save/restore | 0% | Fix design required; avoid non-reentrant mutex |
 | Host typed-object-array CAS Release imbalance | Failed snapshot handoff path identified as next trace target | 0% | Still open |
+
+
+## 2026-12-26 — Trace disposal entry points and Variant cleanup retry ordering
+
+- [x] Confirmed `classDisposalsInFlight` / `concurrentClassDisposalObserved` are observational counters only: they record overlapping disposal roots but do not serialize or isolate their execution frames.
+- [x] Confirmed the failing regression uses two simultaneous public `EvaluationContext.ReleaseObject` calls. Each reaches `classInstance.dispose`, then `Class_Terminate` swaps the shared Context frame. Serializing only public entry points is insufficient as a general fix because lifecycle callbacks can release other instances recursively; a non-reentrant context mutex would deadlock that supported cleanup path.
+- [x] Confirmed failed `closeTransactionSnapshot` cleanup registers a `cleanupOwnerVariant` token and queues the exact Variant. Context.Close drains this queue in the Variant phase only after external Host lease/enumerator/transaction and clone-rollback prerequisites are clear; a token whose dependency is not ready is retained without invoking Release.
+- [ ] Host CAS: identify which replacement-a clone is owned by the array snapshot versus the stage/source-snapshot batches, and inspect the Variant token's dependency readiness at Close. The fixture's Release failure is one-shot and leaves the object retryable, so the absent retry means either the failed graph never entered this queue or the queue was blocked before callback execution.
+- [ ] Concurrent teardown: replace observational overlap detection with a reentrancy-safe execution-frame strategy. Preserve recursive field-release callbacks and the existing concurrent-root regression; do not serialize public ReleaseObject with a plain mutex.
+- Latest reported baseline remains 120 failures with a 5m15s timeout. No local Go tests executed in this session; CI/Actions results excluded.
