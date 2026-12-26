@@ -13318,3 +13318,35 @@ Commit: `57cbb9107b355ae7b5fdb96c2f123410edabfc4f` — `test: align Line Input r
 | Line Input Binary matrix test | 100% | 0% | Corrected; tests pending |
 
 Commit: `2a2a9f2b33cfc111432d6211fbc07c55c8f91bd3` — `fix: reject unterminated Input fields at EOF`.
+
+
+## 2026-12-26 — Repeated identical failures: verify local checkout synchronization
+
+The latest user-provided report repeats the exact three failures from before commits `57cbb9107b355ae7b5fdb96c2f123410edabfc4f` and `2a2a9f2b33cfc111432d6211fbc07c55c8f91bd3`. Reinspection of current remote `main` confirms all three corresponding source/test changes are present:
+
+- `internal/interpreter/context.go`: numeric-field EOF returns wrapped `ErrInputPastEnd`; unquoted-field EOF returns wrapped `ErrInputPastEnd`.
+- `internal/interpreter/builtin_file_io_test.go`: the incompatible Line Input mode loop contains Output, Append, Random only; Binary (mode 4) is excluded. The shared validator permits Binary Read and ReadWrite.
+- Current `main` HEAD remains `d4e04fa4bf2c123900ae78ea3b25e7097f4cb02a`, whose parent chain contains the two code/test commits above.
+
+**Assessment:** the supplied test output cannot have been produced by the exact current `main` contents for these three cases. It strongly indicates a stale local checkout, a test run against a different worktree/commit, or a test runner using cached/pre-change sources. Do not add duplicate fixes or weaken tests until the tested revision is confirmed.
+
+### Required next actions
+
+- [x] Re-fetch current remote `main` source and verify the exact EOF branches.
+- [x] Re-fetch current test and verify Binary mode is absent from the incompatible-mode loop.
+- [x] Confirm current remote `main` HEAD and relevant commit ancestry.
+- [ ] In the local checkout, run `git fetch origin && git switch main && git pull --ff-only origin main` and record `git rev-parse HEAD`.
+- [ ] Verify the working tree has no stale local edits affecting these files; inspect `git status --short` and `git diff origin/main -- internal/interpreter/context.go internal/interpreter/builtin_file_io_test.go`.
+- [ ] Re-run the three focused tests on the synchronized checkout. If they still fail, capture the tested HEAD and exact test source lines before changing anything.
+- [ ] Only after focused tests pass, rerun `go test ./...` locally. CI/Actions remain ignored.
+- [ ] Obtain the omitted 50 failure diagnostics; do not infer their causes from the retained three.
+
+| Item | Remote-main verification | Local execution | Status |
+|---|---:|---:|---|
+| Unquoted EOF fix | 100% | Pending | Committed; reported result appears stale |
+| Numeric EOF fix | 100% | Pending | Committed; reported result appears stale |
+| Binary Line Input test correction | 100% | Pending | Committed; reported result appears stale |
+| Checkout/revision reconciliation | 100% remote HEAD identified | 0% | Awaiting local sync evidence |
+| Other 50 failures | 0% | 0% | Need full diagnostics |
+
+No Go tests were run by this remote GitHub source review. CI/Actions were not consulted.
