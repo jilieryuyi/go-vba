@@ -9393,3 +9393,20 @@ No production source changes were made for the three repeated assertions because
 | Focused/full local Go verification | Not run in this environment | 0% |
 
 No claim that any test passes. No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Follow-up: 205-failure report and tested-revision gate
+
+- [x] Rechecked current `main` after the 205-failure report. `closeTrackedEnvironmentAs` now explicitly resolves the immediate parent token before attempting child Close and adds `child -> parent` in `CleanupDependencyRegistry`; `NewChildEnvironmentChecked` stores the lexical parent. Therefore the two reported missing-parent-token assertions cannot be produced by this exact source path unless the test binary was built from a revision before commit `ca10e94cddd14f54960f99847a15e83872b05a20`, or the caller bypasses `closeTrackedEnvironmentAs`.
+- [ ] Before changing this hierarchy code again, capture the tested checkout SHA (`git rev-parse HEAD`) and confirm it contains `ca10e94cddd14f54960f99847a15e83872b05a20`. If it does, add a temporary/targeted assertion around `resolveEnvironmentCleanupToken(parent, ...)` and inspect `CleanupRegistrationErrors()`; do not duplicate the same token-registration patch.
+- [x] Re-read `BindReference`: graph mutations are serialized by `environmentBorrowGraphMu`; cycle rejection occurs before adding `owner.borrowers[borrower]`; successful Close removes the borrower from every owner. The current failure is inconsistent with the intended one-success/one-cycle-rejection path, so the exact tested revision and the two goroutine results must be captured before altering graph semantics.
+- [ ] If current `main` reproduces `TestConcurrentByRefBindingsCannotCreateEnvironmentDependencyCycle`, extend the test to record both bind results and inspect `first.borrowers`, `second.borrowers`, `first.borrowedOwners`, and `second.borrowedOwners` immediately before the first Close. Then fix the stale edge at its mutation/removal boundary; do not bypass borrower checks.
+- [ ] Run the two token tests and concurrent ByRef test on the exact current `main` SHA. GitHub editing environment cannot run Go tests; no test result is claimed. CI/Actions ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Child/parent token hierarchy | Implementation committed in `ca10e94c`; new report contradicts current source path pending tested-SHA confirmation | 90% |
+| Multiple child rollback/shared parent gating | Same parent-token registration path; exact tested revision required | 85% |
+| Concurrent ByRef cycle/borrower cleanup | Source path inspected; runtime graph state at failure not captured | 55% |
+| Host array source cleanup atomicity | Still unresolved from prior report | 50% |
+| Focused/full local Go verification | Not run in this environment | 0% |
