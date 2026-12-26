@@ -3775,6 +3775,9 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 					return runtime.Variant{}, updated, bindErr
 				}
 				cell := boundArgument.cell
+				// Preserve the logical caller identity so a later ByRef forwarding
+				// frame can still recognize aliases to this same Host location.
+				cell.referenceIdentity = key
 				group.cells = append(group.cells, cell)
 				if group.recoveryLease == nil {
 					if lease, ok := reference.(runtime.ArgumentReferenceRecoveryLease); ok && lease != nil {
@@ -3805,6 +3808,9 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 				return runtime.Variant{}, updated, bindErr
 			}
 			cell := boundArgument.cell
+			// Preserve the logical caller identity so a later ByRef forwarding
+			// frame can still recognize aliases to this same Host location.
+			cell.referenceIdentity = key
 			group.cells = append(group.cells, cell)
 			// Lease capability may be exposed by any wrapper for this shared identity.
 			if group.recoveryLease == nil {
