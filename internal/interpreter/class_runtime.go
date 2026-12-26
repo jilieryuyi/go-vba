@@ -3862,11 +3862,26 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 			key := referenceKeyByParameter[parameterIndex]
 			group := stagedByIdentity[key]
 			if group == nil {
+				original, cloneErr := runtime.CloneOwnedObjectReferences(referenceSnapshots[parameterIndex])
+				if cloneErr != nil {
+					return runtime.Variant{}, updated, fmt.Errorf("retain original Host ByRef group snapshot: %w", cloneErr)
+				}
+				stagedValue, cloneErr := runtime.CloneOwnedObjectReferences(referenceSnapshots[parameterIndex])
+				if cloneErr != nil {
+					cleanupErr := closeOwnedObjectReferencesSafely(original)
+					if cleanupErr != nil && o.context != nil {
+						o.context.pendingVariantCleanup = append(o.context.pendingVariantCleanup, o.context.trackVariantCleanup(original))
+					}
+					return runtime.Variant{}, updated, errors.Join(
+						fmt.Errorf("retain staged Host ByRef group snapshot: %w", cloneErr),
+						cleanupErr,
+					)
+				}
 				group = &stagedReferenceGroup{
 					inputIndex: inputIndex,
 					reference:  reference,
-					original:   referenceSnapshots[parameterIndex].Clone(),
-					value:      referenceSnapshots[parameterIndex].Clone(),
+					original:   original,
+					value:      stagedValue,
 				}
 				if arraySnapshot, ok := arrayVersionSnapshots[key]; ok {
 					group.arrayVersioned = arraySnapshot.reference
@@ -3911,7 +3926,10 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 				cell.writeValue = func(value runtime.Variant, _ ast.AssignmentKind) error {
 					// group.value is committed before sibling alias snapshots are
 					// refreshed; a Release failure here must not suppress Host CAS.
-					next := value.Clone()
+					next, cloneErr := runtime.CloneOwnedObjectReferences(value)
+					if cloneErr != nil {
+						return fmt.Errorf("retain updated Host ByRef staged value: %w", cloneErr)
+					}
 					previous := group.value
 					group.value = next
 					if runtime.HasOwnedObjectReferences(previous) {
