@@ -10625,6 +10625,45 @@ func TestSeekPositionDecimalCoercionUsesBankersRounding(t *testing.T) {
 
 // TestSeekPositionNumericStringCoercionMovesBinaryCursor verifies that a
 // numeric String position is coerced to Long before applying Binary Seek.
+// TestBinaryPositionQueriesPreserveLogicalStateOnProviderSeekFailure ensures
+// that a transient cursor-query failure does not erase the last completed
+// Binary Get/Put state used by EOF and Loc.
+func TestBinaryPositionQueriesPreserveLogicalStateOnProviderSeekFailure(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "binary-position-query-seek-failure.dat"
+	base := &memoryVBAStream{data: []byte("abcdefgh")}
+	fs.files[path] = base
+	if err := ctx.OpenFileNumber(138, path, VBAFileBinary, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[138]
+	file.lastLoc = 5
+	file.lastGetIncomplete = true
+	seekErr := errors.New("injected Binary position-query failure")
+	file.stream = seekFailureVBAStream{VBAFileStream: base, err: seekErr}
+
+	if eof, err := ctx.EOF(138); err != nil || !eof {
+		t.Fatalf("Binary EOF after provider position-query failure = %v, %v; want preserved true", eof, err)
+	}
+	if loc, err := ctx.Loc(138); err != nil || loc != 5 {
+		t.Fatalf("Binary Loc after provider position-query failure = %d, %v; want preserved 5", loc, err)
+	}
+	if cursor, err := base.Seek(0, io.SeekCurrent); err != nil || cursor != 0 {
+		t.Fatalf("underlying cursor after failed position queries = %d, %v; want unchanged 0", cursor, err)
+	}
+
+	file.stream = base
+	if eof, err := ctx.EOF(138); err != nil || !eof {
+		t.Fatalf("Binary EOF after provider recovery = %v, %v; want preserved true", eof, err)
+	}
+	if loc, err := ctx.Loc(138); err != nil || loc != 5 {
+		t.Fatalf("Binary Loc after provider recovery = %d, %v; want 5", loc, err)
+	}
+	if err := ctx.CloseFileNumber(138); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestSeekPositionNumericStringCoercionMovesBinaryCursor(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	path := "seek-numeric-string.dat"
