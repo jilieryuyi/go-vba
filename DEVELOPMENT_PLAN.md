@@ -10081,3 +10081,22 @@ No CI/Actions results were consulted.
 | Focused/full Go tests | 0% | Not run in this GitHub editing environment |
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Follow-up: interface ByRef contracts and concurrent class teardown
+
+- [x] Correct the interface lifetime fixture so `Ping` is a declared public member of `ISharedLifetime`, implemented by the required private `_ISharedLifetime_Ping` member. The test now checks a valid contract dispatch while retaining the lifetime assertion.
+- [x] Preserve declared object type and exact identity on class Property Get l-value proxies using the getter return declaration. This fixes the missing interface type metadata that prevented an interface-valued property from binding to a ByRef interface parameter, before its Property Set write-back could run.
+- [x] Confirm current source of `TestImplementsOptionalIndexedPropertyUsesContractDefault`: setter body stores `replacement`; getter adds the optional index exactly once. The user-reported 44 does not match the committed fixture and should be rerun against current HEAD.
+- [ ] Continue the concurrent three-instance cleanup issue. The field Environments are child scopes of the project Environment; their activation frames are attached to each instance's field scope. `EvaluationContext` has admission/counting locks but no general execution-frame mutex, while class invocation mutates shared `Variables`, `currentObject`, `currentModule`, and related frame state. Concurrent Class_Terminate invocations may therefore overlap shared context frame installation/restoration. Next inspect project execution coordination and lifecycle callback reentrancy before choosing a safe serialization/deferred-retry design. Do not add a plain mutex around callbacks without handling nested release, which can deadlock.
+- [ ] Run focused interface tests, cycle test with `-race`, and full `go test ./... -json -timeout=300s`. This GitHub editing environment cannot execute Go tests; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Interface projection lifetime fixture | 100% | Contract and private implementation now match; execution pending |
+| Interface-valued Property Get ByRef metadata | 100% | Proxy carries getter's declared object type and identity; execution pending |
+| Optional indexed property | 100% | Current fixture inspected; reported value conflicts with current source |
+| Three-instance concurrent cycle cleanup | 70% | Shared EvaluationContext frame concurrency identified as an additional risk; safe coordination design pending |
+| Focused/full Go tests | 0% | Not run in this GitHub editing environment |
+
+No CI/Actions results were consulted.
