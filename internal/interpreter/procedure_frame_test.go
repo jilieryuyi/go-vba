@@ -1108,11 +1108,10 @@ func TestProcedureFrameReleasesByValObjectWhenBuiltinPanics(t *testing.T) {
 		t.Fatalf("recovered panic = %#v, want original host panic", recovered)
 	}
 
-	// The source slot and ByVal activation parameter each acquired one
-	// independent reference. Panic unwinding must close the activation while
-	// preserving the original panic value and the caller's reference.
-	if state.clones != 2 {
-		t.Fatalf("AddRef count after panic = %d, want 2", state.clones)
+	// The source slot and ByVal activation parameter each own a reference.
+	// Panic unwinding releases the activation parameter, leaving only the caller.
+	if state.clones != 1 {
+		t.Fatalf("outstanding references after panic = %d, want caller reference only (1)", state.clones)
 	}
 	if state.releases != 1 {
 		t.Fatalf("Release count after panic = %d, want activation parameter released once", state.releases)
