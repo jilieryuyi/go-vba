@@ -70,7 +70,7 @@ func validateNativeAutomationByRefDescriptor(value AutomationValue, scope *Autom
 	if err := validateAutomationByRefBaseType(base); err != nil {
 		return err
 	}
-	if base != AutomationVTVariant && base != AutomationVTDecimal && base != AutomationVTBSTR &&
+	if base != AutomationVTVariant && base != AutomationVTBSTR &&
 		base != AutomationVTDispatch && base != AutomationVTUnknown &&
 		base != (AutomationVTArray|AutomationVTVariant) && !nativeAutomationByRefScalarSupported(base) {
 		return fmt.Errorf("native VT_BYREF VARTYPE %#x is not supported", base)
