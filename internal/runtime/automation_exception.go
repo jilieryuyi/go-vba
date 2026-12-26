@@ -148,6 +148,9 @@ type AutomationArgumentErrorDetail struct {
 	Name           string
 	Named          bool
 	PropertyValue  bool
+	// OmitParameterName is set by native IDispatch diagnostics when the
+	// Property Put value slot is reported as its own DISPPARAMS role.
+	OmitParameterName bool
 	Direction      string
 	Optional       bool
 }
@@ -215,7 +218,7 @@ func FormatAutomationArgumentError(err error) string {
 	// A Property Put value is a dedicated DISPPARAMS slot, not an
 	// ordinary formal argument for diagnostic purposes. Keep its role label
 	// without redundantly presenting the typelib parameter name.
-	if detail.Name != "" && !detail.PropertyValue {
+	if detail.Name != "" && !detail.OmitParameterName {
 		parts = append(parts, fmt.Sprintf("parameter %q", detail.Name))
 	}
 	if detail.Named {
