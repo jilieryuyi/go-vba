@@ -283,11 +283,17 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) (resultE
 					if cleanup == nil {
 						continue
 					}
-					if _, exists := plan.cell.pendingCloneCleanupSet[cleanup]; exists {
-						continue
+					alreadyQueued := false
+					for _, queued := range plan.cell.pendingCloneCleanup {
+						if queued == cleanup {
+							alreadyQueued = true
+							break
+						}
+					}
+					if !alreadyQueued {
+						plan.cell.pendingCloneCleanup = append(plan.cell.pendingCloneCleanup, cleanup)
 					}
 					plan.cell.pendingCloneCleanupSet[cleanup] = struct{}{}
-					plan.cell.pendingCloneCleanup = append(plan.cell.pendingCloneCleanup, cleanup)
 				}
 			}
 			cleanupErr := errors.Join(
