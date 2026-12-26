@@ -4003,3 +4003,25 @@ Commits: `9f703ec4a35e18c29136642e7c427a2ab899a5b5`, `03ec29464be1b2a4fcdfb9bd29
 | Focused/full local tests | 0% | 0% | Not run |
 
 Commit: 7295314a59689a95c3ca595aa78cdb12d2ff5ffe.
+
+
+## 2026-12-26 — Filesystem Lock, Kill classification, and GetAttr return type
+
+- [x] Fixed the Lock provider-recovery test fixture to use a valid VBA Binary + ReadWrite open-file state. No production relaxation of file access validation.
+- [x] Changed Kill so a Stat fs.ErrNotExist result is delegated to FileSystemMutator.RemoveFile, preserving the provider's distinction between missing target (VBA 53) and missing parent (VBA 76). Other Stat failures remain fail-fast.
+- [x] Documented that RemoveFile must not delete directories and should preserve missing-target versus missing-parent error classification.
+- [x] Corrected GetAttr expectations in the injected-filesystem test to runtime.IntegerKind; the dedicated GetAttr return-type test already establishes Integer as the intended VBA type.
+- [x] Added a Kill missing-target regression test alongside the existing missing-parent test; reused builtin_filesystem_test.go.
+- [ ] Run focused tests: go test ./internal/interpreter -run 'TestLockUnlockProviderFailuresDoNotCorruptLocalLockState|TestKill(DelegatesMissingTargetClassificationToMutator|PreservesProviderPathNotFoundClassification)|TestFilesystemBuiltinsUseInjectedCapability|TestGetAttrReturnsVBAIntegerAndCombinesDirectoryAttribute' -count=1.
+- [ ] Run full go test ./... after focused tests. Tests were not run in this session; no pass is claimed. Ignore CI/Actions.
+- [ ] Obtain the other 108 failure diagnostics from the reported run.
+
+| Item | Code progress | Verification | Status |
+|---|---:|---:|---|
+| Lock fixture correction | 100% | 0% | Implemented |
+| Kill error classification | 100% | 0% | Implemented |
+| GetAttr Integer expectation | 100% | 0% | Implemented |
+| Remaining 108 failures | 0% | 0% | Await diagnostics |
+| Focused/full local tests | 0% | 0% | Not run |
+
+Commits: 9d3f33c61c1d95b1456a3685beb44fdbc0928bdb, 9f14116614957fbabccb073771444eff8ec38920, 91f3e0617fb942375155ebe4d0d1afcfd9d51f3a.
