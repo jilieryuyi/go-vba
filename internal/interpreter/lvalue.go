@@ -740,7 +740,7 @@ func classNamedDefaultMemberCell(context *EvaluationContext, instance *classInst
 			return assignErr
 		},
 	})
-	return bindHostMemberLocationRevision(instance, "(default member)", namedValuesFromVariants(owned), cell), nil
+	return bindHostMemberLocationRevision(instance, "(default member)", namedRuntimeArgumentsFromHost(copied), cell), nil
 }
 
 func hasNamedIndexedArgument(arguments []*ast.Argument) bool {
