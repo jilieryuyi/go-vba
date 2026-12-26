@@ -2382,8 +2382,15 @@ func TestNativeAutomationGenericInterfaceReferenceConcurrentQueryAndClose(t *tes
 		}()
 	}
 	close(start)
-	if err := generic.Close(); err != nil { t.Fatalf("concurrent Close: %v", err) }
+	closeErr := generic.Close()
 	wg.Wait()
+	if errors.Is(closeErr, ErrNativeAutomationReferenceCloseInProgress) {
+		// An admitted QueryInterface pins the source wrapper. Close is
+		// intentionally retryable rather than waiting inside a reentrant
+		// callback; once all workers have drained, the owner retries it.
+		closeErr = generic.Close()
+	}
+	if closeErr != nil { t.Fatalf("concurrent Close/retry: %v", closeErr) }
 	close(errs)
 	for err := range errs { t.Errorf("concurrent query/release: %v", err) }
 	if got := atomic.LoadUint32(&object.references); got != 2 {
