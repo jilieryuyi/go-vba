@@ -1897,3 +1897,13 @@ Important newly verified contract conflict:
 - Re-read `StageBatch`, `closeOwnersIsolated`, and `retryCleanupStatusMode`; corrected two stale comments that contradicted the already-committed execution order. The implementation attempts peer cleanup before the transaction-level retry of the partial Clone rollback.
 - Comment-only commit: `fa6b83cf253eaddff20534e16dbaad35bfa28bcf`.
 - Focused tests remain unexecuted in this GitHub source interface. Next run the two focused commands in `docs/DEVELOPMENT_PLAN.md`, then affected packages and full suite. Ignore CI/Actions.
+
+
+## 2026-12-26 — StageBatch explicit retry boundary correction
+
+- Found a follow-on issue in the reordered StageBatch failure path: it still invoked a clone-only retry unconditionally after peer cleanup. Existing regressions require ordinary partial-Clone failures and panic scopes to remain queued until explicit `RetryCleanup`; only peer cleanup should run before StageBatch returns.
+- Narrowed the immediate clone retry to the exceptional case documented by `retryCloneAfterConcurrentCommit`: Commit was rejected during this batch's Clone, no cleanup was active at admission, and the partial-Clone cleanup failed without panicking.
+- Source commit: `0d4a7ab05f1815fdf066091689f18c89a9ff83e6`.
+- Existing focused regressions to run: `TestAutomationOwnedReferenceStageBatchCloneFailureDefersPartialRollbackRetry`, `TestAutomationOwnedReferenceTransactionStageBatchRetainsMixedCloneRollbackAndOwnerCleanup`, `TestAutomationOwnedReferenceTransactionStageBatchCloneRollbackPanicIsRetryable`, and `TestAutomationOwnedReferenceTransactionStageBatchRetainsMultipleCleanupPanics`.
+- Coverage gap to check/add: concurrent Commit rejected while StageBatch is cloning, followed by an ordinary partial-Clone cleanup error; this is the only path still allowed an immediate transaction-level retry.
+- No Go tests were executed through the GitHub source interface. Run focused Runtime tests, overlapping cleanup regressions, then package/full suite. Ignore CI/Actions.
