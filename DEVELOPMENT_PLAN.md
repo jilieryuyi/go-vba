@@ -10694,3 +10694,24 @@ No source changes in this reconciliation. No test pass is claimed.
 | Focused/full Go tests | 0% | Not run here |
 
 Commit: `4aaef9f3` — fix Function return ownership live-reference assertions.
+
+
+## 2026-12-26 — Correct three interpreter ownership-counter assertions
+
+- [x] TestFailedClassInitializeReleasesMethodStaticLocals: accounted for both successful cleanup operations. The KeepObject ByVal activation parameter is released when its procedure frame closes, and the method-level Static local is released during failed-instance rollback. Thus failed-construction releases is 2; context close then releases the caller's source slot, bringing the cumulative total to 3. The source slot remains the one outstanding clone after construction rollback.
+- [x] TestEnvironmentOwnsCOMReferencesAcrossDeclareAssignAndClose: corrected the post-replacement live-reference expectation from 3 to 1. The shared fixture's clones tracks currently outstanding clones; after replacing the old slot, only the replacement slot remains. Cumulative releases remains 2 at that point.
+- [x] TestMultiTargetEraseValidatesAllTargetsBeforeChangingAnyArray: changed final cleanup validation from comparing outstanding clones with cumulative releases to checking clones == 0.
+- [x] Kept edits in the three existing interpreter test files. No production code changes and no new test files.
+- [ ] Run the three focused tests and the full Go suite locally. Not executable in this GitHub editing environment; CI/Actions ignored.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Failed Class_Initialize cleanup accounting | 100% assertions corrected | Focused test pending |
+| Environment replacement live-reference accounting | 100% assertion corrected | Focused test pending |
+| Multi-target Erase final cleanup accounting | 100% assertion corrected | Focused test pending |
+| Focused/full Go tests | 0% | Not run here |
+
+Commits:
+- 95a906e4 — account for ByVal parameter and Static cleanup Releases.
+- 8621e7f1 — assert outstanding references after environment replacement.
+- 283e1425 — validate zero live references after Erase cleanup.
