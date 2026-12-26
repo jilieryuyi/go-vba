@@ -9723,3 +9723,25 @@ Commits:
 - b1554893 — align sequential StageBatch cleanup test with explicit retry authorization.
 
 No CI/Actions results were consulted.
+## 2026-12-26 — Host ParamArray positional binding and class-private ByRef type resolution (174-failure report)
+
+- [x] Recorded the latest user-reported full-suite baseline: 174 failures. The visible regressions were an empty-ParamArray Host call rejected because its fixed argument was incorrectly marked named, plus class-private UDT and Enum ByRef parameters rejected as unsupported declaration types.
+- [x] Corrected the empty-ParamArray fixture to supply the fixed ByRef argument positionally. ParamArray procedure calls require every supplied argument to be positional; the companion negative test now supplies its fixed argument positionally and verifies that a named argument is rejected before any Host reference is read. Production argument-position validation was not relaxed.
+- [x] Fixed class Host ByRef argument construction to resolve parameter defaults in the owning class declaration scope. Host arguments are prepared before invokeBound installs the class execution frame, so calling context-free variableDefault rejected private UDT/Enum names. The new helper temporarily installs the class declaration scope, clears caller currentModule to prevent shadowing, calls variableDefaultForType, and restores both context fields. This retains project-qualified UDT identity and declared Enum metadata while leaving caller scope unchanged.
+- [ ] Run TestHostByRefAliasWithEmptyParamArray and TestHostByRefAliasRejectsNamedParamArrayBeforeReadingReferences.
+- [ ] Run TestClassHostByRefAliasAcceptsSamePrivateUDTDeclaration, TestClassHostByRefAliasAcceptsSamePrivateEnumDeclaration, and TestClassHostByRefAliasRejectsIncompatiblePrivateDeclarations; verify one read/write for aliases and no Host reads on rejected declarations.
+- [ ] Run adjacent class Host ByRef typed parameter, UDT identity, Enum identity, Property Let/Set, and optional parameter tests.
+- [ ] Run focused interpreter tests and go test ./... -json -timeout=300s locally. This GitHub editing environment cannot execute Go tests; no passing result is claimed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Host empty ParamArray argument binding | Fixture now follows positional-only ParamArray contract; rejection test covers named arguments | 95% code |
+| Class-private UDT ByRef binding | Host parameter default resolution now uses owning class scope | 95% code |
+| Class-private Enum ByRef binding | Same scoped type-default resolver covers Enum metadata | 95% code |
+| Focused/adjacent/full Go verification | Not run in this environment | 0% |
+
+Commits:
+- 7f9fab64 — resolve private class parameter types during Host ByRef binding.
+- 64c59b37 — use positional arguments for Host ParamArray calls.
+
+No CI/Actions results were consulted.
