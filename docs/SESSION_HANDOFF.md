@@ -1,3 +1,24 @@
+## 2026-12-27 — Diagnostic compile-only stage correction
+
+- [x] Updated `scripts/diagnose-go-tests.ps1`: the former `go test -run ^$` stage still launched test binaries and ran package initialization / `TestMain`; it is now replaced by per-package `go test -c -o` compilation.
+- [x] Added test-package discovery with `go list -f`, separate compile logs/exit codes per package, and cleanup of generated test binaries.
+- [x] Preserved the preflight gate: focused and full test execution is skipped if package discovery or any compile-only stage fails.
+- [x] Recorded implementation and pending runtime verification in `docs/DEVELOPMENT_PLAN.md`.
+- [ ] Run the updated script on the exact local Windows checkout; inspect `diagnostic-summary.txt` and the first failing stage's stdout/stderr/exit files.
+- [ ] Once preflight succeeds, run focused regressions, affected packages, and the complete local suite. Ignore CI/Actions.
+
+| Work item | Repository status | Local verification | Progress |
+|---|---|---|---:|
+| Non-executing test compilation | Implemented on main | Pending Windows execution | 100% / 0% |
+| Diagnostic stage isolation | Implemented | Pending raw logs | 100% / 0% |
+| Prior zero-output exit-1 root cause | Unknown | No new local evidence | 0% |
+| Evidence-based production/test fix | Not justified | Pending diagnosis | 0% |
+| Focused/package/full-suite verification | Prepared | Pending | 0% |
+
+No Go tests were run through the repository integration. No pass is claimed. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Windows recovery test cleanup and identity fixtures
 
 - [x] Fixed `TestAppliedReceiptSurvivesProcessExitBeforeWALCommitDecision` to close its reopened file-backed manifest store before the test's TempDir is removed. The manifest store intentionally pins its root directory handle; leaving it open caused Windows/Cygwin cleanup to fail with `TempDir RemoveAll ... manifests: file is being used by another process`. This is a test resource-lifecycle fix; production store behavior is unchanged.
