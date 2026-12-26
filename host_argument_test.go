@@ -10938,14 +10938,16 @@ func TestHostArgumentTransactionRejectedCleanupTransferSerializesWithRetry(t *te
 
 	retryDone := make(chan error, 1)
 	go func() { retryDone <- cleanupErr.RetryCleanup() }()
+	// Keep owner registration blocked until the concurrent retry has observed
+	// transferInProgress. This makes the in-progress linearization deterministic.
+	if err := <-retryDone; !errors.Is(err, ErrHostArgumentTransactionCleanupInProgress) {
+		close(owner.release)
+		t.Fatalf("RetryCleanup during transfer registration = %v, want cleanup-in-progress sentinel", err)
+	}
 	close(owner.release)
 
 	if err := <-transferDone; err != nil {
 		t.Fatalf("TransferCleanupTo: %v", err)
-	}
-	if err := <-retryDone; !errors.Is(err, ErrHostArgumentTransactionCleanupTransferred) &&
-		!errors.Is(err, ErrHostArgumentTransactionCleanupInProgress) {
-		t.Fatalf("RetryCleanup racing with transfer = %v, want transferred or in-progress sentinel", err)
 	}
 	if owner.callbackCount() != 1 {
 		t.Fatalf("owner callback count = %d, want exactly one", owner.callbackCount())
