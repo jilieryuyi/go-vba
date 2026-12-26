@@ -587,11 +587,10 @@ func (l *Library) Validate() error {
 				if parameter.Direction != "" && !validParameterDirection(parameter.Direction) {
 					return fmt.Errorf("member %q.%q parameter %q has invalid direction %q", name, memberName, parameter.Name, parameter.Direction)
 				}
-				// Direction and ByReference are independent pieces of COM metadata.
-				// An [out] or [in,out] direction is itself sufficient to describe a
-				// writable parameter; producers are not required to duplicate that
-				// fact in the optional ByReference field. Consumers that expose VBA
-				// handlers must treat writable directions as requiring ByRef storage.
+                effectiveDirection := effectiveParameterDirection(parameter)
+                if (effectiveDirection == DirectionOut || effectiveDirection == DirectionInOut) && !parameter.ByReference && !parameter.IsLCID && !parameter.IsRetval {
+                    return fmt.Errorf("member %q.%q parameter %q has direction %q but is not ByRef", name, memberName, parameter.Name, effectiveDirection)
+                }
 				if parameter.IsRetval && parameter.IsLCID {
 					return fmt.Errorf("member %q.%q parameter %q cannot be both retval and LCID", name, memberName, parameter.Name)
 				}
