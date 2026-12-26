@@ -77,20 +77,18 @@ func TestNativeAutomationByRefSyncRejectsReentrantClose(t *testing.T) {
 }
 
 func TestNativeAutomationByRefRejectsUnsupportedTypes(t *testing.T) {
-	cell, err := NewAutomationReferenceCell("byref-decimal", AutomationValue{VARTYPE:AutomationVTDecimal, Value:"1.25"})
+	cell, err := NewAutomationReferenceCell("byref-unsupported-record", Long(1))
 	if err != nil { t.Fatal(err) }
-	descriptor, err := AutomationByRefValue(cell, AutomationVTDecimal)
-	if err != nil { t.Fatal(err) }
+	// VT_RECORD (0x24) is not supported by the native scalar ByRef builder.
+	descriptor := AutomationValue{VARTYPE: AutomationVARTYPE(0x24) | AutomationVTByRef, Reference: cell}
 	var scope AutomationResourceScope
 	if _, err := BuildNativeAutomationByRefArgument(descriptor, &scope); err == nil {
-		t.Fatal("native ByRef builder accepted unsupported decimal replacement semantics")
+		t.Fatal("native ByRef builder accepted unsupported VT_RECORD semantics")
 	}
 	if _, err := BuildNativeAutomationByRefArgumentUninitialized(descriptor, &scope); err == nil {
-		t.Fatal("uninitialized native ByRef builder accepted unsupported decimal replacement semantics")
+		t.Fatal("uninitialized native ByRef builder accepted unsupported VT_RECORD semantics")
 	}
-	if err := scope.Close(); err != nil {
-		t.Fatalf("close rejected Decimal ByRef scope: %v", err)
-	}
+	if err := scope.Close(); err != nil { t.Fatalf("close rejected VT_RECORD ByRef scope: %v", err) }
 }
 
 func TestNativeAutomationByRefNilGuards(t *testing.T) {
