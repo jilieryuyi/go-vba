@@ -317,8 +317,6 @@ func MapError(err error) *RuntimeError {
 	// then let each outer wrapper override only the fields it explicitly sets.
 	var host *HostError
 	if errors.As(err, &host) {
-		directHost, isDirectHost := err.(*HostError)
-		isDirectHost = isDirectHost && directHost == host
 		if mappedCause := MapError(host.Cause); mappedCause != nil {
 			copy := *mappedCause
 			copy.CallStack = append([]ErrorFrame(nil), mappedCause.CallStack...)
