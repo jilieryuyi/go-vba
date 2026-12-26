@@ -9828,3 +9828,22 @@ Commits:
 - 5a6e6cc0 — preserve named class default argument revisions.
 
 No CI/Actions results were consulted.
+## 2026-12-26 — Follow-up: default-property external dispatch precedence (165-failure report)
+
+- [x] Re-examined the repeated `TestClassDefaultPropertyLetAndSetBindNamedByRefIndexArguments` failures against the actual l-value resolution order. The class-specific named default-member adapter was present, but `registeredExternalDefaultPropertyCell` ran first and could claim a language Class instance when a registered external type-library default member matched it. This bypassed the class adapter and produced the generic named-Get/assignment-capability error.
+- [x] Changed the identifier-call l-value path to skip registered external default-property resolution for `*classInstance`, allowing native class default Property Get/Let/Set dispatch to reach `namedDefaultMemberCell` and `classNamedDefaultMemberCell`.
+- [x] Rechecked `RegisterClassModuleWithIdentity` and `registerClassModuleWithIdentity`: the previous name-only conflict rejection is absent on current `main`; duplicate detection is keyed by `(project identity, normalized class name)`, and the legacy `classes` index keeps the first definition. Updated the API comment to describe this behavior accurately.
+- [ ] Re-run both Let/Set subtests and the semantic project-identity New test against the latest `main` commit. The repeated report predates the latest l-value precedence change; confirm that the test runner has fetched the latest branch head before interpreting another identical failure.
+- [ ] Run adjacent external default-property dispatch tests to ensure TypeLib default properties still use the external resolver, then focused interpreter tests and full `go test ./... -json -timeout=300s`. Tests cannot be executed in this GitHub editing environment; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Class default-property resolver precedence | Fixed external resolver preemption for concrete language Class instances | 100% code; unverified |
+| Project-qualified same-name class registration | Identity-keyed duplicate check and stable legacy index are present; API documentation corrected | 100% code; unverified |
+| Focused and full Go verification | Not run in this environment | 0% |
+
+Commits:
+- 3a9f2096 — prioritize class default property l-values over registered external default-property resolution.
+- 7df1b1d3 — clarify project-qualified class registration contract.
+
+No CI/Actions results were consulted.
