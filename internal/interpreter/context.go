@@ -6172,26 +6172,39 @@ func (c *EvaluationContext) executeSeekFile(statement *ast.SeekFileStatement) er
 	if err != nil {
 		return err
 	}
-	if c.openFile(number, "Seek") == nil {
+	file := c.openFile(number, "Seek")
+	if file == nil {
 		return fmt.Errorf("%w: Seek file number %d is not open", ErrBadFileNumber, number)
+	}
+	// Preserve the last published Binary Loc when an explicit Seek is
+	// rejected before SeekFileNumber can apply its provider-positioning
+	// safeguards (for example, expression evaluation or Long coercion).
+	rejectSeek := func(err error) error {
+		if file.mode == VBAFileBinary {
+			file.binaryLocPreserved = true
+		}
+		return err
 	}
 	value, err := c.Evaluate(statement.Position)
 	if err != nil {
-		return err
+		return rejectSeek(err)
 	}
 	converted, err := runtime.CLng(value)
 	if err != nil {
-		return fmt.Errorf("Seek # position: %w", err)
+		return rejectSeek(fmt.Errorf("Seek # position: %w", err))
 	}
 	position, err := converted.Int64()
 	if err != nil {
-		return err
+		return rejectSeek(err)
 	}
 	if position < 1 || position > 2147483647 {
-		return fmt.Errorf("Seek # position must be in the range 1..2147483647")
+		return rejectSeek(fmt.Errorf("Seek # position must be in the range 1..2147483647"))
 	}
 	_, err = c.SeekFileNumber(number, &position)
-	return err
+	if err != nil {
+		return rejectSeek(err)
+	}
+	return nil
 }
 
 func (c *EvaluationContext) executeWriteFile(statement *ast.WriteFileStatement) error {
