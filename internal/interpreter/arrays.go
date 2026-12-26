@@ -283,7 +283,6 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) (resultE
 			// immediately overwrite it: that would retry and potentially hide
 			// the failure before the owning Environment can report it. Earlier
 			// targets are still compensated below.
-			_ = errors.Is(err, errAssignmentCommitted)
 			var rollbackErr error
 			for i := len(committed) - 1; i >= 0; i-- {
 				if rollback := committed[i].cell.assignValue(committed[i].previous, ast.LetAssignment); rollback != nil {
