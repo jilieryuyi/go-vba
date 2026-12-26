@@ -69,9 +69,8 @@ func BuildExternalDispatchRequest(bound *semantic.BoundExternalMember, slots []s
 		if parameter.Direction != "" && parameter.Direction != typelib.DirectionIn && parameter.Direction != typelib.DirectionOut && parameter.Direction != typelib.DirectionInOut {
 			return runtime.DispatchRequest{}, fmt.Errorf("external dispatch: parameter %q has invalid direction %q", parameter.Name, parameter.Direction)
 		}
-		if (parameter.Direction == typelib.DirectionOut || parameter.Direction == typelib.DirectionInOut) && !parameter.ByReference && !parameter.IsRetval && !parameter.IsLCID {
-			return runtime.DispatchRequest{}, fmt.Errorf("external dispatch: parameter %q has direction %q but is not ByRef", parameter.Name, parameter.Direction)
-		}
+        // [out] and [in,out] imply writable Automation storage even when
+        // the producer omitted the redundant ByReference metadata bit.
 		if err := validateExternalParameterFlags(parameter); err != nil {
 			return runtime.DispatchRequest{}, err
 		}
@@ -97,7 +96,7 @@ func BuildExternalDispatchRequest(bound *semantic.BoundExternalMember, slots []s
 			Missing:                       slot.Missing || parameter.IsLCID || parameter.IsRetval,
 			// An omitted Optional ByRef parameter has no caller storage; it must
 			// be marshaled as the Missing sentinel, not as an invalid ByRef slot.
-			ByReference:                   parameter.ByReference && !slot.Missing,
+			ByReference:                   (parameter.ByReference || parameter.Direction == typelib.DirectionOut || parameter.Direction == typelib.DirectionInOut) && !slot.Missing,
 			Direction:                     string(parameter.Direction),
 			Optional:                      parameter.Optional,
 			HasDefault:                    parameter.HasDefault,
