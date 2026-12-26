@@ -9202,3 +9202,19 @@ No speculative source or test change was made. Existing same-module test ownersh
 - [ ] The latest test report still reflects a checkout older than the two fix commits (or an unsaved/stale build input). Do not apply duplicate source changes; first sync the failing checkout to the latest main revision and verify `git rev-parse HEAD`.
 - [ ] Re-run `go test ./internal/parser -run TestWriteInputParserRejectsMissingFields` and `go test ./internal/runtime` after syncing. If the same failures persist at `4f59c565bc669ffad9bac43ff51e59a7a5988f4c`, capture `git status --short` and the exact parser source around `parseWriteFileStatement` / Runtime source around StageBatch before further edits.
 
+
+
+## 2026-12-26 — Fix Print Spc wrapping, Input # Date assignment, and empty Write records
+
+- [x] Fixed `Spc(n)` width handling: removed the incorrect modulo reduction. All requested spaces are now emitted and `Width #` wraps them naturally across physical lines.
+- [x] Fixed typed `Input #` Date assignment: `variantLiteralExpression` now reconstructs a Date value through `CDate` rather than rejecting the Date Variant subtype.
+- [x] Resolved conflicting empty-Write expectations: `Write #1,` is a valid empty record (the existing interpreter test expects CRLF output), while `Input #1,` and `Write #, 1` remain invalid. Updated the existing parser test instead of adding another test file.
+- [ ] Run focused tests: `go test ./internal/interpreter -run 'TestPrintSpcSpacesWrapAtWidthBoundary|TestInputFileCoercesFieldsToDeclaredVariableTypes|TestWriteFileWithoutOutputListWritesEmptyRecord'` and `go test ./internal/parser -run 'TestWriteInputParserRejectsMissingFields'`.
+- [ ] Run `go test ./... -json -timeout=300s` after focused tests pass. This editing environment cannot execute Go tests; no test pass is claimed. CI/Actions remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Print Spc count across Width boundary | Source updated; focused verification pending | 100% code |
+| Input # Date typed destination | Date expression reconstruction added; focused verification pending | 100% code |
+| Empty Write record grammar | Parser accepts empty record and parser regression test updated | 100% code |
+| Focused/full Go tests | Awaiting local execution | 0% |
