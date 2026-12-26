@@ -10456,3 +10456,25 @@ Latest user-provided report: 158 failing tests; the three retained failures all 
 | Focused and full Go tests | N/A | 0% | 0% | Pending |
 
 **Commits:** `3fb7a04cdccc458b730f1730e405ccfb6a35e519` (Context overlap tracking fields); `529eaf4da95f06288d05d7fc53be69ea0e763202` (mark overlapping class disposal); `60664b107a7a2bf838237c08f54b4280690955e9` (restore Close legacy depth preflight with overlap exception).
+
+
+## 2026-12-26 — Correct Event Sink partial-free fault injection; Commit snapshot drain still open
+
+Latest user-provided report: 157 failing tests. The two retained Windows Event Sink failures share a test-fixture contamination path: the partial-free test injects failure on the *first* VirtualFree, but asserts that the vtable (the first allocation freed) has already been released and only the object remains. That mismatch aborts before its retry and leaves a zero-reference state in the global registry, which can inflate the following concurrent retry test's free-attempt count.
+
+- Corrected the existing partial-free test to fail the second VirtualFree call. This makes its fixture match the asserted state (vtableFreed=true, objectFreed=false) and lets its explicit retry clean the registry before the concurrent test.
+- The concurrent cleanup implementation already uses a per-state TryLock plus registry-identity revalidation before freeing; no implementation change was made without evidence that the gate itself is defective.
+- The remaining TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwners failure is not yet resolved. Current Commit retries clone cleanup first, then detaches private staged/snapshot owners and sends them through isolated cleanup; the report shows only the staged owner callback. Further diagnosis is required before changing ownership semantics.
+
+- [x] Align partial-free fault injection with its expected partial allocation state.
+- [ ] Verify the partial-free test and concurrent cleanup test together on Windows.
+- [ ] Trace why Commit's detached begin-time snapshot owners do not invoke their Release callbacks; preserve reverse acquisition order.
+- [ ] Re-run focused Runtime tests and the full suite. GitHub editing environment cannot run Go tests; CI/Actions ignored.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Event Sink partial-free fixture | 100% | 100% | 0% | Corrected; pending |
+| Concurrent Event Sink final-free retries | 100% | 0% | 0% | Expected to be unblocked by fixture cleanup; pending |
+| Owned-reference Commit snapshot cleanup | 60% | 0% | 0% | Open |
+
+Commit: d25c6a06b0c1ff87de0a8034125f2d5c117fbce7 (fail the second VirtualFree to produce the asserted partial-free state).
