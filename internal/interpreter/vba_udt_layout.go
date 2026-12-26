@@ -1169,7 +1169,7 @@ func (layout VBAUDTStreamLayout) decodeWithCodec(data []byte, codec VBAFileTextC
 		}
 		if err != nil {
 			wrappedErr := fmt.Errorf("VBA UDT stream %s.%s: %w", layout.Name, field.Name, err)
-			if binaryPrefix && errors.Is(err, io.ErrUnexpectedEOF) && consumed == 0 && offset > 0 &&
+			if binaryPrefix && errors.Is(err, io.ErrUnexpectedEOF) && offset > 0 &&
 				!vbaUDTStreamLayoutRequiresAtomicDecode(validated) && vbaUDTStreamLayoutHasPrefixComposite(validated) {
 				return nil, offset, wrappedErr
 			}
