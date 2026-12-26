@@ -2,9 +2,7 @@ package interpreter
 
 import (
 	"encoding/binary"
-	"errors"
 	"fmt"
-	"io"
 	"math"
 	"math/big"
 	"strings"
