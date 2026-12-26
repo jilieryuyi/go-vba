@@ -3042,3 +3042,14 @@ Re-fetched current `main` and confirmed the updated assertions are present:
 - COM return: `state.clones == 2`, because only the caller slot and returned owner remain after frame cleanup.
 
 The old diagnostic strings are absent from current source. Latest documentation commit: `57f6b6256c6b714363d120da9aed327626caee86`. No further source changes were made for this repeated report. The runner must fast-forward/synchronize to `origin/main`, check `git rev-parse HEAD` and `git status --short`, and rerun focused tests with `-count=1`. Tests not run here; no pass claimed. CI/Actions ignored.
+
+
+## 2026-12-26 — Function object-return ownership test accounting
+
+Updated the existing `internal/interpreter/function_object_return_ownership_test.go` after investigating three reported failures. The fixture's `clones` field is the outstanding live-reference count, while `releases` is cumulative successful Release calls; subtracting one from the other double-counts cleanup.
+
+- Direct object Function return: after frame cleanup, only the source variable and caller result remain, so expect `clones == 2` (not 4).
+- Nested Function return: assert `clones == 2` directly rather than `clones - releases == 2`; after caller/context cleanup assert `clones == 0`.
+- Variant-array Function return: likewise assert 2 outstanding nested object references after return and 0 after cleanup.
+
+No production code changed and no new test file was created. Commit: `4aaef9f3f7280e11fca94f736a2d0face1a0be87`. Tests have not been run in this environment; no pass claimed. CI/Actions ignored.
