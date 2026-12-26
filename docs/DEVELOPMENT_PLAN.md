@@ -571,3 +571,27 @@ Implementation commits: 5c0a936 (shared planner rule), 3cbba97 and edfd031 (plan
 | Full-suite zero-output root cause | 0% | Still blocked on raw Windows logs |
 
 No local Go tests were run in this GitHub-only continuation. No test pass is claimed. CI/Actions are ignored.
+
+
+## 2026-12-27 — Another identical full-suite exit-1 report; diagnosis remains blocked
+
+The latest user-supplied result again reports `go test ./... -json -timeout=300s` exiting 1, with zero captured failing test cases and zero retained output. No package name, raw stdout/stderr, compiler diagnostic, panic, timeout stack, signal, or process-startup detail was supplied. This repeat does not narrow the root cause and is not evidence for changing Go source or test expectations.
+
+- [x] Record the exact command, exit code 1, zero failing test cases, and zero retained output.
+- [x] Reconcile current remote `main`: latest commit before this checkpoint is `485ec62aacce0986e8c4483812771961c84d0761`; ParamArray implementation and grouped regressions are committed, but runtime verification remains pending.
+- [x] Reconfirm the existing `scripts/diagnose-go-tests.ps1` captures checkout identity/status, Go environment, package discovery, non-executing per-package test compilation, focused/package/full-suite output, and per-stage stdout/stderr/exit codes; it archives diagnostics and propagates the first failed exit code.
+- [x] Keep related tests in existing module test files; do not add duplicate scripts or test files.
+- [ ] Run `git pull --ff-only origin main` in the exact Windows checkout that produced this result.
+- [ ] Run `powershell -ExecutionPolicy Bypass -File .\\scripts\\diagnose-go-tests.ps1` from that checkout and share the generated ZIP. At minimum provide `checkout.log`, `diagnostic-summary.txt`, and the first failed stage's matching `.stdout.log`, `.stderr.log`, and `.exit` files.
+- [ ] Compare logged HEAD and worktree status with current `origin/main`; inspect the first failed stage before making any production/test change.
+- [ ] After root cause is established, fix the earliest reproducible failure, add any regression to the existing test file for that module, then run focused → affected package → full local suite.
+
+| Work item | Repository preparation | Local evidence / verification | Progress |
+|---|---:|---:|---:|
+| Existing diagnostic workflow | Committed and statically reviewed | Exact Windows execution pending | 100% implementation / 0% execution |
+| Latest exit-1 / zero-output root cause | No actionable raw evidence | Blocked on diagnostic ZIP | 0% |
+| ParamArray named-argument correction | Implemented and committed | Focused/interpreter tests pending | 100% implementation / 0% verification |
+| Evidence-based correction for this full-suite failure | Not justified yet | Awaiting first failed stage | 0% |
+| Focused, package, and full local verification | Commands prepared | No verifiable local output | 0% |
+
+No Go source or test code was changed in this checkpoint because the supplied summary contains no actionable failure evidence. No Go test pass is claimed. Ignore all CI/Actions results.
