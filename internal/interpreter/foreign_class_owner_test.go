@@ -308,63 +308,62 @@ func TestForeignClassOwnerLeaseSerializesConcurrentRelease(t *testing.T) {
 }
 
 func TestRetainObjectReferenceForRacingContextCloseIsAdmittedAtomically(t *testing.T) {
-	context := NewEvaluationContext(semantic.ModuleOptions{})
-	instance := &classInstance{context: context, references: 1}
-	owner := runtime.NewObjectReferenceOwnerToken()
-
-	// Pause Retain after it has entered the Context operation gate but before
-	// it can increment the Class reference count.
-	instance.referenceMu.Lock()
-	type retainResult struct {
-		lease runtime.ObjectReferenceLease
-		err   error
-	}
-	retained := make(chan retainResult, 1)
-	go func() {
-		lease, err := instance.RetainObjectReferenceFor(owner)
-		retained <- retainResult{lease: lease, err: err}
-	}()
-
-	deadline := time.Now().Add(2 * time.Second)
-	for {
-		context.operationMu.Lock()
-		active := context.activeOperations
-		context.operationMu.Unlock()
-		if active == 1 {
-			break
+	// RetainObjectReferenceFor and Context.Close linearize on operationMu.
+	// Race both operations without holding referenceMu from the test: holding
+	// the inner instance lock while trying to observe the outer admission lock
+	// would invert the production lock order and deadlock the test itself.
+	for iteration := 0; iteration < 64; iteration++ {
+		context := NewEvaluationContext(semantic.ModuleOptions{})
+		instance := &classInstance{context: context, references: 1}
+		owner := runtime.NewObjectReferenceOwnerToken()
+		start := make(chan struct{})
+		type retainResult struct {
+			lease runtime.ObjectReferenceLease
+			err   error
 		}
-		if time.Now().After(deadline) {
-			instance.referenceMu.Unlock()
-			t.Fatal("Retain did not enter Context operation gate")
+		retained := make(chan retainResult, 1)
+		closed := make(chan error, 1)
+
+		go func() {
+			<-start
+			lease, err := instance.RetainObjectReferenceFor(owner)
+			retained <- retainResult{lease: lease, err: err}
+		}()
+		go func() {
+			<-start
+			closed <- context.Close()
+		}()
+		close(start)
+
+		result := <-retained
+		closeErr := <-closed
+		if result.err == nil {
+			if result.lease == nil {
+				t.Fatalf("iteration %d: Retain returned nil lease", iteration)
+			}
+			if !errors.Is(closeErr, ErrForeignClassOwnerReferences) {
+				t.Fatalf("iteration %d: Close after admitted Retain = %v, want foreign-owner barrier", iteration, closeErr)
+			}
+			if owners, references := context.foreignClassOwnerCounts(); owners != 1 || references != 1 {
+				t.Fatalf("iteration %d: admitted retain was not pinned: owners=%d references=%d", iteration, owners, references)
+			}
+			if err := result.lease.Close(); err != nil {
+				t.Fatalf("iteration %d: release retained reference: %v", iteration, err)
+			}
+			if err := context.Close(); err != nil {
+				t.Fatalf("iteration %d: Close after Retain release: %v", iteration, err)
+			}
+		} else {
+			if !errors.Is(result.err, ErrEvaluationContextClosed) {
+				t.Fatalf("iteration %d: Retain error = %v, want context-closed", iteration, result.err)
+			}
+			if closeErr != nil {
+				t.Fatalf("iteration %d: Close that won admission race = %v, want nil", iteration, closeErr)
+			}
+			if result.lease != nil {
+				t.Fatalf("iteration %d: rejected Retain returned a lease", iteration)
+			}
 		}
-		goruntime.Gosched()
-	}
-
-	if err := context.Close(); !errors.Is(err, ErrEvaluationContextCloseReentrant) {
-		instance.referenceMu.Unlock()
-		t.Fatalf("Close during admitted Retain = %v, want close-reentrant", err)
-	}
-	instance.referenceMu.Unlock()
-
-	result := <-retained
-	if result.err != nil {
-		t.Fatalf("Retain after Close admission rejection: %v", result.err)
-	}
-	if result.lease == nil {
-		t.Fatal("Retain returned nil lease")
-	}
-	if owners, references := context.foreignClassOwnerCounts(); owners != 1 || references != 1 {
-		t.Fatalf("admitted retain was not pinned: owners=%d references=%d", owners, references)
-	}
-	if err := result.lease.Close(); err != nil {
-		t.Fatalf("release retained reference: %v", err)
-	}
-	if err := context.Close(); err != nil {
-		t.Fatalf("Close after Retain completed: %v", err)
-	}
-
-	if _, err := instance.RetainObjectReferenceFor(owner); !errors.Is(err, ErrEvaluationContextClosed) {
-		t.Fatalf("Retain after Context teardown = %v, want context-closed", err)
 	}
 }
 
