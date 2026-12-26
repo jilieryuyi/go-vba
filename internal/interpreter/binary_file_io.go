@@ -331,7 +331,18 @@ func (c *EvaluationContext) GetFileRecord(number int, record int64) ([]byte, err
 	if err != nil {
 		return nil, fmt.Errorf("Get: %w", err)
 	}
-	if err := seekVBAStreamStart(file.stream, offset); err != nil {
+	// A Random Get beyond physical EOF must read at EOF, not leave the
+	// provider cursor beyond EOF. This distinguishes an empty file from a
+	// record whose start is exactly at EOF while preserving partial suffixes.
+	size, err := vbaStreamSize(file.stream)
+	if err != nil {
+		return nil, fmt.Errorf("Get: get file size: %w", err)
+	}
+	readOffset := offset
+	if readOffset > size {
+		readOffset = size
+	}
+	if err := seekVBAStreamStart(file.stream, readOffset); err != nil {
 		return nil, fmt.Errorf("Get: seek record %d: %w", record, err)
 	}
 	data := make([]byte, int(file.recordLen))
@@ -398,16 +409,10 @@ func (c *EvaluationContext) PutFileRecord(number int, record int64, data []byte)
 	if n != len(data) {
 		return fmt.Errorf("Put: write record %d: wrote %d of %d bytes: %w", record, n, len(data), io.ErrShortWrite)
 	}
-	// Random Put consumes a complete fixed-length record even when the
-	// serialized value is shorter. MS-VBAL leaves the remaining bytes undefined.
-	// This implementation writes only the serialized prefix, preserving bytes
-	// already present in the file; any newly allocated bytes beyond EOF are
-	// supplied by the stream provider.
-	if int64(n) < file.recordLen {
-		if err := extendVBAFileForSeek(file, offset+file.recordLen); err != nil {
-			return fmt.Errorf("Put: complete record %d extent: %w", record, err)
-		}
-	}
+	// Random Put advances the logical cursor to the next record boundary,
+	// but a short payload must not pad a newly extended file to the full
+	// configured record length. Existing remainder bytes are left untouched;
+	// bytes beyond EOF are created only by the payload write itself.
 	// The record has been written even if repositioning to the next
 	// implicit record subsequently fails.
 	if err := seekVBAStreamStart(file.stream, offset+file.recordLen); err != nil {
