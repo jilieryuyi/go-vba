@@ -12372,3 +12372,33 @@ The latest user run still reported the same 122-failure count. The retained diag
 - Latest supplied full-suite baseline remains 121 failures, timed out after 5m15s.
 - Follow-up commit: `bdba4171e88507e11c5705f79fbf9aa315c56f34`.
 - Go tests were not run in this editing session. No pass is claimed. CI/Actions remain excluded.
+
+
+## 2026-12-26 — Re-triage typed object-array CAS cleanup and unknown HRESULT Error lookup
+
+Latest user-provided local run: `go test ./... -json -timeout=300s` timed out after 5m15s and reported 121 failures. CI/Actions results are intentionally excluded.
+
+### Error / Error$ HRESULT lookup
+
+- [x] Confirmed both `Error` and `Error$` use the shared `builtinError` implementation.
+- [x] Confirmed `runtime.VBAErrorNumberFromHRESULT` intentionally maps only recognized HRESULTs; an unknown signed 32-bit HRESULT (such as `vbObjectError + 1`) is still a valid lookup input and must use the application-defined fallback, not VBA Overflow.
+- [x] Updated `internal/interpreter/builtin_error.go`: unknown in-range negative HRESULTs now return `Application-defined or object-defined error`; values below signed 32-bit range remain Overflow.
+- Commit: `f6fb195457b8fb56fb7c2029ac438f694835bf88`.
+- [ ] Run the existing `TestBuiltinErrorFunctionLookupAndLastRaisedError` and `TestBuiltinErrorDollarAndHRESULTLookup` plus out-of-range negative HRESULT coverage locally.
+
+### Host typed-object-array CAS conflict cleanup
+
+- [x] Re-read the retained regression and current `hostProcedureStage.initializeOwned`, `assignAndPublish`, and `closeOwned` ownership paths.
+- [x] Confirmed stage teardown retains only values whose Release failed, then retries those values through the EvaluationContext cleanup queue; the test's injected Release failures are expected to be retried.
+- [ ] The latest report still shows AddRef=17 / successful Release=16. Per-object attempts show the unmatched ownership belongs to the replacement staging path (replacement-a has five clones but only five Release attempts including an injected failure; replacement-b has one clone and two attempts). Continue by tracing every `CloneOwnedObjectReferencesFor` in nested array element staging and alias publication to identify the exact replacement-a clone that never enters either `retired` or the current/original stage slots. Do not add a blanket release or weaken the accounting assertion.
+- Keep the regression in the existing `internal/interpreter/class_host_test.go`; do not add another test file.
+
+### Verification and status
+
+- No local Go tests were run through the GitHub editing interface. The HRESULT fix is committed but unverified; the Host-array ownership leak remains open. No CI/Actions result is used.
+
+| Work item | Source diagnosis / implementation | Local test verification | Status |
+|---|---:|---:|---|
+| Unknown signed 32-bit HRESULT in Error / Error$ | Fix committed; out-of-range behavior retained | 0% | Implemented, pending tests |
+| Host typed-object-array CAS conflict Release accounting | Stage cleanup reviewed; exact lost replacement clone pending | 0% | Diagnosis in progress |
+| Interpreter/full Go suite | 0% | 0% | Pending local run; latest report timed out |
