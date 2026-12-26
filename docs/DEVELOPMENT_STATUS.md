@@ -2887,3 +2887,14 @@ No Go tests were run in this pass. No pass is claimed. CI/Actions are ignored.
 
 
 Added `TestAutomationOwnedReferenceStageBatchRetriesOrdinaryPartialCloneAfterRejectedCommit` to the existing Runtime test file. It verifies the sole immediate-retry exception: a Commit rejected while StageBatch is still cloning authorizes one retry after an ordinary partial-Clone cleanup error, provided no cleanup was active at batch admission. Test is committed but not executed here.
+
+
+## 2026-12-26 — External Type Library regression fixes
+
+The latest user test report showed three Interpreter failures. Applied three targeted corrections:
+
+1. Duplicate Property Get/Let/Set entries of the same name and InvokeKind now produce the duplicate-member-identity diagnostic expected by the validation contract, while distinct accessor kinds remain valid together.
+2. The unsupported-constant atomicity test now creates an Explicit context. The previous non-Explicit context could implicitly materialize an undeclared identifier as a Variant when calling `Resolve`, so the old assertion did not prove constant leakage.
+3. Registered external interface/dispatch names are now recognized by `resolveVBATypeKind` as object-reference types. They can be used in typed parameters and variables without being misclassified as instantiable VBA classes.
+
+No test files were added. The three reported tests and broader package suites remain unexecuted here; no test pass is claimed. The user-reported full suite timed out after 5m15s with 208 failures. CI/Actions are ignored.
