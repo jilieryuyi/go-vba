@@ -61,3 +61,15 @@ A fresh review of current `main` found that the blanket named-argument rejection
 - [ ] Run the interpreter package and full local Go suite after resolving the zero-test command failure. Ignore CI/Actions.
 
 Implementation and test edits are committed on `main`; this remote editing integration cannot execute Go tests. No test pass is claimed. The previous section's claim that this fix and its updated expectations were already present is superseded by this correction.
+
+
+## 2026-12-27 — Zero-test Go command report follow-up
+
+The latest report again contains only exit 1 and zero captured failing tests. Current `main` source was re-fetched: the shared planner no longer blanket-rejects named fixed parameters for ParamArray procedures, while a named argument resolving to the ParamArray slot remains rejected. Existing grouped regression tests cover the expected source/Host behavior. No production change is warranted until raw Go output identifies a compile, package-load, or test-process failure.
+
+- [x] Reconcile the latest report with current planner/test source.
+- [ ] Obtain raw stdout/stderr and exact exit code from `go list ./...`, focused tests, and compile-only `go test -x ./... -run '^$'`.
+- [ ] Confirm local `main` HEAD is current remote HEAD or a descendant.
+- [ ] Resume focused tests, interpreter package, and full suite once diagnostics are available.
+
+CI/Actions remain ignored. No Go test pass is claimed.
