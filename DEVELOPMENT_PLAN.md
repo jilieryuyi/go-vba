@@ -9745,3 +9745,20 @@ Commits:
 - 64c59b37 — use positional arguments for Host ParamArray calls.
 
 No CI/Actions results were consulted.
+## 2026-12-26 — Reconcile repeated 174-failure report against main
+
+- [x] Re-fetched the current `main` branch and verified it is at `60b8665d591ac8233da742b28c8e6a9b6f88fc95`, which includes the preceding Host binding fixes.
+- [x] Verified `TestHostByRefAliasWithEmptyParamArray` now constructs its fixed argument without a Name (empty Name means positional), while the companion negative test keeps a named argument only for the ParamArray rejection case. The shared planner rejects only non-empty names for ParamArray procedures.
+- [x] Verified the class-private UDT/Enum tests still declare `Payload` and `Mode` directly in the registered class module AST. `classDeclarationScope` exposes those declarations, `invokeNamedProcedure` installs that scope for the full Host transaction, and `hostMemberParameterDefault` resolves defaults through `variableDefaultForType` under the same scope.
+- [ ] The newly supplied failure report is byte-for-byte the same three failures as the report preceding commits 7f9fab64 and 64c59b37, while the current committed test source no longer has the named first ParamArray argument. Treat this as a pre-update/stale test run until a fresh local run against main confirms otherwise; do not make speculative production changes or weaken the ParamArray contract.
+- [ ] Re-run the three focused tests against commit `60b8665d591ac8233da742b28c8e6a9b6f88fc95` (or later main), then send the new output. If the UDT/Enum errors persist, capture the exact current source revision and full call stack so the failing resolution path can be isolated.
+- [ ] Full `go test ./... -json -timeout=300s` remains unverified; this GitHub editing environment cannot execute Go tests. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Confirm ParamArray source state | Current main has positional first argument and a separate named-argument negative case | 100% source inspection |
+| Confirm private UDT/Enum scope path | Current main installs class declaration scope during host binding and type-default resolution | 100% source inspection |
+| Reconcile reported failures | Report predates the two source/test commits or was run against an older checkout; fresh local confirmation required | Pending |
+| Focused/adjacent/full Go verification | Not run in this environment | 0% |
+
+No source code changed in this reconciliation entry. No CI/Actions results were consulted.
