@@ -1,3 +1,25 @@
+## 2026-12-27 — Propagate diagnostic failures to the PowerShell caller
+
+A further static audit found that the diagnostic script wrote failed stage results to its summary but fell through to normal script completion, returning success to a calling PowerShell process. A wrapper could therefore mistake a failed diagnostic run for a successful one unless it separately parsed the summary.
+
+- [x] Return the first failed stage's nonzero exit code after logs and ZIP creation.
+- [x] Return zero only when every executed diagnostic stage succeeds.
+- [x] Keep the stage summary and first-failure details unchanged.
+- [ ] Verify process exit-code propagation on the local Windows PowerShell version, including a deliberately missing Go executable and a successful run.
+- [ ] Re-run the diagnostic script on the affected checkout and use its first failed stage's raw logs to continue root-cause analysis.
+
+| Work item | Repository implementation | Local verification | Progress |
+|---|---:|---:|---:|
+| Diagnostic exit-code propagation | 100% committed | 0% | Implemented; runtime pending |
+| Non-executing per-package test compilation | 100% committed | 0% | Implemented; runtime pending |
+| Prior zero-output Go test failure root cause | 0% | 0% | Unknown |
+| Evidence-based source/test correction | 0% | 0% | Pending diagnosis |
+| Focused/package/full-suite verification | Prepared | 0% | Pending |
+
+No production code or test expectations changed. No Go test pass is claimed. CI/Actions are ignored.
+
+---
+
 ## 2026-12-27 — Make compile-only diagnostics genuinely non-executing
 
 Static review found that the diagnostic script labeled `go test -x ./... -run ^$` as compile-only. That command still launches test binaries and runs package initialization and `TestMain`, so startup/runtime failures could be misclassified as compile failures.
