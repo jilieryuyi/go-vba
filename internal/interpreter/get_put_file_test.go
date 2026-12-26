@@ -6625,8 +6625,8 @@ func TestRandomGetUDTStreamTruncationPreservesDestination(t *testing.T) {
 	if err != nil || !eof {
 		t.Fatalf("EOF after physically truncated Random UDT Get = %v, err=%v; want true", eof, err)
 	}
-	if loc, locErr := ctx.Loc(203); locErr != nil || loc != 1 {
-		t.Fatalf("Loc after physically truncated Random UDT Get = %d, err=%v; want record 1", loc, locErr)
+	if loc, locErr := ctx.Loc(203); locErr != nil || loc != 0 {
+		t.Fatalf("Loc after incomplete first Random UDT Get = %d, err=%v; want unchanged initial Loc 0", loc, locErr)
 	}
 	position, err := ctx.openFiles[203].stream.Seek(0, io.SeekCurrent)
 	if err != nil {
