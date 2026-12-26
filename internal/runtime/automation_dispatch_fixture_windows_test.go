@@ -225,7 +225,10 @@ func nativeFixtureInvoke(this, dispid, iid, lcid, flags, parameters, result, exc
 			binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(state.resultArray))
 			state.resultArray = 0
 		}
-		return nativeFixtureSOK
+		// Allow tests to model a server returning a failing HRESULT after it
+		// has inspected the complete DISPPARAMS payload. Zero is S_OK, so
+		// existing fixtures retain their successful default behavior.
+		return state.invokeResult
 	}
 	if params.cArgs != 1 || params.rgvarg == 0 {
 		state.err = fmt.Errorf("fixture expected one argument, got cArgs=%d", params.cArgs)
