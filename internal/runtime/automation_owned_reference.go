@@ -22,6 +22,10 @@ type AutomationOwnedReferenceCell struct {
 	// report retained work without retrying it a second time; the failure was
 	// already returned to the caller of RetryCleanup.
 	statusObservationPending bool
+	// drainReentrantAfterClose marks a Close request that arrived while a
+	// RetryCleanup callback was already active. That retry owns the handoff:
+	// it must also attempt owners published by the callback before returning.
+	drainReentrantAfterClose bool
 	pending []*AutomationOwnedValue
 	pendingCleanup []*AutomationResourceScope
 	declaredType AutomationVARTYPE
@@ -345,6 +349,7 @@ func (cell *AutomationOwnedReferenceCell) Close() error {
 		owner := cell.owner
 		cell.owner = nil
 		cell.closed = true
+		cell.drainReentrantAfterClose = true
 		cell.version++
 		if owner != nil {
 			cell.pending = append(cell.pending, owner)
@@ -558,7 +563,7 @@ func (cell *AutomationOwnedReferenceCell) retryCleanupStatus(forceRetry bool) (c
 		// in the same pass when that pass also failed to release older owners.
 		// Restore failed owners ahead of the newly registered work so the next
 		// explicit retry preserves acquisition order (newest owner first).
-		if hasNewWork && (len(failed) != 0 || len(failedScopes) != 0) {
+		if hasNewWork && (len(failed) != 0 || len(failedScopes) != 0) && !cell.drainReentrantAfterClose {
 			// A failed older obligation ends this explicit retry boundary.
 			// Reentrant owners are newer and must remain queued for the next
 			// caller-visible retry rather than being consumed in this pass.
@@ -573,6 +578,13 @@ func (cell *AutomationOwnedReferenceCell) retryCleanupStatus(forceRetry bool) (c
 			cell.cleanupMu.Unlock()
 			cell.mu.Unlock()
 			return false, result
+		}
+		if hasNewWork && cell.drainReentrantAfterClose {
+			// Close arrived during this active retry and published the former
+			// cell owner into the queue. Drain callback-published newer owners
+			// now as part of that same terminal handoff, retaining every failure
+			// in the aggregate returned by this RetryCleanup call.
+			cell.drainReentrantAfterClose = false
 		}
 		if !hasNewWork {
 			for left, right := 0, len(failedScopes)-1; left < right; left, right = left+1, right-1 {
@@ -1900,14 +1912,21 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	if tx.activeOperations != 0 {
 		tx.retryOwnersAtQuiescence = true
 	}
-	ownersToClose = append(ownersToClose, tx.detachPrivateOwnersLocked()...)
-	tx.reserveCleanupOrderLocked(ownersToClose)
 	tx.mu.Unlock()
 	// Commit is the terminal boundary for an eligible partial Clone rollback.
 	// When StageBatch failed, its partial Clone scope is newer than all still-
 	// private staged owners and begin-time snapshots. Retry it first, then close
 	// those older owners in reverse acquisition order without publishing them.
 	_, cloneRetryErr := tx.retryCleanupStatusMode(true, false)
+	// Keep the still-private staged and begin-time snapshot owners in their
+	// ownership sets while the newer partial-Clone scope is retried. Detaching
+	// them earlier makes the clone-only pass mistake those reservations for
+	// orphaned queue entries; a later isolated drain can then prune them before
+	// their Release callbacks run. Transfer them only after the clone boundary.
+	tx.mu.Lock()
+	ownersToClose = append(ownersToClose, tx.detachPrivateOwnersLocked()...)
+	tx.reserveCleanupOrderLocked(ownersToClose)
+	tx.mu.Unlock()
 	// Keep Commit's published-owner cleanup isolated from rejected Stage calls
 	// made re-entrantly by a provider Release callback. Once the original batch
 	// has exited, give those separately queued candidates their own first
