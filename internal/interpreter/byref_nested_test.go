@@ -813,7 +813,7 @@ func TestThreeLevelForwardedDuplicateByRefNestedUDTFieldAliases(t *testing.T) {
 	if err := sourceCell.assignValue(container, ast.LetAssignment); err != nil {
 		t.Fatalf("initialize source: %v", err)
 	}
-	if err := ctx.Execute(parseStatementsForContext(
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext(
 		"ForwardAtFirstLevel source.Payload.Value, source.Payload.Value",
 	)); err != nil {
 		t.Fatalf("forward duplicate nested UDT ByRef aliases: %v", err)
