@@ -10185,3 +10185,20 @@ No CI/Actions results were consulted.
 | Explicit project-qualified class resolution | 100% | Execution pending |
 | Concurrent three-instance cycle cleanup | 70% | Root cause not fully isolated |
 | Focused/full Go tests | 0% | Not run |
+
+
+## 2026-12-26 — Follow-up: defer parent teardown and resolve compile-time-only qualified Classes
+
+- [x] Keep the instance field Environment open while any procedure Static scope remains registered. A Static Release callback can enqueue a new Static child after the current key snapshot; recursively closing the parent in that same pass violates retry ordering and prematurely releases the newly enqueued scope.
+- [x] Resolve explicit ProjectAliases through the retained alias-path-to-project-identity map when no runtime project context exists, then look up the imported class by exact project identity. This supports New-only compile-time dependencies without name-only fallback.
+- [ ] Investigate `TestFailedClassInitializeReleasesMethodStaticLocals`: the latest run reports three retained clones where only the Static local should remain after constructor rollback. Verify the ByVal activation frame and argument snapshot each discharge their ownership exactly once.
+- [ ] Re-run `TestClassInstanceDisposeRetriesSuccessiveReentrantStaticScopes` and `TestProjectBootstrapDiscoversQualifiedNewClassDependencies`, then the focused constructor cleanup test and full suite. No tests run in this GitHub editing environment; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Preserve newly enqueued Static scopes for the next disposal pass | 100% | Parent teardown now waits for an empty Static registry; execution pending |
+| New-only qualified Class resolution | 100% | Exact project identity fallback added; execution pending |
+| Failed Class_Initialize reference accounting | 40% | Ownership path isolated to ByVal activation/snapshot and Static storage; not fixed |
+| Focused/full Go tests | 0% | Not run |
+
+No CI/Actions results were consulted.

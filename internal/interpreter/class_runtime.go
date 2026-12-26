@@ -4868,8 +4868,13 @@ func (o *classInstance) finishDisposeUnderGuard() error {
 	}
 	o.staticLocalsMu.Lock()
 	fields := o.fields
+	// A Static Release callback can register another procedure Static scope
+	// after staticKeys was snapshotted. The new scope is a child of fields;
+	// closing fields now would recursively close work that belongs to the
+	// next disposal pass. Keep the parent alive until the registry is empty.
+	staticScopesRemainingBeforeFields := len(o.staticLocals)
 	o.staticLocalsMu.Unlock()
-	if fields != nil {
+	if fields != nil && staticScopesRemainingBeforeFields == 0 {
 		if err := closeClassEnvironment(fields, fmt.Sprintf("release fields of %s", o.className())); err != nil {
 			cleanupErr = errors.Join(cleanupErr, err)
 		} else {

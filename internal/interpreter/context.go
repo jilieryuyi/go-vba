@@ -2188,12 +2188,24 @@ func (c *EvaluationContext) declaredClassDefinition(reference *ast.TypeReference
 	// snapshot cannot shadow the exact runtime reference chain.
 	if len(reference.ProjectAliases) > 0 {
 		target, err := c.resolveReferencedProjectPath(reference.ProjectAliases)
-		if err != nil || target == nil {
+		if err == nil && target != nil {
+			target.classRegistrationMu.Lock()
+			definition := target.classes[normalizeIdentifier(reference.Name)]
+			target.classRegistrationMu.Unlock()
+			return definition
+		}
+		// Compile-time-only project references deliberately have no runtime
+		// EvaluationContext in projectReferences. Bootstrap nevertheless
+		// imports discovered Class modules into this context under their exact
+		// declaring project identity. Resolve that same alias path through the
+		// retained identity index; never fall back to a name-only class match.
+		identity := c.projectReferenceIdentities[projectReferenceIdentityPathKey(reference.ProjectAliases)]
+		if identity == "" {
 			return nil
 		}
-		target.classRegistrationMu.Lock()
-		definition := target.classes[normalizeIdentifier(reference.Name)]
-		target.classRegistrationMu.Unlock()
+		c.classRegistrationMu.Lock()
+		definition := c.classesByIdentity[classDefinitionIdentityKey(identity, reference.Name)]
+		c.classRegistrationMu.Unlock()
 		return definition
 	}
 	// Prefer the semantic snapshot's canonical declaration identity for
