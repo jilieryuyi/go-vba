@@ -138,6 +138,10 @@ type variable struct {
 	arrayElementFixedStringLength int
 	fixedStringLength             int
 	readValue                     func() (runtime.Variant, error)
+	// propertyGetLocation marks a getter-backed logical property proxy. When
+	// used as a Property Set's assigned ByRef value it is an r-value snapshot,
+	// not caller storage; ordinary field/member proxies remain aliasable.
+	propertyGetLocation            bool
 	writeValue                    func(runtime.Variant, ast.AssignmentKind) error
 	// withEventsTarget points at the storage cell a WithEvents field proxy
 	// forwards to. bindWithEvents resolves the proxy back to this cell so a
@@ -205,6 +209,7 @@ func (v *variable) stagedCopy() *variable {
 		arrayElementFixedStringLength: v.arrayElementFixedStringLength,
 		fixedStringLength:             v.fixedStringLength,
 		readValue:                     v.readValue,
+		propertyGetLocation:            v.propertyGetLocation,
 		writeValue:                    v.writeValue,
 		withEventsTarget:              v.withEventsTarget,
 		refreshByRefValue:             v.refreshByRefValue,

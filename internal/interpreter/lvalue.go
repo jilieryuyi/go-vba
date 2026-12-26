@@ -1339,6 +1339,7 @@ func classIndexedPropertyCell(context *EvaluationContext, instance *classInstanc
 	}
 	cell := &variable{
 		name: name,
+		propertyGetLocation: true,
 		// The getter's return declaration is the storage contract exposed by
 		// this property location. Preserve it on the ByRef proxy so interface-
 		// typed parameters validate and retain their declared identity just as

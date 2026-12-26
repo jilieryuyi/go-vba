@@ -10134,3 +10134,21 @@ No CI/Actions results were consulted.
 | Focused/full Go tests | 0% | Not run in this GitHub editing environment |
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Follow-up: bind Property Set RHS from its existing snapshot
+
+- [x] Stop invoking the ordinary ByRef binder's `resolveLValueAndValue` read for the assigned value of a source-level Property Set. The assignment evaluator already produced and owns the RHS snapshot; probing a getter-backed property a second time was unnecessary and created a second independently owned getter result.
+- [x] Add explicit metadata to class Property Get l-value proxies so the Property Set value binder can distinguish a logical getter property (r-value in this position) from an ordinary writable member/field proxy (which must retain ByRef aliasing).
+- [x] Resolve the source l-value without reading it, reuse the assignment snapshot for validation and temporary binding, and preserve ordinary caller-storage aliases. Parenthesized expressions remain forced temporaries.
+- [ ] Execute the three reported reference-balance tests, related Property Get ByRef tests, and full suite. Tests cannot be run in this GitHub editing environment; no pass is claimed. Ignore CI/Actions.
+- [ ] Continue the separate concurrent class-cycle cleanup investigation.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Avoid duplicate Property Get read in scalar Property Set ByRef binding | 100% | Binding now uses existing RHS snapshot; execution pending |
+| Distinguish property proxies from writable member proxies | 100% | Explicit cell metadata added and preserved by staged copies |
+| Three-instance concurrent cycle cleanup | 70% | Unchanged |
+| Focused/full Go tests | 0% | Not run |
+
+No CI/Actions results were consulted.
