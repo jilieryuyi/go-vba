@@ -1721,11 +1721,15 @@ func (e *Environment) Close() error {
 	if e == nil {
 		return nil
 	}
-	if e.closeComplete.Load() {
-		return nil
-	}
+	// A legacy child rejected because its parent was already closing is an
+	// expired sentinel scope, not a successfully closed independent scope.
+	// Preserve the constructor's failure on every lifecycle operation,
+	// including Close, even though no cleanup work was ever admitted.
 	if e.parentErr != nil {
 		return e.parentErr
+	}
+	if e.closeComplete.Load() {
+		return nil
 	}
 	// A dispatch write lease holds a read lock until its caller-storage write
 	// finishes. TryLock deliberately rejects teardown instead of waiting:
