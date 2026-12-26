@@ -16,6 +16,7 @@ function Invoke-Captured {
     $logPath = Join-Path $OutputDirectory ($Name + ".log")
     & $Executable @Arguments *> $logPath
     $exitCode = $LASTEXITCODE
+    if ($null -eq $exitCode) { $exitCode = 1 }
     $capturedOutput = Get-Content -Raw $logPath -ErrorAction SilentlyContinue
     ("COMMAND: {0} {1}`r`nEXIT_CODE={2}`r`n{3}" -f $Executable, ($Arguments -join " "), $exitCode, $capturedOutput) | Set-Content -Encoding UTF8 $logPath
     "EXIT_CODE=$exitCode" | Set-Content -Encoding UTF8 (Join-Path $OutputDirectory ($Name + ".exit"))
@@ -32,10 +33,10 @@ function Invoke-Captured {
 ) | Set-Content -Encoding UTF8 (Join-Path $OutputDirectory "checkout.log")
 
 Invoke-Captured -Name "go-version" -Executable "go" -Arguments @("version")
-Invoke-Captured -Name "go-env" -Executable "go" -Arguments @("env", "GOTOOLCHAIN", "GOOS", "GOARCH", "GOMOD", "GOPROXY", "GOFLAGS")
+Invoke-Captured -Name "go-env" -Executable "go" -Arguments @("env", "GOTOOLCHAIN", "GOTOOLDIR", "GOCACHE", "GOOS", "GOARCH", "GOMOD", "GOPROXY", "GOFLAGS")
 Invoke-Captured -Name "go-list" -Executable "go" -Arguments @("list", "./...")
 Invoke-Captured -Name "compile-only" -Executable "go" -Arguments @("test", "-x", "./...", "-run", "^$", "-timeout=300s")
-Invoke-Captured -Name "paramarray-focused" -Executable "go" -Arguments @("test", "./internal/interpreter", "-run", "^TestProcedureParamArrayRejectsNamedParamArrayBeforeEvaluation$", "-count=1", "-v")
+Invoke-Captured -Name "windows-recovery-root-focused" -Executable "go" -Arguments @("test", ".", "-run", "^TestWindowsRecoveryLeaseMarkerRootRejectsReplacement$", "-count=1", "-v")
 Invoke-Captured -Name "full-test-plain" -Executable "go" -Arguments @("test", "./...", "-count=1", "-timeout=300s", "-v")
 
 Write-Host ""
