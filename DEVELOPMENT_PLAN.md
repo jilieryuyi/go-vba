@@ -10487,3 +10487,18 @@ No CI/Actions results were consulted.
 | Focused/full Go tests | 0% | Not run in this GitHub editing environment |
 
 No CI/Actions results were consulted.
+## 2026-12-26 — Count direct Close attempts and preserve constructor field owners
+
+- [x] Count every direct Environment.Close invocation in the same per-scope attempt ledger used by CloseOwnedSubtree. A failed direct child close is therefore skipped by its parent's first subtree pass and retried only by a later independent pass.
+- [x] Remove the constructor-rollback exception that allowed class fields to be released while a registered Static child Environment remained pending. Field owners now remain attached until nested Static cleanup completes.
+- [x] Reuse the existing deferred-child-retry and Class lifecycle regression tests; no new test file added.
+- [ ] Verify TestCloseOwnedSubtreeDefersFailedChildRetryUntilLaterPass, TestFailedClassInitializeCleanupFailureIsRetriedByContextClose, TestClassTerminateCreatesStaticLocalAndCleanupRetriesWithoutReentry, and concurrent mutual-reference cycle cleanup.
+- [ ] Run focused interpreter tests and full go test ./... -json -timeout=300s locally. Go tests are not run in the GitHub editing environment; ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Direct Close attempt accounting | 100% | Committed; local tests pending |
+| Constructor rollback field-owner barrier | 100% | Committed; local tests pending |
+| Lifecycle and concurrent-cycle regression suite | 0% | Awaiting local test output |
+
+No CI/Actions results were consulted.
