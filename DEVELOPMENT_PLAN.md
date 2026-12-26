@@ -13524,3 +13524,28 @@ One additional genuine test-fixture defect was found: `failingRewindFileSystem` 
 | Other 48 failures | 0% diagnosed | Need complete diagnostics from current HEAD |
 
 Commit: `bde2daf63268a099ef3ec6614a66edc994cdf0e6`. No tests were executed in this environment. After syncing, run the focused Input tests and confirm `git rev-parse HEAD` is at least the commit above. If any listed old failures remain, capture the tested HEAD and `git diff` alongside the focused output. CI/Actions remain excluded.
+
+
+## 2026-12-26 — Preserve record boundaries for non-String Input fields
+
+The latest report (56 failures; three shown) exposed an over-broad effect of the multiline unquoted String fix. The scanner was preserving CR/LF for every unquoted field, including Variant and declared non-String textual fields. That caused line-terminated Boolean text, Date numeric text, and a dynamic Variant numeric field to continue to EOF and report error 62 instead of being decoded/converted.
+
+### Change
+
+- In `internal/interpreter/context.go`, unquoted fields now use type-aware boundaries:
+  - Declared `String` fields preserve physical CR/LF bytes and continue until comma.
+  - Variant/dynamic and non-String declared fields treat CR/LF as a record terminator; CRLF is consumed as one boundary and the existing rewind/error propagation behavior is retained.
+  - Comma remains a terminator for all unquoted fields; EOF before a required delimiter remains an error.
+- No new test file was created; the existing `get_put_file_test.go` coverage already exercises Boolean, Date, and dynamic Variant Input behavior.
+
+### Progress / verification
+
+| Item | Implementation | Local test verification |
+|---|---:|---:|
+| Declared String preserves multiline content through comma | 100% | Pending |
+| Variant/non-String unquoted fields terminate at CR/LF | 100% | Pending |
+| Boolean non-true text and Date overflow conversion | 100% implementation path | Pending |
+| Dynamic unquoted String then numeric fields | 100% implementation path | Pending |
+| Other 53 failures | 0% diagnosed | Need complete diagnostics |
+
+Commit: `84722c24bd0c4a4949423507de328db97214d271`. No tests were executed in this environment. Run the focused `TestInputFileBooleanAndDateDeclaredTypeRules`, `TestInputFileReadsUnquotedStringField`, and multiline String tests, followed by the full suite. CI/Actions remain excluded.
