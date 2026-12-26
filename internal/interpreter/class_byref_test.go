@@ -169,7 +169,8 @@ func TestClassMethodByRefForwardsAliasedIndexedPropertyArguments(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := ctx.Execute(parseStatementsForContext("service.ForwardOuterAliases(value.Item(2), value.Item(2))")); err != nil {
-		t.Fatalf("forward aliased indexed-property arguments: %v", err)
+		current, readErr := ctx.Evaluate(parseExpressionForContext("value.Item(2)"))
+		t.Fatalf("forward aliased indexed-property arguments: %v (property value after failure=%v, read error=%v; outer call forwards the same indexed l-value through two ByRef frames)", err, current, readErr)
 	}
 	got, err := ctx.Evaluate(parseExpressionForContext("value.Item(2)"))
 	if err != nil {
