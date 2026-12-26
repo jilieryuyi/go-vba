@@ -14226,7 +14226,7 @@ Latest local report: 30 failures. The three retained failures identify three dis
 - [x] Root cause: external Automation Missing placeholders were passed to the Host binder as Missing, bypassing evaluation of the VBA handler's own Optional default expression.
 - [x] Evaluate the handler's Optional default with `bindOptionalClassProcedureArgument` in the declaring class scope before invoking the handler.
 - [x] Retain and release temporary default Variants through the callback boundary, preserving cleanup errors.
-- [x] Read the test field through `Environment.localCell` rather than depending on the Environment's private normalized map representation.
+- [x] Read the test field through `Environment.findVariable` so the assertion follows lexical Environment lookup instead of assuming a local map entry.
 - [ ] Run `TestWithEventsAutomationMissingArgumentUsesHandlerOptionalDefault` and class Optional-default integration tests.
 
 ### Remaining failures
