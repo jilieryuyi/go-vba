@@ -1,3 +1,14 @@
+## 2026-12-27 — Duplicate zero-output full-suite report
+
+- Newest user result repeats the prior exact summary: `go test ./... -json -timeout=300s` exit 1, failed cases 0, retained output 0. No additional diagnostic evidence was provided.
+- Current diagnostic script was re-read on `main`. It already records checkout/toolchain/environment, `go list`, per-test-package `go test -c` stdout/stderr/exit, then focused/package/full JSON and verbose test stages when preflight succeeds. It writes a ZIP and returns the first failed stage's exit code.
+- Do not make speculative runtime or interpreter changes from this wrapper summary. It cannot distinguish package loading, compilation, Go process launch/termination, or test execution.
+- Required next input: run `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\diagnose-go-tests.ps1 -OutputDirectory "$PWD\go-test-diagnostics"` from the exact failing Windows checkout and share `go-test-diagnostics.zip`. If ZIP sharing is unavailable, provide `checkout.log`, `diagnostic-summary.txt`, and the first failed stage's raw `.stdout.log`, `.stderr.log`, and `.exit`.
+- Once logs arrive, fix the first demonstrated failure, then rerun the relevant focused test/package and full local suite. Ignore CI/Actions.
+- No Go tests were run in this GitHub-only continuation; no pass is claimed. No source/test change was made.
+
+---
+
 ## 2026-12-27 — Latest repeated full-suite exit 1 with no test details
 
 - Latest user-supplied result: `go test ./... -json -timeout=300s` exited 1; reported failed test cases: 0; retained output: 0. No package, raw stdout/stderr, compiler diagnostic, panic, timeout stack, or signal was supplied. Do not infer a production regression from this summary.
