@@ -10170,3 +10170,25 @@ The new report says 203 failures, but its three retained diagnostics are byte-fo
 | Focused and full Runtime/Go tests | N/A | 0% | 0% | Pending |
 
 **Commit:** `c7b01b06d746879a56cfbaa75810db94ac2171f4` — `runtime: retain reentrant cell cleanup during retry`.
+
+
+## 2026-12-26 — Regressions after Host invocation cleanup changes
+
+Latest local report: 160 failing tests (CI ignored). The three reported failures include two Host invocation regressions and the existing multi-owner Class_Initialize rollback regression.
+
+- [x] Fixed a nested admission issue in Host calls. `invokeNamedProcedure` already holds the class-instance invocation lease across binding, VBA execution, Host ByRef publication, and lease cleanup. It previously attempted a second admission in `invokeBoundWithTerminationPermitCleanup`; if a Host Read callback requested `EvaluationContext.Close`, that nested admission rejected the already-admitted operation and skipped ByRef publication. Added `invokeBoundWithTerminationPermitCleanupLease` and use it only when the caller demonstrably owns the enclosing lease.
+- [x] Added constructor-initialization cleanup aggregation state to `classInstance`. While `Class_Initialize` is running, a nested procedure whose VBA body completed successfully but whose activation/ByVal cleanup failed now records that cleanup error and returns normally to the initializer. This allows later initializer statements to acquire their own Static scopes. The accumulated cleanup errors are joined back into the initializer result after the complete body has run, so constructor rollback still reports them.
+- [x] Kept the existing test files; no new test files were added.
+- [ ] Re-run `TestClassHostInvocationCloseRejectionAndLeaseCleanupRetry` to confirm the already-admitted Host transaction commits ByRef value 11 before retaining the failed lease-release callback.
+- [ ] Re-run `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures` to confirm both Static scopes are acquired, then rollback attempts Static B, Static A, field B, field A and retains every typed cause.
+- [ ] Continue the Host typed-object-array conflict regression. Its failure occurs during staged array mutation when replacing an alias snapshot itself encounters an owned-reference cleanup error; this is earlier than the final activation-frame cleanup wrapper. The Host transaction must preserve the staged candidate and still execute the authoritative CAS without swallowing a genuine VBA execution error. No change is claimed for this case yet.
+- [ ] Run the three focused tests, then Runtime/Interpreter package tests and the full `go test ./... -json -timeout=300s` locally. CI/Actions remain ignored.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Host Close re-entry skips an already-admitted ByRef transaction | 100% | 100% | 0% | Implemented; tests pending |
+| Class_Initialize nested activation cleanup aborts later statements | 95% | 100% | 0% | Implemented; tests pending |
+| Host typed-object-array staged snapshot cleanup masks CAS conflict | 85% | 0% | 0% | Open |
+| Focused and full Interpreter/Go tests | N/A | 0% | 0% | Pending |
+
+**Commits:** `a23ef8dd1c9e57c6f029abedd6547d6e1d51858b` (retain initializer cleanup errors until the constructor boundary); `e29d9ef518566c4b076baca16fc53e61bf3fd67a` (continue Class_Initialize after nested cleanup-only failures); `ecd90b8eb8b10c67b7220808b437ca4063daa400` (reuse the already-admitted Host invocation lease).
