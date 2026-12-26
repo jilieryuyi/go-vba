@@ -9301,3 +9301,25 @@ No production behavior was changed in this triage pass. Next implementation pass
 | Focused and full local Go verification | Not executable in this GitHub editing environment | 0% |
 
 No CI/Actions results were consulted. No test pass is claimed.
+
+
+## 2026-12-26 — Fix rejected child Close, Erase preflight ownership, and event panic boundary (208-failure report)
+
+- [x] Recorded the latest user-reported baseline of 208 failures; representative regressions are legacy rejected-child Close, multi-target Erase reference side effects, and public external SubscribeEvent panic context. CI/Actions ignored.
+- [x] `internal/interpreter/environment.go`: check `parentErr` before `closeComplete` in `Environment.Close`. A legacy child rejected by a closed parent remains an expired sentinel and consistently reports `ErrEnvironmentParentClosed` from Close rather than being mistaken for a successful teardown.
+- [x] `internal/interpreter/arrays.go`: split Erase into a side-effect-light complete-target preflight and an owned-snapshot staging phase. Validate each target via `currentValue` first; only after every target is a distinct array call `currentOwnedValue` for transaction snapshots. Any independently owned proxy preflight reads are retained for cleanup after the full validation pass.
+- [x] `internal/interpreter/events.go`: `invokeExternalEventHandler` no longer catches handler panics itself. GoVBA `RaiseEvent` retains `invokeEventHandler` as its panic boundary, while public external source callbacks reach `invokeHostEventCallback` with the original panic and receive host callback context.
+- [ ] Run focused tests: `TestLegacyChildEnvironmentConstructorReturnsExpiredScopeForClosedParent`, `TestMultiTargetEraseValidatesAllTargetsBeforeChangingAnyArray`, `TestPublicSubscribeEventConvertsHostCallbackPanicToError`, and `TestRaiseEventConvertsHandlerPanicToError`. Then run the interpreter package and full `go test ./... -json -timeout=300s`.
+- [ ] Review Erase proxy-read ownership paths under tests, especially when a proxy's `currentValue` returns an independently owned graph. Confirm deferred cleanup preserves cleanup failures and does not double-release.
+- [ ] Revisit the prior On Error label and event-source reentrant release regressions using the next local test report. No Go test execution is available in this GitHub editing session; no pass is claimed.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Legacy rejected-child Close | Parent error now takes precedence over close-complete sentinel | 100% implementation; verification pending |
+| Multi-target Erase atomic preflight | All target types/duplicates checked before owned snapshots are acquired | 85% |
+| External event callback panic context | Panic conversion moved to the correct outer callback boundary | 100% implementation; verification pending |
+| Prior On Error label regression | Previous index-refresh change remains unverified | 70% |
+| Prior reentrant event-source release | Existing deferred disposal call path remains unresolved | 40% |
+| Focused and full local Go verification | Not executable in this GitHub editing environment | 0% |
+
+No CI/Actions results were consulted. No test pass is claimed.
