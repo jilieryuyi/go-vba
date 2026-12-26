@@ -254,6 +254,7 @@ type NativeAutomationInterfaceReference struct {
 	closed bool
 	closing bool
 	activeCalls int
+	activeCond *sync.Cond
 	iid NativeAutomationInterfaceID
 	registered bool
 	registering bool
@@ -274,6 +275,9 @@ func (reference *NativeAutomationDispatchReference) QueryInterface(iid NativeAut
 	defer func() {
 		reference.mu.Lock()
 		reference.activeCalls--
+		if reference.activeCalls == 0 && reference.activeCond != nil {
+			reference.activeCond.Broadcast()
+		}
 		reference.mu.Unlock()
 		runtime.KeepAlive(reference)
 	}()
@@ -297,6 +301,9 @@ func (reference *NativeAutomationUnknownReference) QueryInterface(iid NativeAuto
 	defer func() {
 		reference.mu.Lock()
 		reference.activeCalls--
+		if reference.activeCalls == 0 && reference.activeCond != nil {
+			reference.activeCond.Broadcast()
+		}
 		reference.mu.Unlock()
 		runtime.KeepAlive(reference)
 	}()
@@ -336,6 +343,9 @@ func (reference *NativeAutomationInterfaceReference) AddRefPointer() (uintptr, e
 	defer func() {
 		reference.mu.Lock()
 		reference.activeCalls--
+		if reference.activeCalls == 0 && reference.activeCond != nil {
+			reference.activeCond.Broadcast()
+		}
 		reference.mu.Unlock()
 		runtime.KeepAlive(reference)
 	}()
@@ -409,19 +419,32 @@ func (reference *NativeAutomationInterfaceReference) close(registeredCleanup boo
 		reference.mu.Unlock()
 		return ErrNativeAutomationReferenceRegistrationInProgress
 	}
-	if reference.closing || reference.activeCalls > 0 {
-		reference.mu.Unlock()
-		return ErrNativeAutomationReferenceCloseInProgress
+	if reference.activeCond == nil {
+		reference.activeCond = sync.NewCond(&reference.mu)
+	}
+	// Concurrent Close callers join the in-flight release rather than
+	// surfacing a transient error. Setting closing seals admission first;
+	// active QueryInterface/AddRef operations then drain before Release.
+	for reference.closing {
+		reference.activeCond.Wait()
+		if reference.closed {
+			reference.mu.Unlock()
+			return nil
+		}
+	}
+	reference.closing = true
+	for reference.activeCalls > 0 {
+		reference.activeCond.Wait()
 	}
 	pointer := reference.pointer
 	if pointer == 0 {
 		reference.closed = true
+		reference.closing = false
+		reference.activeCond.Broadcast()
 		reference.mu.Unlock()
 		return nil
 	}
-	// Never hold the wrapper mutex while invoking native Release. COM object
-	// destruction can call back into Go and re-enter this wrapper.
-	reference.closing = true
+	// Never hold the wrapper mutex while invoking native Release.
 	reference.mu.Unlock()
 
 	err := releaseNativeAutomationInterface(pointer)
@@ -432,6 +455,7 @@ func (reference *NativeAutomationInterfaceReference) close(registeredCleanup boo
 		reference.closed = true
 	}
 	reference.closing = false
+	reference.activeCond.Broadcast()
 	reference.mu.Unlock()
 	runtime.KeepAlive(reference)
 	return err
@@ -453,6 +477,9 @@ func (reference *NativeAutomationInterfaceReference) QueryInterface(iid NativeAu
 	defer func() {
 		reference.mu.Lock()
 		reference.activeCalls--
+		if reference.activeCalls == 0 && reference.activeCond != nil {
+			reference.activeCond.Broadcast()
+		}
 		reference.mu.Unlock()
 		runtime.KeepAlive(reference)
 	}()
@@ -476,6 +503,9 @@ func (reference *NativeAutomationInterfaceReference) QueryInterfaceUnknown() (*N
 	defer func() {
 		reference.mu.Lock()
 		reference.activeCalls--
+		if reference.activeCalls == 0 && reference.activeCond != nil {
+			reference.activeCond.Broadcast()
+		}
 		reference.mu.Unlock()
 		runtime.KeepAlive(reference)
 	}()
@@ -499,6 +529,9 @@ func (reference *NativeAutomationInterfaceReference) QueryInterfaceDispatch() (*
 	defer func() {
 		reference.mu.Lock()
 		reference.activeCalls--
+		if reference.activeCalls == 0 && reference.activeCond != nil {
+			reference.activeCond.Broadcast()
+		}
 		reference.mu.Unlock()
 		runtime.KeepAlive(reference)
 	}()
