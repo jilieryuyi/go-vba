@@ -12828,3 +12828,23 @@ Latest user-supplied local result: `go test ./... -json -timeout=300s` failed wi
 | Runtime/full Go suite | 0% | 0% | Disk-space blocker unresolved |
 
 Verification boundary: source and test changes committed to `main`; Go tests were not run in this editing session. CI/Actions are ignored.
+
+
+## 2026-12-26 — Reconcile repeated Decimal / Property Put failures against current main
+
+- [x] Re-read the current `main` sources after the newest supplied test report. Current `automation_byref_windows.go` includes Decimal in `nativeAutomationByRefScalarSupported`, allocates 16 bytes, and routes Decimal writes through `writeNativeAutomationDecimal`; the shared base-type validator in `automation_reference.go` does not reject Decimal.
+- [x] Re-read the current diagnostic formatter: it includes the formal parameter name unless `OmitParameterName` is explicitly true. Generic `EnrichAutomationArgumentErrorInfo` leaves this flag false; only the native IDispatch Invoke Property Put path sets it true.
+- [x] The current integration test still expects `parameter "Value", property value`; current native Invoke regression expects role-only `property value`. These are intentionally distinct.
+- [ ] The latest supplied local failures contradict the checked-in current-main implementations in both independent paths. Before another code edit, obtain the user's exact local `git rev-parse HEAD`, `git branch --show-current`, and `git status --short`. Likely causes include a checkout that has not incorporated the complete current-main commits, a partially synchronized working tree, or stale test output. Do not guess and do not change correct current-main semantics to satisfy a mismatched checkout.
+- [ ] After synchronizing to the recorded main HEAD, run the two failing focused tests first. If either still fails, provide the exact local HEAD and focused output so the implementation can be traced against that exact tree.
+- [ ] Address the separate `E:\\go-build` disk-space blocker by using a cache directory on a volume with free space; do not treat compile failures caused by disk exhaustion as source regressions.
+
+Current remote main HEAD at this review: `54195fe7de4e2c11b7ebacd6e6be5bbdd45e067c`.
+
+| Work item | Current-main source audit | Local verification |
+|---|---:|---:|
+| Decimal ByRef validation / allocation / write | 100% present | 0%; latest report appears inconsistent with checked-in source |
+| Generic Property Put parameter-name formatting | 100% present | 0%; latest report appears inconsistent with checked-in source |
+| Native Property Put role-only formatting | 100% present | 0%; latest report appears inconsistent with checked-in source |
+| Confirm exact user checkout identity | Pending | Pending |
+| Full suite / disk-space issue | Pending | Blocked by E: cache space |
