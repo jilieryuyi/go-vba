@@ -2071,3 +2071,13 @@ Run the three supplied VARIANT/SAFEARRAY tests and adjacent nested interface ret
 Latest user result: `go test ./... -json -timeout=300s` failed before tests because Go could not create a build artifact under `E:\\go-build` (“There is not enough space on the disk”). Failed test cases: 0. Do not treat this as a code regression or a pass. No code change was made for this report.
 
 Next action on the Windows machine: reclaim space on the volume containing `E:\\go-build`; inspect/remove only safe stale build/temp artifacts, optionally clear the Go build cache if appropriate, then rerun focused ByRef/SAFEARRAY tests and the full suite. Continue source audit meanwhile; do not change assertions or runtime behavior absent a real test failure. Ignore CI/Actions.
+
+## 2026-12-26 — Dispatch and Unknown pending ByRef writeback failures
+
+Latest runtime commit: `52326e14`.
+
+The three visible failures showed two different ownership gaps:
+- VT_DISPATCH Sync previously rolled back the cell and closed `pendingDispatchValue` immediately after caller writeback failed. It now retains both until retry or Close; Close clears the borrowed cell before releasing the pending wrapper.
+- VT_UNKNOWN uses a non-owning structural cell. When caller writeback fails, it now keeps a narrow independent publication clone in `pendingCellValue` as well as the adopted native output in `pendingValue`. This clone is limited to direct VT_UNKNOWN and does not deep-clone VARIANT/SAFEARRAY graphs. Close clears the cell, releases the publication lease, then releases the adopted output. A failing Release remains retryable.
+
+The existing regression assertions were not changed. User's run reported 10 failing tests (only three shown) and also failed to create build artifacts under `E:\\go-build` due to insufficient disk space. Run all three visible cases and the seven omitted cases on Windows/amd64 after reclaiming build-volume space, then run runtime/full suite. Do not treat the full-suite result as complete while disk exhaustion persists. Ignore CI/Actions. No Go tests were executed through the GitHub integration.
