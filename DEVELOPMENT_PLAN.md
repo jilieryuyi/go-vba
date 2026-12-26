@@ -9460,3 +9460,20 @@ No claim that any test passes. No CI/Actions results were consulted.
 | Private typed numeric array test scope | Corrected test scope; local verification pending | 95% |
 | Enum array module storage disappearance | Source path inspected; no production defect isolated | 50% |
 | Focused/full Go verification | Not run in this environment | 0% |
+
+
+## 2026-12-26 — StageBatch rollback ordering and terminal Stage semantics (193-failure report)
+
+- [x] `StageBatch` now gives an ordinary non-panicking partial-Clone rollback one immediate transaction retry when no cleanup pass was already active at batch admission. The retry is drained before successful peers from the same batch, preserving reverse acquisition/cleanup order (`partial Clone` before earlier batch candidates). Panicking cleanup and cleanup already active at admission remain deferred.
+- [x] `Commit` rejects an in-flight `StageBatch`, because a multi-cell batch is atomic, but may publish while a single `Stage` candidate is still cloning. The late single-Stage candidate observes the terminal state and is rejected/released without changing the committed cell.
+- [x] Updated the single-Stage concurrency regression test to assert the terminal-winner behavior; retained the StageBatch-specific Commit rejection tests.
+- [x] Commit no longer automatically retries re-entrant rejected Stage cleanup after a failed published-owner Release. It performs that extra drain only when the original cleanup succeeded or an overlapping explicit `RetryCleanup` requested it, preserving the caller's retry boundary.
+- [ ] Run focused Runtime tests for `CommitDrainsPendingCloneCleanupBeforeOlderOwners`, `CommitRetainsReentrantRejectedStageCleanup`, `StageConcurrentTerminalRejectsLateCandidate`, `StageBatchRetriesOrdinaryPartialCloneAfterRejectedCommit`, and both in-flight StageBatch Commit tests.
+- [ ] Run `go test ./... -json -timeout=300s` on the latest main. This GitHub editing environment cannot execute Go tests; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| StageBatch partial-Clone retry and cleanup order | Implemented; focused tests pending | 90% |
+| Single Stage vs StageBatch Commit admission | Implemented and regression expectation aligned; focused tests pending | 90% |
+| Re-entrant cleanup retry boundary | Implemented; focused tests pending | 90% |
+| Runtime/full Go verification | Not run in this environment | 0% |
