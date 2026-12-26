@@ -3114,3 +3114,16 @@ Host recovery diagnostic:
 - Current `main` source at `internal/interpreter/context_lifecycle.go` contains the legacy `executeDepth` and `callDepth` checks in `RetryHostByRefCompensations`, as committed in `42fa4846`. The current report's nil result therefore does not match the fetched main source and exact test body (which sets `ctx.executeDepth = 1`). This requires confirmation that the local checkout includes that commit before making another semantic change.
 
 Commits: `26271c9b`, `69a3f0e5`. No local Go tests were run; all changes remain unverified. CI/Actions ignored. No new test files added.
+
+
+## 2026-12-26 — Follow-up: 158-failure Close admission regression
+
+The latest report retains three failures in which tests directly set `ctx.executeDepth = 1` and require `Close()` to reject teardown. The previous atomic-only Close guard had removed that legacy compatibility contract.
+
+Changes on `main`:
+- Restored `executeDepth`/`callDepth` checks in Close preflight, alongside atomic execution counters and project execution depth.
+- Added Context-level tracking of overlapping class disposal entries. When more than one class disposal is in flight for the same Context, a monotonic flag records that shared legacy depth cursors may be interleaved; Close then trusts atomic counters and does not reject based on those stale cursors. This retains the concurrent-cycle teardown exception while restoring direct legacy marker rejection for ordinary contexts.
+
+Commits: `3fb7a04c`, `529eaf4d`, `60664b10`.
+
+No local Go tests were run. Verify the three retained Close tests together with `TestThreeMutuallyOwnedClassInstancesUnwindWithConcurrentRoots` before treating this change as complete. CI/Actions ignored; no new test files added.
