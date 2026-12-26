@@ -393,7 +393,7 @@ No Go tests were executed remotely. The new assertions are committed but unverif
 
 The latest local report is still `go test ./... -json -timeout=300s` exiting 1 with zero captured failing test cases and no retained command output. This is not a new actionable Go test failure and does not establish a production-code regression.
 
-- [x] Confirm the implementation snapshot under review was `61cbdbccb616a98371e3fe836b18d729f94b60a2`; the subsequent plan-only reconciliation commit moved current `main` to `4330dca6c65a545c9b88ec1e67c7aa9cd63e1942`.
+- [x] Confirm the implementation snapshot under review was `61cbdbccb616a98371e3fe836b18d729f94b60a2`; subsequent plan-only commits moved current `main` to `79125d8781cc32cb3e02912fd20b0121fc2246bd`.
 - [x] Re-read the existing staged diagnostic runner and confirm it records checkout/toolchain/environment data, package discovery, per-package non-executing test compilation, focused interpreter tests, focused AutomationResourceScope waiter tests, the complete Runtime package, and separate stdout/stderr/exit-code artifacts.
 - [x] Confirm the runner now stops before full-suite stages when preflight fails, and skips full-suite stages when a preceding focused/package stage fails.
 - [x] Confirm the latest commit only gates redundant full-suite stages after a failed Runtime isolation phase; no CI/Actions result is used.
@@ -409,3 +409,24 @@ The latest local report is still `go test ./... -json -timeout=300s` exiting 1 w
 | Focused, package, and full-suite verification | Commands prepared | Not run in this GitHub-only session | 0% |
 
 No production or test source was changed because the repeated aggregate summary contains no package, compiler diagnostic, test event, panic, timeout stack, or raw process output. Keep related tests grouped in their existing module files. No Go test pass is claimed. CI/Actions remain ignored.
+
+
+## 2026-12-27 — Repeated aggregate test failure; no new diagnostic evidence
+
+The newest user report again contains only the same aggregate result: `go test ./... -json -timeout=300s` exits 1, with zero captured failed test cases and zero retained output. No diagnostic ZIP or raw stage logs accompanied it.
+
+- [x] Reconfirm current `main` is `79125d8781cc32cb3e02912fd20b0121fc2246bd`.
+- [x] Re-inspect the existing diagnostic script and verify it still captures separate stage stdout, stderr, and exit codes, including package discovery and non-executing test compilation before behavioral tests.
+- [x] Confirm the script isolates interpreter and Runtime tests before attempting the full suite, and skips downstream full-suite stages after a failed preflight or Runtime stage.
+- [ ] Obtain the diagnostic ZIP from the exact local checkout; repeating the aggregate summary does not distinguish toolchain, package-load, compile, test-process, cache, or wrapper/output-capture failure.
+- [ ] Use the first failed stage's raw stdout/stderr/exit code to determine the cause, then fix and verify only that cause.
+- [ ] Run focused regression, affected package, and full local suite after correction; ignore CI/Actions.
+
+| Work item | Implementation | Evidence / execution | Progress |
+|---|---:|---:|---:|
+| Staged diagnostics | 100% | Script reviewed; local run unavailable | 100% / 0% |
+| Root cause of repeated exit 1 | 0% | No raw diagnostic evidence | 0% |
+| Evidence-based correction | 0% | Blocked on first failed stage | 0% |
+| Focused/package/full-suite verification | Prepared | Not executed in this GitHub-only session | 0% |
+
+No Go source or test code was changed: the latest report is identical and supplies no new failure location. No test pass is claimed. Keep related tests in their existing module test files. CI/Actions remain ignored.
