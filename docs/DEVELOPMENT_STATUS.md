@@ -4966,3 +4966,21 @@ This improves coverage only; it does not establish the cause of the full-suite e
 | Local Go test verification | Not performed here | 0% |
 
 No Go test pass is claimed. CI/Actions ignored.
+
+
+## 2026-12-27 — Independent native process capture added
+
+- [x] Repeated result recorded: full-suite JSON test command exits 1 with zero failing test cases and zero retained output.
+- [x] Added a second capture path using `Start-Process` to launch the resolved Go executable and redirect native stdout/stderr directly to files.
+- [x] Added a separately named replay, `full-test-json-direct-process`, and process metadata/error logging to the existing diagnostic bundle.
+- [x] Updated the development plan; no duplicate script or test file created.
+- [ ] Run the updated diagnostic script on the affected Windows checkout and provide the ZIP, including original-cache, traced, and direct-process replay artifacts.
+
+| Item | Status | Progress |
+|---|---|---:|
+| Direct native-process capture | Committed on main | 100% implementation |
+| Zero-output exit-1 root cause | Raw local logs still unavailable | 0% |
+| Go source/test correction | Not justified without first-failure evidence | 0% |
+| Local Go test verification | Not performed here | 0% |
+
+No Go test pass is claimed. CI/Actions ignored.
