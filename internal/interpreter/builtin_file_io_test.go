@@ -4649,7 +4649,7 @@ func (s *inputReadErrorWithDataStream) Read(data []byte) (int, error) {
 
 func TestInputFieldPreservesReadErrorReturnedWithByte(t *testing.T) {
 	ctx, base := newFileIOContext()
-	base.files["input-read-error.txt"] = &memoryVBAStream{data: []byte("abc")}
+	base.files["input-read-error.txt"] = &memoryVBAStream{data: []byte("abc\n")}
 	if err := ctx.OpenFileNumber(38, "input-read-error.txt", VBAFileInput, VBAFileRead); err != nil {
 		t.Fatal(err)
 	}
@@ -4820,7 +4820,7 @@ func (s *inputTransientEmptyReadStream) Read(data []byte) (int, error) {
 
 func TestInputFieldRetriesTransientEmptyRead(t *testing.T) {
 	ctx, base := newFileIOContext()
-	base.files["input-transient-empty.txt"] = &memoryVBAStream{data: []byte("ok")}
+	base.files["input-transient-empty.txt"] = &memoryVBAStream{data: []byte("ok\n")}
 	if err := ctx.OpenFileNumber(41, "input-transient-empty.txt", VBAFileInput, VBAFileRead); err != nil {
 		t.Fatal(err)
 	}
