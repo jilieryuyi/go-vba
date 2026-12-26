@@ -275,9 +275,6 @@ func (reference *NativeAutomationDispatchReference) QueryInterface(iid NativeAut
 	defer func() {
 		reference.mu.Lock()
 		reference.activeCalls--
-		if reference.activeCalls == 0 && reference.activeCond != nil {
-			reference.activeCond.Broadcast()
-		}
 		reference.mu.Unlock()
 		runtime.KeepAlive(reference)
 	}()
@@ -301,9 +298,6 @@ func (reference *NativeAutomationUnknownReference) QueryInterface(iid NativeAuto
 	defer func() {
 		reference.mu.Lock()
 		reference.activeCalls--
-		if reference.activeCalls == 0 && reference.activeCond != nil {
-			reference.activeCond.Broadcast()
-		}
 		reference.mu.Unlock()
 		runtime.KeepAlive(reference)
 	}()
