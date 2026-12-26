@@ -9114,3 +9114,24 @@ No further implementation change is justified until the test checkout is identif
 | Focused/full Go tests | Not executable in this GitHub-only session | 0% |
 
 No speculative source or test change was made. Existing same-module test ownership is preserved; no new test file was added. No Go test pass is claimed.
+
+
+## 2026-12-26 — Reconcile 216-failure Input # report with current main
+
+- [x] Recorded the latest user-reported local baseline: 216 failing tests. The three retained failures are `TestInputFileBooleanAndDateDeclaredTypeRules/non-true_text_assigns_false`, `TestInputFileBooleanAndDateDeclaredTypeRules/Date_input_requires_delimiters`, and `TestInputFileReadsUnquotedStringField`. CI/Actions results are ignored.
+- [x] Verified current `main` contains implementation commit `c98e5b64c2d0fc44afd487c4e505d430281848dd` and documentation commit `159ce1a99642da30f22b29f9c0f57cc2398affac`. The implementation changes the shared unquoted-field scanner in `readInputFieldFileNumber`: non-empty unquoted fields now terminate at EOF, comma, CR, or LF; CRLF is consumed as one record boundary.
+- [x] Re-read the current scanner and the three existing regression tests in `internal/interpreter/get_put_file_test.go`. Boolean non-true text now reaches the existing Boolean coercion (False); undelimited Date text reaches the declared-Date coercion (Overflow); the unquoted String field ends at its comma and leaves the following numeric field readable.
+- [x] Confirmed the existing tests already cover all three reported cases in the same interpreter test file. No new test file and no duplicate test cases are needed.
+- [ ] Sync the local test checkout to current `main` (at least `159ce1a99642da30f22b29f9c0f57cc2398affac`) and capture `git rev-parse HEAD` plus `git status --short`. The supplied failures are consistent with the pre-fix scanner; they do not demonstrate a failure in the current source revision.
+- [ ] Run focused regressions: `go test ./internal/interpreter -run '^(TestInputFileBooleanAndDateDeclaredTypeRules|TestInputFileReadsUnquotedStringField)$' -count=1 -v`. If they still fail on this exact HEAD, provide the full output and local diff so the discrepancy can be traced.
+- [ ] After focused tests pass, run `go test ./internal/interpreter` and `go test ./... -json -timeout=300s` locally. CI/Actions remain out of scope.
+
+| Work item | Implementation | Source review | Local test verification | Status |
+|---|---:|---:|---:|---|
+| Unquoted Input # EOF/record boundary | 100% | 100% | 0% | Implemented in current main; reported run appears pre-fix |
+| Boolean declared-type coercion | Existing coercion unblocked | 100% | 0% | Awaiting exact-head test |
+| Date declared-type Overflow | Existing coercion unblocked | 100% | 0% | Awaiting exact-head test |
+| Unquoted String followed by numeric field | Existing regression retained | 100% | 0% | Awaiting exact-head test |
+| Focused/interpreter/full Go tests | 0% | N/A | 0% | Requires Go-enabled local checkout |
+
+**Verification boundary:** GitHub source and commit history were inspected. Go tests were not executed in this environment; no passing result is claimed.
