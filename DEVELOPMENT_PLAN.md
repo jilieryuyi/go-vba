@@ -15322,3 +15322,25 @@ Commit: `513fc1848f648514b33faa82a516c00e39227c2c`.
 | Focused/package/full local test run | 0% | Not executed in this session |
 
 This is diagnostic fidelity hardening, not a claimed root-cause fix. No Go production or test source changed; no Go test pass is claimed.
+
+
+
+## 2026-12-27 — Run the reported full-suite command before unrelated focused tests
+
+- [x] Review diagnostic stage ordering after the repeated aggregate report still provided no Go test events or raw process output.
+- [x] Identify a concrete coverage gap: the exact `go test ./... -json -timeout=300s` reproduction under the original `GOCACHE` was scheduled only after all focused tests and the Runtime package test. Any earlier failure caused the script to skip the primary reproduction entirely.
+- [x] Move `full-test-json-original-cache` directly after package discovery and per-package compile-only preflight. It now runs before unrelated focused tests, while preserving and restoring the selected diagnostic cache in `finally`.
+- [ ] Execute the updated script on the failing Windows checkout and inspect the original-cache stage's raw stdout, stderr, and exit code first.
+- [ ] Compare the original-cache result with compile-only, focused, package, and isolated-cache stages; fix only a demonstrated cause.
+- [ ] Run targeted regression, affected package, and full local suite after a correction. Keep same-module tests in existing test files; ignore CI/Actions.
+
+Commit: `003ba975eaefbabdfedd09b7693f4389ec95ea1c`.
+
+| Work item | Implementation | Verification |
+|---|---:|---:|
+| Prioritize exact full-suite reproduction | 100% | Pending Windows execution |
+| Diagnose zero-event exit 1 | 0% | Blocked on raw local output |
+| Evidence-based Go fix and regression | 0% | Not justified yet |
+| Focused/package/full local verification | 0% | Not executed here |
+
+This corrects diagnostic stage ordering only. No Go production or test source was changed, and no Go test pass is claimed.
