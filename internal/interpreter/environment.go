@@ -1728,13 +1728,15 @@ func (e *Environment) CloseOwnedSubtree() error {
 	if e.closeComplete.Load() {
 		return nil
 	}
-	if !e.beginSubtreeAttempt() {
-		return e.Close()
-	}
-	if err := e.retryIncompleteChildScopes(); err != nil {
-		return err
-	}
-	return e.Close()
+	// Visit descendants on the first attempt as well as on retries. A scope
+	// whose first Close is attempted before its children would reject cleanup
+	// and leave activation-frame owners retained until an unrelated later pass.
+	e.beginSubtreeAttempt()
+	childErr := e.retryIncompleteChildScopes()
+	// A failed child must not prevent independent owners in this scope from
+	// receiving their first cleanup attempt. close(true) retains the parent
+	// dependency and reports pending while any child remains incomplete.
+	return errors.Join(childErr, e.close(true))
 }
 
 // beginSubtreeAttempt reports whether this is a retry, i.e. an earlier pending
@@ -1747,14 +1749,10 @@ func (e *Environment) beginSubtreeAttempt() bool {
 	return previous > 0
 }
 
-// retryIncompleteChildScopes visits unfinished descendants deepest first. Each
-// scope gates its Close on its own children, so the descend-before-close order
-// is required for a nested failure to become retryable in a single pass.
-//
-// The first reported failure stops the walk. Continuing would let a later,
-// successful Release mask the failure that the caller must still observe, and
-// would complete a teardown pass whose transaction has already been rolled
-// back. The remaining descendants stay attached for the next retry.
+// retryIncompleteChildScopes visits every unfinished descendant deepest
+// first. Independent siblings must all receive a cleanup attempt even when an
+// earlier sibling fails; errors are aggregated and each failed scope remains
+// attached for a later retry.
 func (e *Environment) retryIncompleteChildScopes() error {
 	if e == nil {
 		return nil
@@ -1771,21 +1769,25 @@ func (e *Environment) retryIncompleteChildScopes() error {
 	sort.Slice(children, func(i, j int) bool {
 		return children[i].dispatchOrder < children[j].dispatchOrder
 	})
+	var result error
 	for _, child := range children {
-		if err := child.retryIncompleteChildScopes(); err != nil {
-			return err
-		}
-		if err := child.Close(); err != nil {
-			return err
-		}
+		result = errors.Join(result, child.retryIncompleteChildScopes())
+		result = errors.Join(result, child.close(true))
 	}
-	return nil
+	return result
 }
 
 // Close releases COM references owned by variables declared in this scope.
 // Bound ByRef aliases are not owners; the declaring scope remains responsible
 // for their storage. Failed releases remain attached for a later Close retry.
 func (e *Environment) Close() error {
+	return e.close(false)
+}
+
+// close optionally permits this scope to release its own independent owners
+// while child scopes remain pending. It never marks the scope complete until
+// every child and every local cleanup obligation has completed.
+func (e *Environment) close(allowPendingChildren bool) error {
 	if e == nil {
 		return nil
 	}
@@ -1811,11 +1813,15 @@ func (e *Environment) Close() error {
 		return ErrEnvironmentClosing
 	}
 	e.childrenMu.Lock()
+	pendingChildren := false
 	for child := range e.children {
 		if child != nil && !child.closeComplete.Load() {
-			e.childrenMu.Unlock()
-			e.dispatchMu.Unlock()
-			return fmt.Errorf("%w: child Environment cleanup is pending", ErrEnvironmentCleanupPending)
+			pendingChildren = true
+			if !allowPendingChildren {
+				e.childrenMu.Unlock()
+				e.dispatchMu.Unlock()
+				return fmt.Errorf("%w: child Environment cleanup is pending", ErrEnvironmentCleanupPending)
+			}
 		}
 	}
 	for borrower := range e.borrowers {
@@ -1850,6 +1856,9 @@ func (e *Environment) Close() error {
 		return fmt.Errorf("%w: owner-aware clone transactions are still in progress", ErrEnvironmentCleanupPending)
 	}
 	var result error
+	if pendingChildren {
+		result = errors.Join(result, fmt.Errorf("%w: child Environment cleanup is pending", ErrEnvironmentCleanupPending))
+	}
 	seen := make(map[*variable]struct{}, len(e.values))
 	cells := make([]*variable, 0, len(e.values))
 	// Declaration order is explicit because map iteration is randomized.

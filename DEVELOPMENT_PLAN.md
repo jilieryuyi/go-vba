@@ -10248,3 +10248,19 @@ No CI/Actions results were consulted.
 | Focused/full Go tests | 0% | Not run in this GitHub editing environment |
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Follow-up: complete subtree cleanup on the first pass
+
+- [x] Fix `Environment.CloseOwnedSubtree` so it traverses descendants on the first attempt, not only after a prior failed attempt. The old first-pass fast path called parent `Close` directly; a parent with active procedure-frame children returned pending without releasing any child-owned references.
+- [x] Continue visiting independent descendant scopes after one child fails, aggregate their errors, and still attempt the current scope's independent owners. A parent processed with pending children remains incomplete and retryable; ordinary direct `Environment.Close` retains its strict child gate.
+- [ ] Verify constructor rollback aggregation/order, method Static local release, Host array conflict error preservation, Environment parent/child lifecycle tests, and the full Go suite. Tests cannot be executed in the current GitHub editing environment. Ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| First-pass descendant cleanup and sibling error aggregation | 100% | Code updated; tests not run |
+| Parent local-owner cleanup while descendants remain pending | 100% | Restricted to subtree teardown; parent remains incomplete; tests not run |
+| Constructor / Host cleanup regressions | 75% | Likely shared subtree cleanup boundary; Host primary-error propagation still needs verification |
+| Focused/full Go tests | 0% | Not run in this GitHub editing environment |
+
+No CI/Actions results were consulted.
