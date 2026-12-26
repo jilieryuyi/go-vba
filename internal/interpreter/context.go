@@ -5563,6 +5563,21 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 		if file.mode == VBAFileBinary {
 			if !udtBinaryStartValid { return fmt.Errorf("Get: missing staged Binary UDT position") }
 			if err = c.CommitPeekedFileBytes(number, udtBinaryStart, consumed); err != nil { return err }
+		} else if file.mode == VBAFileRandom {
+			// Random Get reads a complete fixed-length record to stage the
+			// value, but the logical cursor advances only by the serialized
+			// value width. Leave trailing record padding available to the
+			// following operation rather than exposing the end of the record.
+			offset, offsetErr := randomRecordOffset(recordPosition, file.recordLen)
+			if offsetErr != nil {
+				return fmt.Errorf("Get: position Random UDT cursor: %w", offsetErr)
+			}
+			if consumed > math.MaxInt64-int(offset) {
+				return fmt.Errorf("Get: Random UDT cursor overflows int64")
+			}
+			if err = seekVBAStreamStart(file.stream, offset+int64(consumed)); err != nil {
+				return fmt.Errorf("Get: position Random UDT cursor: %w", err)
+			}
 		}
 	} else if udtLayout != nil {
 		// Decode into the existing declaration value so UDT identity (including
