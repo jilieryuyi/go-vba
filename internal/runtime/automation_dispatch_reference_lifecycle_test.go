@@ -309,7 +309,7 @@ func TestAutomationDispatchWriteBackPreparationFailureDoesNotCloseBorrowedCellOb
 
 // Source: internal/runtime/automation_dispatch_reference_expiry_race_test.go
 type expiringAtValidationDispatchReference struct {
-	*automationDispatchReferenceStub
+	*leasedAutomationDispatchReference
 	validations int
 	expireAt int
 	expired bool
@@ -326,7 +326,9 @@ func (r *expiringAtValidationDispatchReference) ValidateDispatchReference() erro
 func TestAutomationDispatchReferenceSetRejectsExpiryAfterPreflightBeforeIndividualWrite(t *testing.T) {
 	storage := Long(17)
 	reference := &expiringAtValidationDispatchReference{
-		automationDispatchReferenceStub: &automationDispatchReferenceStub{identity:"expires-at-write", value:&storage},
+		leasedAutomationDispatchReference: &leasedAutomationDispatchReference{
+			automationDispatchReferenceStub: &automationDispatchReferenceStub{identity:"expires-at-write", value:&storage},
+		},
 		expireAt: 3, // Bind, set-wide preflight, then per-destination guard.
 	}
 	set, err := BindAutomationDispatchReferences(
@@ -355,7 +357,9 @@ func TestAutomationDispatchReferenceSetRejectsExpiryAfterPreflightBeforeIndividu
 func TestAutomationDispatchReferenceSetRetainsCompensationWhenScopeExpiresDuringRollback(t *testing.T) {
 	firstValue, secondValue := Long(1), Long(2)
 	first := &expiringAtValidationDispatchReference{
-		automationDispatchReferenceStub:&automationDispatchReferenceStub{identity:"rollback-expires",value:&firstValue},
+		leasedAutomationDispatchReference:&leasedAutomationDispatchReference{
+			automationDispatchReferenceStub:&automationDispatchReferenceStub{identity:"rollback-expires",value:&firstValue},
+		},
 		expireAt:4, // Bind, preflight, forward write, then rollback validation.
 	}
 	second := &automationDispatchReferenceStub{
