@@ -365,15 +365,20 @@ func (argument *NativeAutomationByRefArgument) readNative() (AutomationValue, er
 			binary.LittleEndian.PutUint64(bytes, 0)
 			return AutomationValue{VARTYPE: AutomationVTUnknown, Value: reference}, nil
 		}
-		// Keep the caller's native output reference separate from the Go
-		// wrapper. AddRef creates the wrapper's independently-owned lease; once
-		// acquired, release the native ByRef cell's original lease and clear it.
-		reference, err := NewNativeAutomationUnknownReference(pointer)
+		// The native ByRef cell owns the output reference returned by the
+		// callee. Adopt that lease into the pending Go wrapper and clear the
+		// cell; later publication into an owned reference cell takes exactly
+		// one independent clone. AddRef here as well would create a redundant
+		// third lease across the pending value, published cell, and caller.
+		reference, err := AdoptNativeAutomationUnknownReference(pointer)
 		if err != nil {
-			return AutomationValue{}, fmt.Errorf("AddRef ByRef IUnknown output: %w", err)
-		}
-		if err := releaseNativeAutomationByRefUnknownCall(pointer); err != nil {
-			return AutomationValue{}, errors.Join(fmt.Errorf("release native ByRef IUnknown output: %w", err), reference.Close())
+			// Keep the native cell retryable until its original output lease has
+			// been successfully released.
+			if releaseErr := releaseNativeAutomationByRefUnknownCall(pointer); releaseErr != nil {
+				return AutomationValue{}, errors.Join(fmt.Errorf("adopt ByRef IUnknown output: %w", err), fmt.Errorf("release rejected ByRef IUnknown output: %w", releaseErr))
+			}
+			binary.LittleEndian.PutUint64(bytes, 0)
+			return AutomationValue{}, fmt.Errorf("adopt ByRef IUnknown output: %w", err)
 		}
 		binary.LittleEndian.PutUint64(bytes, 0)
 		return AutomationValue{VARTYPE: AutomationVTUnknown, Value: reference}, nil
