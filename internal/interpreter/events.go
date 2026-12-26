@@ -921,6 +921,9 @@ func (c *EvaluationContext) executeRaiseEvent(statement *ast.RaiseEventStatement
 	// unsubscribe, subscribe, or release the source while an event is in flight.
 	// Those mutations affect the next RaiseEvent, not this dispatch.
 	handlers := instance.snapshotEventHandlers(event.Name)
+	previousDispatchSource := c.eventDispatchSource
+	c.eventDispatchSource = instance
+	defer func() { c.eventDispatchSource = previousDispatchSource }()
 	for _, handler := range handlers {
 		// A callback may explicitly release the event source. Once disposal
 		// begins, do not invoke additional callbacks from the stale snapshot.
