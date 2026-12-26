@@ -13373,3 +13373,41 @@ Latest local report: `go test ./... -json -timeout=300s` failed with 59 cases; t
 | Other 56 failures from latest report | 0% diagnosed | Need full diagnostics |
 
 Commit: `f255f4d199bef6c67cd681ba7aca31d381649bb1` (`fix: preserve EOF-terminated floating Input lexemes`). No Go tests were executed during this remote source edit. Next run focused interpreter tests for `TestInputFileFloatingPointLexemes`, `TestInputNumericFieldRequiresTerminatingCharacter`, and `TestInputUnquotedStringRequiresCommaTerminator`; if they pass, rerun the full local suite. CI/Actions remain ignored.
+
+
+## 2026-12-26 — Repeated floating-point EOF report after committed fix
+
+The latest report again lists only the same three `TestInputFileFloatingPointLexemes` subtests (`+2E+4`, `.5`, `5.`) as failing with `unterminated numeric field`. Re-fetched remote `main` confirms:
+
+- HEAD: `3285996ad2becbf63e655ffe6b165b802d687ace`.
+- `internal/interpreter/context.go` blob SHA: `291d61cf0888c985aa46ceab752caed51a8cab00`.
+- Numeric EOF branch checks `strings.ContainsAny(numeric.String(), ".eE")`; complete decimal/exponent tokens break out of the scanner and proceed to `decodeWriteRecord`, while plain integer tokens still return `ErrInputPastEnd`.
+- Existing test source on main contains all three reported lexemes.
+
+**Conclusion:** this repeated test output is not consistent with the current remote-main implementation. No additional production-code change is justified from this report alone. The local test environment must verify the exact checked-out commit and source before further edits.
+
+### Required local evidence
+
+Run from the repository root and retain the output:
+
+```sh
+git fetch origin
+git switch main
+git pull --ff-only origin main
+git rev-parse HEAD
+git status --short
+git diff origin/main -- internal/interpreter/context.go internal/interpreter/get_put_file_test.go
+grep -n -A12 -B4 'unterminated numeric field' internal/interpreter/context.go
+go test ./internal/interpreter -run '^TestInputFileFloatingPointLexemes$' -count=1 -v
+```
+
+Expected tested HEAD is `3285996ad2becbf63e655ffe6b165b802d687ace` or a later descendant. If the focused test still fails on that exact source, capture the full function and runtime trace; investigate stream behavior and the actual numeric buffer rather than altering the EOF rule speculatively. If it passes, rerun the full local suite and provide the full 59-failure log (not only the last three) for triage.
+
+| Item | Remote-main state | Local verification |
+|---|---:|---:|
+| Decimal/exponent EOF compatibility | 100% implemented | Pending / repeated report conflicts with source |
+| Plain integer EOF rejection | 100% implemented | Pending |
+| Reconcile local checkout and test runner | Not applicable remotely | 0% |
+| Remaining 56 failures | Undiagnosed | Need complete diagnostics |
+
+No Go tests were executed in this remote review. CI/Actions remain excluded from assessment.
