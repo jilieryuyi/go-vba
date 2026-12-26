@@ -9494,3 +9494,22 @@ No Go tests were executed through GitHub source access.
 | Interpreter/全量测试 | 0% | N/A | 0% | 待本地执行 |
 
 **验证边界：** 已从 main 回读确认修改存在；当前环境不能运行 Go 测试，未将任何用例标记为通过。CI/Actions 结果按要求忽略。
+
+### 2026-12-26 — 对齐 235-failure 报告中的 Input # Error marker 回归
+
+- [x] 将用户在 09:20 报告的代表性失败 `TestInputFileSpecialValueMarkers/Error`（`#ERROR  5#`）与 main 当前实现逐段核对。
+- [x] 确认失败报告早于本轮修复提交：`f3294710` 将所有非 String 目标的哈希定界字段统一读取并交给 `decodeWriteRecord`；`6e20cf8f` 随后保留显式 String 目标的原文语义。当前测试文件仍包含双空格 Error marker 用例，当前解码器通过 `TrimSpace` 解析错误码。
+- [x] 确认本轮相关实现和测试集中在既有文件 `internal/interpreter/context.go`、`internal/interpreter/get_put_file_test.go` 与 `internal/runtime/date.go`，没有新增测试文件。
+- [ ] 在产生原始失败的本地 checkout 同步到包含 `f3294710`、`6e20cf8f` 的 main 后，使用 `-count=1` 重跑 `TestInputFileSpecialValueMarkers`、`TestInputFileRejectsMalformedErrorMarker`、`TestWriteInputDateFieldRoundTrip`。
+- [ ] 若 Error 子用例仍失败，必须提供同步后完整错误输出及 `git rev-parse HEAD`；当前 main 源码与已提交测试逻辑未显示可复现的错误码解析缺陷，不做猜测性生产代码修改。
+- [ ] 聚焦用例通过后再运行 Input # 字段边界相关测试、interpreter 包及完整本地测试。CI/Actions 忽略。
+
+| 工作项 | 源码/测试检查 | 本地验证 | 状态 |
+|---|---:|---:|---|
+| 双空格 `#ERROR  5#` 解析 | 100% | 0% | 修复已在 main；等待同步后复测 |
+| 显式 String 的哈希前缀原文 | 100% | 0% | 修复已在 main；等待复测 |
+| malformed Error marker 与字段边界 | 100% | 0% | 复用现有测试；等待复测 |
+| 仅时间 Date 往返 | 100% | 0% | 修复已在 main；等待复测 |
+| interpreter/全量 Go 测试 | 0% | 0% | 等待本地执行 |
+
+**版本边界：** 09:20 的 235-failure 报告早于上述 09:44 左右的 main 修复提交；不能用旧报告判定修复后的代码仍失败。已核对远程 main 源码和测试，但本环境不能运行 Go 测试；不声称任何测试通过。CI/Actions 仍按要求忽略。
