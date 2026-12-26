@@ -1,3 +1,24 @@
+## 2026-12-26 — Repeated identical runtime report; isolate cleanup-pass ownership before patching
+
+- [x] Reconciled the repeated 238-failure report with current `main` source. It contains the same three assertions and no new stack frame or changed expected behavior as the preceding report.
+- [x] Traced `StageBatch`: `CloneOwnedAutomationValue` performs the initial partial rollback; the failed scope is queued with `deferFirstRetry`; successful peers are released through `closeOwnersIsolated`; only a Rollback-observed in-flight Stage operation should arm the terminal clone handoff.
+- [x] Traced terminal handoff: `retryCleanupAfterFinalOperation` calls `retryCleanupStatusMode(true, false)` for the deferred clone scope after the last admitted operation exits.
+- [x] Traced Commit's re-entrant path: rejected Stage publishes its owner to `pending` and `pendingImmediate` while the original Release callback is active; Commit's post-batch `closeImmediateOwnersIsolated` is intended to perform the first cleanup attempt and propagate its error. The neighboring regression requires this pass to remain conditional on successful original-owner cleanup.
+- [ ] Static inspection still does not identify the caller producing the extra partial Release or explain the missing Commit error. Do not make another speculative retry-count or queue-order change. Instrument/execute the exact checkout and inspect `inFlightCloneCleanup`, `pendingCloneCleanup`, `pendingImmediate`, and the isolated cleanup return value at each transition.
+- [ ] Reconcile the test checkout with `git rev-parse HEAD` and `git status --short`; run the three named tests individually with `-count=1 -v`, then adjacent StageBatch/Commit re-entrant tests. Ignore CI/Actions.
+- [ ] Fix only the runtime-traced duplicate claimant / lost error propagation path; reuse `internal/runtime/automation_owned_reference_test.go`.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Rollback in-flight partial-Clone duplicate Release | Repeated failure; duplicate claimant not identified | 50% |
+| StageBatch partial-Clone cleanup order | Repeated failure; second partial Release source not identified | 50% |
+| Commit re-entrant immediate cleanup error | Repeated failure; return path needs runtime trace | 50% |
+| Exact checkout and focused reproduction | Required before safe source edit | 0% |
+| Runtime package/full-suite verification | Pending | 0% |
+
+**Verification boundary:** The latest report repeats the same three failures (238 total) without identifying the tested commit. Current `main` has been statically inspected, but no local Go checkout/test runner is available here. No Go test pass is claimed; no production-code change is made in this pass. CI/Actions remain ignored.
+
+---
 ## 2026-12-26 — Re-open owned-reference regressions after failed focused run
 
 - [x] Recorded that the three runtime regressions are still failing on the user's reported run; the previous source changes must not be treated as verified or complete.
