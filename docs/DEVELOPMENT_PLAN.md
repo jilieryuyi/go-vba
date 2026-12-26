@@ -23089,3 +23089,13 @@ The latest local run identifies three source-level failures (separate from the r
 | Runtime/full Go suite | 0% | 0% | Disk-space blocker unresolved |
 
 Verification boundary: source and test changes committed to `main`; Go tests were not run in this editing session. CI/Actions are ignored.
+
+
+## 2026-12-26 — Reconcile repeated failures with current main
+
+- [x] Audited the latest remote `main` after the repeated report. Decimal is present in the scalar ByRef whitelist, uses a 16-byte allocation, and is written through the DECIMAL encoder. The shared ByRef base validator only rejects nested ByRef and unsupported array forms.
+- [x] Confirmed the generic Property Put mapper preserves `OmitParameterName=false`, while native IDispatch Invoke sets it for the dedicated property-value slot. The integration and native tests intentionally expect different formatted strings.
+- [ ] Both supplied failures therefore do not match the current checked-in source. Request the exact local HEAD / branch / worktree state before making further semantic edits.
+- [ ] Resolve the independent E: Go build cache disk exhaustion before interpreting package-level compile failures.
+
+Reviewed remote HEAD: `54195fe7de4e2c11b7ebacd6e6be5bbdd45e067c`. No Go tests were executed in this review.
