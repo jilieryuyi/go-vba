@@ -22842,3 +22842,24 @@ git show HEAD:internal/interpreter/builtin_filesystem_test.go
 ```
 
 Then rerun the focused filesystem tests and full suite. Ignore CI/Actions as requested. No tests were run in this session; verification remains 0%. Await the first diagnostics produced by the synchronized checkout.
+
+## 2026-12-26 — Repair Open Lock Shared parsing and raw Binary/Random writes
+
+Latest supplied local report: `go test ./... -json -timeout=300s` failed with 94 tests; the retained failures were `TestOpenDefaultsToSharedLockWithoutProviderLockingCapability/Random/explicit_Shared` and `TestWriteFileNumberRejectsInvalidProviderByteCountsWithoutStateChanges/count_-1,count_5`. The report is recorded as local test output only; CI/Actions are ignored.
+
+- [x] Confirmed current remote branch is `main`, initially at `2f83acaee2be35a2ab069738747d0974e8e00887`.
+- [x] `internal/parser/statements.go`: `parseOpenFileStatement` now accepts `Lock Shared` and maps it to `ast.VBAFileShared`. The default Shared behavior and explicit Shared syntax therefore converge on the same lock value.
+- [x] `internal/interpreter/builtin_file_io.go`: separated the `Print` operation policy from the raw `WriteFileNumber` primitive. Raw writes now permit Binary/Random when access is Write or ReadWrite, while `Print` remains restricted to Output/Append. This preserves text-statement mode restrictions while allowing the raw stream primitive to validate provider byte counts in Binary/Random mode.
+- [x] Reused existing regressions in `internal/interpreter/builtin_file_io_test.go`; no test files were added.
+- [ ] Run focused parser/file-I/O regressions on the local checkout synchronized to the latest `main`, including the two reported tests and neighboring Print/Write mode-guard tests.
+- [ ] Run `go test ./internal/parser`, then `go test ./internal/interpreter`, then the full local Go suite. Capture assertion failures separately from timeout. Ignore CI/Actions.
+
+| Work item | Source change | Local verification | Status |
+|---|---:|---:|---|
+| `Open ... Lock Shared` parser support | 100% | 0% | Fixed and committed to main; local run pending |
+| Raw Binary/Random `WriteFileNumber` permission matrix | 100% | 0% | Fixed and committed to main; local run pending |
+| Preserve sequential Print/Write text restrictions | 100% | 0% | Separate Print validation retained; local run pending |
+| Existing regression coverage | 100% | 0% | Existing interpreter test file reused; no new files |
+| Focused/parser/interpreter/full local tests | 0% | 0% | Pending local execution |
+
+**Verification boundary:** GitHub source changes and branch updates were completed, but this repository integration cannot execute `go test`. No test pass is claimed. The 94-failure report predates the two fixes in this section. CI/Actions are not consulted.
