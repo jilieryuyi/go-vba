@@ -654,7 +654,29 @@ func (value *NativeAutomationDispatchParameters) syncByReferencesWithScopeLease(
 			converted, err := AutomationValueToVariant(decoded)
 			if err == nil { err = writeNativeAutomationByRefCallback(reference.writeback, converted) }
 			if err != nil {
-				writebackErr = errors.Join(writebackErr, fmt.Errorf("write back caller ByRef storage: %w", err))
+				var cleanupErr error
+				if reference.base == AutomationVTDispatch {
+					// A rejected caller writeback cannot retain either half of
+					// the unpublished dispatch output. The decoded wrapper owns
+					// the native IDispatch** result, while the staging cell owns
+					// a separate clone committed by the ByRef transaction.
+					// Match NativeAutomationByRefArgument.sync: release both
+					// before returning, preserving retry state if either Release
+					// fails.
+					if reference.pendingDispatchValue != nil {
+						cleanupErr = closeNativeAutomationDispatchValue(*reference.pendingDispatchValue)
+					}
+					if cleanupErr == nil && reference.pendingDispatchCellWritten {
+						cleanupErr = writeAutomationReference(reference.cell, AutomationValue{VARTYPE: AutomationVTDispatch})
+					}
+					if cleanupErr == nil {
+						reference.pendingDispatchValue = nil
+						reference.pendingDispatchCellWritten = false
+						reference.dispatchSynced = true
+						reference.syncComplete = true
+					}
+				}
+				writebackErr = errors.Join(writebackErr, fmt.Errorf("write back caller ByRef storage: %w", errors.Join(err, cleanupErr)))
 				continue
 			}
 			reference.writebackComplete = true
