@@ -425,14 +425,13 @@ func (reference *NativeAutomationInterfaceReference) close(registeredCleanup boo
 		reference.mu.Unlock()
 		return ErrNativeAutomationReferenceCloseInProgress
 	}
-	// Concurrent Close callers join the in-flight release rather than
-	// surfacing a transient error. Setting closing seals admission first.
-	for reference.closing {
-		reference.activeCond.Wait()
-		if reference.closed {
-			reference.mu.Unlock()
-			return nil
-		}
+	// A second Close cannot wait for the in-flight native Release: Release
+	// may synchronously call back into this wrapper on the same thread. Waiting
+	// here would deadlock that callback against the outer Close. Report a
+	// retryable state to both concurrent and re-entrant callers instead.
+	if reference.closing {
+		reference.mu.Unlock()
+		return ErrNativeAutomationReferenceCloseInProgress
 	}
 	reference.closing = true
 	for reference.activeCalls > 0 {
