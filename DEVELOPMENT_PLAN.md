@@ -13300,3 +13300,21 @@ Latest user report: local `go test ./... -json -timeout=300s` failed with 53 tes
 **Verification boundary:** source/test review and one test correction were committed; no Go tests were executed here and no passing result is claimed.
 
 Commit: `57cbb9107b355ae7b5fdb96c2f123410edabfc4f` — `test: align Line Input rejection matrix with Binary support`.
+
+
+### BII follow-up — Input field EOF correction implemented
+
+- [x] Located `readInputFieldFileNumber` in `internal/interpreter/context.go` (not in the file-I/O helper file). The numeric and unquoted-field loops explicitly treated physical EOF as an implicit terminator, which directly explains both reported nil errors.
+- [x] Changed EOF in a nonempty numeric field to return a wrapped `ErrInputPastEnd`.
+- [x] Changed EOF in an unquoted field to return a wrapped `ErrInputPastEnd`.
+- [x] Left comma and physical-line delimiters unchanged; quoted/hash-delimited special-value parsing remains on its separate path.
+- [ ] Run `go test ./internal/interpreter -run 'TestInputUnquotedStringRequiresCommaTerminator|TestInputNumericFieldRequiresTerminatingCharacter|TestSequentialTextStatementsRejectIncompatibleFileModes' -count=1`.
+- [ ] Run `go test ./...` locally after focused tests pass. Ignore CI/Actions.
+
+| Work item | Implementation | Verification | Status |
+|---|---:|---:|---|
+| Unquoted String EOF | 100% | 0% | Implemented; tests pending |
+| Numeric field EOF | 100% | 0% | Implemented; tests pending |
+| Line Input Binary matrix test | 100% | 0% | Corrected; tests pending |
+
+Commit: `2a2a9f2b33cfc111432d6211fbc07c55c8f91bd3` — `fix: reject unterminated Input fields at EOF`.
