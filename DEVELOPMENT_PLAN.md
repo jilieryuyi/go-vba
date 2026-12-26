@@ -13834,3 +13834,30 @@ No Go tests were executed in this remote editing session; test status remains pe
 
 
 Follow-up cleanup commits: `476e70b4d380116abdf0b52b244a63d700988517` clarifies that Binary `lastLoc` is only retained for provider-error fallback/diagnostics, while public `Loc` follows the current stream cursor; `1ae6a6007727238b62557ab6a537cd9674f4c1b2` renames the existing Binary Loc subtest to describe the current-cursor contract. These do not change the implementation behavior above.
+
+
+## 2026-12-26 — Preserve confirmed Binary Loc across rejected Seek and provider recovery
+
+Latest local report: 67 failing tests; the retained diagnostics identify two failures in Binary position state.
+
+### Root cause
+
+- `Loc` read the live Provider cursor for Binary mode on every query. This incorrectly exposed a pre-existing cursor value after a rejected Seek (the VBA operation must leave the last confirmed logical position unchanged), and after a transient Provider cursor-query failure it returned the underlying cursor rather than the last confirmed Binary position.
+- Binary I/O already records the consumed byte boundary in `file.lastLoc`; successful explicit Binary Seek was the missing state transition.
+
+### Change
+
+- `internal/interpreter/builtin_file_io.go`: Binary `Loc` now returns the last confirmed zero-based byte position directly, without querying the provider. Random Loc remains last successfully completed record; sequential Loc continues to query the stream.
+- `SeekFileNumber`: after the provider accepts an explicit Binary Seek, publish `position-1` to `file.lastLoc`. If conversion/validation/provider Seek fails, do not mutate the logical Loc. Random Seek semantics remain unchanged.
+- Reuses the existing regression tests in `get_put_file_test.go`; no new test file or duplicated test was added.
+
+### Progress / verification
+
+| Item | Implementation | Existing regression | Runtime verification | Progress |
+|---|---|---|---|---:|
+| Rejected Boolean Binary Seek preserves Loc | Failed coercion does not publish a position | `TestSeekPositionBooleanLetCoercionPreservesFileState` | Pending | Code path fixed |
+| Binary Loc survives provider cursor-query failure and recovery | Loc reads confirmed logical state, not transient provider cursor | `TestBinaryPositionQueriesPreserveLogicalStateOnProviderSeekFailure` | Pending | Code path fixed |
+| Successful Binary Seek updates Loc | Publish only after successful provider seek | `TestSeekFileNumberRetainsOneBasedBinaryBytePositions` and existing Binary Loc tests | Pending | Code path fixed |
+| Other 64 reported failures | Full diagnostics not supplied | Pending | Pending | 0% |
+
+Commit: `44d8fe2927d79f6972bff226b0fddbea3975e66d`. No Go tests were executed in this remote editing session; runtime status remains pending. CI/Actions are ignored. Next run the three focused tests above with `-count=1`, then collect the full 67-failure diagnostics and continue by module.
