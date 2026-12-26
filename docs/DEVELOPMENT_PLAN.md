@@ -1,3 +1,26 @@
+## 2026-12-26 — Fix external member invocation indexing and foreign-Class retain/Close linearization (reported 218 failures)
+
+- [x] Reconciled the report against the then-current `main` head `e9053a24e9f289047aed3f6b5d6b32c64a0f486e`; the two named failures expose independent lifecycle/registry defects.
+- [x] Fixed external member registration to store bindings under the invocation-kind key consumed by lookup (for example, `InvokeMethod`), rather than the composite identity-plus-invocation duplicate-detection key. Batch registration still detects duplicates by canonical type identity and now preserves the first name-only fallback while publishing every identity-scoped binding.
+- [x] Applied the same invocation-key contract to `RegisterExternalMemberBinding`, including identity-scoped duplicate checks and first-wins compatibility fallback.
+- [x] Linearized `classInstance.RetainObjectReferenceFor` against declaring-context Close using the context operation-admission mutex. A successful foreign retain and its owner-barrier publication now happen atomically relative to Close: Close either wins and rejects the retain, or observes the admitted foreign owner and returns `ErrForeignClassOwnerReferences`. This avoids misreporting a successful concurrent retain as generic `ErrEvaluationContextCloseReentrant`.
+- [x] Reused the existing regression coverage in `internal/interpreter/external_registry_test.go` and `internal/interpreter/foreign_class_owner_test.go`; no additional test files or relaxed assertions.
+- [ ] Run `TestRegisterSameNamedInterfacesAcrossLibrariesKeepsIdentityScopedMembers` and `TestForeignClassRetainRacingDeclaringContextCloseHasLinearizedOutcome` repeatedly with `-count=1 -v`.
+- [ ] Run adjacent external registry identity/dispatch tests and foreign-owner retain/release/Close tests.
+- [ ] Run `go test ./internal/interpreter -count=1`, then `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| External member invocation-key correction | Code updated; runtime verification pending | 80% |
+| Legacy first-declaration fallback | Code updated; runtime verification pending | 80% |
+| Foreign retain/Close linearization | Code updated; race verification pending | 80% |
+| Focused regression tests | Pending; execution unavailable in this environment | 0% |
+| Adjacent and full local Go suite | Pending; execution unavailable in this environment | 0% |
+
+**Verification boundary:** The supplied run reports 218 failures and identifies two independent failing tests. Both corresponding production paths have been patched on `main` and the existing tests already cover the reported contracts. The GitHub-connected environment can edit and inspect repository files but cannot execute the Go test suite; no test pass is claimed. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Reconcile fixed-length String Variant round-trip regression (reported 219 failures)
 
 - [x] Confirmed the current remote `main` head is `9cee34a5d4287c94da17baa1639e15345dc572e3`; latest commit records the fixed-string and ownership test follow-up.
