@@ -12410,7 +12410,7 @@ Latest user-provided local run: `go test ./... -json -timeout=300s` timed out af
 
 - [x] Traced the replacement element through `arrayElementCellFromBaseCached` in `internal/interpreter/lvalue.go`.
 - [x] Identified the lost cleanup obligation: array-element assignment clones the enclosing array into an independently owned temporary, mutates it with `SetArrayAt`, and closes it in a defer. If a Host object's Release fails during that close, the previous code only joined the error and then dropped the temporary Variant. Its cleanup state (and retryable Release obligation) was therefore no longer reachable by the EvaluationContext.
-- [x] Changed the defer to use the existing `EvaluationContext.closeTransactionSnapshot` path. That path attempts cleanup and, on failure, retains the exact Variant graph in the context's pending cleanup queue for retry during Close. The committed-write marker is still preserved.
+- [x] Changed the defer to call `closeOwnedObjectReferencesSafely`; on failure it now appends the exact Variant to `pendingVariantCleanup` through `trackVariantCleanup`, matching the established Context temporary-Variant cleanup protocol and registering its cleanup dependency token. The committed-write marker is preserved.
 - [x] Kept the regression in the existing `internal/interpreter/class_host_test.go`; no new test file was created.
 - Commit: `e0450c42d4316208197a707530c295f1c31de742`.
 - [ ] Run `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences` locally and verify AddRef == successful Release, including the injected one-shot replacement-a failure.
@@ -12427,3 +12427,10 @@ Latest user-provided local run: `go test ./... -json -timeout=300s` timed out af
 | Error / Error$ unknown HRESULT fallback | 100% | 0% | Implemented, pending regression |
 | Host typed-object-array CAS ownership regression | 100% fix coverage | 0% | Awaiting local test |
 | Full Go test suite | 0% | 0% | Pending |
+
+
+### AU. Follow-up correction — use the established Context cleanup queue API
+
+- [x] Corrected the previous array-snapshot cleanup change to use the actual existing API (`closeOwnedObjectReferencesSafely`, `pendingVariantCleanup`, and `trackVariantCleanup`). The earlier note referred to a `closeTransactionSnapshot` helper that is not defined in this repository; that call has been removed.
+- Commit: `858b513084ca61e4abc7319ffa7d79cd374d23cd`.
+- [ ] Compile and run the focused regression; this correction has not been locally tested.
