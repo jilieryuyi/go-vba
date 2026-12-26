@@ -14659,3 +14659,6 @@ Latest local report: 31 failures; the three retained cases are in `internal/inte
 | Other array transaction reference-balance assertions | 100% | 100% | Pending | Corrected in existing test file; unverified |
 
 Test commits: `149293b24a46b892d711a0e6b11cdab9ba8a38c0`, `a00c718705fccc628b4e36cf930bda92e4e6d0bc`.
+
+- [x] Rename the retry regression to `TestObjectArrayReDimPreserveRetriesFailedTransactionSnapshotRelease` and update diagnostics so the test describes the cleanup owner it actually verifies, rather than assuming the failed snapshot must live in the variable cell.
+- Naming/diagnostic follow-up commit: `c82dedc11f54e97c69dfc8d3cc435c8af319dbe0`.
