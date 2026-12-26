@@ -50,7 +50,7 @@ Set values(1) = objectValue
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close evaluation context: %v", err)
 	}
-	if state.clones != state.releases {
-		t.Fatalf("object references unbalanced after rejected Erase: AddRef=%d Release=%d", state.clones, state.releases)
+	if state.clones != 0 {
+		t.Fatalf("object references remain live after rejected Erase cleanup: %d (cumulative Release=%d)", state.clones, state.releases)
 	}
 }
