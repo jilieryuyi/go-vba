@@ -1728,11 +1728,11 @@ func (e *Environment) CloseOwnedSubtree() error {
 	if e.closeComplete.Load() {
 		return nil
 	}
-	// A first attempt must not retry descendants that have already failed
-	// during the current owner lifecycle pass. It still closes this scope's
-	// independent owners through close(true), while preserving the parent
-	// dependency if any child remains incomplete. Only a later, independent
-	// attempt may descend and retry those children.
+	// A first attempt closes descendants that have never been attempted,
+	// but never retries a child that already failed during this owner pass.
+	// The parent must retain its own owners while any child remains pending:
+	// those owners may be needed by the child cleanup and are released only
+	// after a later pass has completed the child.
 	retryDescendants := e.beginSubtreeAttempt()
 	var childErr error
 	if retryDescendants {
@@ -1740,7 +1740,7 @@ func (e *Environment) CloseOwnedSubtree() error {
 	} else {
 		childErr = e.closeUnattemptedChildScopes()
 	}
-	return errors.Join(childErr, e.close(true))
+	return errors.Join(childErr, e.close(true, true))
 }
 
 // beginSubtreeAttempt reports whether this is a retry, i.e. an earlier pending
@@ -1823,7 +1823,7 @@ func (e *Environment) Close() error {
 // close optionally permits this scope to release its own independent owners
 // while child scopes remain pending. It never marks the scope complete until
 // every child and every local cleanup obligation has completed.
-func (e *Environment) close(allowPendingChildren bool) error {
+func (e *Environment) close(allowPendingChildren bool, deferLocalCleanupForPendingChildren ...bool) error {
 	if e == nil {
 		return nil
 	}
@@ -1890,6 +1890,13 @@ func (e *Environment) close(allowPendingChildren bool) error {
 	case <-ownerToken.AcquisitionsDone():
 	default:
 		return fmt.Errorf("%w: owner-aware clone transactions are still in progress", ErrEnvironmentCleanupPending)
+	}
+	// CloseOwnedSubtree uses this barrier to preserve the parent's local owners
+	// until every child scope is complete. The parent is already closed to new
+	// dispatches, but releasing its cells before a failed child can be retried
+	// would consume the child's dependency in the same lifecycle pass.
+	if pendingChildren && len(deferLocalCleanupForPendingChildren) != 0 && deferLocalCleanupForPendingChildren[0] {
+		return fmt.Errorf("%w: child Environment cleanup is pending", ErrEnvironmentCleanupPending)
 	}
 	var result error
 	if pendingChildren {
