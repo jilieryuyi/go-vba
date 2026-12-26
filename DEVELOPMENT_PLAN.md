@@ -14383,3 +14383,24 @@ A closer review of the three retained tests found that two additional array valu
 - [x] Remove cleanup of borrowed identifier-read arrays in the direct-assignment and replacement tests.
 - [x] Clarify the l-value snapshot ownership comment to distinguish borrowed Environment reads from independently-owned proxy getter results.
 - [ ] Re-run all three retained tests and `go test ./...`; pending user-side execution.
+
+
+## 2026-12-26 — Close l-value traversal snapshot caches
+
+The repeated three-test report still uses pre-edit line numbers: on current `main`, the corresponding assertions have shifted after the previous test edits (for example, the current `property_test.go:2323` is the `ctx.Close()` error branch, not the reported reference-count assertion). Treat that run as potentially stale until it is reproduced against the latest `main` commit.
+
+- [x] Add explicit `lvalueResolutionCache.close` lifecycle handling. It deactivates the cache, releases all independently-owned intermediate snapshots through `closeTransactionSnapshot`, and removes processed entries.
+- [x] `resolveLValue` now releases every cached traversal snapshot on both success and failure.
+- [x] `resolveUDTFieldParent` now releases every cached traversal snapshot on both success and failure.
+- [x] `resolveLValueAndValue` transfers the final cell snapshot to its caller while releasing intermediate snapshots; if intermediate cleanup fails, it also retires the otherwise-undeliverable result through the retryable transaction cleanup path.
+- [ ] Add/execute focused regression tests for cached Property Get/array l-value traversal and verify returned-value ownership.
+- [ ] Re-run the three reported Property Get array tests against the current `main` HEAD and provide diagnostics for the other 39 failures.
+
+| Work item | Implementation | Verification | Status |
+|---|---:|---:|---|
+| l-value traversal cache cleanup | 100% | Pending | Implemented |
+| Final l-value snapshot ownership transfer | 100% | Pending | Implemented |
+| Reproduction against current main | 0% | Pending | Awaiting synchronized test run |
+| Remaining 39 failures | 0% | Pending | Not triaged |
+
+No local Go test execution was available in this remote-editing session. CI/Actions remain intentionally ignored.
