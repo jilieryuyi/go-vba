@@ -130,33 +130,40 @@ Invoke-Captured -Name "go-env-all" -Executable "go" -Arguments @("env", "-json")
 Invoke-Captured -Name "go-list" -Executable "go" -Arguments @("list", "./...")
 Invoke-Captured -Name "compile-only" -Executable "go" -Arguments @("test", "-x", "./...", "-run", "^$", "-timeout=300s")
 
-# Re-run the exact JSON full-suite command with the original cache before
-# switching to the isolated diagnostic cache. This distinguishes a cache-specific
-# failure from a failure that persists with a fresh cache.
-$script:DiagnosticGoCache = $env:GOCACHE
-try {
-    if ([string]::IsNullOrWhiteSpace($script:OriginalGoCache)) {
-        Remove-Item Env:GOCACHE -ErrorAction SilentlyContinue
-    } else {
-        $env:GOCACHE = $script:OriginalGoCache
+# Do not launch test binaries when package discovery or compile-only validation
+# has already failed. The first failing layer is the actionable diagnostic; running
+# every later stage only adds noise and can mask the original environment failure.
+$preflightFailures = @($script:StageResults | Where-Object { $_.ExitCode -ne 0 })
+if ($preflightFailures.Count -eq 0) {
+    # Re-run the exact JSON full-suite command with the original cache. This
+    # distinguishes a cache-specific failure from one that persists with a fresh cache.
+    $script:DiagnosticGoCache = $env:GOCACHE
+    try {
+        if ([string]::IsNullOrWhiteSpace($script:OriginalGoCache)) {
+            Remove-Item Env:GOCACHE -ErrorAction SilentlyContinue
+        } else {
+            $env:GOCACHE = $script:OriginalGoCache
+        }
+        Invoke-Captured -Name "full-test-json-original-cache" -Executable "go" -Arguments @("test", "./...", "-json", "-timeout=300s")
+    } finally {
+        if ([string]::IsNullOrWhiteSpace($script:DiagnosticGoCache)) {
+            Remove-Item Env:GOCACHE -ErrorAction SilentlyContinue
+        } else {
+            $env:GOCACHE = $script:DiagnosticGoCache
+        }
     }
-    Invoke-Captured -Name "full-test-json-original-cache" -Executable "go" -Arguments @("test", "./...", "-json", "-timeout=300s")
-} finally {
-    if ([string]::IsNullOrWhiteSpace($script:DiagnosticGoCache)) {
-        Remove-Item Env:GOCACHE -ErrorAction SilentlyContinue
-    } else {
-        $env:GOCACHE = $script:DiagnosticGoCache
-    }
-}
 
-Invoke-Captured -Name "paramarray-focused" -Executable "go" -Arguments @("test", "./internal/interpreter", "-run", "^TestProcedureParamArrayRejectsNamedParamArrayBeforeEvaluation$", "-count=1", "-v")
-Invoke-Captured -Name "argument-planner-focused" -Executable "go" -Arguments @("test", "./internal/interpreter", "-run", "^(TestPlanHostProcedureArgumentPositionsSharesProcedureRules|TestSourceAndHostArgumentPlanningStayInLockstep)$", "-count=1", "-v")
-Invoke-Captured -Name "interpreter-package" -Executable "go" -Arguments @("test", "./internal/interpreter", "-count=1")
-Invoke-Captured -Name "root-package" -Executable "go" -Arguments @("test", ".", "-count=1", "-timeout=300s")
-Invoke-Captured -Name "cleanup-transfer-race-focused" -Executable "go" -Arguments @("test", ".", "-run", "^TestHostArgumentTransactionRejectedCleanup(TransferSerializesWithRetry|RetryAllowsReentrantCallbackWithoutDeadlock)$", "-count=100", "-timeout=300s", "-v")
-Invoke-Captured -Name "windows-recovery-root-focused" -Executable "go" -Arguments @("test", ".", "-run", "^TestWindowsRecoveryLeaseMarkerRootRejectsReplacement$", "-count=1", "-v")
-Invoke-Captured -Name "full-test-json" -Executable "go" -Arguments @("test", "./...", "-json", "-timeout=300s")
-Invoke-Captured -Name "full-test-plain" -Executable "go" -Arguments @("test", "./...", "-count=1", "-timeout=300s", "-v")
+    Invoke-Captured -Name "paramarray-focused" -Executable "go" -Arguments @("test", "./internal/interpreter", "-run", "^TestProcedureParamArrayRejectsNamedParamArrayBeforeEvaluation$", "-count=1", "-v")
+    Invoke-Captured -Name "argument-planner-focused" -Executable "go" -Arguments @("test", "./internal/interpreter", "-run", "^(TestPlanHostProcedureArgumentPositionsSharesProcedureRules|TestSourceAndHostArgumentPlanningStayInLockstep)$", "-count=1", "-v")
+    Invoke-Captured -Name "interpreter-package" -Executable "go" -Arguments @("test", "./internal/interpreter", "-count=1")
+    Invoke-Captured -Name "root-package" -Executable "go" -Arguments @("test", ".", "-count=1", "-timeout=300s")
+    Invoke-Captured -Name "cleanup-transfer-race-focused" -Executable "go" -Arguments @("test", ".", "-run", "^TestHostArgumentTransactionRejectedCleanup(TransferSerializesWithRetry|RetryAllowsReentrantCallbackWithoutDeadlock)$", "-count=100", "-timeout=300s", "-v")
+    Invoke-Captured -Name "windows-recovery-root-focused" -Executable "go" -Arguments @("test", ".", "-run", "^TestWindowsRecoveryLeaseMarkerRootRejectsReplacement$", "-count=1", "-v")
+    Invoke-Captured -Name "full-test-json" -Executable "go" -Arguments @("test", "./...", "-json", "-timeout=300s")
+    Invoke-Captured -Name "full-test-plain" -Executable "go" -Arguments @("test", "./...", "-count=1", "-timeout=300s", "-v")
+} else {
+    Write-Warning ("Skipping test execution because preflight stage '{0}' failed with exit {1}." -f $preflightFailures[0].Name, $preflightFailures[0].ExitCode)
+}
 
 $summaryPath = Join-Path $OutputDirectory "diagnostic-summary.txt"
 $failedStages = @($script:StageResults | Where-Object { $_.ExitCode -ne 0 })
