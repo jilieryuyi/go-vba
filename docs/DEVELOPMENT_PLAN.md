@@ -1,3 +1,27 @@
+## 2026-12-26 — Re-open owned-reference regressions after failed focused run
+
+- [x] Recorded that the three runtime regressions are still failing on the user's reported run; the previous source changes must not be treated as verified or complete.
+- [x] Re-read the current `main` implementations of `StageBatch`, `Rollback`, `retryCleanupAfterFinalOperation`, `closeOwnersIsolated`, `closeImmediateOwnersIsolated`, and `retryCleanupStatusMode`, together with all three failing test bodies.
+- [x] Confirmed the Rollback test requires exactly one post-Clone terminal retry (two Release attempts total before explicit RetryCleanup); StageBatch's successful-peer cleanup must not independently consume the deferred clone scope.
+- [x] Confirmed the mixed StageBatch test requires the failed partial clone's initial rollback to occur before the earlier successful peer cleanup, with no second partial Release until explicit RetryCleanup.
+- [x] Confirmed the re-entrant Commit test requires the first late-owner Release failure to be included in Commit's returned cleanup error, and the subsequent explicit RetryCleanup to perform exactly one successful retry.
+- [ ] Trace and correct the duplicate partial-clone Release path by inspecting the concrete `AutomationCloneError` flags and clone-scope in-flight/queue transitions at enqueue, terminal handoff, and isolated-peer cleanup. Do not add a broad retry or change assertions.
+- [ ] Trace why the re-entrant `pendingImmediate` owner is not surfacing its first Release failure from Commit despite the conditional immediate drain; preserve the neighboring test that requires the older failed owner to remain isolated.
+- [ ] Run the three named tests plus adjacent Commit re-entrant cleanup and StageBatch partial-clone cases with `-count=1`; then run `go test ./internal/runtime -count=1` and the full local suite. Ignore CI/Actions.
+- [ ] Tie the supplied result to an exact checkout (`git rev-parse HEAD`) before interpreting it as verification of current `main`.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Rollback in-flight partial-Clone retry count | Still failing: 3 attempts before explicit retry, expected 2 | 55% |
+| StageBatch partial-Clone cleanup ordering | Still failing: duplicate partial-candidate cleanup before peer cleanup | 55% |
+| Commit re-entrant Stage cleanup error propagation | Still failing: Commit returns nil instead of injected cleanup failure | 55% |
+| Exact-HEAD local reproduction | Not available in this environment | 0% |
+| Focused runtime and full-suite verification | Pending | 0% |
+
+**Verification boundary:** The latest supplied run reports all three regressions still failing (238 total package/full-suite failures, with these three retained). Static source inspection is not a substitute for executing the exact checkout. This environment has no working local Go checkout, so no Go test or compile pass is claimed. CI/Actions remain ignored.
+
+---
+
 ## 2026-12-26 — Fix latest partial-Clone and re-entrant Commit cleanup regressions
 
 - [x] Changed `StageBatch` so it records a failed partial-Clone rollback and does not retry that same scope again on the batch return path. The initial rollback is performed by `CloneOwnedAutomationValue`; subsequent attempts belong to explicit `RetryCleanup` or a terminal quiescence handoff. This prevents a Rollback racing an admitted batch from receiving both a StageBatch-local retry and a terminal retry.
