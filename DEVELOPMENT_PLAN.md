@@ -9806,3 +9806,25 @@ Commits:
 - c7250d34 — release newer clone cleanup before transaction owners.
 
 No CI/Actions results were consulted.
+## 2026-12-26 — Project-qualified class registration and named default-property l-values (166-failure report)
+
+- [x] Recorded the 166-failure baseline and isolated the visible failures into two independent interpreter paths: named indexed assignment through a class default property, and duplicate class names registered from distinct VBA projects.
+- [x] Updated `namedDefaultMemberCell` to dispatch `*classInstance` receivers through a class-specific l-value adapter instead of requiring generic Host named-default-member interfaces. The adapter evaluates index expressions once, preserves each argument's name and ByRef reference, invokes the class default Property Get through `InvokeDefaultMemberWithNamedArguments`, and routes Let/Set writes through the declared final value-parameter name and `AssignDefaultPropertyWithNamedArguments`.
+- [x] Updated class registration to allow the same VBA class name in different project identities. The identity-qualified registry rejects only a duplicate `(project identity, class name)` pair; the legacy name-only index remains first-registration-stable, while semantic-bound `New` continues to resolve through `classesByIdentity`.
+- [ ] Verify `TestClassDefaultPropertyLetAndSetBindNamedByRefIndexArguments/Let` and `/Set`, including ByRef index write-back and stored Let/Set values.
+- [ ] Verify `TestNewExpressionUsesSemanticProjectIdentityInsteadOfCurrentProject`, duplicate same-identity rejection, legacy unqualified lookup stability, and host factory precedence.
+- [ ] Run adjacent named default-member Host tests and project-reference/interface registration tests, then focused interpreter tests and `go test ./... -json -timeout=300s` locally. Go tests cannot be executed in this GitHub editing environment; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Named class default Property Let/Set l-value | Class-specific named argument and ByRef adapter implemented | 100% code; unverified |
+| Same-name classes across project identities | Identity registry permits distinct identities; legacy name index remains stable | 100% code; unverified |
+| Focused and full Go verification | Not run in this environment | 0% |
+
+Commits:
+- 3cc06a9c — bind named class default property assignments.
+- 82ce20de — register same-named classes by project identity.
+- 46c3a084 — retain named argument identity for class default properties (follow-up corrected by 5a6e6cc0).
+- 5a6e6cc0 — preserve named class default argument revisions.
+
+No CI/Actions results were consulted.
