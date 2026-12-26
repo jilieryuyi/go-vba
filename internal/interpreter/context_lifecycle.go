@@ -786,7 +786,8 @@ func (c *EvaluationContext) RetryHostByRefCompensations() error {
 	// depth fields are shared interpreter cursors and can be transiently
 	// overwritten by concurrent class-root teardown; unlike the exported
 	// Static reset compatibility path, recovery admission must not consult them.
-	if c.activeExecutionFrames.Load() > 0 || c.activeProcedureInvocations.Load() > 0 || c.hostArgumentInvocationActive.Load() ||
+	if c.activeExecutionFrames.Load() > 0 || c.activeProcedureInvocations.Load() > 0 ||
+		c.executeDepth > 0 || c.callDepth > 0 || c.hostArgumentInvocationActive.Load() ||
 		(c.projectExecution != nil && c.projectExecution.depth() > 0) {
 		return ErrResetDuringExecution
 	}
