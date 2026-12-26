@@ -8682,3 +8682,26 @@ NaN
 | Full local Go suite | Pending focused verification | 0% |
 
 **Commits in this checkpoint:** 89f5186a (Random short-read Loc), 9c8b7b40 (Random UDT decoder-stage regression assertion). Both target main. Source-level changes only; no Go test execution or CI result is claimed.
+
+
+## 2026-12-26 — Correct Random UDT Byte assertions; separate runtime behavior from test accessor errors
+
+- [x] Found the direct cause of both reported Random UDT value assertions: the test read fields declared as VBA Byte with runtime.Variant.Int64(), which intentionally returns ErrKindMismatch for ByteKind (Int64 supports signed Integer/Long/LongLong/LongPtr/Currency only). The tests discarded that error, so the valid Byte value 5 or 88 was rendered as zero. This was a test assertion defect, not evidence that the UDT decoder or destination commit lost the field.
+- [x] Corrected all three Byte reads in the existing get_put_file_test.go cases to use Uint64(): the standalone DecodeRandom assertion, the post-Get Second field assertion, and the truncated destination-preservation assertion.
+- [x] Corrected the truncated test's error capture: it previously scoped ctx.Execute's error inside an if initializer, then printed a later ctx.Variables.Get error (nil) as "Get err". It now retains getErr and reports the actual Get failure.
+- [x] Verified from source that runtime.decodeVBAFileValue(ByteKind) returns runtime.Byte(data[0]) and consumes exactly one byte; the independent decoder-stage assertion now uses the correct unsigned accessor.
+- [x] Verified GetFileRecord's short-read branch sets lastGetIncomplete and lastLoc=record; Loc() returns lastLoc for Random mode. The truncation test explicitly verifies Loc=1, EOF=true, and stream cursor=3. This code change was committed in 89f5186a.
+- [ ] Run the corrected Random UDT round-trip and truncation tests locally with -count=1 to confirm the test-accessor correction and the Loc change against Go execution. No local test runner was available in this session.
+- [ ] Continue nested Resume investigation. The existing test's failure diagnostic reads ctx.resumeState only after Execute returns; executeProcedure deliberately restores the caller's previous resumeState on unwind, so "snapshot statements=1 labels=map[]" is the caller's state and cannot identify the activation snapshot used by named Resume. Add a diagnostic at the actual not-found branch or capture state before activation unwind, then fix only the confirmed source/snapshot handoff.
+- [ ] Run focused named Resume and adjacent GoSub/error-recovery tests, followed by interpreter package and full local suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Random UDT Long + Byte round-trip | Test accessor corrected; runtime verification pending | 90% |
+| Random UDT truncated destination preservation | Test accessor and Get-error diagnostic corrected; runtime verification pending | 90% |
+| Random EOF / Loc / cursor | Source path sets incomplete/Loc; assertions cover EOF, Loc=1, cursor=3; runtime verification pending | 85% |
+| Nested If named Resume | Post-unwind diagnostic identified as misleading; in-dispatch source capture still pending | 40% |
+| Focused and adjacent interpreter tests | Not run in this environment | 0% |
+| Full local Go suite | Pending | 0% |
+
+**Commits in this checkpoint:** eedb14a5 (use unsigned Byte accessor in UDT assertions), 10561377 (use unsigned Byte accessor in decoder-stage assertion), ff28162d (preserve the actual Get error in truncation diagnostics). All target main. No Go test execution or CI result is claimed.
