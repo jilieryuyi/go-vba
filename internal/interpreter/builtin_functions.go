@@ -222,7 +222,7 @@ func builtinMacID(arguments []runtime.Variant) (runtime.Variant, error) {
 	return runtime.Long(int32(code)), nil
 }
 
-func (c *EvaluationContext) evaluateBuiltinFunction(name string, arguments []*ast.Argument) (runtime.Variant, bool, error) {
+func (c *EvaluationContext) evaluateBuiltinFunction(name string, arguments []*ast.Argument) (result runtime.Variant, handled bool, resultErr error) {
 	function := c.builtinFunctions[normalizeIdentifier(name)]
 	// VBA's trailing dollar sign denotes the String-returning form of many
 	// intrinsic functions. If the explicit $ alias is not registered, resolve
@@ -233,19 +233,58 @@ func (c *EvaluationContext) evaluateBuiltinFunction(name string, arguments []*as
 	if function == nil {
 		return runtime.Variant{}, false, nil
 	}
-	values := make([]runtime.Variant, len(arguments))
+
+	values := make([]runtime.Variant, 0, len(arguments))
+	argumentsClosed := false
+	defer func() {
+		if !argumentsClosed {
+			resultErr = errors.Join(resultErr, c.closeTemporaryVariants(values))
+		}
+	}()
+
 	for i, argument := range arguments {
 		if argument == nil || argument.Value == nil || argument.Name != "" {
-			return runtime.Variant{}, true, fmt.Errorf("%w: %s accepts positional arguments only", ErrUnsupportedArgument, name)
+			return runtime.Variant{}, true, errors.Join(
+				fmt.Errorf("%w: %s accepts positional arguments only", ErrUnsupportedArgument, name),
+				c.closeTemporaryVariants(values),
+			)
 		}
 		value, err := c.Evaluate(argument.Value)
 		if err != nil {
-			return runtime.Variant{}, true, err
+			return runtime.Variant{}, true, errors.Join(err, c.closeTemporaryVariants(values))
 		}
-		values[i] = value
+		values = append(values, value)
 	}
-	value, err := function(values)
-	return value, true, err
+
+	value, invokeErr := function(values)
+	if invokeErr != nil {
+		return runtime.Variant{}, true, errors.Join(invokeErr, c.closeTemporaryVariants([]runtime.Variant{value}), c.closeTemporaryVariants(values))
+	}
+
+	// A builtin may return a value derived from one of its arguments (IIf,
+	// Choose, Switch), or construct a new owned graph (Array). Normalize both
+	// cases to a fresh result ownership graph before releasing the evaluated
+	// argument temporaries. CloneOwnedObjectReferences is a no-op for ordinary
+	// borrowed Host objects and scalar values.
+	retained, cloneErr := c.cloneOwnedObjectReferences(value)
+	valueCloseErr := c.closeTemporaryVariants([]runtime.Variant{value})
+	argumentCloseErr := c.closeTemporaryVariants(values)
+	argumentsClosed = true
+	if cloneErr != nil {
+		return runtime.Variant{}, true, errors.Join(
+			fmt.Errorf("retain builtin %s result: %w", name, cloneErr),
+			valueCloseErr,
+			argumentCloseErr,
+		)
+	}
+	if valueCloseErr != nil || argumentCloseErr != nil {
+		return runtime.Variant{}, true, errors.Join(
+			valueCloseErr,
+			argumentCloseErr,
+			c.closeTemporaryVariants([]runtime.Variant{retained}),
+		)
+	}
+	return retained, true, nil
 }
 
 
