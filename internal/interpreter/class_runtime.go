@@ -5254,10 +5254,23 @@ func (o *classInstance) disposeUnderPanicBoundary(retainOnPanic bool) error {
 	// and its Static/field environments for a later disposal pass instead of
 	// recursively retrying that activation in this same pass.
 	if errors.Is(terminationErr, ErrEnvironmentCleanupPending) {
-		// The one-shot callback has completed, but its activation Environment
-		// still owns retryable cleanup work. Make the instance eligible for a
-		// later explicit ReleaseObject/Context.Close pass without replaying
-		// Class_Terminate.
+		// The one-shot callback has completed, but a nested procedure activation
+		// below one of its method-Static scopes still owns retryable cleanup work.
+		// The Static parent may not have been visited yet, so record that this
+		// earlier callback pass already failed below it. Its next disposal pass
+		// must retry the child instead of treating the child's failed direct
+		// Close as a same-pass failure and deferring it yet again.
+		o.staticLocalsMu.Lock()
+		staticScopes := make([]*Environment, 0, len(o.staticLocals))
+		for _, environment := range o.staticLocals {
+			if environment != nil {
+				staticScopes = append(staticScopes, environment)
+			}
+		}
+		o.staticLocalsMu.Unlock()
+		for _, environment := range staticScopes {
+			environment.notePriorSubtreeAttempt()
+		}
 		o.referenceMu.Lock()
 		o.terminating = false
 		o.referenceMu.Unlock()
