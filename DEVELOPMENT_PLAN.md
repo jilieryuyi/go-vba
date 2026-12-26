@@ -14172,8 +14172,8 @@ Latest user-local run reports 31 failing tests. The three retained failures were
 ### AE. Writable Automation parameter direction and handler defaults
 
 - [x] Confirm Type Library validation rejected `DirectionOut` when the producer omitted the separate `ByReference` flag, before WithEvents handler compatibility validation could run.
-- [x] Treat COM `out` and `inout` directions as writable metadata without requiring a redundant `ByReference` bit in Type Library validation.
-- [x] Derive writable dispatch storage from `DirectionOut` / `DirectionInOut` when building Automation dispatch requests.
+- [x] Normalize missing `ByReference` metadata only on source-interface `out` / `inout` event parameters before interpreter registration validation; keep the generic Type Library validator and ordinary dispatch contract strict.
+- [x] Perform normalization on a private Type Library snapshot so caller-owned metadata is unchanged; add an assertion to the existing WithEvents regression.
 - [x] Correct the Optional handler-default regression's direct test-field lookup to use the normalized lowercase key (`seencaption`); retain the handler-default value assertion.
 - [ ] Run `TestWithEventsRejectsByValHandlerForWritableAutomationParameter` and `TestWithEventsAutomationMissingArgumentUsesHandlerOptionalDefault` with `-count=1`.
 - [ ] Run adjacent Automation event / external dispatch tests and the interpreter package.
@@ -14192,7 +14192,7 @@ Latest user-local run reports 31 failing tests. The three retained failures were
 
 | Work item | Implementation | Local verification | Status |
 |---|---:|---:|---|
-| Direction-only writable Automation parameters | 100% | Pending | Implemented |
+| Source-interface writable direction normalization | 100% | Pending | Implemented, caller metadata preserved |
 | Optional handler default field lookup | 100% | Pending | Test fixture corrected |
 | DatePart 2024 week 1 mismatch | 40% diagnosis | Pending exact-HEAD reproduction | Open |
 | Remaining 28 failures | 0% | Pending diagnostics | Not triaged |
