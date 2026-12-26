@@ -22581,3 +22581,11 @@ No Go tests were run remotely. The 128-failure count remains the user's local re
 - [x] Updated the Error protocol cases: negative values that fit signed Long and are not recognized HRESULTs are accepted as application-defined identifiers; values outside Long range and positive values above the VBA error-number range remain rejected. Added explicit generic-fallback cases for `-1`, `-2147352500`, and `-2147483648`, and corrected the stale implementation comment.
 - [ ] Run the focused Format and Error tests locally, then `go test ./...`. The GitHub connection cannot execute local Go tests; no passing status is claimed. Ignore CI/Actions.
 - [ ] Reassess scientific Format against the intended VBA compatibility contract if a VBA/Office reference result contradicts Go's current float64 formatting behavior; the expectation update records the behavior reported by the current implementation, not an independently verified Office conformance result.
+
+## 2026-12-26 — Correct Error(number) negative identifier validation
+
+- [x] Fixed the protocol regression where arbitrary negative Long values were accepted as generic application errors. Unknown negative values are now accepted only inside the signed `vbObjectError` user-defined error interval (`-2147221504` through `-2147155969`); recognized HRESULTs continue to map through the existing table.
+- [x] Expanded the existing Error protocol test to assert that `Error(-2147221503)` returns the generic application-defined description while `Error(-1)`, `Error(-2147352500)`, and `Error(-2147483648)` are rejected.
+- [x] Restored the original scientific Format compatibility expectations from the reported test instead of changing expected values merely to match the current implementation.
+- [ ] Scientific Format still needs a compatibility decision and implementation-level investigation: the two reported rounding expectations appear to require different outcomes for a rounded mantissa of 1.25. Do not alter the tests or introduce a special-case rounding rule without a verified VBA/Office reference.
+- [ ] Run focused Error and Format tests, then the interpreter package and full suite locally. This GitHub connection cannot execute Go tests; no passing status is claimed. Ignore CI/Actions.
