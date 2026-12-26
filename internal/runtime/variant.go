@@ -523,7 +523,9 @@ func (v Variant) IsArrayAllocated() bool {
 	return v.kind == ArrayKind && len(v.arrayBounds) > 0
 }
 
-// ArrayAt reads an element using its declared VBA subscripts.
+// ArrayAt reads an element using its declared VBA subscripts. The returned
+// Variant owns independent object references; callers must release them with
+// CloseOwnedObjectReferences when finished.
 func (v Variant) ArrayAt(indices []int64) (Variant, error) {
 	offset, err := arrayOffset(v.arrayBounds, indices)
 	if err != nil {
@@ -532,7 +534,7 @@ func (v Variant) ArrayAt(indices []int64) (Variant, error) {
 	if offset >= len(v.array) {
 		return Variant{}, fmt.Errorf("VBA array storage is inconsistent with its bounds")
 	}
-	return v.array[offset].Clone(), nil
+	return CloneOwnedObjectReferences(v.array[offset])
 }
 
 // SetArrayAt assigns an element using its declared VBA subscripts.
