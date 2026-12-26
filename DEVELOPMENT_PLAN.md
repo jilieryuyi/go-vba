@@ -14987,3 +14987,22 @@ Remote HEAD at this review: `110e329a78fdedc3b2d66a317b09c4d41ee13de9`. No Go te
 - [ ] Do not change runtime code or weaken tests until the first compiler/package-loader/process error is available.
 
 No Go tests executed remotely. Ignore CI/Actions.
+
+## 2026-12-27 — Repeated zero-test full-suite exit: diagnostic gate remains open
+
+Latest user report: `go test ./... -json -timeout=300s` exits 1 with zero captured failing tests and no package/test output.
+
+- [x] Confirm this report does not identify a failing test case and cannot justify a runtime behavior change.
+- [x] Preserve the prior diagnostic gate: request the raw command output and exact exit code rather than infer a compiler or package-loader cause from the harness summary.
+- [ ] Capture, from the same checkout, `git rev-parse HEAD`, `go version`, `go env GOCACHE GOOS GOARCH`, and `go list ./...` with stdout/stderr and exit codes.
+- [ ] Run `go test -x ./... -run '^$' -json -timeout=300s` and retain the first error plus complete stderr; this isolates package loading/compilation/startup without executing test bodies.
+- [ ] If package listing and compile-only test succeed, rerun `go test ./... -json -timeout=300s` with unfiltered stdout/stderr and process exit status to identify harness capture or test-process failure.
+- [ ] Only after the first concrete diagnostic is available, make the smallest targeted code/build/test-harness correction, keeping related tests in their existing module test files. Ignore CI/Actions.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Classify zero-test exit layer | Incomplete: no raw diagnostics | N/A | Pending | Blocked on local command output |
+| Runtime/package correction | Not justified yet | 0% | Pending | Not started |
+| Full-suite regression verification | Pending diagnosis | N/A | Pending | Not started |
+
+No production code or test expectations changed in this entry. Remote GitHub editing cannot execute the repository's Go toolchain; no test pass is claimed.
