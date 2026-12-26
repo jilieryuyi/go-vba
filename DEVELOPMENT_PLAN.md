@@ -10219,3 +10219,18 @@ No CI/Actions results were consulted.
 | Focused/full Go tests | 0% | Not executable in this GitHub editing environment |
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Follow-up: independent field cleanup and concurrent cycle teardown
+
+- [x] Refine the Static-scope deferral boundary. Compare the live registry against the exact key-to-Environment snapshot taken at pass start. If an original Static scope merely failed cleanup, still attempt the independent fields Environment; defer fields only when a callback published a genuinely new/replaced Static scope during this pass. This addresses both aggregate-cleanup regressions without consuming the retry obligation.
+- [ ] Resolve `TestThreeMutuallyOwnedClassInstancesUnwindWithConcurrentRoots`. The failure is returned from `release fields of CycleNode1` because an Environment still has a live child when concurrent root disposals overlap. Trace which operation owns that child (member invocation / termination activation / Static scope), and coordinate completion or deferred retry without blocking reentrant callbacks or treating pending cleanup as success.
+- [ ] Run the two field+Static cleanup tests, the successive reentrant Static-scope test, and the three-node concurrent-root cycle test; then run the full Go suite. GitHub editing tools cannot execute Go tests, so verification remains pending. Ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Preserve reentrant Static scopes for the next pass while attempting independent field cleanup | 100% | Code updated to distinguish original failed scopes from newly published scopes; tests not executable here |
+| Concurrent three-instance cycle cleanup | 70% | Failure localized to an active child Environment barrier during overlapping root disposal; ownership source still under investigation |
+| Focused/full Go tests | 0% | Not run in this GitHub editing environment |
+
+No CI/Actions results were consulted.

@@ -4841,8 +4841,10 @@ func (o *classInstance) finishDisposeUnderGuard() error {
 	// require an otherwise unnecessary second disposal pass.
 	o.staticLocalsMu.Lock()
 	staticKeys := make([]string, 0, len(o.staticLocals))
-	for key := range o.staticLocals {
+	staticScopesAtStart := make(map[string]*Environment, len(o.staticLocals))
+	for key, environment := range o.staticLocals {
 		staticKeys = append(staticKeys, key)
+		staticScopesAtStart[key] = environment
 	}
 	o.staticLocalsMu.Unlock()
 	sort.Sort(sort.Reverse(sort.StringSlice(staticKeys)))
@@ -4871,10 +4873,18 @@ func (o *classInstance) finishDisposeUnderGuard() error {
 	// A Static Release callback can register another procedure Static scope
 	// after staticKeys was snapshotted. The new scope is a child of fields;
 	// closing fields now would recursively close work that belongs to the
-	// next disposal pass. Keep the parent alive until the registry is empty.
-	staticScopesRemainingBeforeFields := len(o.staticLocals)
+	// next disposal pass. Existing scopes whose cleanup failed are different:
+	// still attempt the independent field Environment so both cleanup errors
+	// are observed and both retry obligations remain attached.
+	newStaticScopesRemaining := false
+	for key, environment := range o.staticLocals {
+		if staticScopesAtStart[key] != environment {
+			newStaticScopesRemaining = true
+			break
+		}
+	}
 	o.staticLocalsMu.Unlock()
-	if fields != nil && staticScopesRemainingBeforeFields == 0 {
+	if fields != nil && !newStaticScopesRemaining {
 		if err := closeClassEnvironment(fields, fmt.Sprintf("release fields of %s", o.className())); err != nil {
 			cleanupErr = errors.Join(cleanupErr, err)
 		} else {
