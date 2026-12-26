@@ -10538,3 +10538,23 @@ No CI/Actions results were consulted.
 | Focused/full Go tests | 0% | Not run in this GitHub editing environment |
 
 No CI/Actions results were consulted.
+
+## 2026-12-26 — Retry activation failures from their Static parent and drain unregistered field children
+
+- [x] Added an Environment lifecycle marker for a prior descendant cleanup attempt that failed before the parent itself entered teardown.
+- [x] When Class_Terminate returns ErrEnvironmentCleanupPending, mark its currently registered method-Static scopes as having a prior failed descendant pass. The next explicit disposal now retries the failed activation under those scopes instead of deferring it for a second time.
+- [x] When class fields have an incomplete child edge that is not represented by a still-registered Static scope, use retry-aware subtree cleanup rather than locals-only Close. This prevents an orphaned activation child from making fields cleanup permanently pending.
+- [ ] Verify TestClassTerminateCreatesStaticLocalAndCleanupRetriesWithoutReentry.
+- [ ] Verify TestThreeMutuallyOwnedClassInstancesUnwindWithConcurrentRoots; if the child is actively closing rather than orphaned, refine the concurrent lifecycle coordination without retrying a failed Release twice in one pass.
+- [ ] Confirm the live-reference fixture correction is present in the local checkout; the current main test helper decrements its live clone count on successful Close, so a report of 3 at the assertion indicates the test was run against a pre-fix helper or a different working tree.
+- [ ] Run focused lifecycle tests and the full Go suite locally. Not run in the GitHub editing environment; ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Record prior child cleanup before Static-parent retry | 100% | Committed; local test pending |
+| Retry unregistered field child subtrees | 100% | Committed; local test pending |
+| Static local live-reference fixture | 100% | Present on main; local checkout confirmation pending |
+| Concurrent mutual-reference cycle | Investigation ongoing | Not verified |
+| Focused/full Go tests | 0% | Not run in this GitHub editing environment |
+
+No CI/Actions results were consulted.
