@@ -3875,12 +3875,14 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 	// Capture the executing class instance before nested invocation defers
 	// restore the shared EvaluationContext's currentObject. The deferred
 	// cleanup handoff runs after those nested frames have unwound.
-	var invocationClassInstance *classInstance
-	if object, objectErr := c.currentObject.Object(); objectErr == nil {
-		invocationClassInstance, _ = object.(*classInstance)
-	}
-	if invocationClassInstance == nil && c.currentObject.Kind() != runtime.ObjectKind {
-		invocationClassInstance = c.currentInitializingClassInstance()
+	// While a constructor initializer is active, it owns the nested
+	// activation unwind scope even if a Host callback temporarily changes
+	// currentObject or dispatches through another object.
+	invocationClassInstance := c.currentInitializingClassInstance()
+	if invocationClassInstance == nil {
+		if object, objectErr := c.currentObject.Object(); objectErr == nil {
+			invocationClassInstance, _ = object.(*classInstance)
+		}
 	}
 	// This defer is registered before the individual cleanup defers below, so
 	// it observes their complete aggregate while retaining the body error as a
