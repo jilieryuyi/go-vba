@@ -6246,32 +6246,32 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 			return runtime.Empty(), nil
 		}
 	}
-	if targetKind == runtime.DateKind {
-		if first != '#' {
-			return runtime.Variant{}, fmt.Errorf("Input #: Date field must begin with #: %w", runtime.ErrOverflow)
-		}
-		var dateField strings.Builder
-		dateField.WriteByte(first)
+	if first == '#' {
+		// Special values and Date values share a hash-delimited textual form.
+		// Read the complete token before decoding so EOF after a valid marker
+		// is a field boundary rather than an unterminated unquoted String.
+		var hashField strings.Builder
+		hashField.WriteByte(first)
 		closed := false
 		for {
 			ch, err := readByte()
 			if errors.Is(err, io.EOF) {
-				return runtime.Variant{}, fmt.Errorf("%w: unterminated Date field", ErrInputPastEnd)
+				return runtime.Variant{}, fmt.Errorf("%w: unterminated hash-delimited Input # field", ErrInputPastEnd)
 			}
 			if err != nil {
 				return runtime.Variant{}, err
 			}
-			dateField.WriteByte(ch)
+			hashField.WriteByte(ch)
 			if ch == '#' {
 				closed = true
 				break
 			}
 		}
 		if !closed {
-			return runtime.Variant{}, fmt.Errorf("Input #: invalid Date field: %w", runtime.ErrOverflow)
+			return runtime.Variant{}, fmt.Errorf("Input #: invalid hash-delimited field")
 		}
-		// Consume only the field separator; leave the next field's first
-		// non-whitespace byte untouched for the next Input variable.
+		// Consume only the separator. Do not consume the first byte of the
+		// next field, and reject a second marker immediately following this one.
 		for {
 			ch, err := readByte()
 			if errors.Is(err, io.EOF) {
@@ -6301,16 +6301,19 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 					return runtime.Variant{}, followingErr
 				}
 			} else if ch != '\n' {
-				return runtime.Variant{}, fmt.Errorf("Input #: unexpected character %q after Date field", ch)
+				return runtime.Variant{}, fmt.Errorf("Input #: unexpected character %q after hash-delimited field", ch)
 			}
 			break
 		}
-		fields, err := decodeWriteRecord(dateField.String())
+		fields, err := decodeWriteRecord(hashField.String())
 		if err != nil {
 			return runtime.Variant{}, err
 		}
 		if len(fields) != 1 {
-			return runtime.Variant{}, fmt.Errorf("Input #: malformed Date field %q", dateField.String())
+			return runtime.Variant{}, fmt.Errorf("Input #: malformed hash-delimited field %q", hashField.String())
+		}
+		if targetKind == runtime.DateKind && fields[0].Kind() != runtime.DateKind {
+			return runtime.Variant{}, fmt.Errorf("Input #: Date field %q does not contain a Date value", hashField.String())
 		}
 		return fields[0], nil
 	}
