@@ -379,6 +379,10 @@ pendingLValueCleanup []trackedVariantCleanup
 	// be transiently overwritten by concurrent class-root teardown callbacks.
 	activeExecutionFrames     atomic.Int64
 	activeProcedureInvocations atomic.Int64
+	// Legacy depth cursors are not reliable after overlapping class-instance
+	// disposal roots, whose nested procedure activations share one Context.
+	classDisposalsInFlight             atomic.Int64
+	concurrentClassDisposalObserved    atomic.Bool
 	// procedureGoSubScope points at the frame that owns the procedure's
 	// statement stream. GoSub/Return labels belong to that stream even when the
 	// GoSub is issued by a nested loop or conditional body, which owns only its
