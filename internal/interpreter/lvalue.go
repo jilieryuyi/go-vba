@@ -860,8 +860,14 @@ func (c *EvaluationContext) arrayElementCellFromBaseCached(name string, base *va
 			if err != nil {
 				return err
 			}
+			writeCommitted := false
 			defer func() {
-				resultErr = errors.Join(resultErr, runtime.CloseOwnedObjectReferences(array))
+				if cleanupErr := runtime.CloseOwnedObjectReferences(array); cleanupErr != nil {
+					if writeCommitted {
+						cleanupErr = markAssignmentCommitted(cleanupErr)
+					}
+					resultErr = errors.Join(resultErr, cleanupErr)
+				}
 			}()
 			if err := validateArrayAssignment(kind, value); err != nil {
 				return err
@@ -877,7 +883,12 @@ func (c *EvaluationContext) arrayElementCellFromBaseCached(name string, base *va
 			if err := array.SetArrayAt(copied, value); err != nil {
 				return err
 			}
-			return base.assignValue(array, ast.LetAssignment)
+			if err := base.assignValue(array, ast.LetAssignment); err != nil {
+				writeCommitted = errors.Is(err, errAssignmentCommitted)
+				return err
+			}
+			writeCommitted = true
+			return nil
 		},
 	}), nil
 }
