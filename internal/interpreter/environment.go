@@ -1740,7 +1740,14 @@ func (e *Environment) CloseOwnedSubtree() error {
 	} else {
 		childErr = e.closeUnattemptedChildScopes()
 	}
-	return errors.Join(childErr, e.close(true, true))
+	// A child cleanup failure is a hard ownership barrier for this pass.
+	// Do not enter the parent's local cleanup at all: besides preserving
+	// dependencies, this keeps the pending result observable even if a
+	// concurrent child completion changes the parent's diagnostic registry.
+	if childErr != nil {
+		return errors.Join(childErr, ErrEnvironmentCleanupPending)
+	}
+	return e.close(true, true)
 }
 
 // beginSubtreeAttempt reports whether this is a retry, i.e. an earlier pending
@@ -1779,6 +1786,10 @@ func (e *Environment) closeUnattemptedChildScopes() error {
 		attempted := child.closeAttempts > 0
 		child.closeAttemptsMu.Unlock()
 		if attempted {
+			// This child already failed in an earlier direct or parent-owned
+			// cleanup pass. Preserve the obligation and report it to the
+			// parent instead of silently treating the skip as success.
+			result = errors.Join(result, ErrEnvironmentCleanupPending)
 			continue
 		}
 		result = errors.Join(result, child.CloseOwnedSubtree())
