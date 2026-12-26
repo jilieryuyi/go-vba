@@ -666,15 +666,10 @@ func (c *EvaluationContext) WritePrintSpacesFileNumber(number int, count int64) 
 	if count < 0 {
 		return runtime.ErrInvalidProcedureCall
 	}
-	// MS-VBAL §5.4.5.8 applies Spc's modulo rule before considering
-	// whether the requested spaces cross the current line boundary.
+	// Spc emits the requested number of spaces. Width # wraps those
+	// characters across physical lines; it does not reduce the count modulo
+	// the configured line width.
 	spaces := count
-	if file.lineWidth > 0 {
-		width := int64(file.lineWidth)
-		if spaces > width {
-			spaces %= width
-		}
-	}
 	// strings.Repeat / strings.Builder must be given a size comfortably
 	// below MaxInt: the runtime may reject near-MaxInt allocations even
 	// though the count itself is representable as an int.
