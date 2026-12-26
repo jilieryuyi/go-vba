@@ -846,10 +846,10 @@ func (c *EvaluationContext) arrayElementCellFromBaseCached(name string, base *va
 				return runtime.Variant{}, err
 			}
 			element, readErr := array.ArrayAt(copied)
-			// An uncached l-value read owns the array snapshot returned by
-			// currentValue. ArrayAt creates a second, independently-owned
-			// element snapshot, so release the temporary parent after reading.
-			// A traversal cache retains its parent snapshot for sibling reads.
+			// ArrayAt creates an independently-owned element snapshot.
+			// A traversal cache retains its parent value for sibling reads;
+			// outside a cache, only proxy getters transfer an owned parent
+			// graph that this callback must release after extracting the element.
 			if cache != nil && cache.active {
 				return element, readErr
 			}
