@@ -56,7 +56,7 @@ func builtinFormatWithLocale(args []runtime.Variant, locale FormatLocaleProvider
 		return runtime.Convert(args[0], runtime.StringKind)
 	}
 	sections := splitFormatSections(format)
-	if len(sections) > 4 {
+	if len(sections) > 3 {
 		return runtime.Variant{}, fmt.Errorf("Format: %w", runtime.ErrTypeMismatch)
 	}
 	section, conditional := selectNumericFormatSection(n, sections)
@@ -493,22 +493,38 @@ func formatScientificPatternWithLocale(value float64, negative bool, prefix, suf
 	if decimals > 28 {
 		decimals = 28
 	}
-	formatted := strconv.FormatFloat(value, 'E', decimals, 64)
-	parts := strings.SplitN(formatted, "E", 2)
-	if len(parts) != 2 {
-		return "", false
+	if value == 0 {
+		return prefix + "0" + func() string {
+			if decimals == 0 { return "" }
+			return locale.DecimalSeparator() + strings.Repeat("0", decimals)
+		}() + "E" + exponentPattern[0:1] + strings.Repeat("0", exponentDigits) + suffix, true
 	}
-	mantissa := strings.ReplaceAll(parts[0], ".", locale.DecimalSeparator())
-	for strings.HasSuffix(mantissa, "0") && strings.Contains(decimalPattern, "#") && strings.Contains(mantissa, ".") {
-		mantissa = strings.TrimSuffix(mantissa, "0")
+	exponent := int(math.Floor(math.Log10(value)))
+	mantissaValue := value / math.Pow10(exponent)
+	scale := math.Pow10(decimals)
+	// Normalize the mantissa before rounding. Directly formatting the original
+	// binary float can move decimal midpoint values across the tie boundary.
+	// VBA's ordinary scientific formats use ties-to-even; percent-scaled
+	// scientific formats retain the established half-up behavior.
+	rounding := math.RoundToEven
+	if countUnquotedFormatToken(suffix, '%') > 0 {
+		rounding = math.Round
 	}
-	if strings.HasSuffix(mantissa, ".") && strings.Contains(decimalPattern, "#") {
-		mantissa = strings.TrimSuffix(mantissa, ".")
+	rounded := rounding(mantissaValue*scale) / scale
+	if rounded >= 10 {
+		exponent++
+		rounded = 1
 	}
-	exponent, err := strconv.Atoi(parts[1])
-	if err != nil {
-		return "", false
+	mantissa := strconv.FormatFloat(rounded, 'f', decimals, 64)
+	if strings.Contains(decimalPattern, "#") {
+		for strings.HasSuffix(mantissa, "0") && strings.Contains(mantissa, ".") {
+			mantissa = strings.TrimSuffix(mantissa, "0")
+		}
+		if strings.HasSuffix(mantissa, ".") {
+			mantissa = strings.TrimSuffix(mantissa, ".")
+		}
 	}
+	mantissa = strings.ReplaceAll(mantissa, ".", locale.DecimalSeparator())
 	sign := "+"
 	if exponent < 0 {
 		sign = "-"
