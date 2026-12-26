@@ -1515,7 +1515,8 @@ func TestVBAStrCompTextModeUsesUnicodeSimpleFold(t *testing.T) {
 
 
 // Error follows MS-VBAL 6.1.2.3.1.15: ErrorNumber is Let-coerced to
-// Long, values above 65535 raise Overflow, negative Long values are valid,
+// Long; values above 65535 raise Overflow and the complete signed Long range
+// is accepted, with unknown negative HRESULTs using the application-defined fallback.
 // and an omitted argument uses the most recently raised error (not Err.Number).
 func TestVBAErrorFunctionProtocolCases(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
@@ -1536,6 +1537,9 @@ func TestVBAErrorFunctionProtocolCases(t *testing.T) {
 		{expression: "Error(-2147221503)", want: "Application-defined or object-defined error"},
 		{expression: "Error(-2147221504)", want: "Application-defined or object-defined error"},
 		{expression: "Error(-2147155969)", want: "Application-defined or object-defined error"},
+		{expression: "Error(-2147483648)", want: "Application-defined or object-defined error"},
+		{expression: "Error(-2147352500)", want: "Application-defined or object-defined error"},
+		{expression: "Error(-1)", want: "Application-defined or object-defined error"},
 	}
 	for _, test := range textCases {
 		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
@@ -1549,12 +1553,10 @@ func TestVBAErrorFunctionProtocolCases(t *testing.T) {
 		}
 	}
 
-	// Error(number) accepts recognized Automation HRESULTs and the
-	// complete vbObjectError user-defined identifier interval. Values
-	// outside that interval and the Long range remain invalid.
+	// Values outside the signed Long range, above the documented positive
+	// error-number limit, or invalid in type/arity remain rejected.
 	for _, expression := range []string{
-		"Error(65536)", "Error(2147483648)", "Error(-1)", "Error(-2147352500)",
-		"Error(-2147221505)", "Error(-2147155968)", "Error(-2147483648)", "Error(-2147483649)",
+		"Error(65536)", "Error(2147483648)", "Error(-2147483649)",
 		"Error(\"not a number\")", "Error(Null)", "Error(1, 2)",
 	} {
 		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil {
