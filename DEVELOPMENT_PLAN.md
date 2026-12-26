@@ -10417,3 +10417,21 @@ No CI/Actions results were consulted.
 | Focused/full Go tests | 0% | Not run in this GitHub editing environment |
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Fix same-pass recursive retry in Environment subtree cleanup
+
+- [x] Corrected the retry boundary in `Environment.CloseOwnedSubtree`: use the boolean returned by `beginSubtreeAttempt`; the first subtree close does not pre-drain descendants, while a later independent close retries unfinished descendants.
+- [x] Preserve first-pass cleanup of the current Environment's independent owners with `close(true)`, while returning `ErrEnvironmentCleanupPending` if a child remains incomplete.
+- [x] Added `TestCloseOwnedSubtreeDefersFailedChildRetryUntilLaterPass` to prove a parent's first close does not consume a child's transient Release failure and a later parent close retries it.
+- [ ] Verify the three reported Class lifecycle tests and the new Environment regression test locally.
+- [ ] Run adjacent Environment parent/child retry tests and full `go test ./... -json -timeout=300s` locally. The GitHub editing environment cannot execute Go tests; do not infer test success from commits. Ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Defer descendant retries until a later subtree pass | 100% | Implementation committed; focused tests pending |
+| Regression test for first-pass/later-pass boundary | 100% | Added to existing `environment_test.go`; not executed here |
+| Three Class lifecycle regressions | 100% code-path addressed | Local execution pending |
+| Focused/full Go tests | 0% | Not run in this GitHub editing environment |
+
+No CI/Actions results were consulted.
