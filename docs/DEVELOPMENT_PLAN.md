@@ -595,3 +595,22 @@ The latest user-supplied result again reports `go test ./... -json -timeout=300s
 | Focused, package, and full local verification | Commands prepared | No verifiable local output | 0% |
 
 No Go source or test code was changed in this checkpoint because the supplied summary contains no actionable failure evidence. No Go test pass is claimed. Ignore all CI/Actions results.
+
+
+## 2026-12-27 — Extend diagnostic coverage for the latest ParamArray regression
+
+A static review of the committed diagnostic runner found that its focused ParamArray command exercised the named-ParamArray regression but omitted the newer named-fixed-parameter/no-evaluation regression. The runner now executes both tests in the same focused stage. This is a diagnostic coverage improvement; it does not explain or claim to fix the repeated full-suite exit 1 with zero captured test events.
+
+- [x] Compare the diagnostic script's focused selectors with the committed ParamArray regression test names.
+- [x] Add `TestProcedureParamArrayRejectsNamedFixedArgumentsBeforeEvaluation` alongside `TestProcedureParamArrayRejectsNamedParamArrayBeforeEvaluation` in the existing `paramarray-focused` command; no new test file was created.
+- [x] Commit the script correction on `main` as `a3f65a8e9a8af1089d2aee48afdbe5b9ef4080d8`.
+- [ ] Execute the updated script on the affected Windows checkout and inspect the first failed stage's raw stdout/stderr/exit artifacts.
+- [ ] Run both focused ParamArray tests, the interpreter package, and the full suite locally; record actual output and exit codes.
+
+| Work item | Implementation | Local verification | Progress |
+|---|---:|---:|---:|
+| ParamArray focused diagnostic coverage | Updated and committed | Windows execution pending | 100% / 0% |
+| Repeated full-suite exit-1 root cause | Unknown | Raw diagnostic ZIP unavailable | 0% |
+| ParamArray source/test runtime verification | Implementation committed | Focused tests not yet run here | 0% verification |
+
+No Go tests were run in this GitHub-only continuation. No test pass is claimed. CI/Actions ignored.
