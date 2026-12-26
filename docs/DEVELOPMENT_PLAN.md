@@ -1,3 +1,26 @@
+## 2026-12-26 — Reconcile repeated optional-Missing and projected-interface ByRef failures
+
+- [x] Re-read remote `main` at `7e20043e0d050a9e946b6afb9845d1ce741460a1`; it is unchanged from the previous repair round.
+- [x] Verified `internal/interpreter/external_dispatch.go` builds the dispatch argument with `Named: slot.Named && !slot.Missing`, `Missing: slot.Missing || ...`, and `ByReference: parameter.ByReference && !slot.Missing`. Thus the explicit-Missing slot cannot request a named DISPID or carry a caller ByRef reference in this source revision.
+- [x] Verified `internal/runtime/dispatch_arguments.go` only resolves a named DISPID inside the `if argument.Named` branch, and accepts a Missing optional positional argument when its Missing flag and Missing Variant agree.
+- [x] Verified `internal/interpreter/external_registry.go` includes the empty-interface-identity fallback for one unambiguous canonical member candidate; ambiguous same-named candidates remain rejected. The relevant tests remain in the existing `external_dispatch_test.go` and `external_interface_test.go`.
+- [ ] Do not add a duplicate production patch based on this report: the reported Missing-DISPID error is incompatible with the current source path if the explicit-Missing test is running against the current `main` build. Likewise, the two interface ByRef failures repeat the exact pre-fix symptom already addressed in the previous code commits.
+- [ ] On the machine that produced the report, capture `git rev-parse HEAD`, `git branch --show-current`, and `git status --short`; synchronize with `git fetch origin && git checkout main && git pull --ff-only origin main`; confirm HEAD is exactly `7e20043e0d050a9e946b6afb9845d1ce741460a1` or a descendant, then rebuild and rerun the three reported tests.
+- [ ] If failures persist on that exact or newer HEAD, provide the three focused test outputs plus checkout identity; then trace the live call path rather than changing already-correct source branches speculatively.
+
+| Work item | Current remote source review | Report compatibility | Local verification | Status |
+|---|---:|---|---:|---|
+| Explicit Missing optional `[out]` DISPPARAMS | 100% | Contradicts current `Named=false` construction | 0% | Prior fix present; exact local revision required |
+| Projected interface ByRef member binding | 100% | Repeats pre-fix symptom | 0% | Prior fix present; exact local revision required |
+| Automation ByRef write-back pipeline | 100% | Panic is downstream of missing ByRef binding | 0% | Prior routing fix present; exact local revision required |
+| Focused/interpreter/full Go tests | N/A | Not verified against current remote HEAD | 0% | Pending synchronized local run |
+
+**Version diagnosis:** The repeated output is byte-for-byte consistent with the previously reported failures, while remote `main` already contains the corresponding fixes. In particular, the Missing DISPID diagnostic can only be produced when the runtime argument still has `Named=true`; current `BuildExternalDispatchRequest` forces it false for a Missing slot. No new production change is justified until the test runner's exact checkout and worktree state are known.
+
+**Verification boundary:** Remote source and current `main` were re-read. Go tests were not run through the GitHub repository interface; no test pass is claimed. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Fix optional Missing DISPPARAMS and identity-less projected interface ByRef dispatch
 
 - [x] `internal/interpreter/external_dispatch.go`: when a bound optional parameter is explicitly `Missing`, do not retain its source named-argument flag in the dispatch request. Missing is an omission sentinel, not a supplied named value; it is marshaled positionally as the Automation Missing sentinel and therefore does not require a named DISPID. Supplied optional `[out]` arguments still retain their ByRef reference and named status.
