@@ -10634,3 +10634,25 @@ No CI/Actions results were consulted. No test pass is claimed.
 - [x] The new report still shows values that can only arise from the old subtraction assertions: with AddRef=3/Release=3 it reports live=0, and with AddRef=0/Release=1 it reports live=-1. The current direct-count assertions would report 3 and 0 respectively. Thus the test process did not execute the current `main` test source (or its output is from a stale test binary/cache/worktree); this report does not establish a remaining defect in the committed fix.
 - [ ] Before changing code again, synchronize the exact worktree and confirm `git rev-parse HEAD`, `git status --short`, and the source around lines 2299, 2367, and 2436. Expected main HEAD after the latest plan/status commits: `73d305639ce8118a1d6e1096bdec610c3a6b663c`. Then run focused tests with `-count=1` to bypass test-result caching.
 - No source changes in this reconciliation. No test pass claimed; Go tests cannot be executed in this GitHub editing environment. CI/Actions ignored.
+
+
+## 2026-12-26 — Correct outstanding-reference expectations in cleanup and procedure tests
+
+- [x] Investigated the latest 168-failure report in three existing interpreter tests. All three compared the fixture's outstanding live-clone count to cumulative acquisition/ownership history rather than the references that remain live at the assertion point.
+- [x] `TestEnvironmentReplacesNestedObjectReferenceGraphAndRetriesFailedRelease`: corrected expected live clones after replacement from 4 to 3. The new UDT graph contributes two live references; the first old-array Release succeeded and decremented the live count, while the deliberately failed Release leaves one old reference pending. Cumulative successful releases remains 1.
+- [x] `TestProcedureFrameReleasesByValObjectWhenBuiltinPanics`: corrected post-panic live references from 2 to 1. Panic unwinding has released the ByVal activation parameter; only the caller's source slot remains. The cumulative Release count is independently checked as 1.
+- [x] `TestFunctionReturnTransfersCOMOwnershipBeforeFrameCleanup`: corrected post-call live references from 4 to 2. Frame cleanup has released the ByVal parameter and return slot; only caller slot and returned owner remain. Cumulative Release count remains 2.
+- [x] Kept all changes in the existing test files; no production code changes and no new test files.
+- [ ] Run the three focused tests and full Go suite locally. The GitHub editing environment cannot execute Go tests; CI/Actions remain ignored.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Failed nested graph Release remains retryable | 100% assertion corrected | Local focused test pending |
+| ByVal activation cleanup after panic | 100% assertion corrected | Local focused test pending |
+| COM function return ownership transfer | 100% assertion corrected | Local focused test pending |
+| Focused/full Go tests | 0% | Not run here |
+
+Commits:
+- `e81d52f1` — correct outstanding refs after failed nested graph cleanup.
+- `34c066f0` — correct caller reference after panic unwind.
+- `2d309d0f` — correct COM return ownership count.
