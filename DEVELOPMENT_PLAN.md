@@ -11999,3 +11999,30 @@ Production source remains unchanged in this pass. The only source-tree change is
 | CI/Actions | Intentionally ignored | Out of scope |
 
 No production code changed in this pass. The existing constructor regression's accounting was corrected to model independently owned values rather than suppress legitimate Release calls. No Go test pass is claimed.
+
+
+## 2026-12-26 — Fix generic COM QueryInterface reentrant Close deadlock
+
+### R. Generic interface active-call Close behavior
+
+- [x] Traced the timeout in `TestNativeAutomationQueryInterfacePinsSourceDuringReentrantCallback/generic_interface`: `NativeAutomationInterfaceReference.close` waited on `activeCond` while `activeCalls > 0`; the in-flight QueryInterface was waiting for the native callback to return, and that callback re-entered `Close` on the same wrapper. This formed a callback/active-call wait cycle.
+- [x] Changed generic interface `Close` to return `ErrNativeAutomationReferenceCloseInProgress` immediately while any QueryInterface/AddRef call is active, matching the typed reference wrappers. It does not mark the reference closed or release the pointer; the caller retains the obligation and retries after active calls drain.
+- [x] Updated the existing generic concurrent QueryInterface/Close regression to retry Close after worker calls drain when it receives the documented in-progress error. Concurrent idempotent Close without active calls remains unchanged.
+- [ ] Run focused Windows runtime tests: `go test ./internal/runtime -run 'TestNativeAutomationQueryInterfacePinsSourceDuringReentrantCallback|TestNativeAutomationGenericInterfaceReferenceConcurrentQueryAndClose|TestNativeAutomationGenericInterfaceReferenceConcurrentCloseIsIdempotent|TestNativeAutomationReferenceCloseAllowsReentrantClose' -count=1`.
+
+### S. Reconcile supplied interpreter failures against current main
+
+- [x] Current `main` at `4a0a49ac` contains the updated `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures` expectation (3 attempts for field owners, 4 for Static owners; rollback and retry order accounts for the distinct activation-frame, Static-local, ByVal-binding, and source-variable owners) and the Property Get-specific validator diagnostic assertion.
+- [x] The supplied output's failure message (`want failed rollback plus one successful retry/caller release`) and its expected Property accessor identity message do not match the current main test source; they are from an older local checkout. Do not further change these assertions based on stale output. Sync main and rerun these tests before revisiting.
+- [ ] Re-run `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures` and `TestTypeLibraryValidationRejectsDuplicateSameInvokeKind` on the synchronized main checkout.
+
+### Progress
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Generic COM reentrant Close deadlock | Active-call wait cycle identified; Close now returns retryable in-progress error; concurrent query test retries after drain | Code 100%; execution unverified |
+| Constructor cleanup accounting | Main assertions aligned with observed independent-owner attempts; supplied logs are stale relative to main | Code/test edit 100%; execution unverified |
+| Duplicate Property Get diagnostic | Main assertion aligned with actual validator error | Test edit 100%; execution unverified |
+| Host typed-object-array CAS conflict | One unmatched clone remains under investigation | Diagnosis 96%; code 0%; tests 0% |
+| Local Go tests | Not run in this GitHub editing session | 0% verified here |
+| CI/Actions | Intentionally ignored | Out of scope |
