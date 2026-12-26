@@ -531,6 +531,13 @@ func (value AutomationValue) validateDepth(depth int) error {
 		if value.Value != nil {
 			return fmt.Errorf("Automation VARTYPE %#x must not carry a payload", value.VARTYPE)
 		}
+	case AutomationVTVariant:
+		// A standalone VT_VARIANT marker represents an empty native VARIANT
+		// cell. Non-empty VARIANT payloads are represented by their concrete
+		// contained VARTYPE in AutomationValue.
+		if value.Value != nil {
+			return fmt.Errorf("VT_VARIANT marker must not carry a payload")
+		}
 	case AutomationVTError:
 		if _, ok := value.Value.(int32); !ok { return fmt.Errorf("VT_ERROR payload has type %T", value.Value) }
 	case AutomationVTBool:
