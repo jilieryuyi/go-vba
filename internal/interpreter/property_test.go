@@ -2245,6 +2245,9 @@ func TestPropertyGetVariantArrayTransfersNestedObjectOwnership(t *testing.T) {
 	if _, err := againElement.Object(); err != nil {
 		t.Fatalf("subsequent array object reference is invalid: %v", err)
 	}
+	if err := runtime.CloseOwnedObjectReferences(againElement); err != nil {
+		t.Fatalf("release subsequent array element snapshot: %v", err)
+	}
 	if err := runtime.CloseOwnedObjectReferences(again); err != nil {
 		t.Fatalf("release subsequent array result: %v", err)
 	}
