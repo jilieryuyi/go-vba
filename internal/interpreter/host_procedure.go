@@ -431,17 +431,29 @@ func (s *hostProcedureStage) closeOwned(c *EvaluationContext) error {
 	s.sourceSnapshots = nil
 	s.mu.Unlock()
 	var result error
+	failed := make([]runtime.Variant, 0)
 	for i := len(values)-1; i >= 0; i-- {
 		if err := safeCloseHostStageValue(values[i]); err != nil {
 			result = errors.Join(result, err)
+			// A successful Release has discharged this value's ownership.
+			// Retrying the whole detached batch would revisit completed
+			// references and can re-enter unrelated provider cleanup. Retain
+			// only the exact values whose Release remains outstanding.
+			failed = append(failed, values[i])
 		}
 	}
-	if result != nil && c != nil {
+	if len(failed) != 0 && c != nil {
+		pending := append([]runtime.Variant(nil), failed...)
 		c.retainPendingHostLeaseCleanup(func() error {
 			var retryErr error
-			for i := len(values)-1; i >= 0; i-- {
-				retryErr = errors.Join(retryErr, safeCloseHostStageValue(values[i]))
+			remaining := make([]runtime.Variant, 0, len(pending))
+			for i := len(pending)-1; i >= 0; i-- {
+				if closeErr := safeCloseHostStageValue(pending[i]); closeErr != nil {
+					retryErr = errors.Join(retryErr, closeErr)
+					remaining = append(remaining, pending[i])
+				}
 			}
+			pending = remaining
 			return retryErr
 		})
 	}
