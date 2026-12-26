@@ -9410,3 +9410,21 @@ No claim that any test passes. No CI/Actions results were consulted.
 | Concurrent ByRef cycle/borrower cleanup | Source path inspected; runtime graph state at failure not captured | 55% |
 | Host array source cleanup atomicity | Still unresolved from prior report | 50% |
 | Focused/full local Go verification | Not run in this environment | 0% |
+
+
+## 2026-12-26 — Cleanup token retry leak and concurrent ByRef test ordering (206-failure report)
+
+- [x] `Environment` now marks a parent token created solely to gate tracked child teardown as provisional. A normal `ensureEnvironmentCleanupToken` promotes it to a real context-owned token; a child retry completing does not complete a real parent token.
+- [x] When a tracked child completes, it completes its own token and discharges a provisional parent gate only when `CanComplete()` confirms that all tracked children have completed. This handles multiple children sharing one parent: earlier child completion leaves the gate pending; the last child completion removes it.
+- [x] Reset provisional metadata whenever a completed/stale token is detached, so later re-registration cannot inherit stale gate semantics.
+- [x] Fixed `TestConcurrentByRefBindingsCannotCreateEnvironmentDependencyCycle`: channel receive order did not identify which goroutine/environment produced each error. The test now carries the borrower Environment with each result and closes the actual successful borrower before its owner. The production borrower guard remains unchanged.
+- [ ] Verify `TestChildEnvironmentCloneRollbackKeepsContextTokenAcrossRetry`, `TestCleanupDiagnosticsInventoriesLexicalParentChain`, multi-child rollback gating, and the concurrent ByRef test locally.
+- [ ] Run the full suite on current main. GitHub editing environment cannot execute Go tests; no passing result is claimed. CI/Actions ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Provisional parent cleanup-token lifecycle | Implemented; focused retry and shared-parent tests pending | 95% |
+| Lexical parent chain cleanup | Provisional gate should now be discharged after leaf completion; local verification pending | 90% |
+| Concurrent ByRef cycle test | Test now associates result with actual borrower; production graph guard unchanged | 100% implementation |
+| Host array source cleanup atomicity | Still unresolved from earlier report | 50% |
+| Focused/full local Go verification | Not run in this environment | 0% |
