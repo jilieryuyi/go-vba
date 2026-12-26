@@ -1142,17 +1142,6 @@ func (layout VBAUDTStreamLayout) DecodeRandomWithCodec(data []byte, codec VBAFil
 		}
 		if err != nil {
 			wrappedErr := fmt.Errorf("VBA UDT stream %s.%s: %w", layout.Name, field.Name, err)
-			// Descriptor-driven array failures are malformed UDT transactions,
-			// even when the element decoder reports io.ErrUnexpectedEOF for a
-			// truncated recognized payload. Only ordinary fixed-layout physical
-			// EOF may expose the complete-member prefix to Binary Get.
-			if !atomicLayout && errors.Is(err, io.ErrUnexpectedEOF) && consumed == 0 && len(remaining) == 0 && offset > 0 {
-				// Preserve a complete-member prefix only when the stream ends
-				// exactly at the next member boundary. A non-empty but
-				// incomplete scalar payload (for example, 7 of 8 LongLong
-				// bytes) is malformed member data and rolls back the UDT.
-				return nil, offset, wrappedErr
-			}
 			return nil, 0, wrappedErr
 		}
 		if consumed < 1 || consumed > len(remaining) { return nil, 0, fmt.Errorf("VBA UDT stream %s.%s: invalid consumed length %d", layout.Name, field.Name, consumed) }
