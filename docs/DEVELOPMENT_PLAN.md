@@ -1,3 +1,23 @@
+## 2026-12-26 — Fix Print numeric output, short-write fixture routing, and Input lookahead rewind
+
+- [x] Corrected `formatPrintFileValue`: numeric Print # values no longer receive an unconditional leading/trailing blank. This matches the source-execution regression expectation (`42\r\n`) while preserving numeric conversion through `runtime.CStr`.
+- [x] Corrected `shortWriteFileSystem` in the existing `builtin_file_io_test.go`: it now explicitly implements `OpenFileWithLock` and routes through its wrapped `OpenFile`, ensuring the injected short-write stream is actually used for file-number opens.
+- [x] Corrected unquoted String Input # lookahead in `readInputFieldFileNumber`: CR/LF lookahead now detects data returned together with deferred EOF, seeks back to the byte after the record ending, clears the deferred EOF, and returns the current field without consuming the next field's first byte. CRLF is handled as one record ending; ordinary embedded physical line endings remain preserved through the comma.
+- [ ] Run focused tests: `TestVBAOpenPrintCloseStatementsExecuteFromSource`, `TestVBAFileShortWritesMapToDiskFull`, `TestInputFieldRewindClearsDeferredEOFFromLookahead`, and `TestInputUnquotedStringConsumesThroughCommaAcrossPhysicalLines`.
+- [ ] Run all file-I/O tests, `go test ./internal/interpreter -count=1`, then `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+- [ ] Collect and triage the other 42 omitted failures; they are not yet explained by this batch.
+
+| Work item | Code/test update | Local verification | Status |
+|---|---:|---:|---|
+| Print numeric output formatting | 100% | 0% | Fixed; pending focused test |
+| Short-write filesystem lock-open routing | 100% | 0% | Fixed; pending focused test |
+| Input CR/LF deferred-EOF lookahead rewind | 100% | 0% | Fixed; pending focused test |
+| Other 42 failures | 0% | 0% | Await diagnostics |
+
+**Verification boundary:** Changes are committed to remote `main`; Go tests were not executed in this environment. No test pass is claimed. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Reconcile repeated file-I/O failures against committed fixes
 
 - [x] Rechecked remote `main`: `builtin_file_io_test.go` contains both capability-forwarding fixture fixes from commit `6f045dc215e28c468140a644f662dbf2b98f4c8c`; `context.go` contains the multiline unquoted String scanner from `faeaa18d71597d20389cbbe2afa8bf72318d068d`.
