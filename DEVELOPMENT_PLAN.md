@@ -1,3 +1,38 @@
+## 2026-12-26 — Latest main progress: reconcile 142 runtime failures
+
+Latest user-provided local baseline: `go test ./... -json -timeout=300s`, exit 1, 142 failures. The three retained failures are:
+- `TestAutomationDispatchReferenceSetLeaseAcquisitionFailureDoesNotCreateCompensation`: reported status `bound`, expected `write_back_failed` with no compensation.
+- `TestAutomationDispatchReferenceSetRejectsExpiryAfterPreflightBeforeIndividualWrite`: reported status `bound`, expected `write_back_failed` with no compensation.
+- `TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwners`: reported cleanup events omit `snapshot-B` and `snapshot-A`.
+
+### Current actions
+
+- [x] Re-read the current `main` Dispatch writeback implementation. The per-reference helper reports `attempted=false` on lease acquisition/lifecycle rejection; WriteBack sets the terminal failed outcome when no earlier write occurred. Both reported tests each bind a single reference and do not enter the batch-domain path.
+- [x] Re-read the current Commit cleanup implementation. It captures begin-time snapshot owner identities and their original acquisition sequences across the clone-only retry, then includes them in the terminal isolated cleanup batch.
+- [x] Added richer failure-only diagnostics to existing `internal/runtime/automation_dispatch_reference_lifecycle_test.go`: validation count, lease begin/write counts, host writes, operation order, and set closed state.
+- [x] Added snapshot close/clean-state and pending-queue diagnostics to the existing `internal/runtime/automation_owned_reference_test.go`.
+- [x] Updated `docs/DEVELOPMENT_STATUS.md` with the 142-failure baseline, source reconciliation, current progress, and verification boundary.
+- [ ] Reconcile the local test checkout with remote `main`: capture `git rev-parse HEAD`, `git status --short`, and run the three focused tests with `-count=1`. The reported Dispatch outcome conflicts with the fetched remote source and needs reproduction before any production change.
+- [ ] Use the added snapshot diagnostics to identify whether snapshot owners are already clean, still in-flight, or omitted from the terminal batch; then make a narrowly scoped ownership-ledger fix if confirmed.
+- [ ] Run the focused runtime tests and local full Go suite after the fix.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Dispatch lease acquisition failure terminal status | Remote source reviewed; report conflicts with current code; diagnostics added | Source review 100%; local verification pending |
+| Expiry after preflight under individual write lease | Remote source reviewed; report conflicts with current code; diagnostics added | Source review 100%; local verification pending |
+| Commit partial-Clone and snapshot cleanup ordering | Snapshot capture/sequence preservation exists; skip point still unresolved; diagnostics added | Diagnosis 90%; fix pending |
+| Same-module test organization | Reused existing runtime test files; no new test files | 100% |
+| Focused/full local Go tests | Not executable in this GitHub editing session; no pass claimed | 0% |
+
+Commits:
+- `0962050d` — enrich Dispatch lease failure diagnostics.
+- `682e269f` — expose snapshot cleanup state in the existing regression test.
+- `7f855bfe` — record this progress in `docs/DEVELOPMENT_STATUS.md`.
+
+CI/Actions results are ignored. No production code was changed because the two Dispatch failures cannot be reproduced from the currently fetched remote `main` source. No test pass is claimed.
+
+---
+
 ## 2026-12-26 — Fix Random UDT logical cursor and Byte assertion
 
 - [x] Recorded the latest local baseline: 255 failures. The visible cases are Binary Seek with a Byte destination, Random UDT recovery cursor position, and nested-If named Resume. CI/Actions are ignored.
