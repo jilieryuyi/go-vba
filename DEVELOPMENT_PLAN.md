@@ -9445,3 +9445,18 @@ No claim that any test passes. No CI/Actions results were consulted.
 | Concurrent ByRef test | Current main test maps result to actual borrower; supplied failure output is from older test source | 100% implementation |
 | Lexical parent cleanup diagnostics | Current main test explicitly closes the intermediate lexical parent; supplied output appears to predate current test/source | 90% |
 | Local focused/full Go verification | Not run in GitHub editing environment | 0% |
+
+
+## 2026-12-26 — UDT LSet identity setup and private typed-array test scope (200-failure report)
+
+- [x] Corrected `TestExecuteLSetUDTStatementReinterpretsBytes`: host-provided UDT values carry explicit identities (`Project:Module:Packed` / `Project:Module:Pair`), so `DeclareUserDefinedType` must receive those identities. Passing `layout.TypeIdentity` was invalid because name-only host layouts intentionally leave it empty, while `DeclareUserDefinedType` rejects an empty declaration identity.
+- [x] Corrected `TestTypedNumericLetAssignmentCoercesArrayElements`: `counts` is a Private module variable. The test now evaluates `counts(0)` and `counts(1)` with the owning module's variable Environment and `currentModule` active, rather than trying to resolve a Private member from the restored project/host scope.
+- [ ] Investigate `TestEnumArrayElementAssignmentRetainsDestinationProjectIdentity`: current source shows `RegisterModule` stages each VariableDeclaration into `moduleVariables`, and `ExecuteModule` temporarily uses that same Environment. The reported `findVariable("modes")` failure occurs after module execution, which is inconsistent with the expected declaration/resize/write path. Need exact tested commit SHA and preferably `go test ./internal/interpreter -run '^TestEnumArrayElementAssignmentRetainsDestinationProjectIdentity$' -count=1 -v` output before changing production code.
+- [ ] Verify the two corrected tests and the Enum-array test locally, then run interpreter package and full suite. This GitHub editing environment cannot execute Go tests; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Host UDT LSet test identity setup | Corrected test setup; local verification pending | 95% |
+| Private typed numeric array test scope | Corrected test scope; local verification pending | 95% |
+| Enum array module storage disappearance | Source path inspected; no production defect isolated | 50% |
+| Focused/full Go verification | Not run in this environment | 0% |
