@@ -1307,6 +1307,7 @@ func TestNativeDISPPARAMSContainsExternalCellWritePanic(t *testing.T) {
 		t.Fatal(err)
 	}
 	parameters := &NativeAutomationDispatchParameters{
+		scope:        &scope,
 		byReferences: []*NativeAutomationByRefArgument{argument},
 	}
 	err = parameters.SyncByReferences()
