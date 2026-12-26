@@ -1728,14 +1728,16 @@ func (e *Environment) CloseOwnedSubtree() error {
 	if e.closeComplete.Load() {
 		return nil
 	}
-	// Visit descendants on the first attempt as well as on retries. A scope
-	// whose first Close is attempted before its children would reject cleanup
-	// and leave activation-frame owners retained until an unrelated later pass.
-	e.beginSubtreeAttempt()
-	childErr := e.retryIncompleteChildScopes()
-	// A failed child must not prevent independent owners in this scope from
-	// receiving their first cleanup attempt. close(true) retains the parent
-	// dependency and reports pending while any child remains incomplete.
+	// A first attempt must not retry descendants that have already failed
+	// during the current owner lifecycle pass. It still closes this scope's
+	// independent owners through close(true), while preserving the parent
+	// dependency if any child remains incomplete. Only a later, independent
+	// attempt may descend and retry those children.
+	retryDescendants := e.beginSubtreeAttempt()
+	var childErr error
+	if retryDescendants {
+		childErr = e.retryIncompleteChildScopes()
+	}
 	return errors.Join(childErr, e.close(true))
 }
 
