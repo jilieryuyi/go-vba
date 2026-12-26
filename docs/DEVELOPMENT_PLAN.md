@@ -10307,3 +10307,24 @@ Latest local report: 156 failing tests (CI ignored). This pass addresses the new
 | Focused and full Interpreter/Go tests | N/A | 0% | 0% | Pending |
 
 **Commits:** `98b17d9b8179d395e42c6d3785c53ee5ffccb6d7`, `00488b6169192fb8ef3f35840e478728e0453a1e` (array identity preflight); `d18fdd77e0dd5188950ad7057f98f7b7c85af2bd`, `c84f9fa60e866925eb86d663af64cf7222d52737` (committed marker traversal); `ee65f44019a1365022e558e3928b236a66672920` (single-pass Static subtree rollback).
+
+
+## 2026-12-26 — Follow-up: parent retry handoff and concurrent teardown admission
+
+Latest user-supplied local report: 157 failing tests (CI ignored). The array identity preflight no longer appears in the three retained failures. This pass addresses two additional lifecycle boundaries; constructor cleanup aggregation remains open.
+
+- [x] Failed activation child handoff: when a procedure activation fails its direct close and is retained for Context retry, mark its parent Environment as having an earlier subtree attempt. A later Class-instance disposal can then retry that already-failed child on its first parent-owned pass instead of returning a pending-child error that requires an extra explicit disposal call.
+- [x] Concurrent class-root teardown admission: Context.Close and module Static reset previously mixed atomic activity counters with legacy shared `executeDepth`/`callDepth` cursors. Concurrent Class_Terminate execution can race those legacy cursors; use the atomic active-frame and active-procedure counters as the authoritative admission checks (retaining the project execution depth and Host-argument guard where applicable).
+- [ ] Re-run `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences`; verify explicit instance disposal retries the failed activation child and completes Static/field teardown in the same call.
+- [ ] Re-run `TestThreeMutuallyOwnedClassInstancesUnwindWithConcurrentRoots`; verify Context.Close no longer sees a stale legacy execution depth after concurrent Class_Terminate callbacks have completed.
+- [ ] Continue root-cause analysis for `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures`. The current report still shows duplicate Static/activation cleanup attempts; do not mark constructor rollback aggregation complete until rollback produces exactly one attempt per retained owner in Static B/A then field B/A order, and Context.Close performs the one retry.
+- [ ] Run focused Interpreter tests, package tests, and full `go test ./... -json -timeout=300s` locally. CI/Actions remain ignored.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Parent-aware retry handoff for failed activation child | 90% | 100% | 0% | Implemented; tests pending |
+| Atomic lifecycle admission during concurrent root teardown | 95% | 100% | 0% | Implemented; tests pending |
+| Constructor rollback duplicate cleanup aggregation | 70% | 0% | 0% | Open; needs focused root-cause work |
+| Focused and full Interpreter/Go tests | N/A | 0% | 0% | Pending |
+
+**Commits:** `f0d47c6be79d712d9b19a0f9d8379e0882d43e2b` (parent retry handoff); `a75d0b2b47f66aeb8b621f014e01344b470bc8c3` and `37831336b96186517bca43fe4b8e48057b4ecb4f` (atomic activity admission).
