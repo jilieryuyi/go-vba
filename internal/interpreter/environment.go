@@ -1817,6 +1817,12 @@ func (e *Environment) retryIncompleteChildScopes() error {
 // Bound ByRef aliases are not owners; the declaring scope remains responsible
 // for their storage. Failed releases remain attached for a later Close retry.
 func (e *Environment) Close() error {
+	if e != nil && !e.closeComplete.Load() {
+		// Count direct Close attempts as lifecycle attempts too. A parent
+		// subtree pass must not mistake a child whose direct Close already
+		// failed for a never-attempted child and retry it immediately.
+		e.beginSubtreeAttempt()
+	}
 	return e.close(false)
 }
 
