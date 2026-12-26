@@ -1,3 +1,27 @@
+## 2026-12-26 — Correct sequential Line Input fixtures and Spc Width wrapping
+
+### Findings and changes
+
+- [x] Corrected the Line Input EOF regression fixtures so \\n and \\r are Go escape sequences that produce actual line terminators. The previous double-escaped literals supplied backslash characters followed by n/r, so they never exercised LF/CR handling or CR lookahead.
+- [x] Removed Width modulo from WritePrintSpacesFileNumber. Spc(n) must emit the requested number of spaces; WriteLineFileNumber already applies Width wrapping at each physical line boundary. Modulo discarded complete lines and caused Print Spc(7) with Width 5 to lose five spaces.
+- [x] Updated the focused Spc tests in the existing file: ordinary requests wrap across Width; an unallocatable MaxInt64 request returns runtime.ErrOverflow without writing partial output. No extra test file was created.
+- Commits: ffe... (implementation), 0e9... (fixtures and assertions), 497... (CRLF expectation correction).
+
+### Verification and remaining report
+
+- The user reports 65 failures in the latest full run; the retained failures were the two Line Input fixture cases and the Print Spc Width-wrap case.
+- No Go tests were run in this GitHub editing session. The changes are source/test updates only and are not claimed as passing. CI/Actions were ignored.
+- The other 62 failures are not diagnosable from the truncated report; request their retained output in a later run if they remain after this focused correction.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Line Input CR/LF and CR lookahead regression fixtures | Corrected fixture literals; focused tests pending | Code 100%; tests 0% |
+| Print Spc Width wrapping | Removed lossy modulo; preserve all requested spaces | Code 100%; tests 0% |
+| Oversized Spc allocation | Explicit overflow/no-partial-write regression added to existing test file | Code 100%; tests 0% |
+| Full Go test suite | Not run in this editing session | 0% |
+
+---
+
 ## 2026-12-26 — Fix compile blocker and coordinator test scope
 
 - Removed the duplicate `stagedArgumentCells` declaration in `classInstance.invokeNamedProcedure`; the duplicate was a definite package compile failure.
