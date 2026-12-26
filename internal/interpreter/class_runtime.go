@@ -3709,13 +3709,15 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 				cell.publishStagedAliasSnapshot(group.value, false)
 				cell.readValue = func() (runtime.Variant, error) { return group.value.Clone(), nil }
 				cell.writeValue = func(value runtime.Variant, _ ast.AssignmentKind) error {
+					// group.value is committed before sibling alias snapshots are
+					// refreshed; a Release failure here must not suppress Host CAS.
 					group.value = value.Clone()
 					for _, aliasCell := range group.cells {
 						if aliasCell == cell {
 							continue // assignValue already owns this cell's access lock.
 						}
 						if err := aliasCell.publishStagedAliasSnapshot(group.value, true); err != nil {
-							return err
+							return markAssignmentCommitted(err)
 						}
 					}
 					return nil
