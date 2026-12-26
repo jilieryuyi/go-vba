@@ -10664,6 +10664,39 @@ func TestBinaryPositionQueriesPreserveLogicalStateOnProviderSeekFailure(t *testi
 	}
 }
 
+// TestBinaryEOFProviderFailurePreservesLocAcrossRecovery verifies that an
+// EOF query which cannot inspect the provider cursor preserves Binary Loc,
+// even when Loc itself is not queried until after the provider recovers.
+func TestBinaryEOFProviderFailurePreservesLocAcrossRecovery(t *testing.T) {
+	ctx, fs := newFileIOContext()
+	path := "binary-eof-provider-failure-preserves-loc.dat"
+	base := &memoryVBAStream{data: []byte("abcdefgh")}
+	fs.files[path] = base
+	if err := ctx.OpenFileNumber(139, path, VBAFileBinary, VBAFileReadWrite); err != nil {
+		t.Fatal(err)
+	}
+	file := ctx.openFiles[139]
+	file.lastLoc = 5
+	file.lastGetIncomplete = true
+	seekErr := errors.New("injected Binary EOF position-query failure")
+	file.stream = seekFailureVBAStream{VBAFileStream: base, err: seekErr}
+
+	if eof, err := ctx.EOF(139); err != nil || !eof {
+		t.Fatalf("Binary EOF after provider position-query failure = %v, %v; want preserved true", eof, err)
+	}
+	if !file.binaryLocPreserved {
+		t.Fatal("Binary EOF provider failure did not preserve the last confirmed Loc")
+	}
+
+	file.stream = base
+	if loc, err := ctx.Loc(139); err != nil || loc != 5 {
+		t.Fatalf("Binary Loc after provider recovery = %d, %v; want preserved 5", loc, err)
+	}
+	if err := ctx.CloseFileNumber(139); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestSeekPositionNumericStringCoercionMovesBinaryCursor(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	path := "seek-numeric-string.dat"
