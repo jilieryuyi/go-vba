@@ -2921,7 +2921,14 @@ func (o *classInstance) hostMemberArgumentWithArrayMetadata(parameter *ast.Param
 			cell.admittedTransaction = true
 			current := runtime.Variant{}
 			if snapshot != nil {
-				current = snapshot.Clone()
+				// referenceSnapshots has its own deferred cleanup owner. Create
+				// an independent retained graph for this invocation-scoped cell;
+				// Variant.Clone would preserve only the raw object pointer.
+				var cloneErr error
+				current, cloneErr = runtime.CloneOwnedObjectReferences(*snapshot)
+				if cloneErr != nil {
+					return procedureArgument{}, fmt.Errorf("retain ByRef argument %s snapshot: %w", parameter.Name, cloneErr)
+				}
 			} else {
 				var readErr error
 				current, readErr = reference.Read()
@@ -2929,10 +2936,8 @@ func (o *classInstance) hostMemberArgumentWithArrayMetadata(parameter *ast.Param
 					return procedureArgument{}, fmt.Errorf("read ByRef argument %s: %w", parameter.Name, readErr)
 				}
 			}
-			// The freshly read/cloned value becomes the cell's owned storage.
-			// Transfer it instead of cloning it again: the previous version
-			// overwrote the initial cell clone and left both that value and the
-			// intermediate current/value clones without a cleanup owner.
+			// The retained graph becomes the cell's owned storage. It is
+			// released by cleanupTemporaryArgumentCells when this invocation ends.
 			cell.value = current
 			cell.ownsObjectReferences = runtime.HasOwnedObjectReferences(cell.value)
 			value = cell.value
