@@ -4576,3 +4576,21 @@ Please compare these exact outputs locally:
 If the worktree is clean, switch to main and `git pull --ff-only origin main`, then rerun the three reported tests. If HEAD already equals b740cc0 or a descendant and the source block matches, provide the command output and full focused test output; then trace the source-level Seek statement dispatch and state mutation rather than changing the same branch again.
 
 No Go tests were run in this GitHub editing session. CI/Actions ignored. The 34 omitted failures remain unclassified.
+
+
+## 2026-12-26 — Random Get beyond EOF and Binary Loc assertion alignment
+
+Latest user-local run: 36 failures. The retained failures identify one Random-mode cursor defect and two stale Binary Loc assertions.
+
+Changes on main:
+- [x] In `GetFileRecord`, query the stream size before repositioning. If the requested record starts strictly beyond EOF, return `io.EOF` without moving the provider cursor; mark the latest Get as incomplete. If the record starts exactly at EOF, seek to that exact boundary and let the read return EOF. If it starts before EOF but lacks a full record, preserve the partial-read/UnexpectedEOF behavior.
+- [x] Update the existing mode-specific Loc tests to reflect the established Binary contract: explicit Seek does not publish a new Get/Put boundary. Before any transfer Loc remains 0 after Seek; after a successful Get it remains at that completed Get boundary after Seek. A later successful Put publishes its own end position.
+- [x] Keep tests in the existing `builtin_file_io_test.go`; no new test file added.
+- [ ] Run focused Random Get and Binary Loc tests locally.
+- [ ] Re-run the full suite and classify the remaining failures (33 omitted by the user's summary).
+
+Commits:
+- 905505a5 — fix Random Get cursor for records beyond EOF.
+- 1b4e1166 — align Binary Loc-after-Seek test expectations.
+
+No Go tests were executed in this GitHub editing session. Runtime verification pending; CI/Actions ignored.
