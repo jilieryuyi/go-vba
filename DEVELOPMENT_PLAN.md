@@ -15108,3 +15108,22 @@ Latest user report again states that `go test ./... -json -timeout=300s` exits 1
 | Focused and full-suite runtime verification | Pending | 0% |
 
 No production source, test expectations, or diagnostic script were changed in this continuation. Remote GitHub source inspection cannot execute the user's local Go toolchain. No Go test pass is claimed.
+
+
+## 2026-12-27 — Re-review Windows recovery-root replacement regression after repeated summary-only report
+
+- [x] Confirm current remote `main` and inspect the exact Windows regression in `host_argument_platform_windows_test.go`.
+- [x] Verify the fixture pins the original root directory handle, derives identity from that handle, replaces the root pathname, and checks that reader/remover/publisher all reject the replacement while preserving its marker and directory contents.
+- [x] Re-inspect the Windows root-relative open path: it opens the configured directory, compares the opened handle identity against the pinned identity (including the Windows creation-time discriminator), and rejects reparse-point roots before relative entry operations.
+- [x] Re-inspect the diagnostic script: it preserves exact JSON-mode stdout/stderr, compile-only and package-list logs, command-specific exit files, and checkout/toolchain metadata.
+- [ ] Obtain the diagnostic ZIP from the affected checkout. The latest user summary still contains no raw process output and cannot distinguish package loading, compile failure, test startup, or test execution.
+- [ ] Do not weaken the Windows regression or alter production identity checks without a concrete failing trace. Once received, fix the first demonstrated cause and run the focused Windows test plus local full suite. Ignore CI/Actions.
+
+| Item | Static review | Runtime evidence | Status |
+|---|---:|---:|---|
+| Windows replacement-root regression | Complete | Not supplied | Pending Windows execution |
+| Root-relative Windows entry access | Consistent by inspection | Not executed here | Pending |
+| Zero-test exit classification | No new evidence | Summary only | Blocked |
+| Targeted correction and full-suite verification | Not started | Not available | Blocked |
+
+No source or test expectation change is justified by the repeated summary-only exit. Remote source inspection cannot execute the affected Windows Go toolchain; no Go test pass is claimed.
