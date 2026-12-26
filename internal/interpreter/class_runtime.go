@@ -4781,7 +4781,10 @@ func (o *classInstance) finishDispose() error {
 	if err := o.beginHostByRefRecoveryShutdown(); err != nil {
 		return err
 	}
-	return o.finishDisposeUnderGuard(false)
+	// Constructor rollback may inherit a failed ByVal activation-frame cleanup
+	// from Class_Initialize. Do not retry that newly failed obligation in the
+	// same rollback pass: retain the instance so Context.Close can retry it.
+	return o.finishDisposeUnderGuard(o.constructorRollback)
 }
 
 // closeClassEnvironment contains a panic from one owned Environment so a
@@ -5197,7 +5200,9 @@ func (o *classInstance) disposeUnderPanicBoundary(retainOnPanic bool) error {
 		return o.finishDisposeUnderGuard(false)
 	}
 	var terminationErr error
+	terminationAttempted := false
 	if o.initialized && !o.terminationDone {
+		terminationAttempted = true
 		terminator := o.findProcedure("Class_Terminate", ast.SubProcedure)
 		// Class_Terminate is a one-shot lifecycle callback. Even when it
 		// reports an error, a later cleanup retry must not invoke it again.
@@ -5247,7 +5252,10 @@ func (o *classInstance) disposeUnderPanicBoundary(retainOnPanic bool) error {
 	if err := o.requireHostByRefRecoveryDrained(); err != nil {
 		return errors.Join(terminationErr, err)
 	}
-	return errors.Join(terminationErr, o.finishDisposeUnderGuard(terminationErr != nil))
+	// A termination invocation can retain a failed temporary ByVal cleanup
+	// even when the VBA callback itself returned nil. Defer retries based on
+	// whether this pass ran the one-shot callback, not on its returned error.
+	return errors.Join(terminationErr, o.finishDisposeUnderGuard(terminationAttempted))
 }
 
 // ReleaseObject deterministically releases a GoVBA class instance and runs its
