@@ -4882,3 +4882,17 @@ The latest supplied result again reports `go test ./... -json -timeout=300s` exi
 | Local Go verification | Pending | 0% |
 
 No Go source/test change was made and no test pass is claimed. CI/Actions ignored.
+
+
+## 2026-12-27 — ParamArray named fixed-argument contract correction
+
+- [x] Confirmed a real mismatch in argument_binding_plan.go: only naming the ParamArray parameter was rejected; naming a fixed parameter was accepted.
+- [x] Updated the shared planner to reject every named input when a ParamArray parameter is declared, after argument-order validation and before slot allocation.
+- [x] Updated named-argument expectations in argument_binding_test.go, including source/Host parity.
+- [x] Added TestProcedureParamArrayRejectsNamedFixedArgumentsBeforeEvaluation to the existing procedure_paramarray_evaluation_order_test.go; it checks source and Host calls and verifies the side-effecting expression is never evaluated.
+- [ ] Run gofmt and focused/interpreter/full local tests.
+- [ ] Obtain Windows diagnostic ZIP for the separate go test ./... -json -timeout=300s exit-1/zero-output failure.
+
+Commits: 5c0a936, 3cbba97, edfd031, c0b064f.
+
+Implementation is committed; runtime verification is pending. No test pass is claimed. CI/Actions ignored.
