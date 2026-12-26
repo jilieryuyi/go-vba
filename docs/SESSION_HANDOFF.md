@@ -2162,3 +2162,9 @@ Inspected platform-specific implementations. Windows uses `openHostArgumentTrans
 The regression test now first asserts `os.SameFile(expectedDirectory, currentDirectory)` is false after replacement and includes `runtime.GOOS` in diagnostics. This distinguishes a fixture/identity API problem from the create helper accepting the replacement.
 
 Commit: `dc2fe21ce9965a4b89ff4d4e32cf9fd32102db63`. Remote re-fetch confirms all four non-Linux platform wrappers and the regression test contain the changes. No Go tests were run remotely. Next run the focused test on the affected platform, then adjacent lease tests and full suite. Ignore CI/Actions.
+
+## 2026-12-27 — Windows WAL lease identity follow-up and zero-test diagnostic
+
+The latest user report says `go test ./... -json -timeout=300s` exits 1 with zero test cases captured. Rechecked the Windows marker wrapper: the shared preflight checks the parent path, then the Windows transaction-store directory opener pins the directory handle. Added a second explicit `sameWindowsTransactionStoreDirectoryIdentity(expected, current)` comparison before opening that handle. This helper checks `os.SameFile` plus the captured Windows creation timestamp to protect against recycled file IDs.
+
+Commit: `c1ec0f2b49c739a7ac5820bf7de4396f42e65190`. Remote source re-fetch confirms the extra Windows identity check is present. No Go tests were run remotely. To classify the zero-test failure, obtain the raw local command output and exit code; run `go test -x ./... -json -timeout=300s` and capture both stdout and stderr, or first run `go test . -run '^TestWALWriterLeaseMarkerCreationRejectsReplacedParentDirectory$' -count=1 -v`. Ignore CI/Actions.

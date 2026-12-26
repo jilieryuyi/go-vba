@@ -1,4 +1,13 @@
-## 2026-12-27 — WAL writer lease marker parent replacement on non-Linux
+
+
+## 2026-12-27 — Follow-up: Windows WAL lease directory identity reuse
+
+- [x] Revisit the non-Linux WAL lease marker regression after the next full-suite report contained zero test cases.
+- [x] Confirm the Windows marker wrapper already runs the shared parent-path preflight and pins the directory through the Windows transaction-store handle.
+- [x] Add an explicit Windows `sameWindowsTransactionStoreDirectoryIdentity` comparison before opening the pinned directory. This includes the captured creation timestamp in addition to `os.SameFile`, guarding against rapid file-ID reuse after directory replacement.
+- [ ] Obtain raw local `go test` stdout/stderr and exit code because the latest full-suite report contains zero failing test cases and does not identify whether the process stopped during compilation, package loading, or test startup.
+
+Commit: `c1ec0f2b49c739a7ac5820bf7de4396f42e65190`. Static source verification only; no Go tests executed remotely. Ignore CI/Actions.## 2026-12-27 — WAL writer lease marker parent replacement on non-Linux
 
 - [x] Trace the non-Linux regression test and platform-specific marker creation entry points (Windows, Darwin, BSD, AIX/Solaris).
 - [x] Add a shared preflight that stats the current parent path and compares it with the caller-captured directory identity before marker creation.
