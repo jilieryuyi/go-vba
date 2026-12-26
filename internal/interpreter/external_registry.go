@@ -83,12 +83,20 @@ func (c *EvaluationContext) RegisterExternalMemberBinding(symbol *semantic.Symbo
 		invocations = make(map[string]*semantic.BoundExternalMember)
 		members[memberKey] = invocations
 	}
-	invokeKey := externalMemberRegistrationKey(bound)
-	if _, exists := invocations[invokeKey]; exists {
-		return fmt.Errorf("external member registration: %s.%s (%s) for type identity %q already registered", bound.TypeName, bound.Member.Name, bound.Member.InvokeKind, bound.TypeIdentity.Key())
-	}
-	invocations[invokeKey] = bound
+	invokeKey := string(bound.Member.InvokeKind)
 	identityKey := externalBoundTypeIdentity(bound)
+	if identityKey != "" {
+		if existing := c.externalMembersByIdentity[identityKey][memberKey][invokeKey]; existing != nil {
+			return fmt.Errorf("external member registration: %s.%s (%s) for type identity %q already registered", bound.TypeName, bound.Member.Name, bound.Member.InvokeKind, identityKey)
+		}
+	} else if invocations[invokeKey] != nil {
+		return fmt.Errorf("external member registration: %s.%s (%s) already registered", bound.TypeName, bound.Member.Name, bound.Member.InvokeKind)
+	}
+	// The name-only graph is a compatibility fallback and remains first-wins;
+	// canonical lookups use the identity graph below.
+	if invocations[invokeKey] == nil {
+		invocations[invokeKey] = bound
+	}
 	if identityKey != "" {
 		if c.externalMembersByIdentity == nil {
 			c.externalMembersByIdentity = make(map[string]map[string]map[string]*semantic.BoundExternalMember)
@@ -2146,7 +2154,7 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 				}
 				typeKey := normalizeIdentifier(bound.TypeName)
 				memberKey := normalizeIdentifier(bound.Member.Name)
-				invokeKey := externalMemberRegistrationKey(bound)
+				invokeKey := string(bound.Member.InvokeKind)
 				identityKey := externalBoundTypeIdentity(bound)
 				registryTypeKey := typeKey
 				if identityKey != "" {
