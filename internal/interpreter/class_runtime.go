@@ -1998,11 +1998,17 @@ func (o *classInstance) RetainObjectReferenceFor(owner *runtime.ObjectReferenceO
 	if o == nil || o.context == nil {
 		return nil, ErrEvaluationContextClosed
 	}
-	releaseOperation, err := o.context.beginOperation()
-	if err != nil {
-		return nil, err
+	// Retain and publish the foreign-owner barrier under the same admission
+	// lock used by Close. If this retain wins the lock, Close must observe its
+	// owner lease and return ErrForeignClassOwnerReferences; if Close wins,
+	// the retain is rejected. Counting this short, callback-free operation in
+	// activeOperations made a concurrent Close report the generic reentrant
+	// error even when the retain had already linearized successfully.
+	o.context.operationMu.Lock()
+	defer o.context.operationMu.Unlock()
+	if o.context.closedState.Load() || o.context.closingState.Load() {
+		return nil, ErrEvaluationContextClosed
 	}
-	defer releaseOperation()
 	lease, err := o.RetainObjectReference()
 	if err != nil {
 		return nil, err
