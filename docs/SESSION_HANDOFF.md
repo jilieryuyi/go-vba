@@ -1911,3 +1911,12 @@ Important newly verified contract conflict:
 
 - Added `TestAutomationOwnedReferenceStageBatchRetriesOrdinaryPartialCloneAfterRejectedCommit` in the existing `automation_owned_reference_test.go`; it synchronizes a rejected Commit against a blocked initial partial-Clone cleanup and checks the one authorized retry. Commit: `2917e00e7fe557dc02266323e5682e68221c3f4b`.
 - Run this new regression alongside the four StageBatch explicit-retry/panic regressions. It is source-reviewed only; no local test pass is claimed.
+
+
+## 2026-12-26 — External Type Library failures
+
+- Fixed duplicate same-InvokeKind property accessor diagnostics in `internal/typelib/model.go` (commit `4353f37aeef1ff2e53fb440e2faafde462028c22`).
+- Corrected the unsupported-constant atomicity test to use `Option Explicit`, preventing `Resolve` from creating an implicit Variant for an unknown name (commit `7576727175e03df2e5e50b5434b78ad7e8c59981`).
+- Updated `resolveVBATypeKind` to recognize registered external interfaces/dispatch types as object-reference types, not VBA classes (commit `fb605f371339585a0d68945617315b40ea0c47c3`).
+- Run the three reported tests first, then adjacent Type Library validation and external typed-interface tests; next run `go test ./internal/typelib ./internal/interpreter`, then full suite.
+- The latest user report was 208 failures with full-suite timeout after 5m15s. No tests have been executed through the GitHub source interface; no pass is claimed. Ignore CI/Actions.
