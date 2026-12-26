@@ -289,8 +289,8 @@ func TestNestedClassMethodPanicRestoresEnclosingMe(t *testing.T) {
 	if got, convErr := result.Int64(); convErr != nil || got != 42 {
 		t.Fatalf("outer method result = %v, %v; want 42", result, convErr)
 	}
-	if ctx.currentObject.Kind() != runtime.EmptyKind {
-		t.Fatalf("top-level current object leaked after nested invocation: %s", ctx.currentObject.Kind())
+	if ctx.currentObject.Kind() != runtime.NothingKind {
+		t.Fatalf("top-level current object was not restored to the Nothing sentinel after nested invocation: %s", ctx.currentObject.Kind())
 	}
 	if ctx.Variables != ctx.rootVariables || ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
 		t.Fatalf("nested class invocation leaked context state: variablesRestored=%t callDepth=%d executeDepth=%d callStack=%d",

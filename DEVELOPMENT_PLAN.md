@@ -10006,3 +10006,25 @@ Commit:
 - 48f2360c — allow same class names across project identities in the registry regression test.
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Follow-up: reconcile 173-failure report (nested class state and cycle cleanup)
+
+- [x] Reconfirm the target branch is `main`; latest observed HEAD before this follow-up: `692cde67159326ac7dcc96f0eedcdc182e29db2f`.
+- [x] Reconcile `TestClassRegistrySupportsExactProjectIdentityLookup`: current `main` explicitly allows the same class name under distinct project identities, verifies exact lookup/construction isolation, and preserves the legacy first-registration lookup. The supplied “expected a clear conflict” failure is from an older test contract/checkout and must not be used to reintroduce a global name conflict.
+- [x] Reconcile `TestNestedClassMethodPanicRestoresEnclosingMe`: `NewEvaluationContext` intentionally initializes `currentObject` to `runtime.Nothing()`; the test already verifies the enclosing instance is restored inside the nested callback. Its final assertion incorrectly expected `EmptyKind`. Align the final assertion with the documented root sentinel, `NothingKind`, without changing runtime behavior.
+- [ ] Investigate and reproduce `TestThreeMutuallyOwnedClassInstancesUnwindWithConcurrentRoots` against current `main`. The recent re-entrant cleanup queue ordering fix (`3db39b3d`) is present, but this concurrent three-node environment-cleanup failure is not yet proven resolved; inspect cleanup dependency ordering and preserve retryable obligations.
+- [ ] Run the two focused class tests plus project identity registry tests, then focused interpreter/runtime suites and full `go test ./... -json -timeout=300s` locally. GitHub editing tools cannot execute Go tests; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Project-scoped duplicate class identity contract | 100% | Current fixture reviewed; reported conflict diagnostic is stale relative to main |
+| Nested class panic root `Me` sentinel assertion | 100% | Test corrected to expect documented `Nothing`; local execution pending |
+| Three-instance concurrent cycle cleanup | 60% | Existing re-entrant queue fix reviewed; current failure still requires focused reproduction |
+| Focused/full Go tests | 0% | Not executable in this GitHub editing environment |
+
+Commits:
+- `3db39b3d` — preserve re-entrant cleanup queue ordering in automation-owned reference cleanup.
+- This follow-up — align nested invocation test with the root `Nothing` sentinel and record the remaining concurrent cleanup investigation.
+
+No CI/Actions results were consulted.
