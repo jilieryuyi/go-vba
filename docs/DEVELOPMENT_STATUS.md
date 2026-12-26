@@ -3064,3 +3064,21 @@ Corrected three tests using the shared fixture contract: clones is the outstandi
 - Multi-target Erase: final cleanup now verifies clones == 0, not equality between live clones and cumulative Release calls.
 
 Files changed in place: class_instance_test.go, environment_test.go, and erase_statement_preflight_test.go. No production code or new test files. Tests not run in this environment; no pass claimed. CI/Actions ignored.
+
+
+## 2026-12-26 — 158-failure report: runtime retry and Static reset fixes
+
+Latest user-provided local test report contains 158 failures; CI/Actions are ignored. The three retained failures were traced and addressed on `main`:
+
+- `TestAutomationOwnedReferenceCellRetryCleanupKeepsReentrantOwnerNewest`: a retry pass previously continued into reentrant work after an older owner failed. It now restores the failed older owners before the newly registered owner and ends the current explicit retry boundary. The following retry therefore processes the newest reentrant owner first.
+- `TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwners`: Commit previously published an older staged value even though a StageBatch partial Clone rollback obligation remained pending. Commit now treats that incomplete atomic batch as uncommitted private state: it retries the partial Clone scope first, then releases staged owners and snapshots by reverse acquisition order.
+- `TestResetModuleStaticLocalsRestartsProcedureStorage`: reset admission now checks both atomic active execution counters and the legacy `executeDepth`/`callDepth` markers.
+
+Source commits:
+- `b8c3b950efe8d6d68527534ebda87a0e72854a13`
+- `cdf4d475102bd9f19d016ed703fe8010cb80e847`
+- `2730894b5b9dac7bb1b2eff0141356271e62ca4e`
+
+Plan update: `59e828f6f23005d12fcf59783655a39cdd185092`.
+
+No local Go tests were run in this GitHub editing environment, so these fixes are implementation-complete but unverified. Do not infer a pass from CI/Actions. Existing test files were reused; no test files were added.
