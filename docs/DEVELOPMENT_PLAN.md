@@ -9200,3 +9200,21 @@ No Go tests were executed through GitHub source access.
 | Full local Go suite | 0% | 0% | Pending |
 
 **Verification boundary:** GitHub source editing and inspection only; this environment cannot execute Go tests. No local test pass is claimed. The reported 298 failures are not treated as one root cause. CI/Actions are intentionally ignored.
+
+
+### 2026-12-26 follow-up — Enforce Variant-array rollback at the decode dispatch site
+
+- [x] Revisited the reported unchanged 6-byte/10-byte failures against current `main`. The previous fix relied on a recursive layout-level predicate; this follow-up makes the active field's failure contract explicit where fixed/dynamic array decoding is dispatched.
+- [x] Added `atomicArrayField` for the current field (`DynamicArray` or fixed Variant array). If that field's decoder returns an error after consuming a recognized prefix, the UDT decoder now returns `nil, 0, error` regardless of the layout-wide predicate result.
+- [x] Retained the recursive layout-level rollback so a layout that contains an atomic array still discards bytes consumed by earlier successful fields when a later field fails.
+- [x] No new test file; the existing malformed recognized-payload matrix in `internal/interpreter/vba_udt_layout_test.go` already covers fixed/dynamic arrays and Random/Binary modes.
+- [ ] Re-run the exact reported test with `-count=1` against this commit. Confirm the three reported Error/LongLong truncation cases and the remaining malformed descriptor matrix.
+- [ ] Run adjacent nested-array/UDT regressions, then interpreter package and full local suite. Ignore CI/Actions.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Current fixed/dynamic Variant-array field rollback | 100% | 0% | Committed; focused test pending |
+| Earlier-field rollback for layouts containing arrays | 100% | 0% | Committed; regression test pending |
+| Focused and package/full-suite verification | 0% | 0% | Pending |
+
+**Verification boundary:** This follow-up is a source-level defensive correction. The supplied test output does not establish whether it was run against the preceding commit or the current checkout. Go tests cannot be executed through the available GitHub source-editing interface; no test pass is claimed. CI/Actions are ignored.
