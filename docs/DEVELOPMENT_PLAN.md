@@ -9604,3 +9604,22 @@ No Go tests were executed through GitHub source access.
 | Focused and full Go tests | N/A | Pending synchronized checkout | 0% |
 
 **Verification boundary:** Current remote `main` was re-read; no Go tests can be run through the GitHub source interface. The repeated output is not accepted as a current-main regression without an exact HEAD. CI/Actions are ignored.
+
+## 2026-12-26 — Fix Write empty-list parsing and reconcile Random/Binary test fixtures
+
+- [x] `internal/parser/statements.go`: `Write #n,` now parses as a valid empty output list when the required comma is followed by newline, EOF, colon, or comment. The parser still rejects a trailing separator after an actual value (for example `Write #n, 1,`). `executeWriteFile` already writes an empty CRLF record for an AST with zero values, so no interpreter behavior change was needed.
+- [x] `internal/interpreter/get_put_file_test.go`: rewrote `TestRandomGetPutHomogeneousArrayAndRejectOversizedRecord` to declare both arrays in VBA source as fixed `Long` arrays. This makes the successful 2-element case exactly 8 bytes and the oversized 3-element case exactly 12 bytes, without accidentally testing host-injected Variant arrays.
+- [x] `internal/interpreter/get_put_file_test.go`: corrected the Binary ANSI Variant String expected bytes to `08 00 80 20 63 61 66 e9`. The two-byte `06 00` length is Random-only; Binary retains the descriptor followed by the ANSI payload. The pre-sized destination remains six ANSI bytes.
+- [ ] Run focused tests: `go test ./internal/parser ./internal/interpreter -run 'TestWriteFileWithoutOutputListWritesEmptyRecord|TestRandomGetPutHomogeneousArrayAndRejectOversizedRecord|TestPutGetVariantStringUsesEvaluationContextANSIFileCodec' -count=1 -v` (adjust package-specific test selection as needed).
+- [ ] Run adjacent parser Write # separator/error cases, Random fixed/dynamic array record-width tests, Binary/Random Variant String codec and cursor tests; then interpreter and full Go tests. Ignore CI/Actions.
+
+| Work item | Implementation/fixture | Source review | Local test verification | Status |
+|---|---:|---:|---:|---|
+| Empty Write # output list grammar | 100% | 100% | 0% | Committed, pending local tests |
+| Random homogeneous array type metadata | 100% | 100% | 0% | Test fixture corrected, pending local tests |
+| Binary ANSI Variant String framing expectation | 100% | 100% | 0% | Test expectation corrected, pending local tests |
+| Interpreter/full Go regression suite | 0% | N/A | 0% | Pending |
+
+**Diagnosis:** The Write # failure exposed a parser gap: the optional output list was treated as mandatory even though an empty list is valid after the required comma. The Random failure was caused by injecting arrays without fixed element declaration metadata, not by a Random record-width defect. The Binary ANSI mismatch was a stale test expectation that still included Random's length prefix. Production serialization rules were not weakened.
+
+**Verification boundary:** Changes were committed to `main` and require local Go test execution; the GitHub source interface does not execute Go tests. No test pass is claimed. CI/Actions are ignored.
