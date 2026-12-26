@@ -740,7 +740,11 @@ func classNamedDefaultMemberCell(context *EvaluationContext, instance *classInst
 			return assignErr
 		},
 	})
-	return bindHostMemberLocationRevision(instance, "(default member)", namedRuntimeArgumentsFromHost(copied), cell), nil
+	revisionArguments := make([]runtime.NamedArgument, len(copied))
+	for i, argument := range copied {
+		revisionArguments[i] = runtime.NamedArgument{Name: argument.Name, Value: argument.Value, Reference: argument.Reference}
+	}
+	return bindHostMemberLocationRevision(instance, "(default member)", revisionArguments, cell), nil
 }
 
 func hasNamedIndexedArgument(arguments []*ast.Argument) bool {
