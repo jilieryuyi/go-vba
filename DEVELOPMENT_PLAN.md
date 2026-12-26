@@ -10597,3 +10597,28 @@ No CI/Actions results were consulted. No test pass is claimed.
 - [ ] User's test runner must synchronize to this exact main commit before the next test report. Suggested local reconciliation: `git fetch origin && git switch main && git reset --hard origin/main && git rev-parse HEAD`; expected HEAD: `89b5e08023463a6ab83bba2039c8cf9d61537425`. Then rerun the three focused tests and full suite.
 - [ ] If the three failures persist at that exact HEAD, provide `git rev-parse HEAD`, `git status --short`, and the current on-disk source around the failing assertions; investigate the new diagnostic rather than reapplying the already committed test change.
 - No source changes in this reconciliation step. The reported 188 count is not treated as validation because all three retained diagnostics match obsolete assertion text. CI/Actions ignored; no test pass is claimed.
+
+
+## 2026-12-26 — Correct Variant-array Property Get ownership accounting
+
+- [x] Recorded the latest user-reported baseline: 185 failing tests. The three retained failures are the direct Variant-array assignment, displaced destination-array replacement, and Resume Next follow-up-error regressions in `internal/interpreter/property_test.go`.
+- [x] Reconfirmed the shared fixture contract in `environment_test.go`: `clones` is the current number of outstanding AddRef clones (incremented by Clone and decremented by successful Close); `releases` is a cumulative successful Release-call counter. Therefore live ownership must be asserted using `clones` directly, never `clones - releases`; after teardown the correct condition is `clones == 0`, not `clones == releases`.
+- [x] Fixed the three reported Variant-array assertions:
+  - direct assignment now checks three live owners (source array, class property field, destination Variant);
+  - replacement now checks zero live owners for the displaced array and three live owners for the replacement array;
+  - Resume Next now checks three live owners after the handled error.
+- [x] Audited and corrected the same invalid counter arithmetic throughout the existing `property_test.go`, including other Property Get/Set and UDT aggregate ownership regressions. All live-count expressions now use the outstanding `clones` field directly; teardown checks require zero outstanding clones. Kept tests in the existing module test file; no new files.
+- [x] No production code changes: the supplied diagnostics show AddRef=3/Release=3 while the fixture's live count is 3, demonstrating the test was subtracting a cumulative Release counter from an already-live counter. This is an assertion/fixture-accounting defect, not evidence of an object ownership leak.
+- [ ] Run focused Property Get ownership tests and the full `go test ./... -json -timeout=300s` locally. Not run in the GitHub editing environment; ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Variant-array direct assignment retains nested object ownership | 100% assertion corrected | Local focused test pending |
+| Variant-array replacement releases displaced object exactly once | 100% assertion corrected | Local focused test pending |
+| Variant-array assignment survives Resume Next error | 100% assertion corrected | Local focused test pending |
+| Audit Property test live-reference counter semantics | 100% corrected in existing `property_test.go` | Local focused test pending |
+| Focused/full Go tests | 0% | Not run in this GitHub editing environment |
+
+Commit: `ef160786a5d3322f13bd3b9f447cd71fd70aeebe` — `test: use live reference counts in property ownership tests`.
+
+No CI/Actions results were consulted. No test pass is claimed.
