@@ -1,3 +1,24 @@
+## 2026-12-27 — Audit diagnostic script against current ParamArray regressions
+
+- [x] Re-fetch the current `main` versions of `scripts/diagnose-go-tests.ps1`, `procedure_paramarray_evaluation_order_test.go`, and `argument_binding_test.go`.
+- [x] Confirm the diagnostic script's focused ParamArray selector `TestProcedureParamArrayRejectsNamedParamArrayBeforeEvaluation` matches the actual test function.
+- [x] Confirm both planner selectors `TestPlanHostProcedureArgumentPositionsSharesProcedureRules` and `TestSourceAndHostArgumentPlanningStayInLockstep` exist in the existing `argument_binding_test.go`; no extra test file is needed.
+- [x] Confirm the script gates behavioral tests on successful Go version/environment, package-discovery, and compile-only preflight; each command writes separate stdout, stderr, and exit-code files.
+- [ ] Execute `scripts/diagnose-go-tests.ps1` on the exact local Windows checkout and provide its ZIP or first-failing-stage raw logs.
+- [ ] Diagnose and fix only the earliest failure established by those logs; then run the focused regressions, affected package, and full local suite.
+
+| Work item | Repository audit / preparation | Local runtime evidence | Progress |
+|---|---:|---:|---:|
+| Focused test-name consistency | Complete | Not required for static selector audit | 100% |
+| Diagnostic preflight and capture review | Complete | Pending local execution | 100% / 0% |
+| Root cause of exit-1 / zero-test report | No reproducible cause | Raw logs unavailable | 0% |
+| Evidence-based source or test fix | Not justified yet | Pending root cause | 0% |
+| Focused, package, and full-suite verification | Commands prepared | Not run in this remote session | 0% |
+
+No production behavior or test expectation was changed: the repeated wrapper summary still does not identify a compiler error, package error, or failing test. Keep related tests in their existing module test files. No Go test pass is claimed. CI/Actions remain ignored.
+
+---
+
 
 
 ## 2026-12-27 — Latest repeated zero-test full-suite exit
