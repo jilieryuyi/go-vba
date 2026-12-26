@@ -12759,3 +12759,12 @@ Latest user-supplied local result: `go test ./... -json -timeout=300s` failed wi
 | Unknown ByRef writeback failure | Non-owning cell lacked independent COM lease | 100% | 0% | Fix committed; Windows tests pending |
 | Unknown pending Release panic | Panic left wrapper permanently in closing state | 100% | 0% | Fix committed; retry test pending |
 | Windows runtime/full suite | Requires Windows/amd64 test host | — | 0% | Pending |
+
+## 2026-12-26 — Fix MapError compile regression
+
+- [x] Followed the reported package-level compile error to the HostError fallback in MapError: a prior cleanup removed the isDirectHost declaration but left its old conditional use behind.
+- [x] Removed the stale direct-vs-wrapped branch. Both nested-mapping and fallback paths now preserve the full outer error chain in mappedHostCause while exposing the provider's original Cause text.
+- [x] Commit: 19c976bc — fix(runtime): remove stale HostError cause branch.
+- [x] Re-fetched the updated source from main and confirmed the undefined identifier is no longer referenced.
+- [ ] Compile and run internal/runtime tests locally, then rerun go test ./....
+- The supplied current result is a compile failure with zero test cases executed; no local compilation is available in this session. No test pass is claimed and CI/Actions were not consulted.
