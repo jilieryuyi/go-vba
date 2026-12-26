@@ -1,3 +1,24 @@
+## 2026-12-26 — Re-triage Windows marker root and interpreter ownership regressions
+
+Latest user-provided local result: go test ./... -json -timeout=300s failed with 139 tests. The three retained failures are:
+- Windows root replacement was accepted by publishRecoveryLeaseMarkerAtRoot.
+- Host typed-object array CAS conflict still leaks one owned clone (AddRef=5, Release=4).
+- Failed Class_Initialize cleanup still makes duplicate Static/field Release attempts (fieldA/B=3, staticA/B=4).
+
+### Source findings
+
+- [x] Windows marker publisher path: it validates names and then relies on openHostArgumentTransactionStoreDirectory(root, expected); that delegates to openHostArgumentTransactionStoreDirectoryPlatform. The Windows identity check currently uses os.SameFile plus the captured Win32FileAttributeData.CreationTime. The observed replacement-root acceptance is consistent with immediate directory-ID reuse and creation-time granularity/collision. This is a root-identity capture weakness shared by the marker reader/remover/publisher, not a publisher-only check. A robust fix likely needs a root identity captured while the original directory is still open (rather than trying to strengthen the same late path lookup); changing only the publisher would leave the sibling operations exposed.
+- [x] Host object array staging: each location is staged once by the canonical identity key; initializeOwned creates original/current owned snapshots; each assignment clones a candidate and successful publications move the prior stage value into retired. closeOwned drains source snapshots, current/original, and retired variants and retains only failed values for retry. The observed ID-specific attempt counts show both injected replacement Release failures were retried, while one of the five acquired clones never reached a Release callback. No cleanup counter or test expectation was changed. Next trace should instrument/inspect the two successive array write snapshots and determine which candidate clone is not represented by the stage's retired/current ownership set.
+- [x] Failed initializer cleanup: retainInitializationFrame currently has no call site in class_runtime.go; the retained frame list is therefore not populated by the constructor path found so far. Disposal explicitly visits registered Static environments, then releases any retained caller-side initializer arguments, then closes field locals without recursively retrying registered Static children during constructor rollback. The observed extra Static callbacks likely originate below this top-level ordering (e.g. a Static Environment's own descendant/owner cleanup or an independent teardown registration). Continue by tracing the exact Static/activation Environment parent-child graph and each failed variable cleanup queue; do not merely reduce retries or loosen assertions.
+- [x] Tests: no Go tests were run in this editing session. No production code or test assertions were modified in this triage pass.
+
+### Next implementation targets
+
+1. Introduce a stable Windows transaction-store root identity captured before path replacement and use it consistently for marker publish/read/remove and other root-relative operations; add a deterministic Windows regression test for immediate replacement.
+2. Trace Host array candidate ownership across the first and second indexed assignment, including any CloneOwnedObjectReferencesFor rollback handle, and ensure every successful clone has exactly one cleanup owner.
+3. Trace Static local Environment descendants and per-variable pending cleanup state through constructor rollback and subsequent Context.Close; ensure a failed Release is attempted once per lifecycle pass and successful siblings are not revisited.
+
+---
 ## 2026-12-26 — Correct Windows COM retry fixture IID and vtable stability
 
 Latest user-provided local result: `go test ./... -json -timeout=300s` failed with 136 tests. The three retained failures are Windows/amd64 COM fixture tests. CI/Actions remain out of scope.
