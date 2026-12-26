@@ -9220,3 +9220,25 @@ No speculative source or test change was made. Existing same-module test ownersh
 | Focused/full Go tests | Awaiting local execution | 0% |
 
 - [x] Follow-up refinement: Date reconstruction uses the fractional-second layout supported by `runtime.CDate` so sub-second precision is retained instead of truncating Date values to whole seconds. Commit: `2b89676637c3c426904fbaa5b25866e94d7e1552`.
+
+## 2026-12-26 — Reconcile repeated 220-failure report with current file-I/O fixes
+
+- [x] Recorded the latest supplied local result: 220 failing tests; the three retained failures are still the same Spc width wrapping, typed Input # Date assignment, and empty Write # record cases.
+- [x] Verified remote main currently ends at 3003a7c7bff3b6b3113998c35b59349752456ad8.
+- [x] Re-fetched the exact current source files and confirmed the three corresponding fixes are present:
+  - internal/interpreter/builtin_file_io.go: WritePrintSpacesFileNumber preserves the full requested count and delegates wrapping to WriteLineFileNumber; no modulo reduction remains.
+  - internal/interpreter/context.go: variantLiteralExpression has an explicit runtime.DateKind branch that reconstructs the Date through CDate; executeInputFile uses this helper after declared-type coercion.
+  - internal/parser/statements.go: parseWriteFileStatement accepts a terminal newline/EOF/colon/comment immediately after the required comma as an empty record, while still rejecting missing interior fields.
+- [x] Confirmed the existing regression tests are already grouped in internal/interpreter/get_put_file_test.go; no additional test file or duplicate test was added.
+- [ ] Reconcile the failing local checkout with remote main: run git fetch origin && git checkout main && git pull --ff-only origin main, then capture git rev-parse HEAD and git status --short. The supplied observations (Spc count reduced to the remainder, Date subtype rejected by the helper, and newline rejected after the Write comma) match behavior that the current source no longer contains.
+- [ ] Run the three focused tests with cache disabled: go test ./internal/interpreter -run '^(TestPrintSpcSpacesWrapAtWidthBoundary|TestInputFileCoercesFieldsToDeclaredVariableTypes|TestWriteFileWithoutOutputListWritesEmptyRecord)$' -count=1 -v.
+- [ ] If those pass, run go test ./internal/parser -run '^TestWriteInputParserRejectsMissingFields$' -count=1 -v, then go test ./... -json -timeout=300s. CI/Actions remain ignored.
+
+| Work item | Current main source review | Local test verification | Status |
+|---|---:|---:|---|
+| Spc count across Width boundary | 100% | 0% | Fix present; reported behavior indicates stale/different checkout |
+| Input # Date typed destination | 100% | 0% | Fix present; reported error is inconsistent with current helper |
+| Empty Write # record grammar | 100% | 0% | Fix present; reported parser diagnostic is inconsistent with current parser |
+| Exact-head focused/full tests | 0% | 0% | Pending execution in a Go-enabled checkout |
+
+**Verification boundary:** GitHub source and commit history were inspected. This environment did not execute Go tests; no test pass is claimed. No duplicate code changes were made because the supplied failures do not identify a new defect in the current main source.
