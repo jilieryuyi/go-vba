@@ -10524,3 +10524,28 @@ Latest user-provided report: 152 failing tests. The visible failures cover BSTR 
 | BSTR rollback order | 100% | 100% | 0% | Test corrected; pending |
 | Event Sink allocation dependency | 100% | 100% | 0% | Implemented; pending |
 | Commit snapshot cleanup | 55% | 0% | 0% | Open |
+
+
+## 2026-12-26 — Atomic Event Sink name lookup; continue lifecycle cleanup regressions
+
+Latest user-provided local baseline: 151 failing tests. The three retained failures are:
+- TestNativeAutomationEventSinkResolvesNamesCaseInsensitively: a valid first name was written into caller output before a later NULL name failed.
+- TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures: Static/field Release callbacks are attempted more than once during constructor rollback, and retry/caller teardown ordering is duplicated.
+- TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwners: Commit retries the partial Clone rollback but does not invoke the retained staged/snapshot owner Release callbacks.
+
+CI/Actions are ignored.
+
+- [x] Fixed nativeEventGetIDsOfNamesCore to resolve all requested names into a private temporary DISPID slice and copy it to caller memory only after every name succeeds. On any failure, the caller's output remains entirely DISPID_UNKNOWN; parameter lookup uses the privately resolved member DISPID.
+- [x] Reused the existing automation_event_sink_windows_test.go regression; no new test file was created.
+- [ ] Trace why failed Class_Initialize teardown invokes the Static/field cleanup obligations twice in one rollback and preserve one retry per failed owner. Existing class_runtime.go explicitly visits Static subtrees before releasing separate ByVal argument bindings; verify the ownership graph before changing cleanup order.
+- [ ] Trace why Commit's clone-only retry/isolated private-owner close skips staged and begin-time snapshot callbacks. Preserve descending acquisition order and do not treat owners as clean merely because another owner shares an underlying COM identity.
+- [ ] Run the three focused tests, then Runtime and Interpreter package tests and full go test ./... -json -timeout=300s locally. This GitHub editing environment cannot execute Go tests; no test pass is claimed.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Event Sink GetIDsOfNames output atomicity | 100% | 100% | 0% | Fixed; Windows local test pending |
+| Failed Class_Initialize cleanup duplication | 60% | 0% | 0% | Open; ownership graph investigation |
+| Owned-reference Commit staged/snapshot release | 60% | 0% | 0% | Open; cleanup claim investigation |
+| Focused and full Go tests | N/A | 0% | 0% | Pending local execution |
+
+Commit: 28de07006239b5125eec83e34819c1528a8952e3 — make Event Sink GetIDsOfNames output atomic.
