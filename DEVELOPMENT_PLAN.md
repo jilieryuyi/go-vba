@@ -12577,3 +12577,11 @@ Latest user-provided local run: `go test ./... -json -timeout=300s` timed out af
 | FACILITY_CONTROL HRESULT mapping | 100% | 0% | Implemented; regression added |
 | Unknown negative Error(number) rejection | 100% | 0% | Preserved; regression updated |
 | Interpreter/full-suite verification | 0% | 0% | Pending local execution |
+
+
+### Follow-up correction — FACILITY_CONTROL fixture value
+
+- [x] Corrected the new interpreter regression's sample from `-2147221493` (HRESULT `0x8004000B`, FACILITY_ITF) to `-2146828277` (HRESULT `0x800A000B`, FACILITY_CONTROL, VBA error 11). The earlier fixture did not exercise the intended FACILITY_CONTROL branch.
+- [x] Confirmed the runtime's existing `TestVBAErrorNumberFromHRESULT` already covers FACILITY_CONTROL overflow/type-mismatch values and zero-code rejection; no duplicate runtime test was added.
+- [ ] Execute `TestErrorFunctionMapsKnownAutomationHRESULTsToVBACatalog`, the Error builtin protocol test, and the interpreter package locally. Source inspection is not a substitute for execution.
+- The three reported HRESULT failures should be rechecked against the committed implementation; the report predates or does not demonstrate execution of the current commit. No test pass is claimed.
