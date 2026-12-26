@@ -10411,3 +10411,26 @@ Latest user-provided local report remains 158 failing tests. The three retained 
 | Focused and full Go tests | N/A | 0% | 0% | Pending |
 
 **Commits:** `2c364ba711fcd43ee2736050b1a518cd70c75b49` (Close uses atomic admission); `42fa4846894d94d084818037e329ed120e149281` (Host recovery checks legacy markers); `a4cadbb0bc6b142f1c069103710d1f4fd972a6b3` (clarify guard contract).
+
+
+## 2026-12-26 — Runtime close handoff and transaction snapshot retention
+
+Latest user-provided local report: 156 failing tests. The three retained diagnostics were reviewed against the current `main` source.
+
+- `TestAutomationOwnedReferenceCellReentrantOwnerReleaseFailureIsRetryable`: a concurrent `Close` arriving while `RetryCleanup` owns the cleanup gate publishes the former cell owner into the active retry queue. The active pass now records that terminal handoff and drains callback-published newer owners before returning, joining both active-owner and reentrant-owner failures. The ordinary explicit-retry boundary remains unchanged when Close did not arrive during that pass.
+- `TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwners`: Commit now retains staged and begin-time snapshot owners in their transaction ownership sets while retrying the newer partial-Clone rollback scope. It transfers those owners to isolated cleanup only after the clone-only retry boundary, preventing the clone pass from adopting/pruning them as orphaned reservations before their Release callbacks run.
+- `TestEvaluationContextRejectsHostByRefRecoveryDuringExecution`: the current `main` implementation of `RetryHostByRefCompensations` already checks both `executeDepth` and `callDepth`, in addition to atomic execution counters. The supplied failure is inconsistent with the currently fetched source and may have come from a checkout that did not include the Host-recovery guard commit `42fa4846894d94d084818037e329ed120e149281`. Keep this item pending confirmation from a test run against the latest `main`; do not weaken or remove the guard.
+
+- [x] Distinguish Close-during-retry handoff from ordinary reentrant retry ordering.
+- [x] Keep transaction-private owners reachable until the partial-Clone retry phase has completed.
+- [x] Confirm Host recovery legacy depth checks are present on current `main`.
+- [ ] Run the three retained tests against latest `main`, then Interpreter/Runtime packages and the full suite. No Go test execution is available in the GitHub editing environment; CI/Actions are ignored.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Cell Close during active RetryCleanup | 100% | 100% | 0% | Implemented; tests pending |
+| Commit staged/snapshot owner handoff after clone retry | 100% | 100% | 0% | Implemented; tests pending |
+| Host ByRef recovery execution guard | 100% | 100% | 0% | Present on main; user checkout confirmation pending |
+| Focused and full Go tests | N/A | 0% | 0% | Pending |
+
+**Commits:** `26271c9ba42d3545fd6b491a452a7ecd61c919c7` (runtime handoff and Commit owner timing); `69a3f0e55be2b1329177dcdd22d57247bda58db2` (clear one-shot Close handoff marker).
