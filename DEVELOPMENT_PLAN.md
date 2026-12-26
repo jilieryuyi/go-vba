@@ -1,3 +1,32 @@
+## 2026-12-26 — Reconcile repeated Random EOF/short-Put failures with latest main
+
+The repeated report still shows the exact pre-fix observations (empty-file Get leaves cursor at 4; short Put grows a 10-byte file to 12 bytes). A fresh fetch of current remote main confirms:
+- `GetFileRecord` obtains the physical size and clamps `readOffset` to EOF when the requested record begins beyond EOF.
+- `PutFileRecord` writes only the payload and advances the cursor with Seek; it no longer calls `extendVBAFileForSeek` for a short payload.
+- The corresponding tests and their expected values are present unchanged on current main.
+
+These reported values are therefore inconsistent with the current source path. Do not add another production change or alter the assertions until the test workspace's exact commit and working-tree state are known. The repeated report likely comes from an older checkout or stale test binary/source tree; this remains a diagnosis, not a verified cause.
+
+### BQ. Verify repeated Random EOF/short-Put report against current main
+
+- [x] Re-fetch current `binary_file_io.go` and verify the EOF-clamped Get path.
+- [x] Re-fetch current `binary_file_io.go` and verify short Put no longer extends to the full record boundary.
+- [x] Re-fetch the focused tests and confirm their expected EOF, file bytes, and cursor values.
+- [ ] Require the test workspace to fetch/reset to latest `origin/main` and report `git rev-parse HEAD`, `git status --short`, and diffs for `binary_file_io.go` and `builtin_file_io_test.go`.
+- [ ] Re-run the two focused tests with `-count=1` after a clean test-cache and include the exact HEAD in the output.
+- [ ] If the latest commit reproduces, capture the complete focused test output and inspect the actual runtime stream implementation and test binary provenance before changing code.
+- [ ] Collect complete diagnostics for the other 33 failures from the same fresh full-suite run.
+
+| Work item | Remote-main status | Runtime verification | Progress |
+|---|---|---|---:|
+| Empty-file Random Get cursor | Read offset clamps to physical EOF | Report contradicts current source; checkout verification pending | Source review 100%; runtime 0% |
+| Short Random Put extent | No full-record extension; payload controls physical growth | Report contradicts current source; checkout verification pending | Source review 100%; runtime 0% |
+| Other 33 failures | Details omitted | Pending fresh complete diagnostics | 0% |
+
+No Go tests were executed in this GitHub editing session. CI/Actions remain ignored; no test pass is claimed.
+
+---
+
 ## 2026-12-26 — Correct Random Get beyond EOF and short Put extension
 
 The latest test report identifies two concrete Random-mode boundary defects in `binary_file_io.go`:
