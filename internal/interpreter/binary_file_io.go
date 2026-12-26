@@ -7,6 +7,8 @@ import (
 	"math"
 )
 
+var errInvalidVBAStreamPosition = errors.New("invalid current seek position")
+
 // SetRandomRecordLength configures the fixed record size for a file opened in
 // Random mode. VBA's Open ... Len clause will be wired to this primitive by
 // the statement executor; keeping the layout explicit avoids Go struct ABI
@@ -68,7 +70,7 @@ func seekVBAStreamCurrent(stream VBAFileStream) (int64, error) {
 		return 0, err
 	}
 	if position < 0 {
-		return 0, fmt.Errorf("invalid current seek position %d", position)
+		return 0, fmt.Errorf("%w %d", errInvalidVBAStreamPosition, position)
 	}
 	return position, nil
 }
