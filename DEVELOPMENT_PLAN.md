@@ -9544,3 +9544,23 @@ Commit:
 - 7d5a1e40 — reject ReleaseObject reentry while class disposal is active.
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Strengthen ReleaseObject guard for active Class_Terminate (189-failure follow-up)
+
+- [x] The prior guard checked only disposing, but the repeated regression report shows that this marker alone did not reliably cover the callback admission window in the reported execution. ReleaseObject now rejects when either disposing or terminating is set, under referenceMu, before the active-invocation deferral.
+- [x] terminating is set immediately before invoking the one-shot Class_Terminate callback and remains set through its nested source-language calls. It therefore provides the lifecycle-specific guard for both same-instance reentrancy and concurrent ReleaseObject while the callback is blocked. disposing continues to cover the broader teardown phase.
+- [ ] Re-run TestConcurrentReleaseRunsClassTerminateExactlyOnce and TestClassTerminateReentrantReleaseOfSameInstanceIsRejectedWithoutDeadlock; verify the second/nested call observes the lifecycle sentinel and the terminator still executes once.
+- [ ] Re-run TestEvaluationContextCloseContainsCircularClassTerminateRelease and adjacent Context.Close retry/cross-instance disposal tests.
+- [ ] Run go test ./... -json -timeout=300s on current main. Tests cannot be executed in this GitHub editing environment; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| ReleaseObject lifecycle admission guard | Checks disposing and terminating before deferral; focused verification pending | 98% |
+| Concurrent/reentrant/circular Class_Terminate regressions | Code path hardened; focused verification pending | 95% |
+| Focused/adjacent/full Go verification | Not run in this GitHub editing environment | 0% |
+
+Commit:
+- 5132af0e — reject ReleaseObject while Class_Terminate is active.
+
+No CI/Actions results were consulted.
