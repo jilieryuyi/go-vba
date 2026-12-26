@@ -4210,3 +4210,23 @@ Commits: `62223bcc`, `c24391c3`, `bcbcaf48`.
 | Native VT_DECIMAL rejection | 100% | 0% | 100% |
 | Focused tests | 0% | 0% | 0% |
 | Full suite | 0% | 0% | 0% |
+
+
+## 2026-12-26 — Follow-up: native ByRef Decimal rejection and Property Put diagnostic shape
+
+The latest local report exposed three assertions in the current Windows runtime tests:
+- `TestNativeAutomationByRefRejectsUnsupportedTypes`: native ByRef scalar whitelist still included VT_DECIMAL. Removed it, along with its special allocation sizing and native write branch. DECIMAL is now rejected by descriptor validation before native allocation.
+- `TestFormatAutomationArgumentErrorIncludesResolvedParameterContext`: formatter emitted the formal name for a property-value slot. Property-value slots now omit the formal name and retain the explicit `property value` role plus direction/optional metadata.
+- `TestInvokeNativeAutomationDispatchResolvesPropertyPutValuePUArgErr`: uses the same formatter path and receives the corrected property-value diagnostic. Ordinary named-argument formatting is unchanged.
+
+All related regressions remain in the existing runtime test files; no new test file was added.
+
+| Work item | Source implementation | Local verification | Status |
+|---|---:|---:|---|
+| VT_DECIMAL ByRef rejection | 100% | 0% | Implemented; pending Windows run |
+| Property Put diagnostic formatting | 100% | 0% | Implemented; pending Windows run |
+| Ordinary named parameter diagnostics | Preserved | 0% | Pending Windows run |
+| Focused runtime tests | 0% | 0% | Blocked by disk exhaustion |
+| Full Go suite | 0% | 0% | Blocked by disk exhaustion |
+
+The same report also shows `E:\\go-build` returning “There is not enough space on the disk”. This is an independent environment blocker; no tests beyond the reported assertions can be treated as verified. Ignore CI/Actions.
