@@ -1869,19 +1869,26 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	}
 
 	ownersToClose := make([]*AutomationOwnedValue, 0, len(tx.staged)+len(tx.snapshots))
-	// Use the already identity-sorted cell list rather than ranging over maps.
-	// Release callbacks are observable external code, so cleanup order must not
-	// vary with Go's randomized map iteration.
-	for _, cell := range cells {
-		next := tx.staged[cell]
-		if next == nil { continue }
-		if old := cell.owner; old != nil { ownersToClose = append(ownersToClose, old) }
-		cell.owner = next
-		cell.version++
-		// Ownership has moved from the transaction to the cell. It is no
-		// longer a transaction cleanup candidate, so discard its sequence.
-		delete(tx.pendingOrder, next)
-		tx.staged[cell] = nil
+	// A failed partial Clone means the most recent StageBatch never committed
+	// its atomic replacement set. Finalize the transaction by retrying that
+	// rollback scope and releasing all still-private staged/snapshot owners;
+	// do not publish an earlier partial staged view into the cells.
+	failedStageBatch := len(tx.pendingCloneCleanup) != 0
+	if !failedStageBatch {
+		// Use the already identity-sorted cell list rather than ranging over maps.
+		// Release callbacks are observable external code, so cleanup order must not
+		// vary with Go's randomized map iteration.
+		for _, cell := range cells {
+			next := tx.staged[cell]
+			if next == nil { continue }
+			if old := cell.owner; old != nil { ownersToClose = append(ownersToClose, old) }
+			cell.owner = next
+			cell.version++
+			// Ownership has moved from the transaction to the cell. It is no
+			// longer a transaction cleanup candidate, so discard its sequence.
+			delete(tx.pendingOrder, next)
+			tx.staged[cell] = nil
+		}
 	}
 	for i := len(cells)-1; i >= 0; i-- { cells[i].mu.Unlock() }
 	automationOwnedReferenceCommitMu.Unlock()
@@ -1897,9 +1904,9 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	tx.reserveCleanupOrderLocked(ownersToClose)
 	tx.mu.Unlock()
 	// Commit is the terminal boundary for an eligible partial Clone rollback.
-	// Clone scopes and owner wrappers share one acquisition sequence: a
-	// partial Clone created after Begin/Stage is newer than the staged owner
-	// and begin-time snapshots, so retry it before releasing those older owners.
+	// When StageBatch failed, its partial Clone scope is newer than all still-
+	// private staged owners and begin-time snapshots. Retry it first, then close
+	// those older owners in reverse acquisition order without publishing them.
 	_, cloneRetryErr := tx.retryCleanupStatusMode(true, false)
 	// Keep Commit's published-owner cleanup isolated from rejected Stage calls
 	// made re-entrantly by a provider Release callback. Once the original batch
