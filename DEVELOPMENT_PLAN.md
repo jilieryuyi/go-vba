@@ -9900,3 +9900,23 @@ No CI/Actions results were consulted.
 | Preserve `ErrClassRegistryBusy` through interface-registration wrapping | 100% | Pending focused test |
 | Reference-aware prebinding for named default Property Let/Set ByRef indices | 100% | Pending focused tests |
 | Interpreter and full-repository Go tests | 0% | Not run |
+
+
+## 2026-12-26 — Follow-up: missing Implements contract classification and default getter fixture semantics (163-failure report)
+
+- [x] Wrap the missing/non-Class Implements target diagnostic with ErrInvalidInterfaceImplementation, matching the existing registration contract and allowing callers/tests to classify the failure with errors.Is.
+- [x] Correct the named default Property Let/Set regression fixtures so the Property Get index parameter is ByVal while the corresponding Let/Set index parameter remains ByRef. The post-write assertions read item(4) / item(7) using integer literals; ByRef literal rejection is intentional in the source-level argument binder, so the getter must not declare an unnecessary ByRef index. The setter still verifies real caller-storage write-back.
+- [ ] Run TestImplementsRequiresRegisteredInterfaceContract and TestClassDefaultPropertyLetAndSetBindNamedByRefIndexArguments (Let/Set).
+- [ ] Run adjacent Implements registration and default-member tests, then interpreter package and full repository Go tests. Go tests are not executable in this GitHub editing environment; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Missing Implements target error classification | 100% | Pending focused test |
+| Default Property Get fixture uses ByVal literal-compatible index; Let/Set remain ByRef | 100% | Pending focused tests |
+| Interpreter and full-repository Go tests | 0% | Not run |
+
+Commits:
+- 172ac497 — classify missing Implements contracts.
+- 2f15810 — declare default Property Get fixture indices ByVal.
+
+No CI/Actions results were consulted.
