@@ -10502,3 +10502,21 @@ No CI/Actions results were consulted.
 | Lifecycle and concurrent-cycle regression suite | 0% | Awaiting local test output |
 
 No CI/Actions results were consulted.
+
+## 2026-12-26 — Propagate skipped child retries and retain failed class disposal
+
+- [x] Changed CloseOwnedSubtree so a previously attempted, still-incomplete child contributes ErrEnvironmentCleanupPending instead of being silently skipped as success.
+- [x] Made any child cleanup error a hard parent-local cleanup barrier for that pass. Parent-owned cells remain intact until a later pass completes all child scopes.
+- [x] Require cleanupErr == nil before class disposal marks an instance disposed or unregisters its context cleanup obligation. An empty-looking registry is not sufficient after a Release/detach error.
+- [ ] Verify TestCloseOwnedSubtreeDefersFailedChildRetryUntilLaterPass and the two failed-Class_Initialize lifecycle tests; investigate the remaining Static reference-count mismatch independently.
+- [ ] Run concurrent mutual-reference cycle cleanup and the full Go suite locally. Go tests are not run in the GitHub editing environment; ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Skipped-child pending propagation | 100% | Committed; local test pending |
+| Parent cleanup barrier after child error | 100% | Committed; local test pending |
+| Keep class instance registered after disposal error | 100% | Committed; local test pending |
+| Static local retained-reference count | Investigation ongoing | Not yet resolved |
+| Focused/full Go tests | 0% | Not run in this GitHub editing environment |
+
+No CI/Actions results were consulted.
