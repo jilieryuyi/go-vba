@@ -75,7 +75,7 @@ func (c *EvaluationContext) registerBuiltInFunctions() error {
 			return value.Clone(), nil
 		},
 		"Array": func(args []runtime.Variant) (runtime.Variant, error) {
-			return buildOwnedArrayResult(args, int64(c.Options.Base))
+			return buildOwnedArrayResult(c, args, int64(c.Options.Base))
 		},
 		"IIf": builtinIIf,
 		"Choose": builtinChoose,
