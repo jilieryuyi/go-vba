@@ -9299,3 +9299,22 @@ No Go tests were executed through GitHub source access.
 | Interpreter/full-suite verification | 0% | N/A | 0% | Pending |
 
 **Verification boundary:** The source path now returns zero for the reported dynamic Variant-array malformed payloads. GitHub source access cannot execute Go tests; no pass is claimed. CI/Actions remain ignored.
+
+
+### 2026-12-26 follow-up — Report only complete UDT members on scalar EOF (271 failures reported)
+
+- [x] Traced `truncated_LongLong/Binary` and `truncated_Decimal/Random|Binary` to the UDT-level EOF accounting branch. Scalar decoders can return a non-zero `consumed` count together with `io.ErrUnexpectedEOF`; those bytes belong to the incomplete current field and must not be included in the completed UDT prefix.
+- [x] Changed the ordinary fixed-layout EOF path to return `offset` only when `offset > 0`. `offset` advances exclusively after a field has decoded successfully, so it represents the complete-member prefix. If the first field is truncated, return zero. Descriptor-driven dynamic/fixed Variant-array layouts remain atomic and return zero for any member failure.
+- [x] Kept the change in `internal/interpreter/vba_udt_layout.go`; no new test files.
+- [ ] Run `TestVBAUDTStreamScalarFieldNumericMalformedPayloadMatrix` and verify all truncated numeric payloads report consumed 0 when the first field fails.
+- [ ] Re-run nested UDT truncation tests with a valid leading field; expected consumed count is the leading complete-field prefix only, never bytes from the truncated nested/scalar member.
+- [ ] Run interpreter package and full local suite. Ignore CI/Actions.
+
+| Work item | Implementation | Source verification | Local verification | Status |
+|---|---:|---:|---:|---|
+| Scalar numeric EOF rollback | 100% | 100% | 0% | Committed; tests pending |
+| Complete-member-only EOF prefix accounting | 100% | 100% | 0% | Committed; tests pending |
+| Dynamic/fixed Variant array atomic rollback | 100% | 100% | 0% | Previously committed; regression pending |
+| Interpreter/full-suite verification | 0% | N/A | 0% | Pending |
+
+**Verification boundary:** GitHub source confirms that only previously completed members contribute to the returned EOF prefix. No local Go tests have been executed in this environment; no pass is claimed.
