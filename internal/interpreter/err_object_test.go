@@ -1580,6 +1580,41 @@ func TestErrClearInsideResumeNextHandlerPreservesLastRaisedError(t *testing.T) {
 }
 
 
+// TestErrorHRESULTArgumentConversionStages separates expression evaluation,
+// CLng conversion, HRESULT classification, and builtin invocation so an
+// Overflow regression identifies the first failing boundary.
+func TestErrorHRESULTArgumentConversionStages(t *testing.T) {
+	cases := []struct {
+		name       string
+		expression string
+		want       int64
+		wantNumber int
+	}{
+		{name: "dispatch type mismatch", expression: "-2147352571", want: -2147352571, wantNumber: 13},
+		{name: "dispatch division by zero", expression: "-2147352558", want: -2147352558, wantNumber: 11},
+		{name: "class not registered", expression: "-2147221164", want: -2147221164, wantNumber: 429},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			value, err := ctx.Evaluate(parseExpressionForContext(tc.expression))
+			if err != nil { t.Fatalf("evaluate signed expression %s: %v", tc.expression, err) }
+			got, err := value.Int64()
+			if err != nil || got != tc.want { t.Fatalf("signed expression value = %d, %v; want %d", got, err, tc.want) }
+			converted, err := runtime.CLng(value)
+			if err != nil { t.Fatalf("CLng(%s): %v", tc.expression, err) }
+			convertedNumber, err := converted.Int64()
+			if err != nil || convertedNumber != tc.want { t.Fatalf("CLng(%s) = %d, %v; want %d", tc.expression, convertedNumber, err, tc.want) }
+			mapped, ok := runtime.VBAErrorNumberFromHRESULT(convertedNumber)
+			if !ok || mapped != tc.wantNumber { t.Fatalf("VBAErrorNumberFromHRESULT(%d) = %d, %t; want %d", convertedNumber, mapped, ok, tc.wantNumber) }
+			result, err := ctx.builtinError([]runtime.Variant{converted})
+			if err != nil { t.Fatalf("builtinError(%d): %v", convertedNumber, err) }
+			if _, err := result.Text(); err != nil { t.Fatalf("read builtinError result: %v", err) }
+			if _, err := ctx.Evaluate(parseExpressionForContext("Error("+tc.expression+")")); err != nil { t.Fatalf("evaluate public Error(%s): %v", tc.expression, err) }
+		})
+	}
+}
+
 func TestErrorFunctionMapsKnownAutomationHRESULTsToVBACatalog(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	tests := []struct {
