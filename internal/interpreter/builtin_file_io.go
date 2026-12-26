@@ -1036,13 +1036,9 @@ func (c *EvaluationContext) SeekFileNumber(number int, position *int64) (int64, 
 		return 0, runtime.ErrOverflow
 	}
 	if position != nil && file.mode == VBAFileBinary {
-		// A normal explicit Seek publishes its new zero-based byte position.
-		// If an earlier failed Seek already preserved Loc, however, a retry
-		// only repairs the provider cursor and must not publish that cursor as
-		// a completed Get/Put boundary.
-		if !file.binaryLocPreserved {
-			file.lastLoc = current
-		}
+		// Binary Loc reports the last completed Get/Put boundary, not the
+		// provider cursor selected by Seek. Preserve that logical position
+		// after every explicit reposition, including the first successful one.
 		file.binaryLocPreserved = true
 	}
 	return current + 1, nil
