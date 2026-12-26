@@ -5472,7 +5472,8 @@ func TestFileNumberReadAndWriteRejectInvalidProviderCounts(t *testing.T) {
 func TestLineInputRejectsInvalidProviderReadCounts(t *testing.T) {
 	for _, count := range []int{-1, 2} {
 		t.Run(fmt.Sprintf("count_%d", count), func(t *testing.T) {
-			ctx, _ := newFileIOContext()
+			ctx, fs := newFileIOContext()
+			fs.files["invalid-line-read-count.txt"] = &memoryVBAStream{}
 			if err := ctx.OpenFileNumber(68, "invalid-line-read-count.txt", VBAFileInput, VBAFileRead); err != nil {
 				t.Fatal(err)
 			}
@@ -5778,6 +5779,33 @@ func TestLocUsesModeSpecificPositionUnits(t *testing.T) {
 	})
 }
 
+type strictEOFVBAStream struct {
+	VBAFileStream
+}
+
+func (s strictEOFVBAStream) Read(p []byte) (int, error) {
+	position, err := s.VBAFileStream.Seek(0, io.SeekCurrent)
+	if err != nil {
+		return 0, err
+	}
+	size, err := s.VBAFileStream.Size()
+	if err != nil {
+		return 0, err
+	}
+	if position >= size {
+		return 0, io.EOF
+	}
+	remaining := size - position
+	if remaining < int64(len(p)) {
+		n, readErr := s.VBAFileStream.Read(p[:int(remaining)])
+		if readErr != nil && !errors.Is(readErr, io.EOF) {
+			return n, readErr
+		}
+		return n, io.EOF
+	}
+	return s.VBAFileStream.Read(p)
+}
+
 func TestRandomLOFEOFAndPositionQueriesAtPartialAndBeyondEOF(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	path := "random-lof-eof-position.dat"
@@ -5785,6 +5813,10 @@ func TestRandomLOFEOFAndPositionQueriesAtPartialAndBeyondEOF(t *testing.T) {
 	if err := ctx.OpenFileNumber(86, path, VBAFileRandom, VBAFileRead); err != nil {
 		t.Fatal(err)
 	}
+	// The in-memory filesystem stream zero-fills reads at EOF. Wrap it with
+	// strict io.Reader EOF behavior so this test exercises a physical short read.
+	file := ctx.openFiles[86]
+	file.stream = strictEOFVBAStream{VBAFileStream: file.stream}
 	if err := ctx.SetRandomRecordLength(86, 4); err != nil {
 		t.Fatal(err)
 	}
