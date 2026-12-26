@@ -22696,3 +22696,27 @@ Commits: `6b87c5c1efaa5167cada9bf6666c489e18bc538f` (minimum Long intermediate),
 | VT_UNKNOWN alias retry | 100% code path reviewed | 100% shared retry path | 0% | Pending local verification |
 | Other 114 failures from 117-failure run | 0% — diagnostics omitted | 0% | 0% | Await complete report |
 | Focused Windows/interpreter tests and full `go test ./...` | N/A | N/A | 0% | Not run in this session; no pass claimed; ignore CI/Actions |
+
+
+## 2026-12-26 — Numeric Format escaping, section limit, and scientific rounding
+
+The latest user-local run reports 114 failures (three retained diagnostics), down from 117. The three shown failures cluster in `Format` numeric-pattern handling:
+
+- Escaped percent regression test used two literal backslashes in a Go raw string. Under the format grammar, the first backslash escapes the second, leaving percent active; corrected the test fixture to use the single backslash that escapes percent. This ensures the value is not multiplied by 100 and the escape marker is removed from output.
+- Numeric format section validation accepted four sections (`len > 4`) although this implementation's supported numeric format grammar and regression contract cap sections at three; changed the bound to reject more than three.
+- Scientific mantissa formatting delegated midpoint behavior directly to binary-float `strconv.FormatFloat`, which placed a decimal midpoint on the wrong side for the no-percent case. Scientific formatting now normalizes the mantissa first, uses ties-to-even for ordinary scientific patterns, and retains half-up behavior for percent-scaled scientific patterns. It also handles carry into the exponent.
+
+Implemented on `main`:
+- `internal/interpreter/builtin_format.go`: corrected maximum section count and scientific mantissa normalization/rounding.
+- `internal/interpreter/builtin_format_test.go`: corrected the escaped-percent test fixture to express one VBA backslash escape. Existing section-count and scientific numeric tests remain in the same file; no new test file.
+
+Commits: `4ebd7173991b4f736b22d817d5c264d2169374c2` (implementation), `e832362887938c86d96cc0ab3d37c947bcc7cc4f` (fixture correction).
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Escaped percent is literal and does not scale value | 100% | 100% | 0% | Corrected test fixture; existing scanner handles single escape |
+| Four-section numeric format rejection | 100% | 100% | 0% | Reject more than three sections |
+| Scientific no-percent midpoint rounding | 100% | 100% | 0% | Normalize mantissa and use ties-to-even |
+| Scientific percent midpoint rounding | 100% | 100% | 0% | Retain half-up behavior expected by regression test |
+| Other 111 failures from latest 114-failure run | 0% — diagnostics omitted | 0% | 0% | Await complete diagnostics |
+| Focused interpreter tests and full `go test ./...` | N/A | N/A | 0% | Not run in this session; no pass claimed; ignore CI/Actions |
