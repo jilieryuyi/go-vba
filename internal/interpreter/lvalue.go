@@ -1582,9 +1582,8 @@ var ErrNotUDTFieldTarget = errors.New("expression is not a UDT field storage tar
 // every containing UDT rather than mutating a detached Variant clone.
 func (c *EvaluationContext) resolveUDTFieldParent(expression ast.Expression) (*variable, error) {
 	cache := newLValueResolutionCache()
-	parent, err := c.resolveUDTFieldParentCached(expression, cache)
-	cache.active = false
-	return parent, err
+	parent, resolveErr := c.resolveUDTFieldParentCached(expression, cache)
+	return parent, errors.Join(resolveErr, cache.close(c, nil))
 }
 
 // resolveUDTFieldParentCached shares the current l-value traversal cache with
