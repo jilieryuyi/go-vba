@@ -9639,3 +9639,21 @@ No CI/Actions results were consulted.
 | Focused/adjacent/full Go verification | Not run in this GitHub editing environment | 0% |
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Event-dispatch release identity and reusable Clone barrier
+
+- [x] Added a scoped `eventDispatchSource` marker around synchronous GoVBA event callbacks. `ReleaseObject` now recognizes a handler releasing the exact source instance, even though the handler is a Host callback rather than a source-language member frame; external concurrent release diagnostics remain unchanged.
+- [x] Made the shared `rollbackStageCloneGate` test helper signal its started channel idempotently while the gate remains enabled. A later legitimate cell snapshot after the admitted Stage no longer panics by closing the same barrier channel twice.
+- [ ] Verify `TestRaiseEventStopsDispatchWhenHandlerReleasesSource`, all Class_Terminate and external concurrent ReleaseObject tests, and the automation owned-reference in-flight Stage/Commit test.
+- [ ] Investigate and verify `TestAutomationOwnedReferenceCommitRetainsReentrantRejectedStageCleanup`; the reported RetryCleanup error indicates the retained reentrant owner path still needs a focused runtime regression check before marking it complete.
+- [ ] Run adjacent event dispatch, Automation owned-reference Commit/RetryCleanup, and `go test ./... -json -timeout=300s`. Go tests cannot be executed in this GitHub editing environment; no passing result is claimed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Event source identity during host callback | Scoped exact-instance marker added | 98% |
+| In-flight Stage Clone test barrier | Repeated signaling made safe | 98% |
+| Reentrant rejected-stage cleanup retry | Requires focused follow-up | 80% |
+| Focused/adjacent/full Go verification | Not run in this GitHub editing environment | 0% |
+
+No CI/Actions results were consulted.
