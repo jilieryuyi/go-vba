@@ -299,9 +299,16 @@ func TestWALWriterLeaseMarkerCreationRejectsReplacedParentDirectory(t *testing.T
 	}
 
 	markerPath := filepath.Join(parent, "journal.wal.writer-lock")
+	currentDirectory, statErr := os.Stat(parent)
+	if statErr != nil {
+		t.Fatal(statErr)
+	}
+	if os.SameFile(expectedDirectory, currentDirectory) {
+		t.Fatalf("%s test setup did not produce a distinct replacement directory", runtime.GOOS)
+	}
 	if file, createErr := createHostArgumentTransactionWALWriterLeaseMarker(markerPath, expectedDirectory, 0600); createErr == nil {
 		_ = file.Close()
-		t.Fatal("lease marker creation accepted a replaced parent directory")
+		t.Fatalf("%s lease marker creation accepted a replaced parent directory", runtime.GOOS)
 	}
 	if _, err := os.Lstat(markerPath); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("replacement directory received a lease marker: %v", err)

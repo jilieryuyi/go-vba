@@ -59,6 +59,9 @@ func createHostArgumentTransactionWALWriterLeaseMarker(path string, expectedDire
 	if expectedDirectory == nil || !expectedDirectory.IsDir() {
 		return nil, fmt.Errorf("govba: WAL writer lease directory identity is unavailable")
 	}
+	if err := verifyHostArgumentTransactionWALWriterLeaseDirectoryPath(path, expectedDirectory); err != nil {
+		return nil, err
+	}
 	directory, err := openHostArgumentTransactionWALDirectory(filepath.Dir(path))
 	if err != nil {
 		return nil, err

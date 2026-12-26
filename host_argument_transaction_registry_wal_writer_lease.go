@@ -298,6 +298,20 @@ func verifyHostArgumentTransactionWALWriterDirectory(lease *hostArgumentTransact
 	return nil
 }
 
+func verifyHostArgumentTransactionWALWriterLeaseDirectoryPath(path string, expected os.FileInfo) error {
+	if path == "" || expected == nil || !expected.IsDir() {
+		return fmt.Errorf("govba: WAL writer lease directory identity is unavailable")
+	}
+	current, err := os.Stat(filepath.Dir(path))
+	if err != nil {
+		return fmt.Errorf("govba: inspect WAL writer lease parent before marker creation: %w", err)
+	}
+	if !current.IsDir() || !os.SameFile(expected, current) {
+		return fmt.Errorf("govba: WAL writer lease directory changed before marker creation")
+	}
+	return nil
+}
+
 func closeHostArgumentTransactionWALWriterLeaseDirectory(lease *hostArgumentTransactionWALWriterLease) error {
 	if lease == nil || lease.directory == nil {
 		return nil
