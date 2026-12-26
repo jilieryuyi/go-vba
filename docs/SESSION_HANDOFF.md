@@ -1975,3 +1975,21 @@ Reasoning:
 - Named Resume targets intentionally use deferred `validateProcedureResumeLabelTargets` after normal completion. Eagerly folding Resume into `validateProcedureLabelTargets` would mask VBA error 20 for a reachable Resume without an active error. The test now checks the correct phase for Resume and keeps all other branch target cases in eager preflight.
 
 Next: run both reported test functions, adjacent Resume/GoTo/GoSub cases, `go test ./internal/interpreter`, then cross-package and full suites. GitHub source connector cannot run Go tests; no pass is claimed. Ignore CI/Actions.
+
+
+## 2026-12-26 — Repeated stale interpreter test report
+
+The latest user report repeats the same three failures and, crucially, still prints the old fatal assertion:
+`expected missing branch target to be rejected before execution`.
+
+Current GitHub `main` was fetched again:
+- `execution_frame_test.go` expects the full four-node path including the `BlockStatement`.
+- The old fatal string is absent. The Resume case now invokes `validateProcedureResumeLabelTargets` and uses the new message `expected missing branch target to be rejected by its validation phase`.
+- Test fix commit: `a8686c08d462f469737af205996188e96d1d2f3e`.
+- Current test file blob SHA: `9c79852fdcb1342c45dd1331b6a7d4c4b0b6d7f6`.
+
+Conclusion: repeated test output is from a pre-fix test checkout; do not reapply the same changes or alter production code. Ask for `git rev-parse HEAD` after `git fetch origin && git checkout main && git pull --ff-only origin main`. Then rerun:
+```bash
+go test ./internal/interpreter -run '^(TestFindStatefulBranchTargetTraversesEveryLexicalBlockKind|TestValidateProcedureLabelTargetsRejectsMissingTargetsInEveryBranchForm)$' -count=1 -v
+```
+If still failing at current HEAD, request the exact current line/source and inspect workspace/module context. GitHub connector cannot run Go tests; no pass is claimed. Ignore CI/Actions.
