@@ -1592,9 +1592,12 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 				// transaction cleanup pass while another Release callback is
 				// already in flight; the retained scope is queued for RetryCleanup.
 				retryCloneNow = !errors.Is(err, ErrAutomationResourceCleanupPanicked) &&
-					!cloneErr.cleanupPanicked() && !cleanupInFlightAtAdmission &&
-					tx.activeCleanupOperations == 0 &&
-					(tx.activeStages > 0 || tx.retryCloneAfterConcurrentCommit)
+					!cloneErr.cleanupPanicked() && !cloneErr.deferFirstRetry &&
+					!cleanupInFlightAtAdmission && tx.activeCleanupOperations == 0 &&
+					// activeStages includes this StageBatch itself. Only a peer
+					// admitted Stage operation (or a rejected concurrent Commit)
+					// creates an independent transaction retry boundary.
+					(tx.activeStages > 1 || tx.retryCloneAfterConcurrentCommit)
 				if tx.retryCloneAfterConcurrentCommit {
 					tx.retryCloneAfterConcurrentCommit = false
 				}
