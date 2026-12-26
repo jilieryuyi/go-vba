@@ -1882,3 +1882,11 @@ Important newly verified contract conflict:
 - Strengthened the existing `TestRegisterExternalObjectTypeRejectsRegisteredEnumCollisionAtomically` in `internal/interpreter/external_registry_test.go` to verify no compatibility/canonical definitions, references, per-library name entries, or member indexes leak on rejection, and that the prior Enum remains registered. No new test file.
 - Commit for the test expansion: `1af4d7dd9ec59b1146e93ea02b6af7e0ebc93700`.
 - Next: run the three focused tests listed in `docs/DEVELOPMENT_PLAN.md`; then interpreter package and full Go suite. The repository integration did not execute Go tests, so all runtime verification remains pending. Ignore CI/Actions.
+
+
+## 2026-12-26 — StageBatch cleanup ordering and foreign Class retain/Close race
+
+- User-reported failures: runtime cleanup order `[clone-scope clone-scope candidate-owner]` instead of `[clone-scope candidate-owner clone-scope]`; multiple-panic case observed clone cleanup twice before the first candidate-owner attempt; interpreter test timed out with the test goroutine waiting for `operationMu` while Retain held it and waited for the test-held `referenceMu`.
+- Runtime root cause: partial Clone rollback's initial attempt is performed by `NewAutomationOwnedValue`. StageBatch retried the retained Clone cleanup before closing successful peers. Reordered the error path to `closeOwnersIsolated(owners)` first, then `retryCleanupStatusMode(true, false)`. Commit: `83fadc71d6e449001954629878ae821a725b6579`.
+- Interpreter root cause: test-only lock inversion. Production Retain intentionally serializes with Close by acquiring `operationMu` before `referenceMu`. Replaced the manually held-lock orchestration with 64 simultaneous Retain/Close races; asserts either admitted Retain plus foreign-owner Close barrier, or Close-first plus rejected Retain. Removed unused scheduler import. Commits: `434f948018693437cd4f631c78b9eabca19cc03a`, `3baf191554412787d05f62afaa03225a1d4eee4e`.
+- Next: run the two focused tests, then runtime/interpreter packages, then `go test ./... -json -timeout=300s`. No local Go tests executed here; no pass claimed. Ignore CI/Actions.
