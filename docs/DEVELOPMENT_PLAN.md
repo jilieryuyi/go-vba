@@ -22884,3 +22884,26 @@ Input baseline: the supplied local `go test ./... -json -timeout=300s` report ha
 | Runtime/full local suite | 0% | 0% | Pending |
 
 **Verification boundary:** source and test changes are committed and re-fetched from `main`. This environment cannot resolve GitHub for a local clone, and the GitHub editing integration does not run Go tests. No runtime pass is claimed.
+
+## 2026-12-26 — Restore strict VBA Write # mode matrix
+
+Input baseline: supplied local suite reports 90 failures; retained failures are `TestVBAFileOperationModeAccessMatrix/Write/mode-4/access-3`, `...mode-5/access-2`, and `...mode-5/access-3`. CI/Actions are ignored.
+
+Root cause: the previous raw-byte fix broadened the public `"Write"` operation policy to Binary/Random. That policy is also the explicit MS-VBAL operation matrix for the VBA `Write #` statement, so it incorrectly accepted Binary/Random combinations. The low-level `WriteFileNumber` primitive is shared with `Print #` and `Put`, and needs a distinct internal capability.
+
+- [x] Restore `validateVBAFileOperation(file, "Write")` to sequential Append/Output access rules only.
+- [x] Introduce internal `"WriteBytes"` policy for the shared raw-byte primitive. It permits Binary/Random with Write/ReadWrite access and preserves the prior Append/Output behavior.
+- [x] Switch `WriteFileNumber` to validate `"WriteBytes"`; keep `WriteLineFileNumber` on the separate `"Print"` policy.
+- [x] Add a regression to existing `internal/interpreter/builtin_file_io_test.go` proving Binary/Random raw writes work for both write-capable access modes. Existing `TestVBAFileOperationModeAccessMatrix` remains the guard for the VBA `Write #` matrix.
+- [ ] Run `TestVBAFileOperationModeAccessMatrix`, the new raw-write regression, invalid provider byte-count tests, and adjacent Print/Put mode tests.
+- [ ] Run interpreter package and full local suite. Ignore CI/Actions.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| VBA `Write #` matrix restored | 100% | 0% | Committed |
+| Raw `WriteFileNumber` capability separated | 100% | 0% | Committed |
+| Binary/Random raw write regression | 100% | 0% | Added to existing test file |
+| Focused tests | 0% | 0% | Pending local run |
+| Full local suite | 0% | 0% | Pending local run |
+
+**Verification boundary:** GitHub source/test edits can be inspected, but this environment does not execute Go tests. No local pass is claimed.
