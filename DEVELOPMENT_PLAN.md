@@ -1,3 +1,26 @@
+## 2026-12-26 — Follow-up: latest report does not include committed diagnostics
+
+- [x] Recorded latest user baseline: 252 failures; the same three representative failures remain.
+- [x] Compared the newly supplied failure text with commits `9617ef5b` and `c8788d79`: the reported assertion messages are still the pre-diagnostic strings. The current `main` test assertions include record bytes/layout, Get error/EOF/Loc/source bytes, and Resume snapshot fields. Therefore this report was produced from a checkout that does not contain those test commits (or from cached test output); it cannot establish the behavior of the current `main` code.
+- [x] Rechecked current Random Get: `GetFileRecord` returns partial bytes plus an EOF error on short read; `executeGetFile` checks that error before decoder invocation and before `cell.assignValue`. No destination write occurs on this path in current source.
+- [x] Rechecked current Random UDT encoder: it serializes the supplied field map in layout declaration order; `PutFileRecord` writes the encoded prefix and intentionally preserves any existing record suffix. The actual record bytes from the current diagnostic assertion are required to identify whether the test's second field was omitted before encoding or lost later.
+- [x] Rechecked current Resume resolver: it searches activation snapshot, frame snapshot, GoSub scope, and active handler stream, including recursive `nestedBranchTarget`. The missing-label result means none of those runtime sources exposed the label at execution time; the activation AST precondition alone does not identify which source is stale/empty.
+- [ ] Run the focused tests from a checkout containing commits `9617ef5b` and `c8788d79`; verify `git rev-parse HEAD` is at or after `d26809c4`. The full expanded assertion messages, rather than the old compact messages, are needed to select a safe production fix.
+- [ ] If the local checkout already contains those commits but old messages still appear, force a clean test invocation (no cached result) and provide `git status --short` plus the test output.
+- [ ] Apply narrowly scoped production fixes only after the diagnostic output identifies the failed stage; then run focused tests and full Go suite locally. This environment cannot execute Go tests; CI/Actions ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Random stream UDT field round-trip | Current encoder path reviewed; actual record bytes unavailable | 90% |
+| Random truncated UDT Get destination | Current source returns before assignment on short read; reported mutation conflicts with path | 95% |
+| Binary composite EOF prefix | Prior code correction retained; local verification pending | 100% code |
+| Resume nested If label | All intended source namespaces are searched; actual runtime snapshot unavailable | 97% |
+| Focused/full local Go tests | Need fresh local execution with diagnostic commits | 0% |
+
+No production source change is justified by the latest compact failure report: it does not contain the diagnostic data already committed specifically to distinguish these paths.
+
+---
+
 ## 2026-12-26 — Add focused failure diagnostics for persistent 252-test baseline
 
 - [x] Recorded latest user baseline: 252 failures (down from 254); the same three representative failures remain: Random UDT stream round-trip, Random truncated Get destination, and named Resume into a nested If label. CI/Actions remain ignored.
