@@ -4852,7 +4852,7 @@ func TestInputFieldRejectsReaderWithoutProgress(t *testing.T) {
 
 func TestSeekFileNumberClearsPendingInputState(t *testing.T) {
 	ctx, base := newFileIOContext()
-	base.files["input-seek-state.txt"] = &memoryVBAStream{data: []byte("abc")}
+	base.files["input-seek-state.txt"] = &memoryVBAStream{data: []byte("abc\n")}
 	if err := ctx.OpenFileNumber(42, "input-seek-state.txt", VBAFileInput, VBAFileRead); err != nil {
 		t.Fatal(err)
 	}
