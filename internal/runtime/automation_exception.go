@@ -212,10 +212,10 @@ func FormatAutomationArgumentError(err error) string {
 		return fmt.Sprintf("raw rgvarg index %d", index)
 	}
 	var parts []string
-	// The property value occupies its own DISPPARAMS slot, but retaining
-	// its formal parameter name makes diagnostics actionable without implying
-	// that the slot was supplied as an ordinary named argument.
-	if detail.Name != "" {
+	// A Property Put value is a dedicated DISPPARAMS slot, not an
+	// ordinary formal argument for diagnostic purposes. Keep its role label
+	// without redundantly presenting the typelib parameter name.
+	if detail.Name != "" && !detail.PropertyValue {
 		parts = append(parts, fmt.Sprintf("parameter %q", detail.Name))
 	}
 	if detail.Named {
