@@ -10877,3 +10877,44 @@ The previous ClassHost CAS and Class_Initialize failures are not in this run's t
 | Go tests | Not run through GitHub editing tools; current user report has 144 failures | Pending |
 
 No CI/Actions status is used. No local Go test pass is claimed. Continue regression coverage in the existing test files only.
+
+
+## 2026-12-26 — Latest 145-failure report and class lifecycle follow-up
+
+Latest user-provided `go test ./... -json -timeout=300s` report has 145 failures. The retained examples are:
+- `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences`: AddRef=5, Release=4 after failed versioned-array CAS.
+- `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures`: context teardown causes duplicate Static B/A Release attempts; observed retry/caller teardown order is `[staticB staticB staticA staticA fieldB fieldA staticB staticA fieldB fieldA]`.
+- `TestThreeMutuallyOwnedClassInstancesUnwindWithConcurrentRoots`: one Class_Terminate callback fails with `unknown VBA procedure` while invoking its test callback.
+
+### ClassHost typed object-array conflict
+
+The relevant staging path is `class_runtime.go`:
+- Versioned snapshot is read once by `ReadArrayWithMetadataAndVersion`.
+- Per-parameter `referenceSnapshots`, staged group `original/value`, and bound parameter cells are built from Variant clones.
+- The array mutation callback replaces `group.value` with `value.Clone()` on each ByRef write.
+- A failed `CompareAndWriteArray` is intentionally not followed by blind Write or stale-token compensation.
+
+The test's versioned wrapper returns a defensive Variant clone, and its conflict callback changes storage externally while returning the failure-atomic conflict. The single-reference imbalance is consistent with an owned intermediate staged array value being superseded or abandoned before teardown; however, the ownership semantics of each intermediate array value have not yet been traced end-to-end. Do not add a blind Release to the CAS failure path. Next step: trace array-element Set mutation's `CloneOwnedObjectReferences` boundary and the owner status of every successive `group.value`; then attach failed cleanup to an existing retained variable/instance queue if the previous staged owner is truly displaced.
+
+### Failed Class_Initialize duplicate Static cleanup
+
+The constructor's `finishDisposeUnderGuard` closes each registered procedure Static Environment via `closeClassEnvironment`, then closes only the fields Environment's own locals for constructor rollback. `Environment.CloseOwnedSubtree` tracks subtree attempts and is designed not to retry a child that already failed earlier in the same parent-owned pass.
+
+The latest duplicate happens during the subsequent `EvaluationContext.Close`, not the initial constructor rollback (the test's first rollback order assertion succeeds). The next investigation should trace Context teardown's class-instance phase and later root-Environment phase for the same Static child identity, including whether a child subtree attempt counter is being advanced on one path but reset/replaced on another. Do not add another suppression flag without proving the exact duplicate caller.
+
+### Three-instance mutual cycle / Class_Terminate
+
+The test registers `RecordCycleNode0..2` using `RegisterBuiltinFunction`, then calls each name as a parenthesized expression statement from Class_Terminate. `evaluateCallAt` resolves ordinary VBA procedures first and falls back to `evaluateBuiltinFunction` for registered functions. The retained error shows that this fallback did not resolve one callback in the concurrent unwind. Next step: inspect how Class_Terminate's execution frame inherits the EvaluationContext's builtin registry and whether concurrent disposal mutates or replaces any lookup state. Do not weaken the cycle assertions or suppress termination errors.
+
+### Progress table
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Dispatch single-domain batch lease | Fixture order corrected in commit `2e2f2413`; no local focused result supplied yet | Implementation 100%; verification pending |
+| Runtime Commit snapshot cleanup | Snapshot owner identities and acquisition order are preserved through Commit; Release callbacks still absent | Diagnosis 93%; fix 0% |
+| ClassHost typed object-array CAS cleanup | Staging replacement boundary narrowed to `group.value` replacement and its owner handoff; exact owner semantics pending | Diagnosis 86%; fix 0% |
+| Failed Class_Initialize cleanup | Duplicate occurs in Context.Close after constructor rollback; class-instance/root Environment overlap is next trace point | Diagnosis 88%; fix 0% |
+| Three-instance mutual cycle | Failure isolated to a registered builtin callback invoked during concurrent Class_Terminate; lookup-state inheritance pending | Diagnosis 35%; fix 0% |
+| Go tests | Not run through GitHub editing tools; current user report has 145 failures | Pending |
+
+No production code or test assertions were changed in this round. No CI/Actions status is used and no local Go test pass is claimed.
