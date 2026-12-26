@@ -13442,3 +13442,43 @@ The current Input # parser deliberately rejects an unterminated unquoted String 
 | Other 51 failures from latest report | 0% diagnosed | Need complete diagnostics |
 
 Commits: `01fa13e47e74c0128904b54b8d3499ff49383e2d` and `02ce0f23ae4741c00a6f907d641f70086fef8ced`. No Go tests were executed during this remote edit. Run the three named focused tests first, then rerun the complete local suite and provide all failure details. CI/Actions remain excluded.
+
+
+## 2026-12-26 — Reconcile repeated report with exact fixture contents
+
+A follow-up report repeated the same three failures. Re-fetching `main` showed two important facts:
+
+1. The transient-empty-read fixture is already `ok\\n` and the quoted-field fixture is already `"value"  ,7\\n`. Their repeated failure output therefore comes from a test run that did not include the prior fixture updates (or otherwise used a different source tree/revision).
+2. The previous bulk fixture edit did **not** modify the intended `input-seek-state.txt` fixture. It remains `abc` at the exact test location. This omission is corrected in commit `c8ed8a95c11e9c4d248cded5617668b8e962e860`, changing that fixture to `abc\\n`.
+
+Current remote-main fixture state:
+
+| Test | Required fixture | Remote-main state |
+|---|---|---|
+| `TestInputFieldRetriesTransientEmptyRead` | `ok\\n` | Correct |
+| `TestSeekFileNumberClearsPendingInputState` | `abc\\n` | Correct after `c8ed8a95` |
+| `TestInputFileQuotedFieldRequiresRecordDelimiter/allows_horizontal_whitespace_before_delimiter` | `"value"  ,7\\n` | Correct |
+
+No parser code was changed. All three tests should now exercise their intended behavior while respecting the explicit field/record terminator rules. The repeated failure report cannot be used as evidence against the updated main source until the local test runner's revision is established.
+
+### Required local verification
+
+```sh
+git fetch origin
+git switch main
+git pull --ff-only origin main
+git rev-parse HEAD
+git status --short
+git diff origin/main -- internal/interpreter/builtin_file_io_test.go internal/interpreter/get_put_file_test.go
+go test ./internal/interpreter -run 'TestInputFieldRetriesTransientEmptyRead|TestSeekFileNumberClearsPendingInputState|TestInputFileQuotedFieldRequiresRecordDelimiter' -count=1 -v
+```
+
+Expected tested HEAD is `c8ed8a95c11e9c4d248cded5617668b8e962e860` or a later descendant. If tests still fail, include the command output showing HEAD and the exact fixture lines. Then rerun the full suite and provide all 54 failing test names/output; the omitted 51 failures remain untriaged.
+
+| Item | Remote-main implementation | Local verification |
+|---|---:|---:|
+| Three Input fixture terminators | 100% | Pending; reported run appears stale |
+| Input parser EOF validation | Unchanged / preserved | Pending |
+| Remaining 51 failures | 0% diagnosed | Need complete diagnostics |
+
+No Go tests were run remotely. CI/Actions remain excluded.
