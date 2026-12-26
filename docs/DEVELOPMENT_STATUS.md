@@ -4158,3 +4158,18 @@ No Go test passed or failed in this run; compilation could not complete. CI/Acti
 | Full suite | 0% | 0% | 0% |
 
 Commit: `52326e14`. Test execution remains unverified here; latest full run also encountered build-volume exhaustion. CI/Actions ignored.
+
+## 2026-12-26 — Repeated Go build-cache volume exhaustion
+
+Latest run again reports **0 failed test cases** and fails before tests because Go cannot write files under `E:\\go-build`. This is a repeated environmental blocker, not a new code regression. Remote main was checked: the Dispatch pending-output retention and direct VT_UNKNOWN publication lease changes from commit `52326e14` are still present. No source or test assertion changes were made for this report.
+
+Recommended recovery: set the session's `GOCACHE` to a directory on a volume with adequate free space (e.g. `$env:GOCACHE = 'D:\\GoBuildCache'`, replacing D: with an available drive), confirm with `go env GOCACHE`, and rerun focused tests. Clearing the cache on the same full volume is not a durable fix.
+
+| Work item | Implementation | Verification | Progress |
+|---|---:|---:|---:|
+| Dispatch/Unknown ByRef fix | 100% | 0% | Committed, pending tests |
+| Disk-full blocker classification | 100% | Supplied output | 100% |
+| Focused runtime tests | 0% | 0% | Blocked |
+| Full suite | 0% | 0% | Blocked |
+
+No tests passed or failed in this run because compilation did not complete. CI/Actions ignored.
