@@ -3838,3 +3838,24 @@ The latest user report contains 129 failing tests (126 omitted, three retained).
 The report also repeats two errors already corrected in current main: duplicate `stagedArgumentCells` declaration and missing `scope: &scope` in the coordinator panic fixture. Current source has one declaration and the fixture supplies the scope. The report likely predates commit `505dd17b953946fdbc7c26763ec4501f2f54a364`; the 129 count and omitted 126 failures are not verified against current main.
 
 No production patch was made because the remaining ownership/call-path roots are not proven. No Go tests were run in this editing session; CI/Actions were not consulted.
+
+
+## 2026-12-26 — COM lifecycle report reconciliation
+
+- [x] Removed the unused `sync` import from `internal/interpreter/class_mutual_reference_cycle_cleanup_test.go` (commit `eaf4931ea49bff92255c9d6fa3f7127c93215736`).
+- [x] Verified current `main` already contains the non-blocking generic-interface Close reentrancy guard and a retry-based regression test. The user's timeout stack corresponds to the older condition-wait implementation, not the current source.
+- [x] Verified current `main` expects four references after dispatch ByRef writeback and before scope cleanup; the reported expectation of three is not consistent with the current ownership model.
+- [ ] Investigate the Unknown ByRef pending Release panic path, including the implementation of `closeAutomationValueReferences`; do not weaken retryable cleanup semantics.
+- [ ] Obtain/run the remaining 14 runtime failures against the exact current main SHA. Their diagnostics were omitted, so no speculative changes should be made.
+- [ ] Run focused interpreter compile/test, Windows/amd64 ByRef pending-release test, generic Close reentrancy test, dispatch replacement test, and then full `go test ./...` locally. This editing session cannot execute Windows Go tests; no pass is claimed. Ignore CI/Actions.
+
+| Item | Status | Progress |
+|---|---|---:|
+| Unused interpreter test import | Fixed and committed | Code 100%; verification pending |
+| Generic interface Close reentrancy | Fix and retry regression already on main | Code 100%; verification pending |
+| Dispatch ByRef replacement ownership assertion | Current main assertion matches two independent references | Code 100%; verification pending |
+| Unknown ByRef pending Release retry | Diagnosis incomplete | 65% |
+| Omitted runtime failures | Awaiting complete diagnostics | 0% |
+| Focused/full local tests | Not run in this session | 0% |
+
+Plan update commit: `6bc7bc5641f06277e7d2bf8ca0aa8dc5ec70b8d6`. No CI/Actions results were used.
