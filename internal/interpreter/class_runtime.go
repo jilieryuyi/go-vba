@@ -952,20 +952,27 @@ func resolveClassDefaultMember(className string, attributes []*ast.Attribute, pr
 		}
 		publicGetterCount := 0
 		publicSetterCount := 0
+		declaredGetterCount := 0
 		for _, declaration := range declarations {
-			if declaration == nil || declaration.Access == ast.PrivateAccess {
+			if declaration == nil {
 				continue
 			}
 			switch declaration.Kind {
 			case ast.FunctionProcedure, ast.PropertyGetProcedure:
-				publicGetterCount++
+				declaredGetterCount++
+				if declaration.Access != ast.PrivateAccess {
+					publicGetterCount++
+				}
 			case ast.PropertyLetProcedure, ast.PropertySetProcedure:
-				// A write-only default member is valid for indexed/default
-				// assignment even when it has no Property Get counterpart.
-				publicSetterCount++
+				if declaration.Access != ast.PrivateAccess {
+					publicSetterCount++
+				}
 			}
 		}
-		if publicGetterCount == 0 && publicSetterCount == 0 {
+		// A setter-only default member is valid. A private getter, however,
+		// cannot be made into a public default getter merely by adding a
+		// public setter with the same member name.
+		if publicGetterCount == 0 && (publicSetterCount == 0 || declaredGetterCount != 0) {
 			return "", fmt.Errorf("%w: default member %s.%s has no publicly callable Property Get, Function, Property Let or Property Set", ErrUnsupportedStatement, className, memberName)
 		}
 		if publicGetterCount > 1 {
