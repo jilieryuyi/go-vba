@@ -7854,7 +7854,8 @@ func TestLocAndSeekEnforceVBALongResultBoundary(t *testing.T) {
 
 
 func TestVBAFileNumberDomainAndFreeFileUpperBoundary(t *testing.T) {
-	ctx, _ := newFileIOContext()
+	ctx, provider := newFileIOContext()
+	provider.files["file-number-minimum.dat"] = &memoryVBAStream{data: []byte("existing")}
 	if err := ctx.OpenFileNumber(1, "file-number-minimum.dat", VBAFileInput, VBAFileRead); err != nil {
 		t.Fatalf("file number 1 should be accepted: %v", err)
 	}
