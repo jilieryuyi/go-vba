@@ -1,3 +1,26 @@
+## 2026-12-27 — Same zero-output test summary repeated; no new failure evidence
+
+The latest report is identical to the previous one: `go test ./... -json -timeout=300s` exits 1, with zero reported failing test cases and no retained output. It does not identify the local HEAD, Go version, package, test binary, stderr, or raw command output. The current diagnostic script already captures those missing facts and now runs Go/toolchain and package/compile preflights before the full-suite replay.
+
+- [x] Verify latest `main` is `74f7843a5651d47832096c11c9e1a0c04787e597`.
+- [x] Verify `go.mod` still requires Go 1.23.
+- [x] Verify the diagnostic script performs version/env → package discovery → compile-only → focused/package tests → full-suite stages and stores stdout, stderr, and exit codes separately.
+- [ ] Confirm the failing local checkout has pulled at least `74f7843a5651d47832096c11c9e1a0c04787e597`.
+- [ ] Run the committed diagnostic script on that checkout and provide its ZIP or raw first-failure files.
+- [ ] Do not alter runtime behavior or test expectations until the first concrete diagnostic is available; once available, repair that cause and resume module-local then full-suite verification.
+
+| Work item | Repository-side readiness | Evidence from current run | Status |
+|---|---:|---|---|
+| Diagnostic script | 100% | Present on main | Ready |
+| Toolchain/package/compile isolation | 100% | Not included in user summary | Awaiting local execution |
+| Root cause of exit 1 | 0% | No raw logs or failing test | Blocked |
+| Source/test correction | 0% | No actionable defect | Not justified |
+| Focused/full-suite verification | Prepared | No captured output | Pending |
+
+No Go tests are claimed to have passed. CI/Actions remain out of scope.
+
+---
+
 ## 2026-12-27 — Repeated zero-test exit; isolate package loading before suite
 
 The newest report is unchanged: `go test ./... -json -timeout=300s` exits 1 with zero captured failing test cases and no retained output. It still provides no checkout SHA, package/compiler diagnostic, raw stdout/stderr, or test-binary output. The diagnostic workflow is therefore refined to make package discovery and compile-only validation happen before the expensive full-suite replay.
