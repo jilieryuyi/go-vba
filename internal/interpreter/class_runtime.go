@@ -2891,7 +2891,11 @@ func (o *classInstance) hostMemberArgumentWithArrayMetadata(parameter *ast.Param
 	case ast.ByVal:
 		return procedureArgument{value: value.Clone()}, nil
 	case ast.ByRef:
-		cell := &variable{name: parameter.Name, temporary: reference == nil}
+		// Host ByRef cells are invocation-scoped staging cells even when they
+		// forward writes to an external reference. Their owned snapshots must
+		// be released when this invocation unwinds; the reference itself is
+		// retained separately by the Host transaction lease.
+		cell := &variable{name: parameter.Name, temporary: true}
 		if reference == nil {
 			cell.value = value.Clone()
 			cell.ownsObjectReferences = runtime.HasOwnedObjectReferences(cell.value)
