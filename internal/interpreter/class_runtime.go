@@ -3780,6 +3780,10 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		}
 		stagedByIdentity := make(map[hostArgumentStorageIdentity]*stagedReferenceGroup)
 		stagedWrites := make([]*stagedReferenceGroup, 0)
+		// Each write replaces the group's owned array snapshot. Retire the
+		// superseded graph immediately so successive alias writes do not strand
+		// one owned reference graph per intermediate value.
+		var stagedGroupValueCleanupErr error
 		for parameterIndex, inputIndex := range positions {
 			if inputIndex < 0 || parameterIndex >= len(bound) || parameterIndex >= len(parameters) {
 				continue
@@ -3841,7 +3845,17 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 				cell.writeValue = func(value runtime.Variant, _ ast.AssignmentKind) error {
 					// group.value is committed before sibling alias snapshots are
 					// refreshed; a Release failure here must not suppress Host CAS.
-					group.value = value.Clone()
+					next := value.Clone()
+					previous := group.value
+					group.value = next
+					if runtime.HasOwnedObjectReferences(previous) {
+						if cleanupErr := closeOwnedObjectReferencesSafely(previous); cleanupErr != nil {
+							if o.context != nil {
+								o.context.pendingVariantCleanup = append(o.context.pendingVariantCleanup, o.context.trackVariantCleanup(previous))
+							}
+						stagedGroupValueCleanupErr = errors.Join(stagedGroupValueCleanupErr, cleanupErr)
+						}
+					}
 					for _, aliasCell := range group.cells {
 						if aliasCell == cell {
 							continue // assignValue already owns this cell's access lock.
@@ -3897,6 +3911,14 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		}
 		stagedArgumentCells = bound
 		result, err = o.invokeBoundWithTerminationPermitCleanupLease(procedure, bound, o.internalTerminationPermit(), false, true)
+		if stagedGroupValueCleanupErr != nil {
+			cleanupErr := fmt.Errorf("release superseded staged Host ByRef value: %w", stagedGroupValueCleanupErr)
+			if err == nil || isAssignmentCommittedError(err) {
+				err = errors.Join(err, markAssignmentCommitted(cleanupErr))
+			} else {
+				err = errors.Join(err, cleanupErr)
+			}
+		}
 		var invocationCleanup *procedureInvocationCleanupError
 		// A committed staged array write can surface as the execution error
 		// itself (rather than inside procedureInvocationCleanupError), with
