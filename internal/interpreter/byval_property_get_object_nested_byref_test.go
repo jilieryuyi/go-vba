@@ -226,13 +226,13 @@ func TestPropertyGetObjectByValNestedByRefErrorReleasesTemporaries(t *testing.T)
 
 	// Only the source variable and holder field retain the object. The
 	// Property Get result, outer ByVal slot, and nested ByRef slot are gone.
-	if state.clones != 2 {
-		t.Fatalf("live object references after nested ByRef failure = %d (successful Releases=%d); want source + holder field only", state.clones, state.releases)
+	if live := state.clones - state.releases; live != 2 {
+		t.Fatalf("live object references after nested ByRef failure = %d (AddRef=%d Release=%d); want source + holder field only", live, state.clones, state.releases)
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close evaluation context: %v", err)
 	}
-	if state.clones != 0 {
-		t.Fatalf("nested ByRef failure left %d live object references after context close (successful Releases=%d)", state.clones, state.releases)
+	if state.clones != state.releases {
+		t.Fatalf("nested ByRef failure left unbalanced object references: AddRef=%d Release=%d", state.clones, state.releases)
 	}
 }
