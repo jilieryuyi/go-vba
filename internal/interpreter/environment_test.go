@@ -1786,7 +1786,7 @@ func TestEnvironmentOwnsCOMReferencesAcrossDeclareAssignAndClose(t *testing.T) {
 
 	second := runtime.ObjectValue(&environmentOwnedObject{state:state})
 	if err := env.Assign("item", second, ast.SetAssignment); err != nil { t.Fatal(err) }
-	if state.clones != 3 { t.Fatalf("replacement AddRef clones = %d, want 3", state.clones) }
+	if state.clones != 1 { t.Fatalf("outstanding references after replacement = %d, want replacement slot only (1)", state.clones) }
 	if state.releases != 2 { t.Fatalf("old slot releases = %d, want 2", state.releases) }
 
 	if err := env.Close(); err != nil { t.Fatal(err) }
