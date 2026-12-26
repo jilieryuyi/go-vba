@@ -639,7 +639,7 @@ func TestStandardProcedureForwardedParenthesizedByRefFixedStringDoesNotWriteBack
 // fixed-length String destination.
 func TestFixedStringVariantRoundTripReappliesDestinationWidth(t *testing.T) {
 	module := executeFixedStringByRefModule(t, "FixedStringVariantRoundTrip",
-		"Private value As String * 5\nPrivate snapshot As Variant",
+		"Private value As String * 5\nPrivate snapshot As Variant\nPrivate source As String",
 		"value = \"abc\"\nsnapshot = value\nsnapshot = \"xy\"\nvalue = snapshot")
 	got, err := module.variables.Get("value")
 	if err != nil {
@@ -663,7 +663,7 @@ func TestFixedStringVariantRoundTripReappliesDestinationWidth(t *testing.T) {
 // an alias to the caller's fixed-width storage.
 func TestStandardProcedureByValVariantFromFixedStringDoesNotWriteBack(t *testing.T) {
 	module := executeFixedStringByRefModule(t, "FixedStringByValVariant",
-		"Private value As String * 5\n"+
+		"Private value As String * 5\nPrivate source As String\n"+
 			"Private Sub Mutate(ByVal target As Variant)\ntarget = \"changed\"\nEnd Sub",
 		"value = \"keep\": Mutate value")
 	got, err := module.variables.Get("value")
