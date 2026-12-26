@@ -1,3 +1,25 @@
+## 2026-12-26 — Reconcile fixed-length String Variant round-trip regression (reported 219 failures)
+
+- [x] Confirmed the current remote `main` head is `9cee34a5d4287c94da17baa1639e15345dc572e3`; latest commit records the fixed-string and ownership test follow-up.
+- [x] Located the failing regression in the existing `internal/interpreter/fixed_string_test.go` test group: `TestFixedStringVariantRoundTripReappliesDestinationWidth`. The intended contract is that Variant holds the unpadded String value, while assignment back to a `String * 5` destination reapplies destination width.
+- [x] Audited the current declaration and assignment path: module declarations call `DeclareFixedLengthString`; `variable.prepareAssignment` normalizes fixed-width strings before `assignValueWithOwnerLease` commits them. The static read does not yet explain why the reported assertion fails.
+- [ ] Reconcile the supplied test run with exact `main` HEAD and reproduce this test with `-count=1 -v`; capture the actual value and whether the target cell retains `fixedStringLength` at assignment time.
+- [ ] Trace the assignment's lvalue/cell identity through Variant evaluation and writeback. Fix only the path that loses or bypasses destination declaration metadata; do not weaken the test or change Variant's unpadded-value contract.
+- [ ] Keep any added cases in `internal/interpreter/fixed_string_test.go`; do not create a new test file for this module.
+- [ ] Run adjacent fixed-string assignment/ByRef tests, then `go test ./internal/interpreter -count=1` and `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Exact-HEAD reproduction | Pending | 0% |
+| Destination-width metadata tracing | Static audit complete; runtime trace pending | 35% |
+| Minimal production fix | Not started; avoid speculative change | 0% |
+| Fixed-string regression verification | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+**Verification boundary:** The user-reported run contains 219 failures and identifies this fixed-string Variant round-trip regression. The report has not yet been tied to an exact tested commit. Current remote `main` was inspected statically; no local test pass is claimed. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Restore explicit overlap-triggered transaction cleanup handoffs (reported 236 failures)
 
 - [x] Reconciled the new report against current `main`; the three failures exercise two distinct retry contracts: a public `RetryCleanup` overlapping Commit's terminal Release, and a failed partial Clone completing while another StageBatch / rejected Commit is active.
