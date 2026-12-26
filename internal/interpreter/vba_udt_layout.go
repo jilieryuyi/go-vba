@@ -1061,6 +1061,17 @@ func (layout VBAUDTStreamLayout) DecodeRandomWithCodec(data []byte, codec VBAFil
 	if err != nil { return nil, 0, err }
 	validated.TypeIdentity = layout.TypeIdentity
 	values := make(map[string]runtime.Variant, len(validated.Fields))
+	// Dynamic arrays carry their own descriptor and variable-length element
+	// payloads. Treat a UDT containing one as a decode transaction: publishing
+	// a consumed prefix after a later member fails would expose a record whose
+	// dynamic member was already accepted but whose enclosing value is invalid.
+	containsDynamicArray := false
+	for _, field := range validated.Fields {
+		if field.DynamicArray {
+			containsDynamicArray = true
+			break
+		}
+	}
 	offset := 0
 	for _, field := range validated.Fields {
 		if offset > len(data) { return nil, 0, fmt.Errorf("VBA UDT stream %s.%s: invalid stream offset", layout.Name, field.Name) }
@@ -1115,7 +1126,7 @@ func (layout VBAUDTStreamLayout) DecodeRandomWithCodec(data []byte, codec VBAFil
 			// can report any consumed bytes. In particular, a valid earlier UDT
 			// member must not make a malformed Variant element look partially
 			// consumed to callers.
-			if field.DynamicArray && field.ElementKind == runtime.EmptyKind {
+			if containsDynamicArray {
 				return nil, 0, fmt.Errorf("VBA UDT stream %s.%s: %w", layout.Name, field.Name, err)
 			}
 			return nil, offset + consumed, fmt.Errorf("VBA UDT stream %s.%s: %w", layout.Name, field.Name, err)
