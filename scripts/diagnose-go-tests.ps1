@@ -139,6 +139,7 @@ try {
 
 Invoke-Captured -Name "go-version" -Executable "go" -Arguments @("version")
 Invoke-Captured -Name "go-env" -Executable "go" -Arguments @("env", "GOTOOLCHAIN", "GOTOOLDIR", "GOCACHE", "GOOS", "GOARCH", "GOMOD", "GOPROXY", "GOFLAGS")
+Invoke-Captured -Name "go-env-all" -Executable "go" -Arguments @("env", "-json")
 Invoke-Captured -Name "go-list" -Executable "go" -Arguments @("list", "./...")
 Invoke-Captured -Name "compile-only" -Executable "go" -Arguments @("test", "-x", "./...", "-run", "^$", "-timeout=300s")
 Invoke-Captured -Name "paramarray-focused" -Executable "go" -Arguments @("test", "./internal/interpreter", "-run", "^TestProcedureParamArrayRejectsNamedParamArrayBeforeEvaluation$", "-count=1", "-v")
