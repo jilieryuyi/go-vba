@@ -286,7 +286,10 @@ func (argument *NativeAutomationByRefArgument) writeNative(value AutomationValue
 			replacement.vt = uint16(value.VARTYPE)
 			binary.LittleEndian.PutUint64(replacement.unionBytes(), uint64(pointer))
 			temporary, ownErr := argument.scope.Own(func() error {
-				return clearTemporaryNativeVariant(&replacement, "ByRef array replacement VARIANT")
+				// This temporary can only own a SAFEARRAY(VARIANT). Destroy
+				// the descriptor directly so cleanup has a precise, retryable
+				// owner and does not require a second generic VariantClear path.
+				return clearTemporaryNativeArrayVariant(&replacement, "ByRef array replacement VARIANT")
 			})
 			if ownErr != nil { return ownErr }
 			// The replacement is fully marshalled and scope-owned before the
@@ -635,6 +638,39 @@ func (argument *NativeAutomationByRefArgument) Pointer() uintptr {
 func (argument *NativeAutomationByRefArgument) VARTYPE() AutomationVARTYPE {
 	if argument == nil { return 0 }
 	return argument.base | AutomationVTByRef
+}
+
+// clearTemporaryNativeArrayVariant releases a temporary VARIANT whose
+// only supported payload is an owned SAFEARRAY(VARIANT). Keeping the pointer
+// and VARTYPE intact on failure makes the scope cleanup safely retryable.
+func clearTemporaryNativeArrayVariant(value *nativeVARIANTARGLayout, label string) error {
+	if value == nil || value.vt == uint16(AutomationVTEmpty) {
+		return nil
+	}
+	if value.vt != uint16(AutomationVTArray|AutomationVTVariant) {
+		return fmt.Errorf("clear %s: unexpected temporary VARTYPE %#x", label, value.vt)
+	}
+	pointer := uintptr(binary.LittleEndian.Uint64(value.unionBytes()))
+	if pointer == 0 {
+		*value = nativeVARIANTARGLayout{}
+		return nil
+	}
+	if err := procSafeArrayDestroy.Find(); err != nil {
+		return err
+	}
+	var destroyErr error
+	callbackErr := runNativeAutomationCallback("SafeArrayDestroy "+label, func() error {
+		hr := safeArrayDestroyCall(pointer)
+		if int32(uint32(hr)) < 0 {
+			destroyErr = fmt.Errorf("SafeArrayDestroy %s failed with HRESULT %#x", label, uint32(hr))
+		}
+		return nil
+	})
+	if err := errors.Join(destroyErr, callbackErr); err != nil {
+		return err
+	}
+	*value = nativeVARIANTARGLayout{}
+	return nil
 }
 
 func (argument *NativeAutomationByRefArgument) clearVariantCell() error {
