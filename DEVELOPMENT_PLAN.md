@@ -1,3 +1,28 @@
+## 2026-12-26 — Re-open Binary Seek Loc regression after unchanged local failures
+
+The latest user-provided local run still reports 59 failures, including the same Binary non-numeric String and Boolean Seek Loc assertions. This means the previous implementation commits have **not** been verified as a fix and the root cause remains open.
+
+### BS2. Determine why source-level Seek guard does not affect the failing Loc result
+
+- [x] Re-fetch current `main` and confirm `executeSeekFile` sets `binaryLocPreserved` on expression/CLng/range/delegated errors for Binary files.
+- [x] Confirm `Loc` returns `lastLoc` whenever `binaryLocPreserved` is true.
+- [x] Confirm the open-file lookup returns the same `*vbaOpenFile` stored in `ctx.openFiles`; no copy is made in `openFile`.
+- [x] Confirm the only inspected production paths clearing `binaryLocPreserved` are successful Binary Get/Put publication paths, not a direct reset in Loc/EOF.
+- [x] Add direct assertions to the existing Variant and Boolean Seek regression subtests, immediately after source execution/error mapping, to report whether the preservation flag was set and whether `lastLoc` was changed before the later Loc query.
+- [ ] Run the two failing test families locally with `-count=1` and report the new direct-state diagnostic. If the flag is false, trace why the source statement bypasses `executeSeekFile`; if true but `lastLoc` differs, trace the state writer between execution and Loc.
+- [ ] Fix the proven dispatch/state path; do not weaken the existing Loc/cursor/LOF/EOF assertions.
+- [ ] Run all focused Binary Loc recovery tests, interpreter package, and full suite; triage complete diagnostics for the other 56 failures.
+
+| Work item | Source review / change | Local verification | Progress |
+|---|---|---|---:|
+| Seek source dispatch and preservation flag | Existing guard confirmed; direct state diagnostics added to current tests | Awaiting user's local run | Diagnosis 70%; fix unverified |
+| Binary EOF provider recovery | Prior guard and regression remain on main | Awaiting local run | Implementation committed; verification 0% |
+| Remaining failures | Only last three shown in latest report | Full diagnostics unavailable | 0% |
+
+The previous Seek/EOF implementation commits remain in history but are not marked verified. No Go tests were executed in this GitHub editing session. CI/Actions are ignored; no test pass is claimed.
+
+---
+
 ## 2026-12-26 — Reconcile Binary Seek/Loc regressions with current main
 
 The latest local report still observes two states that the current remote-main implementation is intended to prevent:
