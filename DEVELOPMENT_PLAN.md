@@ -1,3 +1,20 @@
+## 2026-12-26 — Cover panic containment during lease lifecycle validation
+
+Extended the existing runtime lifecycle test fixture so its acquired write lease implements `DispatchReferenceWriteLeaseLifecycle` and can inject a panic from the in-lease validation callback. Added `TestAutomationDispatchReferenceSetContainsLeaseLifecycleValidationPanic` to assert:
+- the callback panic is converted to the documented `DispatchReferenceCallbackPanicError` operation;
+- the acquired lease is closed exactly once;
+- no caller write or compensation is attempted because validation failed before publication;
+- the set reaches terminal `WriteBackFailed` with zero pending compensations.
+
+This exercises the new callback boundary directly, complementing the interpreter test for active/released Environment leases.
+
+Commit:
+- `a08afb0a` — cover lease lifecycle validation panic containment.
+
+Verification: source review only; the focused runtime test and full suite have not been run here. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Add explicit coverage for lease-aware lifecycle validation
 
 A follow-up source audit confirmed that the new lease-aware lifecycle capability is intentionally limited to the Environment single-reference write lease. Environment batch writes use a separate batch lease contract: acquisition checks `owner.closed` while holding `dispatchMu`, and the batch lease keeps that lock through validation, publication, and compensation. The single-reference compensation retry path uses `DispatchReferenceWriteLeaseLifecycle` to avoid recursive `RWMutex` acquisition.
