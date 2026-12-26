@@ -1,3 +1,18 @@
+## 2026-12-26 — Scope Binary Loc diagnostic to Binary Seek cases
+
+Latest local report showed three Random-mode failures in the shared Seek Variant coercion test. The failures were caused by a test-only diagnostic assertion that unconditionally required the Binary-specific `binaryLocPreserved` flag.
+
+- [x] Confirm Random Loc reads `lastLoc` directly and does not use the Binary preservation flag.
+- [x] Confirm `executeSeekFile` intentionally sets that flag only for Binary mode.
+- [x] Change the assertion to run only for Binary-mode cases; keep the shared state, cursor, LOF, Loc, and EOF assertions intact for both Binary and Random modes.
+- [ ] Rerun the affected test family and broader local tests.
+
+Commit: `99197acc` — `test: scope Binary Loc guard assertion to Binary mode`.
+
+No Go tests were executed in this editing session. CI/Actions are ignored; no test pass is claimed.
+
+---
+
 ## 2026-12-26 — Preserve Binary Loc after rejected explicit Get/Put positioning
 
 Latest user-provided local run: `go test ./... -json -timeout=300s` failed with 53 tests. The three retained failures exposed one shared state-publication gap in Binary byte I/O.
