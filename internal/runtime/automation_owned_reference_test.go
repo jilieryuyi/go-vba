@@ -1987,7 +1987,7 @@ func TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwner
 	partialClone := &commitPendingCloneCleanupObject{
 		name: "partial-clone",
 		events: &events,
-		failCloseCalls: 2,
+		failCloseCalls: 1,
 	}
 	earlierSource := &commitPendingCloneCleanupObject{
 		name: "earlier-source",
@@ -2032,11 +2032,11 @@ func TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwner
 	if stageErr == nil || !errors.Is(stageErr, providerErr) {
 		t.Fatalf("StageBatch error = %v, want provider clone failure", stageErr)
 	}
-	if !reflect.DeepEqual(events, []string{"partial-clone", "partial-clone", "earlier-batch-candidate"}) {
-		t.Fatalf("StageBatch cleanup events = %v, want partial retry attempts then earlier candidate", events)
+	if !reflect.DeepEqual(events, []string{"partial-clone", "earlier-batch-candidate"}) {
+		t.Fatalf("StageBatch cleanup events = %v, want the initial partial-Clone attempt before the earlier candidate", events)
 	}
 	if len(tx.pendingCloneCleanup) != 1 {
-		t.Fatalf("pending clone cleanup scopes = %d, want 1 after two failed releases", len(tx.pendingCloneCleanup))
+		t.Fatalf("pending clone cleanup scopes = %d, want 1 after the initial failed release", len(tx.pendingCloneCleanup))
 	}
 	if len(tx.pending) != 0 {
 		t.Fatalf("pending owner cleanup before Commit = %d, want 0; staged/snapshot owners must remain transaction-private", len(tx.pending))
@@ -2069,8 +2069,8 @@ func TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwner
 	if !reflect.DeepEqual(events, want) {
 		t.Fatalf("Commit cleanup events = %v, want %v (newer clone obligation first)", events, want)
 	}
-	if partialClone.closeCalls != 3 {
-		t.Fatalf("partial clone Close calls = %d, want 3", partialClone.closeCalls)
+	if partialClone.closeCalls != 2 {
+		t.Fatalf("partial clone Close calls = %d, want 2 (initial rollback plus Commit retry)", partialClone.closeCalls)
 	}
 	if len(tx.pendingCloneCleanup) != 0 || len(tx.pending) != 0 {
 		t.Fatalf("pending cleanup after Commit = clone:%d owners:%d, want both empty", len(tx.pendingCloneCleanup), len(tx.pending))
