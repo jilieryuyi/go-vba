@@ -1,3 +1,30 @@
+## 2026-12-26 — Roll back partial scalar payloads without losing clean record-boundary EOF
+
+- [x] Reproduced the control-flow defect from current `main`: the prefix-preservation branch treated every `io.ErrUnexpectedEOF` with `consumed == 0` as a clean member-boundary EOF, even when the failing member had a non-empty truncated payload. With a 4-byte Long prefix followed by 7 bytes of LongLong/15 bytes of Decimal, it returned the prior offset (4).
+- [x] Fixed `DecodeRandomWithCodec` so it preserves the complete-member prefix only when the next member has zero bytes available (`len(remaining) == 0`). A partially present malformed scalar now follows the normal atomic rollback path and returns `consumed=0`. Binary inherits the same behavior through `DecodeBinaryWithCodec`.
+- [x] Reused the existing `TestVBAUDTStreamScalarFieldNumericMalformedPayloadMatrix`; no extra test file or weakened assertion.
+- [ ] Verify the existing record-boundary EOF/partial-prefix tests still retain their expected consumed prefix and file cursor semantics.
+- [ ] Run the focused numeric malformed-payload matrix for Random/Binary, including LongLong and Decimal, plus scalar truncation and invalid Decimal cases.
+- [ ] Run the wider UDT stream decoder tests, then the full `go test ./... -json -timeout=300s` locally.
+- [ ] Continue remaining tracked Binary UDT EOF and nested Resume-label regressions after this cluster is verified.
+- [ ] Ignore CI/Actions results as requested.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Scalar numeric malformed UDT payload atomicity | Code fix committed; focused local verification pending | 99% |
+| Dynamic-array UDT decode atomicity | Recursive transaction detection committed; local verification pending | 98% |
+| Binary UDT Long+Byte round-trip/cursor | Earlier corrections committed; local verification pending | 90% |
+| Binary UDT partial-prefix truncation/EOF | Boundary preservation must be revalidated against the stricter zero-remaining condition | 70% |
+| Resume nested If label | Activation snapshot and AST assertion committed; runtime verification pending | 80% |
+| Focused/full local Go tests | Not executable in current GitHub-only environment | 0% |
+
+Commit in this pass on `main`:
+- `759b25d3` — rollback partial scalar UDT payloads while preserving clean member-boundary EOF.
+
+Verification boundary: the user's latest 271-failure baseline predates this commit. No Go tests were run here; no pass is claimed. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Reconcile scalar numeric UDT malformed-payload atomicity
 
 - [x] Recorded the latest user-reported local baseline: 270 failures from `go test ./... -json -timeout=300s`; the latest three include truncated LongLong/Binary and truncated Decimal/Random+Binary. CI/Actions are ignored.
