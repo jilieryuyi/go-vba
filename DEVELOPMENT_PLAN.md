@@ -15215,3 +15215,21 @@ This entry clarifies the final repository policy and corrects diagnostic metadat
 | Final ParamArray policy reconciliation | Complete by source/history audit | 100% |
 | Diagnostic GOCACHE selection metadata | Committed (`8b89437`) | 100% implementation |
 | Local focused and full-suite verification | Pending | 0% |
+
+## 2026-12-27 — Compare the original and isolated Go build-cache environments
+
+- [x] Reconfirm `main` and inspect the complete diagnostic script after the repeated summary-only `go test ./... -json -timeout=300s` failure.
+- [x] Identify a diagnostic blind spot: the script previously switched `GOCACHE` before every Go command, so it could not reproduce the reported failure under the user's original cache configuration.
+- [x] Add `full-test-json-original-cache`, which runs the same `go test ./... -json -timeout=300s` command with the original `GOCACHE` (or Go's default when it was originally unset).
+- [x] Restore the selected isolated diagnostic cache in a `finally` block, then continue the existing version, environment, package-list, compile-only, focused, and isolated-cache test stages.
+- [ ] Execute the updated script on the exact local checkout and compare `full-test-json-original-cache.log/.exit` with `full-test-json.log/.exit` and `compile-only.log/.exit`.
+- [ ] Use the first concrete stderr/exit difference to determine whether the failure is specific to the original cache, persists with a fresh cache, or occurs later during test execution. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Original-cache reproduction stage | Committed (`a0e9eda`) | 100% implementation |
+| Restore isolated cache after baseline run | Committed | 100% implementation |
+| Local execution and comparison | Pending | 0% verification |
+| Root-cause classification and runtime repair | Blocked on raw local logs | 0% |
+
+This change improves diagnosis only. No production code or tests were changed, and no local Go test pass is claimed.
