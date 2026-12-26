@@ -125,8 +125,8 @@ func TestTypeLibraryValidationRejectsDuplicateSameInvokeKind(t *testing.T) {
 			{Name: "Value", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet},
 		}}},
 	}
-	if err := library.Validate(); err == nil || !strings.Contains(err.Error(), "duplicate member") {
-		t.Fatalf("expected duplicate accessor identity error, got %v", err)
+	if err := library.Validate(); err == nil || !strings.Contains(err.Error(), "more than one Property Get") {
+		t.Fatalf("expected duplicate Property Get diagnostic, got %v", err)
 	}
 }
 
