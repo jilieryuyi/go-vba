@@ -10215,3 +10215,28 @@ Latest local report: 158 failing tests (CI ignored). Three regressions were repo
 | Focused and full Interpreter/Go tests | N/A | 0% | 0% | Pending |
 
 **Commits:** `0aa516614aa5d94430dfd863bfb0309b2b52ba7f` (Host array CAS after committed cleanup errors); `671e8ae603f540296f9090c1e924119edf4f079c` (capture initializer instance); `94630eea00d2b2f0768c781ff990881f68f58a5d`, `3b13d65a71b9d6da0615cf851dbcf9ba88c8c268`, `e90ed4a7bbb286298986b09e2e6d2e3ea39f5802` (atomic activity tracking and lifecycle gates).
+
+
+## 2026-12-26 — Follow-up: admitted Host execution and constructor rollback ordering
+
+Latest local report: 157 failing tests (CI ignored). The reported failures still include Host ByRef publication after a re-entrant Close, Host typed-object array CAS masking, and constructor cleanup order/aggregation.
+
+- [x] Host ByRef after Close: track active class Host operations separately. Once a Host callback requests Close during argument binding, the already-admitted class procedure is allowed through the Context open check while its procedure invocation is active, so it can finish its body and publish its staged ByRef values. New Host operations remain rejected by `beginClassHostOperation`.
+- [x] Host typed-object array conflict: the array alias writer publishes the shared staged value before refreshing sibling alias snapshots. A Release failure while retiring a sibling snapshot is now marked `errAssignmentCommitted`, allowing the Host transaction to attempt its authoritative versioned-array CAS and report both conflict and cleanup failure.
+- [x] Constructor rollback activation ordering: nested activation frames and their ByVal binding cleanup are retained while `Class_Initialize` runs. On successful initialization they are drained before publishing the object; on failed initialization rollback drains them in reverse call order, before Static scopes and field owners.
+- [x] Constructor rollback now attempts the fields Environment's own cells even while failed Static child scopes remain attached. It uses locals-only cleanup and does not recursively retry those Static children in the same pass.
+- [x] Reused `class_host_test.go` and `class_initialize_test.go`; no new test files added.
+- [ ] Re-run `TestClassHostInvocationCloseRejectionAndLeaseCleanupRetry`; confirm Host ByRef value 11 is committed despite the re-entrant Close request and the failed lease release remains retryable.
+- [ ] Re-run `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences`; confirm one CAS attempt, Host version conflict, retained staged Release errors, and successful Context cleanup retry.
+- [ ] Re-run `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures`; confirm reverse order `staticB, staticA, fieldB, fieldA`, panic detail, `errors.Is`, and `errors.As` causes.
+- [ ] Run focused Interpreter tests, Runtime/Interpreter package tests, and full `go test ./... -json -timeout=300s` locally. CI/Actions remain ignored.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Already-admitted Host invocation completes after callback-triggered Close | 100% | 100% | 0% | Implemented; tests pending |
+| Host array alias snapshot cleanup preserves committed stage and CAS | 100% | 100% | 0% | Implemented; tests pending |
+| Class_Initialize defers nested activation cleanup for rollback ordering | 100% | 100% | 0% | Implemented; tests pending |
+| Constructor rollback attempts field owners despite failed Static children | 100% | 100% | 0% | Implemented; tests pending |
+| Focused and full Interpreter/Go tests | N/A | 0% | 0% | Pending |
+
+**Commits:** `9edac6062c36f0ea18f06635354e2721f7950a22` and `c42da46233960193fecae410e50bdde0da5b913f` (admitted Host operation tracking and open-state policy); `50e3b2001cb0c59f6c032074bef3e916c0bc9dfd` and `78c436eccdbfd104983ca57ee5495876fce55a00` (committed Host array alias staging); `24328aca8d382fb473d66d2cc042daae97a0f36e`, `8428b5677d7abb8babc57b605c90d783f18f0bbd`, and `f9e9883ff8b37ab7de0374a938fe744815539051` (deferred constructor activation cleanup and best-effort field rollback).
