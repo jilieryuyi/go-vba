@@ -482,6 +482,7 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 			var unsubscribe func()
 			if hasAutomationEvents {
 				unsubscribe, err = automationSource.SubscribeAutomationEvent(eventName, func(arguments []runtime.AutomationEventArgument) error {
+					var callbackCleanupErr error
 					callbackErr := invokeHostEventCallback(func() error {
 						if !o.beginWithEventsCallback(key, generation) {
 							return nil
@@ -510,11 +511,11 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 							return stagingErr
 						}
 						var defaultValues []runtime.Variant
-					defer func() {
-						if cleanupErr := o.context.closeTemporaryVariants(defaultValues); cleanupErr != nil {
-							callbackErr = errors.Join(callbackErr, cleanupErr)
-						}
-					}()
+						defer func() {
+							if o.context != nil {
+								callbackCleanupErr = errors.Join(callbackCleanupErr, o.context.closeTemporaryVariants(defaultValues))
+							}
+						}()
 					for i := 0; i < argumentCount; i++ {
 						argument := arguments[i]
 						value := argument.Value.Clone()
@@ -547,6 +548,7 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 					}
 					return writeBackAutomationEventArguments(fieldName, eventName, handler.Parameters, arguments, updated)
 					})
+					callbackErr = errors.Join(callbackErr, callbackCleanupErr)
 					if callbackErr != nil && o.context != nil {
 						o.context.recordRuntimeError(callbackErr)
 					}
