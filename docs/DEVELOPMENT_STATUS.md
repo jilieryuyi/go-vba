@@ -4626,3 +4626,21 @@ Change:
 Commit: fefe33f0 — seed Random Loc before partial record read.
 
 No Go tests were executed in this GitHub editing session. Runtime verification pending; CI/Actions ignored.
+
+
+## 2026-12-26 — Binary Seek Loc and Random provider-seek mismatch fixture follow-up
+
+Latest report contains three retained failures:
+- `TestSeekFileNumberRetainsOneBasedBinaryBytePositions` expects Loc=2 immediately after explicit Binary Seek. This conflicts with the already-established Binary contract: Seek returns its one-based position but does not publish a Get/Put boundary into Loc. Updated the assertion to expect initial Loc=0.
+- `TestGetPutRejectProviderAbsoluteSeekMismatch/Random_Get_and_Put/Get` expected absolute-seek mismatch but used an empty file and requested record 2. The Random Get beyond-EOF guard correctly returns EOF before seeking, so the test never exercised the mismatched provider. Seeded the fixture with two complete records so record 2 is within EOF and the absolute Seek validation is actually reached. Put uses the same fixture for consistent setup.
+- `TestRandomGetPartialRecordReadLeavesCursorAtActualEOF` still appears in the report, but current main already seeds a successful Get of record 1 before the partial record-2 read, and `GetFileRecord` publishes `lastLoc=record` only on full success. The checked-in path should therefore retain Loc=1. If it persists after sync, inspect local HEAD and actual test body / add temporary observations of `ctx.openFiles[74].lastLoc` immediately after the first Get and after the partial Get; do not change production logic without reproducing against this source.
+
+Changes:
+- [x] Align initial Binary Loc-after-Seek expectation with last completed Get/Put semantics.
+- [x] Ensure Random mismatch fixture reaches the absolute-seek validation path rather than the beyond-EOF early return.
+- [ ] Run focused tests locally and verify the reported Random partial-read Loc behavior.
+- [ ] Re-run full suite and classify the 32 omitted failures.
+
+Commit: e38045d5 — align Binary Loc and Random seek mismatch fixtures.
+
+No Go tests were executed in this GitHub editing session. Runtime verification pending; CI/Actions ignored.
