@@ -1,3 +1,28 @@
+## 2026-12-26 — Correct mode-specific Seek preservation assertion
+
+Latest user-provided local run reports 57 failures. The three retained failures are all Random-mode subtests of `TestSeekPositionVariantLetCoercionErrorsPreserveFileState`; they stop at a diagnostic assertion that incorrectly requires `binaryLocPreserved` for Random files.
+
+Diagnosis:
+- `executeSeekFile` intentionally sets `binaryLocPreserved` only when `file.mode == VBAFileBinary`.
+- `Loc` for Random mode uses `lastLoc` directly and does not consult the Binary-only preservation flag.
+- The shared Variant coercion test iterates over both Binary and Random modes, but the added diagnostic assertion was unconditional. This is a test instrumentation bug, not evidence of a Random-mode production regression.
+
+Changes:
+- [x] Scope the `binaryLocPreserved` assertion to `VBAFileBinary` subtests only.
+- [x] Keep the common `lastLoc`, physical cursor, LOF, Loc, and EOF assertions for both modes; no expected behavior was weakened.
+- [ ] Run the Variant Seek coercion test family with `-count=1`, including Binary and Random cases.
+- [ ] Run the Boolean Seek coercion tests, interpreter package, and full suite; inspect the next genuine failure set.
+
+| Work item | Implementation | Local verification | Progress |
+|---|---:|---:|---:|
+| Mode-specific preservation assertion | 100% | 0% | Test assertion corrected |
+| Binary Seek Loc preservation | Prior implementation retained | 0% | Awaiting local verification |
+| Remaining 54 reported failures | 0% | 0% | Latest complete diagnostics unavailable |
+
+No Go tests were run in this editing session. CI/Actions remain ignored; no test pass is claimed.
+
+---
+
 ## 2026-12-26 — Preserve Binary Loc when explicit Get/Put positioning is rejected
 
 Latest user-provided local run: 53 tests failed; the three retained failures are:
