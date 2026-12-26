@@ -4241,6 +4241,20 @@ func (fsys *permissionSizeFileSystem) OpenFile(path string, mode VBAFileMode, ac
 	return &permissionSizeStream{VBAFileStream: stream}, nil
 }
 
+// OpenFileWithLock must preserve the Size-failure wrapper just like OpenFile;
+// the promoted memory provider method would otherwise bypass this fixture.
+func (fsys *permissionSizeFileSystem) OpenFileWithLock(path string, mode VBAFileMode, access VBAFileAccess, lock VBAFileLock) (VBAFileStream, error) {
+	stream, err := fsys.OpenFile(path, mode, access)
+	if err != nil {
+		return nil, err
+	}
+	if fsys.memoryIOFileSystem.lockModes == nil {
+		fsys.memoryIOFileSystem.lockModes = make(map[string]VBAFileLock)
+	}
+	fsys.memoryIOFileSystem.lockModes[path] = lock
+	return stream, nil
+}
+
 func TestFileLengthAndEOFQueriesPreserveProviderPermissionErrors(t *testing.T) {
 	ctx, base := newFileIOContext()
 	ctx.SetFileSystem(&permissionSizeFileSystem{memoryIOFileSystem: base})
@@ -4294,6 +4308,16 @@ func (s *hostFailureFileStream) Write(data []byte) (int, error) {
 		return len(data) - 1, nil
 	}
 	return s.VBAFileStream.Write(data)
+}
+
+// Truncate forwards the optional resizer capability through this test wrapper,
+// allowing Seek to reach the injected provider Seek error after file extension.
+func (s *hostFailureFileStream) Truncate(size int64) error {
+	resizer, ok := s.VBAFileStream.(VBAFileStreamResizer)
+	if !ok {
+		return fmt.Errorf("underlying stream does not support resize")
+	}
+	return resizer.Truncate(size)
 }
 
 type hostFailureFileSystem struct {
