@@ -9256,3 +9256,26 @@ No Go tests were executed through GitHub source access.
 | Further implementation changes | 0% | 0% | Deliberately blocked pending reproducible source/HEAD evidence |
 
 **Verification boundary:** No Go tests were run through the GitHub source interface. This entry records a source/test-checkout inconsistency, not a test pass. CI/Actions remain ignored.
+
+
+### 2026-12-26 follow-up — Distinguish physical UDT EOF from malformed decode rollback
+
+- [x] Reproduced the semantic conflict in the current source contract: the prior uniform rollback made `DecodeBinary` return prefix 0 for a nested UDT whose final scalar is physically truncated, while the existing direct-decoder regression explicitly requires a positive count of complete members.
+- [x] Refined `DecodeRandomWithCodec`: on `io.ErrUnexpectedEOF` only, return the complete-member prefix (`offset + consumed`) with a nil field map; all malformed/recognized payload and non-EOF failures still return `nil, 0`. Nested UDTs propagate the prefix upward. This preserves Binary Get's incomplete-EOF cursor path without exposing partially decoded fields.
+- [x] Confirmed `executeGetFile` commits a Binary incomplete read only when `errors.Is(decodeErr, io.ErrUnexpectedEOF)` and `consumed > 0`; otherwise it restores the original cursor/EOF state. Destination assignment occurs only after successful full decode.
+- [x] Inspected the reported Random truncation path: `GetFileRecord` returns partial bytes plus an error; `executeGetFile` returns immediately on that error before decoding or assigning the destination. The reported `(77,0)` mutation is not explained by the current `main` path and needs a checkout/trace confirmation before speculative changes.
+- [x] Inspected the nested Resume lookup: runtime searches procedure snapshot, frame snapshot, procedure GoSub scope, and active frame, using `nestedBranchTarget` for lexical If labels. The existing unit test confirms `nestedBranchTarget(procedureDecl.Body, "Recovery")` finds the label, but the runtime-selected source stream is not yet identified; further instrumentation/reproduction is needed.
+- [ ] Run `TestBinaryGetUDTFixedArrayAndNestedUDTTruncationPreservesDestinationAtNonzeroOffset` and adjacent malformed-payload tests; verify positive complete-prefix count and unchanged destination.
+- [ ] Re-run `TestRandomGetUDTStreamTruncationPreservesDestination`; if it still mutates, capture local `executeGetFile`/`GetFileRecord` source and determine whether the test uses a different path or destination alias.
+- [ ] Trace `TestResumeLabelTargetsNestedIfLabel` at the `resumeSources` loop: record which candidate source snapshots are populated and whether `nestedBranchTarget` finds `Recovery` in each. Keep any regression in `gosub_test.go`.
+- [ ] Run interpreter package and full local suite. Ignore CI/Actions.
+
+| Work item | Implementation | Source verification | Local verification | Status |
+|---|---:|---:|---:|---|
+| Physical EOF complete-prefix reporting | 100% | 100% | 0% | Committed; tests pending |
+| Malformed UDT payload rollback | 100% | 100% | 0% | Preserved; tests pending |
+| Random Get destination preservation | 100% existing early-return path | 100% | 0% | Report not explained by current source; investigate checkout/alias |
+| Nested If named Resume | 0% new change | 100% candidate lookup inspected | 0% | Runtime source discrepancy unresolved |
+| Interpreter/full-suite verification | 0% | N/A | 0% | Pending |
+
+**Verification boundary:** The source correction is committed, but no Go tests were run through the GitHub source interface. The supplied Random destination mutation and nested Resume failure are not yet explained by the inspected `main` paths; no pass is claimed. CI/Actions remain ignored.
