@@ -1993,3 +1993,27 @@ Conclusion: repeated test output is from a pre-fix test checkout; do not reapply
 go test ./internal/interpreter -run '^(TestFindStatefulBranchTargetTraversesEveryLexicalBlockKind|TestValidateProcedureLabelTargetsRejectsMissingTargetsInEveryBranchForm)$' -count=1 -v
 ```
 If still failing at current HEAD, request the exact current line/source and inspect workspace/module context. GitHub connector cannot run Go tests; no pass is claimed. Ignore CI/Actions.
+
+## 2026-12-26 — Third stale interpreter test report (203 failures)
+
+The latest report again shows the pre-fix diagnostics for While, With, and Resume label. It reports 203 total failures, but the retained source lines remain inconsistent with live repository `main`.
+
+Verified during this turn:
+- Live branch API: `main` = `59c40e3377559e729f7418d842915ebdd97d5034`.
+- Current `internal/interpreter/execution_frame_test.go` expects `[]ast.Statement{test.owner, conditional, selectBlock, block}`.
+- Current Resume test uses deferred `validateProcedureResumeLabelTargets` and fatal text `expected missing branch target to be rejected by its validation phase`.
+- GitHub default-branch search finds no exact match for the old fatal string or the old three-node path expectation.
+
+Do not reapply code edits. Ask the runner to capture:
+```bash
+git rev-parse HEAD
+git status --short
+git remote -v
+grep -n -E 'wantPath :=|expected missing branch target' internal/interpreter/execution_frame_test.go
+go env GOMOD GOWORK
+```
+Also verify the command is run from the intended repository root and that no workspace/module replacement points to another checkout. Then rerun only:
+```bash
+go test ./internal/interpreter -run '^(TestFindStatefulBranchTargetTraversesEveryLexicalBlockKind|TestValidateProcedureLabelTargetsRejectsMissingTargetsInEveryBranchForm)$' -count=1 -v
+```
+GitHub connector cannot execute Go tests. No pass is claimed. Ignore CI/Actions.
