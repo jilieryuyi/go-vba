@@ -2898,3 +2898,14 @@ The latest user test report showed three Interpreter failures. Applied three tar
 3. Registered external interface/dispatch names are now recognized by `resolveVBATypeKind` as object-reference types. They can be used in typed parameters and variables without being misclassified as instantiable VBA classes.
 
 No test files were added. The three reported tests and broader package suites remain unexecuted here; no test pass is claimed. The user-reported full suite timed out after 5m15s with 208 failures. CI/Actions are ignored.
+
+
+## 2026-12-26 — Repeated report does not match current main
+
+The latest report repeats the exact three failure messages from before the last commits. A source/test comparison shows it does not correspond to the current `main` snapshot:
+
+- Duplicate Property Get validation now returns duplicate-member identity from `validatePropertyAccessorFamilies` before generic member validation.
+- The unsupported-constant test now uses an Explicit context, so an absent name cannot resolve as an implicitly created Variant.
+- External registered interface types are recognized by `resolveVBATypeKind`; the type-name index is published by external registration and consulted by module registration validation.
+
+The reported duplicate-accessor message is absent from current `internal/typelib/model.go`, and the current test setup differs from the one implied by the reported nil Resolve result. No additional code was changed in this pass because repeating those edits would be a no-op. Next step is to ensure the test runner is on the current `origin/main` containing `fb605f371339585a0d68945617315b40ea0c47c3`, record its HEAD, and rerun the three focused tests. If they still fail at that exact revision, collect the local source/build-path evidence and investigate the distinct discrepancy. No test pass is claimed; CI/Actions are ignored.
