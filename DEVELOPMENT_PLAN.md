@@ -14161,3 +14161,40 @@ The Binary Loc guard covered rejected Seek operations and zero-progress failures
 - Implementation committed to main; local Go tests were not run in this environment.
 - Focused verification required: go test ./internal/interpreter -run '^(TestBinarySeekDoesNotExtendReadOnlyFile|TestBinarySeekExtendsWritableFileToSelectedByte|TestBinarySeekPositionFailureRetainsExtendedFileAndCanRetry|TestBinaryGetZeroByteCountClearsEOFWithoutConsumingBytes)$' -count=1 -v.
 - Full verification remains pending; the user's latest run reports 41 failures, with the three retained Binary Loc failures addressed by this change but not yet locally revalidated.
+
+
+---
+
+## 2026-12-26 — Triage Automation Events and DatePart failures (31 reported)
+
+Latest user-local run reports 31 failing tests. The three retained failures were separated into the following work items.
+
+### AE. Writable Automation parameter direction and handler defaults
+
+- [x] Confirm Type Library validation rejected `DirectionOut` when the producer omitted the separate `ByReference` flag, before WithEvents handler compatibility validation could run.
+- [x] Treat COM `out` and `inout` directions as writable metadata without requiring a redundant `ByReference` bit in Type Library validation.
+- [x] Derive writable dispatch storage from `DirectionOut` / `DirectionInOut` when building Automation dispatch requests.
+- [x] Correct the Optional handler-default regression's direct test-field lookup to use the normalized lowercase key (`seencaption`); retain the handler-default value assertion.
+- [ ] Run `TestWithEventsRejectsByValHandlerForWritableAutomationParameter` and `TestWithEventsAutomationMissingArgumentUsesHandlerOptionalDefault` with `-count=1`.
+- [ ] Run adjacent Automation event / external dispatch tests and the interpreter package.
+
+### DT. DatePart week-number mismatch
+
+- [x] Inspect current `builtinDatePartFunction`, `dateWeekNumber`, `vbaFirstWeekStart`, and the existing DatePart regression matrix on `main`.
+- [x] Confirm the current source normalizes VBA civil date fields to UTC and computes Monday / FirstFourDays week boundaries from the start of the week containing January 1.
+- [ ] Reproduce `DatePart("ww", DateSerial(2024, 1, 1), 2, 2) = 53` against the exact local `main` SHA. The inspected current algorithm yields week 1 for this input; do not change correct week-boundary logic without a reproducible failing path.
+- [ ] If reproducible on the latest main, trace argument evaluation / date conversion and add the regression to the existing `builtin_dates_test.go` (no new test file).
+
+### Remaining failures
+
+- [ ] Obtain all 31 failing test names and complete diagnostics; only the three most recent were supplied.
+- [ ] Triage the remaining 28 without changing expected values or relying on CI/Actions.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Direction-only writable Automation parameters | 100% | Pending | Implemented |
+| Optional handler default field lookup | 100% | Pending | Test fixture corrected |
+| DatePart 2024 week 1 mismatch | 40% diagnosis | Pending exact-HEAD reproduction | Open |
+| Remaining 28 failures | 0% | Pending diagnostics | Not triaged |
+
+Remote editing session did not execute Go tests. CI/Actions are ignored. No test pass is claimed.
