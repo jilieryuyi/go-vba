@@ -75,9 +75,9 @@ func (c *EvaluationContext) registerBuiltInFunctions() error {
 			return value.Clone(), nil
 		},
 		"Array": func(args []runtime.Variant) (runtime.Variant, error) {
-			// The builtin receives evaluated argument values and transfers their
-			// ownership into the resulting array.
-			return runtime.ArrayWithLowerBoundOwned(args, int64(c.Options.Base)), nil
+			// Array owns the evaluated object arguments it stores. The ordinary
+			// constructor makes borrowed value copies; retain the complete result.
+			return runtime.CloneOwnedObjectReferences(runtime.ArrayWithLowerBound(args, int64(c.Options.Base)))
 		},
 		"IIf": builtinIIf,
 		"Choose": builtinChoose,
