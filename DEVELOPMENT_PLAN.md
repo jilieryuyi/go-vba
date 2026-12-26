@@ -11360,3 +11360,35 @@ Commits:
 - `22978ad0` — keep dispatch fixture objects GC reachable
 
 No production behavior changes. These are test-fixture correctness changes; do not mark the reported tests passing until the user runs them on Windows/amd64. Ignore CI/Actions.
+
+## 2026-12-26 — Fix Invoke HRESULT diagnostics, rejected Dispatch ByRef ownership, and scalar result fixture
+
+Latest user-provided run: 129 failures. Retained failures:
+- `TestNativeIDispatchInvokeFixtureJoinsHRESULTAndByRefWritebackErrors`: combined error text did not expose E_FAIL HRESULT.
+- `TestNativeIDispatchInvokeFixtureReleasesDispatchOutputWhenCallerWritebackFails`: rejected Dispatch ByRef publication retained two extra references (observed count 4 vs expected 2).
+- `TestNativeIDispatchInvokeScalarBSTRResultVariantClearFailureCanRetry`: generic zero-argument fixture returned an empty VARIANT, causing subtype mismatch when read as text.
+
+### Changes committed to main
+
+- [x] `InvokeNativeAutomationDispatch`: when native Invoke returns a failing HRESULT, the combined error now has an outer diagnostic containing the raw HRESULT (`IDispatch::Invoke HRESULT 0x80004005`). The wrapped Automation exception and ByRef writeback error remain discoverable through `errors.Is/As`.
+- [x] `NativeAutomationByRefArgument.sync`: if Dispatch output publication to the caller fails, release the adopted output wrapper and roll back the independently-owned staging-cell value immediately. Preserve pending cleanup state until both releases/rollback succeed, so cleanup failures remain retryable. This prevents the failed publication from retaining both owned references until a later scope close.
+- [x] Generic zero-argument native Dispatch fixture: populate `resultValue` into the result VARIANT before returning the configured Invoke HRESULT. This makes scalar BSTR result tests exercise result cleanup instead of decoding an empty VARIANT.
+- [x] Kept test changes in the existing `automation_dispatch_fixture_windows_test.go`; no new test file.
+
+### Status
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| HRESULT visible in combined Invoke errors | 100% | Focused Windows test pending |
+| Rejected Dispatch ByRef output rollback | 100% | Focused Windows test pending |
+| Scalar BSTR generic fixture result | 100% | Focused Windows test pending |
+| Focused Windows/amd64 tests | 0% | Not run in GitHub editing environment |
+| Full `go test ./... -json -timeout=300s` | 0% | Not run |
+
+Commits:
+- `cab4bc83` — include Invoke HRESULT in combined errors
+- `591729ab` — release rejected Dispatch ByRef output
+- `778e7c85` — populate generic Invoke fixture result
+- `1040fbd7` — retain ByRef rollback state on cleanup failure
+
+No Windows tests were run here. No pass is claimed; verify on Windows/amd64 and continue from the next local failure report. Ignore CI/Actions.
