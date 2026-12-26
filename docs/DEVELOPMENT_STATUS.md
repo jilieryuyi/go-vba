@@ -4896,3 +4896,21 @@ No Go source/test change was made and no test pass is claimed. CI/Actions ignore
 Commits: 5c0a936, 3cbba97, edfd031, c0b064f.
 
 Implementation is committed; runtime verification is pending. No test pass is claimed. CI/Actions ignored.
+
+
+## 2026-12-27 — ParamArray named-argument contract correction
+
+- [x] Shared argument planner now rejects all named inputs for procedures declaring ParamArray, after positional/named ordering validation and before slot allocation or expression evaluation.
+- [x] Updated the existing planner expectations and source/Host parity coverage in `argument_binding_test.go`.
+- [x] Added the source/Host no-side-effect regression to the existing `procedure_paramarray_evaluation_order_test.go`; no test file was added.
+- [ ] Run gofmt and the focused ParamArray evaluation-order/planner tests on the local checkout.
+- [ ] Run `go test ./internal/interpreter -count=1`, then `go test ./... -json -timeout=300s` with complete stdout/stderr and process exit code.
+
+| Work item | Implementation | Local verification | Progress |
+|---|---:|---:|---:|
+| ParamArray named-input validation | Complete | Pending | 90% |
+| Source/Host planner parity | Complete | Pending | 90% |
+| No-expression-evaluation regression | Complete | Pending | 90% |
+| Repeated full-suite exit 1 / zero-output diagnosis | Diagnostic script committed; raw logs unavailable | Blocked | 0% |
+
+Implementation commits: `5c0a936`, `3cbba97`, `edfd031`, `c0b064f`; plan/status follow-up: `585709e`. No local Go test pass is claimed. Obtain the diagnostic ZIP (or first failed stage's stdout/stderr/exit files) before changing unrelated production code. CI/Actions are ignored.
