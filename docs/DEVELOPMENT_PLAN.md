@@ -1,3 +1,25 @@
+## 2026-12-27 — Repeated wrapper-only failure; distinguish build failure from test failure
+
+The latest report is unchanged: `go test ./... -json -timeout=300s` exits 1, with zero reported failed test cases and no retained output. A zero-test count is compatible with package loading or compilation failing before test binaries execute; it is not evidence that a particular test regressed. The diagnostic script already captures Go environment, `go list`, compile-only `go test -x`, raw stdout/stderr, and per-stage exit codes. No source change can be responsibly selected from the wrapper summary alone.
+
+- [x] Reconfirm `main` is `cb48d937fe48eb8aaace42300dfe8a7b7e24b3a3` and diagnostic script is present.
+- [x] Review the script's command capture and confirm package discovery/compile-only run before the full suite.
+- [ ] Run the diagnostic script from the repository root on the machine producing this result; this execution is distinct from the external wrapper's normal `go test` run.
+- [ ] Inspect the first nonzero stage. A `go list` failure points to module/workspace/package loading; compile-only failure points to compiler/linker/build configuration; only a later package/test failure should drive source/test debugging.
+- [ ] Share the generated ZIP or the first failing stage's stdout, stderr, and exit files plus `checkout.log`.
+- [ ] After identifying the root cause, update this plan with the fix and verify focused package(s), then `go test ./... -count=1 -timeout=300s`.
+
+| Work item | Repository readiness | Local evidence | Status |
+|---|---:|---|---|
+| Diagnostic capture and preflight | 100% | Script committed; not executed on failing host | Ready |
+| Classify package/build/test failure | 0% | Wrapper only; zero tests/output | Blocked |
+| Source-level fix | 0% | No actionable source diagnostic | Not justified |
+| Focused/full local verification | 0% | No raw execution logs | Pending |
+
+No Go tests are claimed to have passed. CI/Actions remain ignored.
+
+---
+
 ## 2026-12-27 — Same zero-output test summary repeated; no new failure evidence
 
 The latest report is identical to the previous one: `go test ./... -json -timeout=300s` exits 1, with zero reported failing test cases and no retained output. It does not identify the local HEAD, Go version, package, test binary, stderr, or raw command output. The current diagnostic script already captures those missing facts and now runs Go/toolchain and package/compile preflights before the full-suite replay.
