@@ -84,6 +84,7 @@ func (c *EvaluationContext) beginExternalOperation() (func(), error) {
 		return nil, ErrEvaluationContextClosed
 	}
 	c.activeOperations++
+	c.activeExternalOperations++
 	c.operationMu.Unlock()
 	var releaseOnce sync.Once
 	return func() {
@@ -92,20 +93,26 @@ func (c *EvaluationContext) beginExternalOperation() (func(), error) {
 			if c.activeOperations > 0 {
 				c.activeOperations--
 			}
+			if c.activeExternalOperations > 0 {
+				c.activeExternalOperations--
+			}
 			c.operationMu.Unlock()
 		})
 	}, nil
 }
 
 // sealOperationsForClose prevents new external proxy operations from entering.
-// Existing class-member operations retain their instance invocation leases. Close
-// may therefore continue its retry-safe cleanup pass: the active instance rejects
-// disposal with ErrClassInstanceInvocationsInProgress and remains registered, so
-// dependent scopes stay alive. The operation counter is not a reason to abort
-// before that lifecycle diagnostic and cleanup-pending state can be reported.
+// Caller-owned external invocations (including project-reference handoffs and
+// Host procedure lease-release callbacks) must finish before teardown starts:
+// they may still be reading or publishing caller/target state. Class-member
+// Host operations use beginOperation instead; their instance invocation leases
+// keep the class registered and let Close report retryable cleanup-pending.
 func (c *EvaluationContext) sealOperationsForClose() error {
 	c.operationMu.Lock()
 	defer c.operationMu.Unlock()
+	if c.activeExternalOperations != 0 {
+		return ErrEvaluationContextCloseReentrant
+	}
 	c.closing = true
 	c.closingState.Store(true)
 	return nil
@@ -1136,8 +1143,9 @@ func (c *EvaluationContext) Close() error {
 		return nil
 	}
 	// Seal external operation admission before reading mutable execution state.
-	// An in-flight Host procedure has already acquired an operation lease, so
-	// Close exits here without racing its call-state fields.
+	// Caller-owned/project-reference invocations are rejected by the admission
+	// seal; class-member Host calls are instead protected by their instance lease
+	// and may proceed to retryable cleanup-pending diagnostics.
 	wasClosing := c.closingState.Load()
 	if err := c.sealOperationsForClose(); err != nil {
 		return err
