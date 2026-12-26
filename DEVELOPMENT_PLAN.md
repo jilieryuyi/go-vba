@@ -9242,3 +9242,19 @@ No speculative source or test change was made. Existing same-module test ownersh
 | Exact-head focused/full tests | 0% | 0% | Pending execution in a Go-enabled checkout |
 
 **Verification boundary:** GitHub source and commit history were inspected. This environment did not execute Go tests; no test pass is claimed. No duplicate code changes were made because the supplied failures do not identify a new defect in the current main source.
+
+## 2026-12-26 — Fix fixed-string fixture declarations and object-return test teardown
+
+- [x] Fixed `TestFixedStringVariantRoundTripReappliesDestinationWidth` and `TestStandardProcedureByValVariantFromFixedStringDoesNotWriteBack`: both use `executeFixedStringByRefModule`, whose shared setup assigns a module variable named `source`; the two test modules omitted `Private source As String`. Added that declaration to each fixture. Production variable lookup remains strict.
+- [x] Fixed `TestFunctionObjectReturnTransfersIndependentOwnershipBeforeFrameClose` teardown: it registered a module (creating a child Environment) but attempted to close only `ctx.Variables`, the project/root Environment. Changed the test to call `ctx.Close()`, which tears down registered module scopes and then the root context in ownership order. Kept the final Release-count assertion.
+- [x] Kept both changes in their existing test files; no new test files created.
+- [ ] Run focused verification: `go test ./internal/interpreter -run '^(TestFixedStringVariantRoundTripReappliesDestinationWidth|TestStandardProcedureByValVariantFromFixedStringDoesNotWriteBack|TestFunctionObjectReturnTransfersIndependentOwnershipBeforeFrameClose)$' -count=1 -v`.
+- [ ] If focused tests pass, run `go test ./... -json -timeout=300s`. CI/Actions remain ignored. This editing environment does not execute Go tests; no pass is claimed.
+
+| Failure | Root cause | Code/test change | Verification |
+|---|---|---|---|
+| Fixed String Variant round-trip: unknown variable `source` | Shared test helper unconditionally seeds module variable `source`; new fixture omitted its declaration | Added `Private source As String` to fixture | Pending local Go test |
+| ByVal Variant fixed-string test: unknown variable `source` | Same shared helper/fixture contract mismatch | Added `Private source As String` to fixture | Pending local Go test |
+| Function object return: child Environment cleanup pending | Test closed root Variables directly while a registered module child Environment remained attached | Use `ctx.Close()` to tear down registered scopes in context lifecycle order | Pending local Go test |
+
+**Verification boundary:** Changes are committed to remote `main`; Go tests were not executable in this editing environment. The object-return failure was a test teardown-order issue based on the explicit child Environment ownership graph, not evidence that the returned reference transfer itself failed.
