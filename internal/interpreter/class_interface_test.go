@@ -2540,7 +2540,7 @@ func TestImplementsOptionalIndexedPropertyUsesContractDefault(t *testing.T) {
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: longType}}},
 			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure, Name: "_IOptionalIndexedStore_Item", ReturnType: longType, Parameters: []*ast.Parameter{{Name: "slot", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("2")}}, Body: parseStatementsForContext("_IOptionalIndexedStore_Item = mValue + slot")},
-			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.PropertyLetProcedure, Name: "_IOptionalIndexedStore_Item", Parameters: []*ast.Parameter{{Name: "position", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("2")}, {Name: "replacement", Type: longType, Passing: ast.ByVal}}, Body: parseStatementsForContext("mValue = replacement + position")},
+			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.PropertyLetProcedure, Name: "_IOptionalIndexedStore_Item", Parameters: []*ast.Parameter{{Name: "position", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("2")}, {Name: "replacement", Type: longType, Passing: ast.ByVal}}, Body: parseStatementsForContext("mValue = replacement")},
 		},
 	}
 	if err := ctx.RegisterClassModules([]*ast.Module{implementation, contract}); err != nil { t.Fatalf("register optional indexed property implementation: %v", err) }

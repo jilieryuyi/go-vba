@@ -10028,3 +10028,20 @@ Commits:
 - This follow-up — align nested invocation test with the root `Nothing` sentinel and record the remaining concurrent cleanup investigation.
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Follow-up: optional interface property and concurrent cycle cleanup
+
+- [x] Recheck reported nested-Me failure against current `main`: commit `6ad7cacb` already changed the root assertion to require `runtime.NothingKind`. The supplied diagnostic (“leaked ... Nothing”) is from a pre-commit test checkout and is stale relative to main; no further runtime change is warranted for it.
+- [x] Diagnose `TestImplementsOptionalIndexedPropertyUsesContractDefault`: the fixture's setter added the optional index to the stored value, and its getter added the same index again. With the declared default of 2, the observed 44 is the direct arithmetic result, not evidence that interface default binding failed. Correct the fixture to store the assigned value; the getter then independently verifies that the omitted optional index uses 2 (40 + 2 = 42). The explicit-index case likewise verifies 37 + 5 = 42.
+- [ ] Continue investigation of `TestThreeMutuallyOwnedClassInstancesUnwindWithConcurrentRoots`. Current teardown closes each instance's field Environment via `CloseOwnedSubtree`; the parent refuses completion while any child Environment remains incomplete. Concurrent Class_Terminate chains can encounter another instance's in-flight disposal and leave a child scope pending. Do not weaken retryable cleanup or convert an in-progress release into success; design a reentrancy-safe coordination/retry strategy and add a deterministic regression before changing lifecycle code.
+- [ ] Run focused interface and cycle tests, then the full Go suite locally. GitHub editing tools cannot execute Go tests; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Optional indexed interface property fixture | 100% | Corrected arithmetic; local execution pending |
+| Nested class panic root sentinel | 100% | Current main assertion verified; reported failure is stale relative to HEAD |
+| Three-instance concurrent cycle cleanup | 60% | Failure mechanism narrowed to concurrent child Environment teardown; implementation not yet changed |
+| Focused/full Go tests | 0% | Not run in this GitHub editing environment |
+
+No CI/Actions results were consulted.
