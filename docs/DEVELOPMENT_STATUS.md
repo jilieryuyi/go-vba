@@ -4828,3 +4828,12 @@ Commits:
 The two file-I/O failures in this report are stale relative to checked-in main: `TestSeekFileNumberRetainsOneBasedBinaryBytePositions` now expects Loc=0 after Seek, and `TestGetPutRejectProviderAbsoluteSeekMismatch` seeds `AAAABBBB` before Random Get record 2. These reported outputs cannot be produced by those current test bodies; verify local HEAD and worktree after syncing before altering them again.
 
 Runtime verification remains pending; no Go tests were run in this GitHub editing session. CI/Actions ignored. The 30 omitted failures remain unclassified.
+
+
+## 2026-12-27 — StageBatch partial-Clone retry isolation
+
+- Identified an ownership-boundary defect: a peer StageBatch retry authorization entered the generic Clone cleanup drain and could retry older deferred scopes unrelated to the failing batch.
+- Changed the failing StageBatch path to retry only its own AutomationCloneError; other queued scopes and ordering records remain pending for explicit RetryCleanup.
+- Added TestAutomationOwnedReferenceStageBatchRetryDoesNotConsumeOlderDeferredCloneScope to the existing automation_owned_reference_test.go.
+- Commits: dda8a368 (scoped retry implementation), 588b0fd (regression test), 98f106c (plan update).
+- Verification: remote diff reviewed; Go tests and gofmt were not executable in this GitHub editing session. The regression is committed but not yet run. Do not treat this as a passing test result. CI/Actions ignored.
