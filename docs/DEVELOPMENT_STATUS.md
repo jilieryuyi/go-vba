@@ -1,3 +1,22 @@
+## 2026-12-27 — Repeated zero-test full-suite failure report
+
+- [x] Recorded latest local result: `go test ./... -json -timeout=300s` exits 1; wrapper reports zero failed test cases and zero retained output.
+- [x] Rechecked current `main` diagnostic stages and their separate stdout/stderr/exit-code artifacts.
+- [ ] Retrieve raw diagnostic ZIP or first failed stage's logs from the affected local checkout.
+- [ ] Establish root cause and apply a minimal evidence-based fix.
+- [ ] Run focused → interpreter package → full local suite and record actual results.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Diagnostic script implementation | Committed | 100% |
+| Current failure classification | Blocked by missing raw logs | 0% |
+| Root-cause fix | Not justified yet | 0% |
+| Focused/package/full-suite verification | Not verifiable from wrapper summary | 0% |
+
+No source/test changes or Go test passes are claimed. CI/Actions ignored.
+
+---
+
 ## 2026-12-27 — Diagnostic selector consistency audit
 
 - [x] Verified all three focused test selectors in `scripts/diagnose-go-tests.ps1` match test functions in the existing interpreter test files.
