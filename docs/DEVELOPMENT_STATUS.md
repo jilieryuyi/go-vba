@@ -5001,3 +5001,20 @@ No Go test pass is claimed. CI/Actions ignored.
 | Local Go test verification | Not run here | 0% |
 
 No Go test pass is claimed. CI/Actions ignored.
+
+
+## 2026-12-27 — Full-suite replay on isolated diagnostic cache
+
+- [x] Identified a diagnostic gap: full-suite replays previously used only the caller's original GOCACHE, despite preflight using a separate diagnostic cache.
+- [x] Added `full-test-json-diagnostic-cache` after restoring the selected cache, enabling direct comparison against all original-cache replays.
+- [x] Updated the development plan. Commit: `370e48a0`.
+- [ ] Run the script on the affected Windows checkout and share the ZIP; compare original-cache and diagnostic-cache full-suite outcomes.
+
+| Item | Status | Progress |
+|---|---|---:|
+| Cross-cache full-suite comparison | Implemented | 100% |
+| Repeated exit-1 root cause | Awaiting raw Windows logs | 0% |
+| Go source/test fix | Not justified by summary alone | 0% |
+| Local Go verification | Not run here | 0% |
+
+No Go test pass is claimed. CI/Actions ignored.
