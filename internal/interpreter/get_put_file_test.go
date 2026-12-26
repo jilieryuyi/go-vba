@@ -2308,7 +2308,7 @@ func TestInputFileQuotedFieldRequiresRecordDelimiter(t *testing.T) {
 
 	t.Run("allows horizontal whitespace before delimiter", func(t *testing.T) {
 		ctx, fs := newFileIOContext()
-		fs.files["input-quoted-space.txt"] = &memoryVBAStream{data: []byte("\"value\"  ,7")}
+		fs.files["input-quoted-space.txt"] = &memoryVBAStream{data: []byte("\"value\"  ,7\n")}
 		executeFileSource(t, ctx, "Open \"input-quoted-space.txt\" For Input As #1")
 		first, err := ctx.readInputFieldFileNumber(1, runtime.StringKind)
 		if err != nil {
