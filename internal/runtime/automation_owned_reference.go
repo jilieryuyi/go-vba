@@ -1594,7 +1594,7 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 				retryCloneNow = !errors.Is(err, ErrAutomationResourceCleanupPanicked) &&
 					!cloneErr.cleanupPanicked() && !cleanupInFlightAtAdmission &&
 					tx.activeCleanupOperations == 0 &&
-					(tx.activeStages > 1 || tx.retryCloneAfterConcurrentCommit)
+					(tx.activeStages > 0 || tx.retryCloneAfterConcurrentCommit)
 				if tx.retryCloneAfterConcurrentCommit {
 					tx.retryCloneAfterConcurrentCommit = false
 				}
@@ -1822,15 +1822,15 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 		tx.mu.Unlock()
 		return fmt.Errorf("owned Automation transaction is closed")
 	}
-	if tx.activeStageBatches != 0 {
-		// StageBatch is an atomic multi-cell admission. Commit must wait until
-		// every member has either published or rolled back.
+	if tx.activeStages != 0 {
+		// Stage and StageBatch both own an admitted Clone operation. Commit
+		// must not publish while either can still produce a candidate or a
+		// partial-Clone rollback obligation. The caller may retry Commit after
+		// the admitted operation has completed.
 		tx.retryCloneAfterConcurrentCommit = true
 		tx.mu.Unlock()
 		return fmt.Errorf("owned Automation transaction has Stage operations in progress")
 	}
-	// A single Stage may finish after terminal publication; its late candidate
-	// is rejected and released without modifying the committed cell.
 	automationOwnedReferenceCommitMu.Lock()
 	cells := make([]*AutomationOwnedReferenceCell, 0, len(tx.snapshots))
 	for cell := range tx.snapshots { cells = append(cells, cell) }
@@ -1894,10 +1894,12 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	retryImmediate := tx.retryImmediateAfterTerminalCleanup
 	tx.retryImmediateAfterTerminalCleanup = false
 	tx.mu.Unlock()
-	var immediateErr error
-	if closeErr == nil || retryImmediate {
-		immediateErr = tx.closeImmediateOwnersIsolated()
-	}
+	// A rejected Stage from the Release callback is a newly acquired
+	// cleanup obligation. Give it its first Release attempt even when an older
+	// published owner failed cleanup; only its subsequent failure belongs to
+	// the caller's explicit RetryCleanup boundary.
+	immediateErr := tx.closeImmediateOwnersIsolated()
+	_ = retryImmediate // retained for the concurrent RetryCleanup handshake above
 	// Commit is also the terminal boundary for an eligible partial Clone
 	// rollback. This retry remains restricted to clone scopes and never drains
 	// older owner obligations.
