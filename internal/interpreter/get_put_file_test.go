@@ -10514,6 +10514,12 @@ func TestSeekPositionVariantLetCoercionErrorsPreserveFileState(t *testing.T) {
 				if mapped := MapExecutionError(err); mapped == nil || mapped.Number != operand.wantNumber {
 					t.Fatalf("Seek with %s error = %v, mapped %#v; want VBA error %d", operand.name, err, mapped, operand.wantNumber)
 				}
+				if !file.binaryLocPreserved {
+					t.Fatalf("rejected %s Seek did not preserve Binary Loc; lastLoc=%d, mode=%d", operand.name, file.lastLoc, file.mode)
+				}
+				if file.lastLoc != 2 {
+					t.Fatalf("rejected %s Seek changed logical Loc state to %d; want 2", operand.name, file.lastLoc)
+				}
 				if cursor, seekErr := stream.Seek(0, io.SeekCurrent); seekErr != nil || cursor != 3 {
 					t.Fatalf("cursor after rejected Seek = %d, %v; want unchanged 3", cursor, seekErr)
 				}
@@ -10563,6 +10569,12 @@ func TestSeekPositionBooleanLetCoercionPreservesFileState(t *testing.T) {
 			}
 			if mapped := MapExecutionError(err); mapped == nil || mapped.Number != 5 {
 				t.Fatalf("Seek with %s error = %v, mapped %#v; want VBA error 5", operand.name, err, mapped)
+			}
+			if !file.binaryLocPreserved {
+				t.Fatalf("rejected Boolean Seek did not preserve Binary Loc; lastLoc=%d, mode=%d", file.lastLoc, file.mode)
+			}
+			if file.lastLoc != 2 {
+				t.Fatalf("rejected Boolean Seek changed logical Loc state to %d; want 2", file.lastLoc)
 			}
 			if cursor, seekErr := stream.Seek(0, io.SeekCurrent); seekErr != nil || cursor != 3 {
 				t.Fatalf("cursor after rejected Seek = %d, %v; want unchanged 3", cursor, seekErr)
