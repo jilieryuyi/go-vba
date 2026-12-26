@@ -2983,3 +2983,14 @@ Source-level checks confirm all three edits are present. Go tests were not execu
 - No production code changed; the supplied failures were caused by incorrect test accounting. Tests have not been executed in this GitHub editing environment. CI/Actions ignored.
 
 Commits: `8d174546`, `fef8b8d9`, `30c21e44`, `f08a9838`.
+
+
+## 2026-12-26 — Repeated ownership failures are from stale test source
+
+The latest user report (188 failures) still contains three diagnostic strings that have been removed from current `main`. Verified current source:
+- `property_test.go`: both Property Set tests assert one outstanding source-variable clone before context teardown and zero afterward; old failure strings are absent.
+- `udt_test.go`: rejected Property Get assignment compares live clone count before/after and checks zero after teardown; old delta-mismatch failure string is absent.
+- Current source blob IDs: property `c8ad0aeab6c64f84e8660c256c93220c5a7328e7`; UDT `997a1d6f8f6e9088143d1b75e8e8df35e72e11c4`; shared fixture `8deea4957515fae4669da28997bf49ccecca16f4`.
+- Expected main HEAD: `89b5e08023463a6ab83bba2039c8cf9d61537425`.
+- No code changes were made for this stale report. Reconcile local checkout to `origin/main`, confirm `git rev-parse HEAD`, then rerun focused and full tests. If failures persist at expected HEAD, collect exact on-disk source and status for further diagnosis.
+- Tests not run here; no pass claimed. CI/Actions ignored.
