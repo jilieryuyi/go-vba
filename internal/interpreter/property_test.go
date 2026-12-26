@@ -2224,6 +2224,9 @@ func TestPropertyGetVariantArrayTransfersNestedObjectOwnership(t *testing.T) {
 	if _, ok := object.(*environmentOwnedObject); !ok {
 		t.Fatalf("returned array element has type %T, want environment-owned object", object)
 	}
+	if err := runtime.CloseOwnedObjectReferences(element); err != nil {
+		t.Fatalf("release returned array element snapshot: %v", err)
+	}
 
 	// The returned Variant array owns its nested object reference independently.
 	if err := runtime.CloseOwnedObjectReferences(returned); err != nil {
