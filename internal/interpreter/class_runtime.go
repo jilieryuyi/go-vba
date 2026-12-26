@@ -3266,9 +3266,8 @@ func (k hostArgumentStorageIdentity) leaseKey() string {
 func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration, supplied []HostCallArgument) (result runtime.Variant, updated []HostCallArgument, err error) {
 	updated = cloneHostCallArguments(supplied)
 	// Keep the instance alive across the entire Host call transaction, not
-	// merely the VBA procedure body. invokeBound takes a nested lease for
-	// execution; this outer lease also covers ByRef publication, rollback,
-	// recovery-queue registration, and final argument snapshot publication.
+	// merely the VBA procedure body. The admitted lease covers binding, VBA
+	// execution, ByRef publication, rollback, and recovery-queue registration.
 	if err := o.beginInvocation(); err != nil {
 		return runtime.Variant{}, updated, err
 	}
