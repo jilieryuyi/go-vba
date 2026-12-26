@@ -332,6 +332,16 @@ func (c *EvaluationContext) executeErase(statement *ast.EraseStatement) (resultE
 			resultErr = errors.Join(resultErr, c.closeTransactionSnapshot(plan.previous, "Erase "+plan.name))
 		}
 	}()
+	// Proxy reads can return independently owned snapshots. Keep those
+	// temporary reads until the complete target list has passed validation,
+	// then release them; ordinary Environment cells return borrowed clones and
+	// incur no object-reference work during this preflight.
+	var preflightOwned []runtime.Variant
+	defer func() {
+		for _, value := range preflightOwned {
+			resultErr = errors.Join(resultErr, c.closeTransactionSnapshot(value, "Erase preflight"))
+		}
+	}()
 	seenCells := make(map[any]struct{}, len(targets))
 	for index, target := range targets {
 		if target == nil {
@@ -355,16 +365,28 @@ func (c *EvaluationContext) executeErase(statement *ast.EraseStatement) (resultE
 			return fmt.Errorf("%w: duplicate Erase target %s", ErrInvalidAssignment, name)
 		}
 		seenCells[identity] = struct{}{}
-		current, err := cell.currentOwnedValue()
+		current, err := cell.currentValue()
 		if err != nil {
 			return err
 		}
-		// Transfer the snapshot to the transaction cleanup list before any
-		// validation can return.
-		plans = append(plans, erasePlan{cell: cell, name: name, previous: current})
+		if runtime.HasOwnedObjectReferences(current) {
+			preflightOwned = append(preflightOwned, current)
+		}
+		plans = append(plans, erasePlan{cell: cell, name: name})
 		if current.Kind() != runtime.ArrayKind {
 			return fmt.Errorf("%w: Erase target %s is not an array", ErrInvalidAssignment, name)
 		}
+	}
+
+	// Only after every target is known to be a distinct array do we acquire
+	// owned snapshots for staging and rollback. This keeps an invalid later
+	// target from causing AddRef/Release traffic for earlier arrays.
+	for index := range plans {
+		previous, err := plans[index].cell.currentOwnedValue()
+		if err != nil {
+			return fmt.Errorf("snapshot Erase target %s: %w", plans[index].name, err)
+		}
+		plans[index].previous = previous
 	}
 
 	type pendingErase struct {
