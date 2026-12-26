@@ -8749,3 +8749,9 @@ NaN
 | Focused and full local tests | Not run in this environment | 0% |
 
 **Commits in this checkpoint:** 762c29e5 (fix recovered UDT Byte test accessor), 14e02b8d (fix StageBatch retry eligibility, Commit in-flight Stage admission, and reentrant rejected-Stage first cleanup attempt). No Go test execution or CI result is claimed.
+
+
+- [x] Follow-up source-order review: StageBatch now retries the newer partial-Clone rollback before releasing successfully cloned earlier batch candidates. This preserves reverse acquisition order; performing the retry after `closeOwnersIsolated(owners)` would still have emitted the wrong callback order even after making the retry eligible.
+- [ ] Re-run the three focused runtime regressions; ordering and lifecycle behavior remain unverified until Go execution.
+
+**Additional commit:** 978f6e4d (release StageBatch partial-Clone rollback before earlier batch candidates).
