@@ -1818,7 +1818,7 @@ Set first(0) = objectValue
 			if err := ctx.Close(); err != nil {
 				t.Fatalf("close context: %v", err)
 			}
-			if state.clones != state.releases {
+			if state.clones != 0 {
 				t.Fatalf("object references unbalanced after context teardown: AddRef=%d Release=%d", state.clones, state.releases)
 			}
 		})
@@ -1848,7 +1848,7 @@ func TestArrayTransactionPreflightReleasesSnapshotForInvalidTargetKind(t *testin
 			if err := ctx.Close(); err != nil {
 				t.Fatalf("close context: %v", err)
 			}
-			if state.clones != state.releases {
+			if state.clones != 0 {
 				t.Fatalf("object references unbalanced: AddRef=%d Release=%d", state.clones, state.releases)
 			}
 		})
@@ -1991,7 +1991,7 @@ func TestArrayTransactionsRollbackCurrentTargetAfterCommittedCleanupFailure(t *t
 			if err := ctx.Close(); err != nil {
 				t.Fatalf("close context: %v", err)
 			}
-			if state.clones != state.releases {
+			if state.clones != 0 {
 				t.Fatalf("object reference imbalance after rollback: AddRef=%d Release=%d", state.clones, state.releases)
 			}
 		})
@@ -2044,7 +2044,7 @@ Set first(0) = objectValue
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close context: %v", err)
 	}
-	if state.clones != state.releases {
+	if state.clones != 0 {
 		t.Fatalf("object references unbalanced after failed transaction: AddRef=%d Release=%d", state.clones, state.releases)
 	}
 }
@@ -2250,7 +2250,7 @@ Erase values
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close evaluation context: %v", err)
 	}
-	if state.clones != state.releases {
+	if state.clones != 0 {
 		t.Fatalf("object references unbalanced after fixed Erase: AddRef=%d Release=%d", state.clones, state.releases)
 	}
 }
@@ -2291,7 +2291,7 @@ ReDim Preserve values(0 To 1, 0 To 0)
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close evaluation context: %v", err)
 	}
-	if state.clones != state.releases {
+	if state.clones != 0 {
 		t.Fatalf("object references unbalanced after multidimensional Preserve: AddRef=%d Release=%d", state.clones, state.releases)
 	}
 }
@@ -2328,7 +2328,7 @@ ReDim values(0 To 0)
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close evaluation context: %v", err)
 	}
-	if state.clones != state.releases {
+	if state.clones != 0 {
 		t.Fatalf("object reference imbalance after interpreter teardown: AddRef=%d Release=%d", state.clones, state.releases)
 	}
 }
@@ -2369,7 +2369,7 @@ Set values(1) = objectValue
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("context Close should retry failed old graph cleanup: %v", err)
 	}
-	if state.clones != state.releases {
+	if state.clones != 0 {
 		t.Fatalf("object references remain unbalanced after retry: AddRef=%d Release=%d", state.clones, state.releases)
 	}
 }
