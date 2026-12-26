@@ -537,13 +537,13 @@ func (argument *NativeAutomationByRefArgument) sync() error {
 				var cleanupErr error
 				if argument.pendingDispatchValue != nil {
 					cleanupErr = closeNativeAutomationDispatchValue(*argument.pendingDispatchValue)
-					if cleanupErr == nil { argument.pendingDispatchValue = nil }
 				}
 				if cleanupErr == nil && argument.pendingDispatchCellWritten {
 					cleanupErr = writeAutomationReference(argument.cell, AutomationValue{VARTYPE: AutomationVTDispatch})
-					if cleanupErr == nil { argument.pendingDispatchCellWritten = false }
 				}
 				if cleanupErr == nil {
+					argument.pendingDispatchValue = nil
+					argument.pendingDispatchCellWritten = false
 					argument.dispatchSynced = true
 					argument.syncComplete = true
 				}
