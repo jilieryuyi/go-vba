@@ -1838,39 +1838,6 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 				}
 			}
 		}
-		// Source-interface [out]/[in,out] direction is itself the writable
-		// contract used by WithEvents handlers. Some Type Library producers omit
-		// the redundant ByReference bit for these event parameters. Normalize a
-		// private snapshot so the generic typelib model can retain its stricter
-		// invariant for ordinary dispatch members and callers' metadata is not
-		// mutated.
-		var normalized *typelib.Library
-		for typeIndex, externalType := range library.Types {
-			if !externalType.SourceInterface {
-				continue
-			}
-			for memberIndex, member := range externalType.Members {
-				for parameterIndex, parameter := range member.Parameters {
-					writable := parameter.Direction == typelib.DirectionOut || parameter.Direction == typelib.DirectionInOut
-					if !writable || parameter.ByReference || parameter.IsRetval || parameter.IsLCID {
-						continue
-					}
-					if normalized == nil {
-						copy := *library
-						copy.Types = make([]typelib.Type, len(library.Types))
-						for i := range library.Types {
-							copy.Types[i] = *library.Types[i].Clone()
-						}
-						normalized = &copy
-					}
-					normalized.Types[typeIndex].Members[memberIndex].Parameters[parameterIndex].ByReference = true
-				}
-			}
-		}
-		if normalized != nil {
-			libraries[libraryIndex] = normalized
-			library = normalized
-		}
 		if err := library.Validate(); err != nil {
 			return fmt.Errorf("external type library registration: %w", err)
 		}
