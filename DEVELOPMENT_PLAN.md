@@ -1,3 +1,15 @@
+## 2026-12-27 — Diagnose repeated ParamArray named-argument regression report
+
+- [x] Re-fetch `main` and verify commit `4b646dd` is present: the shared source/Host planner rejects every named argument when a ParamArray parameter exists, before argument evaluation.
+- [x] Trace source call execution in `EvaluationContext.evaluateCallAt`: procedure calls resolve their declaration, call `validateProcedureParameters`, then call `planProcedureArgumentPositions` before `bindPlannedProcedureArguments` evaluates expressions.
+- [x] Extend the existing `procedure_paramarray_evaluation_order_test.go` regression to assert that the declaration still exposes ParamArray at index 1 and that parsing preserves `head:=` as `Argument.Name == "head"`. These assertions isolate stale/malformed parser or declaration state from a missed invocation preflight.
+- [ ] Re-run the focused test against the current `main` checkout and confirm the checked-out commit is at least `4b646dd`.
+- [ ] If the parser/declaration preconditions pass but Evaluate still returns nil, instrument/trace the actual runtime branch and fix that path; do not weaken the regression.
+
+Current remote HEAD before this diagnostic test update: `8ba018d897c1c2327ef0b89302c09a9b9e7c0c78`.
+
+Verification remains pending: remote source inspection only; no Go test execution. Ignore CI/Actions.
+
 ## 2026-12-27 — Reject every named argument for ParamArray procedures
 
 - [x] Reproduce and localize `TestProcedureParamArrayRejectsAllNamedArgumentsBeforeEvaluation`: the call uses a named fixed parameter (`head:=...`) rather than naming the ParamArray itself.

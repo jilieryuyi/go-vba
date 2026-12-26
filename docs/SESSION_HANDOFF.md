@@ -2136,3 +2136,11 @@ Commit `4b646dd880799a74d5e880ceea26181af63d476e` adds a shared-planner prefligh
 Updated `internal/interpreter/argument_binding_test.go` to reject named fixed parameters, multiple named fixed parameters, and named optional parameters with ParamArray. Positional ParamArray elements, omitted placeholders, and positional-after-named error precedence remain covered. No new test file was added.
 
 Remote source re-fetch verifies the guard, updated planner tests, and original evaluation-order test are present on main. No Go tests were executed by the remote editor. Next: run `go test ./internal/interpreter -run '^(TestProcedureParamArrayRejectsAllNamedArgumentsBeforeEvaluation|TestPlanHostProcedureArgumentPositionsSharesProcedureRules|TestSourceAndHostArgumentPlanningStayInLockstep)$' -count=1 -v`, then the interpreter package and full suite. Redirect GOCACHE to a volume with sufficient space. Ignore CI/Actions.
+
+## 2026-12-27 — Repeated ParamArray failure: isolate checkout/AST/preflight
+
+The user reported the same source-call failure again after commit `4b646dd`. Reinspection of current remote `main` confirms `argument_binding_plan.go` has the named-argument rejection guard before slot mapping; `context.go`'s `evaluateCallAt` resolves the procedure signature, invokes `planProcedureArgumentPositions`, and only then calls `bindPlannedProcedureArguments` to evaluate expressions. The parser's `parseCallOrIndex` is intended to preserve `name:=` in `ast.Argument.Name`.
+
+Updated the existing `TestProcedureParamArrayRejectsAllNamedArgumentsBeforeEvaluation` to assert (a) the Collect declaration validates with ParamArray index 1, and (b) parsing `Collect(head:=NextValue())` yields a one-argument CallExpression whose argument name is `head`, before exercising Evaluate. This makes the next failure diagnostic: a precondition failure points to declaration/parser state; if preconditions pass and Evaluate still returns nil, the runtime call path must be instrumented/fixed.
+
+Important operational check: the user's test environment may not have synchronized the latest `main`. Confirm `git rev-parse HEAD` is at least `4b646dd880799a74d5e880ceea26181af63d476e` before interpreting the repeated failure as a new code defect. Do not claim tests passed; remote editing cannot run Go tests. Ignore CI/Actions.

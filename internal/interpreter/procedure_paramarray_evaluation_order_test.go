@@ -161,7 +161,26 @@ func TestProcedureParamArrayRejectsAllNamedArgumentsBeforeEvaluation(t *testing.
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register module: %v", err)
 	}
-	if _, err := ctx.Evaluate(parseExpressionForContext("Collect(head:=NextValue())")); !errors.Is(err, ErrUnsupportedArgument) {
+	// Assert the parser and registered declaration preserve the syntax that
+	// the shared argument planner must reject. This distinguishes a stale or
+	// malformed AST from a missed preflight in the source-call execution path.
+	collect, ok := module.Declarations[1].(*ast.ProcedureDeclaration)
+	if !ok || collect == nil {
+		t.Fatalf("Collect declaration = %T, want *ast.ProcedureDeclaration", module.Declarations[1])
+	}
+	_, paramArrayIndex, signatureErr := validateProcedureParameters(collect.Parameters, true)
+	if signatureErr != nil || paramArrayIndex != 1 {
+		t.Fatalf("Collect ParamArray declaration index = %d (%v), want 1", paramArrayIndex, signatureErr)
+	}
+	expression := parseExpressionForContext("Collect(head:=NextValue())")
+	call, ok := expression.(*ast.CallExpression)
+	if !ok || call == nil || len(call.Arguments) != 1 || call.Arguments[0] == nil {
+		t.Fatalf("parsed named ParamArray call = %#v, want one-argument call expression", expression)
+	}
+	if call.Arguments[0].Name != "head" {
+		t.Fatalf("parsed argument name = %q, want head", call.Arguments[0].Name)
+	}
+	if _, err := ctx.Evaluate(call); !errors.Is(err, ErrUnsupportedArgument) {
 		t.Fatalf("named ParamArray call error = %v, want ErrUnsupportedArgument", err)
 	}
 	if _, _, err := ctx.InvokePublicProcedureWithHostArguments("ParamArrayNamedArguments", "Collect", []HostCallArgument{
