@@ -8756,6 +8756,18 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 		}
 		if c.resumeState.errorLabel != "" && !c.resumeState.handlerActive {
 			target, ok := frame.labels[statementLabelKey(c.resumeState.errorLabel)]
+			if !ok {
+				// A nested execution can leave the active frame's label map
+				// describing a rewritten continuation rather than the original
+				// procedure stream. Rebuild the index from the frame's current
+				// statements before falling back to lexical nested-label lookup.
+				// This is intentionally a retry only on a miss: normal dispatch
+				// keeps the indexed fast path and duplicate-label validation.
+					if indexErr := frame.indexLabels(); indexErr != nil {
+						return indexErr
+					}
+					target, ok = frame.labels[statementLabelKey(c.resumeState.errorLabel)]
+				}
 			var nestedHandlerTail []ast.Statement
 			var nestedHandlerFound bool
 			var statefulHandlerTarget statefulBranchTarget
