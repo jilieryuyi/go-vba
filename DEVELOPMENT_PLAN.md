@@ -13411,3 +13411,34 @@ Expected tested HEAD is `3285996ad2becbf63e655ffe6b165b802d687ace` or a later de
 | Remaining 56 failures | Undiagnosed | Need complete diagnostics |
 
 No Go tests were executed in this remote review. CI/Actions remain excluded from assessment.
+
+
+## 2026-12-26 — Align Input stream fixtures with explicit field terminators
+
+The latest local report (54 failures; three shown) exposes three fixtures whose byte streams end immediately after an unquoted field:
+
+- `TestInputFieldRetriesTransientEmptyRead`: fixture `ok`.
+- `TestSeekFileNumberClearsPendingInputState`: fixture `abc`.
+- `TestInputFileQuotedFieldRequiresRecordDelimiter/allows_horizontal_whitespace_before_delimiter`: fixture `"value"  ,7`, so the following integer field also ends at EOF.
+
+The current Input # parser deliberately rejects an unterminated unquoted String field and an unterminated plain-integer field at EOF. Those semantics are independent of retrying transient `(0, nil)` reads or clearing pending state after Seek. The fixtures were therefore internally inconsistent with the parser contract, rather than evidence that the retry/seek state logic should be weakened.
+
+### Changes
+
+- Updated the transient-empty-read fixture from `ok` to `ok\\n`, retaining the transient empty reads while giving the field a record delimiter.
+- Updated the post-Seek fixture from `abc` to `abc\\n`, preserving the assertion that Seek clears pending Input state.
+- Updated the quoted-field whitespace fixture from `"value"  ,7` to `"value"  ,7\\n`, so the following integer field has a valid record terminator.
+- Reused the existing interpreter test files; no new test files were added.
+- No production parser behavior was changed.
+
+### Progress / verification
+
+| Item | Implementation | Local test verification |
+|---|---:|---:|
+| Transient empty-read fixture | 100% | Pending |
+| Seek clears pending Input state fixture | 100% | Pending |
+| Quoted-field whitespace + following integer fixture | 100% | Pending |
+| Production EOF validation rules | No change; retained | Pending |
+| Other 51 failures from latest report | 0% diagnosed | Need complete diagnostics |
+
+Commits: `01fa13e47e74c0128904b54b8d3499ff49383e2d` and `02ce0f23ae4741c00a6f907d641f70086fef8ced`. No Go tests were executed during this remote edit. Run the three named focused tests first, then rerun the complete local suite and provide all failure details. CI/Actions remain excluded.
