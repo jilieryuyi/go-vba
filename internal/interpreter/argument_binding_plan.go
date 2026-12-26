@@ -138,15 +138,8 @@ func planArgumentPositions(parameters []*ast.Parameter, supplied []argumentPosit
 	if err := validatePlannedRequiredParameters(parameters, positions, paramArrayIndex, procedureName); err != nil {
 		return nil, err
 	}
-	// Resolve missing required fixed parameters and generic ordering before
-	// rejecting named arguments for ParamArray procedures. This keeps error
-	// classification deterministic across source and Host entry points.
-	if paramArrayIndex >= 0 {
-		for i, input := range supplied {
-			if strings.TrimSpace(input.Name) != "" {
-				return nil, fmt.Errorf("%w: named arguments are not valid for ParamArray procedure %s (argument %d)", ErrUnsupportedArgument, procedureName, i+1)
-			}
-		}
-	}
+	// Named fixed parameters are valid even when the procedure also declares
+	// ParamArray. The slot-mapping branch above rejects only a named argument
+	// that targets the ParamArray parameter itself.
 	return positions, nil
 }
