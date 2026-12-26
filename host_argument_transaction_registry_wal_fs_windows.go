@@ -77,8 +77,20 @@ func createHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory *os.
 	}
 	info, err := directory.Stat()
 	if err != nil { return nil, err }
-	if !info.IsDir() || !os.SameFile(info, expectedDirectory) {
+	if !info.IsDir() || !sameWindowsTransactionStoreDirectoryIdentity(expectedDirectory, info) {
 		return nil, fmt.Errorf("govba: pinned WAL writer lease directory identity changed")
+	}
+	// The directory handle pins the original file ID, preventing Windows
+	// from recycling that ID after a rename. Verify that the pathname still
+	// resolves to this pinned directory before creating the child; otherwise
+	// a caller could safely create in the displaced directory while believing
+	// it had acquired a lease in the current WAL directory.
+	current, err := os.Stat(filepath.Dir(path))
+	if err != nil {
+		return nil, fmt.Errorf("govba: inspect WAL writer lease path before relative creation: %w", err)
+	}
+	if !sameWindowsTransactionStoreDirectoryIdentity(info, current) {
+		return nil, fmt.Errorf("govba: WAL writer lease directory path no longer identifies the pinned directory")
 	}
 	name := filepath.Base(path)
 	if err := validateHostArgumentTransactionStoreEntryName(name); err != nil { return nil, err }
