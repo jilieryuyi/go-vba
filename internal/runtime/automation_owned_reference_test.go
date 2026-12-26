@@ -2006,17 +2006,17 @@ func TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwner
 	snapshotB := &commitPendingCloneCleanupObject{name: "snapshot-B", events: &events}
 	cellOwnerA := &commitPendingCloneCleanupObject{clone: snapshotA}
 	cellOwnerB := &commitPendingCloneCleanupObject{clone: snapshotB}
-	initialSourceA := &commitPendingCloneCleanupObject{clone: cellOwnerA}
-	initialSourceB := &commitPendingCloneCleanupObject{clone: cellOwnerB}
-
+	// The cell adopts its initial value; Begin performs exactly one
+	// independent Clone for each begin-time snapshot. Use cellOwner directly
+	// so snapshotA/B are the wrappers owned by those snapshots.
 	cellA, err := NewAutomationOwnedReferenceCell("commit/pending-cleanup/a", AutomationValue{
 		VARTYPE: AutomationVTUnknown,
-		Value: initialSourceA,
+		Value: cellOwnerA,
 	})
 	if err != nil { t.Fatal(err) }
 	cellB, err := NewAutomationOwnedReferenceCell("commit/pending-cleanup/b", AutomationValue{
 		VARTYPE: AutomationVTUnknown,
-		Value: initialSourceB,
+		Value: cellOwnerB,
 	})
 	if err != nil { t.Fatal(err) }
 	tx, err := BeginAutomationOwnedReferenceTransaction(cellA, cellB)
