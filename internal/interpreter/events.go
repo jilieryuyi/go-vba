@@ -1178,7 +1178,7 @@ func invokeExternalEventHandler(c *EvaluationContext, arguments []runtime.Varian
 	defer func() {
 		result = errors.Join(result, closeExternalEventArguments(c, arguments))
 	}()
-	return handler(arguments)
+	return invokeEventHandler(handler, arguments)
 }
 
 // closeExternalEventArguments releases in reverse acquisition order. A failed
