@@ -1142,8 +1142,8 @@ func TestAutomationDispatchReferenceSetChecksRevisionAfterLeaseAcquisition(t *te
 	if got, _ := value.Int64(); got != 42 {
 		t.Fatalf("caller storage = %d, want concurrent value 42 preserved", got)
 	}
-	if status := set.Status(); status.Outcome != AutomationDispatchReferenceSetBound || status.PendingCompensations != 0 {
-		t.Fatalf("status after revision conflict = %+v", status)
+	if status := set.Status(); status.Outcome != AutomationDispatchReferenceSetWriteBackFailed || status.PendingCompensations != 0 {
+		t.Fatalf("status after revision conflict = %+v, want terminal write-back failure without compensation", status)
 	}
 }
 
