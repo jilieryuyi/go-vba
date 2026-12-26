@@ -1563,13 +1563,27 @@ func TestVBAErrorFunctionProtocolCases(t *testing.T) {
 		}
 	}
 
+	// MS-VBAL permits negative Long error numbers. Unknown signed 32-bit
+	// values use the application-defined description; only values outside
+	// Long range and invalid argument forms are rejected.
 	for _, expression := range []string{
-		"Error(-1)", "Error(-2147221493)", "Error(-2147483648)",
 		"Error(65536)", "Error(2147483648)", "Error(-2147483649)",
 		"Error(\"not a number\")", "Error(Null)", "Error(1, 2)",
 	} {
 		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil {
 			t.Errorf("%s: expected an error", expression)
+		}
+	}
+	for _, expression := range []string{
+		"Error(-1)", "Error(-2147221493)", "Error(-2147483648)",
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil {
+			t.Errorf("%s: %v", expression, err)
+			continue
+		}
+		if got, textErr := value.Text(); textErr != nil || got != "Application-defined or object-defined error" {
+			t.Errorf("%s = %q, %v; want application-defined fallback", expression, got, textErr)
 		}
 	}
 }
