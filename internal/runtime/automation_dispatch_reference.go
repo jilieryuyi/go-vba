@@ -374,10 +374,12 @@ func (s *AutomationDispatchReferenceSet) WriteBack() error {
 		if err != nil {
 			cause := fmt.Errorf("write back Automation ByRef argument %d: %w", binding.ArgumentIndex, err)
 			if !attempted && len(written) == 0 {
-				// Lease acquisition or its locked-revision check failed before
-				// any caller Write callback was entered. No publication or
-				// compensation occurred, so keep the set bound and retryable.
-				s.closed = false
+				// The writeback phase has failed before publication. No
+				// compensation is necessary, but the set must not continue to
+				// report itself as bound: callers must observe a terminal failed
+				// writeback rather than mistake it for an untouched invocation.
+				s.closed = true
+				s.outcome = AutomationDispatchReferenceSetWriteBackFailed
 				return cause
 			}
 			return s.compensate(written, cause)
@@ -572,6 +574,12 @@ func writeDispatchReferenceScopedAtVersion(reference DispatchReference, value Va
 			if current != *expectedVersion {
 				return false, errors.Join(fmt.Errorf("Automation ByRef destination changed before leased write (revision %d, expected %d)", current, *expectedVersion), closeDispatchReferenceWriteLease(lease))
 			}
+		}
+		// Revalidate after acquiring the exclusive lease. The set-wide
+		// preflight is intentionally optimistic; a reference may expire in
+		// the gap before this destination's individual write begins.
+		if lifecycleErr := validateDispatchReferenceLifecycle(reference); lifecycleErr != nil {
+			return false, errors.Join(fmt.Errorf("reference is no longer valid: %w", lifecycleErr), closeDispatchReferenceWriteLease(lease))
 		}
 		writeErr := writeDispatchReferenceLease(lease, value)
 		closeErr := closeDispatchReferenceWriteLease(lease)
@@ -909,9 +917,13 @@ func (s *AutomationDispatchReferenceSet) writeBackBatchDomains(staged []automati
 			acquired = append(acquired, domain)
 		}
 		if err != nil {
+			s.closed = true
+			s.outcome = AutomationDispatchReferenceSetWriteBackFailed
 			return true, errors.Join(fmt.Errorf("acquire ByRef batch domain lock %d: %w", domain.order, err), closeAcquired())
 		}
 		if isNilDispatchReferenceWriteBatchLease(lease) {
+			s.closed = true
+			s.outcome = AutomationDispatchReferenceSetWriteBackFailed
 			return true, errors.Join(fmt.Errorf("ByRef batch domain %d returned a nil lease", domain.order), closeAcquired())
 		}
 	}
