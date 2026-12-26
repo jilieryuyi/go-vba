@@ -14331,3 +14331,24 @@ Latest supplied run reports 46 failures. The three retained cases all involve ob
 | Remaining 43 reported failures | 0% | Pending full diagnostics | Not triaged |
 
 CI/Actions results remain intentionally ignored. Source changes are not considered test-verified until the local Go test output confirms them.
+
+
+---
+
+## 2026-12-26 — Audit remaining production ArrayAt ownership path
+
+Continued from the prior ownership fixes without a newer test report. A targeted source audit found one additional production call site in `arrayElementCellFromBaseCached` (`internal/interpreter/lvalue.go`): its `readValue` callback obtained an owned array snapshot with `currentLValueValue`, then returned a separately-owned `ArrayAt` element without releasing the temporary parent snapshot.
+
+- [x] For non-cached l-value reads, close the temporary parent array snapshot after acquiring the owned element snapshot.
+- [x] Preserve both read and cleanup errors; if parent cleanup fails after the element was acquired, release the element too.
+- [x] Keep the parent snapshot alive when a traversal cache is active, because sibling l-value resolution may reuse that cached parent.
+- [ ] Audit traversal-cache ownership and all remaining `ArrayAt` consumers; GitHub code search did not return indexed matches, so the audit is not yet exhaustive.
+- [ ] Run focused ownership tests and `go test ./...`; no Go tests were executed in this remote editing session.
+
+| Work item | Implementation | Verification | Status |
+|---|---:|---:|---|
+| Non-cached array-element l-value parent cleanup | 100% | Pending | Implemented |
+| Cached l-value snapshot lifecycle audit | In progress | Pending | Open |
+| Full `ArrayAt` call-site audit | In progress | Pending | Open |
+
+CI/Actions results remain intentionally ignored.
