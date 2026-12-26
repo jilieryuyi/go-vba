@@ -10365,4 +10365,4 @@ Latest local test report supplied by the user remains 157 failures (CI/Actions i
 | Concurrent class roots: invocation-local execution context | 90% | 0% | 0% | Open; requires a reentrant context-frame design |
 | Focused and full Go tests | N/A | 0% | 0% | Pending |
 
-**Commit:** `2f0db9a0d2b2200c0d93bb48a8a37396bf49963a` (release deferred initializer argument owners on rollback).
+**Commits:** `2f0db9a0d2b2200c0d93bb48a8a37396bf49963a` (introduce the separate argument-owner drain); `c98bf75f1d678b6cbfc89c0c26b49903ed0afe94` (place the drain after Static subtree cleanup in `finishDisposeUnderGuard`).
