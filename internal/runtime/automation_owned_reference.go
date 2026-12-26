@@ -518,6 +518,11 @@ func (cell *AutomationOwnedReferenceCell) retryCleanupStatus(forceRetry bool) (c
 	var result error
 	var failed []*AutomationOwnedValue
 	var failedScopes []*AutomationResourceScope
+	// Permit one follow-up batch for obligations registered re-entrantly by
+	// the active Release callbacks. This lets a single RetryCleanup report
+	// failures from both the original owner and the work it created, while
+	// bounding callback-driven enqueue cycles when older cleanup has failed.
+	drainedReentrantBatch := false
 	for {
 		cell.mu.Lock()
 		pending := cell.pending
@@ -554,7 +559,7 @@ func (cell *AutomationOwnedReferenceCell) retryCleanupStatus(forceRetry bool) (c
 		// in the same pass when that pass also failed to release older owners.
 		// Restore failed owners ahead of the newly registered work so the next
 		// explicit retry preserves acquisition order (newest owner first).
-		if hasNewWork && (len(failed) != 0 || len(failedScopes) != 0) {
+		if hasNewWork && (len(failed) != 0 || len(failedScopes) != 0) && drainedReentrantBatch {
 			for left, right := 0, len(failedScopes)-1; left < right; left, right = left+1, right-1 {
 				failedScopes[left], failedScopes[right] = failedScopes[right], failedScopes[left]
 			}
@@ -566,6 +571,9 @@ func (cell *AutomationOwnedReferenceCell) retryCleanupStatus(forceRetry bool) (c
 			cell.cleanupMu.Unlock()
 			cell.mu.Unlock()
 			return false, result
+		}
+		if hasNewWork && (len(failed) != 0 || len(failedScopes) != 0) {
+			drainedReentrantBatch = true
 		}
 		if !hasNewWork {
 			for left, right := 0, len(failedScopes)-1; left < right; left, right = left+1, right-1 {
