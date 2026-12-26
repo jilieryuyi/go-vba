@@ -1591,9 +1591,13 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 				// explicit retry boundary. Likewise, never start a competing
 				// transaction cleanup pass while another Release callback is
 				// already in flight; the retained scope is queued for RetryCleanup.
-				retryCloneNow = !errors.Is(err, ErrAutomationResourceCleanupPanicked) &&
-					!cloneErr.cleanupPanicked() && !deferCloneRetry &&
-					!cleanupInFlightAtAdmission && tx.activeCleanupOperations == 0
+				// StageBatch never retries a partial Clone rollback on its own
+				// return path. CloneOwnedAutomationValue already made the initial
+				// attempt; the retained scope belongs to an explicit RetryCleanup,
+				// or to a terminal Rollback/Commit quiescence handoff if one raced
+				// this admitted batch. Retrying here would duplicate that terminal
+				// handoff and violate the batch's caller-visible retry boundary.
+				retryCloneNow = false
 				if tx.retryCloneAfterConcurrentCommit {
 					tx.retryCloneAfterConcurrentCommit = false
 				}
@@ -1607,15 +1611,11 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 			tx.reserveCleanupOrderLocked(owners)
 			tx.mu.Unlock()
 			stageErr := fmt.Errorf("stage owned Automation cell %q: %w", cell.identity, err)
-			// Retry the failed partial Clone before releasing successful peers
-			// from this batch. The partial Clone was acquired later, so its
-			// cleanup must precede those earlier candidates in reverse order.
-			var cloneRetryErr error
-			if retryCloneNow {
-				_, cloneRetryErr = tx.retryCleanupStatusMode(true, false)
-			}
+			// The initial partial-Clone rollback has already run. Release
+			// successful peers now, but leave the failed scope queued for the
+			// explicit retry boundary (or a terminal quiescence handoff).
 			cleanupErr := tx.closeOwnersIsolated(owners)
-			return errors.Join(stageErr, cloneRetryErr, cleanupErr)
+			return errors.Join(stageErr, cleanupErr)
 		}
 		tx.mu.Lock()
 		tx.assignPendingOrderSequenceLocked(owner, sequence)
@@ -1884,14 +1884,20 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	// made re-entrantly by a provider Release callback. Those late candidates
 	// remain queued for the caller's explicit RetryCleanup boundary.
 	closeErr := tx.closeOwnersIsolated(ownersToClose)
-	// Re-entrant rejected Stage candidates remain queued for the explicit
-	// RetryCleanup boundary. Commit does not consume them after its published
-	// owner cleanup callback returns.
+	// If the published-owner batch completed cleanly, make one initial
+	// cleanup attempt for rejected Stage candidates queued by its callbacks.
+	// When the original batch itself failed, preserve both obligations for
+	// the caller's explicit RetryCleanup boundary; this keeps its original
+	// failure visible without advancing re-entrant work out of order.
+	var immediateErr error
+	if closeErr == nil {
+		immediateErr = tx.closeImmediateOwnersIsolated()
+	}
 	// Commit is also the terminal boundary for an eligible partial Clone
 	// rollback. This retry remains restricted to clone scopes and never drains
 	// older owner obligations.
 	_, cloneRetryErr := tx.retryCleanupStatusMode(true, false)
-	if cleanupErr := errors.Join(closeErr, cloneRetryErr); cleanupErr != nil {
+	if cleanupErr := errors.Join(closeErr, immediateErr, cloneRetryErr); cleanupErr != nil {
 		return &AutomationOwnedReferenceCommitCleanupError{Err: cleanupErr}
 	}
 	return nil
