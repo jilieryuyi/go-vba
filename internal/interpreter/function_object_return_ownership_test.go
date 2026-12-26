@@ -76,8 +76,8 @@ func TestFunctionObjectReturnTransfersIndependentOwnershipBeforeFrameClose(t *te
 	if _, err := ctx.Variables.Get("sourceObject"); err != nil {
 		t.Fatalf("source variable was invalidated by Function frame cleanup: %v", err)
 	}
-	if err := ctx.Variables.Close(); err != nil {
-		t.Fatalf("close caller environment: %v", err)
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close evaluation context: %v", err)
 	}
 	if state.releases != 4 {
 		t.Fatalf("final Release count = %d, want 4", state.releases)
