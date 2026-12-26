@@ -1861,8 +1861,9 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	tx.reserveCleanupOrderLocked(ownersToClose)
 	tx.mu.Unlock()
 	// Keep Commit's published-owner cleanup isolated from rejected Stage calls
-	// made re-entrantly by a provider Release callback. Those late candidates
-	// remain queued for the caller's explicit RetryCleanup boundary.
+	// made re-entrantly by a provider Release callback. Decide whether to make
+	// their first Release attempt only after the original batch's outcome is
+	// known, so a failed original cleanup preserves the re-entrant queue.
 	closeErr := tx.closeOwnersIsolated(ownersToClose)
 	// If the published-owner batch completed cleanly, make one initial
 	// cleanup attempt for rejected Stage candidates queued by its callbacks.
