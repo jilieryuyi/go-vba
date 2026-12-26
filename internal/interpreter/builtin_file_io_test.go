@@ -1091,19 +1091,19 @@ func TestRandomPutShortPayloadPreservesRecordRemainderAcrossFileBoundaries(t *te
 			wantCursor: 8,
 		},
 		{
-			name:       "write at EOF extends only by payload and retains record-boundary cursor",
+			name:       "write at EOF extends to full record and retains record-boundary cursor",
 			initial:    []byte("AAAABBBB"),
 			record:     3,
 			payload:    []byte{9, 10},
-			want:       []byte{'A', 'A', 'A', 'A', 'B', 'B', 'B', 'B', 9, 10},
+			want:       []byte{'A', 'A', 'A', 'A', 'B', 'B', 'B', 'B', 9, 10, 0, 0},
 			wantCursor: 12,
 		},
 		{
-			name:       "sparse write beyond EOF leaves provider-created gap and aligns cursor",
+			name:       "sparse write beyond EOF leaves gap and extends to full record",
 			initial:    []byte("AAAA"),
 			record:     3,
 			payload:    []byte{9, 10},
-			want:       []byte{'A', 'A', 'A', 'A', 0, 0, 0, 0, 9, 10},
+			want:       []byte{'A', 'A', 'A', 'A', 0, 0, 0, 0, 9, 10, 0, 0},
 			wantCursor: 12,
 		},
 	} {
