@@ -9621,3 +9621,21 @@ No CI/Actions results were consulted.
 | Focused/adjacent/full Go verification | Not run in this GitHub editing environment | 0% |
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Restore ordinary-operation Close guard and internal event release semantics
+
+- [x] Added separate activeCloseBlockingOperations accounting. Ordinary beginOperation and beginExternalOperation leases block Close; only the narrowly scoped class-member Host lease (beginClassHostOperation) permits retryable cleanup while its instance invocation lease protects the class.
+- [x] Routed classInstance.beginHostInvocation through the class-member-specific lease. Direct ordinary operations, including transaction cleanup transfer operations, once again cause Close to return ErrEvaluationContextCloseReentrant.
+- [x] Preserved deferred ReleaseObject for a source-language callback executing on the same class instance: it closes event ingress, schedules disposal at the final invocation safe point, and returns nil so event dispatch stops without turning the expected reentrant release into a handler error. External concurrent releases still return ErrClassInstanceInvocationsInProgress.
+- [ ] Verify TestTransactionCleanupTransferSurvivesRejectedCloseAndRetries, TestRaiseEventStopsDispatchWhenHandlerReleasesSource, and TestEvaluationContextCloseRejectsCallFromHostLeaseReleaseCallback.
+- [ ] Re-run active Class Host ByRef Close/release tests, referenced-project Close tests, Class_Terminate reentrancy/concurrency tests, and adjacent transaction/Host lease/event dispatch tests.
+- [ ] Run go test ./... -json -timeout=300s. Go tests cannot be executed in this GitHub editing environment; no passing result is claimed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Close admission accounting | Ordinary/external leases block; class Host leases use explicit retryable exception | 98% |
+| Reentrant event-source release | Internal same-instance release deferred successfully; external release still diagnosed | 98% |
+| Focused/adjacent/full Go verification | Not run in this GitHub editing environment | 0% |
+
+No CI/Actions results were consulted.
