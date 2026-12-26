@@ -2589,7 +2589,7 @@ func (tx *AutomationOwnedReferenceTransaction) retryCleanupStatusModeForClone(al
 		}
 		cloneCleanup = ready
 		tx.pendingCloneCleanup = deferred
-	} else {
+	} else if onlyClone == nil {
 		tx.pendingCloneCleanup = nil
 	}
 	if tx.inFlightCloneCleanup == nil {
