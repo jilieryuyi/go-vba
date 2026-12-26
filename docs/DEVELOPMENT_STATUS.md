@@ -3748,3 +3748,19 @@ No production patch was made without a proven ownership/frame fix. Test result s
 | Concurrent termination frame race | Reentrant-safe frame isolation pending | Diagnosis 85% |
 | Go test verification | Not run in this session | 0% |
 
+
+
+## 2026-12-26 — Host ByRef snapshot ownership fix
+
+Committed `3366510826db188cf4c0cd203c12d1b6b7b5ea63`: `classInstance.invokeNamedProcedure` now tracks each distinct adapter-read ByRef snapshot that contains owned object references and releases it after the complete Host transaction, in reverse acquisition order. Partial owned snapshots returned alongside a read error are also released. Existing CAS-conflict regression remains in `class_host_test.go`; assertions unchanged.
+
+This is a source-level ownership fix only; no Go tests were run in this session. Latest user-reported 129-failure run predates the commit. Indexed-property forwarding still needs the exact empty-index proxy reconstruction path identified. Failed Class_Initialize cleanup still needs exact distinction between caller ByVal binding ownership and activation-frame ownership. Concurrent Class_Terminate reentrant frame isolation remains pending. CI/Actions ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Host adapter snapshot release | Implemented; verification pending | Code 100%; tests 0% |
+| Indexed-property ByRef forwarding | Root path pending | Diagnosis 90% |
+| Constructor Static cleanup | Duplicate owner edge pending | Diagnosis 80% |
+| Concurrent cycle termination | Safe frame isolation pending | Diagnosis 85% |
+| Go tests | Not run in this session | 0% |
+

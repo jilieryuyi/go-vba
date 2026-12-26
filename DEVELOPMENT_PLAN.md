@@ -1,3 +1,35 @@
+## 2026-12-26 — Owned Host array snapshot release
+
+### Production change
+
+- [x] In `classInstance.invokeNamedProcedure`, retain every distinct adapter-read ByRef snapshot that actually carries owned object references for the lifetime of the complete Host transaction.
+- [x] Release those snapshots in reverse acquisition order on every return path, including binding errors, VBA errors, CAS conflicts, and rollback failures.
+- [x] If an adapter returns both an owned partial snapshot and a read error, release that partial snapshot before returning the error.
+- [x] Keep the staged cell/group values as non-owning `Variant.Clone` views; do not mark reference-backed cells temporary or release the same graph through multiple owners.
+- Commit: `3366510826db188cf4c0cd203c12d1b6b7b5ea63` (`fix: release owned class ByRef snapshots`).
+- Existing regression remains `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences` in `class_host_test.go`; no new test file or weakened assertion.
+
+### Remaining reported failures
+
+- [ ] `TestClassMethodByRefForwardsAliasedIndexedPropertyArguments`: the property proxy captures index values in its setter closure. The 449 occurs on a nested setter call where the required index is not present in the supplied argument list; exact path that constructs/replaces the proxy with an empty index list is still unproven. Do not change the setter binder or force value parameter names without reproducing the source call path.
+- [ ] `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures`: the initializer retains activation frame and caller-side argument cleanup records together. Need trace whether each ByVal argument value is a distinct owned lease or a borrowed snapshot before removing either cleanup responsibility. Exact duplicate-release owner is not yet proven.
+- [ ] Concurrent cycle Class_Terminate frame race remains identified; safe reentrant frame isolation still pending.
+
+### Verification
+
+- User's latest supplied run still reports 129 failures; this report predates commit `3366510`.
+- Go tests were not run in this GitHub editing session. The Host-array ownership fix is implemented but unverified. CI/Actions were not consulted.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Host typed-object-array owned adapter snapshot | Cleanup implemented; regression verification pending | Code 100%; tests 0% |
+| Indexed-property ByRef forwarding | Empty-index proxy reconstruction point pending | Diagnosis 90% |
+| Failed Class_Initialize cleanup | Distinguish owned ByVal binding from activation-cell owner | Diagnosis 80% |
+| Concurrent Class_Terminate frame race | Reentrant-safe execution-frame isolation pending | Diagnosis 85% |
+| Focused/full local Go tests | Not run in this session | 0% |
+
+---
+
 ## 2026-12-26 — Re-triage latest 129-failure run
 
 Latest user-provided local result: `go test ./... -json -timeout=300s` failed with 129 tests. Retained failures:
