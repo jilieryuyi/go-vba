@@ -85,6 +85,12 @@ func TestNativeAutomationByRefRejectsUnsupportedTypes(t *testing.T) {
 	if _, err := BuildNativeAutomationByRefArgument(descriptor, &scope); err == nil {
 		t.Fatal("native ByRef builder accepted unsupported decimal replacement semantics")
 	}
+	if _, err := BuildNativeAutomationByRefArgumentUninitialized(descriptor, &scope); err == nil {
+		t.Fatal("uninitialized native ByRef builder accepted unsupported decimal replacement semantics")
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("close rejected Decimal ByRef scope: %v", err)
+	}
 }
 
 func TestNativeAutomationByRefNilGuards(t *testing.T) {
