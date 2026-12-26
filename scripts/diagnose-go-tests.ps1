@@ -210,16 +210,14 @@ if ($preflightFailures.Count -eq 0) {
     Invoke-Captured -Name "automation-scope-waiters-focused" -Executable "go" -Arguments @("test", "./internal/runtime", "-run", "^(TestAutomationResourceScopeWaitForCloseReturnsActivePassError|TestAutomationResourceScopeMultipleWaitersObserveSameCloseResult|TestAutomationResourceScopeWaitForCloseTracksLatestCompletedPass|TestAutomationResourceScopeWaiterCanRetryAfterFailedPass)$", "-count=20", "-timeout=300s", "-v")
     Invoke-Captured -Name "runtime-package" -Executable "go" -Arguments @("test", "./internal/runtime", "-count=1", "-timeout=300s")
 
-    $runtimeFailures = @($script:StageResults | Where-Object { $_.ExitCode -ne 0 })
-    if ($runtimeFailures.Count -eq 0) {
+    # Continue collecting independent evidence even when an earlier focused or
+    # package test fails. In particular, the original-cache full-suite failure
+    # must not suppress root-package and plain-output reproductions.
     Invoke-Captured -Name "root-package" -Executable "go" -Arguments @("test", ".", "-count=1", "-timeout=300s")
     Invoke-Captured -Name "cleanup-transfer-race-focused" -Executable "go" -Arguments @("test", ".", "-run", "^TestHostArgumentTransactionRejectedCleanup(TransferSerializesWithRetry|RetryAllowsReentrantCallbackWithoutDeadlock)$", "-count=100", "-timeout=300s", "-v")
     Invoke-Captured -Name "windows-recovery-root-focused" -Executable "go" -Arguments @("test", ".", "-run", "^TestWindowsRecoveryLeaseMarkerRootRejectsReplacement$", "-count=1", "-v")
     Invoke-Captured -Name "full-test-json" -Executable "go" -Arguments @("test", "./...", "-json", "-timeout=300s")
     Invoke-Captured -Name "full-test-plain" -Executable "go" -Arguments @("test", "./...", "-count=1", "-timeout=300s", "-v")
-    } else {
-        Write-Warning ("Skipping full-suite stages because Runtime stage '{0}' failed with exit {1}." -f $runtimeFailures[0].Name, $runtimeFailures[0].ExitCode)
-    }
 
 } else {
     Write-Warning ("Skipping test execution because preflight stage '{0}' failed with exit {1}." -f $preflightFailures[0].Name, $preflightFailures[0].ExitCode)
