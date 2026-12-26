@@ -779,6 +779,32 @@ func (o *classInstance) cleanupInitializationFrames() error {
 	return result
 }
 
+// cleanupInitializationArguments releases the caller-side ByVal bindings for
+// initializer activations after their frames have been visited through their
+// owning Static Environment subtrees. The frames themselves must not be closed
+// here: doing so would make the Static parent retry the same failed frame in
+// the same constructor rollback pass.
+func (o *classInstance) cleanupInitializationArguments() error {
+	if o == nil {
+		return nil
+	}
+	o.initializationCleanupMu.Lock()
+	batch := o.initializationFrames
+	o.initializationFrames = nil
+	o.initializationCleanupMu.Unlock()
+	var result error
+	for i := len(batch) - 1; i >= 0; i-- {
+		item := batch[i]
+		if item == nil || o.context == nil {
+			continue
+		}
+		if err := o.context.releaseBoundArgumentValues(item.arguments); err != nil {
+			result = errors.Join(result, err)
+		}
+	}
+	return result
+}
+
 func (o *classInstance) addInitializationCleanupError(err error) {
 	if o == nil || err == nil {
 		return
@@ -4584,6 +4610,13 @@ func (o *classInstance) checkProcedureAccess(procedure *ast.ProcedureDeclaration
 func (o *classInstance) fieldsEnvironment() (*Environment, error) {
 	if o == nil {
 		return nil, ErrObjectDisposed
+	}
+	// Constructor rollback defers nested initializer frames to their Static
+	// Environment owners. Once each Static subtree has had its cleanup attempt,
+	// release the separate caller-side ByVal argument bindings without closing
+	// those frames a second time.
+	if err := o.cleanupInitializationArguments(); err != nil {
+		cleanupErr = errors.Join(cleanupErr, err)
 	}
 	o.staticLocalsMu.Lock()
 	fields := o.fields
