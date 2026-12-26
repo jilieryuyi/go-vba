@@ -379,3 +379,11 @@ No Go tests were executed remotely. The new assertions are committed but unverif
 - [x] Preserve the exact full-suite JSON command with the original cache as a later comparison stage; package-local failures can now be captured first rather than being obscured by the initial full-suite exit.
 - [ ] Execute the updated script locally and inspect the first failing stage plus its separate stdout/stderr logs.
 - [ ] No source-code defect is established by the current aggregate exit-1 report; CI/Actions remain ignored.
+
+
+## 2026-12-27 — Stop full-suite runs after a failing Runtime isolation stage
+
+- [x] Gate the original-cache and subsequent full-suite invocations on successful focused AutomationResourceScope waiter tests and the complete Runtime package run.
+- [x] Preserve all Runtime-stage logs and exit codes; when Runtime fails, report the first failing Runtime stage and avoid launching redundant full-suite runs that can obscure its output.
+- [ ] Run the updated script locally and provide the diagnostic ZIP, especially the focused and Runtime package stdout/stderr logs.
+- [ ] The generic full-suite exit-1 summary still does not identify a failing test or prove a source defect. CI/Actions remain ignored.
