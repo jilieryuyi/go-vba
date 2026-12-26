@@ -2002,7 +2002,8 @@ func TestNativeAutomationQueryInterfaceFailureReleasesUnexpectedOutput(t *testin
 
 
 func TestNativeAutomationReferenceCompensationRetainsFailedRelease(t *testing.T) {
-	badVTable := [...]uintptr{syscall.NewCallback(nativeFixtureQueryInterface), syscall.NewCallback(nativeFixtureAddRef), 0}
+	badVTable := new([3]uintptr)
+	*badVTable = [...]uintptr{syscall.NewCallback(nativeFixtureQueryInterface), syscall.NewCallback(nativeFixtureAddRef), 0}
 	object := &nativeAutomationDispatchFixtureObject{vtable: uintptr(unsafe.Pointer(&badVTable[0])), references: 2}
 	pointer := uintptr(unsafe.Pointer(object))
 	cause := errors.New("synthetic wrapper adoption failure")
@@ -2031,7 +2032,8 @@ func TestNativeAutomationQueryInterfaceRetainsUnexpectedOutputWhenReleaseFails(t
 	unknown, err := NewNativeAutomationUnknownReference(pointer)
 	if err != nil { t.Fatal(err) }
 
-	badVTable := [...]uintptr{syscall.NewCallback(nativeFixtureQueryInterface), syscall.NewCallback(nativeFixtureAddRef), 0}
+	badVTable := new([3]uintptr)
+	*badVTable = [...]uintptr{syscall.NewCallback(nativeFixtureQueryInterface), syscall.NewCallback(nativeFixtureAddRef), 0}
 	unexpected := &nativeAutomationDispatchFixtureObject{vtable: uintptr(unsafe.Pointer(&badVTable[0])), references: 2}
 	unexpectedPointer := uintptr(unsafe.Pointer(unexpected))
 	originalQuery := nativeCOMQueryInterfaceCall
