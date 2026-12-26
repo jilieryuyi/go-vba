@@ -22605,3 +22605,26 @@ No Go tests were run remotely. The 128-failure count remains the user's local re
 - [x] Extended `TestVBAErrorFunctionProtocolCases` to cover both inclusive endpoints of the 65,536-value `vbObjectError` interval and the immediately adjacent values outside it, in addition to the previously reported invalid negatives.
 - [ ] Microsoft’s `Format` documentation confirms scientific notation and digit-placeholder rounding behavior, but does not define midpoint tie-breaking for the reported scientific examples. Keep the original regression expectations pending an Office/VBA oracle; do not infer rounding semantics from Go’s `strconv`.
 - [ ] Focused Windows and interpreter tests plus `go test ./...` remain unexecuted in this GitHub editing environment. No test pass is claimed; CI/Actions are ignored.
+
+
+## 2026-12-26 — Reconcile latest local COM lifecycle report with main
+
+The latest user-local run reports 17 failures and three retained runtime diagnostics, plus an interpreter compile error for an unused `sync` import. The current GitHub `main` source was inspected before making changes:
+
+- `NativeAutomationInterfaceReference.close` already rejects a re-entrant/concurrent Close with `ErrNativeAutomationReferenceCloseInProgress` before reaching the condition wait. The reported stack at the old wait site therefore does not match the current main implementation; retain the non-blocking retry contract and do not reintroduce waiting.
+- The current dispatch ByRef replacement fixture already expects four references before scope cleanup: the caller wrapper and scope-owned staging cell hold separate references. The reported expectation of three is stale relative to current main and must not be restored.
+- The generic-interface reentrant-Close fixture on current main already retries the documented in-progress result.
+- Removed the unused `sync` import from `internal/interpreter/class_mutual_reference_cycle_cleanup_test.go` in commit `eaf4931ea49bff92255c9d6fa3f7127c93215736`.
+- The Unknown ByRef pending-Release panic regression remains a live item: current ByRef cleanup retains pending values until `closeAutomationValueReferences` succeeds, but the exact helper behavior and user's local source revision still need reconciliation before changing production ownership semantics.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Interpreter unused import | 100% | 100% — removed | 0% | Committed; local compile pending |
+| Generic interface re-entrant Close | 100% on current main; local report appears stale | 100% | 0% | Existing main fix; verify exact checkout |
+| Dispatch ByRef replacement reference count | 100% on current main; expected count is 4 before scope cleanup | 100% | 0% | Existing main assertion; verify exact checkout |
+| Unknown ByRef pending Release panic | 65% — pending-value cleanup path identified; helper behavior not yet confirmed | 0% | 0% | Open |
+| Remaining 14 runtime failures | 0% — diagnostics omitted from user report | 0% | 0% | Await full failure list / local rerun |
+| Focused Windows runtime + interpreter tests | N/A | N/A | 0% | Pending local execution |
+| Full `go test ./...` | N/A | N/A | 0% | Pending local execution; ignore CI/Actions |
+
+No Go tests were executed through the GitHub editing connection. No passing test status is claimed. CI/Actions were not consulted.
