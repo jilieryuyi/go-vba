@@ -11773,3 +11773,21 @@ The user supplied a newer local `go test ./... -json -timeout=300s` result with 
 | Local Go tests | Not run in GitHub editing session | — | — | 0% |
 
 Next order: first localize and repair the indexed-property proxy's lost index argument (the newly surfaced functional regression); then resume per-clone Host stage accounting; then correct constructor cleanup ownership. Do not claim tests passed or use CI results.
+
+
+## 2026-12-26 — Repeated 128-failure report and ByRef activation trace
+
+The latest user-supplied test output is unchanged from the prior 128-failure report: the same three retained tests fail with the same indexed-property error, Host CAS counts (11 AddRef / 8 Release), and Class_Initialize attempt/order counts. No new failure signature is inferred from this repeat.
+
+### G. Additional activation-boundary trace for indexed Property Get ByRef
+
+- [x] Confirmed `classIndexedPropertyCell` captures evaluated named/positional index values into its `copied` closure and both its read and write callbacks use that captured argument slice.
+- [x] Confirmed `bindProcedureArgumentValue` resolves an identifier alias with `resolveLValueAndValue`; a forwarded ByRef identifier should therefore read the same proxy cell rather than reconstructing the property from its name.
+- [x] Confirmed `Environment.BindReference` stores the target cell pointer directly and registers only the borrow/lifetime relationship; it does not rebuild the property proxy or discard its index arguments.
+- [x] Confirmed `sourceByRefAliasProxies` deliberately skips `propertyGetLocation` cells via `indexedExternalPropertyAliasWriteThrough`, preserving setter write-through and avoiding collapsing two observable property writes into one staged value.
+- [ ] The observed missing-index error is therefore not explained by the basic l-value capture, alias-group staging, or Environment.BindReference path. Continue tracing the class method dispatch/evaluation-frame transition to determine whether a nested call resolves the identifier against the wrong Environment or whether a separate zero-argument property proxy is introduced. Add a focused assertion to the existing `class_byref_test.go` that distinguishes the first forwarding boundary from the second.
+- [ ] Do not change property index Optional-ness, bypass the getter/setter, or turn the property into ByVal; these would invalidate the test's write-through contract.
+
+### Repeated failure status
+
+The unchanged 11/8 Host ownership count and unchanged Class_Initialize retry counts remain open; this report does not establish new evidence about their ownership roots. No production change or local test execution was performed in this investigation pass.
