@@ -3737,6 +3737,11 @@ func TestNestedUDTTypedObjectArrayReDimPreserveAndEraseOwnership(t *testing.T) {
 		if err != nil {
 			t.Fatalf("source.Items(%d): %v", index, err)
 		}
+		defer func() {
+			if closeErr := runtime.CloseOwnedObjectReferences(value); closeErr != nil {
+				t.Errorf("release source.Items(%d) snapshot: %v", index, closeErr)
+			}
+		}()
 		object, err := value.Object()
 		if err != nil {
 			t.Fatalf("read object source.Items(%d): %v", index, err)
