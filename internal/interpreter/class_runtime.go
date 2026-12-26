@@ -3667,9 +3667,14 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		}
 		stagedArgumentCells = bound
 		result, err = o.invokeBoundWithTerminationPermitCleanup(procedure, bound, o.internalTerminationPermit(), false)
-		if err != nil {
+		var invocationCleanup *procedureInvocationCleanupError
+		if err != nil && (!errors.As(err, &invocationCleanup) || invocationCleanup.executionErr != nil) {
 			return result, updated, err
 		}
+		// A completed VBA body must still publish its staged ByRef values even
+		// when releasing the activation's temporary ByVal snapshots failed.
+		// Keep that cleanup failure in the returned error chain, but do not let
+		// it hide a more authoritative Host array version conflict.
 		// Commit once per distinct host location. If a write fails, restore
 		// previously committed locations on a best-effort basis.
 		for i, group := range stagedWrites {
@@ -3790,21 +3795,21 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 					o.pendingByRefRecovery = append(o.pendingByRefRecovery, pending...)
 					pendingCount := len(o.pendingByRefRecovery)
 					o.byRefRecoveryMu.Unlock()
-					return result, updated, &HostByRefWritebackError{
+					return result, updated, errors.Join(err, &HostByRefWritebackError{
 						ArgumentIndex:        group.inputIndex + 1,
 						CommitError:          writeErr,
 						CompensationErrors:   rollbackErrors,
 						PendingCompensations: pendingCount,
-					}
+					})
 				}
 				// Rollback may have succeeded without leaving recovery tasks. The
 				// typed error still reports the failed publication, and its message
 				// retains any rollback failures for the caller.
-				return result, updated, &HostByRefWritebackError{
+				return result, updated, errors.Join(err, &HostByRefWritebackError{
 					ArgumentIndex:      group.inputIndex + 1,
 					CommitError:        writeErr,
 					CompensationErrors: rollbackErrors,
-				}
+				})
 			}
 		}
 		hostWritesCommitted = true
@@ -3826,7 +3831,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 				updated[inputIndex].Value = bound[parameterIndex].value.Clone()
 			}
 		}
-		return result, updated, nil
+		return result, updated, err
 	})
 	return result, updated, err
 }
