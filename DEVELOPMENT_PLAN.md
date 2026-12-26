@@ -12559,3 +12559,21 @@ Latest user-provided local run: `go test ./... -json -timeout=300s` timed out af
 | Release unpublished Dispatch output after rejected writeback | 100% | 0% | Implemented; focused test pending |
 | Diagnose Dispatch ByRef replacement hang | 25% | 0% | Call path traced; blocked frame not yet known |
 | Runtime/interpreter/full-suite verification | 0% | 0% | Pending Windows local execution |
+
+
+
+## 2026-12-26 — Map recognized Automation HRESULTs in Error(number)
+
+- [x] Connected `EvaluationContext.builtinError` to the runtime's existing `VBAErrorNumberFromHRESULT` classifier for negative signed Long inputs.
+- [x] Preserve rejection of unknown negative values and out-of-range inputs; positive VBA error numbers retain their existing lookup behavior.
+- [x] Updated the existing Error builtin protocol regression to keep an unknown negative HRESULT invalid.
+- [x] Extended the existing `TestErrorFunctionMapsKnownAutomationHRESULTsToVBACatalog` table with the FACILITY_CONTROL HRESULT path.
+- [ ] Run the focused interpreter regressions and then the interpreter package. No local Go tests were run in this session.
+- [ ] Re-run `go test ./...` after the focused failures are cleared; user-reported current baseline is 123 failures with the command exceeding 5m15s. CI/Actions results remain excluded.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Standard Automation HRESULTs (type mismatch, divide by zero, class not registered, dispatch exception) | 100% | 0% | Implemented; focused tests pending |
+| FACILITY_CONTROL HRESULT mapping | 100% | 0% | Implemented; regression added |
+| Unknown negative Error(number) rejection | 100% | 0% | Preserved; regression updated |
+| Interpreter/full-suite verification | 0% | 0% | Pending local execution |
