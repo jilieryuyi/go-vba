@@ -165,7 +165,7 @@ func TestPlannedArgumentExecutionRejectsInvalidParamArrayContractBeforeEvaluatio
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	parameters := []*ast.Parameter{
 		{Name: "head", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
-		{Name: "tail", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		{Name: "tail", Passing: ast.ByVal, ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 	}
 	supplied := []*ast.Argument{{Value: parseExpressionForContext("1")}}
 	_, err := bindPlannedProcedureArguments(ctx, parameters, supplied, []int{0}, -1, "Collect",
@@ -210,7 +210,7 @@ func TestPlannedArgumentExecutionRejectsParamArrayIndexDrift(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	parameters := []*ast.Parameter{
 		{Name: "head", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
-		{Name: "tail", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		{Name: "tail", Passing: ast.ByVal, ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 	}
 	supplied := []*ast.Argument{{Value: parseExpressionForContext("1")}}
 	_, err := bindPlannedProcedureArguments(ctx, parameters, supplied, []int{0}, -1, "Collect",
@@ -488,7 +488,7 @@ func TestPlanProcedureArgumentPositions(t *testing.T) {
 func TestPlanProcedureArgumentPositionsParamArray(t *testing.T) {
 	parameters := []*ast.Parameter{
 		{Name: "head", Passing: ast.ByVal},
-		{Name: "tail", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant"}},
+		{Name: "tail", Passing: ast.ByVal, ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant"}},
 	}
 	args := []*ast.Argument{
 		{Value: parseExpressionForContext("1")},
@@ -577,7 +577,7 @@ func TestPlanHostProcedureArgumentPositionsSharesProcedureRules(t *testing.T) {
 	parameters := []*ast.Parameter{
 		{Name: "left", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
 		{Name: "right", Passing: ast.ByVal, Optional: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
-		{Name: "tail", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		{Name: "tail", Passing: ast.ByVal, ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 	}
 	tests := []struct {
 		name string
@@ -624,7 +624,7 @@ func TestSourceAndHostArgumentPlanningStayInLockstep(t *testing.T) {
 	parameters := []*ast.Parameter{
 		{Name: "first", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
 		{Name: "optional", Passing: ast.ByVal, Optional: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
-		{Name: "tail", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		{Name: "tail", Passing: ast.ByVal, ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 	}
 	tests := []struct {
 		name string
@@ -698,7 +698,7 @@ func TestPlanArgumentPositionsRejectsNilParameterBeforePositionalBinding(t *test
 func TestPlanArgumentPositionsValidatesParamArrayDeclarationContract(t *testing.T) {
 	base := []*ast.Parameter{
 		{Name: "head", Passing: ast.ByVal},
-		{Name: "tail", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		{Name: "tail", Passing: ast.ByVal, ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 	}
 	cases := []struct {
 		name string
@@ -724,7 +724,7 @@ func TestPlanArgumentPositionsValidatesParamArrayDeclarationContract(t *testing.
 func TestPlanArgumentPositionsAcceptsMatchingFinalParamArray(t *testing.T) {
 	parameters := []*ast.Parameter{
 		{Name: "head", Passing: ast.ByVal},
-		{Name: "tail", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		{Name: "tail", Passing: ast.ByVal, ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 	}
 	positions, err := planProcedureArgumentPositions(parameters, []*ast.Argument{
 		{Value: parseExpressionForContext("1")},
@@ -774,7 +774,7 @@ func TestValidatePlannedRequiredParameters(t *testing.T) {
 func TestValidatePlannedRequiredParametersParamArray(t *testing.T) {
 	parameters := []*ast.Parameter{
 		{Name: "head", Passing: ast.ByVal},
-		{Name: "tail", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant"}},
+		{Name: "tail", Passing: ast.ByVal, ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant"}},
 	}
 	if err := validatePlannedRequiredParameters(parameters, []int{0, -1, -1}, 1, "Collect"); err != nil {
 		t.Fatalf("ParamArray call rejected: %v", err)
@@ -803,7 +803,7 @@ func TestValidatePlannedRequiredParametersRejectsMalformedSlotContracts(t *testi
 		t.Fatalf("duplicate slot error = %v, want ErrWrongNumberOfArguments", err)
 	}
 	paramArray := []*ast.Parameter{
-		{Name: "items", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant"}},
+		{Name: "items", Passing: ast.ByVal, ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant"}},
 	}
 	if err := validatePlannedRequiredParameters(paramArray, []int{0}, 0, "Collect"); !errors.Is(err, ErrUnsupportedArgument) {
 		t.Fatalf("direct ParamArray slot error = %v, want ErrUnsupportedArgument", err)
@@ -1203,7 +1203,7 @@ func TestValidateProcedureParametersRejectsDuplicateNamesCaseInsensitively(t *te
 func TestValidateProcedureParametersRejectsDefaultedParamArray(t *testing.T) {
 	parameters := []*ast.Parameter{{
 		Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
-		Passing: ast.ByVal, ParamArray: true, Default: parseExpressionForContext("Array()"),
+		Passing: ast.ByVal, ParamArray: true, IsArray: true, Default: parseExpressionForContext("Array()"),
 	}}
 	if _, _, err := validateProcedureParameters(parameters, true); !errors.Is(err, ErrUnsupportedArgument) {
 		t.Fatalf("error = %v, want ErrUnsupportedArgument for a defaulted ParamArray", err)
