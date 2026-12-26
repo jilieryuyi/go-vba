@@ -29,6 +29,37 @@ func (c *EvaluationContext) beginOperation() (func(), error) {
 		return nil, ErrEvaluationContextClosed
 	}
 	c.activeOperations++
+	c.activeCloseBlockingOperations++
+	c.operationMu.Unlock()
+	var releaseOnce sync.Once
+	return func() {
+		releaseOnce.Do(func() {
+			c.operationMu.Lock()
+			if c.activeOperations > 0 {
+				c.activeOperations--
+			}
+			if c.activeCloseBlockingOperations > 0 {
+				c.activeCloseBlockingOperations--
+			}
+			c.operationMu.Unlock()
+		})
+	}, nil
+}
+
+// beginClassHostOperation admits a class-member Host call whose instance
+// invocation lease, rather than the Context operation count, protects teardown.
+// Close may enter retryable cleanup and report the retained instance instead
+// of rejecting the call as a generic active operation.
+func (c *EvaluationContext) beginClassHostOperation() (func(), error) {
+	if c == nil {
+		return nil, ErrEvaluationContextClosed
+	}
+	c.operationMu.Lock()
+	if c.closedState.Load() || (c.closingState.Load() && c.teardownDepth.Load() == 0) {
+		c.operationMu.Unlock()
+		return nil, ErrEvaluationContextClosed
+	}
+	c.activeOperations++
 	c.operationMu.Unlock()
 	var releaseOnce sync.Once
 	return func() {
@@ -84,6 +115,7 @@ func (c *EvaluationContext) beginExternalOperation() (func(), error) {
 		return nil, ErrEvaluationContextClosed
 	}
 	c.activeOperations++
+	c.activeCloseBlockingOperations++
 	c.activeExternalOperations++
 	c.operationMu.Unlock()
 	var releaseOnce sync.Once
@@ -92,6 +124,9 @@ func (c *EvaluationContext) beginExternalOperation() (func(), error) {
 			c.operationMu.Lock()
 			if c.activeOperations > 0 {
 				c.activeOperations--
+			}
+			if c.activeCloseBlockingOperations > 0 {
+				c.activeCloseBlockingOperations--
 			}
 			if c.activeExternalOperations > 0 {
 				c.activeExternalOperations--
@@ -102,15 +137,14 @@ func (c *EvaluationContext) beginExternalOperation() (func(), error) {
 }
 
 // sealOperationsForClose prevents new external proxy operations from entering.
-// Caller-owned external invocations (including project-reference handoffs and
-// Host procedure lease-release callbacks) must finish before teardown starts:
-// they may still be reading or publishing caller/target state. Class-member
-// Host operations use beginOperation instead; their instance invocation leases
-// keep the class registered and let Close report retryable cleanup-pending.
+// Ordinary operations and caller-owned external invocations must finish before
+// teardown starts. Class-member Host calls use beginClassHostOperation instead;
+// their instance invocation leases keep the class registered and let Close
+// report retryable cleanup-pending.
 func (c *EvaluationContext) sealOperationsForClose() error {
 	c.operationMu.Lock()
 	defer c.operationMu.Unlock()
-	if c.activeExternalOperations != 0 {
+	if c.activeCloseBlockingOperations != 0 {
 		return ErrEvaluationContextCloseReentrant
 	}
 	c.closing = true
