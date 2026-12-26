@@ -1,3 +1,34 @@
+## 2026-12-27 — Restore ParamArray argument-error precedence and declaration shape
+
+Latest local report: 16 failing tests. The retained failures isolate two related declaration/planning contract gaps in the shared source/Host argument binder.
+
+### Root cause
+
+- The planner rejected every named argument immediately when a procedure declared ParamArray. That masked the more specific required-argument error when a required fixed parameter was omitted, and masked the generic positional-after-named ordering error.
+- Declaration validation checked ParamArray's final position, ByVal mode, Variant element type, and dimensions, but did not require the declaration's array marker (IsArray).
+
+### Changes
+
+- [x] Run shared positional/named ordering validation before ParamArray-specific rejection.
+- [x] Resolve fixed required-parameter omissions before applying the named-argument restriction for ParamArray procedures.
+- [x] Preserve the dedicated unsupported-argument error when the ParamArray itself is supplied by name.
+- [x] Require IsArray on ParamArray declarations in validateProcedureParameters.
+- [x] Reuse argument_binding_test.go; no new test file.
+- [ ] Run the three retained tests with -count=1, then the complete argument-binding test group and go test ./internal/interpreter -count=1.
+- [ ] Run go test ./... -json -timeout=300s locally and triage the remaining 13 failures from complete diagnostics. CI/Actions results remain ignored.
+
+| Work item | Implementation | Local verification | Progress |
+|---|---:|---:|---:|
+| Required omission error precedence | Updated shared planner | Pending | Implemented |
+| Positional-after-named error precedence | Updated shared planner | Pending | Implemented |
+| ParamArray named argument rejection | Retained after required preflight | Pending | Implemented |
+| ParamArray declaration must be array | Updated shared validator | Pending | Implemented |
+| Remaining 13 reported failures | Not yet diagnosed | Pending complete diagnostics | 0% |
+
+No Go tests were executed in this remote editing session; no runtime pass is claimed.
+
+---
+
 ## 2026-12-26 — Preserve Binary Loc after zero-progress Get/Put
 
 Latest local report: 50 failing tests. The retained failures expose two variants of the same Binary Loc publication bug.
