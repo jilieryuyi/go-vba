@@ -4933,3 +4933,19 @@ Implementation commits: `5c0a936`, `3cbba97`, `edfd031`, `c0b064f`; plan/status 
 | Focused/package/full-suite verification | Pending local execution | 0% |
 
 No Go source or test code was changed and no test pass is claimed. CI/Actions ignored.
+
+
+## 2026-12-27 — ParamArray diagnostic selector completeness
+
+- [x] Static review found the diagnostic runner's ParamArray-focused selector omitted the named fixed-parameter/no-expression-evaluation regression.
+- [x] Updated `scripts/diagnose-go-tests.ps1` so the focused stage runs both named-ParamArray and named-fixed-parameter regressions.
+- [x] Committed the runner update (`a3f65a8e`) and recorded it in the development plan (`00171b7f`).
+- [ ] Run the updated diagnostic script and focused tests on the affected Windows checkout; retain raw output and exit codes.
+
+| Item | Status | Progress |
+|---|---|---:|
+| Focused ParamArray diagnostic coverage | Updated on main | 100% implementation |
+| Full-suite zero-output failure root cause | Still lacks raw local logs | 0% |
+| Local Go verification | Not run in this environment | 0% |
+
+This improves coverage only; it does not establish the cause of the full-suite exit 1. No Go test pass is claimed. CI/Actions ignored.
