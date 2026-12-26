@@ -3684,3 +3684,22 @@ Latest user-provided local report: `go test ./... -json -timeout=300s` failed wi
 Commit: `eebdb798c585aef33b339e8dbba5df248ea7c8ea` — `fix: preserve ByRef identity across class forwarding`.
 
 No Go tests were run in this editing session; no test pass is claimed. CI/Actions were not consulted.
+
+
+## 2026-12-26 — Review ByRef forwarding key stability
+
+- [x] Verified the invocation-local identity key separates adapter identities from positional fallbacks.
+- [x] Verified the scalar and array staging paths both propagate the same key to newly created parameter cells.
+- [x] Matched the existing indexed-property regression to a three-frame forwarding chain; no duplicate test or new test file is needed.
+- [ ] Run the focused regression locally against current `main`; no local test execution is available in this GitHub editing session.
+- [ ] Continue with the exact Host typed-object-array ownership failure only after the focused ByRef result is available, avoiding speculative lifecycle changes.
+
+| Item | Status | Progress |
+|---|---|---:|
+| ByRef identity-key source review | Complete | 100% |
+| Three-frame indexed-property regression | Existing test identified; runtime verification pending | 85% |
+| Host typed-object-array ownership | Source mapped; exact local failure pending | 75% diagnosis |
+| Failed Class_Initialize Static cleanup | Exact owner edge pending | 70% diagnosis |
+| Local focused/full tests | Not run in this session | 0% |
+
+No additional production code change was made during this review. CI/Actions were not consulted.

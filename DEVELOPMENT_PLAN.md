@@ -1,3 +1,15 @@
+## 2026-12-26 — Review nested ByRef identity propagation
+
+- [x] Re-reviewed the canonical key construction: adapter identities and positional fallbacks use distinct `hostArgumentStorageIdentity` kinds, so forwarding does not merge identity-less arguments merely because their adapter strings are empty.
+- [x] Confirmed both scalar and array staged parameter cells receive the same comparable invocation-local key for a shared caller location.
+- [x] Traced the retained three-frame indexed-property regression: `ForwardOuterAliases → ForwardAliases → MutateAliases`. Both aliases must read/write the same staged group at each frame; the existing `TestClassMethodByRefForwardsAliasedIndexedPropertyArguments` exercises the required end-to-end behavior and remains in the existing class ByRef test file.
+- [ ] Execute the focused regression and related ByRef tests against current `main`; this GitHub editing session has no local Go test runner.
+- [ ] If the focused test still fails, capture the exact returned error and inspect whether the identity is lost before entering the outer frame, while creating the indexed-property cell, or while rebinding an inner frame. Do not make another speculative change.
+
+Review outcome: no additional production change was justified by source inspection. The previous code commit remains unverified until the user's local test run. CI/Actions remain intentionally ignored.
+
+---
+
 ## 2026-12-26 — Preserve class ByRef storage identity through nested forwarding
 
 Latest user-provided local result in the active continuation: `go test ./... -json -timeout=300s` failed with 129 tests; the retained failure includes `TestClassMethodByRefForwardsAliasedIndexedPropertyArguments`. This session cannot execute the local Windows Go suite. CI/Actions are ignored.
