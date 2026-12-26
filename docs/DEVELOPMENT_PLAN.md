@@ -1,3 +1,24 @@
+## 2026-12-26 — Preserve read-only Host properties in chained external ByRef arguments
+
+- [x] Re-read the current main implementation and the reported TestChainedExternalPropertyByRefAndByValRemainDistinct fixture. The indexed Item l-value resolver first tried to classify its intermediate application.Document expression as a UDT field parent. Because Document is a read-only Automation Property Get (no matching Put/PutRef), resolveLValueCached returned ErrUnsupportedMember; the UDT-parent probe propagated that non-assignability error instead of allowing the caller to evaluate Document as an Object receiver.
+- [x] internal/interpreter/lvalue.go: when the UDT-parent probe cannot resolve a member expression because it is not an assignable Host member (ErrUnsupportedMember / ErrInvalidAssignment), classify it as ErrNotUDTFieldTarget. The enclosing indexed-member path can then evaluate the intermediate property value and resolve Item against the returned object. Genuine evaluation/read errors remain propagated.
+- [x] Reused the existing internal/interpreter/external_registry_test.go regression TestChainedExternalPropertyByRefAndByValRemainDistinct; no new test file was added.
+- [ ] Run go test ./internal/interpreter -run 'TestChainedExternalPropertyByRefAndByValRemainDistinct|TestChainedExternalPropertyByRefAliasesShareIdentity|TestChainedExternalIndexedPropertyForwardsByRefWriteBack' -count=1 -v.
+- [ ] Run adjacent chained Host/Automation property l-value and ByRef/ByVal separation tests, then go test ./internal/interpreter -count=1 and the full Go suite.
+- [ ] Reconcile the other two repeated failures against the exact test checkout. Current remote main contains the canonical multi-identity candidate rejection and the early missing-local-interface guard; the supplied output still shows a LibraryThree selection and the older generic not-declared diagnostic. Obtain git rev-parse HEAD, git branch --show-current, and git status --short from the test machine before changing these already-present paths again.
+
+| Work item | Implementation/source review | Local test verification | Status |
+|---|---:|---:|---|
+| Read-only Host property as intermediate receiver in chained ByRef l-value | 100% | 0% | Fixed on main; pending focused tests |
+| Mixed ByRef/ByVal snapshots and write-back | 100% test already present | 0% | Pending focused tests |
+| Ambiguous name-only Host lookup | Existing main guard | 0% | Report conflicts with current source; checkout identity required |
+| Unqualified implemented-interface locality diagnostic | Existing main guard | 0% | Report conflicts with current source; checkout identity required |
+| Interpreter/full Go regression suite | 0% | 0% | Pending |
+
+Verification boundary: The change was committed to main by source update. Go tests cannot be executed through the GitHub repository interface, so no test pass is claimed. The user-reported full run exceeded 5m15s with 216 failures; CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Fail closed for ambiguous external names and clarify local interface references (reported 215 failures; full run timed out)
 
 - [x] Reconciled the latest report against the current source. The name-only member lookup was consulting the first-wins compatibility map without first checking the canonical identity bindings, so it could select an arbitrary library declaration.
