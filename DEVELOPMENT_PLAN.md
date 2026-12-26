@@ -8755,3 +8755,13 @@ NaN
 - [ ] Re-run the three focused runtime regressions; ordering and lifecycle behavior remain unverified until Go execution.
 
 **Additional commit:** 978f6e4d (release StageBatch partial-Clone rollback before earlier batch candidates).
+
+
+## 2026-12-26 — Test snapshot mismatch identified
+
+- [x] Compared the latest reported compiler diagnostic with the live `main` source. The report says `get_put_file_test.go:6715` assigns `second.Int64()` to a `uint64`, but the current `main` source at that exact line uses `second.Uint64()`; the correction is present in commit `762c29e58c7eef76c24c62313ee85239f497bbb0`.
+- [x] Confirmed the runtime changes from commits `14e02b8d` and `978f6e4d` are also present on current `main`. Therefore this test report does not establish whether those changes pass; it is consistent with execution against a pre-fix checkout or stale build workspace.
+- [ ] Re-run tests after fetching/resetting the test workspace to current `main` (head at this checkpoint: `6a38feaa6541986e2b6ae85eac5ce02915649ca1`). Record the tested commit SHA alongside the result.
+- [ ] If any of the three runtime failures reproduce on that exact head, use the new failure locations and callback event traces to make the next targeted correction; do not alter expected test behavior to fit an older checkout.
+
+**Verification note:** No test pass is claimed. The next actionable step is to ensure the test runner uses the current branch head; the supplied compiler error is already absent from the current source.
