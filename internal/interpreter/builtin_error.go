@@ -39,13 +39,31 @@ func (c *EvaluationContext) builtinError(arguments []runtime.Variant) (runtime.V
 		return runtime.String(c.errState.lastRaisedDescription), nil
 	}
 
-	converted, err := runtime.CLng(arguments[0])
-	if err != nil {
-		return runtime.Variant{}, fmt.Errorf("Error: %w", err)
-	}
-	number, err := converted.Int64()
-	if err != nil {
-		return runtime.Variant{}, fmt.Errorf("Error: %w", err)
+	// Unary negation of the Long minimum is represented by the evaluator as
+	// a LongLong intermediate (the positive magnitude cannot fit in Long).
+	// Narrow that integral intermediate explicitly so -2147483648 remains a
+	// valid Long argument instead of overflowing during an intermediate
+	// conversion path.
+	var number int64
+	if arguments[0].Kind() == runtime.LongLongKind || arguments[0].Kind() == runtime.LongPtrKind {
+		integral, conversionErr := arguments[0].Int64()
+		if conversionErr != nil {
+			return runtime.Variant{}, fmt.Errorf("Error: %w", conversionErr)
+		}
+		if integral < -2147483648 || integral > 2147483647 {
+			return runtime.Variant{}, fmt.Errorf("Error: %w", runtime.ErrOverflow)
+		}
+		number = integral
+	} else {
+		converted, conversionErr := runtime.CLng(arguments[0])
+		if conversionErr != nil {
+			return runtime.Variant{}, fmt.Errorf("Error: %w", conversionErr)
+		}
+		convertedNumber, conversionErr := converted.Int64()
+		if conversionErr != nil {
+			return runtime.Variant{}, fmt.Errorf("Error: %w", conversionErr)
+		}
+		number = convertedNumber
 	}
 	if number < 0 {
 		// Error(number) accepts the complete signed VBA Long range. Known
