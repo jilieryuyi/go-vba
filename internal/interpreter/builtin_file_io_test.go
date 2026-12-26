@@ -3955,7 +3955,7 @@ func TestVBAOpenPrintCloseStatementsExecuteFromSource(t *testing.T) {
 	if err := ctx.Execute(statements); err != nil {
 		t.Fatalf("execute: %v", err)
 	}
-	if got, want := string(fs.files["out.txt"].data), "alphabeta\r\n42\r\n"; got != want {
+	if got, want := string(fs.files["out.txt"].data), "alphabeta\r\n 42 \r\n"; got != want {
 		t.Fatalf("file output = %q, want %q", got, want)
 	}
 }
