@@ -2549,6 +2549,18 @@ func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast
 		// Array-valued setter parameters retain their dedicated array-storage
 		// path pending a separate audit of the VBA array calling convention.
 		bound, bindErr := bindProcedureArgumentValue(caller, valueParameter, valueExpression, len(parameters))
+		if bindErr == nil && bound.cell != nil && bound.cell.readValue != nil {
+			// A proxy-backed Property Get is still an r-value in the assigned
+			// Property Set value position, even when the getter has a matching
+			// Let/Set accessor and can otherwise serve as a ByRef location.
+			// bindProcedureArgumentValue has already read the getter to validate
+			// the argument; release that independently owned result before using
+			// the assignment evaluator's original snapshot as a temporary.
+			if closeErr := caller.closeTemporaryVariants([]runtime.Variant{bound.value}); closeErr != nil {
+				return fmt.Errorf("release Property Set getter argument %s: %w", valueParameter.Name, closeErr)
+			}
+			bound = procedureArgument{value: value.Clone(), forcedByVal: true}
+		}
 		if bindErr != nil {
 			if !errors.Is(bindErr, ErrInvalidAssignment) {
 				return fmt.Errorf("property value argument %s: %w", valueParameter.Name, bindErr)

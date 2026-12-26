@@ -10100,3 +10100,20 @@ No CI/Actions results were consulted.
 | Focused/full Go tests | 0% | Not run in this GitHub editing environment |
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Follow-up: release redundant Property Get ByRef probe values
+
+- [x] Fix the three reported indexed Property Set nested-ByRef reference leaks. A Property Get with a matching setter is writable when used as an ordinary ByRef argument, but remains an r-value when used as the assigned value of another Property Set. The setter binder was probing it as a ByRef location after the assignment evaluator had already evaluated it; the proxy read produced a second independently owned object graph. Convert that result to the existing forced-ByVal temporary path and explicitly close the redundant getter snapshot before invocation.
+- [x] Preserve direct ByRef Property Get write-back outside the Property Set assigned-value slot; the change is scoped to this setter binding path and does not revert the l-value support in `lvalue.go`.
+- [ ] Re-run `TestIndexedPropertySetGetterTemporaryNestedByRefNormalReturn`, `TestIndexedPropertySetGetterTemporaryNestedByRefReplacementNormalReturn`, and `TestIndexedPropertySetGetterTemporaryNestedByRefReplacementErrorUnwinds`, plus focused interface tests and the full suite. Tests cannot be executed in this GitHub editing environment; no pass is claimed. Ignore CI/Actions.
+- [ ] Continue the separate three-instance concurrent cycle cleanup investigation; this commit does not change teardown coordination.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Property Set getter temporary reference balance | 100% | Redundant proxy-read result now explicitly released; execution pending |
+| Direct Property Get ByRef setter write-back | 100% | Preserved outside Property Set value-argument binding |
+| Three-instance concurrent cycle cleanup | 70% | Unchanged; coordinated retry remains pending |
+| Focused/full Go tests | 0% | Not run in this GitHub editing environment |
+
+No CI/Actions results were consulted.
