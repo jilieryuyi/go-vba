@@ -4787,6 +4787,29 @@ func closeClassEnvironment(environment *Environment, description string) (err er
 	return err
 }
 
+// closeClassEnvironmentLocals releases only the Environment's own variables.
+// Class-instance disposal has already visited its registered Static child
+// scopes individually; recursively draining them again through the fields
+// parent would retry a failed Release in the same disposal pass and could
+// hide the original failure (or invoke a callback more than once).
+func closeClassEnvironmentLocals(environment *Environment, description string) (err error) {
+	if environment == nil {
+		return nil
+	}
+	completed := false
+	defer func() {
+		if !completed {
+			err = errors.Join(err, interpreterCallbackPanic(description, recover()))
+		}
+	}()
+	err = environment.close(true)
+	if err != nil {
+		err = fmt.Errorf("%s: %w", description, err)
+	}
+	completed = true
+	return err
+}
+
 func (o *classInstance) finishDisposeUnderGuard() error {
 	if o == nil {
 		return nil
@@ -4885,7 +4908,7 @@ func (o *classInstance) finishDisposeUnderGuard() error {
 	}
 	o.staticLocalsMu.Unlock()
 	if fields != nil && !newStaticScopesRemaining {
-		if err := closeClassEnvironment(fields, fmt.Sprintf("release fields of %s", o.className())); err != nil {
+		if err := closeClassEnvironmentLocals(fields, fmt.Sprintf("release fields of %s", o.className())); err != nil {
 			cleanupErr = errors.Join(cleanupErr, err)
 		} else {
 			o.staticLocalsMu.Lock()

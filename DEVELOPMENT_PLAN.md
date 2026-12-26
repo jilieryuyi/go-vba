@@ -10281,3 +10281,20 @@ No CI/Actions results were consulted.
 | Focused/full Go tests | 0% | Not run in this GitHub editing environment |
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Follow-up: avoid re-draining Static children through class fields
+
+- [x] Keep recursive \`CloseOwnedSubtree\` for each registered procedure Static scope, but close the class fields Environment locally after those scopes have been visited. The previous fields \`CloseOwnedSubtree\` recursively revisited failed Static descendants in the same disposal pass, causing repeated Release attempts, incorrect rollback ordering, and premature field teardown.
+- [ ] Verify \`TestClassTerminateRunsOnceWhenStaticLocalReleaseMustBeRetried\`, \`TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures\`, \`TestFailedClassInitializeReleasesMethodStaticLocals\`, and adjacent class cleanup tests.
+- [ ] Continue tracing Host typed-array CAS conflict propagation; ensure \`runtime.ErrHostArrayVersionConflict\` remains discoverable alongside staged-reference cleanup failures.
+- [ ] Run focused and full Go tests when an execution environment is available. Tests not run here; no pass claimed. Ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Prevent duplicate Static descendant cleanup in class disposal | 100% | Code updated; tests not run |
+| Constructor rollback callback ordering and aggregation | 70% | Shared duplicate traversal identified; focused verification pending |
+| Host array conflict error preservation | 35% | Writeback returns typed error; final invocation aggregation still under investigation |
+| Focused/full Go tests | 0% | Not run in this GitHub editing environment |
+
+No CI/Actions results were consulted.
