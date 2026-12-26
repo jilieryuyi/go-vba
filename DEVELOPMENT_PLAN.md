@@ -12067,3 +12067,32 @@ No production code changed in this pass. The existing constructor regression's a
 | Constructor cleanup and Property Get diagnostics | Current main assertions updated; supplied earlier logs were from stale checkout | Code/test edit 100%; execution unverified |
 | Local Go tests | Not run in this GitHub editing session | 0% verified here |
 | CI/Actions | Intentionally ignored | Out of scope |
+
+
+## 2026-12-26 — Reconcile forwarded ByRef and object cleanup test failures
+
+### V. Three-level nested UDT ByRef test scope
+
+- [x] The test declares `source` in a standard module but invoked the call through root `EvaluationContext.Execute`, which resolves only root variables. Changed the invocation to `ExecuteModule(module.Name, ...)` so the expression runs in the declaration's module scope.
+- [ ] Run `TestThreeLevelForwardedDuplicateByRefNestedUDTFieldAliases` and neighboring nested UDT ByRef alias tests on current main.
+
+### W. Property Get / ByVal nested ByRef cleanup accounting
+
+- [x] Traced `environmentOwnedObjectState`: `clones` is the number of currently outstanding owned references and is decremented by each successful `Close`; `releases` is a cumulative successful Release-call counter.
+- [x] Corrected the test's accounting. The previous `clones - releases` calculation subtracted releases a second time, and the final `clones == releases` check compared an outstanding gauge with a cumulative counter. The test now asserts two live owners before context close and zero afterward.
+- [ ] Run `TestPropertyGetObjectByValNestedByRefErrorReleasesTemporaries` and related Property Get ByVal/ByRef cleanup tests. This change corrects test accounting only; it does not alter production cleanup.
+
+### X. Host typed-object-array CAS conflict
+
+- [x] Confirmed the supplied failure diagnostic (`attempts=...`) is older than current main's per-object `cloneAttempts`/`releaseAttempts` diagnostic. Do not infer the current main result from this stale output.
+- [ ] Re-run the focused CAS conflict test after syncing current main and inspect per-object acquisition/release maps.
+
+### Progress
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Three-level nested UDT ByRef aliases | Corrected module execution scope | Test edit complete; execution unverified |
+| Property Get ByVal nested ByRef cleanup | Corrected outstanding-vs-cumulative counter assertion | Test edit complete; execution unverified |
+| Host typed-object-array CAS conflict | Prior fixture ownership correction retained; supplied log predates per-object diagnostics | Root cause still unverified |
+| Local Go tests | Not run in this GitHub editing session | 0% verified here |
+| CI/Actions | Intentionally ignored | Out of scope |
