@@ -23304,14 +23304,14 @@ Latest local report: 12 failures; the three retained failures are in the root-pa
 - Variant.ArrayAt returns an independently owned clone. Calling CloseOwnedObjectReferences on that result releases a real temporary lease and increments the native owner's cumulative Release counter.
 - TestPublicHostTransactionAdapterStageArrayReleasesSnapshotsAfterCallbackPanic reads the callback element through ArrayAt and closes that temporary lease before raising the injected panic. Its expected totals must include that one callback-inspection retain/release pair.
 - TestPublicHostTransactionAdapterStageArrayRetainsNestedUDTObjectGraph calls nestedUDTArrayObject twice while checking object identity. Each call uses ArrayAt and closes the returned lease, so its post-StageArray cumulative Release assertion includes two additional diagnostic releases.
-- TestStageArrayHostOwnedNestedUDTGraphOutlivesCallbackLeases performs the same two ArrayAt-based identity inspections against the Host-owned snapshots before checking the cumulative release total. Those inspections account for the two-release delta; they do not indicate premature release of Host-owned graph leases.
+- TestStageArrayHostOwnedNestedUDTGraphOutlivesCallbackLeases performs an outer ArrayAt plus two nested ArrayAt-based identity inspections against the Host-owned snapshots. The nested helpers close their own temporary leases; the outer element snapshot must also be explicitly closed by the test. Together, these inspection operations account for four releases beyond the eight Host-owned graph releases.
 - The observations are consistent with the ownership contract: each inspection lease is independently acquired and released, while the Host-owned graph remains valid after the callback and adapter close.
 
 ### Changes
 
 - [x] Correct the panic regression's expected totals to include the callback's ArrayAt temporary lease (5 retains / 4 releases).
 - [x] Correct the nested UDT StageArray release assertion to include the two temporary leases acquired and released by nestedUDTArrayObject.
-- [x] Correct the Host-owned nested UDT graph cleanup and final-balance assertions to include the same two diagnostic inspection releases.
+- [x] Explicitly close the outer element snapshot returned by ArrayAt in the Host-owned graph test, and account for all four inspection releases in its cleanup and final-balance assertions.
 - [x] Keep all regressions in the existing host_argument_test.go; no new test file.
 - [ ] Run the three focused StageArray regressions with -count=1.
 - [ ] Run adjacent root-package Host transaction tests, go test ./... -json -timeout=300s, and review the remaining nine previously omitted failures. Ignore CI/Actions.
@@ -23320,7 +23320,7 @@ Latest local report: 12 failures; the three retained failures are in the root-pa
 |---|---:|---:|---:|---|
 | Callback panic temporary ArrayAt lease | 100% | 100% | Pending | Corrected assertion; unverified |
 | Nested UDT callback inspection leases | 100% | 100% | Pending | Corrected assertion; unverified |
-| Host-owned nested UDT post-inspection totals | 100% | 100% | Pending | Corrected assertion; unverified |
+| Host-owned nested UDT post-inspection totals and inspected-element cleanup | 100% | 100% | Pending | Corrected test cleanup/assertions; unverified |
 | Production ownership implementation | No defect established by these three counters | Not changed | Pending focused tests | Open only if a regression remains |
 
 No production ownership behavior was changed. Remote GitHub editing does not provide a checked-out Go working tree, so no Go tests were executed and no runtime pass is claimed.
