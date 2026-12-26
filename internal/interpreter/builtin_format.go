@@ -56,7 +56,7 @@ func builtinFormatWithLocale(args []runtime.Variant, locale FormatLocaleProvider
 		return runtime.Convert(args[0], runtime.StringKind)
 	}
 	sections := splitFormatSections(format)
-	if len(sections) > 3 {
+	if len(sections) > 4 {
 		return runtime.Variant{}, fmt.Errorf("Format: %w", runtime.ErrTypeMismatch)
 	}
 	section, conditional := selectNumericFormatSection(n, sections)
@@ -97,7 +97,15 @@ func formatNumericSectionWithLocale(value float64, negative bool, section string
 	if maxDec > 28 {
 		maxDec = 28
 	}
-	formatted := strconv.FormatFloat(value, 'f', maxDec, 64)
+	// VBA's ordinary numeric Format patterns round midpoint values away
+	// from zero. FormatFloat uses ties-to-even, so round at the requested
+	// precision before rendering the fixed-point representation.
+	scale := math.Pow10(maxDec)
+	rounded := value
+	if scale > 0 && !math.IsInf(value*scale, 0) {
+		rounded = math.Round(value*scale) / scale
+	}
+	formatted := strconv.FormatFloat(rounded, 'f', maxDec, 64)
 	numberParts := strings.SplitN(formatted, ".", 2)
 	intPart := numberParts[0]
 	for len(intPart) < minInt {
