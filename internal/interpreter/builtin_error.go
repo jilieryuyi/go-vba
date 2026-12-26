@@ -51,9 +51,11 @@ func (c *EvaluationContext) builtinError(arguments []runtime.Variant) (runtime.V
 		return runtime.Variant{}, fmt.Errorf("Error: %w", runtime.ErrOverflow)
 	}
 	if number < 0 {
-		if mapped, ok := runtime.VBAErrorNumberFromHRESULT(number); ok {
-			number = int64(mapped)
+		mapped, ok := runtime.VBAErrorNumberFromHRESULT(number)
+		if !ok {
+			return runtime.Variant{}, fmt.Errorf("Error: %w", runtime.ErrOverflow)
 		}
+		number = int64(mapped)
 	}
 	if number == 0 {
 		return runtime.String(""), nil
