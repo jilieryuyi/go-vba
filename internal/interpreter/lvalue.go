@@ -43,26 +43,56 @@ func currentLValueValue(cell *variable, cache *lvalueResolutionCache) (runtime.V
 	return value, err
 }
 
+// close releases independently-owned snapshots retained during one l-value
+// traversal. The final value returned by resolveLValueAndValue may be detached
+// from the cache and transferred to its caller; every other cached snapshot is
+// temporary traversal state and must be retired before the traversal ends.
+func (cache *lvalueResolutionCache) close(context *EvaluationContext, transfer *variable) error {
+	if cache == nil {
+		return nil
+	}
+	cache.active = false
+	var result error
+	for cell, value := range cache.values {
+		delete(cache.values, cell)
+		if cell == transfer || !runtime.HasOwnedObjectReferences(value) {
+			continue
+		}
+		var err error
+		if context != nil {
+			err = context.closeTransactionSnapshot(value, "l-value resolution")
+		} else {
+			err = closeOwnedObjectReferencesSafely(value)
+		}
+		if err != nil {
+			result = errors.Join(result, fmt.Errorf("release l-value snapshot %s: %w", cell.name, err))
+		}
+	}
+	return result
+}
+
 // resolveLValue converts a supported VBA assignable expression into a stable
 // storage cell. The cell may proxy a property or an array element, so ByRef
 // writes flow back to the original target instead of a copied temporary.
 func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable, error) {
 	cache := newLValueResolutionCache()
-	cell, err := c.resolveLValueCached(expression, cache)
-	cache.active = false
-	return cell, err
+	cell, resolveErr := c.resolveLValueCached(expression, cache)
+	return cell, errors.Join(resolveErr, cache.close(c, nil))
 }
 
 func (c *EvaluationContext) resolveLValueAndValue(expression ast.Expression) (*variable, runtime.Variant, error) {
 	cache := newLValueResolutionCache()
-	cell, err := c.resolveLValueCached(expression, cache)
-	if err != nil {
-		cache.active = false
-		return nil, runtime.Variant{}, err
+	cell, resolveErr := c.resolveLValueCached(expression, cache)
+	if resolveErr != nil {
+		return nil, runtime.Variant{}, errors.Join(resolveErr, cache.close(c, nil))
 	}
-	value, err := currentLValueValue(cell, cache)
-	cache.active = false
-	return cell, value, err
+	value, valueErr := currentLValueValue(cell, cache)
+	if valueErr != nil {
+		return cell, runtime.Variant{}, errors.Join(valueErr, cache.close(c, nil))
+	}
+	// currentLValueValue caches the final cell's snapshot. Transfer that exact
+	// owner to the caller and close only intermediate receiver/parent snapshots.
+	return cell, value, cache.close(c, cell)
 }
 
 // resolveLValueCached memoizes AST locations and proxy snapshots during one
