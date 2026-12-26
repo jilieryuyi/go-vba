@@ -290,7 +290,14 @@ func MapError(err error) *RuntimeError {
 			if mapped != nil {
 				copy := *mapped
 				copy.CallStack = append([]ErrorFrame(nil), mapped.CallStack...)
-				copy.Cause = err
+				if host, ok := primary.(*HostError); ok {
+					// Preserve the full outer operation chain for errors.Is/As,
+					// while keeping Cause.Error() focused on the provider failure
+					// rather than the interpreter's contextual fmt.Errorf text.
+					copy.Cause = &mappedHostCause{chain: err, cause: host.Cause}
+				} else {
+					copy.Cause = err
+				}
 				return &copy
 			}
 		}
