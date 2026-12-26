@@ -416,6 +416,7 @@ pendingLValueCleanup []trackedVariantCleanup
 	formatLocale             FormatLocaleProvider
 	rootVariables            *Environment
 	currentObject            runtime.Variant
+	eventDispatchSource      *classInstance
 	withStack                []runtime.Variant
 	withReceiverEvaluationDepth int
 	withReceiverEvaluationCallDepth int
