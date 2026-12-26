@@ -1,3 +1,30 @@
+## 2026-12-26 — Add focused failure diagnostics for persistent 252-test baseline
+
+- [x] Recorded latest user baseline: 252 failures (down from 254); the same three representative failures remain: Random UDT stream round-trip, Random truncated Get destination, and named Resume into a nested If label. CI/Actions remain ignored.
+- [x] Reconfirmed the Random Get implementation returns immediately on the short-read error before decoding or assigning the destination. The test instrumentation now reports the actual error, incomplete-Get flag, last record location, and unchanged source bytes if the destination assertion fails.
+- [x] Added failure-only diagnostics to the existing `get_put_file_test.go` round-trip assertion: raw record bytes and resolved stream-layout fields. This distinguishes an encoder/write defect from a decoder/assignment defect without adding a test file or changing production behavior.
+- [x] Added failure-only diagnostics to the existing `gosub_test.go` nested Resume assertion: retained procedure statement count, indexed labels, handler/pending flags, error label, execution depth, and call-stack depth. This identifies whether the recovery namespace is absent, stale, or simply not being searched.
+- [ ] Run the three focused tests against the updated `main` and return their complete failure output (the expanded assertion messages are needed before a safe production fix can be selected).
+- [ ] Use the observed Random record bytes to fix only the failing stage; retain the rule that truncated Random Get cannot modify its destination.
+- [ ] Use the observed Resume snapshot to fix the specific namespace propagation/search defect; retain nested-block and procedure-scope semantics.
+- [ ] Run focused regression tests and full `go test ./... -json -timeout=300s` locally. Go tests are not executable from this GitHub-only environment; CI/Actions ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Random stream UDT field round-trip | Failure-only byte/layout diagnostics committed; root cause pending test output | 90% |
+| Random truncated UDT Get destination | Early-return path confirmed; failure-only state diagnostics committed | 95% |
+| Binary composite EOF prefix | Prior code correction retained; local verification pending | 100% code |
+| Resume nested If label | Failure-only recovery snapshot diagnostics committed; runtime source pending | 97% |
+| Focused/full local Go tests | Awaiting local execution | 0% |
+
+Commits:
+- `9617ef5b29c90de428f2c81e28376a726c0191ae` — Random UDT stream diagnostic assertions.
+- `c8788d792d2559af0a9ef5dbbbe99ffe2a4bdb2a` — nested Resume recovery snapshot diagnostics.
+
+No production logic changed in this pass. The diagnostics are intentionally limited to failure messages in the existing module test files.
+
+---
+
 ## 2026-12-26 — Re-triage latest 254-failure report
 
 - [x] Recorded latest user baseline: 254 failures. The three visible failures are now Random stream UDT round-trip (second Byte remains zero), Random truncated UDT Get destination mutation, and Resume to nested If label. CI/Actions ignored.
