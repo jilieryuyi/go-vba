@@ -9372,3 +9372,24 @@ No test pass is claimed. No CI/Actions results were consulted.
 | Focused/full local Go verification | Await exact tested revision and local execution | 0% |
 
 No production source changes were made for the three repeated assertions because the current main control flow already contradicts two reported outcomes and the Erase report does not identify the stage producing reference operations. No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Environment dependency and Host array transaction regressions (206-failure report)
+
+- [x] Recorded the latest user report: 206 failing cases; representative failures now concern tracked child/parent cleanup tokens, concurrent ByRef borrower teardown, and Host array source-release atomicity.
+- [x] `internal/interpreter/context_lifecycle.go`: when a child Environment is tracked for cleanup, also ensure its parent Environment token exists and add a cleanup dependency from child token to parent token. This expresses the required child-before-parent completion order in the dependency registry; the parent can no longer be absent from the tracked ledger after a failed child teardown.
+- [ ] Verify dependency registration remains idempotent across repeated child retries and across multi-level Environment ancestry; focused test `TestTrackedChildEnvironmentRetryBlocksManagedParentUntilTokenCompletes` pending.
+- [ ] Investigate `TestConcurrentByRefBindingsCannotCreateEnvironmentDependencyCycle`: current `BindReference` serializes graph changes and checks the transitive `borrowedOwners` path before registering the borrower. The reported Close failure means the owner-side `borrowers` set still contains an unexpected active Environment; instrument both successful/rejected edge registration and both maps after the two goroutines finish. Do not remove borrower protection or silently discard live edges.
+- [ ] Investigate `TestCurrentOwnedHostArrayReadRetriesSourceReleaseFailure`: `currentOwnedValue` is designed to return the source Release error before Erase commits, and `executeErase` snapshots all targets before staging writes. The reported Host write means the actual source-release failure may occur at a later proxy/transaction boundary. Trace getter, snapshot clone, source Release, setter invocation, and rollback/commit outcome; preserve the no-commit-on-cleanup-failure contract.
+- [ ] Re-run the three focused tests and the full `go test ./... -json -timeout=300s` on latest main. This GitHub editing environment cannot execute Go tests; local verification remains pending. CI/Actions ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Tracked child/parent cleanup token hierarchy | Added parent token and child-before-parent dependency | 90% |
+| Concurrent ByRef borrower graph close | Graph registration path inspected; unexpected borrower edge not isolated | 55% |
+| Host array source cleanup atomicity | Existing snapshot error path inspected; actual write boundary unresolved | 50% |
+| On Error label regression | Previous fix remains unverified | 70% |
+| Event-source reentrant release | Still unresolved | 40% |
+| Focused/full local Go verification | Not run in this environment | 0% |
+
+No claim that any test passes. No CI/Actions results were consulted.
