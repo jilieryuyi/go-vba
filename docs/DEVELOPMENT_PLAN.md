@@ -10114,3 +10114,24 @@ The new report says 203 failures, but its three retained diagnostics are byte-fo
 | Focused and full Interpreter/Go tests | N/A | 0% | 0% | Pending |
 
 **Verification boundary:** This pass inspected current remote `main` source and tests only. No production change was made and no Go test pass is claimed; the GitHub editing interface does not execute Go tests. CI/Actions are ignored.
+
+
+## 2026-12-26 — Host ByRef CAS conflict must survive activation cleanup
+
+- [x] Traced the failing Host array test to the actual ordering: `invokeNamedProcedure` returned immediately when `invokeBoundWithTerminationPermitCleanup` reported activation-frame / ByVal argument cleanup failure, so the staged Host array CAS was never attempted even though the VBA procedure body had completed successfully.
+- [x] Added `procedureInvocationCleanupError` in `context.go` to preserve the distinction between a VBA execution error and cleanup errors raised while the activation frame and bound ByVal snapshots unwind. Both causes remain discoverable through `errors.Is`/`errors.As`.
+- [x] Updated the Host class invocation transaction in `class_runtime.go`: only a genuine procedure execution error blocks staged write-back; a cleanup-only failure no longer suppresses the versioned-array CAS. If CAS conflicts, the returned error joins the CAS/write-back failure with the earlier cleanup failure.
+- [x] Reused the existing `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences` in `class_host_test.go`; no new test file was added.
+- [ ] Run the Host typed-object-array conflict regression and adjacent Host ByRef write-back/activation cleanup tests locally. GitHub source editing does not execute Go tests; CI/Actions are ignored.
+- [ ] Reconcile any tests that expect cleanup-only activation failures to suppress publication; preserve the rule that a non-nil VBA execution error still prevents Host write-back.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Host typed-object-array CAS conflict vs activation cleanup | 100% | 100% | 0% | Implemented; tests pending |
+| Class_Initialize multi-owner rollback aggregation/order | 85% | 0% | 0% | Open |
+| Three-node concurrent-root disposal / execution depth | 90% | 0% | 0% | Open |
+| Focused and full Interpreter/Go tests | N/A | 0% | 0% | Pending |
+
+**Commits:** `054872d070141aff3085fbb51732f9e2703a1213` (separate execution and activation cleanup errors); `57da76bda80be5c9bc3820b4ebee222dd141f1f5` (continue Host ByRef CAS after cleanup-only failure).
+
+**Additional concurrency finding:** `executeDepth`, `callDepth`, `Variables`, `resumeState`, and related execution-frame fields are shared mutable `EvaluationContext` state. Concurrent `ReleaseObject` calls can invoke `Class_Terminate` against the same Context; making only the two depth counters atomic would not make the shared interpreter frame safe. The cycle regression therefore needs a reentrancy-aware serialization/ownership design for lifecycle callback execution, not a counter-only patch.
