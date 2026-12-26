@@ -1,3 +1,16 @@
+## 2026-12-27 — WAL writer lease marker parent replacement on non-Linux
+
+- [x] Trace the non-Linux regression test and platform-specific marker creation entry points (Windows, Darwin, BSD, AIX/Solaris).
+- [x] Add a shared preflight that stats the current parent path and compares it with the caller-captured directory identity before marker creation.
+- [x] Invoke the preflight before opening/creating the marker on each non-Linux platform implementation; retain existing descriptor-relative creation where available.
+- [x] Strengthen the regression fixture to assert that the replacement directory is actually distinct and include GOOS in the failure message.
+- [ ] Run `go test . -run '^TestWALWriterLeaseMarkerCreationRejectsReplacedParentDirectory$' -count=1 -v` on the affected non-Linux target.
+- [ ] Run adjacent WAL writer lease tests and the full root package, then `go test ./... -json -timeout=300s`.
+
+Commit: `dc2fe21ce9965a4b89ff4d4e32cf9fd32102db63`.
+
+Static remote verification confirms the shared guard is present in the Windows, Darwin, BSD, and AIX/Solaris marker creation wrappers and the test now verifies the replacement setup. No Go tests were run in this remote editing session; local runtime verification remains pending. Ignore CI/Actions.
+
 ## 2026-12-27 — Full-suite run exits before reporting test cases
 
 - [x] Confirm current remote `main` is `33b36c3abeb5dd668e2d578fdd46f8cb59f9ebcf`, including the ParamArray diagnostic preconditions.

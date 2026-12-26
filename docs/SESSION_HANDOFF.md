@@ -2152,3 +2152,13 @@ Latest user report: `go test ./... -json -timeout=300s` exits 1, but reports zer
 Current remote `main` is `33b36c3abeb5dd668e2d578fdd46f8cb59f9ebcf`. Static reinspection confirms the ParamArray planner guard is present before slot allocation and `context.go` invokes the planner before the binder. The diagnostic test uses existing imports and valid AST/declaration field types; no obvious compile error was found by source review. This is not equivalent to compiling or running tests.
 
 Next local diagnostics, in order: `git rev-parse HEAD`; `git status --short`; `go version`; `go env GOCACHE`; inspect free space on all writable volumes; set `GOCACHE` to a writable directory on a volume with adequate free space; run the focused ParamArray test; then run the full suite while capturing the entire raw output and preserving `$LASTEXITCODE`. If the wrapper still reports zero tests, run `go test -x ./internal/interpreter -run '^$'` and capture stderr to expose the actual package/build failure. Do not assume D: exists or clear arbitrary caches. Do not change production code or weaken tests without a concrete compiler/runtime diagnostic. Ignore CI/Actions.
+
+## 2026-12-27 — WAL writer lease marker rejects replaced non-Linux parent
+
+User reported `TestWALWriterLeaseMarkerCreationRejectsReplacedParentDirectory` failing in `host_argument_platform_nonlinux_test.go`. The test captures `os.Stat(parent)`, renames the original directory, creates a replacement at the same path, and requires marker creation to fail without writing into the replacement.
+
+Inspected platform-specific implementations. Windows uses `openHostArgumentTransactionStoreDirectory`; Darwin, BSD, and AIX/Solaris open/pin the directory before descriptor-relative creation. Added `verifyHostArgumentTransactionWALWriterLeaseDirectoryPath(path, expected)` in the shared WAL writer lease source; it stats the current parent pathname and requires it to remain the same directory as the captured identity. Called this preflight before marker creation in Windows, Darwin, BSD, and AIX/Solaris wrappers. Existing pinned-handle checks and relative creation remain in place.
+
+The regression test now first asserts `os.SameFile(expectedDirectory, currentDirectory)` is false after replacement and includes `runtime.GOOS` in diagnostics. This distinguishes a fixture/identity API problem from the create helper accepting the replacement.
+
+Commit: `dc2fe21ce9965a4b89ff4d4e32cf9fd32102db63`. Remote re-fetch confirms all four non-Linux platform wrappers and the regression test contain the changes. No Go tests were run remotely. Next run the focused test on the affected platform, then adjacent lease tests and full suite. Ignore CI/Actions.
