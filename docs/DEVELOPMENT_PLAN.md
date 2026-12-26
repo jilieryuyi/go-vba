@@ -10151,3 +10151,22 @@ The new report says 203 failures, but its three retained diagnostics are byte-fo
 | Class_Initialize activation cleanup vs body execution | 95% | 0% | 0% | Open |
 | Multi-owner Static/field rollback aggregation | 85% | 0% | 0% | Open |
 | Concurrent-root shared-context execution safety | 90% | 0% | 0% | Open |
+
+
+## 2026-12-26 — AutomationOwnedReferenceCell reentrant retry queue retention
+
+- [x] Reproduced the reported control-flow defect by tracing `AutomationOwnedReferenceCell.retryCleanupStatus`: when the detached older batch had failures and a Release callback registered newer reentrant owners/scopes, the branch copied the new queue into local variables, cleared the cell queues, then continued without consuming or restoring those local variables. The new cleanup obligations were silently lost.
+- [x] Changed the branch to leave the newer reentrant batch published in `cell.pending` / `cell.pendingCleanup` and continue the loop. The next iteration performs the new owners' first Release attempts; the older failed batch remains local and is restored ahead of newer work only after the pass has drained reentrant registrations. This preserves the expected LIFO retry boundary and aggregates both active and reentrant Release errors.
+- [x] Reused the two existing tests in `automation_owned_reference_test.go`; no new test file was created.
+- [ ] Run `TestAutomationOwnedReferenceCellRetryCleanupKeepsReentrantOwnerNewest` and `TestAutomationOwnedReferenceCellReentrantOwnerReleaseFailureIsRetryable` locally; confirm pending counts, error chain, callback order, and subsequent retry order.
+- [ ] Continue investigating `TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwners`. Current `Commit` invokes the clone-only retry and then calls `closeOwnersIsolated(ownersToClose)`, but the reported event list contains only `partial-clone`. Do not mark this item fixed until the private staged/snapshot owners are proven to reach their initial Release callbacks in descending acquisition order.
+- [ ] Run the three focused tests, then `go test ./internal/runtime`, `go test ./internal/interpreter`, and `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Cell retry drops reentrant owner/scope queue | 100% | 100% | 0% | Implemented; tests pending |
+| Cell retry aggregates active and reentrant Release failures | 100% | 100% | 0% | Implemented; tests pending |
+| Commit drains partial Clone before older staged/snapshot owners | 90% | 0% | 0% | Open; source path needs deeper diagnosis |
+| Focused and full Runtime/Go tests | N/A | 0% | 0% | Pending |
+
+**Commit:** `c7b01b06d746879a56cfbaa75810db94ac2171f4` — `runtime: retain reentrant cell cleanup during retry`.
