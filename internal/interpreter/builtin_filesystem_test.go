@@ -139,7 +139,7 @@ func (s *rangeLockFailureStream) UnlockAllFileRanges() error {
 func TestLockUnlockProviderFailuresDoNotCorruptLocalLockState(t *testing.T) {
 	stream := &rangeLockFailureStream{lockErr: errors.New("provider lock failed")}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
-	ctx.openFiles[1] = &vbaOpenFile{mode: VBAFileBinary, stream: stream}
+	ctx.openFiles[1] = &vbaOpenFile{mode: VBAFileBinary, access: VBAFileReadWrite, stream: stream}
 	start, end := int64(2), int64(5)
 
 	if err := ctx.LockFileNumber(1, &start, &end); err == nil {
@@ -254,6 +254,7 @@ func TestFileCopyDistinguishesMissingFileFromMissingPath(t *testing.T) {
 func TestKillPreservesProviderPathNotFoundClassification(t *testing.T) {
 	provider := &filesystemMutationFailureProvider{
 		testFileSystem: filesystemFixture(),
+		statErr:        fs.ErrNotExist,
 		removeErr:      ErrPathNotFound,
 	}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
@@ -892,8 +893,8 @@ func TestFilesystemBuiltinsUseInjectedCapability(t *testing.T) {
 		date       time.Time
 	}{
 		{expression: "FileLen(\"report.docx\")", kind: runtime.LongKind, number: 1234},
-		{expression: "GetAttr(\"report.docx\")", kind: runtime.LongKind, number: 1},
-		{expression: "GetAttr(\"assets\")", kind: runtime.LongKind, number: 16},
+		{expression: "GetAttr(\"report.docx\")", kind: runtime.IntegerKind, number: 1},
+		{expression: "GetAttr(\"assets\")", kind: runtime.IntegerKind, number: 16},
 		{expression: "CurDir()", kind: runtime.StringKind, text: "/workspace/project"},
 		{expression: "CurDir(\"\")", kind: runtime.StringKind, text: "/workspace/project"},
 		{expression: "FileDateTime(\"report.docx\")", kind: runtime.DateKind, date: when},
@@ -909,7 +910,7 @@ func TestFilesystemBuiltinsUseInjectedCapability(t *testing.T) {
 			continue
 		}
 		switch test.kind {
-		case runtime.LongKind:
+		case runtime.LongKind, runtime.IntegerKind:
 			got, _ := value.Int64()
 			if got != test.number {
 				t.Errorf("%s = %d, want %d", test.expression, got, test.number)
