@@ -6678,9 +6678,28 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 				file.inputPendingEmpty = true
 				goto fieldDone
 			}
-			// Unquoted Input # strings are comma-delimited, not line-delimited.
-			// Preserve physical line endings as field data until the comma
-			// terminator is reached.
+			// A declared String field can span physical lines and is terminated
+			// only by a comma. Variant and other declared types retain record
+			// boundaries, so CR/LF terminates their unquoted textual field.
+			if targetKind != runtime.StringKind && (ch == '\r' || ch == '\n') {
+				if ch == '\r' {
+					position, seekErr := file.stream.Seek(0, io.SeekCurrent)
+					if seekErr != nil {
+						return runtime.Variant{}, seekErr
+					}
+					following, followingErr := readByte()
+					if followingErr == nil && following != '\n' {
+						if _, seekErr := file.stream.Seek(position, io.SeekStart); seekErr != nil {
+							return runtime.Variant{}, seekErr
+						}
+						file.inputPendingReadErr = nil
+					}
+					if followingErr != nil && !errors.Is(followingErr, io.EOF) {
+						return runtime.Variant{}, followingErr
+					}
+				}
+				break
+			}
 			raw.WriteByte(ch)
 		}
 	}
