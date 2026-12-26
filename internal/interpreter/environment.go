@@ -1760,6 +1760,19 @@ func (e *Environment) beginSubtreeAttempt() bool {
 	return previous > 0
 }
 
+// notePriorSubtreeAttempt records a failed descendant cleanup pass that
+// happened before its owning parent began teardown. The next parent-owned pass
+// must therefore retry, rather than mistake the failed child for work that
+// failed earlier in the same pass.
+func (e *Environment) notePriorSubtreeAttempt() {
+	if e == nil || e.closeComplete.Load() {
+		return
+	}
+	e.closeAttemptsMu.Lock()
+	e.closeAttempts++
+	e.closeAttemptsMu.Unlock()
+}
+
 // closeUnattemptedChildScopes gives descendants their first cleanup attempt
 // without retrying a descendant that already failed earlier in this owner
 // lifecycle pass. This is important when a child activation has already run
