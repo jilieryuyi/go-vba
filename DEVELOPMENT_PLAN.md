@@ -1,3 +1,42 @@
+## 2026-12-26 — Runtime lease expiry validation and complete Windows IID fixture
+
+Latest user-provided local run: `go test ./... -json -timeout=300s` failed with 140 tests. The three retained runtime failures were investigated and addressed as follows.
+
+- [x] **Per-write expiry after preflight:** the optional `DispatchReferenceWriteLeaseLifecycle` callback was treated as authoritative under the lease, but its contract did not explicitly require it to preserve the reference's full lifecycle/expiry semantics. The test lease implementation returned nil without consulting its owner's expiry state, so the third validation was silently skipped. Clarified the interface contract: in-lease validation replaces the ordinary lifecycle callback while the lock is held and must preserve all expiry/scope checks plus lease-state checks. Updated the leased test fixture to count and enforce the owner's scope expiry.
+- [x] **Expiry during compensation:** the same missing scope check caused rollback validation count 2 instead of 4 and failed to retain the compensation obligation. The corrected fixture now performs the scope check for both forward leased writes and rollback leased writes. This restores the intended validation sequence (Bind, set-wide preflight, leased forward write, leased rollback) and leaves expired compensation pending for retry.
+- [x] **Windows QueryInterface after Close:** the test constructed and queried a custom IID with only `Data1`, while the native fixture recognizes the complete custom IID. Updated both initial and post-close queries to use the same complete GUID used by neighboring generic-interface tests.
+
+### Commits
+
+- `5e115524` — clarify in-lease lifecycle validation contract.
+- `7dce7e44` — preserve expiry checks inside the leased lifecycle test fixture.
+- `3285ce51` — use complete IID in the closed generic QueryInterface test.
+
+### Progress
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Per-write lifecycle expiry | Contract and test fixture corrected; requires local focused verification | Fix committed; tests not run here |
+| Compensation expiry retention | Forward/rollback lease validation semantics corrected; requires local focused verification | Fix committed; tests not run here |
+| Closed generic QueryInterface | Test now uses complete known custom IID | Fix committed; Windows test not run here |
+| Previously reported interpreter ownership/concurrency failures | Still open; no new diagnostic output for those cases in this report | Pending |
+
+### Local verification
+
+```powershell
+go test ./internal/runtime -run '^(TestAutomationDispatchReferenceSetRejectsExpiryAfterPreflightBeforeIndividualWrite|TestAutomationDispatchReferenceSetRetainsCompensationWhenScopeExpiresDuringRollback|TestAutomationDispatchReferenceSetContainsLeaseLifecycleValidationPanic)$' -count=1 -v
+```
+
+On Windows, also run:
+
+```powershell
+go test ./internal/runtime -run '^TestNativeAutomationGenericInterfaceReferenceQueryAfterCloseFails$' -count=1 -v
+```
+
+Verification boundary: source edits and documentation commits only. No Go tests were run here and no pass is claimed. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Follow-up: persistent ownership failures and concurrent cycle teardown
 
 Latest user-provided local run: `go test ./... -json -timeout=300s` failed with 139 tests. The retained failures still include the Host typed-object-array CAS cleanup and failed Class_Initialize cleanup tests, plus `TestThreeMutuallyOwnedClassInstancesUnwindWithConcurrentRoots`.
