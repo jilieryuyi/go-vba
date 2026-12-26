@@ -1798,9 +1798,6 @@ func TestPutRejectsFixedNestedUDTArrayIdentityMismatchAtomically(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			defaultChild := runtime.UserDefinedValueWithIdentity("ArrayChild", childIdentity, map[string]runtime.Variant{
-				"Value": runtime.Long(0),
-			})
 			wrongChild := runtime.UserDefinedValueWithIdentity("ArrayChild", "project:foreign:ArrayChild", map[string]runtime.Variant{
 				"Value": runtime.Long(99),
 			})
@@ -2079,9 +2076,6 @@ func TestPutRejectsMixedNestedAndFixedUDTArrayIdentityMismatchAtomically(t *test
 			if err != nil { t.Fatal(err) }
 			if err := ctx.RegisterVBAUDTLayout(rootLayout); err != nil { t.Fatal(err) }
 
-			defaultLeaf := runtime.UserDefinedValueWithIdentity("MixedLeaf", leafLayout.TypeIdentity, map[string]runtime.Variant{
-				"Value": runtime.Long(0),
-			})
 			wrongLeaf := runtime.UserDefinedValueWithIdentity("MixedLeaf", "project:foreign:MixedLeaf", map[string]runtime.Variant{
 				"Value": runtime.Long(99),
 			})
