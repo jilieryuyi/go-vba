@@ -10006,3 +10006,26 @@ No Go tests were executed through GitHub source access.
 - [x] No production changes made in this reconciliation pass: current source already contains the corresponding fixes. Avoid duplicate/no-op commits.
 
 **Verification note:** The repeated output still contains the pre-fix diagnostic and does not reflect the committed test setup. The GitHub source API confirms current `main` has the fixes, but cannot run Go tests locally; no test pass is claimed. CI/Actions remain ignored.
+
+
+## 2026-12-26 — Concurrent Automation owned-reference cleanup regressions
+
+- [x] **Commit during candidate Clone:** Commit no longer rejects an otherwise valid transaction merely because an admitted Stage/StageBatch is still in its provider Clone callback. It publishes the already-staged state; the admitted operation observes the terminal state on return and releases its late candidate. The admission overlap is retained to authorize a single partial-Clone cleanup retry if needed.
+- [x] **Reentrant rejected Stage during Commit:** after the published-owner Release batch exits, Commit now makes the first isolated Release attempt for separately queued reentrant rejected candidates even if an older published owner failed. Any failed candidate remains queued for explicit RetryCleanup; Commit does not merge it into the published-owner batch.
+- [x] **Concurrent StageBatch partial Clone:** when another StageBatch remains admitted/in its Clone callback, the failing batch may perform one transaction-level retry of its own ordinary partial-Clone rollback scope after the initial Clone rollback attempt. It does not wait for the peer StageBatch to quiesce. Panic and cleanup-in-flight-at-admission deferrals remain in force.
+- [x] Reused the existing Runtime test file; no new test file created.
+- [ ] Run the three reported Runtime tests:
+  - `TestAutomationOwnedReferenceCommitRetainsReentrantRejectedStageCleanup`
+  - `TestAutomationOwnedReferenceStageConcurrentTerminalRejectsLateCandidate`
+  - `TestAutomationOwnedReferenceFailedStageBatchDoesNotCompleteWhileAnotherBatchIsInFlight`
+- [ ] Run adjacent Runtime cleanup/reentrancy/StageBatch tests, then `go test ./internal/runtime`, `go test ./internal/runtime ./internal/interpreter`, and the full suite.
+- [ ] If any focused test fails, inspect its exact current line and queue state before broadening retry behavior. Do not retry panic scopes or scopes admitted while a cleanup pass was already active.
+ 
+| Work item | Source change | Local verification | Status |
+|---|---:|---:|---|
+| Commit while Stage Clone is in flight | 100% | 0% | Implemented; focused test pending |
+| Commit reentrant rejected candidate first attempt | 100% | 0% | Implemented; focused test pending |
+| Peer StageBatch partial-Clone retry | 100% | 0% | Implemented; focused test pending |
+| Runtime and full regression suites | 0% | 0% | Pending local execution |
+
+**Verification boundary:** Changes are committed to `main`; GitHub source integration cannot execute Go tests. The user-reported full suite had 199 failures. No test pass is claimed. CI/Actions are ignored.
