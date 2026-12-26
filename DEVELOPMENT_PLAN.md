@@ -12914,3 +12914,29 @@ Latest user-provided local command: `go test ./... -json -timeout=300s`. It exit
 | CI/Actions | — | — | — | Explicitly ignored |
 
 **Verification boundary:** no Go tests were executed in this GitHub editing session. No test pass is claimed. CI/Actions were not consulted.
+
+
+## 2026-12-26 — Reconfirm repeated Windows Go build-cache artifact failure
+
+Latest user-provided local command: `go test ./... -json -timeout=300s`. It exited before tests ran, with zero failed test cases and these package-level diagnostics:
+- `github.com/jilieryuyi/go-vba`: `govba.go:10` cannot import the standard-library `strings` package because a generated archive under `E:\\go-build\\88\\...-d` is missing.
+- `github.com/jilieryuyi/go-vba/internal/interpreter`: both `vet.exe` and the package compiler report the same missing generated archive while processing `argument_binding_order.go:5`, also importing standard-library `strings`.
+
+### AW. Track recurring missing Go build-cache artifacts without changing valid imports
+
+- [x] Re-read `govba.go` and `internal/interpreter/argument_binding_order.go` on `main`; both import the standard-library `strings` package normally and use it in ordinary string operations.
+- [x] Compared the new report with AV: the missing artifact moved from an `E:\\go-build\\79` path and standard-library `io/fs` import to an `E:\\go-build\\88` path and standard-library `strings` import. The repeated failure mode across unrelated standard-library imports supports a build-cache/workspace availability problem, not a defect in either source import.
+- [x] Kept production source unchanged. Do not remove or rewrite standard-library imports, or alter module/toolchain declarations to mask missing generated cache files.
+- [ ] Confirm the local checkout is on `main`, record `git rev-parse HEAD`, and check `git status --short`; ensure it includes the latest plan commit.
+- [ ] Verify whether the previous isolated-cache retry was actually used. If not, run from PowerShell with a fresh, separate cache path on a volume with adequate free space: `$env:GOCACHE = Join-Path $env:TEMP 'go-vba-gocache-clean'; go test ./... -json -timeout=300s`.
+- [ ] If the isolated-cache run still reports a missing generated archive, capture `go version`, `go env GOCACHE GOMODCACHE GOPATH GOROOT GOOS GOARCH`, free space on the cache volume, and the first complete compiler/vet/linker error. Check antivirus/indexer cleanup and overlapping Go processes before any source change.
+- [ ] Only after compilation completes, classify actual failing tests and continue focused package tests followed by the full suite. CI/Actions remain explicitly out of scope.
+
+| Work item | Diagnosis | Source implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Public API `strings` import failure | 100% | 0% (no source defect evidenced) | 0% | Build-cache artifact failure; isolated-cache confirmation pending |
+| Interpreter `strings` import / vet failure | 100% | 0% (same missing archive) | 0% | Build-cache artifact failure; isolated-cache confirmation pending |
+| Focused and full Go tests | 0% | — | 0% | Not reached; zero tests executed |
+| CI/Actions | — | — | — | Explicitly ignored |
+
+**Verification boundary:** source/test execution was not available in this GitHub editing session. No Go test pass is claimed.
