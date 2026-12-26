@@ -3100,3 +3100,17 @@ Changes on `main`:
 Commits: `2c364ba7`, `42fa4846`, `a4cadbb0`; plan update `33e8f784`.
 
 No local Go tests were run in the GitHub editing environment. The three reported cases remain unverified; no pass is claimed. CI/Actions ignored. No new test files added.
+
+
+## 2026-12-26 — Follow-up: 156-failure report, Runtime cleanup handoffs
+
+The latest user-provided report retains two Runtime failures and one Host ByRef recovery failure.
+
+Runtime changes on `main`:
+- `AutomationOwnedReferenceCell` now records when `Close` arrives while an active retry owns the cleanup gate. That one-shot handoff allows the active retry to drain newly published owners and aggregate their Release errors in the same returned error. A normal retry with a pre-existing closed cell but no concurrent Close retains the prior boundary, so reentrant D remains queued behind failed A/B.
+- `AutomationOwnedReferenceTransaction.Commit` now retries the pending partial-Clone scope while staged values and begin-time snapshots remain in their transaction maps. It detaches and closes those private owners afterward, preserving the expected clone -> staged owner -> snapshot-B -> snapshot-A cleanup order and avoiding premature orphan adoption.
+
+Host recovery diagnostic:
+- Current `main` source at `internal/interpreter/context_lifecycle.go` contains the legacy `executeDepth` and `callDepth` checks in `RetryHostByRefCompensations`, as committed in `42fa4846`. The current report's nil result therefore does not match the fetched main source and exact test body (which sets `ctx.executeDepth = 1`). This requires confirmation that the local checkout includes that commit before making another semantic change.
+
+Commits: `26271c9b`, `69a3f0e5`. No local Go tests were run; all changes remain unverified. CI/Actions ignored. No new test files added.
