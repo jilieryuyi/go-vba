@@ -12,7 +12,9 @@ New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
 # does not prevent package loading or compilation. Never delete or modify an existing cache.
 $script:OriginalGoCache = $env:GOCACHE
 $script:SelectedGoCache = $null
+$script:GoCacheSelection = "existing"
 if (-not [string]::IsNullOrWhiteSpace($GoCacheDirectory)) {
+    $script:GoCacheSelection = "explicit"
     $script:SelectedGoCache = [System.IO.Path]::GetFullPath($GoCacheDirectory)
     New-Item -ItemType Directory -Force -Path $script:SelectedGoCache | Out-Null
 } else {
@@ -21,6 +23,7 @@ if (-not [string]::IsNullOrWhiteSpace($GoCacheDirectory)) {
         Sort-Object -Property Free -Descending |
         Select-Object -First 1
     if ($null -ne $cacheDrive) {
+        $script:GoCacheSelection = "automatic"
         $cacheRoot = Join-Path $cacheDrive.Root "go-vba-diagnostic-cache"
         $script:SelectedGoCache = Join-Path $cacheRoot (Get-Date -Format "yyyyMMdd-HHmmss")
         New-Item -ItemType Directory -Force -Path $script:SelectedGoCache | Out-Null
@@ -88,7 +91,7 @@ function Invoke-Captured {
     "PROCESS_ARCHITECTURE=$([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture)"
     "GOCACHE_ORIGINAL=$($script:OriginalGoCache)"
     "GOCACHE_EFFECTIVE=$($env:GOCACHE)"
-    "GOCACHE_AUTO_SELECTED=$(-not [string]::IsNullOrWhiteSpace($script:SelectedGoCache))"
+    "GOCACHE_SELECTION=$($script:GoCacheSelection)"
     "HEAD=$(& git rev-parse HEAD 2>&1)"
     "GIT_STATUS_BEGIN"
     (& git status --short 2>&1)
