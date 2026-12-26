@@ -1,3 +1,25 @@
+## 2026-12-26 — Align Random partial-read fixture and Seek/Loc assertions
+
+Latest user report: local full suite has 58 failures. The three retained failures reveal two test-contract mismatches; the remaining 55 omitted failures are not diagnosable from the supplied output.
+
+### BC. Random partial reads and Loc semantics
+
+- [x] Changed `TestRandomLOFEOFAndPositionQueriesAtPartialAndBeyondEOF` to open the Random file read-only. Its purpose is to test a physical partial record at EOF; writable Random Seek intentionally extends the selected record's extent, which otherwise zero-fills the short suffix before Get.
+- [x] Updated `TestRandomSeekExtendsWritableFileToSelectedRecord` to expect Loc 0 after Seek, while retaining the file-extension and cursor assertions. Seek changes the cursor and file extent but does not constitute a successful Get/Put; Loc remains the last completed I/O record.
+- [ ] Run focused tests for partial Random Get, writable Random Seek extension, Random Loc preservation, and provider failure/negative-position regressions.
+- [ ] Run the full local Go test suite after focused tests pass. Ignore CI/Actions.
+
+| Work item | Code status | Test verification | Progress |
+|---|---|---|---:|
+| Partial Random Get at physical EOF | Test fixture corrected to read-only | Pending | Test change 100%; verification 0% |
+| Writable Random Seek extension | Implementation retained; Loc assertion aligned to contract | Pending | Test change 100%; verification 0% |
+| Random Loc remains last successful Get/Put | Covered by existing and updated tests | Pending | Code 100%; verification 0% |
+| Other 55 failures | Diagnostics omitted | Pending | 0% |
+
+No Go tests were run in this GitHub editing session; no pass is claimed.
+
+---
+
 ## 2026-12-26 — Preserve Random/Binary logical EOF and Loc when provider cursor queries fail
 
 Latest user report: the full suite reports 62 failures; the three retained failures cover Random EOF/Loc after an injected provider cursor-query failure, and a source-level Random Seek test expecting Loc to change before any successful Get/Put.
