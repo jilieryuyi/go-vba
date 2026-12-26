@@ -6210,7 +6210,7 @@ func (c *EvaluationContext) executeWriteFile(statement *ast.WriteFileStatement) 
 		return err
 	}
 	if c.openFile(number, "Write") == nil {
-		return fmt.Errorf("Write: file number %d is not open", number)
+		return fmt.Errorf("%w: Write file number %d is not open", ErrBadFileNumber, number)
 	}
 	fields := make([]string, 0, len(statement.Values))
 	for _, expression := range statement.Values {
@@ -6285,7 +6285,7 @@ func (c *EvaluationContext) executeInputFile(statement *ast.InputFileStatement) 
 		return err
 	}
 	if c.openFile(number, "Input") == nil {
-		return fmt.Errorf("Input: file number %d is not open", number)
+		return fmt.Errorf("%w: Input file number %d is not open", ErrBadFileNumber, number)
 	}
 	for _, target := range statement.Targets {
 		cell, err := c.resolveLValue(target)
