@@ -9887,3 +9887,16 @@ Commits:
 - 73a21cb3 — clear empty WithEvents cleanup registry.
 
 No CI/Actions results were consulted.
+
+## 2026-12-26 — Preserve retryable class-registration errors and named default setter ByRef references (164-failure follow-up)
+
+- [x] Preserve the complete error chain when an implemented interface cannot be resolved. The registration wrapper now wraps the original error rather than formatting it with `%v`, retaining both `ErrInvalidInterfaceImplementation` compatibility and `ErrClassRegistryBusy` retry detection.
+- [x] Add a reference-slot-aware class argument binding path for named Host calls. Caller-owned ByRef snapshots are no longer prematurely passed through the value-only `hostMemberArgument` path; the existing typed reference staging, alias grouping, commit, and rollback logic remains authoritative.
+- [x] Reuse the existing focused regression tests: `TestCrossProjectClassRegistrationBusyErrorIsRetryable` and both Let/Set subtests of `TestClassDefaultPropertyLetAndSetBindNamedByRefIndexArguments`. Keep related cases in `class_runtime_test.go`; no new test file is needed.
+- [ ] Run the focused tests, interpreter package tests, and full Go test suite on the updated main revision. No local Go test execution is available in this workflow; CI results remain intentionally ignored.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Preserve `ErrClassRegistryBusy` through interface-registration wrapping | 100% | Pending focused test |
+| Reference-aware prebinding for named default Property Let/Set ByRef indices | 100% | Pending focused tests |
+| Interpreter and full-repository Go tests | 0% | Not run |
