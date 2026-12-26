@@ -1,8 +1,39 @@
+## 2026-12-26 — Restore fixed Random record extent after short Put
+
+The latest failures establish that Random records must occupy the configured `Record Length`, even when the serialized value is shorter:
+- A stream-layout UDT with a 64-byte Random record serialized to 33 bytes; the following Get must be able to read the complete 64-byte record.
+- The DBCS String record writes its encoded prefix but the Get path reads the configured 8-byte record, including the provider-created remainder.
+- `TestRandomPutExtentFailureRetainsWrittenPrefixAndCanRetry` explicitly verifies that extending the record is an observable operation: the payload prefix remains after a resize failure, and retry completes the extent.
+- Therefore the prior BP change that removed short-payload extension was incorrect. The original boundary test expectations of 10-byte files were inconsistent with the fixed-record contract; EOF and sparse writes now expect the complete 12-byte extent. Existing bytes in an overwritten record's remainder remain preserved.
+
+The separate empty-file Random Get fix (clamping a requested read start to physical EOF) remains in place.
+
+### BR. Enforce complete Random record extent for short payloads
+
+- [x] Restore `extendVBAFileForSeek(file, offset+file.recordLen)` after a successful short payload write.
+- [x] Preserve the accepted payload prefix if extension fails, and preserve the error so a retry can complete the extent.
+- [x] Update EOF and sparse-write boundary expectations to include provider-created bytes through the full record boundary.
+- [x] Keep existing remainder bytes untouched when overwriting an existing record.
+- [ ] Run UDT dynamic-member, DBCS String, Random Put extent-failure/retry, and short-payload boundary tests with `-count=1`.
+- [ ] Run interpreter package and full suite; obtain complete diagnostics for the other 52 reported failures.
+
+| Work item | Code status | Runtime verification | Progress |
+|---|---|---|---:|
+| Short Random Put record extent | Full configured extent restored after payload write | Pending | Code/test expectation 100%; runtime pending |
+| UDT/DBCS Random round trips | Complete record extent now available to Get | Pending | Static reasoning 100%; runtime pending |
+| Resize failure and retry | Extension error path restored after accepted payload | Pending | Code 100%; runtime pending |
+| Empty-file Random Get cursor | EOF-clamped read start retained | Pending | Code review 100%; runtime pending |
+| Other 52 failures | Details omitted | Pending complete fresh diagnostics | 0% |
+
+No Go tests were executed in this GitHub editing session. CI/Actions remain ignored; no test pass is claimed.
+
+---
+
 ## 2026-12-26 — Reconcile repeated Random EOF/short-Put failures with latest main
 
 The repeated report still shows the exact pre-fix observations (empty-file Get leaves cursor at 4; short Put grows a 10-byte file to 12 bytes). A fresh fetch of current remote main confirms:
 - `GetFileRecord` obtains the physical size and clamps `readOffset` to EOF when the requested record begins beyond EOF.
-- `PutFileRecord` writes only the payload and advances the cursor with Seek; it no longer calls `extendVBAFileForSeek` for a short payload.
+- At that point `PutFileRecord` temporarily wrote only the payload. This behavior was subsequently shown to violate fixed-record round trips and the existing resize-failure contract; see the corrective BR entry below.
 - The corresponding tests and their expected values are present unchanged on current main.
 
 These reported values are therefore inconsistent with the current source path. Do not add another production change or alter the assertions until the test workspace's exact commit and working-tree state are known. The repeated report likely comes from an older checkout or stale test binary/source tree; this remains a diagnosis, not a verified cause.
@@ -20,7 +51,7 @@ These reported values are therefore inconsistent with the current source path. D
 | Work item | Remote-main status | Runtime verification | Progress |
 |---|---|---|---:|
 | Empty-file Random Get cursor | Read offset clamps to physical EOF | Report contradicts current source; checkout verification pending | Source review 100%; runtime 0% |
-| Short Random Put extent | No full-record extension; payload controls physical growth | Report contradicts current source; checkout verification pending | Source review 100%; runtime 0% |
+| Short Random Put extent | Corrected in BR: extend to full configured record after payload write | Focused verification pending | Earlier implementation superseded; corrected code review pending |
 | Other 33 failures | Details omitted | Pending fresh complete diagnostics | 0% |
 
 No Go tests were executed in this GitHub editing session. CI/Actions remain ignored; no test pass is claimed.
@@ -38,7 +69,7 @@ The latest test report identifies two concrete Random-mode boundary defects in `
 
 - [x] Clamp Random Get's physical read start to EOF when the requested record begins beyond EOF.
 - [x] Preserve exact-EOF and truncated-suffix read behavior through the same read path.
-- [x] Stop extending the physical file to the full record length for short Random Put payloads.
+- [x] (Superseded by BR) Initial attempt removed full-record extension; subsequent round-trip and resize-failure regressions required restoring it.
 - [x] Preserve the post-Put cursor at the next record boundary.
 - [ ] Run focused Random EOF/short Put tests with `-count=1`.
 - [ ] Run the interpreter package and full suite; collect complete diagnostics for the remaining 33 failures.
@@ -47,7 +78,7 @@ The latest test report identifies two concrete Random-mode boundary defects in `
 |---|---|---|---:|
 | Empty-file Random Get cursor | Read starts at physical EOF, not beyond it | Pending | Code 100%; test pending |
 | Exact-EOF and truncated Random Get | Clamped start preserves both cases | Pending | Code review 100%; test pending |
-| Short Random Put file extent | No full-record truncate/extension | Pending | Code 100%; test pending |
+| Short Random Put file extent | Full-record extension restored in BR; preserve existing remainder | Pending | Corrective code 100%; test pending |
 | Remaining 33 failures | Diagnostics omitted | Pending fresh full run | 0% |
 
 No Go tests were executed in this GitHub editing session. CI/Actions remain ignored; no test pass is claimed.
