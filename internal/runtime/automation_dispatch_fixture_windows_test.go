@@ -232,6 +232,12 @@ func nativeFixtureInvoke(this, dispid, iid, lcid, flags, parameters, result, exc
 			binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(state.resultArray))
 			state.resultArray = 0
 		}
+		if result != 0 && state.resultValue != nil {
+			if err := populateNativeAutomationVariantArg(*state.resultValue, (*nativeVARIANTARGLayout)(unsafe.Pointer(result))); err != nil {
+				state.err = fmt.Errorf("fixture populate Invoke result: %w", err)
+				return nativeFixtureEFail
+			}
+		}
 		// Allow tests to model a server returning a failing HRESULT after it
 		// has inspected the complete DISPPARAMS payload. Zero is S_OK, so
 		// existing fixtures retain their successful default behavior.
