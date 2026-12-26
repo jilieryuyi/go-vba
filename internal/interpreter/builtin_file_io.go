@@ -157,8 +157,19 @@ func validateVBAFileOperation(file *vbaOpenFile, operation string) error {
 	case "Input", "Line Input":
 		allowed = (file.mode == VBAFileBinary && (file.access == VBAFileRead || file.access == VBAFileReadWrite)) ||
 			(file.mode == VBAFileInput && file.access == VBAFileRead)
-	case "Print", "Write":
+	case "Print":
+		// Print # and Write # are sequential text operations. Keep them
+		// unavailable for Binary/Random files even though the raw byte
+		// primitive below is also used by Put and other binary writers.
 		allowed = (file.mode == VBAFileAppend && (file.access == VBAFileWrite || file.access == VBAFileReadWrite)) ||
+			(file.mode == VBAFileOutput && file.access == VBAFileWrite)
+	case "Write":
+		// WriteFileNumber is the shared raw-byte stream primitive. Binary and
+		// Random modes may write bytes when their access permits it; Print #
+		// remains constrained by its separate "Print" validation above.
+		allowed = ((file.mode == VBAFileBinary || file.mode == VBAFileRandom) &&
+			(file.access == VBAFileWrite || file.access == VBAFileReadWrite)) ||
+			(file.mode == VBAFileAppend && (file.access == VBAFileWrite || file.access == VBAFileReadWrite)) ||
 			(file.mode == VBAFileOutput && file.access == VBAFileWrite)
 	case "Seek", "Width", "Lock", "Unlock":
 		switch file.mode {
