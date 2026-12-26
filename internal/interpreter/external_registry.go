@@ -194,6 +194,37 @@ func (c *EvaluationContext) registeredExternalMember(object runtime.Object, memb
 			continue
 		}
 		visited[currentKey] = true
+		// A name-only host cannot choose among same-named declarations
+		// from different Type Libraries. Inspect canonical bindings before
+		// consulting the first-wins compatibility index.
+		var identityCandidates []*semantic.BoundExternalMember
+		for identity, identityMembers := range c.externalMembersByIdentity {
+			definition, hasDefinition := c.externalTypeDefinitionsByIdentity[identity]
+			if hasDefinition && normalizeIdentifier(definition.Name) != currentKey {
+				continue
+			}
+			if invocations := identityMembers[memberKey]; invocations != nil {
+				if candidate := invocations[invokeKey]; candidate != nil &&
+					(!hasDefinition && normalizeIdentifier(candidate.TypeName) == currentKey || hasDefinition) {
+					identityCandidates = append(identityCandidates, candidate)
+				}
+			}
+		}
+		if len(identityCandidates) > 0 {
+			if identityProvider, ok := object.(ExternalInterfaceTypeIdentityProvider); ok {
+				for _, candidate := range identityCandidates {
+					interfaceIdentity := strings.TrimSpace(identityProvider.VBAInterfaceTypeIdentity(candidate.TypeName))
+					if interfaceIdentity != "" && externalBoundTypeIdentity(candidate) == interfaceIdentity {
+						return candidate
+					}
+				}
+				return nil
+			}
+			if len(identityCandidates) > 1 {
+				return nil
+			}
+			return identityCandidates[0]
+		}
 		invocations := c.externalMembers[currentKey][memberKey]
 		if len(invocations) > 0 {
 			var selected *semantic.BoundExternalMember
@@ -1861,6 +1892,12 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 		return ""
 	}
 	resolveInterfaceReference := func(declaring *typelib.Library, reference typelib.TypeReference, ownerName string) (*typelib.Type, error) {
+		if reference.Library == nil {
+			if _, exists := declaring.FindType(reference.Name); !exists {
+				return nil, fmt.Errorf("external type library registration: missing local interface %q in Type Library %q",
+					reference.Name, declaring.Identity.Key())
+			}
+		}
 		resolved, identity, err := resolveRegisteredTypeReference(declaring, reference, registeredTypeDefinitions)
 		if err != nil {
 			return nil, fmt.Errorf("external type library registration: %s: %w", ownerName, err)
@@ -2015,7 +2052,9 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 					if err != nil {
 						return err
 					}
-					baseType = baseDefinition.Name
+					// Preserve the spelling supplied by the declaring
+					// Type Library; canonical identity handles disambiguation.
+					baseType = strings.TrimSpace(baseReference.Name)
 					baseIdentity = typeIdentityFor(baseDefinition)
 				}
 				if externalType.Kind == typelib.KindCoClass {
