@@ -14513,3 +14513,23 @@ The reported +1 native Retain in each affected observer is explained by its uncl
 | Property Get nested UDT transfer | Open | 0% production change | Pending | Open |
 
 No production ownership semantics were changed in this batch. The Property Get imbalance may include a separate production lifecycle defect; do not close that item until the focused regression passes and the entire teardown balances.
+
+
+## 2026-12-26 — Release evaluated builtin arguments and isolate builtin result ownership
+
+- [x] Confirm the successful builtin call path in `evaluateBuiltinFunction` evaluated every argument but returned directly without closing those temporary Variants. This leaked the evaluated `obj` argument in `Array(obj)`; the failure's one-reference delta is consistent with the missing argument cleanup.
+- [x] Normalize builtin results through `cloneOwnedObjectReferences` before releasing evaluated arguments. This preserves independent ownership for results derived from arguments (for example IIf/Choose/Switch) and for builtins that construct an owned result (for example Array).
+- [x] Release the raw builtin result and every evaluated argument on success; release already-evaluated arguments on argument validation/evaluation failures and builtin errors. Preserve cleanup errors and register retryable cleanup through the existing context helpers.
+- [ ] Run `TestArrayBuiltinTransfersSuccessfulObjectArgumentsToResult`, builtin object-result tests (IIf/Choose/Switch), and builtin argument-failure cleanup tests with `-count=1`.
+- [ ] Continue investigating `TestFunctionVariantArrayReturnTransfersNestedObjectOwnership` at the procedure argument/result-cell handoff; its outstanding +1 is not explained by the builtin fix.
+- [ ] Continue investigating `TestPropertyGetUDTTransfersNestedObjectOwnership` by tracing the exact nested leaves and every close attempt; do not infer a fix from aggregate counters alone.
+- [ ] Run `go test ./...`; ignore CI/Actions results.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Successful builtin argument temporary leak | 100% | 100% | Pending | Fixed, unverified |
+| Builtin result ownership isolation | 100% | 100% | Pending | Fixed, unverified |
+| Function Variant array return +1 owner | In progress | 0% | Pending | Open |
+| Property Get nested UDT teardown imbalance | In progress | 0% | Pending | Open |
+
+Production change: `internal/interpreter/builtin_functions.go`. No local Go tests were run in this remote editing session.
