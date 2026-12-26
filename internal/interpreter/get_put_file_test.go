@@ -6574,10 +6574,10 @@ func TestRandomGetPutUDTStreamLayoutFromSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	secondValue, _ := second.Int64()
+	secondValue, secondValueErr := second.Uint64()
 	gotIdentity, _ := got.UserDefinedTypeIdentity()
-	if firstValue != 0x01020304 || secondValue != 5 || gotIdentity != layout.TypeIdentity {
-		t.Fatalf("Random stream UDT Get = (%d, %d), identity %q; record bytes %v; layout fields %+v", firstValue, secondValue, gotIdentity, fs.files["stream-roundtrip.dat"].data, layout.Fields)
+	if firstValue != 0x01020304 || secondValueErr != nil || secondValue != 5 || gotIdentity != layout.TypeIdentity {
+		t.Fatalf("Random stream UDT Get = (%d, %d), byte err=%v, identity %q; record bytes %v; layout fields %+v", firstValue, secondValue, secondValueErr, gotIdentity, fs.files["stream-roundtrip.dat"].data, layout.Fields)
 	}
 	if len(fs.files["stream-roundtrip.dat"].data) != 16 {
 		t.Fatalf("Random record length = %d, want 16", len(fs.files["stream-roundtrip.dat"].data))
@@ -6613,9 +6613,9 @@ func TestRandomGetUDTStreamTruncationPreservesDestination(t *testing.T) {
 	first, _ := got.Field("First")
 	firstValue, _ := first.Int64()
 	second, _ := got.Field("Second")
-	secondValue, _ := second.Int64()
-	if firstValue != 77 || secondValue != 88 {
-		t.Fatalf("truncated Get changed destination: (%d, %d), want (77, 88); Get err=%v; incomplete=%v; Loc=%d; stream bytes=%v", firstValue, secondValue, err, ctx.openFiles[203].lastGetIncomplete, ctx.openFiles[203].lastLoc, fs.files["stream-truncated.dat"].data)
+	secondValue, secondValueErr := second.Uint64()
+	if firstValue != 77 || secondValueErr != nil || secondValue != 88 {
+		t.Fatalf("truncated Get changed destination: (%d, %d), want (77, 88); Byte err=%v; Get err=%v; incomplete=%v; Loc=%d; stream bytes=%v", firstValue, secondValue, secondValueErr, err, ctx.openFiles[203].lastGetIncomplete, ctx.openFiles[203].lastLoc, fs.files["stream-truncated.dat"].data)
 	}
 	if !ctx.openFiles[203].lastGetIncomplete {
 		t.Fatal("truncated Random Get did not mark the last Get incomplete")
