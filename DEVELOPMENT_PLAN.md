@@ -15073,3 +15073,16 @@ The latest local report still exits with code 1 while the reporter captures zero
 - [ ] Only after the raw failure is identified, make a targeted source or environment correction and run the focused regression plus the full suite locally.
 
 Commit: `631b7c1896835aa596b2d0db9c73dbded1677872`. Remote source inspection only; Go tests were not executed here. No production code or test expectations were changed. CI/Actions remain out of scope.
+
+
+## 2026-12-27 — Harden diagnostic executable and exit-code capture
+
+Static review of the diagnostic helper found that a missing `go` executable could leave `$LASTEXITCODE` unset or stale, causing a misleading exit status in the archive.
+
+- [x] Resolve each executable before invocation and record a distinct exit code `127` plus an explicit message when it is absent from `PATH`.
+- [x] Reset the native exit-code variable before each invocation so one command cannot leak its status into the next.
+- [x] Capture invocation exceptions as diagnostic output and preserve an exit-code file for every command.
+- [ ] Run the updated script on the affected checkout and inspect the ZIP, especially `go-version.log`, `go-list.log`, `compile-only.log`, and `full-test-json.log`.
+- [ ] Once raw output identifies the first failure, make a narrow correction and verify with focused and full local Go tests.
+
+Commit: `24e22230d787ac1deb87698b06f08913560b3f53`. Static PowerShell source review only; no Go tests or PowerShell execution were performed remotely. No production behavior or test expectations changed. CI/Actions remain out of scope.
