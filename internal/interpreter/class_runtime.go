@@ -2034,12 +2034,22 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 		if len(initializer.Parameters) != 0 {
 			return runtime.Variant{}, fmt.Errorf("%w: Class_Initialize must not declare parameters", ErrUnsupportedArgument)
 		}
+		instance.initializationCleanupMu.Lock()
 		instance.initializing = true
+		instance.initializationCleanupMu.Unlock()
 		initializeErr := invokeClassInitialize(func() error {
 			_, invokeErr := instance.invoke(initializer, nil)
 			return invokeErr
 		})
+		instance.initializationCleanupMu.Lock()
 		instance.initializing = false
+		instance.initializationCleanupMu.Unlock()
+		if initializeErr == nil {
+			// Successful construction still closes deferred activations before
+			// publishing the instance. Failed initialization leaves them attached
+			// for constructor rollback, which drains them before fields.
+			initializeErr = instance.cleanupInitializationFrames()
+		}
 		instance.initializationCleanupMu.Lock()
 		initializeErr = errors.Join(initializeErr, instance.initializationCleanupErr)
 		instance.initializationCleanupErr = nil
@@ -4980,6 +4990,9 @@ func (o *classInstance) finishDisposeUnderGuard(deferTemporaryArgumentRetryOptio
 
 	var cleanupErr error
 	cleanupErr = errors.Join(cleanupErr, detachErr)
+	if o.constructorRollback {
+		cleanupErr = errors.Join(cleanupErr, o.cleanupInitializationFrames())
+	}
 	if !deferTemporaryArgumentRetry {
 		if err := o.retryTemporaryArgumentCleanup(); err != nil {
 			cleanupErr = errors.Join(cleanupErr, err)
@@ -5053,7 +5066,7 @@ func (o *classInstance) finishDisposeUnderGuard(deferTemporaryArgumentRetryOptio
 	// independent Static Environments; those must not suppress best-effort
 	// field cleanup when their own release fails.
 	preserveFieldsForStaticRetry := pendingStaticChildOfFields
-	if fields != nil && !newStaticScopesRemaining && !preserveFieldsForStaticRetry {
+	if fields != nil && !newStaticScopesRemaining && (!preserveFieldsForStaticRetry || o.constructorRollback) {
 		// Static scopes still registered above are closed individually so a
 		// failed scope is not retried twice in one disposal pass. If no
 		// registered Static child remains but fields still has a child edge,
@@ -5072,9 +5085,12 @@ func (o *classInstance) finishDisposeUnderGuard(deferTemporaryArgumentRetryOptio
 		fields.childrenMu.Unlock()
 		var fieldsErr error
 		description := fmt.Sprintf("release fields of %s", o.className())
-		if hasPendingChildren {
+		if hasPendingChildren && !o.constructorRollback {
 			fieldsErr = closeClassEnvironment(fields, description)
 		} else {
+			// Constructor rollback must attempt independent field owners even
+			// when failed Static children remain attached. Close only this
+			// Environment's own cells; never recurse into those Static scopes.
 			fieldsErr = closeClassEnvironmentLocals(fields, description)
 		}
 		if fieldsErr != nil {
