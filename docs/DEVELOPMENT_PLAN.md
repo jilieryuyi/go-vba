@@ -9907,3 +9907,24 @@ No Go tests were executed through GitHub source access.
 | Focused/interpreter/full Go tests | 0% | 0% | Pending local execution |
 
 **Verification boundary:** The current remote `main` source contains the imported-Enum collision check and the regression now verifies all relevant publication indexes remain unchanged. This GitHub source integration cannot execute Go tests; no pass is claimed. CI/Actions are ignored.
+
+
+## 2026-12-26 — Fix StageBatch cleanup panic ordering and Class retain/Close race test deadlock
+
+- [x] Reproduced the reported runtime ordering from source: `NewAutomationOwnedValue` already performs the first partial-Clone rollback attempt. The failure path then retried the retained clone scope before releasing successfully cloned peer candidates, producing `clone-scope, clone-scope, candidate-owner` and two initial clone cleanup attempts.
+- [x] Changed `AutomationOwnedReferenceTransaction.StageBatch` to release the successful peer candidates through the isolated cleanup path immediately after the failed Clone's initial rollback attempt, then retry the retained partial-Clone scope. Cleanup errors from both independent obligations remain joined and retryable. Expected sequence is now `clone-scope, candidate-owner, clone-scope`.
+- [x] Diagnosed the interpreter timeout as a test-induced lock inversion, not a production wait cycle: the test held `classInstance.referenceMu`, then attempted to observe `context.operationMu`, while Retain correctly acquired `operationMu` first and waited for `referenceMu`. Replaced that orchestration with 64 concurrent Retain-vs-Close admission races. Each iteration asserts exactly one valid linearization: Retain wins and Close returns the foreign-owner barrier, or Close wins and Retain is rejected as context-closed.
+- [x] Removed the now-unused runtime scheduler import. Kept the regression in `foreign_class_owner_test.go` and existing StageBatch tests; no new test file.
+- [ ] Run focused runtime tests: `go test ./internal/runtime -run 'TestAutomationOwnedReferenceTransactionStageBatch(CloneRollbackPanicIsRetryable|RetainsMultipleCleanupPanics)' -count=1 -v`.
+- [ ] Run focused interpreter test: `go test ./internal/interpreter -run '^TestRetainObjectReferenceForRacingContextCloseIsAdmittedAtomically$' -count=1 -v`.
+- [ ] Run `go test ./internal/runtime ./internal/interpreter`, then `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+- [ ] If the concurrency regression fails, preserve both outcome branches and inspect Context.Close's foreign-owner barrier ordering before changing production locking.
+
+| Work item | Implementation/source review | Local test verification | Status |
+|---|---:|---:|---|
+| StageBatch partial-Clone cleanup order | 100% | 0% | Implemented; focused runtime test pending |
+| Multiple independent cleanup panic retention | 100% | 0% | Ordering corrected; focused runtime test pending |
+| Retain-vs-Close admission race regression | 100% | 0% | Deadlocking test replaced with concurrent linearization test; runtime pending |
+| Runtime/interpreter/full Go suites | 0% | 0% | Pending local execution |
+
+**Verification boundary:** Production ordering change and test changes are committed to `main`. This GitHub source interface cannot execute Go tests; no pass is claimed. CI/Actions are ignored.
