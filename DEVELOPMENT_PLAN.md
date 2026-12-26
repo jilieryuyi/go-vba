@@ -1,3 +1,26 @@
+## 2026-12-26 — Tighten sequential Line Input mode validation and Width/Tab fixture
+
+Latest user report contains 55 failures; three retained cases were rechecked against current remote `main`.
+
+### BF. Print, Line Input, and Random EOF follow-up
+
+- [x] `TestVBAPrintWidthWrapsSpacingAndTab`: the test's old expected value discarded four spaces that correctly fill the first Width # line. Spc(5) with Width 4 emits four spaces plus CRLF, retains the fifth space, and Tab(3) adds one more before `q`. Updated expected output to `"    \r\n  q"`, consistent with the adjacent Spc width-wrap regression test.
+- [x] `TestSequentialTextStatementsRejectIncompatibleFileModes`: separated validation of raw `Input` from `Line Input`. Raw Input remains permitted for Binary streams; Line Input is now restricted to sequential Input mode. This prevents an empty Binary stream from returning EOF instead of the required ErrBadFileMode.
+- [x] Random EOF assertion in current remote test already expects `true` after an incomplete Random Get followed by Seek; the user's reported expected value is `false`. This is another local-source/remote-main mismatch. Do not reverse the current assertion: the immediately preceding check verifies EOF is false after Seek before any incomplete Get, and the later check verifies the incomplete Get sets EOF true.
+- [ ] Run focused Print Width/Tab, Line Input mode, and Random EOF tests against the latest main.
+- [ ] Run full local suite. Other 52 failures are not diagnosable from the truncated report.
+
+| Work item | Code/test status | Verification | Progress |
+|---|---|---|---:|
+| Print Spc/Tab across Width | Expected output corrected | Pending | Change 100%; tests pending |
+| Line Input mode validation | Production validation separated from raw Input | Pending | Change 100%; tests pending |
+| Random EOF after incomplete Get + Seek | Remote main already expects true; local test source must be synchronized | Pending | Remote review 100%; local verification pending |
+| Other 52 failures | Diagnostics omitted | Pending | 0% |
+
+No Go tests were executed in this GitHub editing session. CI/Actions remain ignored.
+
+---
+
 ## 2026-12-26 — Correct Random EOF state assertion and verify fixture synchronization
 
 Latest user report retains the Line Input Open-not-found failure and reports a new Random EOF assertion failure.
