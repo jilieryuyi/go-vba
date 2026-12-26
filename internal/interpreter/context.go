@@ -4467,6 +4467,12 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 		if procedure.EndLabel != nil {
 			procedureStatements = append(procedureStatements, procedure.EndLabel)
 		}
+		// Preserve the procedure's original lexical stream on the activation
+		// recovery state itself. Execute may enter through a nested call/frame
+		// whose executeDepth is not the procedure-owner depth; named Resume
+		// must still be able to search labels inside ordinary statement blocks.
+		c.resumeState.procedureStatements = cloneStatementSlice(procedureStatements)
+		c.resumeState.procedureLabels = nil
 		return c.Execute(procedureStatements)
 	}()
 
