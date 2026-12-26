@@ -15145,3 +15145,15 @@ No source or test expectation change is justified by the repeated summary-only e
 | Runtime verification | Pending | No local Go execution available in this environment |
 
 The prior assertion required the transferred sentinel even when the retry goroutine wins the mutex before owner registration commits. That outcome is legitimately `ErrHostArgumentTransactionCleanupInProgress`, since owner registration may still fail and ownership has not yet moved. Returning the transferred sentinel early would falsely report a completed ownership transfer. This is a test expectation correction, not a production behavior change.
+
+
+## 2026-12-27 — Make cleanup transfer/retry interleaving deterministic
+
+- [x] Revisit the concurrency test after the initial assertion correction.
+- [x] Remove the remaining scheduler-dependent outcome: hold owner registration open until the concurrent `RetryCleanup` has returned.
+- [x] Assert the precise in-progress sentinel while `transferInProgress` is guaranteed to be true, then release registration and assert transfer succeeds.
+- [x] Preserve exactly-one-owner-callback and no-premature-Close checks.
+- [ ] Run the focused test with `-count=100`, `go test .`, and the full JSON-mode suite on the affected checkout.
+- [ ] Continue from any concrete failing test output; ignore CI/Actions.
+
+This strengthens the test beyond accepting either legal schedule: it now deliberately constructs the registration-in-progress interleaving and checks its exact contract. The already-existing post-transfer test separately verifies that a later manual retry returns the transferred sentinel. No production behavior changed. Runtime verification remains pending because this environment cannot execute the repository's Go tests.
