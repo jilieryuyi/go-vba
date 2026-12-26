@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"math/rand"
@@ -242,7 +243,7 @@ func (c *EvaluationContext) evaluateBuiltinFunction(name string, arguments []*as
 		}
 	}()
 
-	for i, argument := range arguments {
+	for _, argument := range arguments {
 		if argument == nil || argument.Value == nil || argument.Name != "" {
 			cleanupErr := c.closeTemporaryVariants(values)
 			argumentsClosed = true
