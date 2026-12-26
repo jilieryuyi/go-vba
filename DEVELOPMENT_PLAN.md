@@ -9177,3 +9177,18 @@ No speculative source or test change was made. Existing same-module test ownersh
 | Reentrant rejected Stage cleanup retry | Existing behavior still needs exact-head reproduction | Stale report only | Open pending reproduction |
 
 **Important:** the latest report does not establish a new regression in current `main`; all three representative failures were already addressed in committed source. No Go test was run by the GitHub source-editing environment, and no passing test result is claimed. The next actionable input is the failing checkout's HEAD and working-tree diff if it is already synced.
+
+
+## 2026-12-26 — Fix empty Write # record acceptance and Runtime compile regression
+
+- [x] Reproduced the parser contract from the existing `TestWriteInputParserRejectsMissingFields`: `Write #1,` must be rejected because the field list is missing. Removed the special case that incorrectly accepted an empty `WriteFileStatement`; parser now emits `diagPAR102` when the list ends immediately after the comma.
+- [x] Fixed the Runtime package compile error by removing the unused `retryPartialCloneAfterBatch` local and its dead eligibility calculation. The existing failure path continues to attempt partial Clone rollback before closing successful StageBatch peers, retaining failed cleanup scopes for later retry.
+- [x] Kept regression coverage in the existing `internal/parser/parser_test.go` and `internal/runtime/automation_owned_reference_test.go`; no additional test files created.
+- [ ] Run `go test ./internal/parser -run TestWriteInputParserRejectsMissingFields` and `go test ./internal/runtime -run 'TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwners|TestAutomationOwnedReferenceCommitRejectsInFlightStage|TestAutomationOwnedReferenceCommitRetainsReentrantRejectedStageCleanup'`.
+- [ ] Run `go test ./... -json -timeout=300s` after focused tests pass. This editing environment does not execute Go tests; no pass is claimed.
+
+| Item | Change | Status |
+|---|---|---|
+| `Write #1,` missing output field | Reject empty field list with parser diagnostic | Fixed in source; test pending |
+| Runtime `retryPartialCloneAfterBatch` compile error | Remove unused local/calculation; preserve retry-before-peer-close behavior | Fixed in source; compile pending |
+
