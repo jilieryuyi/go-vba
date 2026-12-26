@@ -6683,24 +6683,36 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 			// a final line ending at EOF also terminates the field.
 			if ch == '\r' || ch == '\n' {
 				if targetKind == runtime.StringKind {
-					lineEnding := []byte{ch}
-					if ch == '\r' {
-						following, followingErr := readByte()
-						if followingErr != nil {
-							if errors.Is(followingErr, io.EOF) {
-								break
-							}
-							return runtime.Variant{}, followingErr
-						}
-						if following == '\n' {
-							lineEnding = append(lineEnding, following)
-						} else {
-							raw.Write(lineEnding)
-							raw.WriteByte(following)
-							continue
-						}
+					// Look ahead across CRLF, but do not lose the first byte
+					// of the next field when a provider returns data together
+					// with EOF. In that case the CR is the record boundary.
+					position, seekErr := file.stream.Seek(0, io.SeekCurrent)
+					if seekErr != nil {
+						return runtime.Variant{}, seekErr
 					}
 					following, followingErr := readByte()
+					if followingErr != nil {
+						if errors.Is(followingErr, io.EOF) {
+							break
+						}
+						return runtime.Variant{}, followingErr
+					}
+					if errors.Is(file.inputPendingReadErr, io.EOF) {
+						if _, seekErr := file.stream.Seek(position, io.SeekStart); seekErr != nil {
+							return runtime.Variant{}, seekErr
+						}
+						file.inputPendingReadErr = nil
+						break
+					}
+					lineEnding := []byte{ch}
+					if ch == '\r' && following == '\n' {
+						lineEnding = append(lineEnding, following)
+					} else {
+						raw.Write(lineEnding)
+						raw.WriteByte(following)
+						continue
+					}
+					following, followingErr = readByte()
 					if followingErr != nil {
 						if errors.Is(followingErr, io.EOF) {
 							break
@@ -7047,7 +7059,7 @@ func formatPrintFileValue(value runtime.Variant) (string, bool, error) {
 		if err != nil {
 			return "", false, err
 		}
-		return " " + text + " ", true, nil
+		return text, true, nil
 	default:
 		converted, err := runtime.CStr(value)
 		if err != nil {
