@@ -22673,3 +22673,26 @@ Commits: `d8ed5868b6b31552dbcf6ec2765160e90e7c47cd` (implementation), `fee5e40cc
 | Focused interpreter tests and full `go test ./...` | N/A | N/A | 0% | Not run in this session; no pass claimed; ignore CI/Actions |
 
 No Go test execution was available through this GitHub editing session. CI/Actions were not consulted.
+
+
+## 2026-12-26 — Minimum-Long evaluator intermediate and VT_DISPATCH retry
+
+The newest local report still contains the minimum-Long Error failures and the VT_DISPATCH alias writeback retry failure. The earlier negative-HRESULT fallback change was insufficient for the minimum Long expression: unary negation can produce a LongLong intermediate, so `builtinError` now narrows integral LongLong/LongPtr arguments explicitly against the signed 32-bit bounds before HRESULT lookup. This preserves `-2147483648` and still rejects values outside Long.
+
+The dispatch retry defect was in the VT_DISPATCH-specific failure branch: after caller writeback failed it closed the decoded interface and staging cell, marked synchronization complete, and thereby prevented the next call from retrying the callback. It now retains the decoded pending value and published cell until writeback succeeds; resource-scope Close remains responsible for cleanup if no retry occurs. The retry candidate filter also treats cell publication and caller writeback as separate completion milestones.
+
+Implemented on `main`:
+- `internal/interpreter/builtin_error.go`: explicitly accepts LongLong/LongPtr integral intermediates in signed Long range, including minimum Long, without weakening out-of-range checks.
+- `internal/runtime/automation_dispatch_windows.go`: preserve VT_DISPATCH pending output on caller writeback failure and retry only the callback; do not decode again or AddRef again.
+- Existing regression coverage is already present in `err_object_test.go` and `automation_dispatch_windows_test.go`; no new test files were added.
+
+Commits: `6b87c5c1efaa5167cada9bf6666c489e18bc538f` (minimum Long intermediate), `8615c15e375cb12346b55582c261b8bdfe1eaa84` (dispatch writeback retry).
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| `Error(-2147483648)` expression intermediate | 100% | 100% | 0% | Narrow LongLong/LongPtr intermediate explicitly |
+| `Error$(-2147483648)` | 100% — shares builtin | 100% | 0% | Same fix |
+| VT_DISPATCH alias caller writeback retry | 100% | 100% | 0% | Pending output retained for callback retry |
+| VT_UNKNOWN alias retry | 100% code path reviewed | 100% shared retry path | 0% | Pending local verification |
+| Other 114 failures from 117-failure run | 0% — diagnostics omitted | 0% | 0% | Await complete report |
+| Focused Windows/interpreter tests and full `go test ./...` | N/A | N/A | 0% | Not run in this session; no pass claimed; ignore CI/Actions |
