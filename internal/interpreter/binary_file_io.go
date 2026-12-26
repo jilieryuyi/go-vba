@@ -203,11 +203,15 @@ func (c *EvaluationContext) GetFileBytes(number int, position *int64, count int)
 			return nil, fmt.Errorf("Get: position must be greater than zero")
 		}
 		if err := seekVBAStreamStart(file.stream, *position-1); err != nil {
+			file.binaryLocPreserved = true
 			return nil, fmt.Errorf("Get: seek: %w", err)
 		}
 	}
 	start, err := seekVBAStreamCurrent(file.stream)
 	if err != nil {
+		if position != nil {
+			file.binaryLocPreserved = true
+		}
 		return nil, fmt.Errorf("Get: get position: %w", err)
 	}
 	if position != nil {
@@ -271,6 +275,7 @@ func (c *EvaluationContext) PutFileBytes(number int, position *int64, data []byt
 		}
 		start = *position - 1
 		if err := seekVBAStreamStart(file.stream, start); err != nil {
+			file.binaryLocPreserved = true
 			return fmt.Errorf("Put: seek: %w", err)
 		}
 	}
