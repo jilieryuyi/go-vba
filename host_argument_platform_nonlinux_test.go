@@ -289,6 +289,22 @@ func TestWALWriterLeaseMarkerCreationRejectsReplacedParentDirectory(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Keep the original directory open on Windows so its file ID cannot be
+	// recycled after the rename. The production marker path is handle-relative;
+	// the test must exercise its pathname-vs-pinned-handle check, not rely on
+	// timestamp granularity to distinguish two rapidly created directories.
+	var pinnedDirectory *os.File
+	if runtime.GOOS == "windows" {
+		pinnedDirectory, err = openHostArgumentTransactionStoreDirectoryPlatform(parent, expectedDirectory)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer pinnedDirectory.Close()
+		expectedDirectory, err = pinnedDirectory.Stat()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	displaced := filepath.Join(root, "wal-dir-displaced")
 	if err := os.Rename(parent, displaced); err != nil {
@@ -310,8 +326,17 @@ func TestWALWriterLeaseMarkerCreationRejectsReplacedParentDirectory(t *testing.T
 	if runtime.GOOS != "windows" && os.SameFile(expectedDirectory, currentDirectory) {
 		t.Fatalf("%s test setup did not produce a distinct replacement directory", runtime.GOOS)
 	}
-	if file, createErr := createHostArgumentTransactionWALWriterLeaseMarker(markerPath, expectedDirectory, 0600); createErr == nil {
-		_ = file.Close()
+	var createErr error
+	if runtime.GOOS == "windows" {
+		_, createErr = createHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(pinnedDirectory, markerPath, expectedDirectory, 0600)
+	} else {
+		var file *os.File
+		file, createErr = createHostArgumentTransactionWALWriterLeaseMarker(markerPath, expectedDirectory, 0600)
+		if file != nil {
+			_ = file.Close()
+		}
+	}
+	if createErr == nil {
 		t.Fatalf("%s lease marker creation accepted a replaced parent directory", runtime.GOOS)
 	}
 	if _, err := os.Lstat(markerPath); !errors.Is(err, os.ErrNotExist) {
