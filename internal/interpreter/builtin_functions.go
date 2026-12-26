@@ -223,6 +223,29 @@ func builtinMacID(arguments []runtime.Variant) (runtime.Variant, error) {
 	return runtime.Long(int32(code)), nil
 }
 
+// joinBuiltinCleanupErrors preserves the identity of a primary sentinel when
+// cleanup succeeds. errors.Join(primary, nil) wraps primary in a new error,
+// which breaks callers that intentionally compare stable interpreter errors.
+func joinBuiltinCleanupErrors(primary error, cleanup ...error) error {
+	combined := make([]error, 0, len(cleanup)+1)
+	if primary != nil {
+		combined = append(combined, primary)
+	}
+	for _, err := range cleanup {
+		if err != nil {
+			combined = append(combined, err)
+		}
+	}
+	switch len(combined) {
+	case 0:
+		return nil
+	case 1:
+		return combined[0]
+	default:
+		return errors.Join(combined...)
+	}
+}
+
 func (c *EvaluationContext) evaluateBuiltinFunction(name string, arguments []*ast.Argument) (result runtime.Variant, handled bool, resultErr error) {
 	function := c.builtinFunctions[normalizeIdentifier(name)]
 	// VBA's trailing dollar sign denotes the String-returning form of many
@@ -239,7 +262,7 @@ func (c *EvaluationContext) evaluateBuiltinFunction(name string, arguments []*as
 	argumentsClosed := false
 	defer func() {
 		if !argumentsClosed {
-			resultErr = errors.Join(resultErr, c.closeTemporaryVariants(values))
+			resultErr = joinBuiltinCleanupErrors(resultErr, c.closeTemporaryVariants(values))
 		}
 	}()
 
@@ -247,7 +270,7 @@ func (c *EvaluationContext) evaluateBuiltinFunction(name string, arguments []*as
 		if argument == nil || argument.Value == nil || argument.Name != "" {
 			cleanupErr := c.closeTemporaryVariants(values)
 			argumentsClosed = true
-			return runtime.Variant{}, true, errors.Join(
+			return runtime.Variant{}, true, joinBuiltinCleanupErrors(
 				fmt.Errorf("%w: %s accepts positional arguments only", ErrUnsupportedArgument, name),
 				cleanupErr,
 			)
@@ -256,7 +279,7 @@ func (c *EvaluationContext) evaluateBuiltinFunction(name string, arguments []*as
 		if err != nil {
 			cleanupErr := c.closeTemporaryVariants(values)
 			argumentsClosed = true
-			return runtime.Variant{}, true, errors.Join(err, cleanupErr)
+			return runtime.Variant{}, true, joinBuiltinCleanupErrors(err, cleanupErr)
 		}
 		values = append(values, value)
 	}
@@ -266,7 +289,7 @@ func (c *EvaluationContext) evaluateBuiltinFunction(name string, arguments []*as
 		valueCloseErr := c.closeTemporaryVariants([]runtime.Variant{value})
 		argumentCloseErr := c.closeTemporaryVariants(values)
 		argumentsClosed = true
-		return runtime.Variant{}, true, errors.Join(invokeErr, valueCloseErr, argumentCloseErr)
+		return runtime.Variant{}, true, joinBuiltinCleanupErrors(invokeErr, valueCloseErr, argumentCloseErr)
 	}
 
 	// A builtin may return a value derived from one of its arguments (IIf,
