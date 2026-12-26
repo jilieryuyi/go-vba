@@ -23129,3 +23129,23 @@ Verification remains pending; no Go tests were run in this editing session.
 | Other 68 failures | Pending diagnostics | Pending | 0% |
 
 Verification boundary: remote source edits only; Go tests were not executed here.
+
+## 2026-12-26 — Reconcile source-level Close retry regression
+
+- [x] Confirmed the source-level regression remains in the existing `internal/interpreter/builtin_file_io_test.go`; no new test file is needed.
+- [x] Audited `failOnceCloseFileSystem`: both `OpenFile` and the preferred `OpenFileWithLock` path wrap returned streams with the fail-once Close adapter. This avoids a fixture that silently bypasses failure injection when the provider exposes the optional locking capability.
+- [x] Audited `EvaluationContext.CloseFileNumber`: it returns the provider error before clearing lock maps or deleting the open-file entry; a successful retry then clears bookkeeping and unregisters the file number.
+- [x] Confirmed the test `TestVBACloseStatementCanRetryProviderFailureFromSource` exercises the VBA source-level Open/Close path and a second source-level Close retry in the same existing module test file.
+- [ ] Do not change the implementation speculatively: the current remote source already contains both the provider-wrapper correction and the retry-preserving Close behavior. The full assertion text and exact local checkout identity are required to explain any continuing failure.
+- [ ] On the local checkout, capture `git rev-parse HEAD`, `git branch --show-current`, and `git status --short`, then run:
+  `go test ./internal/interpreter -run '^TestVBACloseStatementCanRetryProviderFailureFromSource$' -count=1 -v`.
+- [ ] If that test passes, run the adjacent Close/CloseAll/provider-failure retry tests in the same package, then proceed to the broader interpreter and full Go suites. Ignore CI/Actions.
+
+| Work item | Remote source audit | Local verification | Status |
+|---|---:|---:|---|
+| Close failure retains open file number and lock state | 100% | 0% | Implementation present; pending focused run |
+| Source-level fail-once provider covers both open capabilities | 100% | 0% | Test fixture correction present; pending focused run |
+| Source-level Close retry regression | 100% | 0% | Existing test present; pending local run |
+| Interpreter/full Go suite | 0% | 0% | Pending; do not infer from CI |
+
+**Verification boundary:** This repository interface can inspect and commit source/documentation but cannot execute Go tests. No local test pass is claimed. CI/Actions are ignored.
