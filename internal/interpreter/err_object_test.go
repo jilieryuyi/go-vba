@@ -1586,35 +1586,63 @@ func TestErrClearInsideResumeNextHandlerPreservesLastRaisedError(t *testing.T) {
 func TestErrorHRESULTArgumentConversionStages(t *testing.T) {
 	cases := []struct {
 		name       string
-		expression string
+		magnitude  string
 		want       int64
 		wantNumber int
+		wantText   string
 	}{
-		{name: "dispatch type mismatch", expression: "-2147352571", want: -2147352571, wantNumber: 13},
-		{name: "dispatch division by zero", expression: "-2147352558", want: -2147352558, wantNumber: 11},
-		{name: "class not registered", expression: "-2147221164", want: -2147221164, wantNumber: 429},
+		{name: "dispatch type mismatch", magnitude: "2147352571", want: -2147352571, wantNumber: 13, wantText: "Type mismatch"},
+		{name: "dispatch division by zero", magnitude: "2147352558", want: -2147352558, wantNumber: 11, wantText: "Division by zero"},
+		{name: "class not registered", magnitude: "2147221164", want: -2147221164, wantNumber: 429, wantText: "ActiveX component can't create object or return reference to object"},
 	}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			value, err := ctx.Evaluate(parseExpressionForContext(tc.expression))
-			if err != nil { t.Fatalf("evaluate signed expression %s: %v", tc.expression, err) }
-			got, err := value.Int64()
-			if err != nil || got != tc.want { t.Fatalf("signed expression value = %d, %v; want %d", got, err, tc.want) }
-			converted, err := runtime.CLng(value)
-			if err != nil { t.Fatalf("CLng(%s): %v", tc.expression, err) }
+			magnitude, err := ctx.Evaluate(parseExpressionForContext(tc.magnitude))
+			if err != nil {
+				t.Fatalf("evaluate positive literal %s: %v", tc.magnitude, err)
+			}
+			wantMagnitude := -tc.want
+			if got, valueErr := magnitude.Int64(); valueErr != nil || got != wantMagnitude {
+				t.Fatalf("positive literal value = %d, %v; want %d", got, valueErr, wantMagnitude)
+			}
+			negative, err := runtime.Sub(runtime.Long(0), magnitude)
+			if err != nil {
+				t.Fatalf("runtime.Sub(0, %s): %v", tc.magnitude, err)
+			}
+			if got, valueErr := negative.Int64(); valueErr != nil || got != tc.want {
+				t.Fatalf("runtime.Sub result = %d, %v; want %d", got, valueErr, tc.want)
+			}
+			converted, err := runtime.CLng(negative)
+			if err != nil {
+				t.Fatalf("CLng(%d): %v", tc.want, err)
+			}
 			convertedNumber, err := converted.Int64()
-			if err != nil || convertedNumber != tc.want { t.Fatalf("CLng(%s) = %d, %v; want %d", tc.expression, convertedNumber, err, tc.want) }
+			if err != nil || convertedNumber != tc.want {
+				t.Fatalf("CLng result = %d, %v; want %d", convertedNumber, err, tc.want)
+			}
 			mapped, ok := runtime.VBAErrorNumberFromHRESULT(convertedNumber)
-			if !ok || mapped != tc.wantNumber { t.Fatalf("VBAErrorNumberFromHRESULT(%d) = %d, %t; want %d", convertedNumber, mapped, ok, tc.wantNumber) }
+			if !ok || mapped != tc.wantNumber {
+				t.Fatalf("VBAErrorNumberFromHRESULT(%d) = %d, %t; want %d", convertedNumber, mapped, ok, tc.wantNumber)
+			}
 			result, err := ctx.builtinError([]runtime.Variant{converted})
-			if err != nil { t.Fatalf("builtinError(%d): %v", convertedNumber, err) }
-			if _, err := result.Text(); err != nil { t.Fatalf("read builtinError result: %v", err) }
-			if _, err := ctx.Evaluate(parseExpressionForContext("Error("+tc.expression+")")); err != nil { t.Fatalf("evaluate public Error(%s): %v", tc.expression, err) }
+			if err != nil {
+				t.Fatalf("builtinError(%d): %v", convertedNumber, err)
+			}
+			if got, textErr := result.Text(); textErr != nil || got != tc.wantText {
+				t.Fatalf("builtinError(%d) = %q, %v; want %q", convertedNumber, got, textErr, tc.wantText)
+			}
+			expression := "Error(-" + tc.magnitude + ")"
+			publicResult, err := ctx.Evaluate(parseExpressionForContext(expression))
+			if err != nil {
+				t.Fatalf("evaluate public %s: %v", expression, err)
+			}
+			if got, textErr := publicResult.Text(); textErr != nil || got != tc.wantText {
+				t.Fatalf("public %s = %q, %v; want %q", expression, got, textErr, tc.wantText)
+			}
 		})
 	}
 }
-
 func TestErrorFunctionMapsKnownAutomationHRESULTsToVBACatalog(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	tests := []struct {
