@@ -530,6 +530,17 @@ func (v *variable) currentKind() (runtime.Kind, error) {
 	kind := value.Kind()
 	if runtime.HasOwnedObjectReferences(value) {
 		if err := closeOwnedObjectReferencesSafely(value); err != nil {
+			// Keep failed cleanup attached to the lifetime owner. Proxy cells
+			// may not be registered in Environment.values, so transfer their
+			// obligation to the owning EvaluationContext.
+			if v.proxyContext != nil {
+				v.proxyContext.pendingVariantCleanup = append(
+					v.proxyContext.pendingVariantCleanup,
+					v.proxyContext.trackVariantCleanup(value),
+				)
+			} else {
+				v.pendingObjectCleanup = append(v.pendingObjectCleanup, value)
+			}
 			return runtime.EmptyKind, fmt.Errorf("release Erase preflight read: %w", err)
 		}
 	}
