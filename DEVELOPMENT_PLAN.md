@@ -9604,3 +9604,20 @@ No CI/Actions results were consulted.
 | Focused/adjacent/full Go verification | Not run in this GitHub editing environment | 0% |
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Host standard-module invocation Close admission follow-up
+
+- [x] Routed `invokePublicProcedureWithHostArgumentsContext` through `beginExternalOperation`. Host standard-module invocations now keep the caller-owned lease visible through argument staging, execution, write-back, and Host lease-release callbacks. A nested `EvaluationContext.Close` from a Host lease-release callback is rejected before teardown can dismantle the active invocation.
+- [x] Kept class-instance member Host calls on `beginOperation` plus the class instance invocation lease. This preserves the distinct active-Class ByRef write-back path, where Close may enter retryable cleanup and retain the instance.
+- [ ] Run `TestEvaluationContextCloseRejectsCallFromHostLeaseReleaseCallback` and verify the nested Close returns `ErrEvaluationContextCloseReentrant` or `ErrResetDuringExecution`.
+- [ ] Re-run `TestEvaluationContextCloseRetainsClassDuringHostByRefLease`, `TestPropertyByRefWritebackKeepsInstanceAliveDuringConcurrentRelease`, and the referenced-project invocation/construction Close tests.
+- [ ] Run adjacent Host procedure transaction/lease tests and `go test ./... -json -timeout=300s`. Go tests cannot be executed in this GitHub editing environment; no passing result is claimed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Host standard-module external operation admission | Routed through external lease accounting | 98% |
+| Class member Host ByRef cleanup distinction | Retained ordinary operation + instance invocation leases | 98% |
+| Focused/adjacent/full Go verification | Not run in this GitHub editing environment | 0% |
+
+No CI/Actions results were consulted.
