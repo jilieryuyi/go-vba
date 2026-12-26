@@ -332,16 +332,6 @@ func (c *EvaluationContext) executeErase(statement *ast.EraseStatement) (resultE
 			resultErr = errors.Join(resultErr, c.closeTransactionSnapshot(plan.previous, "Erase "+plan.name))
 		}
 	}()
-	// Proxy reads can return independently owned snapshots. Keep those
-	// temporary reads until the complete target list has passed validation,
-	// then release them; ordinary Environment cells return borrowed clones and
-	// incur no object-reference work during this preflight.
-	var preflightOwned []runtime.Variant
-	defer func() {
-		for _, value := range preflightOwned {
-			resultErr = errors.Join(resultErr, c.closeTransactionSnapshot(value, "Erase preflight"))
-		}
-	}()
 	seenCells := make(map[any]struct{}, len(targets))
 	for index, target := range targets {
 		if target == nil {
@@ -365,15 +355,12 @@ func (c *EvaluationContext) executeErase(statement *ast.EraseStatement) (resultE
 			return fmt.Errorf("%w: duplicate Erase target %s", ErrInvalidAssignment, name)
 		}
 		seenCells[identity] = struct{}{}
-		current, err := cell.currentValue()
+		kind, err := cell.currentKind()
 		if err != nil {
 			return err
 		}
-		if runtime.HasOwnedObjectReferences(current) {
-			preflightOwned = append(preflightOwned, current)
-		}
 		plans = append(plans, erasePlan{cell: cell, name: name})
-		if current.Kind() != runtime.ArrayKind {
+		if kind != runtime.ArrayKind {
 			return fmt.Errorf("%w: Erase target %s is not an array", ErrInvalidAssignment, name)
 		}
 	}
