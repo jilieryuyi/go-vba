@@ -6246,7 +6246,7 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 			return runtime.Empty(), nil
 		}
 	}
-	if first == '#' {
+	if first == '#' && targetKind != runtime.StringKind {
 		// Special values and Date values share a hash-delimited textual form.
 		// Read the complete token before decoding so EOF after a valid marker
 		// is a field boundary rather than an unterminated unquoted String.
