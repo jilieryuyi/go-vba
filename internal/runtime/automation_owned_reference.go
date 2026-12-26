@@ -1924,8 +1924,12 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	// cleanup batch.
 	tx.mu.Lock()
 	privateSnapshotOwners := make([]*AutomationOwnedValue, 0, len(tx.snapshots))
+	privateSnapshotSequences := make(map[*AutomationOwnedValue]uint64, len(tx.snapshots))
 	for _, snapshot := range tx.snapshots {
-		if snapshot.owner != nil { privateSnapshotOwners = append(privateSnapshotOwners, snapshot.owner) }
+		if snapshot.owner != nil {
+			privateSnapshotOwners = append(privateSnapshotOwners, snapshot.owner)
+			privateSnapshotSequences[snapshot.owner] = tx.pendingOrder[snapshot.owner]
+		}
 	}
 	tx.mu.Unlock()
 	_, cloneRetryErr := tx.retryCleanupStatusMode(true, false)
@@ -1935,6 +1939,16 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	// orphaned queue entries; a later isolated drain can then prune them before
 	// their Release callbacks run. Transfer them only after the clone boundary.
 	tx.mu.Lock()
+	// Restore each snapshot's original acquisition sequence before detaching;
+	// assigning a fresh sequence here would incorrectly place an older
+	// begin-time snapshot after the newer staged/clone obligations.
+	for owner, sequence := range privateSnapshotSequences {
+		if sequence != 0 {
+			if _, exists := tx.pendingOrder[owner]; !exists {
+				tx.pendingOrder[owner] = sequence
+			}
+		}
+	}
 	ownersToClose = append(ownersToClose, tx.detachPrivateOwnersLocked()...)
 	// Include the exact snapshot owners captured before the retry even if a
 	// concurrent/reentrant cleanup reconciliation changed the map membership.
