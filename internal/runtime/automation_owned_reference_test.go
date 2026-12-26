@@ -2146,7 +2146,7 @@ func TestAutomationOwnedReferenceCommitRejectsInFlightStageBatch(t *testing.T) {
 }
 
 // Source: automation_owned_reference_commit_inflight_stage_test.go
-func TestAutomationOwnedReferenceCommitRejectsInFlightStage(t *testing.T) {
+func TestAutomationOwnedReferenceCommitAllowsInFlightStageAndRejectsLateCandidate(t *testing.T) {
 	gate := &rollbackStageCloneGate{}
 	cell, err := NewAutomationOwnedReferenceCell("com/commit-inflight-stage", AutomationValue{
 		VARTYPE: AutomationVTUnknown, Value: &rollbackStageCloneObject{gate: gate},
@@ -2178,29 +2178,36 @@ func TestAutomationOwnedReferenceCommitRejectsInFlightStage(t *testing.T) {
 		t.Fatal("Stage candidate clone did not reach barrier")
 	}
 
-	if err := tx.Commit(); err == nil {
-		t.Fatal("Commit succeeded while Stage was still cloning")
+	if err := tx.Commit(); err != nil {
+		t.Fatalf("Commit during a single Stage Clone: %v", err)
 	}
 	state, cleanupComplete := tx.LifecycleStatus()
-	if state != AutomationOwnedReferenceTransactionActive || cleanupComplete {
-		t.Fatalf("lifecycle after rejected Commit = (%s, %v), want (active, false)", state, cleanupComplete)
+	if state != AutomationOwnedReferenceTransactionCommitted || cleanupComplete {
+		t.Fatalf("lifecycle during admitted Stage = (%s, %v), want (committed, false)", state, cleanupComplete)
 	}
 
 	close(release)
 	select {
 	case err := <-stageDone:
-		if err != nil {
-			t.Fatalf("Stage after barrier release: %v", err)
+		if err == nil {
+			t.Fatal("Stage candidate published after Commit")
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("Stage did not finish after clone barrier was released")
 	}
-	if err := tx.Commit(); err != nil {
-		t.Fatalf("Commit after Stage completed: %v", err)
-	}
 	state, cleanupComplete = tx.LifecycleStatus()
 	if state != AutomationOwnedReferenceTransactionCommitted || !cleanupComplete {
-		t.Fatalf("lifecycle after successful Commit = (%s, %v), want (committed, true)", state, cleanupComplete)
+		t.Fatalf("lifecycle after late candidate cleanup = (%s, %v), want (committed, true)", state, cleanupComplete)
+	}
+	value, version, err := cell.Read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value.VARTYPE != AutomationVTUnknown || version != 0 {
+		t.Fatalf("cell after rejected late candidate = (%#x, version %d), want original object and version 0", value.VARTYPE, version)
+	}
+	if err := CloseOwnedAutomationValue(value); err != nil {
+		t.Fatal(err)
 	}
 	if err := cell.Close(); err != nil {
 		t.Fatal(err)
