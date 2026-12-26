@@ -3896,3 +3896,23 @@ Plan entry is recorded in `docs/DEVELOPMENT_PLAN.md`; this status entry records 
 | Focused/full local tests | 0% | 0% | Not run |
 
 Implementation commit: `d8ed5868b6b31552dbcf6ec2765160e90e7c47cd`; regression-test commit: `fee5e40ccffbef83363aa40eb800483d46503302`.
+
+
+## 2026-12-26 — Minimum-Long and VT_DISPATCH retry follow-up
+
+- [x] Corrected the minimum Long Error path: the expression evaluator represents unary `-2147483648` as a LongLong intermediate; `builtinError` now checks that integral intermediate against signed Long bounds before mapping HRESULTs. Values outside Long still overflow.
+- [x] Corrected VT_DISPATCH alias writeback retry: a failed caller callback no longer releases the decoded pending interface or marks the ByRef argument complete. Retry reuses the retained value and does not repeat native decoding/AddRef. Scope Close cleans pending state if no retry occurs.
+- [x] Updated the retry candidate condition so internal cell publication and caller-storage writeback are tracked as distinct milestones.
+- [x] Reused existing tests: `TestBuiltinErrorFunctionLookupAndLastRaisedError`, `TestBuiltinErrorDollarAndHRESULTLookup`, and `TestBuildNativeDISPPARAMSNonNullInterfaceAliasRetriesWritebackWithoutExtraAddRef`. No new test files.
+- [ ] Run focused tests on Windows/amd64 and interpreter, then `go test ./...`. Tests were not run in this session; no pass is claimed. Ignore CI/Actions.
+- [ ] Obtain the other 114 failure diagnostics from the reported run; only three were included.
+
+| Item | Code progress | Verification | Status |
+|---|---:|---:|---|
+| Minimum signed Long Error and Error$ | 100% | 0% | Implemented on main |
+| VT_DISPATCH caller writeback retry | 100% | 0% | Implemented on main |
+| VT_UNKNOWN retry shared behavior | 100% code path | 0% | Await focused test |
+| Remaining 114 failures | 0% | 0% | Await diagnostics |
+| Focused/full local tests | 0% | 0% | Not run |
+
+Commits: `6b87c5c1efaa5167cada9bf6666c489e18bc538f`, `8615c15e375cb12346b55582c261b8bdfe1eaa84`.
