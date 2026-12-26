@@ -4441,3 +4441,27 @@ No Go tests were run in this GitHub editing session. Do not treat these changes 
 - **Implemented:** successful explicit Binary Seek preserves the last completed Get/Put Loc while still moving the physical cursor; zero-byte Get clears incomplete-Get EOF state without publishing a new Loc.
 - **Scope:** Binary mode only; Random and sequential behavior unchanged.
 - **Validation:** pending user-local focused and full Go test runs. No test-pass claim; CI results ignored.
+
+
+## 2026-12-26 — Reconcile latest Binary read-only Seek failure report
+
+Latest user-provided summary: `go test ./... -json -timeout=300s` reports 41 failing tests and retains `TestBinarySeekDoesNotExtendReadOnlyFile`, but does not include the assertion/error text or the tested checkout SHA.
+
+### Current-main source audit
+
+- `internal/interpreter/builtin_file_io.go`: `extendVBAFileForSeek` returns without resizing when access is `VBAFileRead`; explicit Binary Seek still repositions the provider cursor and sets `binaryLocPreserved`, so Loc remains the last completed Get/Put position.
+- The existing `TestBinarySeekDoesNotExtendReadOnlyFile` asserts that a read-only Binary Seek to byte 9 leaves LOF at 4, preserves Loc at 3, moves the physical cursor to offset 8, and leaves EOF false.
+- `internal/interpreter/binary_file_io.go`: successful/partial Binary Get/Put paths publish consumed-byte progress and clear the preservation guard; zero-byte Get preserves Loc and clears the incomplete-Get EOF state.
+- These source paths appear consistent with the checked-in regression's expected contract. The supplied summary alone does not identify which assertion failed, so no production change is justified yet.
+
+### Progress / next action
+
+| Work item | Source/test review | Runtime verification | Status |
+|---|---:|---:|---|
+| Read-only Binary Seek must not extend file | 100% | Pending | Existing implementation appears correct |
+| Loc remains last completed Get/Put position after explicit Seek | 100% | Pending | Implemented on main |
+| Zero-byte Binary Get preserves Loc and clears incomplete-Get EOF | 100% | Pending | Implemented on main |
+| Identify the exact failing assertion and tested HEAD | 0% | 0% | Blocking |
+| Remaining 40 reported failures | No diagnostics supplied | 0% | Await complete failure output |
+
+Next, run the focused test `go test ./internal/interpreter -run '^TestBinarySeekDoesNotExtendReadOnlyFile$' -count=1 -v` against the exact current `main` checkout (`815d032582e5fca40a207c4a66317b967e95213a` or a descendant). If it fails, retain the complete assertion output and report `git rev-parse HEAD` and `git status --short`; then fix the demonstrated source or fixture issue in the existing file-I/O module tests. After that, collect all remaining failure diagnostics. No Go tests were run in this GitHub editing session. CI/Actions are ignored.
