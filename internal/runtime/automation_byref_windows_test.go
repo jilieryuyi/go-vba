@@ -953,6 +953,11 @@ func TestNativeAutomationByRefVariantMarshalsMixedCOMArray(t *testing.T) {
 			array := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
 			if array != arrayPointer { t.Fatalf("VariantClear array pointer=%#x", array) }
 			if hr := safeArrayDestroyCall(array); int32(uint32(hr)) < 0 { return hr }
+		} else if layout.vt == uint16(AutomationVTDispatch) || layout.vt == uint16(AutomationVTUnknown) {
+			// VariantClear releases the temporary VARIANT's interface
+			// reference after SafeArrayPutElement has copied its own reference.
+			pointer := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
+			if pointer != 0 { nativeCOMReleaseCall(3, pointer) }
 		}
 		layout.vt = uint16(AutomationVTEmpty)
 		clear(layout.unionBytes())
@@ -1304,6 +1309,10 @@ func TestNativeAutomationByRefBuilderRetainsFailedOwnedSnapshotCleanup(t *testin
 	if len(cell.pending) != 0 {
 		t.Fatalf("pending owners after retry = %d, want 0", len(cell.pending))
 	}
+	// The source was configured to make its first snapshot fail too. Only
+	// the snapshot cleanup is under test now; allow the adopted source owner
+	// to close normally when the cell itself is released.
+	source.failClose = false
 	if err := cell.Close(); err != nil {
 		t.Fatalf("close source cell: %v", err)
 	}
