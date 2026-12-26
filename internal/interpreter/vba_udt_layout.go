@@ -1083,7 +1083,10 @@ func (layout VBAUDTStreamLayout) DecodeRandomWithCodec(data []byte, codec VBAFil
 	// payloads. Treat a UDT containing one as a decode transaction: publishing
 	// a consumed prefix after a later member fails would expose a record whose
 	// dynamic member was already accepted but whose enclosing value is invalid.
-	containsDynamicArray := vbaUDTStreamLayoutContainsDynamicArray(validated)
+	// Inspect the caller-owned declaration before constructor normalization. The
+	// validated snapshot is used for decoding, but normalization of nested
+	// declarations must not erase the parent's transactional failure contract.
+	containsDynamicArray := vbaUDTStreamLayoutContainsDynamicArray(layout)
 	offset := 0
 	for _, field := range validated.Fields {
 		if offset > len(data) { return nil, 0, fmt.Errorf("VBA UDT stream %s.%s: invalid stream offset", layout.Name, field.Name) }
