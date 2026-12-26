@@ -10470,3 +10470,20 @@ No CI/Actions results were consulted.
 | Focused/full Go tests | 0% | Not run in this GitHub editing environment |
 
 No CI/Actions results were consulted.
+
+## 2026-12-26 — Preserve parent ownership until child cleanup is complete
+
+- [x] Changed CloseOwnedSubtree to close the parent against new dispatches but defer releasing its local cells whenever any child Environment remains incomplete. A later independent pass retries the child first, then releases the parent.
+- [x] Kept ordinary procedure activation cleanup scoped to its own frame rather than recursively draining arbitrary descendants. This avoids turning concurrent class-cycle unwinding into a competing subtree teardown.
+- [x] Extended the existing deferred-child-retry regression to include a parent-owned object and assert that neither the failed child nor the parent owner is released in the first pass; both are released after the later retry.
+- [ ] Verify TestFailedClassInitializeCleanupFailureIsRetriedByContextClose, TestClassTerminateCreatesStaticLocalAndCleanupRetriesWithoutReentry, TestThreeMutuallyOwnedClassInstancesUnwindWithConcurrentRoots, and adjacent lifecycle tests.
+- [ ] Run focused Environment/Class tests and full go test ./... -json -timeout=300s locally. Go tests are not run in the GitHub editing environment; ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Parent-local cleanup waits for all child scopes | 100% | Code and regression committed; tests pending |
+| Activation cleanup avoids cross-scope recursive retry | 100% | Code committed; cycle regression pending |
+| Constructor and termination cleanup retry paths | 100% | Awaiting local regression execution |
+| Focused/full Go tests | 0% | Not run in this GitHub editing environment |
+
+No CI/Actions results were consulted.
