@@ -11811,3 +11811,18 @@ The newly supplied report is byte-for-byte equivalent in its three retained fail
 Host typed-array cleanup remains at AddRef=11 / Release=8 with replacement A/B attempts 3/2. Class_Initialize remains at field A/B attempts 3 each, Static A/B 4 each, and duplicate early Static cleanup. No new ownership evidence was obtained for either failure in this pass.
 
 No production source or test code was changed and no local Go test command was run in this GitHub-only investigation pass.
+
+
+## 2026-12-26 — Fix indexed class Property Get probing during ByRef l-value resolution
+
+### I. Root cause found and production fix committed
+
+- [x] Root cause: `resolveLValueCached` checks `classArrayFieldElementCell` before `classIndexedPropertyCell` for a member-call l-value. The array-field helper previously called `instance.memberCell(name).currentValue()` for every member name. For a Property Get, `memberCell` dispatches `ReadMember(name)` with zero supplied indexes. An indexed Property Get therefore failed with Error 449 ("omitted required parameter index") before the correctly indexed proxy could be constructed.
+- [x] Fix: `classArrayFieldElementCell` now checks the class's declared field-access table first and returns unhandled for non-fields. Only a real field is probed for Array kind; indexed Property Get resolution then reaches `classIndexedPropertyCell` with its evaluated index arguments.
+- [x] Existing regression test retained in `internal/interpreter/class_byref_test.go`: `TestClassMethodByRefForwardsAliasedIndexedPropertyArguments`; no duplicate test file added.
+- [ ] Verify with local `go test ./internal/interpreter -run TestClassMethodByRefForwardsAliasedIndexedPropertyArguments -count=1`, then full `go test ./... -json -timeout=300s`.
+- [ ] Confirm the class `fieldAccess` table contains only declared fields (not methods/properties) across registration paths; if not, replace the guard with an explicit field-declaration lookup.
+- [ ] The two independent ownership failures remain unresolved: Host typed-array CAS cleanup and failed Class_Initialize cleanup retry ordering.
+
+Production fix commit: `22f6ba79f1ad866220dc03fbdc903b480de4328e`.
+No local Go test command was run in this GitHub editing session; the fix is committed but not yet verified by the supplied test runner.
