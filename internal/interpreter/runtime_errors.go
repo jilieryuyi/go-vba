@@ -49,14 +49,12 @@ func MapExecutionError(err error) *runtime.RuntimeError {
 	}
 	var host *runtime.HostError
 	if errors.As(err, &host) && host.Number != 0 {
-		mapped := runtime.MapError(err)
-		if mapped != nil && host.Cause != nil {
-			// The provider's explicit VBA metadata is authoritative, but the
-			// public Cause should remain the provider's original failure rather
-			// than the interpreter's contextual fmt.Errorf wrapper.
-			mapped.Cause = host.Cause
-		}
-		return mapped
+		// runtime.MapError preserves the complete wrapper chain while keeping
+		// the provider's original cause text. Do not replace RuntimeError.Cause
+		// with host.Cause here: AutomationExceptionError (and any surrounding
+		// adapter/join context) may carry metadata that must remain discoverable
+		// through errors.As, including EXCEPINFO and the original HRESULT.
+		return runtime.MapError(err)
 	}
 
 	number, classified := interpreterErrorNumber(err)
