@@ -1556,7 +1556,7 @@ func TestClassDefaultPropertyLetAndSetBindNamedByRefIndexArguments(t *testing.T)
 				&ast.ProcedureDeclaration{
 					Kind: ast.PropertyGetProcedure, Name: "Item", Access: ast.PublicAccess,
 					ReturnType: longType,
-					Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByRef}},
+					Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
 					Body: parseStatementsForContext("Item = stored"),
 				},
 				&ast.ProcedureDeclaration{
@@ -1617,7 +1617,7 @@ func TestClassDefaultPropertyLetAndSetBindNamedByRefIndexArguments(t *testing.T)
 				&ast.ProcedureDeclaration{
 					Kind: ast.PropertyGetProcedure, Name: "Item", Access: ast.PublicAccess,
 					ReturnType: objectType,
-					Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByRef}},
+					Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
 					Body: parseStatementsForContext("Set Item = stored"),
 				},
 				&ast.ProcedureDeclaration{
