@@ -8312,9 +8312,10 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 					labels     map[string]int
 				}
 				sources := make([]resumeSource, 0, 5)
-				if len(frame.resumeState.procedureStatements) > 0 {
-					sources = append(sources, resumeSource{frame.resumeState.procedureStatements, frame.resumeState.procedureLabels})
-				}
+				// Prefer the stream currently executing the handler. It is the
+				// activation that owns this Resume and may be newer than snapshots
+				// retained in shared recovery state by nested procedure/scope swaps.
+				sources = append(sources, resumeSource{frame.statements, frame.labels})
 				if frame.procedureStatements != nil {
 					sources = append(sources, resumeSource{frame.procedureStatements, frame.procedureLabels})
 				}
@@ -8324,12 +8325,12 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 					}
 					// GoSub resolves procedure-wide nested labels against the
 					// live owner statement stream. Keep the same fallback for
-					// Resume: an owner can retain the correct executable stream
-					// even when its immutable snapshot was inherited from a
-					// different activation or is stale after a scope swap.
+					// Resume when a borrowed frame carries the owning namespace.
 					sources = append(sources, resumeSource{scope.statements, scope.labels})
 				}
-				sources = append(sources, resumeSource{frame.statements, frame.labels})
+				if len(frame.resumeState.procedureStatements) > 0 {
+					sources = append(sources, resumeSource{frame.resumeState.procedureStatements, frame.resumeState.procedureLabels})
+				}
 				found := false
 				for _, source := range sources {
 					target, ok := source.labels[statementLabelKey(resume.label)]
