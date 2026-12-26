@@ -12449,3 +12449,24 @@ Latest user-provided local run: `go test ./... -json -timeout=300s` timed out af
 |---|---:|---:|---|
 | Host stage failed-Release handoff regression | 100% | 0% | Added, pending execution |
 | End-to-end typed object array CAS conflict | Existing regression | 0% | Root cause still unconfirmed |
+
+
+## 2026-12-26 — Reconcile Error negative-Long protocol expectations
+
+- [x] Reviewed the current MS-VBAL protocol test comment: `ErrorNumber` is Let-coerced to Long and negative Long values are valid; the earlier negative-input rejection list contradicted that stated contract.
+- [x] Updated `TestVBAErrorFunctionProtocolCases` to assert application-defined fallback text for `Error(-1)`, `Error(-2147221493)`, and `Error(-2147483648)`, while retaining rejection checks for values outside signed Long range and invalid argument forms.
+- [x] Kept the implementation's signed-32-bit unknown-HRESULT fallback, including `Error$` through the shared builtin.
+- Commit: `77758563238a025134a268f8e00408ed2af289d7`.
+- [ ] Run the focused Error protocol and Error$ tests. This is a specification-alignment correction; no Go test was executed here.
+
+### Latest user test report follow-up
+
+- [ ] Host typed-object-array CAS conflict remains unresolved: replacement-a has 5 clone attempts but only 5 Release attempts despite one injected failure; replacement-b's failed Release is retried. The isolated stage teardown regression was added previously, but the latest report does not identify it as failing.
+- [ ] Investigate `TestThreeMutuallyOwnedClassInstancesUnwindWithConcurrentRoots`: the latest report shows `Class_Terminate CycleNode2: unknown VBA procedure` during concurrent root release. The class modules in the test declare `Class_Terminate`; trace concurrent class termination dispatch and per-instance module/procedure lookup before changing synchronization.
+- Latest user-reported full-suite baseline: 120 failures, timed out after 5m15s. CI/Actions results are excluded; no local Go test execution is claimed.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Error negative signed-Long fallback protocol | 100% | 0% | Test contract aligned to MS-VBAL comment; pending run |
+| Host typed-object-array CAS Release imbalance | Existing fixes + isolated stage regression | 0% | Still open |
+| Concurrent mutually-owned class teardown | Diagnosis pending | 0% | Newly surfaced failure |
