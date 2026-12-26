@@ -151,7 +151,7 @@ func TestInvokePublicProcedureRejectsReferencesOutsideNonMissingByRef(t *testing
 	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
 		procedure("ConsumeValue", ast.SubProcedure, []*ast.Parameter{{Name: "value", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}}}, nil, ""),
 		procedure("ConsumeOptional", ast.SubProcedure, []*ast.Parameter{{Name: "value", Passing: ast.ByRef, Optional: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}}}, nil, ""),
-		procedure("ConsumeMany", ast.SubProcedure, []*ast.Parameter{{Name: "items", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}}}, nil, ""),
+		procedure("ConsumeMany", ast.SubProcedure, []*ast.Parameter{{Name: "items", Passing: ast.ByVal, ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}}}, nil, ""),
 	}}); err != nil {
 		t.Fatal(err)
 	}
@@ -625,7 +625,7 @@ func TestSourceLevelProjectQualifiedCallsReuseNamedOptionalAndParamArrayBinding(
 	}, nil, "OptionalProbe = IsMissing(value)")
 	probe := procedure("Probe", ast.FunctionProcedure, []*ast.Parameter{
 		{Name: "first", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
-		{Name: "rest", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		{Name: "rest", Passing: ast.ByVal, ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 	}, &ast.TypeReference{Name: "Long"}, "Probe = first + rest(0) + rest(1)")
 	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{named, optionalProbe, probe}}); err != nil {
 		t.Fatal(err)
@@ -2133,10 +2133,10 @@ func TestInvokePublicProcedurePacksParamArrayValues(t *testing.T) {
 	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
 		procedure("SumValues", ast.FunctionProcedure, []*ast.Parameter{
 			{Name: "offset", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
-			{Name: "values", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+			{Name: "values", Passing: ast.ByVal, ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 		}, &ast.TypeReference{Name: "Long"}, "SumValues = offset + values(0) + values(1)"),
 		procedure("ArrayLength", ast.FunctionProcedure, []*ast.Parameter{
-			{Name: "values", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+			{Name: "values", Passing: ast.ByVal, ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 		}, &ast.TypeReference{Name: "Long"}, "ArrayLength = UBound(values) + 1"),
 	}}); err != nil {
 		t.Fatal(err)
@@ -2175,7 +2175,7 @@ func TestInvokePublicProcedureRejectsInvalidParamArrayArguments(t *testing.T) {
 	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
 		procedure("Collect", ast.SubProcedure, []*ast.Parameter{
-			{Name: "values", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+			{Name: "values", Passing: ast.ByVal, ParamArray: true, IsArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
 		}, nil, ""),
 		procedure("NoArray", ast.SubProcedure, []*ast.Parameter{
 			{Name: "value", Passing: ast.ByVal},
