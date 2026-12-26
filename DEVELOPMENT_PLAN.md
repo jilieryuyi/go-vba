@@ -12792,3 +12792,10 @@ Latest user-supplied local result: `go test ./... -json -timeout=300s` failed wi
 - [x] Rechecked internal/runtime/errors.go: wrapped HostError mapping preserves HostError.Cause for Cause.Error() and the complete outer chain for errors.Is/errors.As.
 - [ ] User test workspace must be synchronized to 59fddec2eee246ceac8a0048fc60e907c3557ecb and the focused regressions rerun before treating these identical diagnostics as current source failures.
 - No source changes in this follow-up: the live main source already contains both fixes and the runtime regression test. The repeated output is consistent with testing a pre-fix checkout. No local Go tests were run here; no test pass is claimed. CI/Actions were not consulted.
+## 2026-12-26 — Put/Get/Seek unopened-file error classification
+
+- [x] Fixed executePutFile, executeGetFile, and executeSeekFile to wrap ErrBadFileNumber when the evaluated file number is not open.
+- [x] Preserved preflight ordering: Put checks before evaluating the data expression; Get checks before evaluating position/target; Seek checks before evaluating its position.
+- [x] Reused the existing regression tests TestPutRejectsUnopenedFileBeforeEvaluatingDataExpression, TestGetRejectsUnopenedFileBeforeResolvingTarget, and TestSeekRejectsUnopenedFileBeforeEvaluatingPosition in builtin_file_io_test.go; no new test file created.
+- [ ] Run the three focused regressions, interpreter package, and full suite.
+- Implementation committed as ab0fb3bb6329b273d24be72f32033ab96eddeea5. The user's latest baseline is 97 failures; this fix addresses the three newly reported cases only. No local Go test execution is available in this session, so tests are not claimed as passing. CI/Actions were not consulted.
