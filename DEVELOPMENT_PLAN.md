@@ -12973,3 +12973,36 @@ Latest user-provided local command: `go test ./... -json -timeout=300s`. It exit
 | CI/Actions | — | — | — | Explicitly ignored |
 
 **Verification boundary:** no Go tests were run in this GitHub editing session. No test pass is claimed.
+
+
+## 2026-12-26 — Go standard-library test dependency also loses cache artifacts
+
+Latest user-provided local command: `go test ./... -json -timeout=300s`. It exited before any test case ran (zero failed cases). The package-level error is in the Go installation itself:
+- `C:\\Program Files\\Go\\src\\testing\\internal\\testdeps\\deps.go:26`: importing standard-library `time` fails because the generated archive `E:\\go-build\\d8\\...-d` is missing.
+
+### AY. Establish the effective Go cache configuration before further source work
+
+- [x] Identified the failure as occurring in the installed Go toolchain's `testing/internal/testdeps`, not in repository source.
+- [x] Compared with AV/AW/AX: the missing cache artifacts have appeared while importing `io/fs`, `strings`, and now `time`; the latest path still resolves under `E:\\go-build`. This cross-package/toolchain pattern is consistent with an unavailable or externally cleaned build cache.
+- [x] No repository production code or tests changed. No source-level regression can be inferred from this output.
+- [ ] Before another test run, capture the actual process and Go-configured cache values in the same shell that launches the test: `$env:GOCACHE` and `go env GOCACHE`. The configured value must not be `E:\\go-build` when testing the isolated-cache hypothesis.
+- [ ] Use a single PowerShell session and an explicit process environment; verify the output before invoking Go:
+  `$cache = Join-Path $env:LOCALAPPDATA 'go-vba-build-cache'`
+  `New-Item -ItemType Directory -Force -Path $cache | Out-Null`
+  `$env:GOCACHE = $cache`
+  `Write-Host "Process GOCACHE=$env:GOCACHE"`
+  `Write-Host "Go GOCACHE=$(go env GOCACHE)"`
+  `if ((go env GOCACHE) -ne $cache) { throw "Go is not using the isolated cache" }`
+  `go test ./... -json -timeout=300s`
+- [ ] If the test harness launches Go in a separate process or overrides environment variables, configure that runner's environment directly; a variable set only in an unrelated interactive shell will not affect it. Return the two printed cache paths with the test output.
+- [ ] If Go confirms the isolated path but missing artifacts continue, collect `go version`, `go env GOCACHE GOMODCACHE GOPATH GOROOT GOOS GOARCH`, free space on the selected volume, and check concurrent Go processes plus antivirus/cleanup tools. Consider a clean Go toolchain reinstall only after confirming cache configuration and filesystem stability; do not change project imports or Go module version.
+- [ ] Once `go test` gets past toolchain compilation, resume focused package tests and then the full suite. CI/Actions remain explicitly ignored.
+
+| Work item | Diagnosis | Repository source changes | Local verification | Status |
+|---|---:|---:|---:|---|
+| Go testdeps `time` import failure | 100% | 0% (toolchain/cache issue; no repo defect evidenced) | 0% | Cache artifact missing |
+| Effective isolated cache configuration | 0% | — | 0% | Must be printed and verified in the test-launching process |
+| Focused/full Go test suites | 0% | — | 0% | Not reached; zero tests executed |
+| CI/Actions | — | — | — | Explicitly ignored |
+
+**Verification boundary:** no Go tests were executed in this GitHub editing session. No test pass is claimed.
