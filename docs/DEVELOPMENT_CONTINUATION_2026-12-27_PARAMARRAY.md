@@ -163,3 +163,17 @@ go list ./...
 If the Go version is below 1.23, use Go 1.23+; if `GOTOOLCHAIN` is `auto`, check whether toolchain download is blocked by the configured proxy/network. If `go list` fails, its raw diagnostic is the next actionable error. A zero-failure summary is not enough to infer or patch an interpreter defect.
 
 No source or test logic is changed in this follow-up. CI/Actions remain out of scope.
+
+
+## 2026-12-27 — Reproducible diagnostic script committed
+
+Added `scripts/diagnose-go-tests.ps1` (commit `49c05b20eb51942cb4ed7012ea47c781e8c37cd6`). It captures checkout identity/status, Go version and toolchain environment, `go list ./...`, compile-only `go test -x`, the current focused ParamArray regression, and the full suite in plain verbose mode. Every command's combined output and exit code are saved separately under a timestamped temporary directory.
+
+Run from repository root after pulling latest `main`:
+
+```powershell
+git pull --ff-only origin main
+powershell -ExecutionPolicy Bypass -File .\\scripts\\diagnose-go-tests.ps1
+```
+
+Share `checkout.log` and the generated `*.log` / `*.exit` files (or their complete contents). This avoids relying on the test-result summarizer, which currently reports exit 1 while dropping all package/process output. Do not change interpreter source based solely on that summary. CI/Actions remain ignored.
