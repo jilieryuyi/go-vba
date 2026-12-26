@@ -6607,7 +6607,8 @@ func TestRandomGetUDTStreamTruncationPreservesDestination(t *testing.T) {
 	if len(lexDiagnostics) != 0 { t.Fatalf("lexer diagnostics: %+v", lexDiagnostics) }
 	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
 	if len(parseDiagnostics) != 0 { t.Fatalf("parser diagnostics: %+v", parseDiagnostics) }
-	if err := ctx.Execute(statements); err == nil { t.Fatal("truncated UDT Get unexpectedly succeeded") }
+	getErr := ctx.Execute(statements)
+	if getErr == nil { t.Fatal("truncated UDT Get unexpectedly succeeded") }
 	got, err := ctx.Variables.Get("record")
 	if err != nil { t.Fatal(err) }
 	first, _ := got.Field("First")
@@ -6615,7 +6616,7 @@ func TestRandomGetUDTStreamTruncationPreservesDestination(t *testing.T) {
 	second, _ := got.Field("Second")
 	secondValue, secondValueErr := second.Uint64()
 	if firstValue != 77 || secondValueErr != nil || secondValue != 88 {
-		t.Fatalf("truncated Get changed destination: (%d, %d), want (77, 88); Byte err=%v; Get err=%v; incomplete=%v; Loc=%d; stream bytes=%v", firstValue, secondValue, secondValueErr, err, ctx.openFiles[203].lastGetIncomplete, ctx.openFiles[203].lastLoc, fs.files["stream-truncated.dat"].data)
+		t.Fatalf("truncated Get changed destination: (%d, %d), want (77, 88); Byte err=%v; Get err=%v; incomplete=%v; Loc=%d; stream bytes=%v", firstValue, secondValue, secondValueErr, getErr, ctx.openFiles[203].lastGetIncomplete, ctx.openFiles[203].lastLoc, fs.files["stream-truncated.dat"].data)
 	}
 	if !ctx.openFiles[203].lastGetIncomplete {
 		t.Fatal("truncated Random Get did not mark the last Get incomplete")
