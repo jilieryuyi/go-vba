@@ -9762,3 +9762,22 @@ No CI/Actions results were consulted.
 | Focused/adjacent/full Go verification | Not run in this environment | 0% |
 
 No source code changed in this reconciliation entry. No CI/Actions results were consulted.
+## 2026-12-26 — Fix validated ParamArray rejection in class Host binding (170-failure report)
+
+- [x] Recorded the new user-reported baseline: 170 failures. The three visible failures are the two valid ParamArray ByRef alias cases rejected with `ParamArray must be the final ByVal Variant parameter`, and the named-ParamArray negative case receiving an obsolete `unknown named argument` diagnostic.
+- [x] Fixed `classInstance.bindHostMemberArguments`: ordinary procedure signatures are already validated by `validateProcedureParameters`, which returns the valid `paramArrayIndex`. The subsequent per-parameter loop incorrectly treated any non-negative `paramArrayIndex` as a duplicate ParamArray declaration, rejecting every valid ParamArray. It now verifies that the current ParamArray declaration matches the prevalidated index (`paramArrayIndex != i`) and preserves the Property Let/Set prohibition.
+- [x] Removed the early special-case check that translated a named ParamArray argument into `unknown named argument`. Named arguments for ParamArray procedures are now rejected by the shared `planHostProcedureArgumentPositions` validator, which produces the consistent `named arguments are not valid for ParamArray procedure` diagnostic before any Host ByRef reference is read.
+- [ ] Run `TestHostByRefAliasWithParamArrayExtras`, `TestHostByRefAliasWithEmptyParamArray`, and `TestHostByRefAliasRejectsNamedParamArrayBeforeReadingReferences`.
+- [ ] Run adjacent class positional/named argument, Optional-before-ParamArray, ByRef alias read/write, Property Let/Set ParamArray rejection, and Host no-read-on-preflight-error tests.
+- [ ] Run focused interpreter tests and `go test ./... -json -timeout=300s` locally. GitHub editing environment cannot execute Go tests; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Valid class Host ParamArray declaration | Removed false duplicate-index rejection after shared signature validation | 98% code |
+| Named ParamArray diagnostic and preflight | Delegated to shared planner; invalid calls rejected before Host reference reads | 98% code |
+| Focused/adjacent/full Go verification | Not run in this environment | 0% |
+
+Commit:
+- 882debcb — honor validated ParamArray in class Host binding.
+
+No CI/Actions results were consulted.
