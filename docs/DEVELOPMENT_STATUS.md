@@ -4516,3 +4516,21 @@ Change on main:
 Commit: 6f40ab73 — preserve Binary Loc across Seek retries.
 
 No Go tests were run in this GitHub editing session. Runtime verification pending; CI/Actions ignored.
+
+
+## 2026-12-26 — Recheck repeated Binary Loc retry failures
+
+Latest user-local report again contains the same three failures: Binary Loc becomes 8 after a successful retry although the tests expect the prior published values 3 or 2. The reported assertions and values are unchanged from the preceding run.
+
+Rechecked main at d3dfa0e3ca926a78c496a85dede3ddb7bc47edad. In SeekFileNumber, the successful explicit Binary Seek path now updates lastLoc only when binaryLocPreserved is false, then leaves binaryLocPreserved true. The preceding failure paths set binaryLocPreserved true. Loc returns lastLoc directly whenever that flag is true. Thus, for the reported retry sequence, this exact source path cannot change lastLoc to the provider cursor on retry.
+
+No additional production edit was made: changing the same branch again without the exact local revision or a differing test fixture would be speculative. The repeated output strongly indicates that the local checkout is not running the current main source, or that the local test/source differs from the repository version. This remains unconfirmed until the local HEAD and worktree are supplied.
+
+Required next diagnostics from the user's checkout:
+- `git fetch origin`
+- `git rev-parse HEAD`
+- `git status --short`
+- `git log -5 --oneline`
+- `git show origin/main:internal/interpreter/builtin_file_io.go` around the successful Binary Seek branch, or simply fast-forward main and rerun the three focused tests.
+
+No Go tests were run in this GitHub editing session. CI/Actions ignored. The 38 omitted failures remain unclassified.
