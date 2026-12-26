@@ -845,7 +845,22 @@ func (c *EvaluationContext) arrayElementCellFromBaseCached(name string, base *va
 			if err != nil {
 				return runtime.Variant{}, err
 			}
-			return array.ArrayAt(copied)
+			element, readErr := array.ArrayAt(copied)
+			// An uncached l-value read owns the array snapshot returned by
+			// currentValue. ArrayAt creates a second, independently-owned
+			// element snapshot, so release the temporary parent after reading.
+			// A traversal cache retains its parent snapshot for sibling reads.
+			if cache != nil && cache.active {
+				return element, readErr
+			}
+			parentCloseErr := c.closeTransactionSnapshot(array, "array element read")
+			if readErr != nil {
+				return runtime.Variant{}, errors.Join(readErr, parentCloseErr)
+			}
+			if parentCloseErr != nil {
+				return runtime.Variant{}, errors.Join(closeOwnedObjectReferencesSafely(element), parentCloseErr)
+			}
+			return element, nil
 		},
 		writeValue: func(value runtime.Variant, kind ast.AssignmentKind) (resultErr error) {
 			array, err := currentLValueValue(base, cache)
