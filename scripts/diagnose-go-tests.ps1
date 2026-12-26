@@ -14,26 +14,45 @@ function Invoke-Captured {
     )
 
     $logPath = Join-Path $OutputDirectory ($Name + ".log")
+    $stdoutPath = Join-Path $OutputDirectory ($Name + ".stdout.log")
+    $stderrPath = Join-Path $OutputDirectory ($Name + ".stderr.log")
+    $exitPath = Join-Path $OutputDirectory ($Name + ".exit")
     $resolved = Get-Command $Executable -ErrorAction SilentlyContinue
+
     if ($null -eq $resolved) {
         $exitCode = 127
-        $capturedOutput = "ERROR: executable not found on PATH: $Executable"
+        $stdoutText = ""
+        $stderrText = "ERROR: executable not found on PATH: $Executable"
     } else {
         try {
+            Set-Content -Encoding UTF8 -Path $stdoutPath -Value ""
+            Set-Content -Encoding UTF8 -Path $stderrPath -Value ""
             $global:LASTEXITCODE = 0
-            & $resolved.Source @Arguments *> $logPath
+            & $resolved.Source @Arguments 1> $stdoutPath 2> $stderrPath
             $exitCode = $LASTEXITCODE
             if ($null -eq $exitCode) { $exitCode = 1 }
-            $capturedOutput = Get-Content -Raw $logPath -ErrorAction SilentlyContinue
+            $stdoutText = Get-Content -Raw $stdoutPath -ErrorAction SilentlyContinue
+            $stderrText = Get-Content -Raw $stderrPath -ErrorAction SilentlyContinue
         } catch {
             $exitCode = 1
-            $capturedOutput = ($_ | Out-String)
-            $capturedOutput | Set-Content -Encoding UTF8 $logPath
+            $stderrText = ($_ | Out-String)
+            $stdoutText = Get-Content -Raw $stdoutPath -ErrorAction SilentlyContinue
+            $stderrText | Set-Content -Encoding UTF8 $stderrPath
         }
     }
-    ("COMMAND: {0} {1}`r`nEXIT_CODE={2}`r`n{3}" -f $Executable, ($Arguments -join " "), $exitCode, $capturedOutput) | Set-Content -Encoding UTF8 $logPath
-    "EXIT_CODE=$exitCode" | Set-Content -Encoding UTF8 (Join-Path $OutputDirectory ($Name + ".exit"))
-    Write-Host ("{0}: exit {1} (log: {2})" -f $Name, $exitCode, $logPath)
+
+    @(
+        "COMMAND: $($resolved.Source) $($Arguments -join ' ')"
+        "EXIT_CODE=$exitCode"
+        "STDOUT_LOG=$stdoutPath"
+        "STDERR_LOG=$stderrPath"
+        "----- STDOUT -----"
+        $stdoutText
+        "----- STDERR -----"
+        $stderrText
+    ) | Set-Content -Encoding UTF8 $logPath
+    "EXIT_CODE=$exitCode" | Set-Content -Encoding UTF8 $exitPath
+    Write-Host ("{0}: exit {1} (stdout: {2}; stderr: {3})" -f $Name, $exitCode, $stdoutPath, $stderrPath)
 }
 
 @(
@@ -58,6 +77,7 @@ Invoke-Captured -Name "compile-only" -Executable "go" -Arguments @("test", "-x",
 Invoke-Captured -Name "paramarray-focused" -Executable "go" -Arguments @("test", "./internal/interpreter", "-run", "^TestProcedureParamArrayRejectsNamedParamArrayBeforeEvaluation$", "-count=1", "-v")
 Invoke-Captured -Name "argument-planner-focused" -Executable "go" -Arguments @("test", "./internal/interpreter", "-run", "^(TestPlanHostProcedureArgumentPositionsSharesProcedureRules|TestSourceAndHostArgumentPlanningStayInLockstep)$", "-count=1", "-v")
 Invoke-Captured -Name "interpreter-package" -Executable "go" -Arguments @("test", "./internal/interpreter", "-count=1")
+Invoke-Captured -Name "root-package" -Executable "go" -Arguments @("test", ".", "-count=1", "-timeout=300s")
 Invoke-Captured -Name "cleanup-transfer-race-focused" -Executable "go" -Arguments @("test", ".", "-run", "^TestHostArgumentTransactionRejectedCleanup(TransferSerializesWithRetry|RetryAllowsReentrantCallbackWithoutDeadlock)$", "-count=100", "-timeout=300s", "-v")
 Invoke-Captured -Name "windows-recovery-root-focused" -Executable "go" -Arguments @("test", ".", "-run", "^TestWindowsRecoveryLeaseMarkerRootRejectsReplacement$", "-count=1", "-v")
 Invoke-Captured -Name "full-test-json" -Executable "go" -Arguments @("test", "./...", "-json", "-timeout=300s")
