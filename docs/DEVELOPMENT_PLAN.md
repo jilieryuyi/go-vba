@@ -304,3 +304,22 @@ The latest user result again reports only `go test ./... -json -timeout=300s` ex
 | Focused and full-suite verification | Commands prepared | No verifiable output | Pending |
 
 No production or test source was changed in this checkpoint. No Go tests were run remotely and no pass is claimed. CI/Actions remain ignored.
+
+
+## 2026-12-27 — Strengthen StageBatch deferred Clone ordering regression
+
+- [x] Extend the existing `TestAutomationOwnedReferenceStageBatchRetryDoesNotConsumeOlderDeferredCloneScope` in `internal/runtime/automation_owned_reference_test.go`; no additional test file was created.
+- [x] Capture the exact older deferred `AutomationCloneError` identity and its acquisition-order sequence after the initial failed StageBatch.
+- [x] After the peer-authorized retry, assert that the exact older scope remains queued and its acquisition-order sequence is unchanged.
+- [x] Commit the regression strengthening directly to `main` (`8267c1b1837444c90f7ff768c8c29e30ee855c1f`).
+- [ ] Run the focused StageBatch regression and neighboring concurrency tests on the local checkout.
+- [ ] Run the runtime package and full local Go suite after focused tests pass.
+
+| Work item | Repository implementation | Local execution | Status |
+|---|---:|---:|---|
+| Preserve older deferred Clone scope identity | 100% | Pending | Awaiting local run |
+| Preserve acquisition-order metadata | 100% | Pending | Awaiting local run |
+| Focused StageBatch regression verification | Prepared | 0% | Pending |
+| Runtime package and full-suite verification | Prepared | 0% | Pending |
+
+The new assertions are committed but have not been executed in this remote GitHub editing session. No Go test pass is claimed. CI/Actions are ignored.
