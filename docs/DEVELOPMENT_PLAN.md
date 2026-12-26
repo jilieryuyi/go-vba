@@ -9991,3 +9991,18 @@ No Go tests were executed through GitHub source access.
 | Interpreter/typelib/full suites | 0% | 0% | Pending local execution |
 
 **Verification boundary:** Three commits are on `main`; GitHub source integration cannot execute Go tests. No pass is claimed. CI/Actions are ignored.
+
+
+## 2026-12-26 — Reconcile repeated Type Library test report
+
+- [x] Compared the latest user-reported three failures against the current `main` source and test files.
+- [x] Confirmed the reported output is inconsistent with the committed source snapshot:
+  - `typelib.Library.Validate` invokes `validatePropertyAccessorFamilies` before generic member validation; duplicate same-name/same-InvokeKind accessors return the duplicate-member diagnostic. The reported “more than one Property Get accessor” text is no longer present in the current `internal/typelib/model.go`.
+  - `TestRegisterExternalTypeLibraryRejectsUnsupportedConstantAtomically` on `main` constructs `NewEvaluationContext(semantic.ModuleOptions{Explicit: true})`; with this option, an unknown name cannot be silently created as an implicit Variant by `Resolve`.
+  - `resolveVBATypeKind` recognizes registered names in `externalObjectTypes`; registration publishes that index before a later `RegisterModule` call. The module registration validator uses this classifier.
+- [ ] Re-run against current `origin/main`; record `git rev-parse HEAD` and confirm it contains commit `fb605f371339585a0d68945617315b40ea0c47c3` (and subsequent docs commits). If the local checkout is older, fast-forward it before interpreting the three failures.
+- [ ] If any failure persists at that exact HEAD, capture the current source around the failing line and the complete test output; investigate a distinct runtime/build-path issue rather than repeating these already-committed edits.
+- [ ] After confirming the three focused tests, continue with the remaining 197 failures and full suite.
+- [x] No production changes made in this reconciliation pass: current source already contains the corresponding fixes. Avoid duplicate/no-op commits.
+
+**Verification note:** The repeated output still contains the pre-fix diagnostic and does not reflect the committed test setup. The GitHub source API confirms current `main` has the fixes, but cannot run Go tests locally; no test pass is claimed. CI/Actions remain ignored.
