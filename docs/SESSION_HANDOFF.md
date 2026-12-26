@@ -2017,3 +2017,19 @@ Also verify the command is run from the intended repository root and that no wor
 go test ./internal/interpreter -run '^(TestFindStatefulBranchTargetTraversesEveryLexicalBlockKind|TestValidateProcedureLabelTargetsRejectsMissingTargetsInEveryBranchForm)$' -count=1 -v
 ```
 GitHub connector cannot execute Go tests. No pass is claimed. Ignore CI/Actions.
+
+## 2026-12-26 — Reentrant event release / host callback panic follow-up
+
+Latest user report: 199 failures; three retained cases were investigated against live `main`.
+
+Commits:
+- `714ecedef99ebbbcb518e874ff4b20e72675f2aa`: give the Err reset test's `On Error GoTo Handler` fixture a matching `Handler:` label. The test is not intended to test missing-label errors.
+- `6ccf277608300acc786ebb9705001e56518a8d4b`: route host-side event subscriber calls through `invokeEventHandler` inside `invokeExternalEventHandler`, so handler panics become `event handler panic: ...` rather than escaping to the outer host callback panic boundary.
+- `4826b4ebf623acfd7b592b6bb47f7ba96d11014e`: when `ReleaseObject` is called re-entrantly during a class procedure, set `referenceDisposing`, close event ingress immediately, and return; the final `endInvocation` performs deferred disposal. Ordinary direct `dispose()` continues to reject active invocations.
+
+Rationale for event-source release: the first RaiseEvent handler must be able to release its source without invoking later handlers from the stale snapshot, while avoiding destructive teardown of fields used by the still-running `Fire` procedure. The final invocation boundary is the safe teardown point.
+
+Verification:
+- Re-fetched all three edited source files from `main` and checked the expected code is present.
+- No Go tests were run via GitHub integration; no pass is claimed.
+- Next: run the three reported tests, adjacent event dispatch / lifecycle / Err tests, `go test ./internal/interpreter`, then `go test ./...`. Ignore CI/Actions.
