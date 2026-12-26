@@ -5472,6 +5472,21 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 			encoded := append(append([]byte(nil), header...), payload...)
 			decoded, consumed, decodeErr := decodeVBAFileVariantWithCodec(destination, encoded, false, c.currentFileTextCodec())
 			if decodeErr != nil {
+				// The descriptor and the requested payload width may both have
+				// been read successfully even though the decoder discovers that
+				// the encoded scalar is incomplete (for example, a short Boolean
+				// payload). Treat that as an incomplete element too: only the
+				// complete descriptor is consumed.
+				if errors.Is(decodeErr, io.EOF) || errors.Is(decodeErr, io.ErrUnexpectedEOF) {
+					if restoreErr := seekVBAStreamStart(file.stream, payloadStart); restoreErr != nil {
+						return errors.Join(
+							fmt.Errorf("Get: Variant array element %d: %w", index, decodeErr),
+							fmt.Errorf("Get: restore incomplete Variant payload cursor: %w", restoreErr),
+						)
+					}
+					file.lastLoc = payloadStart
+					file.lastGetIncomplete = true
+				}
 				return fmt.Errorf("Get: Variant array element %d: %w", index, decodeErr)
 			}
 			if consumed != len(encoded) {
