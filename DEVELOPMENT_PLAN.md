@@ -12585,3 +12585,16 @@ Latest user-provided local run: `go test ./... -json -timeout=300s` timed out af
 - [x] Confirmed the runtime's existing `TestVBAErrorNumberFromHRESULT` already covers FACILITY_CONTROL overflow/type-mismatch values and zero-code rejection; no duplicate runtime test was added.
 - [ ] Execute `TestErrorFunctionMapsKnownAutomationHRESULTsToVBACatalog`, the Error builtin protocol test, and the interpreter package locally. Source inspection is not a substitute for execution.
 - The three reported HRESULT failures should be rechecked against the committed implementation; the report predates or does not demonstrate execution of the current commit. No test pass is claimed.
+
+
+### Verification command correction
+
+- [x] Confirmed the existing focused test names in the current source: `TestErrorFunctionMapsKnownAutomationHRESULTsToVBACatalog` and `TestVBACVErrAndErrorBuiltins` (the earlier suggested `TestVBABuiltinErrorProtocolCases` name does not exist).
+- [x] Confirmed the related protocol coverage also includes `TestVBAErrorFunctionProtocolCases` in `internal/interpreter/builtin_functions_test.go`.
+- [ ] On the local development host, execute:
+  ```sh
+  go test ./internal/interpreter -run '^(TestErrorFunctionMapsKnownAutomationHRESULTsToVBACatalog|TestVBAErrorFunctionProtocolCases|TestVBACVErrAndErrorBuiltins)$' -count=1
+  go test ./internal/runtime -run '^TestVBAErrorNumberFromHRESULT$' -count=1
+  go test ./internal/interpreter
+  ```
+- [ ] Then run `go test ./...` and report its local result. No local execution is available in this session; CI remains excluded.
