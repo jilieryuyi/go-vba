@@ -14700,3 +14700,18 @@ Commits: `442e3a6a449790594fc904496dc6f7d18308bfd4`, `85dbf5f44eff46e03777f047d8
 
 - [x] Clarify the ReDim injected-failure regression comment and failure message: the contract is durable ownership and eventual release, not that the pending queue must be non-empty at one particular point.
 - Follow-up diagnostic commit: `b1146b6102c85f4e36bbf5a192813efbbd8a72b8`.
+
+## 2026-12-27 — Add phase-level diagnostics for Property Get nested UDT ownership
+
+- [x] Trace the source-level ownership path for a UDT-valued Property Get: the getter assigns into its activation return cell, `invokeProcedureDeclarationWithParent` clones the complete owned graph for the caller, and activation teardown releases the frame-owned graph.
+- [x] Extend the existing `TestPropertyGetUDTTransfersNestedObjectOwnership` in `internal/interpreter/property_test.go` with phase-level outstanding-reference checks around Property Let, both Property Get calls, explicit result closes, and Context.Close. The checks expect exactly one additional graph (three nested object leaves) per live getter result, and require the count to return to the post-Let baseline after each result is closed.
+- [ ] Run the focused Property Get test with `-count=1` and adjacent Function/Property Get UDT ownership tests locally. Use the first failing phase to isolate the ownership boundary before changing production semantics.
+- [ ] Run `go test ./internal/interpreter` and `go test ./...`; ignore CI/Actions.
+
+| Work item | Static diagnosis | Diagnostic coverage | Local verification | Status |
+|---|---:|---:|---:|---|
+| Property Get nested UDT return graph | 100% | 100% | Pending | Instrumented, unverified |
+| Production ownership correction | Not justified yet | N/A | Pending focused result | Open |
+| Existing array transaction preflight corrections | 100% | 100% | Pending latest-main run | Fixed, unverified |
+
+The added checks are relative to the observed post-Let baseline for the three-leaf UDT, so they do not assume how many temporary references the setup itself requires. No production ownership behavior was changed. No Go tests were executed in this remote editing session; no runtime pass is claimed.
