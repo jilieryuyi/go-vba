@@ -9566,3 +9566,23 @@ No Go tests were executed through GitHub source access.
 | interpreter/全量 Go 测试 | 0% | 未验证 | 聚焦通过后执行 |
 
 **版本判断：** 报告中的两条 `t.Fatal(err)` 行与修复前提交 `0d5cb721` 的原始 `SetArrayAt` 调用完全吻合；修复后的 main 已移除这两处调用。此轮不做重复或猜测性代码修改。Go 测试仍需在同步后的本地 checkout 执行；CI/Actions 忽略。
+
+## 2026-12-26 — 修正 Random 固定数组夹具与 Binary Variant String 文件格式
+
+- [x] 排查 `TestRandomGetPutHomogeneousMultidimensionalArrayFromSource`：原测试通过 `Variables.Declare` 注入一个没有声明元素类型的数组，变量元数据将其视为 Variant 元素数组；Random 编码按协议为每个元素写入两字节 Variant 描述符，4 个 Long 因此需要 24 字节，而测试错误地使用 16 字节记录长度并将其当作固定 Long 数组。
+- [x] 将该用例改为真正的源码声明 `Dim matrix(0 To 1, 3 To 4) As Long`，保留二维边界、四个 Long 值、Random Put/Get 和 16 字节固定数组数据宽度；仍在原有 `get_put_file_test.go` 中。
+- [x] 按 MS-VBAL Put 格式修正标量 Variant String：Random 写入 VarType 描述符 + 16-bit 字节长度 + 字符串；Binary 写入 VarType 描述符 + 字符串字节，不带长度前缀。此前 `executePutFile` 对两种模式都传 `random=true`，造成 Binary 多写两个字节。
+- [x] 同步修正 Binary Variant String Get：Binary 模式不读取长度前缀，而根据当前目标 Variant 中预置 String 的长度读取；Random 模式继续从流中读取长度前缀。解码器按文件模式接收正确的 framing 参数。
+- [x] 保留并对齐既有 codec 测试 `TestVBAFileVariantStringUsesModeSpecificLengthDescriptor` 与 `TestVBAFileVariantStringRecordsAdvanceByTheirEncodedByteLength`；源码级 Binary Get/Put 回归继续使用预置的 `"xxxxx"` 目标值。无新增测试文件。
+- [ ] 本地运行 `go test ./internal/interpreter -run 'TestRandomGetPutHomogeneousMultidimensionalArrayFromSource|TestBinaryGetPutDeclaredVariantStringFromSource|TestBinaryGetPutDeclaredVariantStringWithPreSizedDestinationFromSource|TestVBAFileVariantStringUsesModeSpecificLengthDescriptor|TestVBAFileVariantStringRecordsAdvanceByTheirEncodedByteLength' -count=1 -v`。
+- [ ] 聚焦通过后补跑 Random 固定/动态数组、Binary Variant 标量/数组及相邻记录游标测试，再运行 interpreter 包和完整 Go 测试。忽略 CI/Actions。
+
+| 工作项 | 实现/测试调整 | 源码回读 | 本地验证 | 状态 |
+|---|---:|---:|---:|---|
+| Random 多维固定 Long 数组夹具 | 100% | 100% | 0% | 已提交，待本地验证 |
+| Binary 标量 Variant String Put framing | 100% | 100% | 0% | 已提交，待本地验证 |
+| Binary 标量 Variant String Get framing | 100% | 100% | 0% | 已提交，待本地验证 |
+| Random Variant String 长度前缀兼容 | 保持原语义 | 100% | 0% | 待回归 |
+| Interpreter/全量 Go 测试 | 0% | N/A | 0% | 待执行 |
+
+**规范依据：** MS-VBAL Put Statement 及 Microsoft Visual Basic Put 文档规定，Variant String 在 Random 模式带 2 字节长度，Binary 模式不带；Binary Get 的字符串长度由目标 String 宽度决定。此轮据此修正运行时分支，不以修改期望值掩盖协议差异。当前环境不能执行 Go 测试，未声称通过；CI/Actions 忽略。
