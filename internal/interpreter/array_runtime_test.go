@@ -2405,8 +2405,8 @@ func TestObjectArrayReDimPreserveShrinkAndEraseBalanceOwnedReferences(t *testing
 	if _, err := preserved.Object(); err != nil {
 		t.Fatalf("preserved element lost object identity: %v", err)
 	}
-	// ArrayAt returns a borrowed snapshot to this test; close that independently
-	// cloned reference before releasing either owning array.
+	// ArrayAt returns an independently-owned element snapshot; close it
+	// before releasing either owning array.
 	if err := runtime.CloseOwnedObjectReferences(preserved); err != nil {
 		t.Fatalf("release element snapshot: %v", err)
 	}
