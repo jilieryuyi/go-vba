@@ -8705,3 +8705,25 @@ NaN
 | Full local Go suite | Pending | 0% |
 
 **Commits in this checkpoint:** eedb14a5 (use unsigned Byte accessor in UDT assertions), 10561377 (use unsigned Byte accessor in decoder-stage assertion), ff28162d (preserve the actual Get error in truncation diagnostics). All target main. No Go test execution or CI result is claimed.
+
+
+## 2026-12-26 — Preserve completed Random Loc; instrument named Resume lookup failure
+
+- [x] Reconciled the two Loc contracts: Random Loc is the last completed record, not the most recently attempted record. A short/incomplete Get leaves the destination unchanged and must also preserve the previous Loc. The new prefix-matrix regression explicitly starts at Loc 0 and expects Loc 0 after an incomplete Get of record 2.
+- [x] Removed the short-read assignment to `file.lastLoc` from GetFileRecord. The incomplete flag still tracks EOF, and the stream cursor still reflects bytes physically consumed. Successful Get continues to publish the requested record number.
+- [x] Updated the existing Random UDT truncation regression to expect the unchanged initial Loc 0 (it performs no earlier successful Get). The prior Loc=1 expectation incorrectly treated an incomplete attempt as a completed record.
+- [x] Added diagnostic detail at the actual named Resume not-found branch: each candidate source now reports statement count, label index, flat/nested/stateful lookup results, plus the active frame, recovery snapshot, and procedure scope. This avoids relying on the caller state after procedure unwind.
+- [ ] Run TestRandomGetTruncatedRecordPreservesDestinationAtEveryPrefixLength, TestRandomGetUDTStreamTruncationPreservesDestination, and TestResumeLabelTargetsNestedIfLabel with -count=1. The Resume diagnostic must be captured from actual Go execution before changing snapshot ownership.
+- [ ] Based on the candidate trace, repair the specific named Resume source handoff; do not add an unconditional fallback to unrelated frames.
+- [ ] Run adjacent Random Get/EOF/Loc tests and named Resume/GoSub recovery tests, then interpreter package and full local suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Random incomplete Get destination atomicity | Existing error path returns before decode/assignment | 95% |
+| Random Loc / EOF / physical cursor semantics | Loc now remains last completed record; EOF and cursor behavior covered by existing tests | 90% |
+| Random UDT Long + Byte round-trip | Byte test accessors corrected; runtime verification pending | 90% |
+| Nested If named Resume | Actual candidate-source trace added at not-found site; root cause awaits focused execution | 55% |
+| Focused and adjacent interpreter tests | Not run in this environment | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+**Commits in this checkpoint:** 03ebe20e (preserve Loc on incomplete Random Get), 3d6a127e (align UDT truncation expectation with completed-record Loc), 7c5520ef (trace named Resume lookup candidates). All target main. No Go test execution or CI result is claimed.
