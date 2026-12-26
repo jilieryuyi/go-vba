@@ -6551,6 +6551,16 @@ func TestRandomGetPutUDTStreamLayoutFromSource(t *testing.T) {
 		t.Fatal(err)
 	}
 	executeFileSource(t, ctx, "Open \"stream-roundtrip.dat\" For Random Access Read Write As #202 Len = 16\nPut #202, 1, record\nrecord.First = 0\nrecord.Second = 0\nGet #202, 1, record\nClose #202")
+	// Assert the wire decoder independently from variable assignment. This
+	// separates a field-offset/codec regression from a later UDT commit issue.
+	decodedFields, consumed, decodeErr := layout.DecodeRandom(fs.files["stream-roundtrip.dat"].data)
+	if decodeErr != nil {
+		t.Fatalf("decode Random stream UDT record: %v; bytes=%v", decodeErr, fs.files["stream-roundtrip.dat"].data)
+	}
+	decodedSecond, fieldErr := decodedFields["Second"].Int64()
+	if fieldErr != nil || decodedSecond != 5 || consumed != 5 {
+		t.Fatalf("Random stream UDT decoder = Second:%d consumed:%d err:%v; want Second:5 consumed:5; fields=%v bytes=%v", decodedSecond, consumed, fieldErr, decodedFields, fs.files["stream-roundtrip.dat"].data)
+	}
 	got, err := ctx.Variables.Get("record")
 	if err != nil {
 		t.Fatal(err)
