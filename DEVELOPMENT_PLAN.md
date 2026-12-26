@@ -1,3 +1,28 @@
+## 2026-12-26 — Preserve Random/Binary logical EOF and Loc when provider cursor queries fail
+
+Latest user report: the full suite reports 62 failures; the three retained failures cover Random EOF/Loc after an injected provider cursor-query failure, and a source-level Random Seek test expecting Loc to change before any successful Get/Put.
+
+### BB. Random/Binary position-query state and Seek semantics
+
+- [x] Added a typed sentinel for a negative provider cursor (errInvalidVBAStreamPosition) so callers can distinguish malformed positions from ordinary provider seek failures.
+- [x] EOF preserves the last Get's logical incomplete-read state in Random/Binary modes when the provider cannot answer SeekCurrent. Explicit negative positions remain errors.
+- [x] Loc preserves the last successfully completed I/O position in Random/Binary modes when the provider cannot answer SeekCurrent. Explicit negative positions remain errors.
+- [x] Corrected the source-level numeric-string Random Seek regression expectation: Seek repositions the stream but does not establish a successful Get/Put, so Loc remains zero. This aligns it with TestRandomLOFEOFAndPositionQueriesAtPartialAndBeyondEOF and the documented Loc contract.
+- [ ] Run focused tests for the two injected provider failures, the numeric-string Seek case, and negative-position validation.
+- [ ] Run the full local Go test suite after focused tests pass. CI/Actions remain ignored.
+
+| Work item | Code status | Test verification | Progress |
+|---|---|---|---:|
+| EOF preserves prior Random/Binary state on provider query failure | Implemented | Pending | Code 100%; tests 0% |
+| Loc preserves last completed Random/Binary I/O on provider query failure | Implemented | Pending | Code 100%; tests 0% |
+| Negative provider positions remain rejected | Typed distinction implemented | Pending | Code 100%; tests 0% |
+| Random Seek does not fabricate a completed-I/O Loc | Regression expectation corrected | Pending | Code 100%; tests 0% |
+| Other 59 failures | Diagnostics not supplied | Pending | 0% |
+
+No Go tests were run during this GitHub editing session; no test pass is claimed.
+
+---
+
 ## 2026-12-26 — Validate provider positions and preserve Random Loc across Seek
 
 Latest user test report: `go test ./... -json -timeout=300s` reports 61 failures; only the latest three are available. The visible failures are negative provider positions bypassed by Random/Binary fast paths in EOF and Loc, plus Random Loc being changed by Seek before any successful Get/Put.
