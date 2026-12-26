@@ -10240,3 +10240,26 @@ Latest local report: 157 failing tests (CI ignored). The reported failures still
 | Focused and full Interpreter/Go tests | N/A | 0% | 0% | Pending |
 
 **Commits:** `9edac6062c36f0ea18f06635354e2721f7950a22` and `c42da46233960193fecae410e50bdde0da5b913f` (admitted Host operation tracking and open-state policy); `50e3b2001cb0c59f6c032074bef3e916c0bc9dfd` and `78c436eccdbfd104983ca57ee5495876fce55a00` (committed Host array alias staging); `24328aca8d382fb473d66d2cc042daae97a0f36e`, `8428b5677d7abb8babc57b605c90d783f18f0bbd`, and `f9e9883ff8b37ab7de0374a938fe744815539051` (deferred constructor activation cleanup and best-effort field rollback).
+
+
+## 2026-12-26 — Latest regression follow-up: preserve Host admission and defer constructor activations
+
+Latest local report: 157 failing tests (CI ignored). The latest fixes are implemented but have not been run locally.
+
+- [x] Host ByRef publication after callback-triggered Close: `beginClassHostOperation` now tracks admitted class Host operations. `ensureOpen` permits the procedure body to finish only while both an admitted class Host operation and a procedure invocation are active. The operation's existing admission gate continues to reject new Host transactions after closing begins.
+- [x] Typed object array alias refresh: both Host alias writer paths now mark sibling snapshot cleanup errors as `errAssignmentCommitted` after updating the shared staged value. This lets the Host transaction continue into the authoritative CAS without discarding the cleanup error.
+- [x] Constructor rollback ordering: nested procedure activation frames and ByVal binding cleanup are retained during `Class_Initialize`; successful construction drains them before publishing the instance, while failed construction drains them in reverse call order during rollback.
+- [x] Constructor rollback now attempts field Environment local cells despite pending Static children, without recursively closing those children in the same pass. Failed Static and field obligations remain attached for Context retry.
+- [x] Reused existing tests in `class_host_test.go` and `class_initialize_test.go`; no new test files created.
+- [ ] Verify `TestClassHostInvocationCloseRejectionAndLeaseCleanupRetry`, `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences`, and `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures`.
+- [ ] Run focused Interpreter tests, Runtime/Interpreter package tests, then full `go test ./... -json -timeout=300s` locally. Ignore CI/Actions results.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Finish admitted Host ByRef transaction after callback-triggered Close | 100% | 100% | 0% | Implemented; tests pending |
+| Preserve committed array alias stage and continue Host CAS | 100% | 100% | 0% | Implemented; tests pending |
+| Defer Class_Initialize nested activation cleanup and unwind in reverse | 100% | 100% | 0% | Implemented; tests pending |
+| Attempt field owners despite failed Static child cleanup | 100% | 100% | 0% | Implemented; tests pending |
+| Focused and full Interpreter/Go tests | N/A | 0% | 0% | Pending |
+
+**Commits:** `9edac6062c36f0ea18f06635354e2721f7950a22`, `c42da46233960193fecae410e50bdde0da5b913f` (Host operation admission); `50e3b2001cb0c59f6c032074bef3e916c0bc9dfd`, `78c436eccdbfd104983ca57ee5495876fce55a00` (committed array alias writes); `24328aca8d382fb473d66d2cc042daae97a0f36e`, `8428b5677d7abb8babc57b605c90d783f18f0bbd`, `f9e9883ff8b37ab7de0374a938fe744815539051` (deferred activation and constructor rollback ordering).
