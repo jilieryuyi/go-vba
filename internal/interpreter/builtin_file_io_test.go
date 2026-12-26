@@ -5791,8 +5791,8 @@ func TestLocUsesModeSpecificPositionUnits(t *testing.T) {
 		if _, err := ctx.SeekFileNumber(92, &position); err != nil {
 			t.Fatal(err)
 		}
-		if got, err := ctx.Loc(92); err != nil || got != 0 {
-			t.Fatalf("Loc(Binary after Seek to byte 129) = %d, %v; want 0 before any I/O", got, err)
+		if got, err := ctx.Loc(92); err != nil || got != 128 {
+			t.Fatalf("Loc(Binary after Seek to byte 129) = %d, %v; want zero-based byte offset 128", got, err)
 		}
 	})
 
@@ -5828,8 +5828,8 @@ func TestLocUsesModeSpecificPositionUnits(t *testing.T) {
 		if _, err := ctx.SeekFileNumber(93, &seekPosition); err != nil {
 			t.Fatal(err)
 		}
-		if got, err := ctx.Loc(93); err != nil || got != 3 {
-			t.Fatalf("Loc after Seek following Binary Get = %d, %v; want last byte 3", got, err)
+		if got, err := ctx.Loc(93); err != nil || got != 0 {
+			t.Fatalf("Loc after Seek following Binary Get = %d, %v; want zero-based byte offset 0", got, err)
 		}
 		writePosition := int64(4)
 		if err := ctx.PutFileBytes(93, &writePosition, []byte("XY")); err != nil {
