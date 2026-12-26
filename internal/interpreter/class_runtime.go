@@ -3685,7 +3685,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 			bound[parameterIndex] = boundArgument
 		}
 		stagedArgumentCells = bound
-		result, err = o.invokeBoundWithTerminationPermitCleanup(procedure, bound, o.internalTerminationPermit(), false)
+		result, err = o.invokeBoundWithTerminationPermitCleanupLease(procedure, bound, o.internalTerminationPermit(), false, true)
 		var invocationCleanup *procedureInvocationCleanupError
 		if err != nil && (!errors.As(err, &invocationCleanup) || invocationCleanup.executionErr != nil) {
 			return result, updated, err
@@ -4372,12 +4372,22 @@ func (o *classInstance) invokeBoundWithTerminationPermit(procedure *ast.Procedur
 // retain its staged argument cells through conditional write-back. The caller
 // then performs the same cleanup after commit/rollback so a cleanup failure
 // cannot suppress the primary Host version-conflict error.
-func (o *classInstance) invokeBoundWithTerminationPermitCleanup(procedure *ast.ProcedureDeclaration, arguments []procedureArgument, terminationPermit, cleanupArguments bool) (result runtime.Variant, resultErr error) {
-	if err := o.beginInvocationWithTerminationPermit(terminationPermit); err != nil {
-		return runtime.Variant{}, err
+func (o *classInstance) invokeBoundWithTerminationPermitCleanup(procedure *ast.ProcedureDeclaration, arguments []procedureArgument, terminationPermit, cleanupArguments bool) (runtime.Variant, error) {
+	return o.invokeBoundWithTerminationPermitCleanupLease(procedure, arguments, terminationPermit, cleanupArguments, false)
+}
+
+// invokeBoundWithTerminationPermitCleanupLease lets an enclosing Host member
+// transaction reuse its already-admitted instance lease. Re-entering admission
+// after a Host callback requested Context.Close would reject the in-flight call
+// and incorrectly skip its ByRef publication.
+func (o *classInstance) invokeBoundWithTerminationPermitCleanupLease(procedure *ast.ProcedureDeclaration, arguments []procedureArgument, terminationPermit, cleanupArguments, invocationLeaseHeld bool) (result runtime.Variant, resultErr error) {
+	if !invocationLeaseHeld {
+		if err := o.beginInvocationWithTerminationPermit(terminationPermit); err != nil {
+			return runtime.Variant{}, err
+		}
+		defer o.endInvocation()
 	}
 	defer func() {
-		defer o.endInvocation()
 		if cleanupArguments {
 			resultErr = errors.Join(resultErr, o.cleanupTemporaryArgumentCells(arguments))
 		}
