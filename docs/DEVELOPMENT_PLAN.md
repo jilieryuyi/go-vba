@@ -9180,3 +9180,23 @@ No Go tests were executed through GitHub source access.
 | Interpreter/full-suite verification | 0% | 0% | Pending |
 
 **Verification boundary:** Go tests were not run through GitHub source access. No pass is claimed. CI/Actions remain ignored.
+
+
+## 2026-12-26 — Make malformed recognized Variant-array UDT decoding atomic (reported 298 failures)
+
+- [x] Reconciled the report against current `main` (`30e555363678cc8c248b6a3c94106d2c794a3927`) and confirmed the named regression test already exists in `internal/interpreter/vba_udt_layout_test.go`; keep it in that existing module test file.
+- [x] Root cause: `DecodeRandomWithCodec` returned `offset + consumed` on a malformed field unless the layout contained a dynamic array. A fixed Variant array is also a recognized composite payload whose decoder can consume a descriptor/element prefix before detecting truncation (the observed 6-byte and 10-byte counts). The prior atomicity predicate covered dynamic arrays only and missed fixed Variant arrays.
+- [x] Expanded the recursive layout predicate to require atomic decode for any dynamic array and any fixed Variant array, including those nested in UDTs or nested-array element layouts. On any later decode error, the decoder now returns a nil field map and zero consumed bytes for these layouts. Scalar/fixed-layout UDTs without these array forms retain their established partial/physical-EOF accounting behavior.
+- [x] Updated only `internal/interpreter/vba_udt_layout.go`; reused the existing regression cases in `internal/interpreter/vba_udt_layout_test.go`. No new test file.
+- [ ] Run the reported focused regression with `-count=1`, then adjacent fixed/dynamic Variant-array, nested UDT-array, Random and Binary decode tests.
+- [ ] Run `go test ./internal/interpreter`, then local `go test ./... -json -timeout=300s`; triage the next reproducible failure batch. Ignore CI/Actions.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Fixed Variant-array atomicity | 100% | 0% | Source committed; tests pending |
+| Dynamic Variant-array and nested propagation | 100% | 0% | Predicate recursively preserves atomic boundary; tests pending |
+| Existing-file regression coverage | 100% | 0% | Existing `vba_udt_layout_test.go` retained |
+| Focused interpreter verification | 0% | 0% | Pending; no local Go checkout/test runner |
+| Full local Go suite | 0% | 0% | Pending |
+
+**Verification boundary:** GitHub source editing and inspection only; this environment cannot execute Go tests. No local test pass is claimed. The reported 298 failures are not treated as one root cause. CI/Actions are intentionally ignored.
