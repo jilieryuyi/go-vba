@@ -9428,3 +9428,20 @@ No claim that any test passes. No CI/Actions results were consulted.
 | Concurrent ByRef cycle test | Test now associates result with actual borrower; production graph guard unchanged | 100% implementation |
 | Host array source cleanup atomicity | Still unresolved from earlier report | 50% |
 | Focused/full local Go verification | Not run in this environment | 0% |
+
+
+## 2026-12-26 — Reject Commit during StageBatch partial-Clone cleanup (206-failure report)
+
+- [x] `AutomationOwnedReferenceTransaction.Commit` now rejects while any admitted `Stage`/`StageBatch` operation is active, leaving the transaction active and unpublished. This covers the interval after a provider Clone fails while its partial-clone rollback Release callback is still running.
+- [x] A rejected overlapping Commit records the one-shot `retryCloneAfterConcurrentCommit` authorization; the failing StageBatch consumes it to retry only its own retained partial-Clone cleanup after the initial Release callback returns.
+- [x] Kept the existing terminal Commit path unchanged when no Stage operation is active.
+- [ ] Verify `TestAutomationOwnedReferenceStageBatchRetriesOrdinaryPartialCloneAfterRejectedCommit`, `TestAutomationOwnedReferenceCommitRejectsInFlightStageBatch`, and `TestAutomationOwnedReferenceCommitRejectsInFlightStage` locally.
+- [ ] Re-run the full suite on the latest main. The supplied report still contains the pre-fix ByRef test message (`close first borrower`); current main uses `close successful ByRef borrower`. Likewise, the current lexical-parent test explicitly closes its intermediate scope before `ctx.Close`. Confirm the tested commit before treating those two failures as regressions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Stage/StageBatch terminal admission boundary | Commit now rejects while admitted Stage operations are active; focused tests pending | 95% |
+| Partial-Clone cleanup retry after rejected Commit | One-shot overlap authorization retained for StageBatch rollback; focused test pending | 90% |
+| Concurrent ByRef test | Current main test maps result to actual borrower; supplied failure output is from older test source | 100% implementation |
+| Lexical parent cleanup diagnostics | Current main test explicitly closes the intermediate lexical parent; supplied output appears to predate current test/source | 90% |
+| Local focused/full Go verification | Not run in GitHub editing environment | 0% |
