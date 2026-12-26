@@ -10435,3 +10435,19 @@ No CI/Actions results were consulted.
 | Focused/full Go tests | 0% | Not run in this GitHub editing environment |
 
 No CI/Actions results were consulted.
+
+## 2026-12-26 — Keep independent cleanup progressing after pending activation failures
+
+- [x] Removed the constructor rollback early-return on ErrEnvironmentCleanupPending. A pending nested activation remains attached for a later retry, while independent Static scopes and field owners still receive their first cleanup attempt and their failures are aggregated.
+- [x] When Class_Terminate activation cleanup returns ErrEnvironmentCleanupPending, clear the transient terminating admission flag before returning. Keep terminationDone set so a later ReleaseObject can retry disposal without re-entering the one-shot callback.
+- [ ] Verify TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures, TestFailedClassInitializeReleasesMethodStaticLocals, and TestClassTerminateCreatesStaticLocalAndCleanupRetriesWithoutReentry.
+- [ ] Run the existing Environment subtree retry regression and focused lifecycle tests, then full go test ./... -json -timeout=300s locally. No Go tests run in the GitHub editing environment; ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Constructor rollback continues independent Static/field cleanup | 100% | Code committed; tests pending |
+| Termination retry clears transient admission state | 100% | Code committed; tests pending |
+| Preserve one-shot Class_Terminate behavior | 100% | terminationDone retained; tests pending |
+| Focused/full Go tests | 0% | Not run in this GitHub editing environment |
+
+No CI/Actions results were consulted.
