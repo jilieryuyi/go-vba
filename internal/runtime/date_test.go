@@ -79,6 +79,7 @@ func TestCDateExplicitConversions(t *testing.T) {
 		{Double(0.5), time.Date(1899, 12, 30, 12, 0, 0, 0, time.UTC)},
 		{String("2024-02-29"), time.Date(2024, 2, 29, 0, 0, 0, 0, time.UTC)},
 		{String("2024-02-29 13:45:12"), time.Date(2024, 2, 29, 13, 45, 12, 0, time.UTC)},
+		{String("1/1/1900"), time.Date(1900, 1, 1, 0, 0, 0, 0, time.UTC)},
 	} {
 		got, err := CDate(tc.input)
 		if err != nil {
