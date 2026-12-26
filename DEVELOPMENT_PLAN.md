@@ -11826,3 +11826,22 @@ No production source or test code was changed and no local Go test command was r
 
 Production fix commit: `22f6ba79f1ad866220dc03fbdc903b480de4328e`.
 No local Go test command was run in this GitHub editing session; the fix is committed but not yet verified by the supplied test runner.
+
+
+## 2026-12-26 — Generic COM interface Close must join active QueryInterface calls
+
+### J. Concurrent generic-interface QueryInterface/Close failure
+
+- [x] Read `TestNativeAutomationGenericInterfaceReferenceConcurrentQueryAndClose`: it starts 32 concurrent `generic.QueryInterface` calls and calls `generic.Close` immediately; the expected contract is that Close seals new admission, waits for already-admitted queries, releases the wrapper's owned reference once, and then returns successfully. Queries that lose the race must receive the ordinary closed-state error.
+- [x] Root cause: `NativeAutomationInterfaceReference.close` treated any `activeCalls > 0` as `ErrNativeAutomationReferenceCloseInProgress`. This exposed a transient race to a caller that owns the wrapper and is expected to perform deterministic teardown. Its concurrent-Close behavior also returned the same transient error instead of joining the active close.
+- [x] Fix: add a condition variable to the generic interface wrapper; Close seals admission by setting `closing`, waits for admitted calls to drain, then performs native Release without holding the wrapper mutex. Concurrent Close callers wait for the active attempt and return idempotently after it succeeds. Active-call exits broadcast when the count reaches zero.
+- [ ] Verify targeted Windows tests: `TestNativeAutomationGenericInterfaceReferenceConcurrentQueryAndClose` and `TestNativeAutomationGenericInterfaceReferenceConcurrentCloseIsIdempotent`, then run the full suite.
+- [ ] Review re-entrant Close behavior during native Release: the joining behavior must not deadlock if COM Release synchronously re-enters this exact wrapper. The existing fail-fast sentinel previously avoided that case; if a deterministic re-entrancy test exists, preserve it with a distinguishable re-entrancy strategy rather than weakening cleanup semantics.
+
+### Still-open interpreter ownership failures
+
+- Host typed-object-array CAS cleanup: latest observed AddRef=11 / Release=8; three owned references remain unaccounted for.
+- Failed Class_Initialize cleanup: latest observed fieldA/B attempts=3, staticA/B=4 and duplicate initial Static cleanup order. Root owner/lease attribution remains outstanding.
+
+Production fix commit: `fb593177eecdd58b218bdd081c7f551f690a379e`.
+The indexed-property ByRef failure is no longer present in the three retained failures supplied in this report, but this alone is not treated as proof that the test passed. No local Go tests were run in this GitHub-only pass.
