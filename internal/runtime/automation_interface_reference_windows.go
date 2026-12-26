@@ -416,9 +416,17 @@ func (reference *NativeAutomationInterfaceReference) close(registeredCleanup boo
 	if reference.activeCond == nil {
 		reference.activeCond = sync.NewCond(&reference.mu)
 	}
+	// A QueryInterface callback may re-enter Close on the same wrapper while
+	// the outer QueryInterface is waiting for that callback to return. Waiting
+	// for activeCalls here would deadlock the callback and its caller. Match
+	// the typed wrappers: report a retryable in-progress state and leave the
+	// reference untouched until the active operation drains.
+	if reference.activeCalls > 0 {
+		reference.mu.Unlock()
+		return ErrNativeAutomationReferenceCloseInProgress
+	}
 	// Concurrent Close callers join the in-flight release rather than
-	// surfacing a transient error. Setting closing seals admission first;
-	// active QueryInterface/AddRef operations then drain before Release.
+	// surfacing a transient error. Setting closing seals admission first.
 	for reference.closing {
 		reference.activeCond.Wait()
 		if reference.closed {
