@@ -1,3 +1,26 @@
+## 2026-12-26 — Reconcile repeated dynamic nested-array failures
+
+- [x] Recorded latest user-reported baseline: 358 failures (down from 359); latest three are still the same dynamic nested-array descriptor-boundary cases.
+- [x] Re-fetched `internal/interpreter/vba_udt_layout.go` from `main` and confirmed the transactional branch is present in `DecodeRandomWithCodec`: if any validated field has `DynamicArray`, any later field decode error returns `nil, 0, err`.
+- [x] Confirmed `NewVBAUDTStreamLayout` copies the normalized field, including its `DynamicArray` flag, into `out.Fields[i]`; the transaction predicate is not lost by constructor normalization.
+- [ ] Resolve revision mismatch before changing decoder logic again. The reported outputs (2 bytes for element truncation and 13 bytes for trailing-member truncation) are exactly the pre-transaction accounting behavior, while current `main` source has a branch that should return zero for both cases.
+- [ ] Ask the local test runner to report `git rev-parse HEAD` and confirm it contains commit `a527d9ec9195ab99a11be98deb58e7497ff3b063`; then rerun only `TestVBAUDTStreamDynamicNestedArrayDescriptorBoundaryMatrix`.
+- [ ] If the exact commit is present and the failure persists, capture the tested binary's actual checkout/source around `DecodeRandomWithCodec` and the complete subtest output before making another code change. Check for a stale test binary, alternate worktree/module checkout, or a locally modified source tree.
+- [ ] After the boundary matrix is reconciled, resume dynamic Variant-array and Binary EOF regression checks, then nested Resume-label work.
+- [ ] Run focused/full Go tests locally. This GitHub-only environment cannot execute Go tests; CI/Actions remain ignored and no pass is claimed.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Dynamic-array UDT decode atomicity | Transactional branch committed and verified present on main; local revision/result mismatch unresolved | 95% |
+| Binary UDT Long+Byte round-trip/cursor | Earlier corrections committed; local verification pending | 90% |
+| Binary UDT partial-prefix truncation/EOF | End-to-end EOF regression unresolved; regression check pending | 70% |
+| Resume nested If label | Activation snapshot and AST assertion committed; runtime verification pending | 80% |
+| Focused/full local Go tests | Not executable in current GitHub-only environment | 0% |
+
+Current main includes `a527d9ec9195ab99a11be98deb58e7497ff3b063` (transactional UDT decode) and `31aabe2ee2d9d170aee8e024b4725427d545d6d9` (plan update). No production code change was made in this pass because the current source already contains the expected fix and the reported byte counts contradict that source path.
+
+---
+
 ## 2026-12-26 — Make dynamic-array UDT decoding transactional
 
 - [x] Recorded latest user-reported baseline: 359 failures (down from 364); CI/Actions remain excluded.
