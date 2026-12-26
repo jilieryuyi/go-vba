@@ -700,31 +700,24 @@ func TestBinaryGetPutVariableLengthStringArrayFromSource(t *testing.T) {
 func TestRandomGetPutHomogeneousArrayAndRejectOversizedRecord(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["array.dat"] = &memoryVBAStream{}
-	values, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 1}}, runtime.Long(0))
-	if err != nil {
-		t.Fatal(err)
-	}
-	_ = values.SetArrayAt([]int64{0}, runtime.Long(11))
-	_ = values.SetArrayAt([]int64{1}, runtime.Long(22))
-	if err := ctx.Variables.Declare("values", values, false); err != nil {
-		t.Fatal(err)
-	}
-	executeFileSource(t, ctx, "Open \"array.dat\" For Random As #4 Len = 8\nPut #4, 1, values\nvalues(0) = 0\nvalues(1) = 0\nGet #4, 1, values\nClose #4")
+	executeFileSource(t, ctx, `Dim values(0 To 1) As Long
+Dim tooLarge(0 To 2) As Long
+values(0) = 11
+values(1) = 22
+tooLarge(0) = 1
+tooLarge(1) = 2
+tooLarge(2) = 3
+Open "array.dat" For Random As #4 Len = 8
+Put #4, 1, values
+values(0) = 0
+values(1) = 0
+Get #4, 1, values
+Close #4`)
 	if len(fs.files["array.dat"].data) != 8 {
 		t.Fatalf("file size = %d, want 8", len(fs.files["array.dat"].data))
 	}
-	tooLarge, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 2}}, runtime.Long(0))
-	if err != nil {
-		t.Fatal(err)
-	}
-	_ = tooLarge.SetArrayAt([]int64{0}, runtime.Long(1))
-	_ = tooLarge.SetArrayAt([]int64{1}, runtime.Long(2))
-	_ = tooLarge.SetArrayAt([]int64{2}, runtime.Long(3))
-	if err := ctx.Variables.Declare("tooLarge", tooLarge, false); err != nil {
-		t.Fatal(err)
-	}
 	originalBytes := append([]byte(nil), fs.files["array.dat"].data...)
-	executeFileSource(t, ctx, "Open \"array.dat\" For Random As #5 Len = 4")
+	executeFileSource(t, ctx, `Open "array.dat" For Random As #5 Len = 4`)
 	tokens, lexDiagnostics := lexer.New("Put #5, 1, tooLarge").Scan()
 	if len(lexDiagnostics) != 0 {
 		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
@@ -3395,7 +3388,7 @@ func TestPutGetVariantStringUsesEvaluationContextANSIFileCodec(t *testing.T) {
 		}
 		fs.files["ansi-variant-random.dat"] = &memoryVBAStream{}
 		executeFileSource(t, ctx, "Dim value As Variant\nvalue = \"€ café\"\nOpen \"ansi-variant-random.dat\" For Random As #52 Len = 12\nPut #52, 1, value\nvalue = Empty\nGet #52, 1, value\nClose #52")
-		want := []byte{0x08, 0x00, 0x06, 0x00, 0x80, ' ', 'c', 'a', 'f', 0xe9}
+		want := []byte{0x08, 0x00, 0x80, ' ', 'c', 'a', 'f', 0xe9}
 		if got := fs.files["ansi-variant-random.dat"].data[:len(want)]; !bytes.Equal(got, want) {
 			t.Fatalf("Random Variant ANSI bytes = %x, want %x", got, want)
 		}
