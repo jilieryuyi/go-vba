@@ -349,7 +349,7 @@ func TestRegisterExternalTypeLibraryRejectsUnsupportedConstantAtomically(t *test
 		}}},
 		Constants: []typelib.Member{{Name: "UnsupportedPayload", Kind: typelib.MemberConstant, Value: struct{ N int }{N: 1}}},
 	}
-	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.RegisterExternalTypeLibrary(library); err == nil {
 		t.Fatal("expected unsupported runtime constant payload to fail")
 	}
