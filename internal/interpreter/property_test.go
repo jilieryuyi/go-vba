@@ -2447,6 +2447,9 @@ func TestPropertyGetVariantArrayAssignmentSurvivesSubsequentResumeNextError(t *t
 	if _, err := element.Object(); err != nil {
 		t.Fatalf("destination object invalid after handled error: %v", err)
 	}
+	if err := runtime.CloseOwnedObjectReferences(element); err != nil {
+		t.Fatalf("release destination element snapshot: %v", err)
+	}
 	if err := runtime.CloseOwnedObjectReferences(result); err != nil {
 		t.Fatalf("release inspection copy: %v", err)
 	}
