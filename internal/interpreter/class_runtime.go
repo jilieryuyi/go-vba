@@ -3409,7 +3409,11 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		}
 	}()
 
-	result, updated, err, invocationPanicValue, invocationPanicked = invokeHostMemberBodySafely(func() (runtime.Variant, []HostCallArgument, error) {
+	result, updated, err, invocationPanicValue, invocationPanicked = invokeHostMemberBodySafely(func() (memberResult runtime.Variant, memberUpdated []HostCallArgument, memberErr error) {
+		var stagedArgumentCells []procedureArgument
+		defer func() {
+			memberErr = errors.Join(memberErr, o.cleanupTemporaryArgumentCells(stagedArgumentCells))
+		}()
 		arrayIdentities := make(map[int]string, len(arrayRequests))
 		for _, request := range arrayRequests {
 			for parameterIndex, inputIndex := range positions {
@@ -3657,7 +3661,8 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 			}
 			bound[parameterIndex] = boundArgument
 		}
-		result, err = o.invokeBound(procedure, bound)
+		stagedArgumentCells = bound
+		result, err = o.invokeBoundWithTerminationPermitCleanup(procedure, bound, o.internalTerminationPermit(), false)
 		if err != nil {
 			return result, updated, err
 		}
@@ -4332,12 +4337,22 @@ func (o *classInstance) invokeBound(procedure *ast.ProcedureDeclaration, argumen
 }
 
 func (o *classInstance) invokeBoundWithTerminationPermit(procedure *ast.ProcedureDeclaration, arguments []procedureArgument, terminationPermit bool) (result runtime.Variant, resultErr error) {
+	return o.invokeBoundWithTerminationPermitCleanup(procedure, arguments, terminationPermit, true)
+}
+
+// invokeBoundWithTerminationPermitCleanup allows a Host member transaction to
+// retain its staged argument cells through conditional write-back. The caller
+// then performs the same cleanup after commit/rollback so a cleanup failure
+// cannot suppress the primary Host version-conflict error.
+func (o *classInstance) invokeBoundWithTerminationPermitCleanup(procedure *ast.ProcedureDeclaration, arguments []procedureArgument, terminationPermit, cleanupArguments bool) (result runtime.Variant, resultErr error) {
 	if err := o.beginInvocationWithTerminationPermit(terminationPermit); err != nil {
 		return runtime.Variant{}, err
 	}
 	defer func() {
 		defer o.endInvocation()
-		resultErr = errors.Join(resultErr, o.cleanupTemporaryArgumentCells(arguments))
+		if cleanupArguments {
+			resultErr = errors.Join(resultErr, o.cleanupTemporaryArgumentCells(arguments))
+		}
 	}()
 	ctx := o.context
 	previousVariables, previousProcedures := ctx.Variables, ctx.procedures

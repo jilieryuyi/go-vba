@@ -10315,3 +10315,20 @@ No CI/Actions results were consulted.
 | Focused/full Go tests | 0% | Not run in this GitHub editing environment |
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Follow-up: preserve Host CAS errors when staged-cell cleanup fails
+
+- [x] Keep class Host ByRef staged argument cells alive until versioned Host write-back/rollback has completed. Previously \`invokeBound\` cleaned those cells before the caller attempted \`CompareAndWriteArray\`; a Release failure returned early and masked the Host array version conflict entirely. Cleanup now runs at the outer Host-member transaction boundary and joins its failures with the primary invocation/write-back error.
+- [ ] Verify \`TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences\` and adjacent Host ByRef array cleanup/writeback tests.
+- [ ] Verify constructor Static A/B cleanup ordering and multi-failure aggregation; the current remaining report still shows duplicate Static A retries and missing Static B panic detail.
+- [ ] Run focused and full Go tests when an execution environment is available. Tests not run here; no pass claimed. Ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Preserve Host CAS error through staged-cell cleanup | 100% | Code updated; tests not run |
+| Initialized Class field retention during Static retry | 100% | Code updated; tests not run |
+| Constructor Static A/B rollback order | 70% | Not fixed; requires focused investigation |
+| Focused/full Go tests | 0% | Not run in this GitHub editing environment |
+
+No CI/Actions results were consulted.
