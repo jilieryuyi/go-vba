@@ -12332,3 +12332,25 @@ The latest user run still reported the same 122-failure count. The retained diag
 - Latest supplied full-suite baseline: 120 failures, timed out after 5m15s.
 - Commits: `d2befe07`, `8e6e377d`, `35b9d2db`, `b0df4169`.
 - Go tests were not run in this editing session. No pass is claimed. CI/Actions remain excluded.
+
+
+## 2026-12-26 — Follow-up on 121-failure local run
+
+### AS. Make initial Host ByRef snapshot publication failure-safe
+
+- [x] Both array and ordinary Host ByRef binding paths now publish the temporary cell into the invocation cleanup slice before calling `publishStagedAliasSnapshot`.
+- [x] Initial publication errors are no longer ignored; they abort binding with the original error while leaving the temporary cell reachable by the cleanup defer.
+- [ ] Re-run `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences` and verify per-object clone/release counts, not only aggregate counts.
+- [ ] Continue tracing the remaining single-reference imbalance. The newly reported `replacement-a` attempts (4 clones / 4 Release calls, one injected failure) indicate the failed lease is not reaching a successful retry, despite the replacement-b retry succeeding.
+
+### AT. Serialize shared EvaluationContext procedure frames during concurrent class teardown
+
+- [ ] Investigate `TestThreeMutuallyOwnedClassInstancesUnwindWithConcurrentRoots`. `invokeBoundWithTerminationPermitCleanupLease` temporarily swaps shared `EvaluationContext` fields (`Variables`, `procedures`, `currentObject`, module/declaration scope) without a context-wide execution-frame transaction. Concurrent Class_Terminate callbacks can therefore observe another instance's procedure frame and report `unknown VBA procedure: Class_Terminate`.
+- [ ] Design reentrant-safe frame serialization before adding a plain mutex: Class_Terminate and nested cross-class calls may re-enter the same EvaluationContext, so a non-reentrant lock around the full callback could deadlock.
+- [ ] Add a deterministic concurrent-root regression that verifies each Class_Terminate executes exactly once and all three instances are disposed.
+
+### Verification and checkout alignment
+
+- The current `main` implementation of `builtinError` rejects unrecognized negative HRESULTs with `ErrOverflow`, and `registerBuiltInFunctions` maps the `Error` name to that method. The repeated `Error(-1)` failures therefore do not match the current source and strongly suggest the local checkout has not incorporated commit `d2befe07` (or is running a different worktree/binary).
+- Latest supplied full-suite baseline: 121 failures, timed out after 5m15s. Go tests were not run in this editing session; no pass is claimed. CI/Actions remain excluded.
+- Follow-up commit: `fb5707d1`.
