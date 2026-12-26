@@ -127,14 +127,37 @@ Invoke-Captured -Name "go-version" -Executable "go" -Arguments @("version")
 Invoke-Captured -Name "go-env" -Executable "go" -Arguments @("env", "GOTOOLCHAIN", "GOTOOLDIR", "GOCACHE", "GOOS", "GOARCH", "GOMOD", "GOPROXY", "GOFLAGS")
 Invoke-Captured -Name "go-env-all" -Executable "go" -Arguments @("env", "-json")
 
-# Validate package loading and compile all test packages before running the full suite.
-# This separates package/build failures from test-binary execution and test failures.
+# Validate package loading before compiling test binaries.
 Invoke-Captured -Name "go-list" -Executable "go" -Arguments @("list", "./...")
-Invoke-Captured -Name "compile-only" -Executable "go" -Arguments @("test", "-x", "./...", "-run", "^$", "-timeout=300s")
 
-# Do not launch test binaries when package discovery or compile-only validation
-# has already failed. The first failing layer is the actionable diagnostic; running
-# every later stage only adds noise and can mask the original environment failure.
+# "go test -run ^$" still launches each test binary and runs package
+# initialization / TestMain. Use "go test -c" per package instead: it builds
+# the test executable without running it, keeping compile failures separate
+# from process startup, package initialization, and test execution failures.
+Invoke-Captured -Name "compile-package-list" -Executable "go" -Arguments @(
+    "list", "-f", "{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}", "./..."
+)
+$compilePackageListStage = $script:StageResults[$script:StageResults.Count - 1]
+if ($compilePackageListStage.ExitCode -eq 0) {
+    $compilePackages = @(
+        (Get-Content -Raw $compilePackageListStage.Stdout) -split "\r?\n" |
+            ForEach-Object { $_.Trim() } |
+            Where-Object { -not [string]::IsNullOrWhiteSpace($_) }
+    )
+    $compileIndex = 0
+    foreach ($package in $compilePackages) {
+        $compileIndex++
+        $binaryPath = Join-Path $OutputDirectory ("compile-only-{0:D3}.test" -f $compileIndex)
+        Invoke-Captured -Name ("compile-only-{0:D3}" -f $compileIndex) -Executable "go" -Arguments @(
+            "test", "-c", "-o", $binaryPath, $package
+        )
+        Remove-Item -LiteralPath $binaryPath -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# Do not launch test binaries when package discovery, test-package discovery,
+# or any compile-only build has failed. The first failing layer is actionable;
+# later stages would only add noise and can mask the original environment error.
 $preflightFailures = @($script:StageResults | Where-Object { $_.ExitCode -ne 0 })
 if ($preflightFailures.Count -eq 0) {
     # Re-run the exact JSON full-suite command with the original cache. This
