@@ -22930,3 +22930,22 @@ Root cause: after `readNative` adopted the callee's interface reference into `pe
 | Full local suite | 0% | 0% | Pending local run |
 
 **Verification boundary:** code was committed and re-fetched from `main`; this environment cannot run Windows Go tests. No test pass is claimed.
+
+## 2026-12-26 — Test execution blocked by exhausted Windows build disk
+
+Latest user-supplied result: `go test ./... -json -timeout=300s` exited during compilation with `open E:\\go-build\\...: There is not enough space on the disk`. The report contains **0 failed test cases**; no test body was reached. Treat this as an environment/resource blocker, not a source regression and not a passing test run. CI/Actions remain ignored.
+
+- [x] Classify the report as compile-cache/disk exhaustion, not a behavioral test failure.
+- [x] Do not weaken tests or alter runtime/interpreter behavior to work around a full build volume.
+- [x] Continue source-level review of ByRef pending-value ownership, SAFEARRAY destruction, and VariantClear retry semantics.
+- [ ] On the user's Windows machine, free space on the volume containing `E:\\go-build` (including stale Go build cache/temp files where safe), then run `go clean -cache` only if appropriate and retry focused tests before `go test ./...`.
+- [ ] Capture the next actual compile/test result separately from this environmental failure.
+
+| Work item | Implementation | Verification | Status |
+|---|---:|---:|---|
+| Classify disk-full result | 100% | Based on supplied compiler output | Environment blocker |
+| Runtime source audit | In progress | Source inspection only | Not test-verified |
+| Focused Windows runtime tests | 0% | 0% | Blocked pending disk space |
+| Full local suite | 0% | 0% | Blocked pending disk space |
+
+No code change is justified by this report. Do not claim test success.
