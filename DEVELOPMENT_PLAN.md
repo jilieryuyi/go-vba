@@ -9677,3 +9677,24 @@ No CI/Actions results were consulted.
 | Focused/adjacent/full Go verification | Not run in this environment | 0% |
 
 No production source change is made in this pass: the current report identifies three closely coupled cleanup regressions, but the StageBatch test's sequential setup and the in-flight channel's ownership need to be reconciled before a safe change. No CI/Actions results were consulted.
+
+## 2026-12-26 — Preserve active Property ByRef invocation after rejected external Release (177-failure report)
+
+- [x] Recorded the latest user-reported local baseline: 177 failures. The three visible regressions are TestPropertyGetByRefBindingKeepsInstanceAliveDuringConcurrentRelease, and the Property Let/Set subtests of TestPropertySetterByRefBindingKeepsInstanceAliveDuringConcurrentRelease.
+- [x] Traced all three through the shared ReleaseObject path. The external concurrent-release branch returned ErrClassInstanceInvocationsInProgress but also set referenceDisposing=true and closed event ingress. The already-admitted Property Get/Let/Set then resumed from the blocking Host ByRef read and attempted ordinary nested class-member access; beginInvocationWithTerminationPermit correctly rejected that access because referenceDisposing was set, producing the misleading VBA object has been disposed error.
+- [x] Changed the external concurrent-release behavior to reject without mutating lifecycle state. The active invocation remains fully usable until its lease drains, and the caller can retry ReleaseObject afterwards. Kept the distinct internal same-instance/event-handler path unchanged: it still sets referenceDisposing, closes event ingress, and defers teardown to the final invocation safe point.
+- [ ] Run TestPropertyGetByRefBindingKeepsInstanceAliveDuringConcurrentRelease, TestPropertySetterByRefBindingKeepsInstanceAliveDuringConcurrentRelease (Let and Set), and TestPropertyByRefWritebackKeepsInstanceAliveDuringConcurrentRelease.
+- [ ] Run adjacent active-invocation, event-source release/stop-dispatch, Class_Terminate reentrancy, and disposal retry tests. Confirm internal reentrant release still defers teardown while an external rejected release leaves referenceDisposing=false and eventClosed unchanged.
+- [ ] Run go test ./... -json -timeout=300s locally after focused tests. This GitHub editing environment cannot execute Go tests; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Property Get ByRef nested access | Shared external Release admission no longer poisons active invocation | 95% code |
+| Property Let/Set ByRef nested access | Same shared lifecycle fix covers both setter paths | 95% code |
+| Internal event/source reentrant Release | Existing deferred teardown path preserved | 95% code |
+| Focused/adjacent/full Go verification | Not run in this environment | 0% |
+
+Commit:
+- 5e8fa480 — keep active class invocation usable after rejected external release.
+
+No CI/Actions results were consulted.
