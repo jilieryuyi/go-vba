@@ -1,3 +1,19 @@
+## 2026-12-27 — Reject every named argument for ParamArray procedures
+
+- [x] Reproduce and localize `TestProcedureParamArrayRejectsAllNamedArgumentsBeforeEvaluation`: the call uses a named fixed parameter (`head:=...`) rather than naming the ParamArray itself.
+- [x] Correct the shared `planArgumentPositions` policy: if a procedure declares ParamArray, reject every named input, including names targeting ordinary fixed parameters.
+- [x] Keep the check before slot mapping and before source expression evaluation / Host staging. It is shared by source and Host planning paths.
+- [x] Restore the existing argument-binding unit expectations to reject named fixed, multiple named fixed, and named optional arguments when ParamArray is declared.
+- [x] Preserve positional-after-named ordering validation precedence and positional ParamArray tail behavior.
+- [ ] Run the focused evaluation-order test and planner parity tests locally.
+- [ ] Run the interpreter package and full Go suite with adequate GOCACHE disk space.
+
+Commit: `4b646dd880799a74d5e880ceea26181af63d476e`.
+
+Important correction: the earlier continuation incorrectly treated named fixed parameters as valid alongside ParamArray. The current regression test and expected VBA call-shape rule require all named arguments to be rejected for a ParamArray procedure. This commit corrects the production planner and unit expectations; it does not weaken or delete `TestProcedureParamArrayRejectsAllNamedArgumentsBeforeEvaluation`.
+
+Verification: remote source re-fetch confirms the shared guard is before slot mapping and the evaluation-order regression remains present. No Go tests were run remotely, so runtime verification remains pending. Ignore CI/Actions.
+
 ## 2026-12-27 — Property Get nested UDT ownership source audit and test-environment blocker
 
 Continued from the phase-level diagnostics added to `TestPropertyGetUDTTransfersNestedObjectOwnership` and the adjacent direct-assignment ownership tests.

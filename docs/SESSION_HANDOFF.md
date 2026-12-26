@@ -2126,3 +2126,13 @@ Existing coverage is consolidated in `internal/interpreter/property_test.go`: `T
 Verification is still pending. The previous local full-suite run stopped before tests because Go could not create build artifacts under `E:\\go-build` due to insufficient disk space (zero failed test cases). Redirect `GOCACHE` to a real volume with adequate free space, then run the three focused tests, adjacent Function/Property Get UDT ownership tests, the interpreter package, and the full suite. Capture complete raw output and local HEAD if the command again exits before test events.
 
 Do not treat disk exhaustion as a code regression or a pass. Do not weaken assertions or alter production ownership semantics without a reproducible failure against current `main`. Ignore CI/Actions per user instruction.
+
+## 2026-12-27 — ParamArray named fixed argument regression correction
+
+User supplied a concrete failure: `TestProcedureParamArrayRejectsAllNamedArgumentsBeforeEvaluation` expected `Collect(head:=NextValue())` to return `ErrUnsupportedArgument`, but it returned nil. The name targets a fixed parameter, not the ParamArray parameter. This disproved the previous assumption that named fixed parameters are allowed when a ParamArray exists.
+
+Commit `4b646dd880799a74d5e880ceea26181af63d476e` adds a shared-planner preflight: when `paramArrayIndex >= 0`, any non-empty input name returns `ErrUnsupportedArgument`. It runs after argument-order validation but before position allocation/mapping, so source and Host planning share the restriction and source expression evaluation remains deferred until planning succeeds. The existing test asserting that the `NextValue()` side effect does not run is retained.
+
+Updated `internal/interpreter/argument_binding_test.go` to reject named fixed parameters, multiple named fixed parameters, and named optional parameters with ParamArray. Positional ParamArray elements, omitted placeholders, and positional-after-named error precedence remain covered. No new test file was added.
+
+Remote source re-fetch verifies the guard, updated planner tests, and original evaluation-order test are present on main. No Go tests were executed by the remote editor. Next: run `go test ./internal/interpreter -run '^(TestProcedureParamArrayRejectsAllNamedArgumentsBeforeEvaluation|TestPlanHostProcedureArgumentPositionsSharesProcedureRules|TestSourceAndHostArgumentPlanningStayInLockstep)$' -count=1 -v`, then the interpreter package and full suite. Redirect GOCACHE to a volume with sufficient space. Ignore CI/Actions.
