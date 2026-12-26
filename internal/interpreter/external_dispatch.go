@@ -89,7 +89,10 @@ func BuildExternalDispatchRequest(bound *semantic.BoundExternalMember, slots []s
 		}
 		argument := runtime.DispatchArgument{
 			Name:                          parameter.Name,
-			Named:                         slot.Named,
+			// An explicitly supplied Missing value still denotes an omitted
+			// optional argument. Marshal it positionally as VT_ERROR /
+			// DISP_E_PARAMNOTFOUND; it has no named DISPID to resolve.
+			Named:                         slot.Named && !slot.Missing,
 			IsPropertyValue:               i == propertyValueIndex,
 			Missing:                       slot.Missing || parameter.IsLCID || parameter.IsRetval,
 			// An omitted Optional ByRef parameter has no caller storage; it must
