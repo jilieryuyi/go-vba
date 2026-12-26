@@ -2037,7 +2037,9 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 		instance.initializationCleanupMu.Lock()
 		instance.initializing = true
 		instance.initializationCleanupMu.Unlock()
+		restoreInitializingClass := c.pushInitializingClassInstance(instance)
 		initializeErr := invokeClassInitialize(func() error {
+			defer restoreInitializingClass()
 			_, invokeErr := instance.invoke(initializer, nil)
 			return invokeErr
 		})
@@ -3758,8 +3760,12 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		stagedArgumentCells = bound
 		result, err = o.invokeBoundWithTerminationPermitCleanupLease(procedure, bound, o.internalTerminationPermit(), false, true)
 		var invocationCleanup *procedureInvocationCleanupError
-		if err != nil && (!errors.As(err, &invocationCleanup) ||
-			(invocationCleanup.executionErr != nil && !errors.Is(invocationCleanup.executionErr, errAssignmentCommitted))) {
+		// A committed staged array write can surface as the execution error
+		// itself (rather than inside procedureInvocationCleanupError), with
+		// additional ByVal cleanup failures joined by the outer Host boundary.
+		// Inspect the complete chain before deciding whether Host CAS is safe.
+		if err != nil && !errors.Is(err, errAssignmentCommitted) &&
+			(!errors.As(err, &invocationCleanup) || invocationCleanup.executionErr != nil) {
 			return result, updated, err
 		}
 		// A completed VBA body must still publish its staged ByRef values even
