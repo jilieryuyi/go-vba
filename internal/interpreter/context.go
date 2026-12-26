@@ -8754,17 +8754,18 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 			// handler can later Resume to a label inside an ordinary nested If
 			// block; once the handler tail replaces frame.statements, the live
 			// frame is no longer a reliable source for that procedure-wide label.
-			if len(frame.resumeState.procedureStatements) == 0 {
-				if len(frame.procedureStatements) > 0 {
-					frame.resumeState.procedureStatements = cloneStatementSlice(frame.procedureStatements)
-					frame.resumeState.procedureLabels = cloneStatementLabels(frame.procedureLabels)
-				} else if scope := c.procedureGoSubScope; scope != nil {
-					frame.resumeState.procedureStatements = cloneStatementSlice(scope.procedureStatements)
-					frame.resumeState.procedureLabels = cloneStatementLabels(scope.procedureLabels)
-					if len(frame.resumeState.procedureStatements) == 0 {
-						frame.resumeState.procedureStatements = cloneStatementSlice(scope.statements)
-						frame.resumeState.procedureLabels = cloneStatementLabels(scope.labels)
-					}
+			if len(frame.procedureStatements) > 0 {
+				// The current procedure frame is authoritative. A shared recovery
+				// state may still contain a snapshot borrowed from an enclosing
+				// activation, so refresh it rather than only filling an empty slot.
+				frame.resumeState.procedureStatements = cloneStatementSlice(frame.procedureStatements)
+				frame.resumeState.procedureLabels = cloneStatementLabels(frame.procedureLabels)
+			} else if scope := c.procedureGoSubScope; scope != nil {
+				frame.resumeState.procedureStatements = cloneStatementSlice(scope.procedureStatements)
+				frame.resumeState.procedureLabels = cloneStatementLabels(scope.procedureLabels)
+				if len(frame.resumeState.procedureStatements) == 0 {
+					frame.resumeState.procedureStatements = cloneStatementSlice(scope.statements)
+					frame.resumeState.procedureLabels = cloneStatementLabels(scope.labels)
 				}
 			}
 			if nestedHandlerFound {
