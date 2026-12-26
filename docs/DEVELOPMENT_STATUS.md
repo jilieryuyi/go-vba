@@ -3385,3 +3385,38 @@ Commit `68d1afcc7d62af9db8b40368e5bdc8a7c9c1de93` (`test(runtime): model begin s
 | Go tests | Not run through GitHub editing tools; latest user report has 142 failures | Pending |
 
 No CI/Actions result is used. The three code/test commits above are not claimed as locally verified.
+
+
+## 2026-12-26 — Reconcile 142-failure dispatch/owned-reference report
+
+Latest user-provided local report remains `go test ./... -json -timeout=300s`: exit 1, 142 failures. The retained cases are:
+- `TestAutomationDispatchReferenceSetLeaseAcquisitionFailureDoesNotCreateCompensation`: status reported as `bound`, expected terminal `write_back_failed` with no compensation.
+- `TestAutomationDispatchReferenceSetRejectsExpiryAfterPreflightBeforeIndividualWrite`: status reported as `bound`, expected terminal `write_back_failed` with no compensation.
+- `TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwners`: events reported as `[partial-clone older-staged-owner]`, expected snapshot callbacks `snapshot-B snapshot-A` as well.
+
+### Remote-main source reconciliation
+
+- [x] Re-read current `main` at the dispatch tests and production writeback path. Both lease acquisition failure and the per-destination lifecycle guard return `attempted=false`; when no earlier write was published, `WriteBack` explicitly closes the set and sets `AutomationDispatchReferenceSetWriteBackFailed`. The test fixtures each use one reference, so the multi-domain batch path is not involved.
+- [x] Confirmed the lifecycle test's validation sequence is Bind, set-wide preflight, then per-write validation. The current lease helper performs the third validation before invoking the write callback.
+- [x] Added failure-only diagnostics to the existing `automation_dispatch_reference_lifecycle_test.go` assertions: validation count, lease begin/write counts, host write count, operation order, and closed state. No new test file.
+- [x] Re-read Commit's current snapshot ownership path. It captures snapshot owner identities and acquisition sequences before the clone-only retry, restores missing sequence entries, and appends the captured owners to the isolated terminal cleanup batch. The existing regression already checks that all three private owners are still open before Commit.
+- [x] Added failure-only snapshot close/clean-state and pending-queue diagnostics to the existing `automation_owned_reference_test.go` assertion. No new test file.
+- [ ] Obtain the local test checkout's `git rev-parse HEAD`, `git status --short`, and fresh uncached focused output for the three cases. The reported `bound` outcome conflicts with the currently fetched remote source path, so do not make a speculative production change until the executing source/branch is reconciled.
+- [ ] Use the new snapshot diagnostics to determine whether snapshot owners are skipped as already clean, remain in-flight, or fail to enter the terminal cleanup batch; then fix the precise ownership-ledger transition in `automation_owned_reference.go` if reproduced.
+- [ ] Run the three focused tests and then the local full Go suite. This GitHub editing session cannot execute Go tests. Ignore CI/Actions completely.
+
+### Progress
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Single-reference lease acquisition failure status | Current remote production branch explicitly sets terminal failure; local report conflicts; added diagnostics | Source review 100%; local reproduction pending |
+| Expiry after preflight before individual write | Current remote helper revalidates under lease and terminalizes pre-write failure; local report conflicts; added diagnostics | Source review 100%; local reproduction pending |
+| Commit drains pending partial Clone before older owners | Snapshot identity/sequence preservation exists; new close-state diagnostics added; actual skip point unresolved | Diagnosis 90%; fix pending |
+| Regression test organization | Diagnostics added to existing runtime module test files | 100% |
+| Focused/full Go tests | Not executable through GitHub editing tools; no pass claimed | 0% |
+
+Commits:
+- `0962050d` — enrich Dispatch lease failure diagnostics in the existing lifecycle test file.
+- `682e269f` — expose snapshot close state in the existing owned-reference test.
+
+No production code was changed in this pass because the two Dispatch outcomes in the supplied report cannot be produced by the currently fetched `main` implementation. No local test pass is claimed. No CI/Actions result was consulted.
