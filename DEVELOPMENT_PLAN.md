@@ -12096,3 +12096,11 @@ No production code changed in this pass. The existing constructor regression's a
 | Host typed-object-array CAS conflict | Prior fixture ownership correction retained; supplied log predates per-object diagnostics | Root cause still unverified |
 | Local Go tests | Not run in this GitHub editing session | 0% verified here |
 | CI/Actions | Intentionally ignored | Out of scope |
+
+
+### Y. Clarify object-reference counters used by cleanup tests
+
+- [x] Rechecked `environmentOwnedObjectState` in `environment_test.go`: `clones` is an outstanding-reference gauge (Clone increments; successful Close decrements), while `releases` is a cumulative successful-Release counter. Therefore `clones - releases` and `clones == releases` are invalid assertions for this helper.
+- [x] Kept the Property Get nested-ByRef test assertions on the correct gauge: two live references before context close, zero afterward. The reported `AddRef=2 Release=4` message came from subtracting the cumulative release count a second time; it does not by itself demonstrate two extra releases.
+- [x] Kept the separate Host CAS fixture's `clones` and `releases` as cumulative counters; its per-object attempt maps are the relevant diagnostic there.
+- [ ] Run both ownership tests from the same current-main checkout to validate these assertion changes.
