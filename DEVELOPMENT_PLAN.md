@@ -9345,3 +9345,7 @@ No CI/Actions results were consulted. No test pass is claimed.
 | Focused and full local Go verification | Not executable in this GitHub editing environment | 0% |
 
 No test pass is claimed. No CI/Actions results were consulted.
+
+
+- [x] Follow-up cleanup hardening: if a proxy-backed currentKind read returns independently owned references and their Release fails, retain the exact Variant in the proxy EvaluationContext cleanup queue (or the ordinary variable cleanup queue) before returning the error. Latest implementation commits: 3d13943380553fd8e06c79ac4169f59999225618, 64f2b480e4d05c3d99a27b30b2a083189de785db, and b0f68473e599dd838bca1db8250ed499262655fd.
+- [ ] Latest source fetch confirms parentErr precedence, external host callback wrapper, and Erase currentKind preflight are present on main. These source checks are not substitutes for running the tests against the same commit.
