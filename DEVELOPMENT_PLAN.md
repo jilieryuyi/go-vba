@@ -12866,3 +12866,22 @@ Current remote main HEAD at this review: `54195fe7de4e2c11b7ebacd6e6be5bbdd45e06
 | Random Len Date coercion | 100% | Existing Date coercion test | 0% |
 | Random Len post-open rollback | 100% | Existing invalid-Len rollback test | 0% |
 | Remaining 69 failures | 0% | Not supplied | 0% |
+
+
+## 2026-12-26 — File-I/O retry and Random Len coercion follow-up
+
+- [x] Correct the fail-once Close provider fixture to wrap streams returned by both `OpenFile` and the preferred `OpenFileWithLock` capability. Keep the source-level retry assertion in the existing `builtin_file_io_test.go`.
+- [x] Apply Integer Let-coercion to Random Open Len so values such as 32767.5 surface VBA Overflow (6) before opening. Preserve the exact 32768 post-open configuration failure used to exercise stream rollback and file-number release.
+- [x] Extend `CDate` parsing for unambiguous slash-separated dates, including 1/1/1900, without accepting ambiguous 02/03/2024. Add coverage to existing `date_test.go`.
+- [ ] Run focused tests for source-level Close retry, Random Len overflow/rollback, and Date/scientific-notation coercion on the user's local checkout.
+- [ ] Re-run `go test ./... -json -timeout=300s` and retrieve the complete diagnostics for the 68 omitted failures. Ignore CI/Actions.
+
+| Work item | Code | Test coverage | Local verification |
+|---|---:|---:|---:|
+| Source-level Close retry provider injection | 100% | Existing interpreter regression | 0% |
+| Random Len Integer overflow semantics | 100% | Existing interpreter regression | 0% |
+| Exact 32768 post-open rollback | Preserved | Existing interpreter regression | 0% |
+| Unambiguous slash Date parsing | 100% | Existing runtime + interpreter regression | 0% |
+| Other 68 failures | Pending diagnostics | Pending | 0% |
+
+Verification boundary: remote source edits only; Go tests were not executed here.
