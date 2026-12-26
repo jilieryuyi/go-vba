@@ -4752,7 +4752,7 @@ func TestInputNumericFieldRequiresTerminatingCharacter(t *testing.T) {
 
 	t.Run("comma terminates numeric field and preserves next field", func(t *testing.T) {
 		ctx, base := newFileIOContext()
-		base.files["input-numeric-delimiter.txt"] = &memoryVBAStream{data: []byte("17,tail")}
+		base.files["input-numeric-delimiter.txt"] = &memoryVBAStream{data: []byte("17,tail,")}
 		if err := ctx.OpenFileNumber(50, "input-numeric-delimiter.txt", VBAFileInput, VBAFileRead); err != nil {
 			t.Fatal(err)
 		}
