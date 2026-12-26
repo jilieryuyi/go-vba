@@ -4318,3 +4318,31 @@ No Go tests were run here. Do not claim the full suite passes. CI/Actions ignore
 
 
 Follow-up fixture audit: the same file-number boundary test also opens `file-number-range.dat` for file numbers 256..510 and `file-number-maximum.dat` for 511 in Input mode. Seeded both paths in the in-memory provider as well, so every boundary assertion tests file-number acceptance rather than missing-file behavior. Commit: `1291255e`.
+
+
+## 2026-12-26 — Source-level Close retry, Random Len overflow, and Date literal parsing
+
+Latest user-provided local run: `go test ./... -json -timeout=300s` failed with 71 tests. The three retained failures were traced to three independent causes and corrected on `main`:
+
+- [x] **Source-level Close retry fixture:** `failOnceCloseFileSystem` embedded a provider implementing `FileSystemIOLocking`. The production Open path therefore selected the promoted `OpenFileWithLock` method and bypassed the fixture's `OpenFile` override, so the injected Close failure was never attached to the opened stream. Added an explicit `OpenFileWithLock` override that wraps the returned stream with the same fail-once Close behavior.
+- [x] **Random Len overflow:** Random Len previously used Long coercion, so `32767.5` rounded to 32768 and surfaced as a later range error (5), rather than Integer overflow (6). It now uses Integer coercion. The exact 32768 value is deliberately retained as the existing post-open configuration/rollback regression boundary; fractional values that overflow during Integer coercion fail before provider Open.
+- [x] **Date literal coercion:** `#1/1/1900#` is evaluated through `CDate`, but the date text parser accepted only ISO layouts and time-only layouts. Added slash-separated parsing when the ordering is unambiguous (including 1/1/1900), while preserving rejection of ambiguous values such as 02/03/2024. Added coverage to the existing runtime date test file.
+
+### Commits
+
+- `98c569bf` — accept unambiguous slash-separated dates in CDate.
+- `ac4e3733` — cover slash-separated Date coercion.
+- `88b46f21` — inject Close failure through the provider's locked-open path.
+- `64afa549` — preserve Random Len Integer overflow semantics.
+
+### Verification and remaining work
+
+| Work item | Implementation | Regression coverage | Local execution |
+|---|---:|---:|---:|
+| Source-level Close retry injection | 100% | Existing interpreter test | Pending |
+| Random Len overflow error 6 | 100% | Existing overflow test | Pending |
+| Random Len exact 32768 rollback | Preserved | Existing rollback test | Pending |
+| Date literal `#1/1/1900#` coercion | 100% | Existing runtime + interpreter tests | Pending |
+| Other 68 reported failures | Not diagnosable from retained output | Awaiting full diagnostics | 0% |
+
+No Go tests were run in this GitHub editing session. Do not treat these changes as verified or claim the suite passes. Ask for the next local focused/full test result and exact HEAD if the same failures persist. CI/Actions ignored.
