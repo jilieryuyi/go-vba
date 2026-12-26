@@ -1,3 +1,24 @@
+## 2026-12-26 — Correct file-stream capability fixtures and multiline Input # String semantics
+
+- [x] Fixed the LOF/EOF permission-error fixture in the existing `internal/interpreter/builtin_file_io_test.go`: its `permissionSizeFileSystem` now implements `OpenFileWithLock` by routing through its wrapped `OpenFile`, preventing the promoted memory provider method from bypassing the injected Size error.
+- [x] Fixed the host Seek metadata fixture in the same existing test file: `hostFailureFileStream` now forwards the optional `VBAFileStreamResizer.Truncate` capability. The output-mode Seek test can therefore perform its required extension and reach the injected Seek failure instead of failing early because the wrapper hid the resizer interface.
+- [x] Corrected the previous over-broad Input # newline change. Unquoted String fields again preserve embedded CR/LF and continue through physical lines until comma. A terminal LF or CRLF immediately followed by EOF is accepted as the final field terminator, preserving the transient-empty-read, Seek-reset, and typed final-String fixtures. Unquoted non-String fields continue to terminate at physical record boundaries.
+- [ ] Run the focused tests: `TestFileLengthAndEOFQueriesPreserveProviderPermissionErrors`, `TestSeekFileNumberPreservesWrappedHostErrorMetadata`, `TestInputUnquotedStringConsumesThroughCommaAcrossPhysicalLines`, `TestInputFieldRetriesTransientEmptyRead`, `TestSeekFileNumberClearsPendingInputState`, and `TestInputFileCoercesFieldsToDeclaredVariableTypes`.
+- [ ] Run adjacent file-I/O tests, `go test ./internal/interpreter -count=1`, then `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+- [ ] Retrieve and triage the other 44 omitted failures; do not assume they share these three causes.
+
+| Work item | Code/test update | Local verification | Status |
+|---|---:|---:|---|
+| Permission-size fixture honors OpenFileWithLock | 100% | 0% | Fixed; pending focused test |
+| Host Seek fixture forwards resizer capability | 100% | 0% | Fixed; pending focused test |
+| Unquoted multiline String semantics | 100% | 0% | Fixed; pending focused test |
+| Final newline at EOF for unquoted String | 100% | 0% | Fixed; pending focused test |
+| Other 44 failures | 0% | 0% | Pending diagnostics |
+
+**Verification boundary:** Source/test updates are committed to `main`; this environment did not execute Go tests. No local pass is claimed. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Reconcile identical Input # failures after committed boundary fix
 
 - [x] Rechecked the current remote `main` source after the latest report. `internal/interpreter/context.go` contains the committed condition `if ch == '\\r' || ch == '\\n'` in the shared unquoted-field scanner, with CRLF lookahead/rewind preserved.
