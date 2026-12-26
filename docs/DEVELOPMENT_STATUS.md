@@ -4484,3 +4484,17 @@ Commits:
 - 43a78394 — cover published Binary Loc boundaries.
 
 No Go tests were run in this GitHub editing session. Runtime verification remains pending; CI/Actions are ignored.
+
+
+## 2026-12-26 — Reconcile repeated Binary Loc failures against current main
+
+Latest user-local run again reports the same two Loc failures (39 total): Binary Get then explicit Seek still reports Loc=3 instead of 0, and the Long-boundary fixture reports Loc=0 instead of the seeded values.
+
+Rechecked current main at 6eebc8c9e49d0090b799266a13bb5dc02aef317f:
+- SeekFileNumber's successful explicit Binary Seek path assigns file.lastLoc = current and sets binaryLocPreserved = true.
+- The Loc Long-boundary test sets binaryLocPreserved = true before calling Loc, so the provider's default cursor cannot overwrite the seeded lastLoc.
+- The current test source includes those fixture lines; the reported line 7899 is consistent with the pre-change source line location. The repeated output therefore strongly suggests the local test checkout has not incorporated the two fix commits, but the exact local HEAD was not supplied and this cannot be confirmed conclusively.
+
+Next action: before changing production code again, run git fetch origin; git rev-parse HEAD; git status --short; git log -5 --oneline; then fast-forward/switch to origin/main and rerun the two focused tests. If the failures reproduce on commit 6eebc8c9e49d0090b799266a13bb5dc02aef317f, provide the exact HEAD and complete focused-test output for a fresh diagnosis. The 37 other failures remain unclassified because their diagnostics were omitted.
+
+No source change made in this reconciliation; no Go tests run in this GitHub editing session. CI/Actions ignored.
