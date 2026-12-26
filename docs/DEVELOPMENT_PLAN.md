@@ -11183,3 +11183,21 @@ The latest user-local run remains at 128 failures with the same three retained i
 | Nested indexed Property ByRef forwarding | 91% | 0% | 0% | Open |
 | Failed Class_Initialize cleanup | 94% | 0% | 0% | Open |
 | Full Go tests | N/A | N/A | 0% | Pending local execution |
+
+
+## 2026-12-26 — Host ByRef helper ownership transfer
+
+The repeated local run still reports the same 128 failures, so neither previous Host snapshot patch is marked verified. A further ownership audit found a concrete redundant ownership acquisition inside `hostMemberArgumentWithArrayMetadata`: it initially cloned the input into `cell.value`, then for reference-backed arguments overwrote that value with another clone of `current`; it also cloned `current` into a temporary `value` local. The overwritten initial clone had no cleanup owner.
+
+- [x] Avoid creating the initial `cell.value` clone for reference-backed arguments.
+- [x] Transfer the owned `current` snapshot directly into `cell.value` and use that cell value for subsequent validation, rather than making an unowned intermediate clone.
+- [ ] Re-run `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences` locally; no verification result is available yet.
+- [ ] Continue tracing the indexed-property ByRef missing-index failure; the getter/setter closures retain their index argument slice, and the procedure activation binds the same proxy cell, so the exact call boundary that drops the index is still not proven.
+- [ ] Continue tracing failed initializer cleanup. The deferred initializer activations are stored as frame + argument bindings; rollback closes the Static subtree and later releases the separate argument bindings. The observed double Static releases indicate an extra owned clone in this path, but its exact creation site still needs to be isolated.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Host typed-object-array CAS cleanup | 100% — helper's overwritten initial cell clone identified as another unowned reference graph | 100% — avoid redundant clone and transfer `current` into the cell | 0% | Fix committed; await local test |
+| Nested indexed Property ByRef forwarding | 91% | 0% | 0% | Open |
+| Failed Class_Initialize cleanup | 94% | 0% | 0% | Open |
+| Full Go tests | N/A | N/A | 0% | Pending local execution |
