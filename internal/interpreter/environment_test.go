@@ -1827,6 +1827,34 @@ func TestCloseOwnedSubtreeDefersFailedChildRetryUntilLaterPass(t *testing.T) {
 	}
 }
 
+// A first subtree pass must give never-attempted descendants their initial
+// cleanup opportunity, while leaving previously attempted failed children for
+// a later independent retry pass.
+func TestCloseOwnedSubtreeClosesUnattemptedDescendantsOnFirstPass(t *testing.T) {
+	state := &environmentOwnedObjectState{}
+	parent := NewEnvironment()
+	child, err := NewChildEnvironmentChecked(parent)
+	if err != nil {
+		t.Fatalf("create child: %v", err)
+	}
+	grandchild, err := NewChildEnvironmentChecked(child)
+	if err != nil {
+		t.Fatalf("create grandchild: %v", err)
+	}
+	if err := grandchild.Declare("item", runtime.ObjectValue(&environmentOwnedObject{state: state}), false); err != nil {
+		t.Fatalf("declare grandchild object: %v", err)
+	}
+	if err := parent.CloseOwnedSubtree(); err != nil {
+		t.Fatalf("first parent subtree close: %v", err)
+	}
+	if state.releases != 1 {
+		t.Fatalf("first subtree pass released %d objects, want 1", state.releases)
+	}
+	if !grandchild.closeComplete.Load() || !child.closeComplete.Load() {
+		t.Fatal("first subtree pass left an unattempted descendant open")
+	}
+}
+
 func TestEnvironmentCloseDoesNotReleaseBorrowedByRefAlias(t *testing.T) {
 	state := &environmentOwnedObjectState{}
 	parent := NewEnvironment()
