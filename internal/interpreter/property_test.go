@@ -387,7 +387,7 @@ func TestPropertyGetObjectReturnTransfersOwnedReferenceToCaller(t *testing.T) {
 	if returned.Kind() != runtime.ObjectKind {
 		t.Fatalf("Property Get result kind = %v, want Object", returned.Kind())
 	}
-	if state.clones != state.releases+3 {
+	if state.clones != 3 {
 		t.Fatalf("reference counts immediately after getter: AddRef=%d Release=%d; want three live owners (source, field, caller)", state.clones, state.releases)
 	}
 	object, err := returned.Object()
@@ -413,7 +413,7 @@ func TestPropertyGetObjectReturnTransfersOwnedReferenceToCaller(t *testing.T) {
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close evaluation context: %v", err)
 	}
-	if state.clones != state.releases {
+	if state.clones != 0 {
 		t.Fatalf("Property Get object references unbalanced after teardown: AddRef=%d Release=%d", state.clones, state.releases)
 	}
 }
@@ -494,13 +494,13 @@ func TestPropertyGetErrorReleasesLocallyAcquiredObjectReference(t *testing.T) {
 
 	// Only the source variable and class field may still own references. The
 	// temporary acquired by the failed getter must already have been released.
-	if live := state.clones - state.releases; live != 2 {
+	if live := state.clones; live != 2 {
 		t.Fatalf("live object references after failed getter = %d (AddRef=%d Release=%d); want source + class field only", live, state.clones, state.releases)
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close evaluation context: %v", err)
 	}
-	if state.clones != state.releases {
+	if state.clones != 0 {
 		t.Fatalf("object references unbalanced after failed getter teardown: AddRef=%d Release=%d", state.clones, state.releases)
 	}
 }
@@ -621,13 +621,13 @@ func TestOuterPropertyGetErrorReleasesInnerGetterTemporary(t *testing.T) {
 
 	// The host object is still owned by the source variable and inner field.
 	// Neither the failed outer getter nor its local temporary may retain it.
-	if live := state.clones - state.releases; live != 2 {
+	if live := state.clones; live != 2 {
 		t.Fatalf("live host-object references after chained getter failure = %d (AddRef=%d Release=%d); want source + inner field only", live, state.clones, state.releases)
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close evaluation context: %v", err)
 	}
-	if state.clones != state.releases {
+	if state.clones != 0 {
 		t.Fatalf("chained getter object references unbalanced after teardown: AddRef=%d Release=%d", state.clones, state.releases)
 	}
 }
@@ -728,13 +728,13 @@ func TestIndexedPropertySetFailureReleasesPropertyGetObjectTemporary(t *testing.
 
 	// Source variable and factory field remain the only owners. The Getter
 	// result and setter's ByVal parameter must both be gone after the error.
-	if live := state.clones - state.releases; live != 2 {
+	if live := state.clones; live != 2 {
 		t.Fatalf("live object references after indexed setter failure = %d (AddRef=%d Release=%d); want source + factory field only", live, state.clones, state.releases)
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close evaluation context: %v", err)
 	}
-	if state.clones != state.releases {
+	if state.clones != 0 {
 		t.Fatalf("indexed Property Set failure left unbalanced object references: AddRef=%d Release=%d", state.clones, state.releases)
 	}
 }
@@ -831,7 +831,7 @@ func TestIndexedPropertySetRetainsPropertyGetObjectAfterTemporaryRelease(t *test
 
 	// The expression result and setter parameter are temporary; the indexed
 	// sink now owns a third durable reference alongside source and factory.
-	if live := state.clones - state.releases; live != 3 {
+	if live := state.clones; live != 3 {
 		t.Fatalf("live references after successful indexed Property Set = %d (AddRef=%d Release=%d); want source + factory + sink", live, state.clones, state.releases)
 	}
 	stored, err := ctx.Evaluate(parseExpressionForContext("sink.Child(1)"))
@@ -851,14 +851,14 @@ func TestIndexedPropertySetRetainsPropertyGetObjectAfterTemporaryRelease(t *test
 	if err := runtime.CloseOwnedObjectReferences(stored); err != nil {
 		t.Fatalf("release indexed Property Get result: %v", err)
 	}
-	if live := state.clones - state.releases; live != 3 {
+	if live := state.clones; live != 3 {
 		t.Fatalf("live references after releasing readback temporary = %d; want three durable owners", live)
 	}
 
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close evaluation context: %v", err)
 	}
-	if state.clones != state.releases {
+	if state.clones != 0 {
 		t.Fatalf("successful indexed Property Set left unbalanced object references: AddRef=%d Release=%d", state.clones, state.releases)
 	}
 }
@@ -914,7 +914,7 @@ func TestIndexedPropertySetReplacementReleasesDisplacedObject(t *testing.T) {
 	if err := ctx.Execute(parseStatementsForContext("Set factory.Value = oldObject\nSet sink.Child(1) = factory.Value")); err != nil {
 		t.Fatalf("store initial indexed object: %v", err)
 	}
-	if live := oldState.clones - oldState.releases; live != 3 {
+	if live := oldState.clones; live != 3 {
 		t.Fatalf("old object owners before replacement = %d; want source + factory + sink", live)
 	}
 	if err := ctx.Execute(parseStatementsForContext("Set factory.Value = newObject")); err != nil {
@@ -926,18 +926,18 @@ func TestIndexedPropertySetReplacementReleasesDisplacedObject(t *testing.T) {
 
 	// The old object is now owned only by its source variable. The new object
 	// is owned by its source, factory field, and indexed sink field.
-	if live := oldState.clones - oldState.releases; live != 1 {
+	if live := oldState.clones; live != 1 {
 		t.Fatalf("old object live references after replacement = %d (AddRef=%d Release=%d); want source only", live, oldState.clones, oldState.releases)
 	}
-	if live := newState.clones - newState.releases; live != 3 {
+	if live := newState.clones; live != 3 {
 		t.Fatalf("new object live references after replacement = %d (AddRef=%d Release=%d); want source + factory + sink", live, newState.clones, newState.releases)
 	}
 
 	if err := ctx.Close(); err != nil { t.Fatalf("close evaluation context: %v", err) }
-	if oldState.clones != oldState.releases {
+	if oldState.clones != 0 {
 		t.Fatalf("old object references unbalanced: AddRef=%d Release=%d", oldState.clones, oldState.releases)
 	}
-	if newState.clones != newState.releases {
+	if newState.clones != 0 {
 		t.Fatalf("new object references unbalanced: AddRef=%d Release=%d", newState.clones, newState.releases)
 	}
 }
@@ -1007,7 +1007,7 @@ func TestIndexedPropertySetGetterTemporaryNestedByRefErrorUnwinds(t *testing.T) 
 	}
 	assertErrMetadata(t, ctx, 761, "nested setter consumer failed", "indexed.property.set.byref")
 	assertProcedureFrameRestored(t, ctx)
-	if live := state.clones - state.releases; live != 2 {
+	if live := state.clones; live != 2 {
 		t.Fatalf("live object references after nested setter failure = %d (AddRef=%d Release=%d); want source + factory field only", live, state.clones, state.releases)
 	}
 	if err := ctx.Execute(parseStatementsForContext("continued = 2")); err != nil {
@@ -1018,7 +1018,7 @@ func TestIndexedPropertySetGetterTemporaryNestedByRefErrorUnwinds(t *testing.T) 
 	if value.Kind() != runtime.ObjectKind { t.Fatalf("factory.Value kind = %s; want Object", value.Kind()) }
 	if err := runtime.CloseOwnedObjectReferences(value); err != nil { t.Fatalf("release factory getter result: %v", err) }
 	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
-	if state.clones != state.releases { t.Fatalf("object references unbalanced: AddRef=%d Release=%d", state.clones, state.releases) }
+	if state.clones != 0 { t.Fatalf("object references unbalanced: AddRef=%d Release=%d", state.clones, state.releases) }
 }
 
 // Clearing a Property Get temporary through a nested ByRef call on the normal
@@ -1089,7 +1089,7 @@ func TestIndexedPropertySetGetterTemporaryNestedByRefNormalReturn(t *testing.T) 
 	if err := ctx.Execute(parseStatementsForContext("Set sink.Child(1) = factory.Value")); err != nil {
 		t.Fatalf("execute indexed setter with nested ByRef clear: %v", err)
 	}
-	if live := state.clones - state.releases; live != 2 {
+	if live := state.clones; live != 2 {
 		t.Fatalf("live object references after normal setter return = %d (AddRef=%d Release=%d); want source + factory field only", live, state.clones, state.releases)
 	}
 	value, err := ctx.Evaluate(parseExpressionForContext("factory.Value"))
@@ -1105,7 +1105,7 @@ func TestIndexedPropertySetGetterTemporaryNestedByRefNormalReturn(t *testing.T) 
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close context: %v", err)
 	}
-	if state.clones != state.releases {
+	if state.clones != 0 {
 		t.Fatalf("normal nested ByRef return left unbalanced references: AddRef=%d Release=%d", state.clones, state.releases)
 	}
 }
@@ -1184,10 +1184,10 @@ func TestIndexedPropertySetGetterTemporaryNestedByRefReplacementNormalReturn(t *
 		t.Fatalf("execute indexed setter with nested ByRef replacement: %v", err)
 	}
 
-	if live := originalState.clones - originalState.releases; live != 2 {
+	if live := originalState.clones; live != 2 {
 		t.Fatalf("original references after normal setter return = %d (AddRef=%d Release=%d); want source + factory field", live, originalState.clones, originalState.releases)
 	}
-	if live := replacementState.clones - replacementState.releases; live != 1 {
+	if live := replacementState.clones; live != 1 {
 		t.Fatalf("replacement references after normal setter return = %d (AddRef=%d Release=%d); want source only", live, replacementState.clones, replacementState.releases)
 	}
 	value, err := ctx.Evaluate(parseExpressionForContext("factory.Value"))
@@ -1208,10 +1208,10 @@ func TestIndexedPropertySetGetterTemporaryNestedByRefReplacementNormalReturn(t *
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close context: %v", err)
 	}
-	if originalState.clones != originalState.releases {
+	if originalState.clones != 0 {
 		t.Fatalf("original object references unbalanced: AddRef=%d Release=%d", originalState.clones, originalState.releases)
 	}
-	if replacementState.clones != replacementState.releases {
+	if replacementState.clones != 0 {
 		t.Fatalf("replacement object references unbalanced: AddRef=%d Release=%d", replacementState.clones, replacementState.releases)
 	}
 }
@@ -1301,10 +1301,10 @@ func TestIndexedPropertySetGetterTemporaryNestedByRefReplacementErrorUnwinds(t *
 	}
 	assertErrMetadata(t, ctx, 762, "nested replacement failed", "property.set.byref.replace")
 	assertProcedureFrameRestored(t, ctx)
-	if live := originalState.clones - originalState.releases; live != 2 {
+	if live := originalState.clones; live != 2 {
 		t.Fatalf("original references after error unwind = %d (AddRef=%d Release=%d); want source + factory field", live, originalState.clones, originalState.releases)
 	}
-	if live := replacementState.clones - replacementState.releases; live != 1 {
+	if live := replacementState.clones; live != 1 {
 		t.Fatalf("replacement references after error unwind = %d (AddRef=%d Release=%d); want source only", live, replacementState.clones, replacementState.releases)
 	}
 	value, err := ctx.Evaluate(parseExpressionForContext("factory.Value"))
@@ -1325,10 +1325,10 @@ func TestIndexedPropertySetGetterTemporaryNestedByRefReplacementErrorUnwinds(t *
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close context: %v", err)
 	}
-	if originalState.clones != originalState.releases {
+	if originalState.clones != 0 {
 		t.Fatalf("original object references unbalanced: AddRef=%d Release=%d", originalState.clones, originalState.releases)
 	}
-	if replacementState.clones != replacementState.releases {
+	if replacementState.clones != 0 {
 		t.Fatalf("replacement object references unbalanced: AddRef=%d Release=%d", replacementState.clones, replacementState.releases)
 	}
 }
@@ -1907,7 +1907,7 @@ func TestPropertyGetUDTTransfersNestedObjectOwnership(t *testing.T) {
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close evaluation context: %v", err)
 	}
-	if state.clones != state.releases {
+	if state.clones != 0 {
 		t.Fatalf("nested UDT object references unbalanced after teardown: AddRef=%d Release=%d", state.clones, state.releases)
 	}
 }
@@ -1957,7 +1957,7 @@ func TestPropertyGetUDTAssignmentRetainsNestedObjectOwnership(t *testing.T) {
 	if err := ctx.Execute(parseStatementsForContext("copied = holder.Record")); err != nil {
 		t.Fatalf("assign Property Get result to local Variant: %v", err)
 	}
-	if live := state.clones - state.releases; live != 6 {
+	if live := state.clones; live != 6 {
 		t.Fatalf("live nested references after direct UDT assignment = %d (AddRef=%d Release=%d); want source + property + local Variant ownership for two object leaves", live, state.clones, state.releases)
 	}
 	copied, err := ctx.Evaluate(parseExpressionForContext("copied"))
@@ -1984,7 +1984,7 @@ func TestPropertyGetUDTAssignmentRetainsNestedObjectOwnership(t *testing.T) {
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close evaluation context: %v", err)
 	}
-	if state.clones != state.releases {
+	if state.clones != 0 {
 		t.Fatalf("direct UDT Property Get assignment left unbalanced references: AddRef=%d Release=%d", state.clones, state.releases)
 	}
 }
@@ -2041,10 +2041,10 @@ func TestPropertyGetUDTAssignmentReleasesDisplacedNestedObjectOwnership(t *testi
 	if err := ctx.Execute(parseStatementsForContext("copied = holder.Record")); err != nil {
 		t.Fatalf("replace destination UDT from Property Get: %v", err)
 	}
-	if live := oldState.clones - oldState.releases; live != 0 {
+	if live := oldState.clones; live != 0 {
 		t.Fatalf("displaced UDT object references remain live = %d (AddRef=%d Release=%d); want 0", live, oldState.clones, oldState.releases)
 	}
-	if live := newState.clones - newState.releases; live != 6 {
+	if live := newState.clones; live != 6 {
 		t.Fatalf("replacement UDT object references = %d (AddRef=%d Release=%d); want source + property + destination for two leaves", live, newState.clones, newState.releases)
 	}
 	result, err := ctx.Evaluate(parseExpressionForContext("copied"))
@@ -2071,10 +2071,10 @@ func TestPropertyGetUDTAssignmentReleasesDisplacedNestedObjectOwnership(t *testi
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close evaluation context: %v", err)
 	}
-	if oldState.clones != oldState.releases {
+	if oldState.clones != 0 {
 		t.Fatalf("displaced UDT references unbalanced: AddRef=%d Release=%d", oldState.clones, oldState.releases)
 	}
-	if newState.clones != newState.releases {
+	if newState.clones != 0 {
 		t.Fatalf("replacement UDT references unbalanced: AddRef=%d Release=%d", newState.clones, newState.releases)
 	}
 }
@@ -2123,7 +2123,7 @@ func TestPropertyGetUDTAssignmentSurvivesSubsequentResumeNextError(t *testing.T)
 	if err := ctx.Execute(parseStatementsForContext("On Error Resume Next\ncopied = holder.Record\nErr.Raise 778")); err != nil {
 		t.Fatalf("execute assignment and handled follow-up error: %v", err)
 	}
-	if live := state.clones - state.releases; live != 6 {
+	if live := state.clones; live != 6 {
 		t.Fatalf("live UDT object references after handled error = %d (AddRef=%d Release=%d); want source + property + destination for two leaves", live, state.clones, state.releases)
 	}
 	result, err := ctx.Evaluate(parseExpressionForContext("copied"))
@@ -2150,7 +2150,7 @@ func TestPropertyGetUDTAssignmentSurvivesSubsequentResumeNextError(t *testing.T)
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close evaluation context: %v", err)
 	}
-	if state.clones != state.releases {
+	if state.clones != 0 {
 		t.Fatalf("UDT assignment/error recovery references unbalanced: AddRef=%d Release=%d", state.clones, state.releases)
 	}
 }
@@ -2249,7 +2249,7 @@ func TestPropertyGetVariantArrayTransfersNestedObjectOwnership(t *testing.T) {
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close evaluation context: %v", err)
 	}
-	if state.clones != state.releases {
+	if state.clones != 0 {
 		t.Fatalf("nested array object references unbalanced after teardown: AddRef=%d Release=%d", state.clones, state.releases)
 	}
 }
@@ -2296,7 +2296,7 @@ func TestPropertyGetVariantArrayAssignmentRetainsNestedObjectOwnership(t *testin
 	if err := ctx.Execute(parseStatementsForContext("copied = holder.Values")); err != nil {
 		t.Fatalf("assign Property Get result to local Variant: %v", err)
 	}
-	if live := state.clones - state.releases; live != 3 {
+	if live := state.clones; live != 3 {
 		t.Fatalf("live references after direct assignment = %d (AddRef=%d Release=%d); want source + property field + local Variant", live, state.clones, state.releases)
 	}
 	copied, err := ctx.Evaluate(parseExpressionForContext("copied"))
@@ -2319,7 +2319,7 @@ func TestPropertyGetVariantArrayAssignmentRetainsNestedObjectOwnership(t *testin
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close evaluation context: %v", err)
 	}
-	if state.clones != state.releases {
+	if state.clones != 0 {
 		t.Fatalf("direct Property Get assignment left unbalanced object references: AddRef=%d Release=%d", state.clones, state.releases)
 	}
 }
@@ -2364,10 +2364,10 @@ func TestPropertyGetVariantArrayAssignmentReleasesDisplacedObjectOwnership(t *te
 	if err := ctx.Execute(parseStatementsForContext("copied = holder.Values")); err != nil {
 		t.Fatalf("replace destination array from Property Get: %v", err)
 	}
-	if live := oldState.clones - oldState.releases; live != 0 {
+	if live := oldState.clones; live != 0 {
 		t.Fatalf("displaced array object references remain live = %d (AddRef=%d Release=%d); want 0", live, oldState.clones, oldState.releases)
 	}
-	if live := newState.clones - newState.releases; live != 3 {
+	if live := newState.clones; live != 3 {
 		t.Fatalf("replacement array object references = %d (AddRef=%d Release=%d); want source + property + destination", live, newState.clones, newState.releases)
 	}
 	result, err := ctx.Evaluate(parseExpressionForContext("copied"))
@@ -2387,10 +2387,10 @@ func TestPropertyGetVariantArrayAssignmentReleasesDisplacedObjectOwnership(t *te
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close evaluation context: %v", err)
 	}
-	if oldState.clones != oldState.releases {
+	if oldState.clones != 0 {
 		t.Fatalf("displaced object references unbalanced: AddRef=%d Release=%d", oldState.clones, oldState.releases)
 	}
-	if newState.clones != newState.releases {
+	if newState.clones != 0 {
 		t.Fatalf("replacement object references unbalanced: AddRef=%d Release=%d", newState.clones, newState.releases)
 	}
 }
@@ -2433,7 +2433,7 @@ func TestPropertyGetVariantArrayAssignmentSurvivesSubsequentResumeNextError(t *t
 	if err := ctx.Execute(parseStatementsForContext("On Error Resume Next\ncopied = holder.Values\nErr.Raise 777")); err != nil {
 		t.Fatalf("execute assignment and handled follow-up error: %v", err)
 	}
-	if live := state.clones - state.releases; live != 3 {
+	if live := state.clones; live != 3 {
 		t.Fatalf("live array object references after handled error = %d (AddRef=%d Release=%d); want source + property + destination", live, state.clones, state.releases)
 	}
 	result, err := ctx.Evaluate(parseExpressionForContext("copied"))
@@ -2453,7 +2453,7 @@ func TestPropertyGetVariantArrayAssignmentSurvivesSubsequentResumeNextError(t *t
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close evaluation context: %v", err)
 	}
-	if state.clones != state.releases {
+	if state.clones != 0 {
 		t.Fatalf("array assignment/error recovery references unbalanced: AddRef=%d Release=%d", state.clones, state.releases)
 	}
 }
