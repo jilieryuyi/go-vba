@@ -704,10 +704,11 @@ func nativeEventGetIDsOfNamesCore(this, iid, names, count, lcid, dispids uintptr
 	defer nativeEventRelease(this)
 	namePointers := unsafe.Slice((*unsafe.Pointer)(unsafe.Pointer(names)), int(count))
 	ids := unsafe.Slice((*int32)(unsafe.Pointer(dispids)), int(count))
-	// Build the complete result privately. IDispatch requires every output
-	// DISPID to remain DISPID_UNKNOWN when any name in the request is invalid;
-	// publishing the member ID before validating its parameter would expose a
-	// partially successful result to the caller.
+	// Initialize caller memory before resolving anything. IDispatch requires
+	// every output DISPID to be DISPID_UNKNOWN if any requested name is invalid.
+	for index := range ids { ids[index] = -1 }
+	// Build the complete result privately so a valid member name is not
+	// published when a later parameter name fails validation.
 	resolvedIDs := make([]int32, int(count))
 	for index := range resolvedIDs { resolvedIDs[index] = -1 }
 	for index, namePointer := range namePointers {
