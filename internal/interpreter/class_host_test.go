@@ -1942,6 +1942,7 @@ func TestClassHostTypedObjectArrayElementByRefForwardingCommitsOnce(t *testing.T
 type classHostOwnedCustomerState struct {
 	clones          int
 	releases        int
+	cloneAttempts   map[string]int
 	releaseFailures map[string]int
 	releaseAttempts map[string]int
 }
@@ -1958,6 +1959,9 @@ func (o *classHostOwnedCustomer) VBATypeName() string     { return "Customer" }
 func (o *classHostOwnedCustomer) VBATypeIdentity() string { return "project.crm::customer" }
 func (o *classHostOwnedCustomer) CloneAutomationObjectReference() (runtime.Object, error) {
 	o.state.clones++
+	if o.state.cloneAttempts != nil {
+		o.state.cloneAttempts[o.id]++
+	}
 	return &classHostOwnedCustomer{state: o.state, id: o.id}, nil
 }
 func (o *classHostOwnedCustomer) Close() error {
@@ -1999,7 +2003,11 @@ func TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences(t *test
 		t.Fatalf("register Customer class: %v", err)
 	}
 
-	state := &classHostOwnedCustomerState{releaseFailures: map[string]int{"replacement-a": 1, "replacement-b": 1}, releaseAttempts: make(map[string]int)}
+	state := &classHostOwnedCustomerState{
+		cloneAttempts: make(map[string]int),
+		releaseFailures: map[string]int{"replacement-a": 1, "replacement-b": 1},
+		releaseAttempts: make(map[string]int),
+	}
 	initialObject := &classHostOwnedCustomer{state: state, id: "initial"}
 	initial, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: 0}}, runtime.Nothing())
 	if err != nil { t.Fatal(err) }
@@ -2079,7 +2087,7 @@ func TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences(t *test
 		}
 	}
 	if state.releases != state.clones {
-		t.Fatalf("owned object references leaked after CAS conflict: AddRef=%d Release=%d attempts=%v remainingFailures=%v (replacementA/B=%d/%d)", state.clones, state.releases, state.releaseAttempts, state.releaseFailures, state.releaseAttempts["replacement-a"], state.releaseAttempts["replacement-b"])
+		t.Fatalf("owned object references leaked after CAS conflict: AddRef=%d Release=%d cloneAttempts=%v releaseAttempts=%v remainingFailures=%v", state.clones, state.releases, state.cloneAttempts, state.releaseAttempts, state.releaseFailures)
 	}
 }
 
