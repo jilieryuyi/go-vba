@@ -1705,7 +1705,7 @@ func (c *EvaluationContext) resolveImplementedInterface(reference string) (*clas
 		var err error
 		target, err = c.resolveReferencedProjectPath(parts[:len(parts)-1])
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("%w: resolve Implements reference %s: %w", ErrInvalidInterfaceImplementation, reference, err)
 		}
 	}
 	// Registration holds the caller's registry lock while resolving local
