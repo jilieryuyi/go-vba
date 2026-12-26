@@ -193,6 +193,7 @@ func (c *EvaluationContext) resolveEnvironmentCleanupToken(environment *Environm
 		// of inheriting an owner that already discharged its obligation.
 		environment.contextCleanupToken = nil
 		environment.contextCleanupRegistry = nil
+		environment.contextCleanupTokenProvisional = false
 		token = nil
 	}
 	if token != nil && environment.contextCleanupRegistry != c.cleanupDependencies {
