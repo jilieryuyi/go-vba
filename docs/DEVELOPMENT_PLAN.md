@@ -1,3 +1,27 @@
+## 2026-12-26 — Repair reported interpreter compile error and owned-reference terminal boundaries
+
+- [x] Fixed `executePutFile`'s out-of-scope `cell` reference by retaining the identifier's resolved variable as `putCell` and guarding the Binary dynamic-array declaration check when the value expression is not a simple identifier.
+- [x] Restored StageBatch's immediate transaction retry for an eligible partial Clone rollback when no other cleanup callback was active at batch admission. The initial rollback plus this retry occur before successful peer candidates are released, preserving reverse acquisition order; panic/deferred scopes and overlapping cleanup remain protected.
+- [x] Kept re-entrant rejected Stage candidates queued after Commit's original owner cleanup. Their next Release attempt belongs to explicit `RetryCleanup`, not an implicit Commit drain.
+- [x] Allowed Commit to win over an in-flight single Stage; the admitted Stage rejects and cleans its late candidate after Clone returns. Commit still rejects an in-flight StageBatch to preserve batch atomicity.
+- [x] Reused the existing `internal/runtime/automation_owned_reference_test.go` regressions; no new test file.
+- [ ] Run the reported three runtime tests with `-count=1`, plus adjacent Stage/StageBatch/Commit/Rollback/RetryCleanup tests.
+- [ ] Run `go test ./internal/interpreter ./internal/runtime -count=1`.
+- [ ] Run `go test ./... -json -timeout=300s` locally and triage the remaining failures. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| `executePutFile` compile error | Source corrected; local compile pending | 90% |
+| StageBatch partial Clone retry ordering | Source corrected; focused test pending | 85% |
+| Commit re-entrant rejected Stage cleanup boundary | Source corrected; focused test pending | 85% |
+| Commit vs in-flight single Stage | Source corrected; focused test pending | 85% |
+| Focused interpreter/runtime verification | Pending | 0% |
+| Full local Go suite | Pending | 0% |
+
+Verification boundary: edits are based on the supplied failures and current `main` source inspection. This environment has GitHub source access but no local Go checkout/runtime, so no Go test or compile pass is claimed. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Cross-project Class autoload and Implements fixes
 
 - [x] Made imported Public Enums visible to class declaration type validation through the retained `referencedEnums` imports. This closes the gap where an Enum import succeeded but a Class procedure signature still reported the type as unavailable.
