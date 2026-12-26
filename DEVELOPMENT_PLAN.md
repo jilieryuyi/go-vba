@@ -13482,3 +13482,26 @@ Expected tested HEAD is `c8ed8a95c11e9c4d248cded5617668b8e962e860` or a later de
 | Remaining 51 failures | 0% diagnosed | Need complete diagnostics |
 
 No Go tests were run remotely. CI/Actions remain excluded.
+
+
+## 2026-12-26 — Unquoted Input # fields span physical lines
+
+The latest report (52 failures; three shown) revealed a parser contract defect in `TestInputUnquotedStringConsumesThroughCommaAcrossPhysicalLines`: the unquoted-field scanner stopped at CR/LF, but this test and Input # field semantics require unquoted strings to continue through physical line endings until a comma is reached, preserving the original CR/LF bytes in the field value.
+
+### Changes
+
+- In `internal/interpreter/context.go`, removed physical-line termination from the unquoted String scanner. CR and LF are now preserved as payload bytes; comma remains the field terminator. EOF before comma remains `ErrInputPastEnd`.
+- In `internal/interpreter/builtin_file_io_test.go`, changed the numeric-followed-by-string fixture from `17,tail` to `17,tail,`. The test's following unquoted String field must have its required comma terminator; this preserves the separate EOF rejection contract.
+- The Seek fixture on remote main is already `abc\\n`; the reported Seek failure is inconsistent with that source and must be checked against the tested revision after syncing.
+- Reused existing test files; no new test files were added.
+
+### Progress / verification
+
+| Item | Implementation | Local test verification |
+|---|---:|---:|
+| Unquoted fields preserve CR/LF through comma | 100% | Pending |
+| Numeric field followed by terminated String | 100% fixture correction | Pending |
+| Seek pending-state test fixture | 100% on remote main | Pending / report appears stale |
+| Other 49 failures | 0% diagnosed | Need complete diagnostics |
+
+Commits: `bc5af4c27fb19f06f6b57d26de7aa6f1238e8c5e` and `bfc90ecd0888d3ada97a5d078013ba7cb5b0ac36`. No Go tests were executed remotely. Run focused tests for `TestInputUnquotedStringConsumesThroughCommaAcrossPhysicalLines`, `TestInputUnquotedStringRequiresCommaTerminator`, `TestInputNumericFieldRequiresTerminatingCharacter`, and `TestSeekFileNumberClearsPendingInputState`; then rerun the full suite. CI/Actions remain excluded.
