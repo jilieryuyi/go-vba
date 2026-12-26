@@ -5128,12 +5128,16 @@ func (c *EvaluationContext) ReleaseObject(value runtime.Variant) error {
 	// the instance unavailable and close event ingress immediately, but defer
 	// destructive teardown until the last procedure invocation exits.
 	if instance.activeInvocations > 0 {
+		active := instance.activeInvocations
+		// Preserve the release request for the last invocation safe point, but
+		// report that teardown could not complete synchronously. Callers must
+		// not mistake a deferred release for a completed ReleaseObject.
 		instance.referenceDisposing = true
 		instance.referenceMu.Unlock()
 		instance.eventMu.Lock()
 		instance.eventClosed = true
 		instance.eventMu.Unlock()
-		return nil
+		return fmt.Errorf("%w: %d invocation(s) still executing", ErrClassInstanceInvocationsInProgress, active)
 	}
 	instance.referenceMu.Unlock()
 	return instance.dispose()
