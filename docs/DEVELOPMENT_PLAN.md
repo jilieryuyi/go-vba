@@ -9549,3 +9549,20 @@ No Go tests were executed through GitHub source access.
 | Interpreter/全量 Go 测试 | 0% | N/A | 0% | 待执行 |
 
 **诊断边界：** 报告中的 VBA error 13 来自测试夹具调用 `SetArrayAt`，该 API 正确阻止了错误身份赋值。修复只调整测试构造方式，不改变运行时数组身份约束或生产序列化逻辑。GitHub 源码接口不能执行 Go 测试；未宣称测试通过。CI/Actions 忽略。
+
+### 2026-12-26 — 核对 228-failure 报告与嵌套 UDT 数组夹具修复版本
+
+- [x] 将最新报告的 `TestPutRejectsFixedNestedUDTArrayIdentityMismatchAtomically/Random` 行 1812 与 `TestPutRejectsMixedNestedAndFixedUDTArrayIdentityMismatchAtomically` 行 2090 回溯到此前提交 `0d5cb721` 的测试源码，确认这两行分别是 `items.SetArrayAt(..., wrongChild)` / `items.SetArrayAt(..., wrongLeaf)` 失败后的 `t.Fatal(err)`。
+- [x] 核对 `main` 当前源码及提交 `782906cf`：这两处 `SetArrayAt` 已删除，改为以 foreign-identity UDT 直接作为 `ArrayWithBounds` 的初始元素；`26a62901` 仅清理未使用的旧默认值变量，`fe70fec0` 记录了计划。
+- [x] 确认最新报告对应的失败行与修复前源码逐行吻合，因此这份 228-failure 输出来自未包含 `782906cf` 的 checkout（或未重新构建的旧测试二进制），不能据此认定当前 `main` 的夹具修复无效。当前 `main` 相关源码已回读确认。
+- [ ] 将本地 `main` 同步到至少 `26a629018ce366a84d109177cc1512cd3b76cbed`（推荐最新计划提交 `fe70fec005923ce09506661474c7d77e962c34bb`），确认 `git rev-parse HEAD` 不早于该提交后，重新编译并运行两个聚焦测试。
+- [ ] 若仍失败，提供同步后新的完整失败行及 `git rev-parse HEAD`；届时按新行号定位，不再围绕已删除的 `SetArrayAt` 逻辑修改生产代码。
+
+| 工作项 | 远程 main 核对 | 当前报告对应性 | 下一步 |
+|---|---:|---:|---|
+| Fixed nested UDT array fixture | 100% | 旧版 `SetArrayAt` 行 | 同步后复测 |
+| Mixed nested/fixed UDT array fixture | 100% | 旧版 `SetArrayAt` 行 | 同步后复测 |
+| Put 原子性断言 | 100% | 尚未到达 | 同步后复测 |
+| interpreter/全量 Go 测试 | 0% | 未验证 | 聚焦通过后执行 |
+
+**版本判断：** 报告中的两条 `t.Fatal(err)` 行与修复前提交 `0d5cb721` 的原始 `SetArrayAt` 调用完全吻合；修复后的 main 已移除这两处调用。此轮不做重复或猜测性代码修改。Go 测试仍需在同步后的本地 checkout 执行；CI/Actions 忽略。
