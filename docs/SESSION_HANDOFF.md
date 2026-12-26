@@ -1958,3 +1958,20 @@ Important invariants:
 - Keep tests in `automation_owned_reference_test.go`; do not create more test files.
 
 Next: run the three named tests, adjacent Runtime cleanup tests, then Runtime + Interpreter and full suites. GitHub source connector cannot run Go tests; no pass is claimed. Ignore CI/Actions.
+
+
+## 2026-12-26 — Interpreter label validation
+
+Latest user report: 197 full-suite failures; retained:
+- `TestFindStatefulBranchTargetTraversesEveryLexicalBlockKind/While`
+- `TestFindStatefulBranchTargetTraversesEveryLexicalBlockKind/With`
+- `TestValidateProcedureLabelTargetsRejectsMissingTargetsInEveryBranchForm/Resume_label`
+
+Commit:
+- `a8686c08d462f469737af205996188e96d1d2f3e`: update the existing `execution_frame_test.go` expectations.
+
+Reasoning:
+- The fixture has a `BlockStatement` around the target label. `findStatefulBranchTarget.path` correctly records every traversed lexical statement, so expected path is owner -> If -> Select -> Block.
+- Named Resume targets intentionally use deferred `validateProcedureResumeLabelTargets` after normal completion. Eagerly folding Resume into `validateProcedureLabelTargets` would mask VBA error 20 for a reachable Resume without an active error. The test now checks the correct phase for Resume and keeps all other branch target cases in eager preflight.
+
+Next: run both reported test functions, adjacent Resume/GoTo/GoSub cases, `go test ./internal/interpreter`, then cross-package and full suites. GitHub source connector cannot run Go tests; no pass is claimed. Ignore CI/Actions.
