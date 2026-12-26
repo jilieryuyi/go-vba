@@ -1494,13 +1494,6 @@ func TestRegisterClassModuleRejectsInvalidOrdinaryProcedureSignature(t *testing.
 		parameters []*ast.Parameter
 	}{
 		{
-			name: "ByVal array",
-			parameters: []*ast.Parameter{{
-				Name: "values", Type: &ast.TypeReference{Name: "Long"},
-				Passing: ast.ByVal, IsArray: true,
-			}},
-		},
-		{
 			name: "duplicate names ignoring case",
 			parameters: []*ast.Parameter{
 				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal},
@@ -1591,3 +1584,27 @@ func TestRegisterClassModulesRollsBackEarlierClassesAfterLateValidationFailure(t
 		t.Fatalf("close context after class batch rollback: %v", err)
 	}
 }
+
+func TestRegisterClassModuleAcceptsByValArrayProcedureParameter(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "ByValArrayClass",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PublicAccess,
+			Kind: ast.SubProcedure,
+			Name: "Run",
+			Parameters: []*ast.Parameter{{
+				Name: "values", Type: &ast.TypeReference{Name: "Long"},
+				Passing: ast.ByVal, IsArray: true,
+			}},
+		}},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatalf("RegisterClassModule rejected valid ByVal array parameter: %v", err)
+	}
+	if ctx.classes[normalizeIdentifier(module.Name)] == nil {
+		t.Fatal("valid ByVal array class was not registered")
+	}
+}
+
