@@ -2065,3 +2065,9 @@ Latest runtime commit on `main`: `e5893807`.
 The reported extra AddRef was caused by cloning `pendingValue` into `pendingCellValue` after caller writeback failed. That second graph was unnecessary: the non-owning reference cell borrows the wrapper while `pendingValue` retains the sole owning lease. Removed the extra clone and its cleanup. On abandonment, Close clears the borrowed cell before releasing the pending graph; if Release fails, the pending graph remains reachable for scope retry.
 
 Run the three supplied VARIANT/SAFEARRAY tests and adjacent nested interface retry/Close tests on Windows/amd64, then runtime/full suite. Ignore CI/Actions. The GitHub editing integration does not run Go tests.
+
+## 2026-12-26 — Disk-full test blocker
+
+Latest user result: `go test ./... -json -timeout=300s` failed before tests because Go could not create a build artifact under `E:\\go-build` (“There is not enough space on the disk”). Failed test cases: 0. Do not treat this as a code regression or a pass. No code change was made for this report.
+
+Next action on the Windows machine: reclaim space on the volume containing `E:\\go-build`; inspect/remove only safe stale build/temp artifacts, optionally clear the Go build cache if appropriate, then rerun focused ByRef/SAFEARRAY tests and the full suite. Continue source audit meanwhile; do not change assertions or runtime behavior absent a real test failure. Ignore CI/Actions.
