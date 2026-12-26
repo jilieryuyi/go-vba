@@ -338,6 +338,12 @@ func (c *EvaluationContext) GetFileRecord(number int, record int64) ([]byte, err
 		// failure clears stale incomplete-read state rather than carrying an
 		// earlier EOF result forward.
 		file.lastGetIncomplete = errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF)
+		if file.lastGetIncomplete {
+			// The record was selected and at least one physical byte may have
+			// been consumed. Loc reports the selected record even though the
+			// composite destination is not committed.
+			file.lastLoc = record
+		}
 		// Match Binary Get's partial-read contract while retaining the
 		// record-specific error context. No complete record is returned.
 		return data[:n], fmt.Errorf("Get: read record %d: read %d of %d bytes: %w", record, n, len(data), err)
