@@ -4594,3 +4594,19 @@ Commits:
 - 1b4e1166 — align Binary Loc-after-Seek test expectations.
 
 No Go tests were executed in this GitHub editing session. Runtime verification pending; CI/Actions ignored.
+
+
+## 2026-12-26 — Follow-up: verify repeated Random EOF and Binary Loc failures against current main
+
+The latest user report repeats the prior 36-failure summary and the same three stale assertions. Rechecked main at 03c65d34763adb42b143591ac011841f8035e040:
+- `GetFileRecord` now checks stream size before seeking. For an empty file, requested record 2 has offset 4 > size 0 and returns EOF before any Seek call; the checked-in function cannot itself move the cursor to 4 on this branch. The reported cursor 4 therefore does not match this source/test path and requires confirming the user's local HEAD/worktree.
+- The prior test edit renamed the Binary subtest and updated failure text but accidentally left the numeric expectations unchanged (128 and 0). Corrected them now to 0 before any completed Binary transfer and 3 after the successful Get followed by Seek.
+
+Commit: 0582ee06 — correct Binary Loc test expected values.
+
+Required local diagnosis if Random empty-file failure persists:
+1. `git rev-parse HEAD` and `git status --short`.
+2. Inspect `git show HEAD:internal/interpreter/binary_file_io.go` in `GetFileRecord` and confirm the `if offset > size { ... return ... }` check occurs before `seekVBAStreamStart`.
+3. Confirm the test's `fs.files[path]` stream pointer is the same stream held in `ctx.openFiles[79].stream`; print both positions immediately after Open, after SetRandomRecordLength, and after GetFileRecord. This will locate any cursor mutation outside GetFileRecord.
+
+Runtime verification remains pending; no Go tests were run here. CI/Actions ignored. The other 33 failures remain unclassified.
