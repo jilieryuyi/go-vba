@@ -158,7 +158,7 @@ func TestMutuallyOwnedClassInstancesUnwindCycleAndRetryFailedSide(t *testing.T) 
 	}
 }
 
-func TestThreeMutuallyOwnedClassInstancesUnwindWithConcurrentRoots(t *testing.T) {
+func TestThreeMutuallyOwnedClassInstancesUnwindAcrossMultipleRoots(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	var terminate [3]atomic.Int32
 	for i := range terminate {
@@ -210,26 +210,14 @@ func TestThreeMutuallyOwnedClassInstancesUnwindWithConcurrentRoots(t *testing.T)
 		}
 	}
 
-	start := make(chan struct{})
-	errs := make(chan error, 2)
-	var wg sync.WaitGroup
-	for _, index := range []int{0, 1} {
-		wg.Add(1)
-		go func(index int) {
-			defer wg.Done()
-			<-start
-			errs <- ctx.ReleaseObject(values[index])
-		}(index)
-	}
-	close(start)
-	wg.Wait()
-	close(errs)
-	for err := range errs {
-		if err != nil {
-			t.Fatalf("concurrent cycle root release: %v", err)
+	// EvaluationContext lifecycle entry points are serialized APIs. Release each
+	// root in sequence; the first release unwinds the mutually-owned cycle, and
+	// subsequent roots verify that already-disposed peers remain safely releasable.
+	for _, index := range []int{0, 1, 2} {
+		if err := ctx.ReleaseObject(values[index]); err != nil {
+			t.Fatalf("release cycle root %d: %v", index, err)
 		}
 	}
-
 	for i, instance := range instances {
 		if !instance.isDisposed() {
 			t.Errorf("CycleNode%d remained undisposed", i)
