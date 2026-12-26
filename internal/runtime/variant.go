@@ -462,21 +462,6 @@ func ArrayWithLowerBound(v []Variant, lower int64) Variant {
 	}
 }
 
-// ArrayWithLowerBoundOwned constructs a one-dimensional Variant array by
-// transferring the supplied element values into the array. The caller must
-// relinquish every value after this call; the returned array becomes the sole
-// cleanup owner for any object-reference leases contained in those values.
-// Unlike ArrayWithLowerBound, this does not call Variant.Clone, which would
-// intentionally discard ownership metadata.
-func ArrayWithLowerBoundOwned(values []Variant, lower int64) Variant {
-	out := append([]Variant(nil), values...)
-	return Variant{
-		cleanup: &objectReferenceCleanupState{},
-		kind: ArrayKind, array: out,
-		arrayBounds: []ArrayBound{{Lower: lower, Upper: lower + int64(len(out)) - 1}},
-		arrayDefault: variantPointer(Empty()),
-	}
-}
 
 // UnallocatedArray represents a dynamic array declared with empty parentheses.
 func UnallocatedArray() Variant { return UnallocatedArrayWithDefault(Empty()) }
