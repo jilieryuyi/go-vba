@@ -369,10 +369,9 @@ func MapError(err error) *RuntimeError {
 				description = host.Error()
 			}
 		}
-		cause := error(host)
-		if !isDirectHost {
-			cause = err
-		}
+		// Keep the complete adapter/HostError chain available to errors.Is
+		// and errors.As while exposing the provider's original cause text.
+		cause := &mappedHostCause{chain: err, cause: host.Cause}
 		return &RuntimeError{Number: number, Description: description, Source: host.Source, HelpFile: host.HelpFile, HelpContext: host.HelpContext, Cause: cause}
 	}
 
