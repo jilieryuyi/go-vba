@@ -3831,6 +3831,12 @@ func sourceByRefAliasProxies(c *EvaluationContext, arguments []procedureArgument
 		initialStages[indexes[0]] = stage
 		for _, index := range indexes {
 			proxy := arguments[index].cell.stagedCopy()
+			// The original declaration's initial parenthesis count is not a
+			// permanent rank constraint for a dynamic array alias group. ReDim
+			// through either alias may replace the shared array with another rank.
+			if proxy.arrayDeclared && !proxy.arrayFixed {
+				proxy.arrayRank = 0
+			}
 			proxyCell := proxy
 			proxy.readValue = stage.read
 			proxy.writeValue = func(value runtime.Variant, kind ast.AssignmentKind) error {
