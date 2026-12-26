@@ -44,7 +44,10 @@ type FileSystem interface {
 // FileSystemMutator is an optional capability for VBA file mutation
 // statements/functions. It is deliberately separate from FileSystem so
 // read-only providers remain source-compatible and cannot be mutated
-// accidentally. Implementations must apply their own sandbox/path policy.
+// accidentally. Implementations must apply their own sandbox/path policy and
+// must never remove directories through RemoveFile. RemoveFile should preserve
+// the distinction between a missing target (fs.ErrNotExist) and a missing
+// parent component (ErrPathNotFound).
 type FileSystemMutator interface {
 	CopyFile(source, destination string) error
 	RemoveFile(path string) error
@@ -341,12 +344,17 @@ func (c *EvaluationContext) registerBuiltInFileFunctions() error {
 			if !ok {
 				return runtime.Variant{}, fmt.Errorf("Kill: filesystem provider does not support file mutation")
 			}
-			info, err := fs.Stat(pathname)
-			if err != nil {
-				return runtime.Variant{}, fmt.Errorf("Kill %q: %w", pathname, err)
-			}
-			if vbaFileInfoIsDir(info) {
-				return runtime.Variant{}, fmt.Errorf("Kill %q: pathname is a directory", pathname)
+			info, statErr := fs.Stat(pathname)
+			if statErr == nil {
+				if vbaFileInfoIsDir(info) {
+					return runtime.Variant{}, fmt.Errorf("Kill %q: pathname is a directory", pathname)
+				}
+			} else if !errors.Is(statErr, iofs.ErrNotExist) {
+				// Preserve precise provider classifications such as ErrPathNotFound
+				// and permission errors. A plain missing-target result is delegated
+				// to RemoveFile so the mutation capability can distinguish a missing
+				// target from a missing parent component.
+				return runtime.Variant{}, fmt.Errorf("Kill %q: %w", pathname, statErr)
 			}
 			if err := mutator.RemoveFile(pathname); err != nil {
 				return runtime.Variant{}, fmt.Errorf("Kill %q: %w", pathname, err)
