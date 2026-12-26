@@ -35,12 +35,20 @@ func (c *EvaluationContext) SubscribeEvent(source runtime.Variant, eventName str
 	if !ok {
 		return nil, fmt.Errorf("%w: object does not expose event subscriptions", ErrUnsupportedMember)
 	}
-	unsubscribe, err := eventSource.SubscribeEvent(eventName, func(arguments []runtime.Variant) error {
-		return invokeHostEventCallback(func() error {
-			// External event sources may invoke a retained callback after Context
-			// teardown has started. Each callback must acquire its own operation
-			// lease; Close then either rejects the callback or observes it as
-			// in-flight and defers teardown until it returns.
+	// GoVBA class events are raised synchronously from VBA procedure
+	// execution. Their panic conversion belongs to invokeEventHandler in
+	// RaiseEvent; wrapping them in the host callback boundary would mask the
+	// more specific "event handler panic" contract. Truly external event
+	// sources still require the outer host panic guard.
+	localClassSource := false
+	if _, ok := object.(*classInstance); ok {
+		localClassSource = true
+	}
+	callback := func(arguments []runtime.Variant) error {
+		// External event sources may invoke a retained callback after Context
+		// teardown has started. Each callback must acquire its own operation
+		// lease; Close then either rejects the callback or observes it as
+		// in-flight and defers teardown until it returns.
 			releaseCallback, admissionErr := c.beginExternalOperation()
 			if admissionErr != nil {
 				return admissionErr
@@ -63,9 +71,16 @@ func (c *EvaluationContext) SubscribeEvent(source runtime.Variant, eventName str
 				}
 				copied[i] = cloned
 			}
-			return invokeExternalEventHandler(c, copied, handler)
+		return invokeExternalEventHandler(c, copied, handler)
+	}
+	var unsubscribe func()
+	if localClassSource {
+		unsubscribe, err = eventSource.SubscribeEvent(eventName, callback)
+	} else {
+		unsubscribe, err = eventSource.SubscribeEvent(eventName, func(arguments []runtime.Variant) error {
+			return invokeHostEventCallback(func() error { return callback(arguments) })
 		})
-	})
+	}
 	if err != nil {
 		if unsubscribe != nil {
 			cleanupErr := invokeContextCleanup(unsubscribe, func(remove func()) error {
