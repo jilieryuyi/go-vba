@@ -86,17 +86,11 @@ func planArgumentPositions(parameters []*ast.Parameter, supplied []argumentPosit
 	if paramArrayIndex >= 0 && paramArrayIndex != len(parameters)-1 {
 		return nil, fmt.Errorf("%w: ParamArray must be the final parameter in %s", ErrUnsupportedArgument, procedureName)
 	}
-	// VBA requires every argument to a procedure with ParamArray to be
-	// positional, including arguments mapped to parameters before the array.
-	// Check this declaration-specific rule before the generic named/positional
-	// ordering rule so mixed calls receive the precise ParamArray diagnostic.
-	if paramArrayIndex >= 0 {
-		for i, input := range supplied {
-			if strings.TrimSpace(input.Name) != "" {
-				return nil, fmt.Errorf("%w: named arguments are not valid for ParamArray procedure %s (argument %d)", ErrUnsupportedArgument, procedureName, i+1)
-			}
-		}
-	} else if err := validateArgumentOrdering(supplied); err != nil {
+	// Ordering errors are independent of ParamArray's named-argument
+	// restriction and must retain the same precedence for source and Host calls.
+	// In particular, a positional argument after a named one is always a
+	// wrong-number-of-arguments error, even for a ParamArray declaration.
+	if err := validateArgumentOrdering(supplied); err != nil {
 		return nil, err
 	}
 	positions := make([]int, len(supplied))
@@ -143,6 +137,16 @@ func planArgumentPositions(parameters []*ast.Parameter, supplied []argumentPosit
 	}
 	if err := validatePlannedRequiredParameters(parameters, positions, paramArrayIndex, procedureName); err != nil {
 		return nil, err
+	}
+	// Resolve missing required fixed parameters and generic ordering before
+	// rejecting named arguments for ParamArray procedures. This keeps error
+	// classification deterministic across source and Host entry points.
+	if paramArrayIndex >= 0 {
+		for i, input := range supplied {
+			if strings.TrimSpace(input.Name) != "" {
+				return nil, fmt.Errorf("%w: named arguments are not valid for ParamArray procedure %s (argument %d)", ErrUnsupportedArgument, procedureName, i+1)
+			}
+		}
 	}
 	return positions, nil
 }
