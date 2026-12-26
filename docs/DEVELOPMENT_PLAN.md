@@ -1,3 +1,25 @@
+## 2026-12-26 — Continue Error/CVErr regression reconciliation on main
+
+- [x] Confirmed the repository branch is `main`; current HEAD is `f8880ff4d7f2b2b58a975bbcae225b5e0359b42b`.
+- [x] Reconciled the latest supplied local report naming `TestVBACVErrAndErrorBuiltins` with the subsequent main-branch changes. The latest commits now preserve the generic application-defined description for unrecognized negative Error identifiers, including `vbObjectError + 1`, and add signed-Long-minimum coverage for both `Error` and `Error$`.
+- [x] Confirmed the related changes are in the existing `internal/interpreter/builtin_error.go` and `internal/interpreter/err_object_test.go`; no new test file was added.
+- [x] Confirmed `TestErrorHRESULTArgumentConversionStages` now separates positive literal parsing, signed subtraction, `CLng`, HRESULT catalog lookup, direct builtin invocation, and public `Error(-...)` evaluation. This is the diagnostic boundary for any remaining known-HRESULT failure.
+- [ ] Run the focused Error/CVErr group against this exact `main` HEAD, including `TestVBACVErrAndErrorBuiltins`, `TestBuiltinErrorFunctionLookupAndLastRaisedError`, `TestBuiltinErrorDollarAndHRESULTLookup`, `TestErrorHRESULTArgumentConversionStages`, and `TestErrorFunctionMapsKnownAutomationHRESULTsToVBACatalog`. Keep all related tests in their existing interpreter test files.
+- [ ] If a focused test still fails, capture the complete failing assertion and checkout identity (`git rev-parse HEAD`, `git branch --show-current`, `git status --short`) before changing already-updated behavior.
+- [ ] After focused tests pass, run the interpreter package, then the full local Go suite. Record timeout separately from assertion failures. Ignore CI/Actions completely.
+
+| Work item | Source/diagnostic implementation | Local verification | Status |
+|---|---:|---:|---|
+| Unknown negative Error identifier fallback | 100% | 0% | Fixed and committed on main; focused run pending |
+| Minimum signed Long fallback for Error/Error$ | 100% | 0% | Regression coverage committed; focused run pending |
+| Known HRESULT conversion-stage diagnostics | 100% | 0% | Existing test strengthened; use its first failing stage to guide next fix |
+| Focused Error/CVErr tests | 0% | 0% | Pending exact-main local execution |
+| Interpreter/full Go suite | 0% | 0% | Pending; prior full run timed out with 118 reported failures |
+
+**Verification boundary:** This GitHub editing connection can inspect and commit repository files but cannot execute Go tests. The latest local failure report is not treated as proof that the current main fixes pass or fail. No CI/Actions result is used.
+
+---
+
 ## 2026-12-26 — Fix external Enum collision, ParamArray setter diagnostics, and chained ByRef snapshot expectation
 
 - [x] Fixed atomic external object-type registration validation: check the already-published `externalEnums` name index in addition to VBA module Enum declarations. The previous check only called `lookupEnumType`, which intentionally searches AST/module declarations and therefore missed Enum types imported from another Type Library.
