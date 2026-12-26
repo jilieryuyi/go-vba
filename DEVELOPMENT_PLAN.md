@@ -1,3 +1,24 @@
+## 2026-12-27 — Align manually constructed ParamArray test ASTs with declaration contract
+
+Latest local report: 23 failing tests. The three retained failures share one cause: tests that construct `ast.Parameter` values directly intended to exercise valid ParamArray calls but omitted `IsArray: true`. Parser-created declarations already set this marker when the required `()` suffix is present. The strict production validation is correct; the affected fixtures must model valid VBA declarations rather than weakening the validator.
+
+- [x] Add `IsArray: true` to valid ParamArray signatures in project execution tests, including cross-project calls, public invocation, and named-argument rejection.
+- [x] Align valid argument-planning fixtures with the AST declaration contract.
+- [x] Preserve explicit malformed-signature fixtures that intentionally omit the array suffix.
+- [ ] Run focused project execution and argument binding tests locally.
+- [ ] Run interpreter package and full suite; diagnose the other 20 reported failures from complete output.
+
+| Work item | Implementation | Local verification | Progress |
+|---|---:|---:|---:|
+| Cross-project ParamArray fixture | Complete | Pending | 100% code |
+| Public invocation ParamArray fixtures | Complete | Pending | 100% code |
+| Argument-binding fixture consistency | Complete | Pending | 100% code |
+| Remaining 20 failures | Not diagnosed | Need complete diagnostics | 0% |
+
+The remote GitHub editing session cannot execute local Go tests; no test pass is claimed. CI/Actions results remain ignored.
+
+---
+
 ## 2026-12-27 — Enforce zero-rank ParamArray suffix in semantic validation
 
 Static review of the parser/AST contract found that parameter suffix rank is stored in `ast.Parameter.ArrayRank`, not in `Dimensions`. The previous semantic validator checked `IsArray` but did not reject an explicitly ranked suffix when a caller constructs or supplies an AST directly.
