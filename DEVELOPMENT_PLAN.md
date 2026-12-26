@@ -9524,3 +9524,23 @@ Commits:
 - e1d62250 — isolate Enum array identity test from unqualified lexical lookup.
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Class_Terminate concurrent/reentrant Release guard (192-failure report)
+
+- [x] Fixed ReleaseObject's admission order. It now checks the instance's disposal guard while holding referenceMu before applying the active-invocation deferral. Class_Terminate runs as an active invocation, so the old order treated concurrent and same-instance reentrant Release calls as ordinary event/member releases and returned nil even though disposal was already in progress.
+- [x] The same guard also preserves the circular cross-instance Close diagnostic: when A's Class_Terminate releases B while B is still disposing, the nested call now returns ErrClassInstanceDisposalInProgress and propagates through the lifecycle callbacks to Context.Close. A later Close can retry without replaying the one-shot terminators.
+- [ ] Run TestConcurrentReleaseRunsClassTerminateExactlyOnce and TestClassTerminateReentrantReleaseOfSameInstanceIsRejectedWithoutDeadlock; verify the second/nested ReleaseObject returns ErrClassInstanceDisposalInProgress while Class_Terminate executes once.
+- [ ] Run TestEvaluationContextCloseContainsCircularClassTerminateRelease and adjacent class disposal, active invocation, mutual reference-cycle, and Context.Close retry tests.
+- [ ] Run go test ./... -json -timeout=300s against current main. Go tests cannot be run in this GitHub editing environment; no passing result is claimed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| ReleaseObject disposal guard ordering | Guard now precedes active-invocation deferral; focused verification pending | 95% |
+| Circular Class_Terminate release diagnostics | Nested cross-release now receives the in-progress sentinel; focused verification pending | 95% |
+| Focused/adjacent/full Go verification | Not run in this GitHub editing environment | 0% |
+
+Commit:
+- 7d5a1e40 — reject ReleaseObject reentry while class disposal is active.
+
+No CI/Actions results were consulted.
