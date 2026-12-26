@@ -136,6 +136,11 @@ func invokeNativeAutomationDispatch(dispatch uintptr, call AutomationInvokeCall,
 			exceptionInfo.HasArgumentIndex = true
 			var detailErr error
 			exceptionInfo, detailErr = EnrichAutomationArgumentErrorInfo(exceptionInfo, call.Parameters)
+			if detailErr == nil && exceptionInfo.ArgumentDetail != nil && exceptionInfo.ArgumentDetail.PropertyValue {
+				// Native puArgErr reports the dedicated property-value slot by role;
+				// retain the formal name in metadata but omit it in this diagnostic.
+				exceptionInfo.ArgumentDetail.OmitParameterName = true
+			}
 			if detailErr != nil {
 				fillErr = errors.Join(fillErr, detailErr)
 			}
