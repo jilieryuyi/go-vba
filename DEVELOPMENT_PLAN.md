@@ -9847,3 +9847,24 @@ Commits:
 - 7df1b1d3 — clarify project-qualified class registration contract.
 
 No CI/Actions results were consulted.
+## 2026-12-26 — Follow-up: default-member accessibility and source-level ByRef setter binding (165-failure report)
+
+- [x] Fixed `resolveClassDefaultMember` so a public Property Let/Set cannot mask a same-named private Property Get. The resolver now distinguishes a genuinely setter-only default member (valid) from a declared-but-private getter (not publicly callable).
+- [x] Added a regression case to the existing `TestResolveClassDefaultMemberValidatesUserMemIDMetadata` table proving that a public setter-only default member remains valid.
+- [x] Reworked `classNamedDefaultMemberCell` to preserve the original AST index arguments for class Property Let/Set writes. The prior adapter converted them to `HostCallArgument` and routed through the Host binder; this detached source-level ByRef storage and produced an invalid assignment target during write-back. Writes now use `classInstance.assignPropertyWithArguments`, which binds the original expressions in the caller context and preserves ByRef locations. Default Get argument evaluation is deferred until the read path, avoiding eager evaluation before a write.
+- [ ] Verify `TestResolveClassDefaultMemberValidatesUserMemIDMetadata` (including private-getter/public-setter rejection and setter-only acceptance).
+- [ ] Verify `TestClassDefaultPropertyLetAndSetBindNamedByRefIndexArguments` for both Let and Set, including index write-back and stored values. Check that each index expression is evaluated exactly once on the relevant read/write path.
+- [ ] Run adjacent class default-member, indexed Property Let/Set, and Host named default-member tests, followed by focused interpreter tests and `go test ./... -json -timeout=300s`. Go tests cannot be run in this GitHub editing environment; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Default-member accessibility validation | Distinguishes private getter from setter-only declaration; regression case added | 100% code; unverified |
+| Named class default Property Let/Set ByRef | Setter writes now bind original AST arguments in caller context | 100% code; unverified |
+| Focused and full Go verification | Not run in this environment | 0% |
+
+Commits:
+- 3012fb1e — reject private getter default-member exposure.
+- 07a202ca — bind class default setter from source arguments.
+- b67bcaaa — cover setter-only default member metadata.
+
+No CI/Actions results were consulted.
