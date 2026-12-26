@@ -13861,3 +13861,31 @@ Latest local report: 67 failing tests; the retained diagnostics identify two fai
 | Other 64 reported failures | Full diagnostics not supplied | Pending | Pending | 0% |
 
 Commit: `44d8fe2927d79f6972bff226b0fddbea3975e66d`. No Go tests were executed in this remote editing session; runtime status remains pending. CI/Actions are ignored. Next run the three focused tests above with `-count=1`, then collect the full 67-failure diagnostics and continue by module.
+
+
+## 2026-12-26 — Triage repeated Binary Loc failures against current main
+
+Latest local report: 65 failures (down from 67), but the two retained Binary Loc failures are byte-for-byte the same assertions reported immediately after commit `44d8fe2927d79f6972bff226b0fddbea3975e66d`.
+
+### Remote-main verification
+
+- Verified current `main` is `39be515b8020da25de677228e4bb52423612352c`, whose parent is the Binary Loc fix commit above.
+- Re-fetched `internal/interpreter/builtin_file_io.go`: Binary `Loc` returns `file.lastLoc`; it does not query the provider cursor.
+- Re-fetched `internal/interpreter/context.go`: `executeSeekFile` evaluates and converts the position, then rejects values outside 1..2147483647 before calling `SeekFileNumber`. Thus Boolean False (0) and True (-1) return before any seek or logical-position publication.
+- Re-fetched the existing regression test: it explicitly seeds `lastLoc = 2` before the rejected Boolean Seek.
+- Re-fetched `EOF`: the provider-cursor failure/recovery checks do not mutate `lastLoc`. The provider-recovery regression explicitly seeds `lastLoc = 5`, and Binary `Loc` on this `main` must therefore return 5.
+- Audited the Binary I/O implementation's `lastLoc` writes: they occur on successful/partial I/O progress paths, not in either of these two test sequences.
+
+These two observed values (3 and 0) cannot be produced by the currently fetched `main` source and the exact test setup shown in the report. This strongly suggests the failing test process is not compiling the fetched `main` checkout (for example, a stale/different worktree or a different repository directory). Do not add a speculative code change that would weaken the logical-position contract.
+
+### Progress / next verification
+
+| Item | Status | Progress |
+|---|---|---:|
+| Verify current remote branch and fix commit ancestry | Complete | 100% |
+| Trace rejected Boolean Seek before provider reposition | Complete by source inspection | 100% |
+| Trace provider-failure/recovery test for hidden `lastLoc` mutation | Complete by source inspection | 100% |
+| Reconcile local test checkout with remote `main` | Blocked: tested HEAD not included in report | Pending |
+| Remaining 63 failures | Not diagnosed from truncated output | 0% |
+
+No source change is justified by the supplied repeated failures because current `main` already has the required behavior. Before changing code again, capture the tested checkout's `git rev-parse HEAD`, `git status --short`, and the focused command output after syncing to `39be515b8020da25de677228e4bb52423612352c`. Run only the two named tests first with `-count=1`; then capture the full 65-failure report. CI/Actions remain excluded. No Go tests were executed in this remote editing environment.
