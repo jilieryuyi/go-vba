@@ -173,16 +173,9 @@ if ($compilePackageListStage.ExitCode -eq 0) {
 # later stages would only add noise and can mask the original environment error.
 $preflightFailures = @($script:StageResults | Where-Object { $_.ExitCode -ne 0 })
 if ($preflightFailures.Count -eq 0) {
-    Invoke-Captured -Name "paramarray-focused" -Executable "go" -Arguments @("test", "./internal/interpreter", "-run", "^TestProcedureParamArrayRejectsNamedParamArrayBeforeEvaluation$", "-count=1", "-v")
-    Invoke-Captured -Name "argument-planner-focused" -Executable "go" -Arguments @("test", "./internal/interpreter", "-run", "^(TestPlanHostProcedureArgumentPositionsSharesProcedureRules|TestSourceAndHostArgumentPlanningStayInLockstep)$", "-count=1", "-v")
-    Invoke-Captured -Name "interpreter-package" -Executable "go" -Arguments @("test", "./internal/interpreter", "-count=1")
-    Invoke-Captured -Name "automation-scope-waiters-focused" -Executable "go" -Arguments @("test", "./internal/runtime", "-run", "^(TestAutomationResourceScopeWaitForCloseReturnsActivePassError|TestAutomationResourceScopeMultipleWaitersObserveSameCloseResult|TestAutomationResourceScopeWaitForCloseTracksLatestCompletedPass|TestAutomationResourceScopeWaiterCanRetryAfterFailedPass)$", "-count=20", "-timeout=300s", "-v")
-    Invoke-Captured -Name "runtime-package" -Executable "go" -Arguments @("test", "./internal/runtime", "-count=1", "-timeout=300s")
-
-    $runtimeFailures = @($script:StageResults | Where-Object { $_.ExitCode -ne 0 })
-    if ($runtimeFailures.Count -eq 0) {
-    # Re-run the exact JSON full-suite command with the original cache. This
-    # distinguishes a cache-specific failure from one that persists with a fresh cache.
+    # Reproduce the exact reported command immediately after package discovery
+    # and compile-only preflight. Do not let an unrelated focused-test failure
+    # prevent collection of the primary failure's original-cache evidence.
     $script:DiagnosticGoCache = $env:GOCACHE
     try {
         if ([string]::IsNullOrWhiteSpace($script:OriginalGoCache)) {
@@ -198,7 +191,14 @@ if ($preflightFailures.Count -eq 0) {
             $env:GOCACHE = $script:DiagnosticGoCache
         }
     }
+    Invoke-Captured -Name "paramarray-focused" -Executable "go" -Arguments @("test", "./internal/interpreter", "-run", "^TestProcedureParamArrayRejectsNamedParamArrayBeforeEvaluation$", "-count=1", "-v")
+    Invoke-Captured -Name "argument-planner-focused" -Executable "go" -Arguments @("test", "./internal/interpreter", "-run", "^(TestPlanHostProcedureArgumentPositionsSharesProcedureRules|TestSourceAndHostArgumentPlanningStayInLockstep)$", "-count=1", "-v")
+    Invoke-Captured -Name "interpreter-package" -Executable "go" -Arguments @("test", "./internal/interpreter", "-count=1")
+    Invoke-Captured -Name "automation-scope-waiters-focused" -Executable "go" -Arguments @("test", "./internal/runtime", "-run", "^(TestAutomationResourceScopeWaitForCloseReturnsActivePassError|TestAutomationResourceScopeMultipleWaitersObserveSameCloseResult|TestAutomationResourceScopeWaitForCloseTracksLatestCompletedPass|TestAutomationResourceScopeWaiterCanRetryAfterFailedPass)$", "-count=20", "-timeout=300s", "-v")
+    Invoke-Captured -Name "runtime-package" -Executable "go" -Arguments @("test", "./internal/runtime", "-count=1", "-timeout=300s")
 
+    $runtimeFailures = @($script:StageResults | Where-Object { $_.ExitCode -ne 0 })
+    if ($runtimeFailures.Count -eq 0) {
     Invoke-Captured -Name "root-package" -Executable "go" -Arguments @("test", ".", "-count=1", "-timeout=300s")
     Invoke-Captured -Name "cleanup-transfer-race-focused" -Executable "go" -Arguments @("test", ".", "-run", "^TestHostArgumentTransactionRejectedCleanup(TransferSerializesWithRetry|RetryAllowsReentrantCallbackWithoutDeadlock)$", "-count=100", "-timeout=300s", "-v")
     Invoke-Captured -Name "windows-recovery-root-focused" -Executable "go" -Arguments @("test", ".", "-run", "^TestWindowsRecoveryLeaseMarkerRootRejectsReplacement$", "-count=1", "-v")
