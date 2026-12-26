@@ -366,15 +366,29 @@ func (err *NativeAutomationEventSinkAllocationCleanupError) RetryCleanup() error
 func cleanupNativeAutomationEventSinkAllocations(objectStorage, vtableStorage unsafe.Pointer, cause error) error {
 	var cleanup AutomationResourceScope
 	var retainErr error
-	// Register in allocation order. AutomationResourceScope closes in
-	// reverse registration order, so the vtable is freed before its object.
-	if objectStorage != nil {
-		if _, err := cleanup.Own(func() error { return nativeEventFreeCall(objectStorage) }); err != nil {
+	// The object contains a pointer to its vtable. Model that dependency
+	// explicitly: the object allocation may be freed only after the vtable
+	// allocation has been released successfully. A failed vtable free must
+	// leave the object pending for the next cleanup attempt.
+	var vtableResource *AutomationResource
+	if vtableStorage != nil {
+		var err error
+		vtableResource, err = cleanup.Own(func() error { return nativeEventFreeCall(vtableStorage) })
+		if err != nil {
 			retainErr = errors.Join(retainErr, err)
 		}
 	}
-	if vtableStorage != nil {
-		if _, err := cleanup.Own(func() error { return nativeEventFreeCall(vtableStorage) }); err != nil {
+	if objectStorage != nil {
+		var err error
+		if vtableResource != nil {
+			_, err = cleanup.OwnAfter(
+				func() error { return nativeEventFreeCall(objectStorage) },
+				vtableResource,
+			)
+		} else {
+			_, err = cleanup.Own(func() error { return nativeEventFreeCall(objectStorage) })
+		}
+		if err != nil {
 			retainErr = errors.Join(retainErr, err)
 		}
 	}
