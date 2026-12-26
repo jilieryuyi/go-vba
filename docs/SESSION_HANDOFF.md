@@ -2033,3 +2033,11 @@ Verification:
 - Re-fetched all three edited source files from `main` and checked the expected code is present.
 - No Go tests were run via GitHub integration; no pass is claimed.
 - Next: run the three reported tests, adjacent event dispatch / lifecycle / Err tests, `go test ./internal/interpreter`, then `go test ./...`. Ignore CI/Actions.
+
+## 2026-12-26 — Open Lock Shared / raw Binary write follow-up
+
+Current work is committed directly to `main`:
+- `65e77ab1` — parser accepts `Open ... Lock Shared`.
+- `f2dc7c30` — raw `WriteFileNumber` permits Binary/Random writes subject to Write/ReadWrite access, without relaxing `Print` text mode restrictions.
+
+The existing tests in `internal/interpreter/builtin_file_io_test.go` already cover explicit Shared across supported modes and invalid provider byte counts in Binary mode; no test files were added. Next, run these focused regressions and adjacent sequential Print/Write rejection tests on the local checkout synchronized to current `main`, then parser/interpreter/full suite. Do not use CI results. No Go test was executed through the GitHub editing integration, so local verification remains 0%.
