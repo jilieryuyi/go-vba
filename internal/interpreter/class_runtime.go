@@ -3072,10 +3072,10 @@ func (o *classInstance) bindHostMemberArgumentsWithReferenceSlots(procedure *ast
 		if i < providedFixed && values[i].Kind() != runtime.MissingKind {
 			if referenceSlots[i] {
 				// The caller reference is validated and converted by the
-				// reference-aware staging path in invokeNamedProcedure. Do not
-				// send this placeholder through hostMemberArgument, which treats
-				// the snapshot as a standalone ByRef value and rejects it.
-				arguments[i] = procedureArgument{value: values[i].Clone()}
+				// reference-aware staging path in invokeNamedProcedure. This
+				// slot is replaced with its staged cell before invocation, so do
+				// not clone the snapshot into an otherwise ownerless placeholder.
+				arguments[i] = procedureArgument{}
 			} else {
 				argument, err := o.hostMemberArgument(parameter, values[i])
 				if err != nil {
