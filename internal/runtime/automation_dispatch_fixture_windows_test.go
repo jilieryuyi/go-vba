@@ -1607,7 +1607,7 @@ func TestNativeAutomationQueryInterfacePinsSourceDuringReentrantCallback(t *test
 		object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
 		pointer := uintptr(unsafe.Pointer(object)); defer nativeAutomationDispatchFixtureStates.Delete(pointer)
 		dispatch, err := NewNativeAutomationDispatchReference(pointer); if err != nil { t.Fatal(err) }
-		reference, err := dispatch.QueryInterface(NativeAutomationInterfaceID{Data1:0x12345678}); if err != nil { t.Fatal(err) }
+		reference, err := dispatch.QueryInterface(NativeAutomationInterfaceID{Data1:0x12345678,Data2:0x9abc,Data3:0xdef0,Data4:[8]byte{1,2,3,4,5,6,7,8}}); if err != nil { t.Fatal(err) }
 		original := nativeCOMQueryInterfaceCall; defer func(){ nativeCOMQueryInterfaceCall = original }()
 		nativeCOMQueryInterfaceCall = func(function, receiver, iid, result uintptr) uintptr {
 			if err := reference.Close(); !errors.Is(err, ErrNativeAutomationReferenceCloseInProgress) { t.Errorf("reentrant Close = %v", err) }
@@ -1647,7 +1647,7 @@ func TestNativeAutomationAddRefPinsSourceDuringReentrantCallback(t *testing.T) {
 		object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
 		pointer := uintptr(unsafe.Pointer(object)); defer nativeAutomationDispatchFixtureStates.Delete(pointer)
 		dispatch, err := NewNativeAutomationDispatchReference(pointer); if err != nil { t.Fatal(err) }
-		reference, err := dispatch.QueryInterface(NativeAutomationInterfaceID{Data1:0x12345678}); if err != nil { t.Fatal(err) }
+		reference, err := dispatch.QueryInterface(NativeAutomationInterfaceID{Data1:0x12345678,Data2:0x9abc,Data3:0xdef0,Data4:[8]byte{1,2,3,4,5,6,7,8}}); if err != nil { t.Fatal(err) }
 		original := nativeCOMAddRefCall; defer func(){ nativeCOMAddRefCall = original }()
 		nativeCOMAddRefCall = func(function, receiver uintptr) uintptr { if err:=reference.Close();!errors.Is(err,ErrNativeAutomationReferenceCloseInProgress){t.Errorf("reentrant Close = %v",err)}; return original(function,receiver) }
 		owned, err := reference.AddRefPointer(); if err != nil { t.Fatal(err) }; nativeCOMAddRefCall=original
@@ -2021,7 +2021,7 @@ func TestNativeAutomationReferenceCompensationRetainsFailedRelease(t *testing.T)
 	if object.references != 2 { t.Fatalf("references after failed compensation = %d, want 2", object.references) }
 	if err := retained.RetryCleanup(); err == nil { t.Fatal("RetryCleanup succeeded with NULL Release entry") }
 
-	object.ownedVTable[2] = nativeAutomationDispatchFixtureVTable[2]
+	*(*uintptr)(unsafe.Pointer(object.vtable + 2*unsafe.Sizeof(uintptr(0)))) = nativeAutomationDispatchFixtureVTable[2]
 	if err := retained.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup after restoring Release: %v", err) }
 	if object.references != 1 { t.Fatalf("references after compensation retry = %d, want 1", object.references) }
 	if err := retained.RetryCleanup(); err != nil { t.Fatalf("idempotent RetryCleanup: %v", err) }
@@ -2056,7 +2056,7 @@ func TestNativeAutomationQueryInterfaceRetainsUnexpectedOutputWhenReleaseFails(t
 	if unexpected.references != 2 { t.Fatalf("unexpected pointer refs after failed Release = %d, want 2", unexpected.references) }
 	if err := cleanupErr.RetryCleanup(); err == nil { t.Fatal("RetryCleanup succeeded while Release vtable entry was NULL") }
 
-	unexpected.ownedVTable[2] = nativeAutomationDispatchFixtureVTable[2]
+	*(*uintptr)(unsafe.Pointer(unexpected.vtable + 2*unsafe.Sizeof(uintptr(0)))) = nativeAutomationDispatchFixtureVTable[2]
 	if got := *(*uintptr)(unsafe.Pointer(unexpected.vtable + 2*unsafe.Sizeof(uintptr(0)))); got == 0 {
 		t.Fatal("Release vtable slot remained NULL after restoring fixture callback")
 	}
