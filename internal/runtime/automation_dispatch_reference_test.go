@@ -1590,7 +1590,7 @@ func TestAutomationDispatchReferenceDifferentSetsShareAdapterBatchDomainLock(t *
 }
 
 func TestAutomationDispatchReferenceSetUsesOneBatchLeaseAndPreflightsAllRevisions(t *testing.T) {
-	domain := &batchDispatchReferenceDomain{identity: "shared-environment"}
+	domain := &batchDispatchReferenceDomain{identity: "shared-environment", order: 1}
 	firstValue, secondValue := Long(1), Long(2)
 	first := &batchDispatchReference{domain: domain, value: &firstValue}
 	second := &batchDispatchReference{domain: domain, value: &secondValue}
@@ -1614,7 +1614,7 @@ func TestAutomationDispatchReferenceSetUsesOneBatchLeaseAndPreflightsAllRevision
 }
 
 func TestAutomationDispatchReferenceSetRejectsStaleBatchBeforeAnyWrite(t *testing.T) {
-	domain := &batchDispatchReferenceDomain{identity: "shared-environment"}
+	domain := &batchDispatchReferenceDomain{identity: "shared-environment", order: 1}
 	firstValue, secondValue := Long(1), Long(2)
 	first := &batchDispatchReference{domain: domain, value: &firstValue}
 	second := &batchDispatchReference{domain: domain, value: &secondValue}
