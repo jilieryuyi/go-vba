@@ -3859,3 +3859,22 @@ No production patch was made because the remaining ownership/call-path roots are
 | Focused/full local tests | Not run in this session | 0% |
 
 Plan update commit: `6bc7bc5641f06277e7d2bf8ca0aa8dc5ec70b8d6`. No CI/Actions results were used.
+
+
+## 2026-12-26 — Unknown ByRef and alias writeback follow-up
+
+- [x] Confirmed current main no longer imports `sync` in `class_mutual_reference_cycle_cleanup_test.go`; repeated local compile failure indicates the tested checkout is behind commit `eaf4931e`.
+- [ ] Trace why VT_UNKNOWN publication into an ordinary AutomationReferenceCell does not produce the independent AddRef expected by the regression test.
+- [ ] Trace panic recovery from the pending VT_UNKNOWN wrapper's Release through `closeAutomationValueReferences`; Close must return an error and retain the pending wrapper when Release panics.
+- [ ] Trace custom aliased reference writeback: determine whether the first error is cell publication or caller storage writeback, and ensure a retry repeats only the failed operation without another AddRef.
+- [ ] Obtain the 13 omitted failure diagnostics and run focused Windows tests plus `go test ./...` against the exact main SHA locally. No local tests were run here; no pass is claimed. CI/Actions are ignored.
+
+| Item | Code/diagnosis progress | Verification | Status |
+|---|---:|---:|---|
+| Stale `sync` import | 100% fixed on remote main | 0% | Local checkout must update |
+| Unknown ByRef AddRef ownership | 75% diagnosis | 0% | Open |
+| Unknown ByRef Release panic retry | 70% diagnosis | 0% | Open |
+| Aliased interface writeback retry | 60% diagnosis | 0% | Open |
+| 13 omitted failures | 0% | 0% | Await details |
+
+Plan entry is recorded in `docs/DEVELOPMENT_PLAN.md`; this status entry records only confirmed source observations, not a test pass.
