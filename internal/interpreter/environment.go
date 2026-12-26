@@ -1737,6 +1737,8 @@ func (e *Environment) CloseOwnedSubtree() error {
 	var childErr error
 	if retryDescendants {
 		childErr = e.retryIncompleteChildScopes()
+	} else {
+		childErr = e.closeUnattemptedChildScopes()
 	}
 	return errors.Join(childErr, e.close(true))
 }
@@ -1749,6 +1751,39 @@ func (e *Environment) beginSubtreeAttempt() bool {
 	previous := e.closeAttempts
 	e.closeAttempts++
 	return previous > 0
+}
+
+// closeUnattemptedChildScopes gives descendants their first cleanup attempt
+// without retrying a descendant that already failed earlier in this owner
+// lifecycle pass. This is important when a child activation has already run
+// its own deferred cleanup before its Static/field parent is closed.
+func (e *Environment) closeUnattemptedChildScopes() error {
+	if e == nil {
+		return nil
+	}
+	e.childrenMu.Lock()
+	children := make([]*Environment, 0, len(e.children))
+	for child := range e.children {
+		if child == nil || child.closeComplete.Load() {
+			continue
+		}
+		children = append(children, child)
+	}
+	e.childrenMu.Unlock()
+	sort.Slice(children, func(i, j int) bool {
+		return children[i].dispatchOrder < children[j].dispatchOrder
+	})
+	var result error
+	for _, child := range children {
+		child.closeAttemptsMu.Lock()
+		attempted := child.closeAttempts > 0
+		child.closeAttemptsMu.Unlock()
+		if attempted {
+			continue
+		}
+		result = errors.Join(result, child.CloseOwnedSubtree())
+	}
+	return result
 }
 
 // retryIncompleteChildScopes visits every unfinished descendant deepest
@@ -1773,8 +1808,7 @@ func (e *Environment) retryIncompleteChildScopes() error {
 	})
 	var result error
 	for _, child := range children {
-		result = errors.Join(result, child.retryIncompleteChildScopes())
-		result = errors.Join(result, child.close(true))
+		result = errors.Join(result, child.CloseOwnedSubtree())
 	}
 	return result
 }
