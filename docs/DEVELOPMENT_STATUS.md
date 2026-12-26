@@ -3659,3 +3659,28 @@ Commits:
 - `682e269f` — expose snapshot close state in the existing owned-reference test.
 
 No production code was changed in this pass because the two Dispatch outcomes in the supplied report cannot be produced by the currently fetched `main` implementation. No local test pass is claimed. No CI/Actions result was consulted.
+
+
+## 2026-12-26 — Nested class ByRef identity handoff
+
+Latest user-provided local report: `go test ./... -json -timeout=300s` failed with 129 tests; the retained failures include `TestClassMethodByRefForwardsAliasedIndexedPropertyArguments`.
+
+- [x] Confirmed indexed class Property Get/Let proxies carry a stable logical `referenceIdentity`.
+- [x] Found that class procedure staging created new typed ByRef parameter cells but did not propagate the canonical identity key to those cells. A subsequent forwarding call therefore saw separate pointer identities instead of the same original caller location.
+- [x] Updated both scalar and array staged-parameter paths in `internal/interpreter/class_runtime.go` to set `cell.referenceIdentity = key`.
+- [x] Reused the existing class ByRef implementation and regression test files; no new test file was added.
+- [ ] Run the focused forwarding regression and neighboring ByRef tests locally against commit `eebdb798c585aef33b339e8dbba5df248ea7c8ea`.
+- [ ] Continue tracing the unmatched Host object-array clone and duplicate Static cleanup owner before changing production cleanup semantics.
+- [ ] Run the focused Windows COM retry tests and full local suite after the interpreter reproduction. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Class ByRef identity propagation | Implemented and committed | Code 100%; tests pending |
+| Indexed property forwarding regression | Existing test retained | Verification pending |
+| Host typed object array ownership | One owner still unmatched | Diagnosis 75% |
+| Failed Class_Initialize cleanup | Duplicate Static owner edge unresolved | Diagnosis 70% |
+| Focused/full Go tests | Not run in this session | 0% |
+
+Commit: `eebdb798c585aef33b339e8dbba5df248ea7c8ea` — `fix: preserve ByRef identity across class forwarding`.
+
+No Go tests were run in this editing session; no test pass is claimed. CI/Actions were not consulted.

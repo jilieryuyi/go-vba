@@ -1,3 +1,40 @@
+## 2026-12-26 — Preserve class ByRef storage identity through nested forwarding
+
+Latest user-provided local result in the active continuation: `go test ./... -json -timeout=300s` failed with 129 tests; the retained failure includes `TestClassMethodByRefForwardsAliasedIndexedPropertyArguments`. This session cannot execute the local Windows Go suite. CI/Actions are ignored.
+
+### Source trace and change
+
+- [x] Confirmed `classIndexedPropertyCell` assigns a stable `referenceIdentity` to an indexed Property Get/Let proxy, and `environmentDispatchReference.ArgumentReferenceIdentity` uses that identity for alias grouping.
+- [x] Traced class Host ByRef staging in `invokeNamedProcedure`: each typed parameter cell is backed by a shared staged-reference group, but the newly created parameter cell did not inherit the group's original logical storage identity. Forwarding that parameter into another class procedure therefore fell back to the parameter cell's pointer identity, losing the fact that sibling parameters still represented the same caller location.
+- [x] Propagated the canonical `hostArgumentStorageIdentity` key to both scalar and array staged parameter cells via `cell.referenceIdentity = key`. This preserves the alias identity across subsequent ByRef frames without merging unrelated positional references.
+- [x] Kept the implementation in the existing `internal/interpreter/class_runtime.go`; the regression remains in the existing `internal/interpreter/class_byref_test.go`. No new test file.
+- [ ] Verify the indexed-property forwarding regression and related class ByRef tests locally. The code change is committed but not yet test-verified.
+
+### Commit
+
+- eebdb798c585aef33b339e8dbba5df248ea7c8ea — `fix: preserve ByRef identity across class forwarding`
+
+### Remaining work
+
+- [ ] Re-run `TestClassMethodByRefForwardsAliasedIndexedPropertyArguments` with `-count=1 -v` against this exact main commit; preserve the expanded getter diagnostic if it still fails.
+- [ ] Continue the Host typed-object-array ownership trace and failed `Class_Initialize` cleanup trace; do not suppress duplicate Release callbacks or change expected counts without identifying each acquired owner.
+- [ ] Re-run focused COM/Automation cleanup retry tests on Windows/amd64, then the complete local Go suite. Ignore CI/Actions.
+
+### Progress
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Nested class ByRef identity handoff | Identity loss traced and propagation implemented; local verification pending | Code 100%; verification 0% |
+| Indexed Property Get/Let ByRef regression | Existing regression retained; awaiting focused run | 75% |
+| Host typed-object-array CAS cleanup | Source path mapped; exact unmatched owned reference still unresolved | 75% diagnosis |
+| Failed Class_Initialize cleanup | Static/activation teardown traced; duplicate owner edge still unresolved | 70% diagnosis |
+| COM Release retry fixtures | Fixture corrections committed; Windows verification pending | Code 100%; verification 0% |
+| Focused and full local Go tests | Not executable through this GitHub editing connection | 0% |
+
+Verification boundary: GitHub source inspection and commits only. No Go tests were run here and no test pass is claimed. CI/Actions were not consulted.
+
+---
+
 ## 2026-12-26 — Honor Invoke HRESULT and stabilize retryable Release fixture
 
 Latest user-provided local run: `go test ./... -json -timeout=300s` failed with 133 tests. The three retained failures were: mixed-argument Invoke fixture ignored its configured E_FAIL; compensation Release retry retained an extra reference; unexpected QueryInterface output retry retained an extra reference. The earlier two interpreter ownership regressions were not in the retained three, which does not establish that they pass.
