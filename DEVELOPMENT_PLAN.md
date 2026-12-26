@@ -15157,3 +15157,23 @@ The prior assertion required the transferred sentinel even when the retry gorout
 - [ ] Continue from any concrete failing test output; ignore CI/Actions.
 
 This strengthens the test beyond accepting either legal schedule: it now deliberately constructs the registration-in-progress interleaving and checks its exact contract. The already-existing post-transfer test separately verifies that a later manual retry returns the transferred sentinel. No production behavior changed. Runtime verification remains pending because this environment cannot execute the repository's Go tests.
+
+
+## 2026-12-27 — Repeated full-suite exit 1 without test events after cleanup-race correction
+
+- [x] Confirm the reported result is a package/process-level or output-capture failure until raw Go output proves otherwise; zero reported failed tests is not a passing suite.
+- [x] Re-fetch and review the current `scripts/diagnose-go-tests.ps1` on `main`.
+- [x] Confirm the diagnostic run captures checkout metadata, PowerShell/process architecture, Go version/environment, `go list ./...`, compile-only `go test -x`, JSON full suite, focused Windows regression, plain verbose full suite, and a separate exit-code file for each invocation.
+- [ ] Obtain the diagnostic ZIP from the exact checkout that produced this result. At minimum require `checkout.log`, `go-version.log/.exit`, `go-env.log/.exit`, `go-list.log/.exit`, `compile-only.log/.exit`, `full-test-json.log/.exit`, and `full-test-plain.log/.exit`.
+- [ ] Classify the first concrete failure as executable/toolchain resolution, module/package loading, compilation, test binary startup, runtime failure, or output-wrapper loss.
+- [ ] Fix only the demonstrated cause; then rerun the cleanup transfer regression (`-count=100`), root package tests, and full suite locally. Ignore CI/Actions.
+
+| Item | Status | Evidence |
+|---|---|---|
+| Cleanup transfer/retry deterministic test | Committed, runtime pending | Latest main contains explicit in-progress assertion while owner registration is blocked |
+| Diagnostic script coverage | Static review complete | All required diagnostic commands and per-command exit files are present |
+| Current full-suite failure root cause | Blocked | User supplied summary only; no raw stdout/stderr or exit artifacts |
+| Production-code changes | Not justified | No failing test event or source-level error in this report |
+| Runtime verification | Pending | Remote GitHub inspection cannot execute the user's Go/PowerShell environment |
+
+No production code or test expectation was changed for this summary-only failure. The previous cleanup-race correction remains unverified until the focused and full Go commands are run on the affected checkout.
