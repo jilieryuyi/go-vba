@@ -914,7 +914,8 @@ func (c *EvaluationContext) LOF(number int) (int32, error) {
 	return int32(size), nil
 }
 
-// Loc returns the last successfully completed Random record (zero before the first Get/Put); Binary mode reports the last byte read/written.
+// Loc returns the current zero-based byte offset in Binary mode and the last
+// successfully completed Random record (zero before the first Get/Put).
 // Sequential modes report the current byte position in 128-byte units; their
 // Loc value is informational and is not required for program logic.
 func (c *EvaluationContext) Loc(number int) (int64, error) {
