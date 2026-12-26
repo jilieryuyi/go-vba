@@ -4879,6 +4879,18 @@ func (o *classInstance) finishDisposeUnderGuard(deferTemporaryArgumentRetry bool
 		if err := o.retryTemporaryArgumentCleanup(); err != nil {
 			cleanupErr = errors.Join(cleanupErr, err)
 		}
+	} else {
+		// Class_Terminate may have created a Static scope and a temporary
+		// ByVal argument whose first Release attempt just failed. Keep both
+		// environments intact for the next explicit disposal pass; cleaning
+		// Static/field scopes now would consume later leases in the same pass
+		// and could mark the instance disposed despite the failed argument.
+		o.pendingArgumentMu.Lock()
+		pendingArguments := len(o.pendingArgumentCells)
+		o.pendingArgumentMu.Unlock()
+		if pendingArguments != 0 {
+			return errors.Join(cleanupErr, ErrClassInstanceCleanupPending)
+		}
 	}
 	// Procedure Static scopes are children of the instance field scope.
 	// Tear them down first so the parent does not report pending children and

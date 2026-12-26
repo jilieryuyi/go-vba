@@ -10349,3 +10349,8 @@ No CI/Actions results were consulted.
 | Focused/full Go tests | 0% | Not run in this GitHub editing environment |
 
 No CI/Actions results were consulted.
+
+
+### Additional guard: retain all instance environments after termination argument cleanup failure
+
+- [x] If \`Class_Terminate\` leaves a failed temporary ByVal argument cleanup obligation, stop the current disposal pass before touching Static or field Environments. This retains the termination-created Static scope and all of its references until the next explicit retry drains the failed argument, rather than releasing later owners in the same pass.
