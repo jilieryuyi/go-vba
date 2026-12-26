@@ -11923,3 +11923,28 @@ Latest reported failing test: `internal/typelib.TestImportLibraryRejectsInvalidP
 | CI/Actions | Intentionally ignored per project instruction | Out of scope |
 
 No production or test source was changed in this pass. No Go tests or CI/Actions were run. The next action is a local targeted test against current `main`; if that passes, continue with the remaining interpreter ownership regressions already listed above without duplicating their test files.
+
+
+## 2026-12-26 — Continue Host typed-array ownership trace after accessor-test reconciliation
+
+### N. Stage and alias-cell ownership boundary
+
+- [x] Confirmed `stageByKey` deduplicates aliases by the canonical Host storage key, so the two aliased ByRef parameters in the owned-array regression share one `hostProcedureStage`.
+- [x] Confirmed `hostProcedureStage.initializeOwned` acquires separate owner-tracked copies for `original` and `value`, and retains the transferred ReadArray source snapshot in `sourceSnapshots` for teardown.
+- [x] Confirmed each successful `assignAndPublish` clones the complete candidate array under the stage owner, moves the previous `value` into `retired`, and installs the new candidate as the current stage value.
+- [x] Confirmed `publishStagedAliasGroup` only writes shallow `Variant.Clone` views into the parameter cells. The cells use a `writeValue` callback, and `assignValueWithOwnerLease` returns after that callback rather than calling `replaceOwnedValue`; these alias-cell snapshots therefore do not independently acquire or release the stage-owned object references.
+- [x] Confirmed `newHostProcedureArrayReferenceCell` initializes its cached value and metadata default using shallow Variant clones; it does not itself call `CloneOwnedObjectReferencesFor`.
+- [ ] The 11 AddRef / 8 Release report is not explained by the alias-cell publication path. Trace the owned value supplied to each `assignAndPublish` callback back through expression evaluation and `prepareAssignment`, including any temporary array/object graph and the metadata default transferred by ReadArray. For each edge, identify whether ownership is transferred, borrowed, or independently retained before changing cleanup.
+- [ ] Preserve the exact `state.clones == state.releases` assertion and injected Release retry checks. Do not add an outer release of the stage-owned snapshots or mark the alias cells as temporary.
+
+### Status
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Host typed-array alias/stage ownership boundary | Shared stage and non-owning alias-cell publication verified; expression-side candidate ownership remains open | Diagnosis 94%; code 0%; tests 0% |
+| Class_Initialize cleanup | Exact overlapping Static/activation cleanup owner remains unresolved | Diagnosis 90%; code 0%; tests 0% |
+| Property accessor-family regression | Production diagnostic already present on main; local targeted test still required | Code 100%; tests unverified |
+| Local Go tests | Not run in this GitHub-only session | 0% |
+| CI/Actions | Intentionally ignored | Out of scope |
+
+Next action: trace the expression-side owned array passed into `assignAndPublish` and the corresponding temporary cleanup path; only then change the owner ledger. No production or test source was changed in this pass, and no test pass is claimed.
