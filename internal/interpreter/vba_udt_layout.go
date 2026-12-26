@@ -1059,15 +1059,39 @@ func (layout VBAUDTStreamLayout) DecodeRandom(data []byte) (map[string]runtime.V
 }
 
 // vbaUDTStreamLayoutRequiresAtomicDecode reports whether a UDT contains a
-// dynamic array or a Variant array at any nesting depth. Dynamic arrays carry
-// variable-length descriptors; Variant arrays can fail after consuming a
-// recognized element descriptor/payload prefix. In either case, a parent must
-// not publish a partial byte count or field map when any member fails.
+// dynamic array or a fixed Variant array at any nesting depth. These composite
+// payloads can consume a recognized descriptor or element prefix before
+// rejecting a malformed member, so their enclosing UDT must roll back as one
+// decode transaction rather than treating io.ErrUnexpectedEOF as physical
+// end-of-record truncation.
+func vbaUDTStreamLayoutRequiresAtomicDecode(layout VBAUDTStreamLayout) bool {
+	visited := make(map[*VBAUDTStreamLayout]bool)
+	var visit func(*VBAUDTStreamLayout) bool
+	visit = func(current *VBAUDTStreamLayout) bool {
+		if current == nil || visited[current] {
+			return false
+		}
+		visited[current] = true
+		for i := range current.Fields {
+			field := &current.Fields[i]
+			if field.DynamicArray || (field.FixedArray && field.ElementKind == runtime.EmptyKind) {
+				return true
+			}
+			if visit(field.Nested) || visit(field.ElementNested) {
+				return true
+			}
+		}
+		return false
+	}
+	return visit(&layout)
+}
+
 func (layout VBAUDTStreamLayout) DecodeRandomWithCodec(data []byte, codec VBAFileTextCodec) (map[string]runtime.Variant, int, error) {
 	validated, err := NewVBAUDTStreamLayout(layout.Name, layout.Fields)
 	if err != nil { return nil, 0, err }
 	validated.TypeIdentity = layout.TypeIdentity
 	values := make(map[string]runtime.Variant, len(validated.Fields))
+	atomicLayout := vbaUDTStreamLayoutRequiresAtomicDecode(validated)
 	offset := 0
 	for _, field := range validated.Fields {
 		if offset > len(data) { return nil, 0, fmt.Errorf("VBA UDT stream %s.%s: invalid stream offset", layout.Name, field.Name) }
@@ -1118,11 +1142,11 @@ func (layout VBAUDTStreamLayout) DecodeRandomWithCodec(data []byte, codec VBAFil
 		}
 		if err != nil {
 			wrappedErr := fmt.Errorf("VBA UDT stream %s.%s: %w", layout.Name, field.Name, err)
-			// Physical truncation is different from malformed data. Preserve
-			// the complete-member prefix so Binary Get can advance to physical
-			// EOF, while never publishing the partially decoded field map.
-			// Semantic/recognized-payload failures remain fully rolled back.
-			if errors.Is(err, io.ErrUnexpectedEOF) && offset+consumed > 0 {
+			// Descriptor-driven array failures are malformed UDT transactions,
+			// even when the element decoder reports io.ErrUnexpectedEOF for a
+			// truncated recognized payload. Only ordinary fixed-layout physical
+			// EOF may expose the complete-member prefix to Binary Get.
+			if !atomicLayout && errors.Is(err, io.ErrUnexpectedEOF) && offset+consumed > 0 {
 				return nil, offset + consumed, wrappedErr
 			}
 			return nil, 0, wrappedErr
