@@ -866,11 +866,16 @@ func (v Variant) ReDim(bounds []ArrayBound, preserve bool) (Variant, error) {
 		arrayBounds: append([]ArrayBound(nil), bounds...),
 		arrayDefault: &defaultValue,
 	}
+	var rollbackCleanupErr error
 	fail := func(cause error) (Variant, error) {
-		if closeErr := CloseOwnedObjectReferences(next); closeErr != nil {
+		closeErr := CloseOwnedObjectReferences(next)
+		closeErr = errors.Join(closeErr, rollbackCleanupErr)
+		if closeErr != nil {
 			// A failed leaf still owns its object-reference lease. The result
 			// cannot be returned on failure, so transfer the partially cleaned
 			// tree to the source array's durable cleanup queue for a later retry.
+			// A displaced initialized slot whose Release failed is retained on
+			// the source separately and included in this rollback error.
 			v.cleanupState().retain(next)
 			cause = errors.Join(cause, fmt.Errorf("release incomplete ReDim result: %w", closeErr))
 		}
@@ -921,6 +926,11 @@ func (v Variant) ReDim(bounds []ArrayBound, preserve bool) (Variant, error) {
 			previous := next.array[offset]
 			next.array[offset] = owned
 			if closeErr := CloseOwnedObjectReferences(previous); closeErr != nil {
+				// The slot already publishes the preserved value, so the displaced
+				// default is no longer reachable from next.array. Keep its failed
+				// lease on the source cleanup queue for a later Close retry.
+				v.cleanupState().retain(previous)
+				rollbackCleanupErr = errors.Join(rollbackCleanupErr, closeErr)
 				return fail(fmt.Errorf("release initialized element at offset %d: %w", newStart+column, closeErr))
 			}
 		}
