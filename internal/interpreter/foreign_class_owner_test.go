@@ -2,7 +2,6 @@ package interpreter
 
 import (
 	"errors"
-	goruntime "runtime"
 	"sync"
 	"testing"
 	"time"
