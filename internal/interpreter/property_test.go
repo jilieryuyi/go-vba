@@ -2319,6 +2319,9 @@ func TestPropertyGetVariantArrayAssignmentRetainsNestedObjectOwnership(t *testin
 	if _, err := element.Object(); err != nil {
 		t.Fatalf("assigned array object reference is invalid: %v", err)
 	}
+	if err := runtime.CloseOwnedObjectReferences(element); err != nil {
+		t.Fatalf("release assigned array element snapshot: %v", err)
+	}
 	if err := runtime.CloseOwnedObjectReferences(copied); err != nil {
 		t.Fatalf("release borrowed inspection copy: %v", err)
 	}
