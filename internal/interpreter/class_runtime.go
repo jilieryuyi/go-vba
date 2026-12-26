@@ -3904,7 +3904,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 						if o.context != nil {
 							o.context.pendingVariantCleanup = append(o.context.pendingVariantCleanup, o.context.trackVariantCleanup(previous))
 						}
-					stagedGroupValueCleanupErr = errors.Join(stagedGroupValueCleanupErr, cleanupErr)
+						stagedGroupValueCleanupErr = errors.Join(stagedGroupValueCleanupErr, cleanupErr)
 					}
 				}
 				for _, aliasCell := range group.cells {
