@@ -1,3 +1,23 @@
+## 2026-12-27 — Reconcile plan revision pointer; repeated report still lacks raw diagnostics
+
+- [x] Rechecked the current repository tree and confirmed the diagnostic PowerShell script is committed with package-discovery and compile-only preflight stages.
+- [x] Corrected the development plan's stale HEAD reference: the prior section's verification commit had subsequently been followed by plan/status commits.
+- [x] Searched current conversation uploads and Library for the diagnostic ZIP/logs; none were available.
+- [ ] Run the committed script on the affected Windows checkout and provide the ZIP or first-failing-stage raw files.
+- [ ] Fix the earliest evidenced cause; then rerun focused, package, and full local tests.
+
+| Item | Status |
+|---|---:|
+| Diagnostic script implementation | 100% committed |
+| Plan/status revision pointer | Corrected |
+| Raw failure evidence | 0% — not supplied |
+| Root-cause fix | 0% — no reproducible cause |
+| Local full-suite verification | Pending |
+
+No Go test pass is claimed. CI/Actions remain ignored.
+
+---
+
 ## 2026-12-27 — Same exit-1 / zero-output summary repeated
 
 The latest test report contains no new diagnostic detail. Rechecked the committed script: it records Go version/environment, package discovery, compile-only trace, focused/package tests, and JSON/plain full-suite output in separate stdout/stderr/exit files. The likely failure layer cannot be narrowed beyond "before any test failure was reported" without those files.
