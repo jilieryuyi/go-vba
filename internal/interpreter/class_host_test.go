@@ -2065,7 +2065,7 @@ func TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences(t *test
 		fields: NewEnvironment(),
 	}
 
-	_, updated, invokeErr := instance.invokeNamedProcedure(procedure, []HostCallArgument{
+	_, _, invokeErr := instance.invokeNamedProcedure(procedure, []HostCallArgument{
 		{Name: "first", Value: runtime.Empty(), Reference: lease},
 		{Name: "second", Value: runtime.Empty(), Reference: versioned},
 		{Name: "replacementA", Value: runtime.ObjectValue(replacementA)},
@@ -2083,19 +2083,6 @@ func TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences(t *test
 	}
 	if err := instance.dispose(); err != nil { t.Fatalf("dispose Class instance: %v", err) }
 	if err := ctx.Close(); err != nil { t.Fatalf("close EvaluationContext: %v", err) }
-	// The returned Host argument values are independent caller-owned snapshots,
-	// not interpreter staging temporaries. Release them before checking the
-	// reference balance for this transaction.
-	for i := range updated {
-		if !runtime.HasOwnedObjectReferences(updated[i].Value) {
-			continue
-		}
-		if cleanupErr := runtime.CloseOwnedObjectReferences(updated[i].Value); cleanupErr != nil {
-			if retryErr := runtime.CloseOwnedObjectReferences(updated[i].Value); retryErr != nil {
-				t.Fatalf("release returned Host argument snapshot %d: %v (retry: %v)", i+1, cleanupErr, retryErr)
-			}
-		}
-	}
 	if err := runtime.CloseOwnedObjectReferences(initial); err != nil { t.Fatalf("release original Host array: %v", err) }
 	if err := runtime.CloseOwnedObjectReferences(external); err != nil { t.Fatalf("release external Host array: %v", err) }
 	if state.clones == 0 {
