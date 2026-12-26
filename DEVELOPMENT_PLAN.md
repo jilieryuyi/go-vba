@@ -8765,3 +8765,22 @@ NaN
 - [ ] If any of the three runtime failures reproduce on that exact head, use the new failure locations and callback event traces to make the next targeted correction; do not alter expected test behavior to fit an older checkout.
 
 **Verification note:** No test pass is claimed. The next actionable step is to ensure the test runner uses the current branch head; the supplied compiler error is already absent from the current source.
+
+
+## 2026-12-26 — Random Put expectations and Resume diagnostic checkpoint
+
+- [x] Corrected `TestRandomPutExplicitRecordSetsNextImplicitRecord`: after `Seek #135, 6`, the stream is positioned at zero-based byte offset 20 (record 6, Len=4). The implicit Put writes the Long at bytes 20..23; the previous expected slice placed the first payload byte at offset 21. The observed stream contents, final cursor 24, and Loc 6 agree with the implementation.
+- [x] Corrected `TestRandomGetUDTStreamTruncationPreservesDestination`: the test already asserts that the first incomplete Get leaves initial Loc at 0. A subsequently rejected oversized Put does not complete a record and must preserve Loc 0, not expect record 1.
+- [x] Rechecked the current Resume implementation: its not-found error includes frame/procedure/scope candidate diagnostics. The supplied failure only reports the old short message `resume label not found: Recovery`, without those fields. This suggests the failing run did not execute the current diagnostic source or was produced by a different error path; no speculative Resume fallback was added.
+- [ ] Re-run the two corrected Random tests and `TestResumeLabelTargetsNestedIfLabel` against the exact current `main` SHA. Capture the full Resume error text (including candidate trace) if it still fails.
+- [ ] Once the Resume trace is available, repair the precise statement-source handoff and run adjacent named Resume/GoSub tests.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Random explicit Seek + implicit Put | Test expectation corrected to record-start offset | 100% code/test change; unverified |
+| Incomplete Get followed by rejected Put Loc | Test expectation aligned with initial Loc 0 | 100% code/test change; unverified |
+| Nested If named Resume | Existing candidate trace is absent from supplied failure; needs current-head reproduction | 55% |
+| Focused interpreter tests | Not run in this environment | 0% |
+| Full local suite | Not run in this environment | 0% |
+
+**Commits:** `ca2c4ff7` (Random Put record offset and rejected-Put Loc expectations). No Go tests were run locally; no test pass is claimed.
