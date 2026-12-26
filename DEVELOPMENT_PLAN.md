@@ -12622,3 +12622,9 @@ Latest user-provided local run: `go test ./... -json -timeout=300s` timed out af
 | Signed HRESULT argument stage diagnostics | 100% | 0% | Added; awaiting local execution |
 | Production HRESULT conversion defect | 0% | 0% | Not yet localized; no speculative production edit |
 | Interpreter/runtime/full-suite verification | 0% | 0% | Pending local execution |
+
+### Diagnostic refinement — separate unary arithmetic from parser evaluation
+
+- [x] Refined `TestErrorHRESULTArgumentConversionStages` to evaluate each positive integer literal separately, invoke `runtime.Sub(0, magnitude)` directly, check `CLng`, check the HRESULT mapping, verify the direct `builtinError` description, and finally verify the public `Error(-...)` expression output.
+- [x] The test now distinguishes literal parsing from unary-minus arithmetic and validates the expected VBA description at both the direct builtin and public-expression boundaries.
+- [ ] Local execution remains required: `go test ./internal/interpreter -run '^(TestErrorHRESULTArgumentConversionStages|TestErrorFunctionMapsKnownAutomationHRESULTsToVBACatalog)$' -count=1 -v`. No production code change is justified until this test identifies the failing boundary.
