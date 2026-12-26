@@ -2947,3 +2947,14 @@ Re-fetched current `main` and verified:
 - The old assertion string `expected missing branch target to be rejected before execution` no longer exists. The current test routes Resume through `validateProcedureResumeLabelTargets` and uses the updated assertion text.
 
 Therefore this repeated report was generated from a checkout that does not contain commit `a8686c08d462f469737af205996188e96d1d2f3e` (or equivalent test source). No further source changes were made. Request the local `git rev-parse HEAD` after fast-forwarding `main` to `origin/main`, then rerun the two focused test functions. If they fail at current HEAD, inspect exact source/build context. No Go test pass is claimed; CI/Actions ignored.
+
+## 2026-12-26 — Third repeated stale interpreter report
+
+Latest report: 203 failures, with the same three diagnostics:
+- While lexical path says actual length 4, want 3.
+- With lexical path says actual length 4, want 3.
+- Resume label says `expected missing branch target to be rejected before execution`.
+
+Live `main` ref is `59c40e3377559e729f7418d842915ebdd97d5034`. Current test source expects the full four-node path (including `BlockStatement`) and does not contain the old Resume assertion string. Repository search on the default branch also returns no matches for either stale expectation.
+
+Conclusion: the runner is compiling a different/older checkout or module source. The failure count changing from 197 to 203 does not change this conclusion. Do not patch the same tests again. Next action is to reconcile runner HEAD, remotes, dirty state, and the exact on-disk test lines. No Go test pass is claimed; CI/Actions ignored.
