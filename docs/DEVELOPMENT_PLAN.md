@@ -10985,3 +10985,47 @@ No production or test source changed in this pass. No new test file was created.
 | Work item | Diagnosis | Implementation | Verification | Status |
 |---|---:|---:|---:|---|
 | Indexed Property ByRef forwarding | 82% — proxy creation, forwarding, staged copy, and write dispatch preserve captured state; class accessor binder remains uninspected | 0% new fix | 0% | Open |
+
+
+## 2026-12-26 — Latest 128-failure report: accessor binding and staged-array ownership
+
+Latest user-provided local run: `go test ./... -json -timeout=300s` reports 128 failures (down from the previous report of 129). The retained regressions are still:
+- `TestClassMethodByRefForwardsAliasedIndexedPropertyArguments`: nested ByRef forwarding ultimately attempts to read an indexed Property Get without its required `index`.
+- `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences`: AddRef=8 / Release=7 after versioned CAS conflict.
+- `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures`: Static and field cleanup callbacks are repeated during Context.Close; order is `[staticB staticB staticA staticA fieldB fieldA staticB staticA fieldB fieldA]`.
+
+CI/Actions results remain explicitly ignored. The count and diagnostics above are user-provided, not a test run performed against remote main.
+
+### Indexed Property ByRef — additional trace
+
+- [x] Re-read the full existing regression fixture: two syntactically separate `value.Item(2)` expressions are passed to `ForwardOuterAliases`, then forwarded through `ForwardAliases` to `MutateAliases`; both aliases must address the same logical property.
+- [x] Confirmed `classIndexedPropertyCell` closes over a copied `[]runtime.NamedArgument`; its getter calls `ReadMemberWithNamedArguments(name, copied)`, and its setter appends the assigned value and calls `AssignPropertyWithNamedArguments`.
+- [x] Confirmed `ReadMemberWithNamedArguments` preserves each argument's Name, Value, and Reference when converting to `HostCallArgument`, then dispatches the getter through `invokeNamedProcedure`. `AssignPropertyWithNamedArguments` likewise invokes the named setter with the supplied list.
+- [x] Confirmed `invokeCallWithTerminationPermit` binds source-level class method arguments through `bindPlannedProcedureArguments` and `bindProcedureArgumentValue`; the latter resolves a ByRef identifier to its visible cell and reads that cell through `resolveLValueAndValue`.
+- [ ] The failure is therefore not explained by loss in the class proxy's captured index slice or the public named Get/Set adapter. The remaining critical point is the ByRef alias cell as it is installed into and recovered from the procedure activation Environment. Trace the actual activation binding and any ByRef alias-group coalescing by `referenceIdentity`; identify why a forwarded identifier resolves to a zero-argument Property Get instead of the original proxy.
+- [ ] Keep the regression in `class_byref_test.go`; do not create another test file. Add only a narrow test assertion once the activation-cell identity transition is proven.
+
+### Host typed-object-array CAS ownership
+
+- [x] Re-read the existing conflict fixture: two aliased array parameters refer to one versioned Host array, two object elements are replaced, and CompareAndWriteArray returns a version conflict. The test requires both replacement references to remain retryable through Context.Close.
+- [x] Re-read both array and non-array staged alias write closures in `invokeNamedProcedure`: each closure replaces `group.value` with `value.Clone()` before refreshing sibling alias snapshots. The old staged group value is overwritten at this exact point; the Clone API intentionally clears top-level ownership metadata and recursively clones composite Variants.
+- [ ] Establish the owner of the old `group.value` and the incoming prepared value at the closure boundary. In particular, determine whether the displaced staged root has owned object references and whether the incoming Clone is merely borrowed or backed by another registered cleanup obligation. The one-reference imbalance is not sufficient evidence to add a direct Close here; a safe fix must retain failed cleanup in the existing cell/Environment/Context retry queue and preserve failure-atomic CAS behavior.
+- [ ] Continue using `class_host_test.go`; no standalone test file.
+
+### Failed Class_Initialize cleanup
+
+- [x] Re-read `Environment.CloseOwnedSubtree`, `beginSubtreeAttempt`, `closeUnattemptedChildScopes`, and direct `Environment.Close`. Direct Close increments the child's subtree-attempt count; a parent's first subtree pass should not retry a child already attempted earlier in the same lifecycle pass.
+- [x] Re-read the test's two checkpoints: constructor rollback itself has the expected single sequence `staticB, staticA, fieldB, fieldA`; duplicates appear only after `ctx.Close()`. This narrows the defect to context teardown's overlapping ownership paths, not constructor rollback ordering.
+- [ ] Trace the failed instance's registered Static Environment identities against the root Environment child-scope tree and Context.Close's instance-disposal phase. Determine whether the same Static Environment is closed once through class-instance disposal and again through a root/subtree traversal, or whether a second Environment object is retaining the same owner cell. Do not suppress retries globally or relax exact attempt-count/order assertions.
+- [ ] Keep coverage in `class_initialize_test.go`.
+
+### Progress update
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Nested indexed Property ByRef forwarding | 86% — proxy capture and named Get/Set path confirmed; activation alias-cell installation/recovery remains | 0% | 0% | Open |
+| Host typed-object-array CAS cleanup | 89% — overwrite boundary isolated at staged `group.value`; ownership of displaced/incoming values not yet proven | 0% | 0% | Open |
+| Failed Class_Initialize cleanup | 91% — constructor rollback is correct; duplicate occurs only in Context.Close overlapping scope traversal | 0% | 0% | Open |
+| Focused and full Go tests | N/A | N/A | 0% | Pending local execution |
+
+No production or test source changed in this pass. The repository's GitHub file interface cannot execute Go tests; no pass is claimed. Existing module tests remain grouped in `class_byref_test.go`, `class_host_test.go`, and `class_initialize_test.go`. CI/Actions were not consulted.
