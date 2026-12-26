@@ -11684,3 +11684,14 @@ No production or test code changes in this triage pass. No test pass is claimed.
 - [x] Traced indexed property proxy construction: `classIndexedPropertyCell` copies the index NamedArguments into a retained slice captured by both getter and setter closures; the getter always calls `ReadMemberWithNamedArguments(name, copied)`. The failure therefore points downstream of proxy construction—either the property-read dispatch argument binder drops the captured list, or another call path reads the same property name without the proxy. The precise empty-argument call site is still not localized.
 
 No code changes in this follow-up trace. These observations narrow the next inspection points but do not establish a complete root cause or a passing fix. Preserve all three local failures as open work; Windows/local Go tests were not run here.
+
+
+### 2026-12-26 — Reconcile latest 129-failure report
+
+- Latest user-provided local run reports 129 failing tests. The three retained interpreter failures are indexed-property ByRef forwarding, typed Host object-array CAS cleanup, and aggregated Class_Initialize cleanup. The other 126 failures were omitted and remain unclassified.
+- The reported duplicate `stagedArgumentCells` declaration and missing coordinator resource scope do not match current `main`: `invokeNamedProcedure` has one declaration, and `TestNativeAutomationByRefCoordinatorContainsDirectWritebackPanic` constructs its parameters with `scope: &scope`. The report appears to come from a checkout older than current `main`.
+- Indexed-property trace: `bindProcedureArgumentValue` resolves an identifier to its existing cell; `Environment.BindReference` stores that same cell; and `sourceByRefAliasProxies` excludes `propertyGetLocation` cells from ordinary alias staging. The class indexed-property proxy retains its captured index arguments in its read/write closures. The point where the required index list is lost remains unlocated; no binder or setter change is justified.
+- Host typed-array trace: `hostProcedureStage.initializeOwned` creates original/current owned clones and records the transferred adapter snapshot in `sourceSnapshots`; `closeOwned` releases source snapshots, current/original values, and retired candidates. The per-object attempt totals still do not identify the unmatched clone; no additional release was added.
+- Constructor trace: nested initializer activations are retained by the constructing instance; Static subtree teardown owns activation-frame cleanup, while `cleanupInitializationArguments` releases caller-side ByVal bindings. The extra Static/field attempts are not yet mapped to a unique owner transition. Keep exact attempt-count and ordering assertions unchanged.
+- No production code was changed in this triage pass. Go tests cannot be run in this GitHub editing environment. Do not treat the 129-failure report as a verified run of current `main`.
+

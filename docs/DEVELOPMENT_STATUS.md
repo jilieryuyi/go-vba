@@ -3823,3 +3823,18 @@ Verification: no Go tests were run in this editing session. The duplicate declar
 
 ---
 
+
+
+## 2026-12-26 — Latest interpreter failure reconciliation
+
+The latest user report contains 129 failing tests (126 omitted, three retained). The retained failures remain open:
+
+| Failure | Current trace | Next required evidence |
+|---|---|---|
+| Indexed-property ByRef forwarding | Identifier forwarding and Environment.BindReference preserve the property proxy; alias staging excludes propertyGetLocation | Locate the first call/write boundary that invokes the setter without the captured index NamedArguments |
+| Host typed-object-array CAS cleanup | Stage owns the adapter snapshot, original/current clones, and retired candidates | Identify the exact unmatched clone across failed Release and context retry |
+| Class_Initialize cleanup | Static subtree owns nested frames; caller ByVal bindings are separately released | Map each extra Static/field Release attempt to a distinct owner and retry transition |
+
+The report also repeats two errors already corrected in current main: duplicate `stagedArgumentCells` declaration and missing `scope: &scope` in the coordinator panic fixture. Current source has one declaration and the fixture supplies the scope. The report likely predates commit `505dd17b953946fdbc7c26763ec4501f2f54a364`; the 129 count and omitted 126 failures are not verified against current main.
+
+No production patch was made because the remaining ownership/call-path roots are not proven. No Go tests were run in this editing session; CI/Actions were not consulted.
