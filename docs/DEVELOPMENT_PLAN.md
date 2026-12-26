@@ -1,3 +1,24 @@
+## 2026-12-26 — Preserve external base-type display names and harden legacy member publication (reported 216 failures)
+
+- [x] Reconciled the supplied report against remote `main` HEAD `d84d346b7d78af48a0545059e917d999891e6958`.
+- [x] Fixed the cross-library BaseType compatibility graph to retain the resolved declaration's original spelling (for example, `IBaseByBaseType`) instead of storing its normalized lowercase lookup key. Cycle validation normalizes the edge only in its private graph, so display metadata and case-insensitive traversal remain separate.
+- [x] Hardened the final external-member publication boundary to derive the legacy name/member/invoke keys directly from the validated `BoundExternalMember`, rather than trusting staged key copies. The compatibility map remains first-wins; the identity map receives every identity-scoped binding using the same invocation key.
+- [x] Kept all regression coverage in the existing `internal/interpreter/external_registry_test.go`; no new test file or weakened assertion.
+- [ ] Run `TestRegisteredExternalMemberResolvesQualifiedCrossLibraryBaseType` and both subtests of `TestRegisterSameNamedInterfacesAcrossLibrariesKeepsIdentityScopedMembers` with `-count=1 -v`.
+- [ ] Run adjacent external registry/base-type/interface identity tests, then `go test ./internal/interpreter -count=1` and `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+
+| Work item | Implementation | Source review | Local test verification | Status |
+|---|---:|---:|---:|---|
+| Preserve declared BaseType spelling | 100% | 100% | 0% | Committed; runtime verification pending |
+| Legacy name fallback publication | 100% | 100% | 0% | Publication keys now derived from bound metadata; runtime verification pending |
+| Identity-scoped member publication | 100% | 100% | 0% | Committed; runtime verification pending |
+| Focused and adjacent registry tests | 0% | N/A | 0% | Pending local execution |
+| Interpreter/full Go suite | 0% | N/A | 0% | Pending local execution |
+
+**Verification boundary:** The supplied report has 216 failures and names one casing regression plus two legacy fallback failures. The current GitHub-connected environment can inspect and update source but cannot execute Go tests. No test pass is claimed; CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Fix external member invocation indexing and foreign-Class retain/Close linearization (reported 218 failures)
 
 - [x] Reconciled the report against the then-current `main` head `e9053a24e9f289047aed3f6b5d6b32c64a0f486e`; the two named failures expose independent lifecycle/registry defects.
