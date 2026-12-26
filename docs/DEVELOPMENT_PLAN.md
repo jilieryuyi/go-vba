@@ -22907,3 +22907,26 @@ Root cause: the previous raw-byte fix broadened the public `"Write"` operation p
 | Full local suite | 0% | 0% | Pending local run |
 
 **Verification boundary:** GitHub source/test edits can be inspected, but this environment does not execute Go tests. No local pass is claimed.
+
+## 2026-12-26 — Remove duplicate COM lease during pending ByRef writeback
+
+Input baseline: supplied local suite reports 87 failures. The three retained Windows runtime failures all observed two AddRef calls where the expected single adopted native output lease was sufficient: VARIANT retry, VARIANT abandonment/Close, and SAFEARRAY(VARIANT) retry. CI/Actions are ignored.
+
+Root cause: after `readNative` adopted the callee's interface reference into `pendingValue`, failed caller writeback triggered `CloneOwnedAutomationValue` and stored a second independently-owned graph in `pendingCellValue`. The reference cell is a non-owning structural cell; it only borrows the wrapper while `pendingValue` remains the live owner. Sync retry can reuse that same pending graph, and Close clears the borrowed cell before releasing the pending graph. The extra clone therefore created a redundant AddRef/Release pair.
+
+- [x] Remove `pendingCellValue` and its clone-on-writeback-failure path.
+- [x] Keep `pendingValue` as the sole owner across failed writeback and retries.
+- [x] Preserve Close ordering: clear the borrowed reference-cell publication before releasing the pending graph; retain the graph if Release fails so scope cleanup can retry.
+- [x] Reuse existing Windows regression tests for VARIANT retry, pending VARIANT Close, and SAFEARRAY(VARIANT) retry. No new test file.
+- [ ] Run the three reported regressions plus adjacent nested interface, retry, and Close cleanup tests on Windows/amd64.
+- [ ] Run runtime package and full local suite. Ignore CI/Actions.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Eliminate redundant pending COM clone | 100% | 0% | Committed |
+| Retain one owner through writeback retry | 100% | 0% | Committed |
+| Pending Close cleanup ordering | 100% | 0% | Preserved and source-reviewed |
+| Focused Windows regressions | 0% | 0% | Pending local run |
+| Full local suite | 0% | 0% | Pending local run |
+
+**Verification boundary:** code was committed and re-fetched from `main`; this environment cannot run Windows Go tests. No test pass is claimed.
