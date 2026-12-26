@@ -2056,8 +2056,8 @@ func TestNativeAutomationQueryInterfaceRetainsUnexpectedOutputWhenReleaseFails(t
 	if unexpected.references != 2 { t.Fatalf("unexpected pointer refs after failed Release = %d, want 2", unexpected.references) }
 	if err := cleanupErr.RetryCleanup(); err == nil { t.Fatal("RetryCleanup succeeded while Release vtable entry was NULL") }
 
-	*(*uintptr)(unsafe.Pointer(unexpected.vtable + 2*unsafe.Sizeof(uintptr(0)))) = nativeAutomationDispatchFixtureVTable[2]
-	if got := *(*uintptr)(unsafe.Pointer(unexpected.vtable + 2*unsafe.Sizeof(uintptr(0)))); got == 0 {
+	unexpected.ownedVTable[2] = nativeAutomationDispatchFixtureVTable[2]
+	if got := unexpected.ownedVTable[2]; got == 0 {
 		t.Fatal("Release vtable slot remained NULL after restoring fixture callback")
 	}
 	runtime.KeepAlive(unexpected)
