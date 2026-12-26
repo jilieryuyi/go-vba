@@ -159,9 +159,11 @@ func validateVBAFileOperation(file *vbaOpenFile, operation string) error {
 		allowed = (file.mode == VBAFileBinary && (file.access == VBAFileRead || file.access == VBAFileReadWrite)) ||
 			(file.mode == VBAFileInput && file.access == VBAFileRead)
 	case "Line Input":
-		// Line Input # is a sequential text operation; Binary mode is
-		// intentionally excluded even though the raw Input primitive can read it.
-		allowed = file.mode == VBAFileInput && file.access == VBAFileRead
+		// Line Input # accepts sequential Input files and readable Binary
+		// streams. Binary ReadWrite is valid as well; write capability does
+		// not prevent reading a line from the same stream.
+		allowed = (file.mode == VBAFileBinary && (file.access == VBAFileRead || file.access == VBAFileReadWrite)) ||
+			(file.mode == VBAFileInput && file.access == VBAFileRead)
 	case "Print":
 		// Print # and Write # are sequential text operations. Keep them
 		// unavailable for Binary/Random files even though the raw byte
