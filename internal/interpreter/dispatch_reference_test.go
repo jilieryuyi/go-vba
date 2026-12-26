@@ -160,6 +160,37 @@ func TestEnvironmentDispatchReferenceWriteLeasePinsScopeUntilReleased(t *testing
 	}
 }
 
+func TestEnvironmentDispatchReferenceWriteLeaseValidatesLifecycleWithoutReenteringLock(t *testing.T) {
+	env := NewEnvironment()
+	if err := env.Declare("value", runtime.Long(1), false); err != nil {
+		t.Fatal(err)
+	}
+	ref, err := env.DispatchReference("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lease, err := ref.(runtime.DispatchReferenceWriteLeaseProvider).BeginDispatchReferenceWrite()
+	if err != nil {
+		t.Fatal(err)
+	}
+	lifecycle, ok := lease.(runtime.DispatchReferenceWriteLeaseLifecycle)
+	if !ok {
+		t.Fatal("Environment write lease does not expose lease-aware lifecycle validation")
+	}
+	if err := lifecycle.ValidateDispatchReferenceWriteLease(); err != nil {
+		t.Fatalf("validate active write lease: %v", err)
+	}
+	if err := lease.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := lifecycle.ValidateDispatchReferenceWriteLease(); !errors.Is(err, ErrEnvironmentClosed) {
+		t.Fatalf("validate released write lease = %v, want ErrEnvironmentClosed", err)
+	}
+	if err := env.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestEnvironmentDispatchReferenceWriteLeaseCloseIsIdempotent(t *testing.T) {
 	env := NewEnvironment()
 	if err := env.Declare("value", runtime.Long(1), false); err != nil {
