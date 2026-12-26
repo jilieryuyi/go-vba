@@ -3828,6 +3828,13 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 	previousBindingModule := c.currentModule
 	var sourceAliasStages []*sourceByRefAliasStage
 	var invocationCleanupErr error
+	// Capture the executing class instance before nested invocation defers
+	// restore the shared EvaluationContext's currentObject. The deferred
+	// cleanup handoff runs after those nested frames have unwound.
+	var invocationClassInstance *classInstance
+	if object, objectErr := c.currentObject.Object(); objectErr == nil {
+		invocationClassInstance, _ = object.(*classInstance)
+	}
 	// This defer is registered before the individual cleanup defers below, so
 	// it observes their complete aggregate while retaining the body error as a
 	// separate cause for callers that must decide whether to commit staged data.
@@ -3840,13 +3847,9 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 		// frame or ByVal snapshot cleanup failed. Retain that error on the
 		// constructing instance and report it together with constructor rollback
 		// after the complete initializer body has run.
-		if resultErr == nil {
-			if object, objectErr := c.currentObject.Object(); objectErr == nil {
-				if instance, ok := object.(*classInstance); ok && instance.initializing {
-					instance.addInitializationCleanupError(invocationCleanupErr)
-					return
-				}
-			}
+		if resultErr == nil && invocationClassInstance != nil && invocationClassInstance.initializing {
+			invocationClassInstance.addInitializationCleanupError(invocationCleanupErr)
+			return
 		}
 		resultErr = &procedureInvocationCleanupError{
 			executionErr: resultErr,
