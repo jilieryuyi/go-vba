@@ -12685,3 +12685,38 @@ Latest user-supplied local result: `go test ./... -json -timeout=300s` failed wi
 | RmDir HostError Cause | RmDir wrapping confirmed; common mapper boundary pending | Diagnosis 40%; implementation 0%; tests 0% |
 | Focused interpreter tests | Not run in this session | 0% |
 | Full `go test ./...` | Not run in this session | 0% |
+
+## 2026-12-26 — Implement three file I/O / filesystem regression fixes
+
+### A. Sequential Print unopened-handle preflight
+
+- [x] Located the failing statement path in `EvaluationContext.executePrintFile`: it checked for an open handle before visiting operands, but returned an untyped error, so `MapExecutionError` classified it as Error 5.
+- [x] Changed the preflight error to wrap `ErrBadFileNumber`, matching the existing file I/O helpers and producing VBA Error 52 before operand evaluation.
+- [x] Reused the existing `TestSequentialFileStatementsRejectUnopenedHandleBeforeExpressions/Print` regression in `builtin_file_io_test.go`; no test file was added.
+
+### B. Sequential multi-range Lock/Unlock pairing
+
+- [x] Located the lost state boundary in `EvaluationContext.executeLockUnlockFile`: it discarded `recordRange` for Input/Output/Append before the range could become the logical pairing key. This converted every sequential Lock into the same logical `(0,0)` lock, so the second distinct request failed as a duplicate.
+- [x] Removed that range-discard step. The requested range is now evaluated and retained as the logical Lock/Unlock identity for all modes; `LockFileNumber` continues to coalesce provider calls to the single whole-file key for sequential modes.
+- [x] Reused existing coverage in `builtin_file_io_test.go`, including `TestSequentialFileLocksAlwaysUseWholeFileRange`, `TestSequentialFileRangeLocksShareProviderLockUntilAllPairsUnlock`, and the reported multi-range execution regression.
+- [ ] Recheck whether any language-contract tests require sequential range expressions to be unevaluated; current existing tests explicitly require exact requested ranges to be retained, so this patch follows that established repository contract.
+
+### C. RmDir HostError original Cause
+
+- [x] Located the loss in `runtime.MapError`: it copied VBA metadata from the HostError but exposed the HostError wrapper as `RuntimeError.Cause`; the wrapper's Error() returns the host description, hiding the provider's underlying diagnostic at the Cause boundary.
+- [x] Added an internal `mappedHostCause` view. Its Error() reports the original provider Cause while Unwrap() retains the complete outer adapter/HostError chain, preserving `errors.Is` and `errors.As` access to sentinels and host metadata.
+- [x] Extended the existing `TestMapErrorPreservesDirectHostErrorTypeAndCause` in `internal/runtime/errors_test.go` to assert the original provider cause text; retained the reported RmDir regression in `builtin_filesystem_test.go`.
+
+### Verification
+
+- [x] Re-fetched the modified source and existing regression sections from `main` to confirm the intended changes are present.
+- [ ] Run focused tests for the three reported regressions and the runtime HostError mapping tests locally.
+- [ ] Run `go test ./internal/interpreter`, `go test ./internal/runtime`, then `go test ./...` locally.
+- Local execution is unavailable in this GitHub-only editing session (no checkout is mounted); therefore no test pass is claimed. The user's supplied 106-failure baseline remains the last observed test result. CI/Actions were not consulted.
+
+| Work item | Root cause | Implementation | Local tests | Status |
+|---|---|---:|---:|---|
+| Print unopened handle | Missing preflight error classification | 100% | 0% | Fix committed; awaiting local run |
+| Sequential Lock ranges | Range AST discarded before logical lock bookkeeping | 100% | 0% | Fix committed; awaiting local run |
+| RmDir HostError Cause | Mapped Cause exposed HostError description rather than provider cause | 100% | 0% | Fix committed; awaiting local run |
+| Interpreter/runtime/full suite | Not run in this session | — | 0% | Pending local verification |
