@@ -1003,9 +1003,7 @@ func (c *EvaluationContext) SeekFileNumber(number int, position *int64) (int64, 
 			}
 			return 0, fmt.Errorf("Seek %d: set position: %w", number, err)
 		}
-		if file.mode == VBAFileBinary && !file.binaryLocPreserved {
-			file.lastLoc = *position - 1
-		}
+
 		// A successful explicit reposition starts a new Input # read
 		// sequence; deferred state belongs to the previous stream position.
 		file.inputPendingEmpty = false
@@ -1013,7 +1011,13 @@ func (c *EvaluationContext) SeekFileNumber(number int, position *int64) (int64, 
 	}
 	current, err := seekVBAStreamCurrent(file.stream)
 	if err != nil {
+		if position != nil && file.mode == VBAFileBinary {
+			file.binaryLocPreserved = true
+		}
 		return 0, fmt.Errorf("Seek %d: get position: %w", number, err)
+	}
+	if position != nil && file.mode == VBAFileBinary && !file.binaryLocPreserved {
+		file.lastLoc = current
 	}
 	if current == int64(^uint64(0)>>1) {
 		return 0, runtime.ErrOverflow
