@@ -7,22 +7,23 @@ The latest local report still observes two states that the current remote-main i
 
 ### BS. Trace Binary Loc preservation through source-level Seek and provider recovery
 
-- [x] Re-fetch current `binary_file_io.go`, `builtin_file_io.go`, and both failing test bodies from `main`.
-- [x] Confirm `SeekFileNumber` sets `binaryLocPreserved` for non-positive coerced positions and for provider positioning/query failures.
-- [x] Confirm `Loc` returns `lastLoc` while `binaryLocPreserved` is set, and sets the guard after a provider cursor-query error.
-- [x] Confirm the provider test double fails every Seek call, while the test swaps back to the original stream before the recovery assertions.
-- [ ] Trace the source-level Seek statement's Variant Let-coercion and dispatch path to establish why the Boolean case does not leave the preservation guard active.
-- [ ] Trace every write/reset of `binaryLocPreserved` and `lastLoc` between failed provider query and recovery Loc; add a focused regression for the exact reset path.
-- [ ] Fix the underlying state transition without weakening either assertion or changing Binary Loc's successful-Seek semantics.
-- [ ] Run the two focused tests with `-count=1`, then the interpreter package and full suite; capture complete diagnostics for the other 58 failures.
+- [x] Re-fetch current `context.go`, `builtin_file_io.go`, `binary_file_io.go`, and the failing test bodies from `main`.
+- [x] Trace `executeSeekFile`: expression evaluation and `runtime.CLng` occur before `SeekFileNumber`, so coercion failures bypass the lower-level Binary Loc guard.
+- [x] Trace `EOF`: a recoverable Binary provider position-query failure preserved EOF but did not freeze Binary Loc, allowing a later healthy cursor query to replace the last published Loc.
+- [x] Update `executeSeekFile` to preserve Binary Loc on every rejected explicit Seek path before/after Long coercion, while successful Seek retains the existing cursor publication behavior.
+- [x] Update Binary `EOF` to preserve the last confirmed Loc when its provider cursor query fails recoverably.
+- [x] Add a focused EOF-only provider-recovery regression to the existing `get_put_file_test.go`; retain all existing Boolean/String coercion assertions in that file.
+- [ ] Run `TestSeekPositionVariantLetCoercionErrorsPreserveFileState`, `TestSeekPositionBooleanLetCoercionPreservesFileState`, `TestBinaryPositionQueriesPreserveLogicalStateOnProviderSeekFailure`, and `TestBinaryEOFProviderFailurePreservesLocAcrossRecovery` with `-count=1`.
+- [ ] Run adjacent file-I/O tests, `go test ./internal/interpreter -count=1`, then `go test ./... -json -timeout=300s`; retrieve and triage the remaining 56 failures from complete diagnostics.
 
-| Work item | Remote-main source review | Runtime verification | Progress |
+| Work item | Code/test update | Runtime verification | Progress |
 |---|---|---|---:|
-| Boolean Seek rejection preserves Binary Loc | Guard exists in `SeekFileNumber`; source-level dispatch path remains unverified | Failing local report | Diagnosis 50%; fix 0% |
-| Provider query failure survives recovery | `Loc` sets guard on query error; no reset appears in inspected EOF/Loc code | Failing local report | Diagnosis 60%; fix 0% |
-| Remaining 58 failures | Details omitted | Pending complete fresh diagnostics | 0% |
+| Boolean and non-numeric Seek rejection | Source-level error paths now set `binaryLocPreserved` before returning | Pending local focused tests | Implementation 100%; runtime 0% |
+| Binary EOF provider recovery | Recoverable EOF cursor failure now sets the same preservation guard | New regression added; pending local test | Implementation 100%; runtime 0% |
+| Existing Loc-after-query-failure recovery | Existing assertions retained | Pending local focused test | Code review 100%; runtime 0% |
+| Remaining 56 failures | Only latest three were supplied | Pending full diagnostics | 0% |
 
-No Go tests were executed in this GitHub editing session. CI/Actions remain ignored; no test pass is claimed. Do not make a speculative production change until the actual reset/dispatch path is identified.
+No Go tests were executed in this GitHub editing session. CI/Actions remain ignored; no test pass is claimed.
 
 ---
 
