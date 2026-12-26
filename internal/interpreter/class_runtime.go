@@ -3687,7 +3687,8 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		stagedArgumentCells = bound
 		result, err = o.invokeBoundWithTerminationPermitCleanupLease(procedure, bound, o.internalTerminationPermit(), false, true)
 		var invocationCleanup *procedureInvocationCleanupError
-		if err != nil && (!errors.As(err, &invocationCleanup) || invocationCleanup.executionErr != nil) {
+		if err != nil && (!errors.As(err, &invocationCleanup) ||
+			(invocationCleanup.executionErr != nil && !errors.Is(invocationCleanup.executionErr, errAssignmentCommitted))) {
 			return result, updated, err
 		}
 		// A completed VBA body must still publish its staged ByRef values even
