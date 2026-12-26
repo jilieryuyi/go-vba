@@ -1,3 +1,30 @@
+## 2026-12-26 — Follow-up: Binary EOF prefix condition and procedure label indexing
+
+- [x] Recorded latest user baseline: 254 failures (down from 255). The same three visible regressions remain; CI/Actions ignored.
+- [x] Fixed the Binary UDT EOF-prefix gate: a decoder may report bytes consumed by a failed scalar attempt, so requiring the failing field's `consumed == 0` incorrectly discarded an already completed prefix. The gate now depends on a physical `io.ErrUnexpectedEOF`, a non-empty previously completed field prefix, and a layout that is safe for prefix recovery. Random decode remains unchanged.
+- [x] Fixed a procedure activation gap in named Resume: procedure calls made from an already-running caller do not necessarily create the outermost `executeWithGoSubFramesMode` frame, so the activation snapshot previously contained statements but could have a nil label index. `invokeProcedure` now builds the activation's label index at the same time it snapshots the original procedure stream.
+- [ ] Verify `TestBinaryGetUDTFixedArrayAndNestedUDTTruncationPreservesDestinationAtNonzeroOffset` and related scalar malformed-payload tests locally.
+- [ ] Verify `TestResumeLabelTargetsNestedIfLabel`; if it still fails, instrument the actual procedure activation snapshot (statement count, indexed labels) and the source list used by named Resume before changing search precedence again.
+- [ ] Investigate `TestRandomGetUDTStreamTruncationPreservesDestination`. The fetched `context.go` path returns immediately on `GetFileRecord` read error before decoding or `cell.assignValue`; therefore the reported destination mutation is not explained by this current remote path. Capture local HEAD and the exact local `executeGetFile` implementation if it persists after syncing.
+- [ ] Run focused interpreter UDT/Resume tests, then full `go test ./... -json -timeout=300s`. CI/Actions results remain out of scope.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Scalar numeric malformed UDT payload atomicity | Random/scalar-only failures retain atomic decode path | 100% code |
+| Dynamic-array UDT decode atomicity | Existing recursive rollback retained; recheck | 98% |
+| Binary UDT completed-prefix EOF | Removed erroneous failing-field consumed-count gate | 100% code |
+| Resume nested If label | Procedure activation now snapshots both statements and indexed labels | 100% code, pending local verification |
+| Random UDT truncated Get destination | Remote read-error path returns before assignment; local discrepancy unresolved | 90% |
+| Focused/full local Go tests | Not run in this GitHub-only environment | 0% |
+
+Commits in this pass:
+- `2028f75f` — retain completed Binary UDT prefixes even when the failing scalar decoder reports partial consumption.
+- `9a353ff5` — build the procedure activation's label index alongside its statement snapshot.
+
+Verification boundary: remote `main` source was inspected and updated; Go tests were not executable in this environment. No test pass is claimed.
+
+---
+
 ## 2026-12-26 — Restore Binary composite-prefix EOF semantics; pin Resume activation snapshot
 
 - [x] Recorded latest user baseline: 255 failures. Visible regressions are Random UDT destination preservation, Binary nested/fixed-array UDT direct-decode prefix, and named Resume to a nested If label. CI/Actions ignored.
