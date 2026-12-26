@@ -4,6 +4,15 @@ param(
     [string]$GoCacheDirectory = ""
 )
 
+# Resolve caller-supplied relative output paths before changing directories.
+$OutputDirectory = [System.IO.Path]::GetFullPath($OutputDirectory)
+
+# Always run diagnostics from the checkout containing this script, not from the
+# caller's current directory. Otherwise "go list ./..." can inspect the wrong
+# module (or fail before producing useful package/test evidence).
+$script:RepositoryRoot = Split-Path -Parent $PSScriptRoot
+Set-Location -LiteralPath $script:RepositoryRoot
+
 $ErrorActionPreference = "Continue"
 $script:StageResults = New-Object System.Collections.Generic.List[object]
 New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
@@ -111,6 +120,8 @@ function Invoke-Captured {
     "CGO_ENABLED=$env:CGO_ENABLED"
     "GOPROXY=$env:GOPROXY"
     "GO_RELATED_ENV_END"
+    "REPOSITORY_ROOT_RESOLVED=$script:RepositoryRoot"
+    "GIT_BRANCH=$(& git branch --show-current 2>&1)"
     "HEAD=$(& git rev-parse HEAD 2>&1)"
     "GIT_STATUS_BEGIN"
     (& git status --short 2>&1)
