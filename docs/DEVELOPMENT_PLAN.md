@@ -9658,3 +9658,4 @@ No Go tests were executed through GitHub source access.
 | Interpreter/full Go regression suite | 0% | N/A | 0% | Pending |
 
 **Verification boundary:** Changes were committed to `main` and re-read from the repository; Go tests were not executed in this environment, so no pass is claimed. CI/Actions are ignored.
+- [x] Follow-up verification caught an edit collision because the two expected byte literals are inverses of one another. Reapplied the change within each named subtest boundary: Random now explicitly expects the `06 00` prefix; Binary explicitly omits it. The final file was re-read after commit `36010114d8cf9ae8d67c999fe2c9a2df12aac944`.
