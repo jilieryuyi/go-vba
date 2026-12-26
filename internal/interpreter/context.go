@@ -3774,16 +3774,31 @@ func indexedExternalPropertyAliasWriteThrough(cell *variable) bool {
 	return false
 }
 
+// sourceByRefAliasIdentity returns a stable comparable key for source-level
+// ByRef alias grouping. Some nested storage paths deliberately carry
+// non-comparable identity payloads; for those, exact reuse of the same
+// resolved cell is still a safe alias proof and is narrower than guessing
+// equality from their opaque path contents.
+func sourceByRefAliasIdentity(cell *variable) any {
+	if cell == nil {
+		return nil
+	}
+	identity := cell.storageIdentity()
+	if isComparableStorageIdentity(identity) {
+		return identity
+	}
+	return cell
+}
+
 func sourceByRefAliasProxies(c *EvaluationContext, arguments []procedureArgument, parameters []*ast.Parameter) (map[int]*variable, map[int]*sourceByRefAliasStage, []*sourceByRefAliasStage, error) {
 	groups := make(map[any][]int)
 	firstIndexes := make([]int, 0)
 	for index, argument := range arguments {
 		if index >= len(parameters) || parameters[index] == nil || parameters[index].Passing != ast.ByRef || argument.forcedByVal || argument.missing || argument.cell == nil ||
-			!isComparableStorageIdentity(argument.cell.storageIdentity()) ||
 			indexedExternalPropertyAliasWriteThrough(argument.cell) {
 			continue
 		}
-		identity := argument.cell.storageIdentity()
+		identity := sourceByRefAliasIdentity(argument.cell)
 		if _, exists := groups[identity]; !exists {
 			firstIndexes = append(firstIndexes, index)
 		}
@@ -3802,7 +3817,7 @@ func sourceByRefAliasProxies(c *EvaluationContext, arguments []procedureArgument
 		return nil, nil, nil, cause
 	}
 	for _, firstIndex := range firstIndexes {
-		indexes := groups[arguments[firstIndex].cell.storageIdentity()]
+		indexes := groups[sourceByRefAliasIdentity(arguments[firstIndex].cell)]
 		if len(indexes) < 2 {
 			continue
 		}
@@ -3823,7 +3838,7 @@ func sourceByRefAliasProxies(c *EvaluationContext, arguments []procedureArgument
 			}
 			// Preserve identity so nested source calls stage over this proxy and
 			// forward their single commit through the outer invocation.
-			proxy.referenceIdentity = arguments[index].cell.storageIdentity()
+			proxy.referenceIdentity = sourceByRefAliasIdentity(arguments[index].cell)
 			proxies[index] = proxy
 			stage.cells = append(stage.cells, proxy)
 		}
