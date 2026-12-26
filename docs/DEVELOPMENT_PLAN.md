@@ -23603,3 +23603,25 @@ The reported failure was in `TestWindowsRecoveryLeaseMarkerRootRejectsReplacemen
 | Windows/full-suite verification | 0% | 0% | Pending |
 
 **Verification boundary:** Test fixture correction is committed to remote `main`; no Windows Go test was run in this environment. CI/Actions remain ignored.
+
+
+## 2026-12-27 — Expand local Go diagnostic coverage for active regressions
+
+The existing diagnostic script captured package discovery, compile-only output, and full-suite output, but it did not run the currently active ParamArray regression or the argument-planner parity tests, and it did not isolate the interpreter package. This left an avoidable gap between the development plan and the diagnostic workflow.
+
+- [x] Add a focused run for `TestProcedureParamArrayRejectsNamedParamArrayBeforeEvaluation`.
+- [x] Add focused runs for `TestPlanHostProcedureArgumentPositionsSharesProcedureRules` and `TestSourceAndHostArgumentPlanningStayInLockstep`.
+- [x] Add an isolated `go test ./internal/interpreter -count=1` stage before full-suite runs.
+- [x] Retain `go list ./...`, compile-only `go test -x`, the Windows recovery-root regression, JSON full-suite output, plain verbose full-suite output, and per-command exit files.
+- [ ] Run the updated script on the affected local checkout and share the resulting ZIP (or all logs and exit files).
+- [ ] Diagnose and fix only the earliest concrete failure established by the captured output; then resume the next evidenced regression.
+
+| Work item | Script/source update | Runtime verification | Status |
+|---|---:|---:|---|
+| ParamArray named-slot regression | 100% | 0% | Added to diagnostic sequence; pending local execution |
+| Shared argument planner and source/Host parity | 100% | 0% | Added to diagnostic sequence; pending local execution |
+| Interpreter package isolation | 100% | 0% | Added to diagnostic sequence; pending local execution |
+| Package discovery and compile-only isolation | Preserved | 0% | Pending local execution |
+| Full Go suite | Preserved | 0% | Blocked until raw local diagnostics are available |
+
+The diagnostic script update is committed directly to `main`. Remote GitHub editing cannot execute the Go toolchain or the user's PowerShell environment; no test pass is claimed. CI/Actions remain explicitly out of scope.
