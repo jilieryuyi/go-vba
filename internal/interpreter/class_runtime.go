@@ -2891,7 +2891,10 @@ func (o *classInstance) hostMemberArgumentWithArrayMetadata(parameter *ast.Param
 	case ast.ByVal:
 		return procedureArgument{value: value.Clone()}, nil
 	case ast.ByRef:
-		cell := &variable{name: parameter.Name, value: value.Clone(), temporary: reference == nil}
+		cell := &variable{name: parameter.Name, temporary: reference == nil}
+		if reference == nil {
+			cell.value = value.Clone()
+		}
 		if arrayMetadata == nil && parameter.Type != nil {
 			_, declaredKind, typed, typeErr := o.hostMemberParameterDefault(parameter.Type)
 			if typeErr != nil {
@@ -2921,8 +2924,12 @@ func (o *classInstance) hostMemberArgumentWithArrayMetadata(parameter *ast.Param
 					return procedureArgument{}, fmt.Errorf("read ByRef argument %s: %w", parameter.Name, readErr)
 				}
 			}
-			cell.value = current.Clone()
-			value = current.Clone()
+			// The freshly read/cloned value becomes the cell's owned storage.
+			// Transfer it instead of cloning it again: the previous version
+			// overwrote the initial cell clone and left both that value and the
+			// intermediate current/value clones without a cleanup owner.
+			cell.value = current
+			value = cell.value
 			cell.readValue = reference.Read
 			cell.writeValue = func(updated runtime.Variant, _ ast.AssignmentKind) error {
 				return reference.Write(updated.Clone())
