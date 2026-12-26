@@ -1775,7 +1775,7 @@ func TestOnErrorStatementsAutomaticallyClearErrProperties(t *testing.T) {
 		name      string
 		statement string
 	}{
-		{name: "GoTo label", statement: "On Error GoTo Handler"},
+		{name: "GoTo label", statement: "On Error GoTo Handler\nHandler:"},
 		{name: "Resume Next", statement: "On Error Resume Next"},
 		{name: "GoTo zero", statement: "On Error GoTo 0"},
 	}
