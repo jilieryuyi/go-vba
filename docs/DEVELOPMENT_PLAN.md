@@ -22769,3 +22769,29 @@ Commits: `9f703ec4a35e18c29136642e7c427a2ab899a5b5` (implementation), `03ec29464
 | Scientific-format midpoint behavior | 100% | unchanged | 0% | Prior scientific-specific behavior retained |
 | Other 110 failures from latest 113-failure run | 0% — diagnostics omitted | 0% | 0% | Await complete diagnostics |
 | Focused Format tests and full `go test ./...` | N/A | N/A | 0% | Not run in this session; no pass claimed; ignore CI/Actions |
+
+
+## 2026-12-26 — Avoid duplicate AddRef for VT_UNKNOWN ByRef output publication
+
+The latest user-local run reports 114 failures (three retained diagnostics), all three visible failures are the same VT_UNKNOWN ownership imbalance in the native DISPPARAMS path:
+- Shared aliased VT_UNKNOWN output: AddRef count was 2 instead of 1.
+- Failed caller writeback and retry: AddRef count was 2 instead of 1.
+- Pending Release retry after failed writeback: AddRef count was 2 instead of 1.
+
+Root cause: NativeAutomationByRefArgument.readNative created an AddRef'd wrapper for the callee's output pointer and then released the native cell's original reference. The ByRef synchronization transaction subsequently cloned that wrapper once when publishing the decoded value into the owned/ordinary reference cell. The first AddRef was therefore redundant: the native cell's output lease can be adopted by the pending wrapper, while the transaction clone supplies the separate cell lease. The caller writeback receives the pending wrapper's lease. This yields one AddRef total and two independently releasable owners (published cell and caller), without losing cleanup retry behavior.
+
+Implemented on main:
+- internal/runtime/automation_byref_windows.go: for a non-initial VT_UNKNOWN output pointer, adopt the native cell's existing output lease into the pending wrapper and clear the cell. If adoption fails, release the rejected pointer and clear only after successful Release; on Release failure the pointer remains in native storage for retry.
+- Existing coverage in automation_dispatch_windows_test.go verifies shared alias AddRef balance, failed-writeback retry without another AddRef, and pending Release cleanup. Existing direct ByRef tests in automation_byref_windows_test.go verify pending wrapper cleanup/retry.
+- No new test files.
+
+Commit: 7295314a59689a95c3ca595aa78cdb12d2ff5ffe.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| VT_UNKNOWN ByRef output lease ownership | 100% | 100% | 0% | Adopt native cell output lease; transaction clone owns published cell lease |
+| Shared VT_UNKNOWN alias AddRef balance | 100% | 100% | 0% | One native decode and one publication clone per shared cell |
+| Failed caller writeback retry | 100% | 100% | 0% | Pending adopted wrapper retained; retry does not decode or AddRef again |
+| Pending Release failure retry | 100% | 100% | 0% | Failed wrapper/cell cleanup remains reachable for scope retry |
+| Other 111 failures from latest 114-failure run | 0% — diagnostics omitted | 0% | 0% | Await complete diagnostics |
+| Focused Windows/amd64 runtime tests and full go test ./... | N/A | N/A | 0% | Not run in this session; no pass claimed; ignore CI/Actions |
