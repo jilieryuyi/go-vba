@@ -48,6 +48,10 @@ type nativeAutomationDispatchFixtureState struct {
 	resultNullDispatch bool
 	resultArray uintptr
 	resultValue *AutomationValue
+	// Keep native fixture storage reachable through the state map. Native
+	// interface pointers and embedded vtables are carried as uintptr values,
+	// which are intentionally invisible to Go's garbage collector.
+	fixtureObject *nativeAutomationDispatchFixtureObject
 	expectedValues []AutomationValue
 	invokeEntered chan struct{}
 	allowInvokeReturn chan struct{}
@@ -94,6 +98,9 @@ func newNativeAutomationUnknownFixture(state *nativeAutomationDispatchFixtureSta
 	object := &nativeAutomationDispatchFixtureObject{
 		vtable: uintptr(unsafe.Pointer(&nativeAutomationUnknownFixtureVTable[0])),
 		references: 1,
+	}
+	if state != nil {
+		state.fixtureObject = object
 	}
 	nativeAutomationDispatchFixtureStates.Store(uintptr(unsafe.Pointer(object)), state)
 	return object
@@ -1140,11 +1147,12 @@ func TestNativeIDispatchInvokeClearsMalformedSafeArrayResultAfterElementDecodeFa
 		t.Fatalf("VariantClear first source element failed: %#x", uint32(clearHR))
 	}
 
-	// VT_INT (22) is a valid VARIANT type that this decoder deliberately
-	// does not support. VT_DISPATCH is supported and therefore cannot exercise
-	// the partial-decode rollback path anymore.
+	// Insert a normal I4 first, then mutate the stored VARIANT in place.
+	// SafeArrayPutElement/VariantCopy may canonicalize VT_INT to VT_I4, which
+	// would accidentally turn this into a supported element and hide the
+	// partial-decode failure this test is intended to cover.
 	var second nativeVARIANTARGLayout
-	second.vt = uint16(22) // VT_INT
+	second.vt = uint16(AutomationVTI4)
 	binary.LittleEndian.PutUint32(second.unionBytes(), 2718)
 	secondIndex := int32(1)
 	hr, _, _ = procSafeArrayPutElement.Call(arrayPointer, uintptr(unsafe.Pointer(&secondIndex)), uintptr(unsafe.Pointer(&second)))
@@ -1153,9 +1161,27 @@ func TestNativeIDispatchInvokeClearsMalformedSafeArrayResultAfterElementDecodeFa
 		procSafeArrayDestroy.Call(arrayPointer)
 		t.Fatalf("SafeArrayPutElement second element failed: HRESULT %#x", uint32(hr))
 	}
-	if clearHR, _, _ := procVariantClear.Call(uintptr(unsafe.Pointer(&second))); int32(uint32(clearHR)) < 0 {
+	if err := procSafeArrayAccessData.Find(); err != nil {
 		procSafeArrayDestroy.Call(arrayPointer)
-		t.Fatalf("VariantClear second source element failed: %#x", uint32(clearHR))
+		t.Fatal(err)
+	}
+	var data uintptr
+	hr, _, callErr = procSafeArrayAccessData.Call(arrayPointer, uintptr(unsafe.Pointer(&data)))
+	if int32(uint32(hr)) < 0 || data == 0 {
+		procSafeArrayDestroy.Call(arrayPointer)
+		t.Fatalf("SafeArrayAccessData failed: HRESULT %#x (%v)", uint32(hr), callErr)
+	}
+	storedSecond := (*nativeVARIANTARGLayout)(unsafe.Pointer(data + unsafe.Sizeof(nativeVARIANTARGLayout{})))
+	storedSecond.vt = 22 // VT_INT: valid, but not supported by this decoder.
+	if err := procSafeArrayUnaccessData.Find(); err != nil {
+		procSafeArrayUnaccessData.Call(arrayPointer)
+		procSafeArrayDestroy.Call(arrayPointer)
+		t.Fatal(err)
+	}
+	hr, _, callErr = procSafeArrayUnaccessData.Call(arrayPointer)
+	if int32(uint32(hr)) < 0 {
+		procSafeArrayDestroy.Call(arrayPointer)
+		t.Fatalf("SafeArrayUnaccessData failed: HRESULT %#x (%v)", uint32(hr), callErr)
 	}
 	if resultObject.references != 2 { t.Fatalf("references after array insertion = %d, want 2", resultObject.references) }
 
@@ -2010,10 +2036,13 @@ func TestNativeAutomationQueryInterfaceFailureReleasesUnexpectedOutput(t *testin
 
 
 func TestNativeAutomationReferenceCompensationRetainsFailedRelease(t *testing.T) {
-	object := &nativeAutomationDispatchFixtureObject{references: 2}
+	state := &nativeAutomationDispatchFixtureState{}
+	object := newNativeAutomationDispatchFixture(state)
+	object.references = 2
 	object.ownedVTable = [...]uintptr{nativeAutomationDispatchFixtureVTable[0], nativeAutomationDispatchFixtureVTable[1], 0}
 	object.vtable = uintptr(unsafe.Pointer(&object.ownedVTable[0]))
 	pointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(pointer)
 	cause := errors.New("synthetic wrapper adoption failure")
 	cleanupErr := cleanupNativeAutomationReferenceAfterFailure(pointer, cause)
 	if cleanupErr == nil || !errors.Is(cleanupErr, cause) {
