@@ -4067,6 +4067,20 @@ func (fs *shortWriteFileSystem) OpenFile(path string, mode VBAFileMode, access V
 	}
 	return &shortWriteVBAStream{VBAFileStream: stream}, nil
 }
+
+// Route the optional locking open through the short-write wrapper as well;
+// the promoted memory provider method would otherwise bypass instrumentation.
+func (fs *shortWriteFileSystem) OpenFileWithLock(path string, mode VBAFileMode, access VBAFileAccess, lock VBAFileLock) (VBAFileStream, error) {
+	stream, err := fs.OpenFile(path, mode, access)
+	if err != nil {
+		return nil, err
+	}
+	if fs.memoryIOFileSystem.lockModes == nil {
+		fs.memoryIOFileSystem.lockModes = make(map[string]VBAFileLock)
+	}
+	fs.memoryIOFileSystem.lockModes[path] = lock
+	return stream, nil
+}
 func TestVBAFileShortWritesMapToDiskFull(t *testing.T) {
 	ctx, base := newFileIOContext()
 	ctx.SetFileSystem(&shortWriteFileSystem{memoryIOFileSystem: base})
