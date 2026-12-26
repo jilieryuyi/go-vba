@@ -4949,3 +4949,20 @@ No Go source or test code was changed and no test pass is claimed. CI/Actions ig
 | Local Go verification | Not run in this environment | 0% |
 
 This improves coverage only; it does not establish the cause of the full-suite exit 1. No Go test pass is claimed. CI/Actions ignored.
+
+
+## 2026-12-27 — Traced full-suite diagnostic replay
+
+- [x] Recorded another identical `go test ./... -json -timeout=300s` exit 1 / zero-failure-event / zero-output report.
+- [x] Extended the existing Windows diagnostic script to capture a separate `go test -x ./... -json -timeout=300s` replay on the original Go cache, including independent stdout, stderr, and exit files.
+- [x] Updated the development plan with the trace-stage rationale and follow-up.
+- [ ] Run the updated diagnostic script on the exact affected Windows checkout and provide its ZIP, especially both original-cache full-suite replay logs.
+
+| Item | Status | Progress |
+|---|---|---:|
+| Traced diagnostic capture | Committed on main | 100% implementation |
+| Full-suite failure root cause | Raw logs still unavailable | 0% |
+| Source/test fix for full-suite failure | Not justified yet | 0% |
+| Local Go test verification | Not performed here | 0% |
+
+No Go test pass is claimed. CI/Actions ignored.
