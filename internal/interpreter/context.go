@@ -5512,18 +5512,32 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 			return fmt.Errorf("Get: declaration stream UDT requires Random or Binary mode")
 		}
 		if decodeErr != nil {
-			// A Binary UDT Get is staged as one composite operation. Even a
-			// physical short read must not publish a partial cursor/EOF update:
-			// the destination is unchanged and the stream bookkeeping must
-			// describe the state before this failed Get.
+			// Keep the destination transactional. If at least one complete
+			// member was decoded before a scalar at the physical end proved
+			// truncated, preserve the consumed-prefix cursor semantics and
+			// expose EOF; a failure in the first member consumes nothing and
+			// restores the original cursor and prior EOF state.
 			if file.mode == VBAFileBinary && udtBinaryOriginalPositionValid {
-				if restoreErr := seekVBAStreamStart(file.stream, udtBinaryOriginalPosition); restoreErr != nil {
-					return errors.Join(
-						fmt.Errorf("Get: decode UDT stream %s: %w", udtStreamLayout.Name, decodeErr),
-						fmt.Errorf("Get: restore Binary cursor: %w", restoreErr),
-					)
+				if errors.Is(decodeErr, io.ErrUnexpectedEOF) && udtBinaryStartValid && consumed > 0 {
+					if commitErr := c.CommitIncompletePeekedFileBytes(number, udtBinaryStart, len(data)); commitErr != nil {
+						resultErr := errors.Join(
+							fmt.Errorf("Get: decode UDT stream %s: %w", udtStreamLayout.Name, decodeErr),
+							fmt.Errorf("Get: commit incomplete Binary cursor: %w", commitErr),
+						)
+						if restoreErr := seekVBAStreamStart(file.stream, udtBinaryOriginalPosition); restoreErr != nil {
+							resultErr = errors.Join(resultErr, fmt.Errorf("Get: restore Binary cursor: %w", restoreErr))
+						}
+						return resultErr
+					}
+				} else {
+					if restoreErr := seekVBAStreamStart(file.stream, udtBinaryOriginalPosition); restoreErr != nil {
+						return errors.Join(
+							fmt.Errorf("Get: decode UDT stream %s: %w", udtStreamLayout.Name, decodeErr),
+							fmt.Errorf("Get: restore Binary cursor: %w", restoreErr),
+						)
+					}
+					file.lastGetIncomplete = udtBinaryOriginalIncomplete
 				}
-				file.lastGetIncomplete = udtBinaryOriginalIncomplete
 			}
 			return fmt.Errorf("Get: decode UDT stream %s: %w", udtStreamLayout.Name, decodeErr)
 		}
@@ -8030,6 +8044,14 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 	}
 	if isProcedureLevel {
 		frame.procedureLabels = cloneStatementLabels(frame.labels)
+		// Seed the shared Resume namespace at procedure entry, before a
+		// handler can replace the active stream or a nested frame can borrow
+		// the procedure GoSub scope. Named Resume must retain the original
+		// procedure-wide lexical statement tree.
+		if frame.resumeState != nil {
+			frame.resumeState.procedureStatements = cloneStatementSlice(frame.procedureStatements)
+			frame.resumeState.procedureLabels = cloneStatementLabels(frame.procedureLabels)
+		}
 		if err := validateProcedureLabelTargets(frame.statements); err != nil {
 			return err
 		}
