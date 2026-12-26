@@ -101,6 +101,25 @@ function Invoke-Captured {
     "FILESYSTEM_DRIVES_END"
 ) | Set-Content -Encoding UTF8 (Join-Path $OutputDirectory "checkout.log")
 
+# Re-run the exact JSON full-suite command with the original cache before
+# switching to the isolated diagnostic cache. This distinguishes a cache-specific
+# failure from a failure that persists with a fresh cache.
+$script:DiagnosticGoCache = $env:GOCACHE
+try {
+    if ([string]::IsNullOrWhiteSpace($script:OriginalGoCache)) {
+        Remove-Item Env:GOCACHE -ErrorAction SilentlyContinue
+    } else {
+        $env:GOCACHE = $script:OriginalGoCache
+    }
+    Invoke-Captured -Name "full-test-json-original-cache" -Executable "go" -Arguments @("test", "./...", "-json", "-timeout=300s")
+} finally {
+    if ([string]::IsNullOrWhiteSpace($script:DiagnosticGoCache)) {
+        Remove-Item Env:GOCACHE -ErrorAction SilentlyContinue
+    } else {
+        $env:GOCACHE = $script:DiagnosticGoCache
+    }
+}
+
 Invoke-Captured -Name "go-version" -Executable "go" -Arguments @("version")
 Invoke-Captured -Name "go-env" -Executable "go" -Arguments @("env", "GOTOOLCHAIN", "GOTOOLDIR", "GOCACHE", "GOOS", "GOARCH", "GOMOD", "GOPROXY", "GOFLAGS")
 Invoke-Captured -Name "go-list" -Executable "go" -Arguments @("list", "./...")
