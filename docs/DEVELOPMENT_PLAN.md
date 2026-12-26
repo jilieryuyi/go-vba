@@ -23007,3 +23007,25 @@ Latest user result reports six failing runtime tests (only the latest three show
 | Full suite | 0% | 0% | Disk-space blocker persists |
 
 No production runtime code was changed for these fixture-construction errors. CI/Actions ignored.
+
+## 2026-12-26 — Fix three runtime regressions reported by local tests
+
+The latest local run identifies three source-level failures (separate from the repeated `E:\\go-build` disk-space compilation failure):
+
+- ReDim Preserve: when releasing a displaced initialized default fails after the preserved value has been installed, retain that failed lease on the source array's cleanup queue and include it in the incomplete-result rollback error. The source remains able to retry cleanup.
+- Property Put diagnostics: include the formal property-value parameter name (for example, `parameter "Value", property value`) while keeping the slot identified as the special property-value slot, not a named DISPPARAMS argument.
+- Native ByRef: remove VT_DECIMAL from the accepted base-type set because native Decimal replacement semantics are not supported by this builder.
+
+- [x] Retain failed displaced ReDim element leases for source cleanup retry.
+- [x] Preserve the ReDim primary error and report incomplete rollback cleanup.
+- [x] Include the property-value formal parameter name in diagnostics.
+- [x] Reject unsupported VT_DECIMAL ByRef descriptors before allocation.
+- [ ] Run the three focused runtime regressions.
+- [ ] Redirect GOCACHE away from full E: volume and run the full suite.
+
+| Work item | Implementation | Verification | Status |
+|---|---:|---:|---|
+| ReDim Preserve rollback lease | 100% | 0% | Committed; pending local run |
+| Property Put argument diagnostic | 100% | 0% | Committed; pending local run |
+| VT_DECIMAL ByRef rejection | 100% | 0% | Committed; pending local run |
+| Full local suite | 0% | 0% | Disk-space blocker persists |
