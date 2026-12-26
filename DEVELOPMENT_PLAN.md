@@ -10202,3 +10202,20 @@ No CI/Actions results were consulted.
 | Focused/full Go tests | 0% | Not run |
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Follow-up: three remaining interpreter regressions
+
+- [ ] Reproduce and repair `TestClassInstanceDisposeRetriesSuccessiveReentrantStaticScopes`. The current disposal path snapshots Static keys before callbacks and checks the live registry before closing the parent Environment. The supplied second-pass callback count still indicates that the third scope is released too early. Trace Environment child ownership and callback registration; preserve the rule that scopes registered during a pass belong to a later retry. Keep the regression in the existing class-instance test file.
+- [ ] Repair `TestThreeMutuallyOwnedClassInstancesUnwindWithConcurrentRoots`. The reported error is the child-Environment cleanup barrier reached while a peer instance is already disposing. Keep in-flight disposal distinguishable from successful release and coordinate deferred retry after peer teardown unwinds; never mask pending cleanup.
+- [ ] Repair `TestProjectBootstrapDiscoversQualifiedNewClassDependencies`. Current bootstrap discovers New-only Class dependencies and registers them by project identity, but the module declaration still fails to resolve the qualified Widget type. Trace the full alias-path identity through `projectReferenceIdentities`, `classesByIdentity`, and `variableDefaultForType`; do not introduce name-only fallback.
+- [ ] Execute the three focused tests, adjacent interpreter tests, and full `go test ./... -json -timeout=300s` in a local Go environment. The GitHub editing tools used for this pass cannot execute Go tests; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Reentrant Static-scope retry ordering | 70% | Existing disposal and regression code inspected; failing callback sequence not reproduced locally |
+| Concurrent three-instance cycle cleanup | 70% | Failure localized to child Environment barrier during peer disposal; coordination not implemented |
+| Qualified New-only Class declaration | 80% | Import and identity lookup paths inspected; regression not resolved |
+| Focused/full Go tests | 0% | Not executable in this GitHub editing environment |
+
+No CI/Actions results were consulted.
