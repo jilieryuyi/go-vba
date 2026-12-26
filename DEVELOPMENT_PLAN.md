@@ -1,3 +1,31 @@
+## 2026-12-26 — Reconcile repeated Random Loc failures against current main
+
+The latest report repeats three assertions that still observe Loc changing during Random Seek. A fresh read of remote main after commit `c233be28a5c702ef3aa27918e486cecca46aa40c` shows the opposite implementation:
+- `SeekFileRecord` no longer assigns `file.lastLoc`.
+- `Loc` for Random mode returns `file.lastLoc` after validating the provider position; it does not derive Loc from the cursor.
+- The retry test seeds `lastLoc = 1` and expects 1 after retry; the restore test seeds 3 and expects 3; numeric-string Seek expects 0 before any Get/Put.
+
+Therefore the three reported values (2, 2, 2) cannot be produced by the currently inspected `SeekFileRecord` + `Loc` implementation with those test setups. Do not add another speculative Loc mutation or weaken these tests. The report is not yet tied to an identifiable checkout; obtain the exact HEAD and working-tree state before making further code changes.
+
+### BO. Verify the repeated Random Loc report is from current main
+
+- [x] Re-fetch current `binary_file_io.go`, `builtin_file_io.go`, and the three test regions from `main`.
+- [x] Confirm Random Seek does not mutate `lastLoc` and Random Loc returns the stored completed-I/O value.
+- [ ] Require the test workspace to sync to latest `origin/main` and report `git rev-parse HEAD`, `git status --short`, and `git diff -- internal/interpreter/binary_file_io.go internal/interpreter/builtin_file_io.go internal/interpreter/get_put_file_test.go`.
+- [ ] Re-run only the three failing tests with `-count=1`; capture complete output and checkout SHA.
+- [ ] If current HEAD reproduces, investigate any additional Loc call path and provider/test wrapper state before changing production code.
+- [ ] Re-run interpreter package and full suite after the focused tests pass; collect complete diagnostics for the remaining failures.
+
+| Work item | Remote-main status | Local verification | Progress |
+|---|---|---|---:|
+| Random Loc mutation in Seek | Absent from current implementation | Repeated report contradicts source; checkout verification pending | Source review 100%; runtime 0% |
+| Random Loc accessor | Returns stored `lastLoc` | Runtime verification pending | Source review 100%; runtime 0% |
+| Remaining 43 failures | Diagnostics omitted | Pending fresh complete run | 0% |
+
+No Go tests were executed in this GitHub editing session. CI/Actions remain ignored; no test pass is claimed.
+
+---
+
 ## 2026-12-26 — Restore Random Loc as last completed Get/Put record
 
 The new failures expose a semantic regression introduced by the earlier change that assigned `file.lastLoc = record - 1` in `SeekFileRecord`. Random `Loc` is the last successfully completed Get/Put record, not the record immediately preceding the current cursor. Seek changes the cursor only and must preserve Loc, including after failed positioning and successful retry. This is also required by the existing retry/restore tests and numeric-string Seek test.
