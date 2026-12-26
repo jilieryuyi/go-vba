@@ -635,3 +635,24 @@ The newly supplied report is again identical: `go test ./... -json -timeout=300s
 | Evidence-based source correction for this failure | Not justified by summary | Awaiting trace and raw output | 0% |
 
 No Go source or test code was changed. No Go tests were run in this GitHub-only continuation and no pass is claimed. CI/Actions ignored.
+
+
+## 2026-12-27 — Add independent native-process stream capture
+
+The latest supplied summary again contains only the same full-suite exit 1 with zero failed test cases and zero retained output. The runner already captures PowerShell call-operator stdout/stderr and a Go `-x` trace, but the user-facing summary still provides no raw artifacts. To test whether PowerShell native-command redirection is part of the information loss, the existing runner now performs an additional replay by resolving the native Go executable and launching it through `Start-Process` with direct stdout/stderr file redirection. This stage records the executable path, arguments, process ID (when started), process/start-wait error, and exit code independently.
+
+- [x] Add `Invoke-ProcessCaptured` as a second capture mechanism without replacing existing stages.
+- [x] Add `full-test-json-direct-process` for the exact reported full-suite command.
+- [x] Preserve independent stdout, stderr, log, and exit artifacts and include the new stage in first-failure reporting.
+- [ ] Run the updated script on the affected Windows checkout and share the diagnostic ZIP.
+- [ ] Compare `full-test-json-original-cache.*`, `full-test-json-trace-original-cache.*`, and `full-test-json-direct-process.*`; determine whether the failure is a Go process exit, PowerShell capture issue, or earlier stage.
+- [ ] Fix only the first reproducible failure and then execute focused, package, and full local tests.
+
+| Work item | Implementation | Local verification | Progress |
+|---|---:|---:|---:|
+| Independent native-process capture | Added to existing script | Windows execution pending | 100% / 0% |
+| Full-suite zero-output exit-1 root cause | Unknown | Awaiting raw ZIP | 0% |
+| Source/test fix for full-suite failure | Not justified yet | No raw failure evidence | 0% |
+| Local Go test verification | Not run here | Pending | 0% |
+
+No Go source or test code was changed. No local Go test pass is claimed. CI/Actions ignored.
