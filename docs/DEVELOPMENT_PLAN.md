@@ -1,3 +1,32 @@
+## 2026-12-27 — Resume runtime ownership verification handoff
+
+- [x] Reconfirm current `main` is `d83ad2915df14ddceafd942c3b3e702ffcdeb1d7`; the previous top-level plan note correctly described the parent head before its documentation-only commit.
+- [x] Reconcile the earlier runtime work items against current source: `StageBatch` reserves batch ordering before provider Clone callbacks, records failed partial-clone scopes, isolates successful peer-owner cleanup, and limits an authorized concurrent retry to its own clone scope.
+- [x] Confirm the existing grouped test file `internal/runtime/automation_owned_reference_test.go` contains the focused rollback/StageBatch regressions; no additional test file is needed.
+- [x] Confirm `internal/runtime/automation_resources_test.go` already contains `TestAutomationResourceScopeWaitForCloseWaitsForLeaseAndCleanup`, and the existing `automation_resource_wait_test.go` groups resource-level WaitForClose tests.
+- [ ] Run the three focused runtime commands from the prior handoff on the synced local `main` checkout, preserving full output and exit codes:
+  ```powershell
+  go test -count=1 -run='^TestAutomationOwnedReferenceRollbackRetainsInflightPartialCloneCleanup$' -v -parallel=1 -timeout=30s ./internal/runtime
+
+  go test -count=1 -run='^(TestAutomationOwnedReferenceStageBatchCloneFailureDefersPartialRollbackRetry|TestAutomationOwnedReferenceTransactionStageBatchRetainsMixedCloneRollbackAndOwnerCleanup|TestAutomationOwnedReferenceStageBatchQueuesCloneCleanupDuringAnotherCleanupPass|TestAutomationOwnedReferenceStageBatchRetainsCleanupPanicWhilePeerBatchIsInFlight)$' -v -parallel=1 -timeout=60s ./internal/runtime
+
+  go test -count=1 -run='^TestAutomationResourceScopeWaitForCloseWaitsForLeaseAndCleanup$' -v -parallel=1 -timeout=30s ./internal/runtime
+  ```
+- [ ] If focused tests pass, run adjacent runtime cleanup tests and then `go test ./... -count=1 -timeout=300s`. If any fail, use its complete raw output to fix the reproduced issue before broadening verification.
+- [ ] Separately obtain the diagnostic ZIP from `scripts/diagnose-go-tests.ps1` to classify the repeated full-suite JSON command exit 1 with zero captured test events.
+
+| Work item | Source/test audit | Local runtime verification | Progress |
+|---|---:|---:|---:|
+| StageBatch partial-clone cleanup isolation | Complete | Pending | 90% |
+| Rollback with in-flight partial Clone | Complete | Pending | 90% |
+| Resource-scope WaitForClose lease/cleanup synchronization | Complete | Pending | 90% |
+| Full-suite zero-output exit root cause | No raw evidence | Blocked | 0% |
+| Focused and full-suite runtime verification | Commands confirmed | Pending | 0% |
+
+No production or test source was changed: the current user turn supplied no new raw failure output, and static review did not reveal a demonstrated defect. No Go tests were executed in this GitHub-only continuation. Keep related tests in their existing runtime test files. Ignore CI/Actions.
+
+---
+
 ## 2026-12-27 — Another identical zero-output test wrapper report
 
 The newest user report is unchanged: `go test ./... -json -timeout=300s`, exit 1, zero failed test cases, and zero retained output. It contains no new evidence compared with the preceding checkpoint.
