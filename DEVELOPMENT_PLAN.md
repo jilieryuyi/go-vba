@@ -1,3 +1,26 @@
+## 2026-12-26 — Repair Input-mode file-I/O test fixtures
+
+The latest local report shows three Open-not-found failures in tests that intend to verify FileAttr mode values, FileAttr argument validation, and Open access-mode compatibility. The in-memory provider correctly requires an existing path for VBA Input mode; these tests had not seeded their Input files, so they failed before reaching the behavior under test.
+
+### BI. Seed existing files in Input-mode fixtures
+
+- [x] Seed `Input.dat` in `TestFileAttrReturnsVBAFileModeValues`.
+- [x] Seed `fileattr-input.dat` in `TestFileAttrValidatesArgumentsAndUnsupportedReturnTypes`.
+- [x] Seed `Input Read` in `TestOpenAccessModeRestrictionsMatchVBASpecification`; preserve the existing table-driven test in the same module test file.
+- [ ] Run the three focused tests locally, then the interpreter package and full Go suite.
+- [ ] Diagnose the other 39 reported failures when complete diagnostics are available. Do not infer causes from omitted cases.
+
+| Work item | Source change | Local verification | Progress |
+|---|---:|---:|---:|
+| FileAttr mode-value Input fixture | 100% | Pending | Code 100%; tests 0% |
+| FileAttr validation Input fixture | 100% | Pending | Code 100%; tests 0% |
+| Open access matrix Input fixture | 100% | Pending | Code 100%; tests 0% |
+| Other 39 failures | 0% | Pending diagnostics | 0% |
+
+No Go tests were executed in this GitHub editing session. CI/Actions are intentionally ignored; no test pass is claimed.
+
+---
+
 ## 2026-12-26 — Restore Binary Line Input support per operation matrix
 
 Latest report exposed a regression introduced by the previous attempt to restrict Line Input to sequential Input mode. The repository's own mode/access matrix and end-to-end test explicitly define readable Binary streams as valid for Line Input.
