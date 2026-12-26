@@ -13915,3 +13915,33 @@ Latest local report: 42 failing tests; all three retained failures show that a s
 | Other 39 failures | Not included in report | Need complete diagnostics |
 
 Code commit: `0da0f4f5a0fa21db468c1fc3148f459e6675e09a`. No Go tests were executed here; runtime status is pending, not passed. Run the three reported tests plus `TestSeekPositionBooleanLetCoercionPreservesFileState` and `TestBinaryPositionQueriesPreserveLogicalStateOnProviderSeekFailure` with `-count=1`, then rerun the complete suite and provide all remaining failure details. CI/Actions remain ignored.
+
+
+## 2026-12-26 — Reconcile repeated Binary Loc failures with tested checkout
+
+The latest report repeats the same three assertions (42 suite failures). Rechecked the actual remote `main` source and the exact test fixtures before making another code change.
+
+### Source-level verification
+
+- `internal/interpreter/builtin_file_io.go`: Binary `Loc` returns `file.lastLoc` directly (lines 931–935); it does not query the provider cursor.
+- `SeekFileNumber` (lines 947–995): successful explicit positioning changes the provider cursor and clears pending Input state, but does not assign to `file.lastLoc`.
+- `internal/interpreter/binary_file_io.go`: the only Binary `lastLoc` writes are on successful/partial byte Get/Put progress. Random record Get/Put writes its completed record number. No Seek path writes `lastLoc`.
+- The current `get_put_file_test.go` fixtures are present at the reported locations and seed `lastLoc` to 3, 2, and 3 before retrying Seek. With the fetched implementation, those calls to Binary `Loc` must return the seeded values, not 8.
+
+### Decision
+
+No additional source mutation is justified from this report: the reported runtime values cannot be produced by the currently fetched `main` implementation and the matching test setup. Repeating the previous code edit would be a no-op and could obscure the actual checkout discrepancy.
+
+### Progress / next action
+
+| Item | Status | Progress |
+|---|---|---:|
+| Re-fetch current `main` code and test fixtures | Complete | 100% |
+| Audit all `lastLoc` writes in the file-I/O implementation | Complete | 100% |
+| Explain the reported 8 versus seeded logical Loc values | Blocked by tested-checkout identity mismatch | Pending |
+| Re-run the three focused tests on the exact remote `main` commit | Not possible in this remote editing session | Pending |
+| Other 39 failures | Not included in the supplied report | Need full diagnostics |
+
+Current remote `main` HEAD at this check: `12238b4374c2e2f2056b1177de63a8fa4d86fb82`. Code file blob SHAs: `builtin_file_io.go` = `fdcd1712c0085601a62e0aebed82fc2b4c7b7c86`; `binary_file_io.go` = `9d1531203822c1f68a3087b26e0695670b102950`; test file = `d7a3a87467739c86e7ceee7922060acba533824d`.
+
+Before any further source change, capture from the exact failing worktree: `git rev-parse HEAD`, `git status --short`, and `git diff -- internal/interpreter/builtin_file_io.go internal/interpreter/binary_file_io.go`. Then sync to the remote `main` HEAD above and run the three named tests with `-count=1`. If they still fail, include the command output and the three Git identity outputs so the compiled implementation can be reconciled. No Go tests were executed in this remote editing session; runtime status remains pending. CI/Actions remain ignored.
