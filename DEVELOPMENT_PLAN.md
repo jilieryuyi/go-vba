@@ -9477,3 +9477,26 @@ No claim that any test passes. No CI/Actions results were consulted.
 | Single Stage vs StageBatch Commit admission | Implemented and regression expectation aligned; focused tests pending | 90% |
 | Re-entrant cleanup retry boundary | Implemented; focused tests pending | 90% |
 | Runtime/full Go verification | Not run in this environment | 0% |
+
+
+## 2026-12-26 — ReDim Preserve leases, staged alias writer snapshot, and private Enum scope (192-failure report)
+
+- [x] Corrected the TestReDimPreserveRetainsClassObjectReferencesIndependently assertion: the fixture's expected post-growth count is 6; the condition incorrectly rejected 6 by comparing against 4 while the failure text said "want 6". No production ownership semantics changed.
+- [x] Fixed publishStagedAliasGroup: assignValue advances the writer revision before invoking its writeValue callback, but does not update writer.value for a proxy cell. The publisher previously skipped the writer under the mistaken assumption that its snapshot had already been updated. For writers without a readValue callback, publish the new local snapshot while the writer lock is already held; do not advance its revision again. Sibling aliases continue to be updated and advanced exactly once.
+- [x] Corrected TestEnumArrayElementAssignmentRetainsDestinationProjectIdentity setup: currentModule alone does not redirect unqualified variable lookup. The test now activates both the module's variable Environment and module lexical scope while resolving the Private modes(0) element, then restores the prior scope.
+- [ ] Run the three focused tests locally with -count=1; confirm the writer and alias snapshots both become 9 and each revision advances exactly once, the ReDim growth count is 6 with independent cleanup, and the Enum element retains the destination project identity.
+- [ ] Run adjacent interpreter tests for object-reference array Preserve, staged ByRef alias writes/revisions, and Private module array/Enum identity; then run go test ./... -json -timeout=300s. This GitHub editing environment cannot execute Go tests. CI/Actions are explicitly ignored; no passing result is claimed.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| ReDim Preserve class-object ownership regression | Assertion corrected to match intended independent ownership count; local verification pending | 100% code |
+| Staged alias group writer snapshot/revision | Writer local snapshot now published without a duplicate revision increment; local verification pending | 95% |
+| Private Enum array lexical scope | Test now activates module Environment and currentModule together; local verification pending | 100% code |
+| Focused/adjacent/full Go verification | Not run in this GitHub editing environment | 0% |
+
+Commits:
+- 16581b8e — publish the staged writer's local alias snapshot.
+- 126a3261 — correct the ReDim Preserve reference-count assertion.
+- 3a271a86 — activate the owning module Environment in the Enum array identity test.
+
+No CI/Actions results were consulted.
