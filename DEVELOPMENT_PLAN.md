@@ -1,3 +1,39 @@
+## 2026-12-26 — Refine remaining ByRef and constructor-cleanup trace
+
+### Indexed class Property ByRef
+
+- [x] Confirmed `classIndexedPropertyCell` captures the evaluated index arguments in its `copied` closure and builds the Let/Set call from those captured arguments plus the assigned value.
+- [x] Confirmed `variable.stagedCopy` preserves both `propertyGetLocation` and the read/write closures.
+- [x] Confirmed `indexedExternalPropertyAliasWriteThrough` excludes `propertyGetLocation` proxies from `sourceByRefAliasProxies`; the repeated alias optimization therefore should not replace this indexed property with a scalar snapshot.
+- [ ] The current 449 cannot yet be attributed to loss in the property proxy or alias-stage optimization. The next trace must inspect the source call-argument capture path for a ByRef identifier already bound to a property proxy, including the exact `procedureArgument.cell` passed into the next `invokeProcedureDeclarationWithParent`. Do not alter the setter argument binder without identifying the first call boundary where the proxy's captured index is absent.
+
+### Class_Initialize cleanup
+
+- [x] Confirmed `finishDisposeUnderGuard` closes each Static subtree first and then calls `cleanupInitializationArguments` once.
+- [x] `cleanupInitializationArguments` releases caller-side ByVal bindings only; it does not close activation frames.
+- [x] `cleanupInitializationFrames` is a separate alternative path that closes frames and releases their arguments; it is not called by `finishDisposeUnderGuard`. Thus the repeated attempts are not explained by both cleanup functions being called sequentially in the same rollback pass.
+- [ ] Continue by enumerating the actual owned references created for each `KeepStaticA/B` invocation: caller argument capture, frame ByVal parameter, Static local assignment, and any returned/temporary expression snapshot. Match each acquisition to its cleanup owner before changing cleanup order.
+
+### Host typed-object-array CAS conflict
+
+- [x] Confirmed the transferred adapter snapshot is owned by `hostProcedureStage.sourceSnapshots` after `initializeOwned` succeeds; `closeOwned` is the single owner responsible for releasing it alongside stage originals, current values, and retired candidates.
+- [ ] AddRef/Release remains 8/7 in the latest user report. Exact stage clone acquisition without a matching release remains unlocated; no additional outer release has been added.
+
+### Verification
+
+- Latest user report: 130 failures; the three retained tests are indexed-property forwarding, Host typed-object-array CAS cleanup, and failed Class_Initialize cleanup.
+- No Go tests were run in this GitHub editing session. No pass is claimed. CI/Actions were not consulted.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Indexed-property ByRef forwarding | Proxy closure and alias-stage exclusion verified; caller capture boundary pending | Diagnosis 92%; tests 0% |
+| Host typed-object-array cleanup | Single source-snapshot owner identified; unmatched stage clone pending | Diagnosis 90%; tests 0% |
+| Failed Class_Initialize cleanup | Duplicate is not caused by both cleanup helpers running in same rollback pass; owner graph pending | Diagnosis 85%; tests 0% |
+| Concurrent Class_Terminate Static parent race | Late activation admission path pending | Diagnosis 75% |
+| Local Go tests | Not run in this session | 0% |
+
+---
+
 ## 2026-12-26 — Reconcile Host stage ownership and concurrent teardown report
 
 ### Corrective change

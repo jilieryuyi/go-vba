@@ -3784,3 +3784,23 @@ No Go tests were run in this session; the 130-failure user report predates the c
 | Indexed-property forwarding | Empty-index proxy path pending | Diagnosis 90% |
 | Go tests | Not run in this session | 0% |
 
+
+
+## 2026-12-26 — Refined ByRef and constructor cleanup ownership trace
+
+Static source review confirms the indexed class Property proxy captures its evaluated index arguments in its setter closure, `variable.stagedCopy` preserves the closures, and the source alias staging optimization explicitly excludes `propertyGetLocation` proxies. Therefore the 449 is not yet proven to originate in any of those three components; next locate the first source-call argument capture boundary that supplies a ByRef identifier to the next procedure without the original proxy.
+
+For failed `Class_Initialize`, `finishDisposeUnderGuard` closes Static subtrees and calls `cleanupInitializationArguments` once. That helper releases caller-side ByVal bindings only. `cleanupInitializationFrames` is a separate alternative path and is not called there, so the duplicate Release attempts cannot be explained by both helpers executing sequentially in the same rollback pass. The next step is to account for each caller capture, activation parameter, Static local, and temporary expression owner.
+
+The Host adapter snapshot is transferred to `hostProcedureStage.sourceSnapshots` and released by `closeOwned`; the latest AddRef/Release mismatch remains unresolved at the stage clone ledger. No extra outer release was added.
+
+Latest user-reported run remains at 130 failures. No Go tests were run in this session; no pass is claimed. CI/Actions were not consulted.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Indexed-property ByRef | Proxy/index closure retained; caller capture boundary pending | Diagnosis 92%; tests 0% |
+| Host CAS array ownership | Exact unmatched stage clone pending | Diagnosis 90%; tests 0% |
+| Constructor cleanup | Per-invocation ownership graph pending | Diagnosis 85%; tests 0% |
+| Concurrent Static teardown | Late activation admission path pending | Diagnosis 75% |
+| Go tests | Not run in this session | 0% |
+
