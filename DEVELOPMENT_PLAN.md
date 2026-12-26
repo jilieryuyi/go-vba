@@ -12720,3 +12720,42 @@ Latest user-supplied local result: `go test ./... -json -timeout=300s` failed wi
 | Sequential Lock ranges | Range AST discarded before logical lock bookkeeping | 100% | 0% | Fix committed; awaiting local run |
 | RmDir HostError Cause | Mapped Cause exposed HostError description rather than provider cause | 100% | 0% | Fix committed; awaiting local run |
 | Interpreter/runtime/full suite | Not run in this session | — | 0% | Pending local verification |
+
+## 2026-12-26 — Native Automation ByRef cleanup regressions
+
+### D. Empty VT_VARIANT ByRef construction and clear retry
+
+- [x] Reproduced the reported construction path from the existing Windows test: a VT_VARIANT reference cell uses AutomationValue{VARTYPE: AutomationVTVariant} to represent an empty native VARIANT, but AutomationValue.Validate rejected that marker as unsupported VARTYPE 0x0c.
+- [x] Defined the standalone VT_VARIANT marker as an empty VARIANT (nil payload); concrete non-empty payloads continue to use their contained VARTYPE.
+- [x] Updated native ByRef marshaling to accept the empty marker and retain the zeroed native cell. Replacing a non-empty VARIANT with the marker clears the prior payload before publishing empty.
+- [x] Reused TestNativeAutomationByRefCloseRetainsVARIANTAfterClearPanic and the existing initial-variant-clear retry coverage in automation_byref_windows_test.go.
+
+### E. Unknown ByRef failed writeback ownership
+
+- [x] Confirmed readNative adopts the native IUnknown output lease, while AutomationReferenceCell is explicitly non-owning and stores interface payloads by identity.
+- [x] On caller writeback failure, clone the decoded owned value into an independent COM lease for the published reference cell, retaining both the pending native output wrapper and the exact cell clone until cleanup.
+- [x] Close now clears the published cell, releases its independent clone first, then releases the pending output. Each pointer remains tracked until its own Release succeeds, so a failed second Release is retried without repeating the first successful Release.
+- [x] Reused TestNativeAutomationUnknownByRefCloseDisposesPendingAfterWritebackFailure and TestNativeAutomationUnknownByRefCloseRetriesPendingReleaseFailure.
+
+### F. Unknown Release panic retry state
+
+- [x] Identified that NativeAutomationUnknownReference.close set closing=true before invoking external Release, but a panic skipped the state-reset code. A later Close therefore saw a permanently closing wrapper and could not retry.
+- [x] Routed Release through runNativeAutomationCallback, ensuring panic becomes an error and the wrapper's closing state is reset while its pointer remains owned.
+- [x] Reused the existing pending Release panic/retry regression in automation_byref_windows_test.go.
+
+### Commits and verification
+
+- [x] 771052e4 — accept empty VT_VARIANT ByRef initial values.
+- [x] 3fbfb0ba — retain independent cell leases during failed writeback.
+- [x] 31b80bac — make Unknown Release panic retryable.
+- [x] Re-fetched changed Windows/runtime source and the existing regression sections from main.
+- [ ] Run the three reported Windows regressions and the full runtime package tests on Windows/amd64.
+- [ ] Run go test ./... locally after focused tests.
+- The supplied latest baseline remains 106 failing tests; no local Go tests are available in this GitHub-only editing session, so these fixes are committed but not yet test-verified. CI/Actions were not consulted.
+
+| Work item | Root cause | Implementation | Local tests | Status |
+|---|---|---:|---:|---|
+| Empty VT_VARIANT ByRef | Empty marker rejected by portable validator | 100% | 0% | Fix committed; Windows test pending |
+| Unknown ByRef writeback failure | Non-owning cell lacked independent COM lease | 100% | 0% | Fix committed; Windows tests pending |
+| Unknown pending Release panic | Panic left wrapper permanently in closing state | 100% | 0% | Fix committed; retry test pending |
+| Windows runtime/full suite | Requires Windows/amd64 test host | — | 0% | Pending |
