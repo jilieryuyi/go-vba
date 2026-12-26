@@ -66,7 +66,9 @@ function Invoke-Captured {
             Set-Content -Encoding UTF8 -Path $stdoutPath -Value ""
             Set-Content -Encoding UTF8 -Path $stderrPath -Value ""
             $global:LASTEXITCODE = 0
-            & $resolved.Source @Arguments 1> $stdoutPath 2> $stderrPath
+            # Invoke by command name so PowerShell aliases/functions and PATH
+            # resolution behave like the user's interactive "go" command.
+            & $Executable @Arguments 1> $stdoutPath 2> $stderrPath
             $exitCode = $LASTEXITCODE
             if ($null -eq $exitCode) { $exitCode = 1 }
             $stdoutText = Get-Content -Raw $stdoutPath -ErrorAction SilentlyContinue
@@ -80,7 +82,7 @@ function Invoke-Captured {
     }
 
     @(
-        "COMMAND: $($resolved.Source) $($Arguments -join ' ')"
+        "COMMAND: $Executable [$($resolved.CommandType): $($resolved.Source)] $($Arguments -join ' ')"
         "EXIT_CODE=$exitCode"
         "STDOUT_LOG=$stdoutPath"
         "STDERR_LOG=$stderrPath"
