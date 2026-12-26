@@ -14533,3 +14533,18 @@ No production ownership semantics were changed in this batch. The Property Get i
 | Property Get nested UDT teardown imbalance | In progress | 0% | Pending | Open |
 
 Production change: `internal/interpreter/builtin_functions.go`. No local Go tests were run in this remote editing session.
+
+
+## 2026-12-26 — Reconcile Host lease observer release expectations
+
+- [x] Re-trace `TestPublicHostTransactionAdapterCloseWaitsForActiveStageArray`: the observer's `value.inner.ArrayAt([0])` creates an independent owned inspection snapshot and closes it. Its Release is additional to the adapter's two callback-snapshot releases and the two caller-source releases. Update the final expected native Release count from 4 to 5.
+- [x] Re-trace both callback-error/panic subtests in `TestPublicHostTransactionAdapterStageScalarNestedUDTUsesCallbackScopedNativeLeases`: `nestedUDTArrayObject` now closes its owned `ArrayAt` inspection result during the callback. The callback Release delta therefore includes 1 observer inspection Release plus 2 adapter callback-snapshot Releases; update expected delta from 2 to 3.
+- [ ] Re-run these three focused tests with `-count=1`, plus neighboring scalar/array Stage lease tests.
+- [ ] Run root package tests and `go test ./...`; ignore CI/Actions.
+
+| Work item | Diagnosis | Test expectation update | Local verification | Status |
+|---|---:|---:|---:|---|
+| CloseWaitForActiveStageArray final Release count | 100% | 100% | Pending | Corrected, unverified |
+| Scalar nested UDT callback Release delta | 100% | 100% | Pending | Corrected, unverified |
+
+These are observer-accounting corrections only. The owned `ArrayAt` snapshots remain explicitly closed; no production adapter behavior was changed in this batch.
