@@ -12885,3 +12885,32 @@ Current remote main HEAD at this review: `54195fe7de4e2c11b7ebacd6e6be5bbdd45e06
 | Other 68 failures | Pending diagnostics | Pending | 0% |
 
 Verification boundary: remote source edits only; Go tests were not executed here.
+
+
+## 2026-12-26 — Triage Windows Go build-cache artifact failure
+
+Latest user-provided local command: `go test ./... -json -timeout=300s`. It exited during package compilation/linking with zero test cases reported. The retained diagnostics are:
+- `internal/interpreter/builtin_filesystem.go:6`: importing `io/fs` failed because a generated file under `E:\\go-build\\79\\...-d` could not be opened.
+- `internal/runtime.test` and `internal/semantic.test`: the linker reported the same missing generated `E:\\go-build\\79\\...-d` artifact.
+
+### AV. Separate Go build-cache/workspace failure from source regressions
+
+- [x] Confirmed current `main` is `aab6855699656a4ee0af5b1066077587a60e7822`; the repository declares `go 1.23` in `go.mod`.
+- [x] Re-fetched `internal/interpreter/builtin_filesystem.go`: line 6 imports the standard-library `io/fs` package (aliased as `iofs`); the implementation uses its standard `ErrNotExist` sentinel. No repository-local package or generated source is involved in resolving this import.
+- [x] Classified the supplied output as a build-artifact availability failure: both compiler and linker cannot open a generated file under the same Go build-cache workspace, and zero tests ran. The output does not establish an invalid `io/fs` import or a source-level test regression.
+- [x] Made no production-code change; do not remove `io/fs`, replace its sentinel, or change the module's Go version to mask a missing cache artifact.
+- [ ] On the user's Windows checkout, confirm `git rev-parse HEAD` is `aab6855699656a4ee0af5b1066077587a60e7822` and `git status --short` is understood before testing.
+- [ ] Check free space and filesystem/antivirus cleanup of `E:\\go-build`; ensure no concurrent Go build is deleting or reusing the same cache workspace.
+- [ ] Retry with an isolated fresh cache, for example PowerShell: `$env:GOCACHE = Join-Path $env:TEMP 'go-vba-gocache'; go test ./... -json -timeout=300s`. If the fresh-cache run still fails, retain the first complete compiler/linker diagnostic and inspect the Go installation/toolchain before changing source.
+- [ ] Once compilation succeeds, run focused affected-package tests and then `go test ./... -json -timeout=300s`; record actual test failures separately from infrastructure/build-cache errors.
+
+### Progress
+
+| Work item | Diagnosis | Source implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Windows `io/fs` import diagnostic | 100% | 0% (no source defect evidenced) | 0% | Build-cache artifact failure; environment retry pending |
+| Runtime/semantic linker missing artifact | 100% | 0% (same missing cache artifact) | 0% | Environment retry pending |
+| Interpreter/runtime/full test suites | 0% | — | 0% | Not reached; zero tests executed |
+| CI/Actions | — | — | — | Explicitly ignored |
+
+**Verification boundary:** no Go tests were executed in this GitHub editing session. No test pass is claimed. CI/Actions were not consulted.
