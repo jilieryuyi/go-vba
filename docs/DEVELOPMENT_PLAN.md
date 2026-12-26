@@ -23382,3 +23382,29 @@ Latest user test report: 6 failures; the three retained failures are StageArray 
 | Remaining three failures | 0% | 0% | Pending | Await latest test output |
 
 No production ownership implementation was changed: the extra lease was created by a test-only identity inspection, not by StageArray snapshot acquisition. No Go test execution is available through the remote GitHub editor; validation remains pending.
+
+
+## 2026-12-27 — Reconcile repeated StageArray failures against the current main checkout
+
+The latest user report repeats the exact three pre-fix symptoms: one extra callback Release, an injected native-lease Release failure surfaced from inside the callback, and one extra Release after callback panic. The current committed callback implementation no longer calls `ArrayAt` or closes an inspection lease; it uses `Elements` and reads object identity only. That change was committed in `fe8aa39d4a0551002d5025c733d3f63b643f6d76` and is present at current main HEAD `8fc96305a18b567a7f84c68b93b34857a0e6fa6d`.
+
+### Diagnosis
+
+- The reported retry error specifically matches the old callback behavior: `ArrayAt` acquires an independent native lease, and closing it consumes the injected Release failure before the callback returns. The committed `Elements` inspection path does not acquire or close a native lease.
+- The repeated release-count and panic-count deltas are the same extra inspection lease from that old path.
+- The new report therefore does not validate the committed fix; it is consistent with tests being run from a checkout predating `fe8aa39d` (or an equivalent stale source tree). Do not compensate by weakening release assertions or changing production ownership semantics.
+
+### Reconciliation steps
+
+- [x] Verify current `main` HEAD and fetch the committed test source; confirm the callback uses `Elements` and contains no `ArrayAt` / inspection close.
+- [ ] On the test machine, fetch/pull `main` and verify `git rev-parse HEAD` equals `8fc96305a18b567a7f84c68b93b34857a0e6fa6d` (or a later descendant).
+- [ ] Verify `git grep -n 'ArrayAt(\[\]int64{0})' -- host_argument_test.go` does not find the old callback inspection.
+- [ ] Rerun the three focused tests with `-count=1`, then the full suite; report any new failure output.
+
+| Work item | Source status | Test-run status |
+|---|---|---|
+| Remove callback-only ArrayAt lease | Committed | User run appears stale; awaiting run at current HEAD |
+| Preserve callback cleanup retry and panic assertions | Committed | Awaiting run at current HEAD |
+| Production StageArray ownership | Unchanged | No evidence from this stale report justifies changing it |
+
+No CI/Actions results are used. The remote GitHub editor cannot execute Go tests; no test pass is claimed.
