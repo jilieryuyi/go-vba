@@ -12104,3 +12104,11 @@ No production code changed in this pass. The existing constructor regression's a
 - [x] Kept the Property Get nested-ByRef test assertions on the correct gauge: two live references before context close, zero afterward. The reported `AddRef=2 Release=4` message came from subtracting the cumulative release count a second time; it does not by itself demonstrate two extra releases.
 - [x] Kept the separate Host CAS fixture's `clones` and `releases` as cumulative counters; its per-object attempt maps are the relevant diagnostic there.
 - [ ] Run both ownership tests from the same current-main checkout to validate these assertion changes.
+
+
+### Z. Host typed-object-array CAS conflict snapshot ownership
+
+- [x] Interpreted the current-format per-object diagnostics: `initial` and `replacement-a` each have one unmatched clone; `replacement-b` has one failed Release followed by a successful retry (two Release attempts for one clone).
+- [x] Traced the two unmatched references to repeated writes replacing `stagedReferenceGroup.value` with `value.Clone()` without retiring the previous owned graph. In the reproducer, the initial snapshot is replaced by `replacement-a`, then `replacement-a` is replaced by `replacement-b`; both superseded graphs were stranded.
+- [x] Both array and non-array Host ByRef staging callbacks now close the superseded group value after publishing its replacement. Failed closes are retained through the context's tracked variant-cleanup queue and surfaced as committed cleanup errors, so they do not prevent the Host CAS publication path.
+- [ ] Run `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences` and the three related interpreter tests on this exact main revision. GitHub editing did not execute Go tests.
