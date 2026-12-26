@@ -14242,3 +14242,43 @@ Latest local report: 30 failures. The three retained failures identify three dis
 | Remaining 27 failures | 0% | Pending full diagnostics | Not triaged |
 
 No Go tests were executed in this remote GitHub editing session. Do not treat source edits as test-verified. CI/Actions remain ignored.
+
+
+---
+
+## 2026-12-26 — Continue array ownership and Automation event binding regressions (28 reported)
+
+Latest supplied report: 28 failures. The three retained cases cover array object-reference cleanup and writable Automation event argument validation.
+
+### Array ownership — ReDim Preserve
+
+- [x] Root cause: executeReDim released the temporary staged and resized object graphs before committing the variable replacement. A failure injected for the old variable graph could therefore be consumed by temporary cleanup, leaving the intended cell-level cleanup path untested and unretained.
+- [x] Keep the staged and resized snapshots alive until the commit attempt completes; release them from the transaction cleanup defer.
+- [x] If the cell publishes the resized array but reports a failed Release of its previous graph, do not immediately overwrite that committed value. Preserve the cell's retryable cleanup obligation for Environment.Close; continue compensating earlier targets in a multi-target statement.
+- [ ] Run TestObjectArrayReDimPreserveRetriesFailedOldGraphRelease, related ReDim rollback tests, and Environment close/retry tests.
+
+### Array element snapshot ownership
+
+- [x] Root cause: Variant.ArrayAt returned a shallow Variant clone. Object references in that returned snapshot had no independent retained ownership, despite the caller needing to release the snapshot separately.
+- [x] Return an independently owned object-reference graph from ArrayAt; document that callers must call CloseOwnedObjectReferences.
+- [ ] Run runtime ArrayAt tests and TestObjectArrayReDimPreserveShrinkAndEraseBalanceOwnedReferences; inspect existing ArrayAt call sites for balanced cleanup.
+
+### Automation event ByRef storage
+
+- [x] Root cause: writable-event type validation was gated by the typed flag from VBA default resolution, which can be false even when the returned default kind identifies a concrete scalar/UDT storage contract.
+- [x] Enforce the expected runtime kind for concrete scalar/UDT declarations regardless of that flag; keep Variant and object storage flexible.
+- [ ] Run TestWithEventsAutomationArgumentBindingFailureUpdatesErrWithoutWriteBack and all Automation event ByRef/write-back tests.
+
+### Remaining failures
+
+- [ ] Obtain full diagnostics for the 28 failures; only the latest three were supplied.
+- [ ] Triage the other 25 by module and fix root causes without weakening test expectations.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| ReDim Preserve cleanup handoff | 100% | Pending | Implemented |
+| ArrayAt owned snapshot contract | 100% | Pending | Implemented |
+| Automation event ByRef kind validation | 100% | Pending | Implemented |
+| Remaining 25 failures | 0% | Pending diagnostics | Not triaged |
+
+No Go tests were executed in this remote GitHub editing session. The edits are not test-verified. CI/Actions remain ignored.
