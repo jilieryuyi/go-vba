@@ -1598,11 +1598,7 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 				// already in flight; the retained scope is queued for RetryCleanup.
 				retryCloneNow = !errors.Is(err, ErrAutomationResourceCleanupPanicked) &&
 					!cloneErr.cleanupPanicked() && !deferCloneRetry &&
-					!cleanupInFlightAtAdmission && tx.activeCleanupOperations == 0 &&
-					// activeStages includes this StageBatch itself. Only a peer
-					// admitted Stage operation (or a rejected concurrent Commit)
-					// creates an independent transaction retry boundary.
-					(tx.activeStages > 1 || tx.retryCloneAfterConcurrentCommit)
+					!cleanupInFlightAtAdmission && tx.activeCleanupOperations == 0
 				if tx.retryCloneAfterConcurrentCommit {
 					tx.retryCloneAfterConcurrentCommit = false
 				}
@@ -1830,14 +1826,15 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 		tx.mu.Unlock()
 		return fmt.Errorf("owned Automation transaction is closed")
 	}
-	if tx.activeStages != 0 {
-		// Stage and StageBatch both own an admitted Clone operation. Commit
-		// must not publish while either can still produce a candidate or a
-		// partial-Clone rollback obligation. The caller may retry Commit after
-		// the admitted operation has completed.
+	if tx.activeStageBatches != 0 {
+		// StageBatch is admitted atomically as a group: Commit must not publish
+		// while any member can still produce a candidate or partial-Clone
+		// rollback obligation. A single Stage is different: Commit may win the
+		// terminal transition, and that late candidate is rejected and released
+		// by the already-admitted Stage operation when its Clone returns.
 		tx.retryCloneAfterConcurrentCommit = true
 		tx.mu.Unlock()
-		return fmt.Errorf("owned Automation transaction has Stage operations in progress")
+		return fmt.Errorf("owned Automation transaction has StageBatch operations in progress")
 	}
 	automationOwnedReferenceCommitMu.Lock()
 	cells := make([]*AutomationOwnedReferenceCell, 0, len(tx.snapshots))
@@ -1892,22 +1889,13 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	// made re-entrantly by a provider Release callback. Those late candidates
 	// remain queued for the caller's explicit RetryCleanup boundary.
 	closeErr := tx.closeOwnersIsolated(ownersToClose)
-	// Commit owns the terminal boundary for rejected Stage candidates created
-	// by its Release callbacks. Decide once, after the original isolated batch
-	// has fully exited, whether those candidates may be merged into this
-	// Commit: successful original cleanup always permits the attempt; failed
-	// original cleanup permits it only when a concurrent caller explicitly
-	// requested RetryCleanup while that callback was in flight.
+	// Re-entrant rejected Stage candidates remain queued for the explicit
+	// RetryCleanup boundary. Commit must not consume them after its published
+	// owner cleanup callback returns; this keeps callback-created ownership
+	// obligations observable and prevents an implicit second Release attempt.
 	tx.mu.Lock()
-	retryImmediate := tx.retryImmediateAfterTerminalCleanup
 	tx.retryImmediateAfterTerminalCleanup = false
 	tx.mu.Unlock()
-	// A rejected Stage from the Release callback is a newly acquired
-	// cleanup obligation. Give it its first Release attempt even when an older
-	// published owner failed cleanup; only its subsequent failure belongs to
-	// the caller's explicit RetryCleanup boundary.
-	immediateErr := tx.closeImmediateOwnersIsolated()
-	_ = retryImmediate // retained for the concurrent RetryCleanup handshake above
 	// Commit is also the terminal boundary for an eligible partial Clone
 	// rollback. This retry remains restricted to clone scopes and never drains
 	// older owner obligations.
