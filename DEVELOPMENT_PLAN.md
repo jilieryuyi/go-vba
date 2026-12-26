@@ -1,3 +1,38 @@
+## 2026-12-26 — Fix Windows dispatch Close drain and COM retry fixture address stability
+
+Latest user-provided local run: `go test ./... -json -timeout=300s` failed with 137 tests. The three newest diagnostics are Windows/amd64 native Automation runtime tests. CI/Actions remain out of scope.
+
+### Root causes and changes
+
+- [x] **Close while Invoke is active:** `NativeAutomationDispatchReference.Invoke` previously shared `activeCalls` with short AddRef/QueryInterface operations, while `Close` rejected every nonzero active count. The focused test contract requires Close to seal new invocation admission and wait for already-admitted Invoke calls to drain. Added a separate `activeInvocations` count and condition variable. `Close` now marks the wrapper closing before waiting, preventing new calls, waits for active Invoke callbacks to return, then performs Release outside the mutex. Active AddRef/QueryInterface and re-entrant/concurrent Release behavior remain fail-fast/retryable.
+- [x] **Compensation retry + unexpected QueryInterface output retry:** both tests kept a vtable address in a `uintptr` field while the vtable itself was a local stack array. The pointer stored in the fake COM object is not a GC pointer, so the backing array was not guaranteed to remain at a stable address through native callback/stack movement. Changed both fixtures to heap-allocate their three-entry vtable arrays and keep the typed pointer alive through the retry assertions. This addresses the shared NULL Release-slot symptom without weakening the production retry path.
+- [x] Kept the regressions in the existing `automation_dispatch_fixture_windows_test.go`; no new test file added.
+
+### Commits
+
+- `def450ecf9705630a2c5fc9bd078c50ea3e4d7d5` — `runtime: wait for active dispatch invokes on close`
+- `b3d7feeb5727bff153666311aedb76e378eabb70` — `test: keep retryable COM vtables on heap`
+
+### Progress
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Dispatch Close vs in-flight Invoke | Separate invocation pin + drain wait implemented; Windows regression supplied by user | Implementation 100%; local verification pending |
+| Compensation Release retry fixture | Heap-stable vtable backing applied | Fixture correction 100%; local verification pending |
+| QueryInterface unexpected-output retry fixture | Same heap-stable vtable correction applied | Fixture correction 100%; local verification pending |
+| Windows runtime focused tests | Not executed in this environment | Pending |
+| Full local suite | Latest supplied run: 137 failures; this run predates the two commits above | Pending |
+
+### Focused Windows verification
+
+```powershell
+go test ./internal/runtime -run '^(TestNativeAutomationDispatchCloseWaitsForInFlightInvoke|TestNativeAutomationReferenceCompensationRetainsFailedRelease|TestNativeAutomationQueryInterfaceRetainsUnexpectedOutputWhenReleaseFails)$' -count=1 -v
+```
+
+Then run `go test ./... -json -timeout=300s` and provide the updated latest failures. Verification boundary: no Go tests were executed here; the code changes are committed but are not yet claimed as passing. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Re-triage latest 140-failure run: ByRef proxy forwarding and ownership retry duplication
 
 Latest user-provided local run: `go test ./... -json -timeout=300s` failed with 140 tests. The three retained failures are Interpreter tests and are not the previously reported runtime lease failures. CI/Actions remain explicitly out of scope.
