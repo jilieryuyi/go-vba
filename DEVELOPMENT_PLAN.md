@@ -12504,3 +12504,20 @@ Latest user-provided local run: `go test ./... -json -timeout=300s` timed out af
 - [x] Corrected the isolated Host stage test's ownership accounting: `initializeOwned` owns the source snapshot plus independent original/current array clones, so there are three Releases during stage close; one failed Release is retried once by Context.Close (four attempts total, three successful).
 - [ ] Re-run targeted builtin and Host stage tests, then the complete suite. No local Go tests executed in this session.
 - Latest user report: 119 failures; overall `go test ./... -json -timeout=300s` exceeds 5m15s. Reported recent failures included Replace expected-value mismatch, negative Error inputs, and the stage cleanup attempt-count assertion.
+
+
+## 2026-12-26 — Add per-reference diagnostics to Host array CAS cleanup regression
+
+- [x] Extended the existing classHostOwnedCustomer test double with a monotonically assigned identity for every successful clone.
+- [x] Track Release attempts, injected failures, and successful Releases per exact clone identity, in addition to the existing aggregate counters.
+- [x] Strengthened TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences to require exactly one successful Release for every acquired clone and to print the exact unmatched clone IDs on imbalance.
+- [ ] Run the focused CAS regression. This instrumentation does not claim a production fix; it is intended to identify whether the missing retry belongs to an intermediate array snapshot, a stage-retired value, or the final staged value.
+- Confirmed source behavior: closeTransactionSnapshot retains the exact array Variant after a failed Release; Context.Close drains its tracked Variant queue only after external Host lease and clone-rollback phases are clear. The Variant token itself has no dependency edges added at registration, so the next useful evidence is the per-clone Release trace, not a speculative change to cleanup-phase ordering.
+- No Go tests were run in this session. CI/Actions were not consulted.
+- Latest user-supplied full-suite baseline remains 119 failures with a 5m15s timeout; the user has not supplied a post-9630bf6 run.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Host CAS per-clone ownership diagnostics | Added to existing class_host_test.go | 0% | Ready for focused execution |
+| Host CAS production cleanup defect | No speculative production edit | 0% | Root cause still open |
+| Concurrent Class_Terminate execution-frame isolation | Reentrancy-safe design still pending | 0% | Open |
