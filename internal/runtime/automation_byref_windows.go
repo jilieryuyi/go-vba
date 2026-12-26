@@ -138,7 +138,7 @@ func buildNativeAutomationByRefArgument(value AutomationValue, scope *Automation
 	// allocation to cover the largest supported scalar payload.
 	size := uintptr(8)
 	if base == AutomationVTVariant { size = unsafe.Sizeof(nativeVARIANTARGLayout{}) }
-		if err := procCoTaskMemAlloc.Find(); err != nil { return nil, err }
+	if err := procCoTaskMemAlloc.Find(); err != nil { return nil, err }
 	pointer, _, callErr := procCoTaskMemAlloc.Call(size)
 	if pointer == 0 {
 		if callErr != syscall.Errno(0) { return nil, fmt.Errorf("CoTaskMemAlloc: %w", callErr) }
