@@ -15300,3 +15300,25 @@ Commit: `da1027e5e18fd1be3b316d10dcab30314b6f2663` (script); the canonical plan 
 | Focused and full-suite verification | 0% | Not executed here |
 
 The earlier `docs/DEVELOPMENT_PLAN.md` checkpoint is a secondary note; this root-level `DEVELOPMENT_PLAN.md` is the canonical plan and is updated here. No Go source or test file was changed. No Go test pass is claimed.
+
+
+
+## 2026-12-27 — Preserve the effective PowerShell command resolution in diagnostics
+
+- [x] Re-inspect `Invoke-Captured` after another identical aggregate full-suite failure report.
+- [x] Identify a command-fidelity gap: the diagnostic runner discovered the effective `go` command with `Get-Command`, but invoked only `$resolved.Source`. For an alias or PowerShell function named `go`, this bypassed the command actually selected by the user's shell (and could attempt to invoke an empty Source).
+- [x] Invoke the executable by its command name (`& $Executable`) so PowerShell applies the same alias/function/PATH resolution as an interactive `go` invocation.
+- [x] Keep command-resolution inventory in `checkout.log` and include the command name/type/source in each captured stage log.
+- [ ] Execute the revised diagnostic script on the affected Windows checkout. Confirm the logged command resolution matches the user's ordinary `Get-Command go` and inspect the first failed stage's raw stdout/stderr/exit.
+- [ ] Use the first reproducible failure to make a targeted source or environment correction; keep tests in existing module test files and verify focused, package, and full local suites. Ignore CI/Actions.
+
+Commit: `513fc1848f648514b33faa82a516c00e39227c2c`.
+
+| Work item | Implementation | Verification |
+|---|---:|---:|
+| Preserve PowerShell command resolution | 100% | Pending Windows execution |
+| Identify repeated zero-event full-suite exit 1 | 0% | Blocked on raw local output |
+| Evidence-based Go fix and regression | 0% | Not justified yet |
+| Focused/package/full local test run | 0% | Not executed in this session |
+
+This is diagnostic fidelity hardening, not a claimed root-cause fix. No Go production or test source changed; no Go test pass is claimed.
