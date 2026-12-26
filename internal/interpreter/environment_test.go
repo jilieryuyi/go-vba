@@ -773,37 +773,39 @@ func TestConcurrentByRefBindingsCannotCreateEnvironmentDependencyCycle(t *testin
 	firstCell, _ := first.findVariable("firstValue")
 	secondCell, _ := second.findVariable("secondValue")
 
+	type bindResult struct {
+		borrower *Environment
+		err      error
+	}
 	start := make(chan struct{})
-	results := make(chan error, 2)
+	results := make(chan bindResult, 2)
 	go func() {
 		<-start
-		results <- first.BindReference("secondAlias", secondCell)
+		results <- bindResult{borrower: first, err: first.BindReference("secondAlias", secondCell)}
 	}()
 	go func() {
 		<-start
-		results <- second.BindReference("firstAlias", firstCell)
+		results <- bindResult{borrower: second, err: second.BindReference("firstAlias", firstCell)}
 	}()
 	close(start)
-	firstErr, secondErr := <-results, <-results
-	if !((firstErr == nil && errors.Is(secondErr, ErrEnvironmentBorrowCycle)) ||
-		(secondErr == nil && errors.Is(firstErr, ErrEnvironmentBorrowCycle))) {
-		t.Fatalf("concurrent BindReference results = (%v, %v), want exactly one success and one cycle rejection", firstErr, secondErr)
+	firstResult, secondResult := <-results, <-results
+	if !((firstResult.err == nil && errors.Is(secondResult.err, ErrEnvironmentBorrowCycle)) ||
+		(secondResult.err == nil && errors.Is(firstResult.err, ErrEnvironmentBorrowCycle))) {
+		t.Fatalf("concurrent BindReference results = (%v, %v), want exactly one success and one cycle rejection",
+			firstResult.err, secondResult.err)
 	}
 
-	if firstErr == nil {
-		if err := first.Close(); err != nil {
-			t.Fatalf("close first borrower: %v", err)
-		}
-		if err := second.Close(); err != nil {
-			t.Fatalf("close second owner: %v", err)
-		}
+	var borrower, owner *Environment
+	if firstResult.err == nil {
+		borrower, owner = firstResult.borrower, second
 	} else {
-		if err := second.Close(); err != nil {
-			t.Fatalf("close second borrower: %v", err)
-		}
-		if err := first.Close(); err != nil {
-			t.Fatalf("close first owner: %v", err)
-		}
+		borrower, owner = secondResult.borrower, first
+	}
+	if err := borrower.Close(); err != nil {
+		t.Fatalf("close successful ByRef borrower: %v", err)
+	}
+	if err := owner.Close(); err != nil {
+		t.Fatalf("close ByRef storage owner: %v", err)
 	}
 }
 
