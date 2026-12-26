@@ -3127,3 +3127,14 @@ Changes on `main`:
 Commits: `3fb7a04c`, `529eaf4d`, `60664b10`.
 
 No local Go tests were run. Verify the three retained Close tests together with `TestThreeMutuallyOwnedClassInstancesUnwindWithConcurrentRoots` before treating this change as complete. CI/Actions ignored; no new test files added.
+
+
+## 2026-12-26 — Follow-up: 157-failure Runtime report
+
+The latest report retains two Windows Event Sink cleanup failures and the owned-reference Commit snapshot-order failure.
+
+On main, corrected TestNativeAutomationEventSinkFinalReleaseRetriesPartialVirtualFree: its first VirtualFree must succeed (vtable), and its second must fail (object), matching the assertion vtableFreed=true, objectFreed=false. Previously it failed the first call, making the assertion impossible; the fatal assertion also skipped the test's retry and could leave a zero-reference state registered, contaminating the next concurrent cleanup test's attempt count. The per-state nonblocking cleanup gate and registry revalidation remain unchanged pending focused Windows verification.
+
+Still open: TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwners reports only partial-clone and older-staged-owner, with the two snapshot Release callbacks absent. Current Commit code retries the pending clone scope before detaching snapshots/staged owners; the exact point at which snapshot owners become clean or disappear from the cleanup batch remains under investigation. No speculative ownership change made.
+
+Commit: d25c6a06. No local Go tests were run; CI/Actions ignored. No new test file added.
