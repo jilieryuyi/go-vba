@@ -1,3 +1,35 @@
+## 2026-12-26 — Re-triage latest 140-failure run: ByRef proxy forwarding and ownership retry duplication
+
+Latest user-provided local run: `go test ./... -json -timeout=300s` failed with 140 tests. The three retained failures are Interpreter tests and are not the previously reported runtime lease failures. CI/Actions remain explicitly out of scope.
+
+### Current source-level investigation
+
+- [x] **Indexed-property ByRef forwarding:** confirmed the source call binder uses `bindProcedureArgumentValue -> resolveLValueAndValue`, then `Environment.BindReference` stores the exact target cell. The indexed class-property proxy is created by `classIndexedPropertyCell`, captures evaluated index arguments in `copied`, and its read callback calls `ReadMemberWithNamedArguments`. The source alias staging optimization explicitly excludes `propertyGetLocation` proxies through `indexedExternalPropertyAliasWriteThrough`, so the normal Host scalar staging path should not collapse the indexed property to a value snapshot.
+- [x] Narrowed the failing boundary: the reported missing required `index` parameter can only occur when a forwarded alias read reaches the getter without the captured named/positional index list. The current source path appears to retain the proxy cell directly across both `ForwardOuterAliases -> ForwardAliases -> MutateAliases`; the exact point at which the captured index list becomes empty is not yet proven. No speculative change to argument binding or getter dispatch applied.
+- [x] **Host typed-object array CAS conflict:** mapped the stage ownership ledger in `hostProcedureStage`: `initializeOwned` creates original/current owned copies, `assignAndPublish` clones each replacement and moves the previous current value to `retired`, and `closeOwned` attempts source snapshots, current/original, and retired values, retaining only failed values for Context retry. The current aggregate diagnostic (AddRef 5, Release 4) does not identify the missing owner because the test groups all clones by logical object ID. Need correlate each acquired clone with its concrete stage slot and distinguish the borrowed source array snapshot from independently owned stage clones before changing cleanup.
+- [x] **Failed Class_Initialize cleanup:** confirmed `retainInitializationFrame` records activation frames and caller argument snapshots; constructor rollback closes procedure Static subtrees first, then `cleanupInitializationArguments` releases the caller-side ByVal bindings. Static scopes are children of the instance field Environment. The latest retry order contains extra Static A/B Release callbacks before the expected second pass, consistent with overlapping cleanup ownership/retry paths, but the exact queue/token that repeats them still needs tracing. Do not suppress retries or change expected counts until the duplicate obligation is identified.
+
+### Progress and next actions
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Indexed-property ByRef forwarding | Binder, proxy creation, alias-stage exclusion, and getter call boundary traced; index-list loss not isolated | Diagnosis 80%; implementation pending |
+| Host typed-object array CAS cleanup | Stage ledger mapped; one acquired reference remains unmatched; clone identity needs finer instrumentation | Diagnosis 80%; implementation pending |
+| Failed Class_Initialize cleanup | Static/activation/caller ownership boundaries mapped; duplicate Static retry path not isolated | Diagnosis 80%; implementation pending |
+| Full local suite | Latest supplied run remains 140 failures; only three newest diagnostics provided | Pending |
+
+### Focused local reproductions
+
+```powershell
+go test ./internal/interpreter -run '^TestClassMethodByRefForwardsAliasedIndexedPropertyArguments$' -count=1 -v
+go test ./internal/interpreter -run '^TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences$' -count=1 -v
+go test ./internal/interpreter -run '^TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures$' -count=1 -v
+```
+
+Verification boundary: this pass was remote source inspection only. No Go tests were executed and no source-code fix is claimed. The repository was not locally cloneable in this execution environment, so edits are being made only when the ownership invariant is established. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Correct expiry validation delegation in the lifecycle test lease
 
 Latest user-provided local run: `go test ./... -json -timeout=300s` failed with 140 tests. Re-examination of the two retained lease-expiry failures found that the previous fixture adjustment was incomplete.
