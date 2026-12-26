@@ -10065,3 +10065,15 @@ No Go tests were executed through GitHub source access.
 | Reconcile local test checkout | 0% | User runner HEAD unavailable | Waiting for current revision |
  
 **Verification boundary:** The repeated report still has 197 failures and retains the exact pre-fix assertion text. Current GitHub `main` contains the correction. No Go tests were run and no pass is claimed. CI/Actions are ignored.
+
+## 2026-12-26 — Third report still executes pre-fix interpreter tests
+
+- [x] Rechecked the live `main` branch ref; it points to `59c40e3377559e729f7418d842915ebdd97d5034`.
+- [x] Rechecked current `execution_frame_test.go`: While/With path expectation includes the `BlockStatement`; the reported old Resume fatal string is absent.
+- [x] Searched the repository's default branch for the exact old Resume assertion; no matches.
+- [x] Searched for the stale three-node path expectation; no matches.
+- [ ] Reconcile the test runner's actual checkout/module/worktree with `jilieryuyi/go-vba@main` before making another source change.
+
+The new report says 203 failures, but its three retained diagnostics are byte-for-byte the pre-fix expectations. This is stronger evidence of a stale/different test source than of a regression in current `main`. Do not alter production behavior or reapply the existing test fix based on this report.
+
+**Required diagnostic from the runner:** `git rev-parse HEAD`, `git status --short`, `git remote -v`, and `grep -n -E 'wantPath :=|expected missing branch target' internal/interpreter/execution_frame_test.go`. No Go tests were run through GitHub integration; no pass is claimed. CI/Actions ignored.
