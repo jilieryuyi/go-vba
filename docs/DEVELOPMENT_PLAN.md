@@ -10548,4 +10548,4 @@ CI/Actions are ignored.
 | Owned-reference Commit staged/snapshot release | 60% | 0% | 0% | Open; cleanup claim investigation |
 | Focused and full Go tests | N/A | 0% | 0% | Pending local execution |
 
-Commit: 28de07006239b5125eec83e34819c1528a8952e3 — make Event Sink GetIDsOfNames output atomic.
+Commits: 28de07006239b5125eec83e34819c1528a8952e3 and 972a3c5d46274126e6504d57511c3961ee18c065 — make Event Sink GetIDsOfNames output atomic and initialize every caller output to DISPID_UNKNOWN before resolution.
