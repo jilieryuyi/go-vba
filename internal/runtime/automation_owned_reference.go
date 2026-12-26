@@ -1599,16 +1599,16 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 			tx.reserveCleanupOrderLocked(owners)
 			tx.mu.Unlock()
 			stageErr := fmt.Errorf("stage owned Automation cell %q: %w", cell.identity, err)
-			// Retry the partial Clone rollback before releasing successful
-			// peers. The failed Clone acquired its native resources after the
-			// batch candidates reserved their cleanup sequence, so its retry
-			// obligation must be discharged first (or retained on failure).
-			var cleanupErr error
+			// The failed Clone has already made its initial rollback attempt.
+			// Release successful peers before retrying that retained scope:
+			// they are independent candidates from this same batch and their
+			// cleanup must not be skipped or reordered behind a second attempt
+			// at the partial Clone rollback.
+			cleanupErr := tx.closeOwnersIsolated(owners)
 			if errors.As(err, &cloneErr) && cloneErr != nil && cloneErr.Cleanup != nil {
 				_, retryErr := tx.retryCleanupStatusMode(true, false)
 				cleanupErr = errors.Join(cleanupErr, retryErr)
 			}
-			cleanupErr = errors.Join(cleanupErr, tx.closeOwnersIsolated(owners))
 			return errors.Join(stageErr, cleanupErr)
 		}
 		tx.mu.Lock()
