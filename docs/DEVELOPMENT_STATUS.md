@@ -1,3 +1,22 @@
+## 2026-12-27 — Put Go toolchain preflight before full-suite execution
+
+Code review found the diagnostic script attempted the original-cache full suite before recording `go version` and the effective Go environment. Reordered those preflight captures to run first, so an unavailable/old toolchain or invalid Go configuration is visible before the expensive full-suite attempt.
+
+- [x] Move `go version`, the focused `go env` query, and `go env -json` ahead of all test commands.
+- [x] Preserve the original-cache versus isolated-cache comparison and all existing focused, package, compile-only, and full-suite stages.
+- [x] Commit directly to `main` as `ac9556a9ac5fb63ef8816cd9cdf011c1e294c928`.
+- [ ] Execute the script on the affected Windows checkout and inspect the first failing stage's raw stdout/stderr/exit files.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Go toolchain/environment preflight ordering | 100% | 0% | Committed |
+| Root-cause identification | 0% | 0% | Awaiting local logs |
+| Production fix | 0% | N/A | Not justified without diagnostics |
+
+No Go tests or PowerShell script were executed in this remote editing session. CI/Actions remain ignored.
+
+---
+
 ## 2026-12-27 — Reconcile repeated zero-output Go test failure
 
 Latest user report again states that `go test ./... -json -timeout=300s` exits 1 with zero captured failing test cases and no retained output. It adds no raw stdout/stderr, process exit details beyond the outer exit code, or local checkout identity, so it does not establish a new source-level regression.
