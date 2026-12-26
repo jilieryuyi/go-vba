@@ -23645,3 +23645,23 @@ A recent deterministic regression now forces the cleanup-transfer registration w
 | Root package and full suite | Existing diagnostic stages | 0% | Pending raw logs |
 
 This change only expands local test coverage; no production behavior or assertion was weakened. CI/Actions remain ignored.
+
+
+## 2026-12-27 — Preserve separate stdout/stderr for Go diagnostics
+
+The prior diagnostic wrapper merged native stdout and stderr into one file. That made it harder to distinguish compiler/test output from process-launch and PowerShell error-stream behavior when the outer test runner reported exit 1 with no failing test events.
+
+- [x] Preserve stdout and stderr in separate per-stage files.
+- [x] Keep the combined per-stage log and explicit exit-code file for convenient review.
+- [x] Add an isolated root-package run before concurrency stress and full-suite stages.
+- [ ] Run the revised script and inspect the earliest nonzero stage, including its separate stdout/stderr files.
+- [ ] Fix only a reproducible source, environment, or process-capture issue identified by those logs.
+
+| Work item | Implementation | Runtime verification | Status |
+|---|---:|---:|---|
+| Separate stdout/stderr capture | 100% committed | 0% | Pending local execution |
+| Root-package isolation | 100% added | 0% | Pending local execution |
+| Root cause of exit-1 / zero-test summary | 0% | 0% | Unknown |
+| Full Go suite | Existing stage | 0% | Pending raw logs |
+
+No interpreter or transaction production behavior is changed based on a summary without test events. CI/Actions remain out of scope.
