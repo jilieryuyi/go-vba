@@ -5893,10 +5893,10 @@ func TestSequentialLineInputEOFTracksConsumedLineTerminators(t *testing.T) {
 	}{
 		{name: "empty file", contents: "", wantEmptyReadError: true, wantEOF: []bool{true}},
 		{name: "unterminated final line", contents: "tail", lines: []string{"tail"}, wantEOF: []bool{true}},
-		{name: "LF terminated final line", contents: "tail\\n", lines: []string{"tail"}, wantEOF: []bool{true}},
-		{name: "CR terminated final line", contents: "tail\\r", lines: []string{"tail"}, wantEOF: []bool{true}},
-		{name: "CR lookahead preserves next line", contents: "first\\rsecond", lines: []string{"first", "second"}, wantEOF: []bool{false, true}},
-		{name: "empty line before remaining data", contents: "\\nnext", lines: []string{"", "next"}, wantEOF: []bool{false, true}},
+		{name: "LF terminated final line", contents: "tail\n", lines: []string{"tail"}, wantEOF: []bool{true}},
+		{name: "CR terminated final line", contents: "tail\r", lines: []string{"tail"}, wantEOF: []bool{true}},
+		{name: "CR lookahead preserves next line", contents: "first\rsecond", lines: []string{"first", "second"}, wantEOF: []bool{false, true}},
+		{name: "empty line before remaining data", contents: "\nnext", lines: []string{"", "next"}, wantEOF: []bool{false, true}},
 	}
 	for i, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -6552,33 +6552,33 @@ func TestSeekPastEOFRejectsProviderThatDoesNotActuallyExtend(t *testing.T) {
 }
 
 
-func TestWritePrintSpacesFileNumberAppliesWidthModuloBeforeAllocationLimit(t *testing.T) {
+func TestWritePrintSpacesFileNumberRejectsOversizedAllocation(t *testing.T) {
 	ctx, fs := newFileIOContext()
-	if err := ctx.OpenFileNumber(56, "spc-width-modulo-overflow.txt", VBAFileOutput, VBAFileWrite); err != nil {
+	if err := ctx.OpenFileNumber(56, "spc-width-overflow.txt", VBAFileOutput, VBAFileWrite); err != nil {
 		t.Fatal(err)
 	}
 	if err := ctx.SetFileWidthNumber(56, 80); err != nil {
 		t.Fatal(err)
 	}
 	const maxInt64 = int64(^uint64(0) >> 1)
-	if err := ctx.WritePrintSpacesFileNumber(56, maxInt64); err != nil {
-		t.Fatalf("Spc(MaxInt64) with Width 80 = %v, want success after modulo", err)
+	if err := ctx.WritePrintSpacesFileNumber(56, maxInt64); !errors.Is(err, runtime.ErrOverflow) {
+		t.Fatalf("Spc(MaxInt64) with Width 80 = %v, want overflow before allocation", err)
 	}
-	if got, want := string(fs.files["spc-width-modulo-overflow.txt"].data), strings.Repeat(" ", 47); got != want {
-		t.Fatalf("Spc(MaxInt64) with Width 80 wrote %d bytes, want %d", len(got), len(want))
+	if got := len(fs.files["spc-width-overflow.txt"].data); got != 0 {
+		t.Fatalf("Spc(MaxInt64) wrote %d bytes before rejecting allocation, want 0", got)
 	}
-	if got := ctx.openFiles[56].lineColumn; got != 47 {
-		t.Fatalf("line column after width-limited Spc = %d, want 47", got)
+	if got := ctx.openFiles[56].lineColumn; got != 0 {
+		t.Fatalf("line column after rejected Spc = %d, want 0", got)
 	}
 	if err := ctx.CloseAllFiles(); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func TestVBAPrintSpcModuloAndTabAtCurrentColumn(t *testing.T) {
-	t.Run("Spc applies modulo before line wrapping", func(t *testing.T) {
+func TestVBAPrintSpcWidthWrappingAndTabAtCurrentColumn(t *testing.T) {
+	t.Run("Spc preserves requested spaces across line wrapping", func(t *testing.T) {
 		ctx, fs := newFileIOContext()
-		if err := ctx.OpenFileNumber(121, "spc-modulo.txt", VBAFileOutput, VBAFileWrite); err != nil {
+		if err := ctx.OpenFileNumber(121, "spc-width-wrap.txt", VBAFileOutput, VBAFileWrite); err != nil {
 			t.Fatal(err)
 		}
 		if err := ctx.SetFileWidthNumber(121, 4); err != nil {
@@ -6587,7 +6587,7 @@ func TestVBAPrintSpcModuloAndTabAtCurrentColumn(t *testing.T) {
 		if err := ctx.WritePrintSpacesFileNumber(121, 5); err != nil {
 			t.Fatal(err)
 		}
-		if got, want := string(fs.files["spc-modulo.txt"].data), " "; got != want {
+		if got, want := string(fs.files["spc-width-wrap.txt"].data), "    \\r\\n "; got != want {
 			t.Fatalf("Spc(5) with Width 4 = %q, want %q", got, want)
 		}
 		if got := ctx.openFiles[121].lineColumn; got != 1 {
