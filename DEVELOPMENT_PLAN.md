@@ -11972,3 +11972,30 @@ The latest supplied run timed out after 5m15s (`go test ./... -json -timeout=300
 | CI/Actions | Intentionally ignored | Out of scope |
 
 Production source remains unchanged in this pass. The only source-tree change is the corrected existing regression assertion. No Go test pass is claimed.
+
+
+## 2026-12-26 — Correct constructor cleanup accounting for independent ByVal and Static owners
+
+### P. Class_Initialize multi-owner cleanup accounting
+
+- [x] Traced `bindProcedureArgumentValue` for ByVal parameters: each argument expression is evaluated into a caller-side temporary, while `frame.Declare` clones that value into the activation/Static-owned cell using `cloneEnvironmentOwnedObjectReferences`. These are separate ownership edges and both require cleanup.
+- [x] Confirmed failed-constructor disposal closes each procedure Static subtree (including its activation child) before releasing retained caller-side ByVal argument bindings. The duplicate labels in the test's cleanup order therefore represent distinct owned snapshots, not repeated cleanup of one owner.
+- [x] Updated the existing `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures` assertions: rollback order now expects Static B argument + Static B local, then Static A argument + Static A local, followed by fields; total attempts include both independent Static owners, the source variable owner, and retries of failed cleanup obligations. No new test file and no production change.
+- [ ] Run the focused constructor cleanup test and `go test ./internal/interpreter -run 'TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures|TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences|TestTypeLibraryValidationRejectsDuplicateSameInvokeKind' -count=1` on the exact updated main checkout.
+
+### Q. Host typed-object-array CAS conflict remains open
+
+- [x] Reconfirmed stage teardown visits `sourceSnapshots`, current/original stage values, and retired candidate arrays; `assignAndPublish` clones the full array candidate on each write and retains replaced stage values until teardown.
+- [ ] The reported clone count remains one higher than the number of Release attempts (`AddRef=11`, Release attempts=10, of which two are injected failures). The per-object release-attempt map covers initial=5, replacement-a=3, replacement-b=2. Continue identifying the eleventh clone's exact object identity and acquisition site; do not add a blanket cleanup or relax `state.clones == state.releases`.
+
+### Progress
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Constructor multi-owner cleanup accounting | Independent caller temporary and activation/Static cell owners identified; existing assertions corrected | Diagnosis 100%; test edit 100%; execution unverified |
+| Host typed-object-array CAS conflict | Stage lifecycle mapped; one clone still lacks a matching release attempt | Diagnosis 96%; code 0%; tests 0% |
+| Duplicate Property Get expectation | Existing assertion aligned with validator diagnostic | Test edit 100%; execution unverified |
+| Local Go tests | Not run in this GitHub editing session; latest supplied full suite timed out | 0% verified here |
+| CI/Actions | Intentionally ignored | Out of scope |
+
+No production code changed in this pass. The existing constructor regression's accounting was corrected to model independently owned values rather than suppress legitimate Release calls. No Go test pass is claimed.
