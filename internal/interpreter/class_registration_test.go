@@ -291,14 +291,14 @@ func TestRegisterClassModuleRejectsUnsupportedPropertySetterParameters(t *testin
 		{
 			name: "ParamArray index",
 			parameters: []*ast.Parameter{
-				{Name: "indices", Type: longType, Passing: ast.ByVal, ParamArray: true},
+				{Name: "indices", Type: longType, Passing: ast.ByVal, ParamArray: true, IsArray: true},
 				{Name: "value", Type: longType, Passing: ast.ByVal},
 			},
 		},
 		{
 			name: "ParamArray value",
 			parameters: []*ast.Parameter{
-				{Name: "value", Type: longType, Passing: ast.ByVal, ParamArray: true},
+				{Name: "value", Type: longType, Passing: ast.ByVal, ParamArray: true, IsArray: true},
 			},
 		},
 		{
@@ -955,13 +955,13 @@ func TestRegisterClassModuleRejectsIncompatibleImplementsParameterMetadata(t *te
 		},
 		{
 			name: "ParamArray contract omitted by implementation",
-			required: &ast.Parameter{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true},
+			required: &ast.Parameter{Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true, IsArray: true},
 			actual:   &ast.Parameter{Name: "items", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal},
 		},
 		{
 			name: "ordinary parameter implemented as ParamArray",
 			required: &ast.Parameter{Name: "value", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal},
-			actual:   &ast.Parameter{Name: "items", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true},
+			actual:   &ast.Parameter{Name: "items", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true, IsArray: true},
 		},
 		{
 			name: "Optional contract implemented as required",
@@ -1058,7 +1058,7 @@ func TestRegisterClassModuleAcceptsMatchingParamArrayAndOptionalImplementsSignat
 			Parameters: []*ast.Parameter{
 				{Name: "target", Type: longType, Passing: ast.ByRef},
 				{Name: "mode", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("5")},
-				{Name: "values", Type: variantType, Passing: ast.ByVal, ParamArray: true},
+				{Name: "values", Type: variantType, Passing: ast.ByVal, ParamArray: true, IsArray: true},
 			},
 		}},
 	}
@@ -1077,7 +1077,7 @@ func TestRegisterClassModuleAcceptsMatchingParamArrayAndOptionalImplementsSignat
 			Parameters: []*ast.Parameter{
 				{Name: "destination", Type: longType, Passing: ast.ByRef},
 				{Name: "optionValue", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("5")},
-				{Name: "items", Type: variantType, Passing: ast.ByVal, ParamArray: true},
+				{Name: "items", Type: variantType, Passing: ast.ByVal, ParamArray: true, IsArray: true},
 			},
 		}},
 	}
@@ -1101,7 +1101,7 @@ func TestInterfaceDispatchPreservesByRefOptionalAndParamArrayArguments(t *testin
 			Parameters: []*ast.Parameter{
 				{Name: "target", Type: longType, Passing: ast.ByRef},
 				{Name: "mode", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("5")},
-				{Name: "values", Type: variantType, Passing: ast.ByVal, ParamArray: true},
+				{Name: "values", Type: variantType, Passing: ast.ByVal, ParamArray: true, IsArray: true},
 			},
 		}},
 	}
@@ -1116,7 +1116,7 @@ func TestInterfaceDispatchPreservesByRefOptionalAndParamArrayArguments(t *testin
 			Parameters: []*ast.Parameter{
 				{Name: "destination", Type: longType, Passing: ast.ByRef},
 				{Name: "optionValue", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("5")},
-				{Name: "items", Type: variantType, Passing: ast.ByVal, ParamArray: true},
+				{Name: "items", Type: variantType, Passing: ast.ByVal, ParamArray: true, IsArray: true},
 			},
 			Body: parseStatementsForContext("destination = destination + optionValue + items(0) + items(1)"),
 		}},
