@@ -1,3 +1,26 @@
+## 2026-12-26 — Reconcile repeated stale file-I/O failures and investigate numeric Input EOF
+
+Latest report retains 54 failures. Of the three displayed cases, two expected values contradict the current remote-main test source; one is a new numeric Input EOF failure that still needs a synchronized local reproduction.
+
+### BG. File-I/O regression report reconciliation
+
+- [x] Re-read remote `main`: `TestVBAPrintWidthWrapsSpacingAndTab` expects `"    \r\n  q"`, not the stale local expectation `"  q"`. The implementation and test fixture already preserve all Spc spaces across Width wrapping.
+- [x] Re-read remote `main`: `validateVBAFileOperation` has distinct `Input` and `Line Input` cases; Line Input is restricted to Input mode. The reported Binary-mode EOF therefore comes from source older than commit `50c0a98`.
+- [ ] Investigate `TestInputNumericFieldRequiresTerminatingCharacter/EOF_after_final_digit_is_input_past_end`. Remote main includes the regression test requiring `ErrInputPastEnd` for an unterminated numeric field (`17` followed by EOF), but the supplied failure alone does not establish whether the local implementation is stale or whether the current source has a defect. Reproduce against the exact remote-main checkout and inspect the numeric field reader before changing behavior.
+- [ ] Require local checkout identity for reliable follow-up: capture `git rev-parse HEAD` and `git status --short`; synchronize with `git pull origin main` before rerunning the retained cases.
+- [ ] Run focused Input numeric, Print Width/Tab, and Line Input mode tests, then the full local suite. The other 51 failures remain unknown because their diagnostics were omitted.
+
+| Work item | Remote-main status | Local verification | Progress |
+|---|---|---|---:|
+| Print Width/Tab expected output | Already corrected in commit `4462686` | Report still shows pre-fix expectation | Remote source 100%; local sync pending |
+| Line Input mode validation | Already corrected in commit `50c0a98` | Report still shows pre-fix behavior | Remote source 100%; local sync pending |
+| Numeric Input field EOF terminator | Regression test present; production path needs exact local reproduction | Failed in supplied report | Diagnosis pending |
+| Other 51 failures | Insufficient diagnostics | Unknown | 0% |
+
+No Go tests were executed in this remote-source review. CI/Actions remain ignored.
+
+---
+
 ## 2026-12-26 — Tighten sequential Line Input mode validation and Width/Tab fixture
 
 Latest user report contains 55 failures; three retained cases were rechecked against current remote `main`.
