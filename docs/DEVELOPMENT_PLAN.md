@@ -10839,3 +10839,41 @@ The test uses two ByRef aliases to the same versioned Host array storage, mutate
 | Focused and full Go tests | Not executable through the connected GitHub editing interface; user report remains 144 failures | Pending |
 
 No production or test source changed in this pass. The next edits should add narrow assertions to existing tests only after the ownership transition is confirmed. Keep regression coverage in the existing module test files; do not add more standalone test files. Go tests were not run, and no pass is claimed. CI/Actions remain out of scope.
+
+
+## 2026-12-26 — Correct batch-order fixtures; latest 144-failure report
+
+Latest user-provided run still reports 144 failures. The retained shortlist changed to:
+- `TestAutomationDispatchReferenceSetUsesOneBatchLeaseAndPreflightsAllRevisions`: WriteBack rejects the fixture because its advertised batch lock order is zero.
+- `TestAutomationDispatchReferenceSetRejectsStaleBatchBeforeAnyWrite`: no lease was acquired because the same zero-order validation returned first.
+- `TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwners`: snapshot-B/A Release callbacks are still absent.
+
+### Dispatch fixture correction committed
+
+Production contract requires every batch domain participating in ordered batch coordination to advertise a non-zero stable order. The two single-domain test fixtures used identity `shared-environment` but left the `order` field at its zero value. This made the production implementation correctly reject the batch before calling BeginBatchWrite; the observed 0/0 lease counts were a downstream symptom.
+
+Updated only the two existing fixtures in `internal/runtime/automation_dispatch_reference_test.go` to use order 1. No production validation was weakened and no test expectations were changed. Commit: `2e2f2413e27f520150ec72a9b102b09cc5dd8167` (`test(runtime): provide batch lock order in dispatch fixtures`). Focused tests still need local execution.
+
+### Runtime Commit snapshot cleanup remains open
+
+Re-inspection confirms:
+- Begin creates independent snapshot owners via `snapshotPinned` and `AdoptAutomationOwnedValue`.
+- Commit captures the exact snapshot owner pointers and acquisition sequence before the clone-only retry.
+- The clone-only retry sets `retryOwners=false`; it does not detach the transaction's normal pending owner queue.
+- Commit restores snapshot order reservations, detaches private owners, appends the captured snapshot identities, and isolated close sorts by descending acquisition sequence.
+
+The expected missing callbacks are therefore downstream of snapshot-owner creation and occur at or after isolated owner Close. The test currently proves owners are unclean before Commit, but does not capture each owner's `activeSnapshots`, `cleanupPending`, and scope/resource state across the clone-only retry and isolated close. No production change is justified until that state is observed.
+
+### Other retained failures
+
+The previous ClassHost CAS and Class_Initialize failures are not in this run's three retained examples. This is not evidence they passed; the output explicitly omits 141 earlier failures.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Dispatch single-domain batch lease | Fixture order corrected; local focused verification pending | Implementation 100%; verification pending |
+| Runtime Commit snapshot cleanup | Capture/detach/order path confirmed; owner state transition during Commit remains unresolved | Diagnosis 93%; fix 0% |
+| ClassHost typed object-array CAS cleanup | Prior AddRef/Release imbalance remains unverified by this shortened report | Diagnosis 82%; fix 0% |
+| Failed Class_Initialize cleanup | Prior duplicate Static cleanup remains unverified by this shortened report | Diagnosis 85%; fix 0% |
+| Go tests | Not run through GitHub editing tools; current user report has 144 failures | Pending |
+
+No CI/Actions status is used. No local Go test pass is claimed. Continue regression coverage in the existing test files only.
