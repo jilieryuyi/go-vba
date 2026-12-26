@@ -6683,9 +6683,9 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 			// a final line ending at EOF also terminates the field.
 			if ch == '\r' || ch == '\n' {
 				if targetKind == runtime.StringKind {
-					// Look ahead across CRLF, but do not lose the first byte
-					// of the next field when a provider returns data together
-					// with EOF. In that case the CR is the record boundary.
+					// Preserve physical line endings while continuing toward a
+					// comma. If lookahead returns data together with EOF, rewind
+					// that byte so the next Input call can consume it.
 					position, seekErr := file.stream.Seek(0, io.SeekCurrent)
 					if seekErr != nil {
 						return runtime.Variant{}, seekErr
@@ -6707,17 +6707,28 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 					lineEnding := []byte{ch}
 					if ch == '\r' && following == '\n' {
 						lineEnding = append(lineEnding, following)
-					} else {
+						position, seekErr = file.stream.Seek(0, io.SeekCurrent)
+						if seekErr != nil {
+							return runtime.Variant{}, seekErr
+						}
+						following, followingErr = readByte()
+						if followingErr != nil {
+							if errors.Is(followingErr, io.EOF) {
+								break
+							}
+							return runtime.Variant{}, followingErr
+						}
+						if errors.Is(file.inputPendingReadErr, io.EOF) {
+							if _, seekErr := file.stream.Seek(position, io.SeekStart); seekErr != nil {
+								return runtime.Variant{}, seekErr
+							}
+							file.inputPendingReadErr = nil
+							break
+						}
+					} else if ch == '\r' && following != '\n' {
 						raw.Write(lineEnding)
 						raw.WriteByte(following)
 						continue
-					}
-					following, followingErr = readByte()
-					if followingErr != nil {
-						if errors.Is(followingErr, io.EOF) {
-							break
-						}
-						return runtime.Variant{}, followingErr
 					}
 					raw.Write(lineEnding)
 					raw.WriteByte(following)
