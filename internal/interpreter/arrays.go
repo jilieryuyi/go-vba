@@ -278,11 +278,13 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) (resultE
 	committed := make([]pendingResize, 0, len(pending))
 	for _, item := range pending {
 		if err := item.cell.assignValue(item.resized, ast.LetAssignment); err != nil {
-			// A failed Release after publication is an already-committed
-			// assignment with a retryable cleanup obligation on the cell. Do not
-			// immediately overwrite it: that would retry and potentially hide
-			// the failure before the owning Environment can report it. Earlier
-			// targets are still compensated below.
+			// A setter may publish the value and still report a failure. Include
+			// that target in reverse-order compensation before restoring earlier
+			// targets, while preserving any retryable cleanup obligation carried
+			// by a committed assignment error.
+			if errors.Is(err, errAssignmentCommitted) {
+				committed = append(committed, item)
+			}
 			var rollbackErr error
 			for i := len(committed) - 1; i >= 0; i-- {
 				if rollback := committed[i].cell.assignValue(committed[i].previous, ast.LetAssignment); rollback != nil {
