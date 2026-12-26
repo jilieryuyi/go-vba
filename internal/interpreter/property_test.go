@@ -1903,6 +1903,9 @@ func TestPropertyGetUDTTransfersNestedObjectOwnership(t *testing.T) {
 	if _, err := againItemFields["ItemObject"].Object(); err != nil {
 		t.Fatalf("subsequent UDT array object reference is invalid: %v", err)
 	}
+	if err := runtime.CloseOwnedObjectReferences(againItem); err != nil {
+		t.Fatalf("release subsequent UDT array item inspection snapshot: %v", err)
+	}
 	if err := runtime.CloseOwnedObjectReferences(again); err != nil {
 		t.Fatalf("release subsequent UDT: %v", err)
 	}
