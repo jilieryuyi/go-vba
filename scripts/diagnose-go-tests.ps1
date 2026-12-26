@@ -118,6 +118,13 @@ function Invoke-Captured {
     "FILESYSTEM_DRIVES_END"
 ) | Set-Content -Encoding UTF8 (Join-Path $OutputDirectory "checkout.log")
 
+# Capture toolchain selection and the complete effective Go environment before
+# attempting tests. This makes a missing/old toolchain or bad Go configuration the
+# first visible failure instead of allowing a full-suite invocation to obscure it.
+Invoke-Captured -Name "go-version" -Executable "go" -Arguments @("version")
+Invoke-Captured -Name "go-env" -Executable "go" -Arguments @("env", "GOTOOLCHAIN", "GOTOOLDIR", "GOCACHE", "GOOS", "GOARCH", "GOMOD", "GOPROXY", "GOFLAGS")
+Invoke-Captured -Name "go-env-all" -Executable "go" -Arguments @("env", "-json")
+
 # Re-run the exact JSON full-suite command with the original cache before
 # switching to the isolated diagnostic cache. This distinguishes a cache-specific
 # failure from a failure that persists with a fresh cache.
@@ -137,9 +144,6 @@ try {
     }
 }
 
-Invoke-Captured -Name "go-version" -Executable "go" -Arguments @("version")
-Invoke-Captured -Name "go-env" -Executable "go" -Arguments @("env", "GOTOOLCHAIN", "GOTOOLDIR", "GOCACHE", "GOOS", "GOARCH", "GOMOD", "GOPROXY", "GOFLAGS")
-Invoke-Captured -Name "go-env-all" -Executable "go" -Arguments @("env", "-json")
 Invoke-Captured -Name "go-list" -Executable "go" -Arguments @("list", "./...")
 Invoke-Captured -Name "compile-only" -Executable "go" -Arguments @("test", "-x", "./...", "-run", "^$", "-timeout=300s")
 Invoke-Captured -Name "paramarray-focused" -Executable "go" -Arguments @("test", "./internal/interpreter", "-run", "^TestProcedureParamArrayRejectsNamedParamArrayBeforeEvaluation$", "-count=1", "-v")
