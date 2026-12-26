@@ -5112,11 +5112,20 @@ func (c *EvaluationContext) ReleaseObject(value runtime.Variant) error {
 		return fmt.Errorf("%w: class instance %s is owned by a different EvaluationContext", ErrUnsupportedArgument, instance.className())
 	}
 
+	// Disposal owns the instance before entering Class_Terminate. Check that
+	// guard before the active-invocation deferral: Class_Terminate itself is an
+	// active invocation, but a nested/concurrent Release must not mistake it
+	// for an unrelated event/member call and report success while teardown is
+	// already in progress.
+	instance.referenceMu.Lock()
+	if instance.disposing {
+		instance.referenceMu.Unlock()
+		return ErrClassInstanceDisposalInProgress
+	}
 	// Release may be called re-entrantly by an event handler while the source
 	// object's Fire (or another member procedure) is still on the stack. Mark
 	// the instance unavailable and close event ingress immediately, but defer
 	// destructive teardown until the last procedure invocation exits.
-	instance.referenceMu.Lock()
 	if instance.activeInvocations > 0 {
 		instance.referenceDisposing = true
 		instance.referenceMu.Unlock()
