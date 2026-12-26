@@ -11218,3 +11218,28 @@ The repeated local run still reports 128 failures. Re-auditing `invokeNamedProce
 | Nested indexed Property ByRef forwarding | 93% — setter boundary is the remaining narrowed path | 0% | 0% | Open |
 | Failed Class_Initialize cleanup | 94% | 0% | 0% | Open |
 | Full Go tests | N/A | N/A | 0% | Pending local execution |
+
+
+## 2026-12-26 — Track ownership of staged Host alias cells
+
+The latest user-local report remains at 128 failures; the three retained diagnostics are unchanged. The preceding superseded-input-snapshot fix was not enough to close the Host typed-array reference gap.
+
+A second concrete ownership defect was found in the staged alias publication path:
+
+- `hostMemberArgumentWithArrayMetadata` places an independently owned snapshot in the temporary ByRef cell, but did not set `cell.ownsObjectReferences`.
+- `publishStagedAliasSnapshot` then assigned `v.value = value.Clone()` directly. That bypassed the standard owned-value replacement logic, so the displaced snapshot was not released and the temporary-cell cleanup did not know that the final snapshot was owned.
+- The publication method now delegates to `replaceOwnedValue`, which commits the replacement, releases the previous owned graph, and retains failed Release obligations on the cell.
+- Host ByRef cell construction now marks both cloned temporary values and reference-read snapshots as owned when they contain owned object references.
+
+Commits:
+- `cfc6a92` — `fix: release replaced staged alias snapshots`
+- `22f6214` — `fix: track owned host byref cell snapshots`
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Host typed-object-array CAS cleanup | 96% — staged cell snapshot ownership and replacement path now explicitly tracked; remaining result must be checked against the fixture | 100% for the identified cell-publication gap | 0% | Await local test |
+| Nested indexed Property ByRef forwarding | 89% — same proxy cell is forwarded; exact activation/read boundary remains | 0% | 0% | Open |
+| Failed Class_Initialize cleanup | 92% — duplicate Static attempts remain localized to Static/activation subtree lifecycle | 0% | 0% | Open |
+| Focused and full Go tests | N/A | N/A | 0% | Pending local execution |
+
+No Go tests were run remotely. The 128-failure count remains the user's local report, not a verified result for these commits. CI/Actions were not consulted.
