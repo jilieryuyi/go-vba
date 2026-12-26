@@ -3991,6 +3991,14 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 			return
 		}
 		if closeErr := closeProcedureActivation(frame); closeErr != nil {
+			// This activation may be a child of a persistent procedure Static
+			// scope. Record that its first cleanup attempt happened before the
+			// parent starts disposal, so the parent's first subtree pass retries
+			// this failed child instead of deferring it for an unnecessary extra
+			// Class-instance disposal call.
+			if parent := frame.parent; parent != nil {
+				parent.notePriorSubtreeAttempt()
+			}
 			// A panic bypasses the named return value, so retain failed cleanup
 			// scopes on the context for a later Close retry instead of losing
 			// their only references during stack unwinding. The wrapper also
