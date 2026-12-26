@@ -9500,3 +9500,27 @@ Commits:
 - 3a271a86 — activate the owning module Environment in the Enum array identity test.
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — StageBatch retry authorization and alias/Enum regression follow-up (195-failure report)
+
+- [x] Fixed the StageBatch partial-Clone rollback retry gate. The previous predicate retried every ordinary failed partial Clone whenever no cleanup pass was active at batch admission; it did not actually require an overlapping Commit or peer StageBatch. The retry is now authorized only by the one-shot rejected-Commit marker or another concurrently admitted StageBatch, and remains suppressed when cleanup was already active at admission or cleanup panicked.
+- [x] Made publishStagedAliasGroup update the writer's local cached value for every writer shape while preserving the single revision increment already performed by assignValue. Getter-backed proxies may continue to use their read callback, but their local snapshot no longer remains stale.
+- [x] Isolated TestEnumArrayElementAssignmentRetainsDestinationProjectIdentity from unrelated unqualified-name lookup. It now resolves the already-identified owning module array cell and constructs its element proxy directly, keeping this test focused on cross-project Enum assignment identity.
+- [ ] Run the focused Runtime regression TestAutomationOwnedReferenceTransactionStageBatchRetainsMixedCloneRollbackAndOwnerCleanup, plus the StageBatch rejected-Commit and overlapping-batch retry tests. Confirm first-pass cleanup attempts are owner:1/rollback:1 and explicit RetryCleanup produces owner:2/rollback:2 in the expected order.
+- [ ] Run the focused interpreter tests TestPublishStagedAliasGroupAdvancesEachRevisionExactlyOnce and TestEnumArrayElementAssignmentRetainsDestinationProjectIdentity, then adjacent alias-group and typed Enum-array tests.
+- [ ] Run go test ./... -json -timeout=300s against the resulting main HEAD. The GitHub editing environment cannot execute Go tests; no passing result is claimed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| StageBatch partial-Clone retry authorization | Retry is now gated by an actual overlapping Commit or peer StageBatch; focused verification pending | 95% |
+| Staged alias writer local snapshot | Writer cache is published regardless of read callback; revision remains single-increment; focused verification pending | 95% |
+| Private Enum array identity regression | Test now uses the known owning module array cell directly; focused verification pending | 95% |
+| Focused/adjacent/full Go verification | Not run in this GitHub editing environment | 0% |
+
+Commits:
+- 628d8a99 — gate StageBatch partial-Clone retries on actual overlap authorization.
+- caa82607 — publish the staged writer's local alias snapshot for all proxy cells.
+- e1d62250 — isolate Enum array identity test from unqualified lexical lookup.
+
+No CI/Actions results were consulted.
