@@ -1567,9 +1567,10 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 		owner, err := NewAutomationOwnedValue(values[cell])
 		if err != nil {
 			// CloneOwnedAutomationValue has already made the initial rollback
-			// attempt. Retain the failed scope; a concurrent StageBatch or a
-			// rejected Commit may establish one additional transaction retry
-			// boundary below, otherwise RetryCleanup owns the next attempt.
+			// attempt. Retain the failed scope and, when no cleanup callback was
+			// active at batch admission, make one serialized transaction retry
+			// before releasing successful peers. Panicking/nested-deferred scopes
+			// and batches overlapping another cleanup pass remain caller-retry-only.
 			var cloneErr *AutomationCloneError
 			retryCloneNow := false
 			if errors.As(err, &cloneErr) && cloneErr != nil && cloneErr.Cleanup != nil {
@@ -1584,9 +1585,8 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 				if cleanupInFlightAtAdmission {
 					tx.retryDeferredCloneAtQuiescence = true
 				}
-				// Read and consume the retry boundary under tx.mu. A peer
-				// StageBatch may finish concurrently, so this decision must be
-				// atomic with the active-stage count and Commit marker.
+				// Decide under tx.mu so the eligibility check and marker
+				// consumption are atomic with concurrent Stage/Commit admission.
 				// A panicking partial rollback must remain untouched until an
 				// explicit retry boundary. Likewise, never start a competing
 				// transaction cleanup pass while another Release callback is
