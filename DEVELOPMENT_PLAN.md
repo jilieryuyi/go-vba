@@ -1,3 +1,23 @@
+## 2026-12-26 — Correct remaining Windows COM fixture IID and Release-slot writes
+
+Latest user-provided local result: go test ./... -json -timeout=300s failed with 135 tests. The three retained failures were two incomplete custom-IID requests and two retry fixtures whose embedded Release slot restoration was not visible at the address dereferenced by native cleanup.
+
+### Changes
+
+- [x] Updated the remaining generic-interface QueryInterface requests in AddRef reentrancy and Close reentrancy tests to provide the complete custom GUID accepted by nativeFixtureQueryInterface. Earlier edits had corrected other tests but left these two instances unchanged.
+- [x] Changed the compensation retry and unexpected QueryInterface output retry fixtures to restore the Release function through the exact vtable address stored in the COM object's first word (object.vtable + 2*sizeof(uintptr)), rather than writing the embedded Go array field independently. This makes the test mutate the exact memory location read by releaseNativeAutomationInterface.
+- [x] Preserved the NULL-slot first-attempt assertion, retry failure while the slot is NULL, successful retry expectation, and idempotent second retry expectation. No production code or ownership assertions changed.
+
+### Commit
+
+- 85a7dcdf9eba2cd62d276336dcc6efbd59abd10c — test: fix remaining COM fixture IID and Release slots
+
+### Verification
+
+- [ ] Run the three focused Windows tests and the complete go test ./... -json -timeout=300s suite on Windows/amd64.
+- Go tests were not executed in this editing session; this commit is a fixture correction, not a claimed test pass.
+
+---
 ## 2026-12-26 — Re-triage Windows marker root and interpreter ownership regressions
 
 Latest user-provided local result: go test ./... -json -timeout=300s failed with 139 tests. The three retained failures are:
