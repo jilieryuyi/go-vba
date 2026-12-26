@@ -10677,3 +10677,20 @@ No production source or test expectation was changed in this pass. The user repo
 | Host typed object-array CAS cleanup | AddRef=5 / Release=4 | Trace object-reference owners through array element publication and alias cells | Open |
 | Failed Class_Initialize cleanup | Duplicate first rollback attempts | Trace each frame local vs retained ByVal argument owner by identity | Open |
 | Full Go test suite | 148 failures reported | Focused tests then package/full suite on local Go environment | Pending |
+
+
+## 2026-12-26 — Restore mixed native ByRef test resource scopes
+
+The latest user-provided full-suite report still lists 148 failing tests. Two newly surfaced failures in `TestNativeDISPPARAMSMixedByRefConflictPublishesNeitherFamily` and `TestNativeDISPPARAMSMixedByRefOwnedConflictPublishesNeitherFamily` have the same fixture defect: both tests manually instantiate `NativeAutomationDispatchParameters` with transaction state and ByRef arguments but omit its required `scope`. `SyncByReferences` acquires a resource-scope use lease before coordinating the mixed transactions, so the tests fail early with “native DISPPARAMS has no resource scope” and never exercise the intended conflict atomicity assertions.
+
+Fixed both existing tests in `internal/runtime/automation_dispatch_windows_test.go`: each now owns a local `AutomationResourceScope`, passes its address in the manually constructed parameters, and closes it after transaction cleanup. No production code or new test file was added. Commit: `6e51f28d5ba267458379010a617480d9e0f0e8c2` (`test(runtime): provide scope for mixed ByRef transactions`).
+
+The separate `TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwners` failure remains unresolved: the expected snapshot-B/A Release callbacks are still absent. The Host typed object-array CAS leak and Class_Initialize duplicate cleanup were not included in this latest retained-three report, but their prior failures are not considered fixed without a new passing test report. The local Go test suite was not run in this environment; no test pass is claimed. CI/Actions remain ignored.
+
+| Work item | Latest evidence | Change | Verification | Status |
+|---|---|---|---|---|
+| Mixed native ByRef conflict test fixtures | Both omitted required resource scope | Added local scope and deterministic close to both existing tests | Not run locally | Fixture corrected; tests pending |
+| Owned Reference Commit snapshot cleanup order | Snapshot-B/A callbacks still absent | No production change | Not run locally | Open |
+| Host typed object-array CAS cleanup | Previous report: AddRef=5 / Release=4 | No change this pass | Not run locally | Open / not revalidated |
+| Failed Class_Initialize cleanup | Previous report: duplicate field and Static cleanup attempts | No change this pass | Not run locally | Open / not revalidated |
+| Full Go test suite | 148 failures in latest user report | N/A | Not run locally | Pending |
