@@ -518,11 +518,10 @@ func (cell *AutomationOwnedReferenceCell) retryCleanupStatus(forceRetry bool) (c
 	var result error
 	var failed []*AutomationOwnedValue
 	var failedScopes []*AutomationResourceScope
-	// Permit one follow-up batch for obligations registered re-entrantly by
-	// the active Release callbacks. This lets a single RetryCleanup report
-	// failures from both the original owner and the work it created, while
-	// bounding callback-driven enqueue cycles when older cleanup has failed.
-	drainedReentrantBatch := false
+	// Re-entrant work is newer than the detached retry batch. If any older
+	// owner/scope still fails, preserve that newer work for the next explicit
+	// retry rather than consuming it in the same call. This keeps the retry
+	// boundary observable and preserves strict LIFO order across attempts.
 	for {
 		cell.mu.Lock()
 		pending := cell.pending
@@ -559,21 +558,19 @@ func (cell *AutomationOwnedReferenceCell) retryCleanupStatus(forceRetry bool) (c
 		// in the same pass when that pass also failed to release older owners.
 		// Restore failed owners ahead of the newly registered work so the next
 		// explicit retry preserves acquisition order (newest owner first).
-		if hasNewWork && (len(failed) != 0 || len(failedScopes) != 0) && drainedReentrantBatch {
-			for left, right := 0, len(failedScopes)-1; left < right; left, right = left+1, right-1 {
+		if hasNewWork && (len(failed) != 0 || len(failedScopes) != 0) {
+			for left, right := 0, len(failedScopes)-1; left < right; left, right = right, left+1 {
 				failedScopes[left], failedScopes[right] = failedScopes[right], failedScopes[left]
 			}
 			cell.pending = append(failed, cell.pending...)
 			cell.pendingCleanup = append(failedScopes, cell.pendingCleanup...)
 			// Release the gate while still holding cell.mu. A concurrent Close
 			// that failed TryLock then cannot publish late work between this
-			// pass's final queue check and gate release.
+			// pass's final queue check and gate release. Newer re-entrant work
+			// remains queued for the next explicit RetryCleanup call.
 			cell.cleanupMu.Unlock()
 			cell.mu.Unlock()
 			return false, result
-		}
-		if hasNewWork && (len(failed) != 0 || len(failedScopes) != 0) {
-			drainedReentrantBatch = true
 		}
 		if !hasNewWork {
 			for left, right := 0, len(failedScopes)-1; left < right; left, right = left+1, right-1 {
