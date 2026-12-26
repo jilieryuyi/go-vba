@@ -5804,7 +5804,7 @@ func (c *EvaluationContext) executePutFile(statement *ast.PutFileStatement) erro
 	} else {
 		switch value.Kind() {
 		case runtime.ArrayKind:
-			if file.mode == VBAFileBinary && arrayElementDefault.Kind() == runtime.EmptyKind {
+			if file.mode == VBAFileBinary && cell.arrayDeclared && arrayElementDefault.Kind() == runtime.EmptyKind {
 				data, err = encodeVBAFileVariantArrayElementsWithCodec(value, false, c.currentFileTextCodec())
 			} else if file.mode == VBAFileRandom && !dynamicArray && arrayElementDefault.Kind() == runtime.EmptyKind {
 				data, err = encodeVBAFileVariantArrayElementsWithCodec(value, true, c.currentFileTextCodec())
