@@ -9940,3 +9940,27 @@ Commits:
 - ad9cf448 — cover unresolved Implements project paths.
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Follow-up: reentrant cleanup draining, Commit ordering, and Property Set fixture (163-failure report)
+
+- [x] Fix cell cleanup retry handoff: when an older detached owner/scope fails, give newer work published reentrantly or by a concurrent Close its first cleanup attempt in the same RetryCleanup call. Preserve both error identities and retain failures in acquisition order; do not retry a failed callback twice in one pass.
+- [x] Make terminal Commit retry the shared pending owner and partial-Clone queues together. They use the same acquisition sequence, so the newer partial-Clone rollback scope is released before the older staged owner and begin-time snapshots.
+- [x] Align the Property Set getter's index parameter with the setter's ByRef contract. Read the property afterward through the updated index variable rather than a ByRef-incompatible literal.
+- [ ] Run TestAutomationOwnedReferenceCellReentrantOwnerReleaseFailureIsRetryable and TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwners.
+- [ ] Run TestClassDefaultPropertyLetAndSetBindNamedByRefIndexArguments and adjacent property accessor signature tests.
+- [ ] Run focused runtime/interpreter packages and full go test ./... -json -timeout=300s. Go tests are not executable in this GitHub editing environment; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Cell reentrant cleanup handoff and error aggregation | 100% | Pending focused runtime test |
+| Commit unified owner/Clone cleanup ordering | 100% | Pending focused runtime test |
+| Property Set getter/setter signature fixture | 100% | Pending focused interpreter test |
+| Runtime/interpreter/full repository tests | 0% | Not run |
+
+Commits:
+- 090e717e — drain newer reentrant cleanup obligations; retry Commit owner queues with partial-Clone scopes.
+- 3db39b3d — preserve reentrant cleanup queue ordering during handoff.
+- 2470c975 — align Property Set getter index passing.
+
+No CI/Actions results were consulted.
