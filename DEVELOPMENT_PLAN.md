@@ -15041,3 +15041,22 @@ The script change improves evidence collection only; it does not change runtime 
 | Full-suite zero-test exit | Still unexplained | Pending local logs | Blocked |
 
 This is a static review only. No production or test source changes were necessary, and no Go test pass is claimed. CI/Actions remain ignored.
+
+
+## 2026-12-27 — Repeated summary-only failure; make raw diagnostics easier to return
+
+Latest report is unchanged: full-suite command exits 1, zero captured test failures, and no raw output. This does not add a new failure location or justify a runtime change.
+
+- [x] Extend the existing diagnostic script to create a ZIP archive of the checkout/environment, package-list, compile-only, focused Windows test, and plain full-suite logs.
+- [x] Print the exact archive path at completion so the raw evidence can be returned without manually selecting files.
+- [ ] Receive and inspect the archive from the affected checkout.
+- [ ] Fix the first concrete package/build/process/test failure and verify locally; do not infer a code defect from the summary alone.
+
+| Work item | Implementation | Local execution/evidence | Status |
+|---|---:|---:|---|
+| Diagnostic archive generation | Complete | Pending user run | Ready |
+| Root-cause classification | Not started | No raw logs received | Blocked |
+| Production correction | Not justified | Pending diagnosis | Not started |
+| Focused and full-suite verification | Pending | Pending | Not verified |
+
+No runtime or test expectation changes. No Go tests executed remotely. CI/Actions remain ignored.
