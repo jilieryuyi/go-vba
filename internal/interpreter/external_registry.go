@@ -1849,30 +1849,21 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 			if !externalType.SourceInterface {
 				continue
 			}
-			for _, member := range externalType.Members {
-				for _, parameter := range member.Parameters {
-					if (parameter.Direction == typelib.DirectionOut || parameter.Direction == typelib.DirectionInOut) && !parameter.ByReference && !parameter.IsRetval && !parameter.IsLCID {
-						if normalized == nil {
-							copy := *library
+			for memberIndex, member := range externalType.Members {
+				for parameterIndex, parameter := range member.Parameters {
+					writable := parameter.Direction == typelib.DirectionOut || parameter.Direction == typelib.DirectionInOut
+					if !writable || parameter.ByReference || parameter.IsRetval || parameter.IsLCID {
+						continue
+					}
+					if normalized == nil {
+						copy := *library
 						copy.Types = make([]typelib.Type, len(library.Types))
 						for i := range library.Types {
 							copy.Types[i] = *library.Types[i].Clone()
 						}
 						normalized = &copy
-						}
-						target := &normalized.Types[typeIndex]
-						for memberIndex := range target.Members {
-							if normalizeIdentifier(target.Members[memberIndex].Name) != normalizeIdentifier(member.Name) || target.Members[memberIndex].InvokeKind != member.InvokeKind {
-								continue
-							}
-						for parameterIndex := range target.Members[memberIndex].Parameters {
-							candidate := &target.Members[memberIndex].Parameters[parameterIndex]
-							if normalizeIdentifier(candidate.Name) == normalizeIdentifier(parameter.Name) && (candidate.Direction == typelib.DirectionOut || candidate.Direction == typelib.DirectionInOut) && !candidate.ByReference && !candidate.IsRetval && !candidate.IsLCID {
-								candidate.ByReference = true
-							}
-						}
-						}
 					}
+					normalized.Types[typeIndex].Members[memberIndex].Parameters[parameterIndex].ByReference = true
 				}
 			}
 		}
