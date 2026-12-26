@@ -559,7 +559,7 @@ func (cell *AutomationOwnedReferenceCell) retryCleanupStatus(forceRetry bool) (c
 		// Restore failed owners ahead of the newly registered work so the next
 		// explicit retry preserves acquisition order (newest owner first).
 		if hasNewWork && (len(failed) != 0 || len(failedScopes) != 0) {
-			for left, right := 0, len(failedScopes)-1; left < right; left, right = right, left+1 {
+			for left, right := 0, len(failedScopes)-1; left < right; left, right = left+1, right-1 {
 				failedScopes[left], failedScopes[right] = failedScopes[right], failedScopes[left]
 			}
 			cell.pending = append(failed, cell.pending...)
