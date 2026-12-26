@@ -14282,3 +14282,21 @@ Latest supplied report: 28 failures. The three retained cases cover array object
 | Remaining 25 failures | 0% | Pending diagnostics | Not triaged |
 
 No Go tests were executed in this remote GitHub editing session. The edits are not test-verified. CI/Actions remain ignored.
+
+
+---
+
+## 2026-12-26 — Fix interpreter compile blocker
+
+Latest supplied run stops during compilation with an unused `libraryIndex` declaration in `registerExternalTypeLibraries`.
+
+- [x] Remove the unused range index and retain the library iteration and validation behavior unchanged.
+- [ ] Re-run `go test ./...` locally; the current session has only remote GitHub editing and cannot report a test result.
+- [ ] Once compilation succeeds, resume the 28 previously reported runtime regressions and triage from the newest complete test output.
+
+| Work item | Implementation | Verification | Status |
+|---|---:|---:|---|
+| Unused loop index compile error | 100% | Pending local Go test | Fixed in source |
+| Previously reported runtime failures | Pending | Blocked by compile error | Not yet revalidated |
+
+CI/Actions results are intentionally ignored.
