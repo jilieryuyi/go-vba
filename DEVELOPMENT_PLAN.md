@@ -15197,3 +15197,21 @@ No production code or test expectation was changed for this summary-only failure
 | Focused and full Go runtime verification | Pending | 0% |
 
 Remote source review only; PowerShell and Go tests were not executable through the GitHub file-editing session. This commit does not claim test success. Ignore CI/Actions.
+
+## 2026-12-27 — Clarify final ParamArray named-argument policy and diagnostic cache metadata
+
+- [x] Reconcile the earlier blanket named-argument rejection entry with the later `Fix named fixed arguments with ParamArray and class Host fixtures` follow-up and the actual planner/test history.
+- [x] Confirm the final intended rule: named arguments targeting ordinary fixed parameters are allowed when a procedure has ParamArray; naming the ParamArray parameter itself remains rejected. Source and Host calls share `planArgumentPositions`.
+- [x] Confirm `TestProcedureParamArrayRejectsNamedParamArrayBeforeEvaluation` specifically covers naming the ParamArray parameter (`values:=`) and checks rejection before expression evaluation; the planner parity tests separately cover named fixed parameters.
+- [x] Keep production behavior and the matching planner tests unchanged; the later correction intentionally supersedes the earlier blanket-rejection commit.
+- [x] Improve diagnostic metadata from the ambiguous `GOCACHE_AUTO_SELECTED` boolean to `GOCACHE_SELECTION=explicit|automatic|existing`, distinguishing a user-specified cache from an automatically selected one.
+- [ ] Run the focused ParamArray and planner tests plus the diagnostic PowerShell script on the affected local checkout; inspect the generated logs and actual exit codes.
+- [ ] Continue with the first concrete local failure. Do not use CI/Actions as a verification signal.
+
+This entry clarifies the final repository policy and corrects diagnostic metadata only. It does not change ParamArray runtime behavior or claim local Go/PowerShell execution.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Final ParamArray policy reconciliation | Complete by source/history audit | 100% |
+| Diagnostic GOCACHE selection metadata | Committed (`8b89437`) | 100% implementation |
+| Local focused and full-suite verification | Pending | 0% |
