@@ -13,3 +13,16 @@ The latest user-provided report is unchanged: `go test ./... -json -timeout=300s
 - [ ] Fix the first concrete cause only, then run the corresponding focused tests, package tests, and full suite in sequence.
 
 No production source or test expectation is changed from an exit-1/zero-test summary. No Go test pass is claimed. CI/Actions remain ignored.
+
+
+## 2026-12-27 — Stop diagnostic cascade after first preflight failure
+
+Review found the diagnostic script continued into full and focused test execution even when `go version`, `go env`, `go list`, or compile-only validation failed. Updated the script so test stages run only after every preflight stage succeeds. This keeps the earliest toolchain/package/build error prominent and avoids cascading noise.
+
+- [x] Add preflight gating to `scripts/diagnose-go-tests.ps1` (commit `b31e49899211f56ea6dff5b933bfc7ffe2e6f283`).
+- [x] Preserve all downstream test stages unchanged when preflight succeeds.
+- [x] Record the script behavior change in `docs/DEVELOPMENT_PLAN.md`.
+- [ ] Execute the updated script on the failing local checkout and share its ZIP or first failing stage's stdout/stderr/exit files.
+- [ ] Resume source/test fixes only after a reproducible local diagnostic identifies an actionable defect.
+
+No Go tests were run remotely; no test pass is claimed. CI/Actions remain out of scope.
