@@ -587,6 +587,7 @@ func (cell *AutomationOwnedReferenceCell) retryCleanupStatus(forceRetry bool) (c
 			cell.drainReentrantAfterClose = false
 		}
 		if !hasNewWork {
+			cell.drainReentrantAfterClose = false
 			for left, right := 0, len(failedScopes)-1; left < right; left, right = left+1, right-1 {
 				failedScopes[left], failedScopes[right] = failedScopes[right], failedScopes[left]
 			}
