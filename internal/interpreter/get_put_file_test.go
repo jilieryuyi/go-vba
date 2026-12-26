@@ -793,21 +793,19 @@ func TestBinaryGetPutHomogeneousMultidimensionalArrayFromSource(t *testing.T) {
 func TestRandomGetPutHomogeneousMultidimensionalArrayFromSource(t *testing.T) {
 	ctx, fs := newFileIOContext()
 	fs.files["matrix.dat"] = &memoryVBAStream{}
-	matrix, err := runtime.ArrayWithBounds([]runtime.ArrayBound{
-		{Lower: 0, Upper: 1},
-		{Lower: 3, Upper: 4},
-	}, runtime.Long(0))
-	if err != nil {
-		t.Fatal(err)
-	}
-	_ = matrix.SetArrayAt([]int64{0, 3}, runtime.Long(101))
-	_ = matrix.SetArrayAt([]int64{0, 4}, runtime.Long(102))
-	_ = matrix.SetArrayAt([]int64{1, 3}, runtime.Long(201))
-	_ = matrix.SetArrayAt([]int64{1, 4}, runtime.Long(202))
-	if err := ctx.Variables.Declare("matrix", matrix, false); err != nil {
-		t.Fatal(err)
-	}
-	executeFileSource(t, ctx, "Open \"matrix.dat\" For Random As #7 Len = 16\nPut #7, 2, matrix\nmatrix(0, 3) = 0\nmatrix(0, 4) = 0\nmatrix(1, 3) = 0\nmatrix(1, 4) = 0\nGet #7, 2, matrix\nClose #7")
+	executeFileSource(t, ctx, `Dim matrix(0 To 1, 3 To 4) As Long
+matrix(0, 3) = 101
+matrix(0, 4) = 102
+matrix(1, 3) = 201
+matrix(1, 4) = 202
+Open "matrix.dat" For Random As #7 Len = 16
+Put #7, 2, matrix
+matrix(0, 3) = 0
+matrix(0, 4) = 0
+matrix(1, 3) = 0
+matrix(1, 4) = 0
+Get #7, 2, matrix
+Close #7`)
 	got, err := ctx.Variables.Get("matrix")
 	if err != nil {
 		t.Fatal(err)
@@ -938,7 +936,7 @@ func TestBinaryGetPutDeclaredVariantStringFromSource(t *testing.T) {
 	fs.files["variant-string.bin"] = &memoryVBAStream{}
 	executeFileSource(t, ctx, "Dim value As Variant\nvalue = \"hello\"")
 	executeFileSource(t, ctx, "Open \"variant-string.bin\" For Binary Access Read Write As #10\nPut #10,, value\nvalue = \"xxxxx\"\nSeek #10, 1\nGet #10,, value\nClose #10")
-	want := []byte{0x08, 0x00, 'h', 'e', 'l', 'l', 'o'}
+	want := []byte{0x08, 0x00, 0x05, 0x00, 'h', 'e', 'l', 'l', 'o'}
 	if got := fs.files["variant-string.bin"].data; string(got) != string(want) {
 		t.Fatalf("Binary Variant String bytes = %v, want %v", got, want)
 	}
@@ -976,7 +974,7 @@ func TestBinaryGetPutDeclaredVariantStringWithPreSizedDestinationFromSource(t *t
 	fs.files["variant-string.bin"] = &memoryVBAStream{}
 	executeFileSource(t, ctx, "Dim value As Variant\nvalue = \"hello\"")
 	executeFileSource(t, ctx, "Open \"variant-string.bin\" For Binary Access Read Write As #11\nPut #11,, value\nvalue = \"xxxxx\"\nSeek #11, 1\nGet #11,, value\nClose #11")
-	want := []byte{0x08, 0x00, 'h', 'e', 'l', 'l', 'o'}
+	want := []byte{0x08, 0x00, 0x05, 0x00, 'h', 'e', 'l', 'l', 'o'}
 	if got := fs.files["variant-string.bin"].data; string(got) != string(want) {
 		t.Fatalf("Binary Variant String bytes = %v, want %v", got, want)
 	}
