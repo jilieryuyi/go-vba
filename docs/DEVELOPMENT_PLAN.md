@@ -11029,3 +11029,36 @@ CI/Actions results remain explicitly ignored. The count and diagnostics above ar
 | Focused and full Go tests | N/A | N/A | 0% | Pending local execution |
 
 No production or test source changed in this pass. The repository's GitHub file interface cannot execute Go tests; no pass is claimed. Existing module tests remain grouped in `class_byref_test.go`, `class_host_test.go`, and `class_initialize_test.go`. CI/Actions were not consulted.
+
+
+## 2026-12-26 — Continue latest 128-failure trace: nested ByRef alias path and cleanup ownership
+
+Latest user-provided full test report remains 128 failures. The same three retained failures are unchanged. CI/Actions are ignored.
+
+### New verified source facts
+
+**Nested indexed Property ByRef**
+- [x] Re-read sourceByRefAliasProxies in internal/interpreter/context.go. It deliberately excludes propertyGetLocation cells via indexedExternalPropertyAliasWriteThrough; indexed Property aliases therefore do not get replaced by the generic staged-alias proxy.
+- [x] Re-read invokeProcedureDeclarationWithParent: for a ByRef parameter it selects the original argument.cell (unless a generic alias proxy was explicitly created) and installs that exact pointer with frame.BindReference. The ByRef getter snapshot used for declaration validation is released separately.
+- [x] This confirms the intended two-frame forwarding route should preserve the original indexed property cell and its captured named index arguments. The prior broad hypothesis that generic alias-group coalescing is dropping the index is not supported by this code path.
+- [ ] Next inspect the expression/l-value resolver's handling of an identifier that resolves to an already-bound proxy cell, and the exact resolveLValueAndValue result when outerLeft is forwarded. Compare cell pointer, propertyGetLocation, readValue, and captured index count at both forwarding levels. Keep test coverage in the existing class_byref_test.go.
+
+**Host typed-object-array CAS**
+- [x] Confirmed the two staged-write closures assign group.value = value.Clone(); the group values are snapshots and Variant Clone clears root object ownership metadata while recursively copying composite values. Therefore the observed one-reference deficit cannot be attributed to assuming that each overwritten group.value is itself an owned root that can simply be closed.
+- [ ] Trace the owned leaves in referenceSnapshots, the separately cloned group.original and group.value, and each boundArgument.cell/alias snapshot. Identify which exact AddRef owner is not included in the existing temporary-cell cleanup after CAS conflict. Do not close borrowed group.value directly.
+
+**Failed Class_Initialize**
+- [x] Re-read closeClassEnvironmentLocals: it calls environment.close(true), which releases only the current Environment's owned cells and does not recurse into child scopes. The Fields locals-only path is therefore not itself the Static-child retry source.
+- [x] Re-read finishDisposeUnderGuard: it explicitly closes registered Static scopes in reverse key order, then releases initializer caller-side ByVal bindings, then handles Fields. The constructor rollback path intentionally uses locals-only Fields cleanup when pending children remain.
+- [ ] The repeated Static attempts must be traced inside the Static subtree / initializer activation ownership chain, or another earlier caller of the same Static Environment. Inspect cleanupInitializationFrames, closeProcedureActivation, and invokeProcedureDeclarationWithParent defers to determine whether the activation frame has already received a direct cleanup attempt before its Static parent begins its subtree pass. Preserve retry semantics across separate Context.Close calls.
+
+### Progress correction
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Nested indexed Property ByRef forwarding | 89% — generic alias staging excluded; exact bound-cell pointer should be forwarded; resolver handling of an identifier-bound proxy remains | 0% | 0% | Open |
+| Host typed-object-array CAS cleanup | 91% — staged group roots are borrowed Clones; exact retained AddRef leaf/owner still to identify | 0% | 0% | Open |
+| Failed Class_Initialize cleanup | 92% — Fields locals-only path is non-recursive; duplicate must originate within Static/activation subtree lifecycle | 0% | 0% | Open |
+| Focused and full Go tests | N/A | N/A | 0% | Pending local execution |
+
+No production or test source changed in this pass. No new test file was created. Existing tests remain grouped in class_byref_test.go, class_host_test.go, and class_initialize_test.go. GitHub source APIs do not execute Go tests; no pass is claimed.
