@@ -4173,3 +4173,21 @@ Recommended recovery: set the session's `GOCACHE` to a directory on a volume wit
 | Full suite | 0% | 0% | Blocked |
 
 No tests passed or failed in this run because compilation did not complete. CI/Actions ignored.
+
+## 2026-12-26 — Fix invalid ByRef cleanup test fixtures
+
+The three visible failures were fixture validation failures before the cleanup paths ran:
+- BSTR fixtures passed `VT_BSTR` with nil payload; changed them to valid empty-string payloads.
+- The one-element SAFEARRAY fixture omitted bounds; added the matching `ArrayBound{Lower: 0, Upper: 0}`.
+Cleanup assertions and injected failure/retry checks remain unchanged. No production code was modified.
+
+User reported six failures total, with three omitted, and the package-wide run again hit `E:\\go-build` disk exhaustion. The omitted failures remain unclassified until their names/output are available. Focused tests and full suite remain unverified.
+
+Commit: `5d8635b6`.
+
+| Work item | Implementation | Verification | Progress |
+|---|---:|---:|---:|
+| BSTR fixture correction | 100% | 0% | 100% |
+| SAFEARRAY fixture correction | 100% | 0% | 100% |
+| Focused regression tests | 0% | 0% | 0% |
+| Full suite | 0% | 0% | 0% |
