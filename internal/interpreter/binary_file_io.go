@@ -331,18 +331,11 @@ func (c *EvaluationContext) GetFileRecord(number int, record int64) ([]byte, err
 	if err != nil {
 		return nil, fmt.Errorf("Get: %w", err)
 	}
-	// A Random Get beyond physical EOF must read at EOF, not leave the
-	// provider cursor beyond EOF. This distinguishes an empty file from a
-	// record whose start is exactly at EOF while preserving partial suffixes.
-	size, err := vbaStreamSize(file.stream)
-	if err != nil {
-		return nil, fmt.Errorf("Get: get file size: %w", err)
-	}
-	readOffset := offset
-	if readOffset > size {
-		readOffset = size
-	}
-	if err := seekVBAStreamStart(file.stream, readOffset); err != nil {
+	// Position at the requested record even when it begins beyond physical
+	// EOF. A read at that position returns io.EOF while preserving the logical
+	// file pointer, so a subsequent Seek #n without an argument still reports
+	// the record that was attempted.
+	if err := seekVBAStreamStart(file.stream, offset); err != nil {
 		return nil, fmt.Errorf("Get: seek record %d: %w", record, err)
 	}
 	data := make([]byte, int(file.recordLen))
