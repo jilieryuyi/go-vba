@@ -2,9 +2,11 @@ package interpreter
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"math"
 	"math/big"
+	"io"
 	"strings"
 	"time"
 	"unicode/utf16"
@@ -1084,7 +1086,35 @@ func vbaUDTStreamLayoutRequiresAtomicDecode(layout VBAUDTStreamLayout) bool {
 	return visit(&layout)
 }
 
+
+// vbaUDTStreamLayoutHasPrefixComposite identifies fixed-layout records whose
+// complete array or nested members form a meaningful prefix before a later
+// scalar reaches physical EOF. Plain scalar-only layouts remain fully atomic.
+func vbaUDTStreamLayoutHasPrefixComposite(layout VBAUDTStreamLayout) bool {
+	visited := make(map[*VBAUDTStreamLayout]bool)
+	var visit func(*VBAUDTStreamLayout) bool
+	visit = func(current *VBAUDTStreamLayout) bool {
+		if current == nil || visited[current] { return false }
+		visited[current] = true
+		for i := range current.Fields {
+			field := &current.Fields[i]
+			if field.Nested != nil || field.ElementNested != nil || field.FixedArray { return true }
+			if visit(field.Nested) || visit(field.ElementNested) { return true }
+		}
+		return false
+	}
+	return visit(&layout)
+}
+
 func (layout VBAUDTStreamLayout) DecodeRandomWithCodec(data []byte, codec VBAFileTextCodec) (map[string]runtime.Variant, int, error) {
+	return layout.decodeWithCodec(data, codec, false)
+}
+
+// decodeWithCodec keeps scalar malformed-payload failures atomic. Binary UDT
+// reads additionally retain a complete fixed-layout prefix when a later
+// composite member reaches physical EOF, so the file layer can advance its
+// cursor to the physical boundary without publishing a partial destination.
+func (layout VBAUDTStreamLayout) decodeWithCodec(data []byte, codec VBAFileTextCodec, binaryPrefix bool) (map[string]runtime.Variant, int, error) {
 	validated, err := NewVBAUDTStreamLayout(layout.Name, layout.Fields)
 	if err != nil { return nil, 0, err }
 	validated.TypeIdentity = layout.TypeIdentity
@@ -1139,6 +1169,10 @@ func (layout VBAUDTStreamLayout) DecodeRandomWithCodec(data []byte, codec VBAFil
 		}
 		if err != nil {
 			wrappedErr := fmt.Errorf("VBA UDT stream %s.%s: %w", layout.Name, field.Name, err)
+			if binaryPrefix && errors.Is(err, io.ErrUnexpectedEOF) && consumed == 0 && offset > 0 &&
+				!vbaUDTStreamLayoutRequiresAtomicDecode(validated) && vbaUDTStreamLayoutHasPrefixComposite(validated) {
+				return nil, offset, wrappedErr
+			}
 			return nil, 0, wrappedErr
 		}
 		if consumed < 1 || consumed > len(remaining) { return nil, 0, fmt.Errorf("VBA UDT stream %s.%s: invalid consumed length %d", layout.Name, field.Name, consumed) }
@@ -1487,5 +1521,5 @@ func (layout VBAUDTStreamLayout) DecodeBinary(data []byte) (map[string]runtime.V
 }
 
 func (layout VBAUDTStreamLayout) DecodeBinaryWithCodec(data []byte, codec VBAFileTextCodec) (map[string]runtime.Variant, int, error) {
-	return layout.DecodeRandomWithCodec(data, codec)
+	return layout.decodeWithCodec(data, codec, true)
 }
