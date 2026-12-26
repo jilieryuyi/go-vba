@@ -2041,3 +2041,11 @@ Current work is committed directly to `main`:
 - `f2dc7c30` — raw `WriteFileNumber` permits Binary/Random writes subject to Write/ReadWrite access, without relaxing `Print` text mode restrictions.
 
 The existing tests in `internal/interpreter/builtin_file_io_test.go` already cover explicit Shared across supported modes and invalid provider byte counts in Binary mode; no test files were added. Next, run these focused regressions and adjacent sequential Print/Write rejection tests on the local checkout synchronized to current `main`, then parser/interpreter/full suite. Do not use CI results. No Go test was executed through the GitHub editing integration, so local verification remains 0%.
+
+## 2026-12-26 — Native COM ByRef VARIANT cleanup follow-up
+
+Latest commits on `main`:
+- `841e22f2` — staged ByRef SAFEARRAY(VARIANT) replacement now has a narrow retryable SafeArrayDestroy cleanup owner. Failure leaves its pointer/VARTYPE intact for scope retry.
+- `93e5fc2e` — the mixed COM array test's fake VariantClear now releases temporary Dispatch/Unknown references; the failed snapshot cleanup test resets the source fixture's failClose flag after retrying the snapshot.
+
+No new test files were added; regression tests remain in `internal/runtime/automation_byref_windows_test.go`. The three reported cases have code/test changes but have NOT been executed locally. Next: run focused Windows/amd64 tests, adjacent SAFEARRAY and owned-reference lifecycle tests, then runtime/full suite. Ignore CI/Actions. The current environment cannot clone GitHub because DNS/network access is unavailable.
