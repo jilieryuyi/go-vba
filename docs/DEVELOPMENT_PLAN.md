@@ -10615,3 +10615,23 @@ Latest user-provided full-suite report: 150 failing tests. Three retained failur
 | Focused/full Go regression suite | N/A | 0% | 0% | Pending local execution |
 
 Commits: `57f28af0532242cf01bce58fa7ea7faa53196395` (partial DISPID results), `5eedbeddc716a2bc49316ff717b215bdbc9a1dc5` (native ByRef test scope), `e41d4df33d0766c2393b19eded27aff9b499b397` and `f47f0c3a615d8eb6546ee3a524ed27756bcee022` (retain Commit snapshot owners and acquisition order).
+
+
+## 2026-12-26 — Reopened Interpreter ByRef and ownership regressions
+
+Latest user-provided full-suite report remains 150 failing tests. The three retained failures are `TestClassMethodByRefForwardsAliasedIndexedPropertyArguments`, `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences`, and `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures`. CI/Actions ignored.
+
+- [ ] **Indexed-property ByRef forwarding remains unresolved.** The prior `propertyGetLocation` exclusion from `sourceByRefAliasProxies` did not remove VBA error 449 (`omitted required parameter index`). Source inspection confirms `classIndexedPropertyCell` captures index arguments in its getter/setter closures and `Environment.BindReference` stores the target cell directly, so merely bypassing alias staging is not a sufficient fix. Re-trace the full nested `ForwardOuterAliases -> ForwardAliases -> MutateAliases` path and determine where the property proxy's captured index list or setter argument binding is lost. Do not broaden the property exclusion or alter required-parameter validation without a reproducer-level explanation. Reuse `class_byref_test.go`.
+- [ ] **Host typed object-array CAS cleanup still leaks one reference.** `hostProcedureStage.initializeOwned` retains a transferred source snapshot plus independent `original` and `value` copies; `assignAndPublish` clones each published candidate and retires the prior stage value; `closeOwned` releases source snapshots, current/original copies, and retired candidates, retaining only failed values. The latest `AddRef=5, Release=4` therefore requires tracing the candidate across `publishStagedAliasGroup`, array element assignment, transaction StageArray/Commit conflict, and the class temporary argument-cell cleanup. Do not add a compensating Release or change expected counts until the missing owner is identified.
+- [ ] **Class_Initialize cleanup is still duplicated.** Latest report shows the first rollback pass makes two Release attempts for each Static object and one extra attempt for each field object; Context.Close then makes the expected final retry. The cleanup ledger currently defers initializer activation frames to Static Environment child trees and separately calls `cleanupInitializationArguments` after Static subtree cleanup. Earlier assumption that this separation fully prevents duplicate cleanup was disproved by the latest run. Instrument ownership conceptually at each acquisition boundary: argument evaluation/binding, `frame.Declare` ByVal clone, Static local assignment, activation child teardown, and rollback argument drain. Determine which two attempts are distinct acquired owners versus the same owner being revisited. Preserve the required order Static B/A then field B/A and one retry during Context.Close.
+- [x] Corrected this plan entry to mark the previous ByRef and constructor-cleanup assumptions as unresolved rather than treating source changes as verified fixes. No production source change is made in this pass because the available evidence does not yet identify a safe ownership/argument-binding correction.
+- [ ] Re-run all three focused tests and the related alias, Host array transaction, activation-frame, and constructor rollback tests on a local Go/Windows-capable environment. Then run Interpreter package tests and full `go test ./... -json -timeout=300s`. GitHub editing cannot execute Go tests; no pass is claimed.
+
+| Work item | Latest diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Nested aliased indexed Class Property ByRef forwarding | 70% | 100% (prior attempted change) | 0% | Reopened; previous change did not fix error 449 |
+| Host typed object-array CAS conflict cleanup | 75% | 0% | 0% | One owned reference still unaccounted for |
+| Class_Initialize duplicate Static/field cleanup | 75% | 0% | 0% | Previous split cleanup still produces duplicate attempts |
+| Focused/full Go regression suite | N/A | 0% | 0% | Pending local execution |
+
+No source-code commit in this pass. The latest production HEAD remains `f47f0c3a615d8eb6546ee3a524ed27756bcee022`; this document-only update records the new user-supplied regression evidence and reopens the two previously overconfident diagnoses.
