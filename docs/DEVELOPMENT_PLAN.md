@@ -1,3 +1,24 @@
+## 2026-12-26 — Restore VBA numeric Print # field spacing
+
+The latest local failures exposed a conflict between the numeric formatter and the established MSVBAL30/type-matrix expectations. Numeric Print # values retain the VBA positive-number leading blank and trailing field blank; the earlier change that removed both spaces made the formatter and the existing variant-kind/source-format tests disagree.
+
+- [x] Restore the numeric branch of `formatPrintFileValue` to emit one leading and one trailing blank around the `runtime.CStr` representation.
+- [x] Update the source-level Open/Print/Close regression to expect the same numeric field spacing; keep the existing type-matrix and variant-kind expectations intact.
+- [x] Keep the unrelated short-write fixture and Input lookahead fixes unchanged.
+- [ ] Run the three reported formatter tests plus `TestVBAOpenPrintCloseStatementsExecuteFromSource` locally.
+- [ ] Re-run the interpreter package and full suite; triage the remaining 42 failures from complete diagnostics. Ignore CI/Actions.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Numeric Print # field spacing | 100% | 0% | Restored; pending local tests |
+| Source-level Print expectation | 100% | 0% | Updated; pending local tests |
+| Short-write and Input fixes | Preserved | 0% | Unchanged; still pending local verification |
+| Other 42 failures | 0% | 0% | Await complete diagnostics |
+
+**Verification boundary:** Source and regression expectation committed to remote `main`; this environment cannot run Go tests. No test pass is claimed.
+
+---
+
 ## 2026-12-26 — Fix Print numeric output, short-write fixture routing, and Input lookahead rewind
 
 - [x] Corrected `formatPrintFileValue`: numeric Print # values no longer receive an unconditional leading/trailing blank. This matches the source-execution regression expectation (`42\r\n`) while preserving numeric conversion through `runtime.CStr`.
