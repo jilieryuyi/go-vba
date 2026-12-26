@@ -12026,3 +12026,23 @@ No production code changed in this pass. The existing constructor regression's a
 | Host typed-object-array CAS conflict | One unmatched clone remains under investigation | Diagnosis 96%; code 0%; tests 0% |
 | Local Go tests | Not run in this GitHub editing session | 0% verified here |
 | CI/Actions | Intentionally ignored | Out of scope |
+
+
+## 2026-12-26 — Improve per-object diagnostics for Host array reference leak
+
+### T. Host typed-object-array CAS conflict ownership trace
+
+- [x] Re-traced the array-element l-value write path: it obtains a borrowed stage snapshot, creates an owned enclosing-array snapshot, writes the element, calls the Host ByRef proxy callback (which clones the candidate into the stage owner), and defers cleanup of the temporary enclosing-array snapshot. The stage later releases current/original/retired candidates and the transferred source snapshot.
+- [x] Confirmed the test currently reports only aggregate AddRef count plus per-ID Release attempts. That is insufficient to identify which object's acquisition is unmatched; do not infer the missing reference is `replacementA` or `replacementB` from release-attempt counts alone.
+- [x] Extended the existing `classHostOwnedCustomer` test fixture to count Clone/AddRef attempts per object identity and include both per-ID acquisition and release-attempt maps in the leak diagnostic. No new test file; no production behavior changed.
+- [ ] Run `go test ./internal/interpreter -run '^TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences$' -count=1` on the current main checkout. Use the per-object acquisition/release maps to identify the unmatched owner before changing cleanup.
+
+### Progress
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Host typed-object-array CAS conflict | Array l-value and stage ownership boundaries traced; test now reports per-object acquisition counts | Diagnosis 98%; instrumentation 100%; production fix 0%; execution unverified |
+| Generic COM reentrant Close | Retryable Close behavior committed in prior pass | Code 100%; execution unverified |
+| Constructor cleanup and Property Get diagnostics | Current main has corrected assertions; supplied earlier output was from stale source | Code/test edit 100%; execution unverified |
+| Local Go tests | Not run in this GitHub editing session | 0% verified here |
+| CI/Actions | Intentionally ignored | Out of scope |
