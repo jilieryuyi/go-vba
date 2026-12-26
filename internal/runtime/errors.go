@@ -156,6 +156,35 @@ func (e *HostError) Unwrap() error {
 	return e.Cause
 }
 
+// mappedHostCause preserves the complete adapter/HostError unwrap chain while
+// presenting the provider's original cause at the RuntimeError.Cause boundary.
+// This keeps Err.Description and Cause.Error() useful without making host
+// metadata undiscoverable through errors.As.
+type mappedHostCause struct {
+	chain error
+	cause error
+}
+
+func (e *mappedHostCause) Error() string {
+	if e == nil {
+		return "<nil>"
+	}
+	if e.cause != nil {
+		return e.cause.Error()
+	}
+	if e.chain != nil {
+		return e.chain.Error()
+	}
+	return "host operation failed"
+}
+
+func (e *mappedHostCause) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.chain
+}
+
 // NewHostError constructs a host-boundary error without coupling the runtime
 // package to any particular Office kernel or host implementation.
 func NewHostError(number int, description, source, helpFile string, helpContext int, cause error) error {
@@ -324,18 +353,10 @@ func MapError(err error) *RuntimeError {
 			if host.HelpContext != 0 {
 				copy.HelpContext = host.HelpContext
 			}
-			if !isDirectHost {
-				// Preserve wrappers outside the HostError as part of the cause
-				// chain. errors.As may locate a HostError through fmt.Errorf or
-				// another adapter wrapper; dropping that outer chain breaks
-				// errors.Is/errors.As for its sentinels and typed causes.
-				copy.Cause = err
-			} else {
-				// Keep the typed HostError in the chain. RuntimeError exposes
-				// the VBA-facing metadata, while callers may still use errors.As
-				// to inspect host-specific fields and errors.Is to match its cause.
-				copy.Cause = host
-			}
+			// Preserve the full outer/HostError chain for errors.Is/errors.As,
+			// but expose the provider's original cause through Error(). The VBA
+			// metadata has already been copied onto RuntimeError above.
+			copy.Cause = &mappedHostCause{chain: err, cause: host.Cause}
 			return &copy
 		}
 		number := host.Number
