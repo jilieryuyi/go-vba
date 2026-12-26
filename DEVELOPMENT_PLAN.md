@@ -9218,3 +9218,5 @@ No speculative source or test change was made. Existing same-module test ownersh
 | Input # Date typed destination | Date expression reconstruction added; focused verification pending | 100% code |
 | Empty Write record grammar | Parser accepts empty record and parser regression test updated | 100% code |
 | Focused/full Go tests | Awaiting local execution | 0% |
+
+- [x] Follow-up refinement: Date reconstruction uses the fractional-second layout supported by `runtime.CDate` so sub-second precision is retained instead of truncating Date values to whole seconds. Commit: `2b89676637c3c426904fbaa5b25866e94d7e1552`.
