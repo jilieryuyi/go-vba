@@ -13350,3 +13350,26 @@ The latest user-provided report repeats the exact three failures from before com
 | Other 50 failures | 0% | 0% | Need full diagnostics |
 
 No Go tests were run by this remote GitHub source review. CI/Actions were not consulted.
+
+
+## 2026-12-26 — Floating-point Input # lexemes at EOF
+
+Latest local report: `go test ./... -json -timeout=300s` failed with 59 cases; the retained three are all subtests of `TestInputFileFloatingPointLexemes` (`+2E+4`, `.5`, `5.`). The numeric EOF guard introduced for plain integer input also rejected established floating-point lexical forms that existing tests intentionally read without a comma or record terminator.
+
+### Change
+
+- Updated `internal/interpreter/context.go`: when EOF follows a numeric lexeme containing a decimal point or exponent marker (`.`, `e`, or `E`), finish parsing the complete floating-point token; retain `ErrInputPastEnd` for a plain integer lexeme such as `17` without a terminator, preserving `TestInputNumericFieldRequiresTerminatingCharacter`.
+- Existing `TestInputFileFloatingPointLexemes` already covers the reported forms, so no additional test file was created.
+- The unquoted-string EOF behavior remains unchanged: unterminated unquoted strings still return `ErrInputPastEnd`.
+
+### Progress / verification
+
+| Item | Implementation | Local test verification |
+|---|---:|---:|
+| Floating-point decimal/exponent EOF lexemes | 100% | Pending |
+| Plain integer EOF rejection | 100% | Pending |
+| Unquoted string EOF rejection | 100% | Pending |
+| Binary Line Input mode matrix correction | 100% | Pending |
+| Other 56 failures from latest report | 0% diagnosed | Need full diagnostics |
+
+Commit: `f255f4d199bef6c67cd681ba7aca31d381649bb1` (`fix: preserve EOF-terminated floating Input lexemes`). No Go tests were executed during this remote source edit. Next run focused interpreter tests for `TestInputFileFloatingPointLexemes`, `TestInputNumericFieldRequiresTerminatingCharacter`, and `TestInputUnquotedStringRequiresCommaTerminator`; if they pass, rerun the full local suite. CI/Actions remain ignored.
