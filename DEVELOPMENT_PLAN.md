@@ -8987,3 +8987,26 @@ Implementation commits for this work batch:
 - `d3a048ec7b44df508931bbcb457e9cc876e5e45a` — format the per-case Random record length in the fixture using `fmt.Sprintf`.
 
 The current main head includes all four implementation commits. Focused and full Go test execution remains pending in a Go-enabled checkout.
+
+
+## 2026-12-26 — Follow-up: decode-time Binary truncation and test-checkout mismatch
+
+- [x] Found the remaining Binary Variant-array cursor gap: the prior rollback covered read-time EOF from `GetFileBytes`, but a short scalar can also be detected later by `decodeVBAFileVariantWithCodec` after the descriptor and an undersized payload slice were read successfully. On decoder EOF/UnexpectedEOF, restore to the payload start, set Binary Loc to that boundary, and mark the last Get incomplete. This preserves the complete descriptor while excluding incomplete payload bytes.
+- [x] Re-verified current `main` Random UDT fixture: it uses a 4-byte record only for the truncated-dimension case, formats the matching `Len` with `fmt.Sprintf`, and the actual Get-error assertion is currently line 5668. The reported failure location at line 5663 does not match that assertion in current main (line 5663 is now the lexer-diagnostic check), so the supplied run was not built from this exact source revision.
+- [x] Re-verified current `main` Resume path: there are no assignments clearing `procedureStatements` or `procedureLabels` to nil; named Resume retains the procedure activation snapshot until the execution frame finishes. The compact failure output still cannot identify a current-main runtime lookup failure, and the supplied test revision has not been tied to a commit SHA.
+- [ ] Sync local checkout to exact current main `5cb6484fddf396d7c50e78b5f6b4809a56a1974d` (or newer plan head) before interpreting the Random UDT and Resume failures. Capture `git rev-parse HEAD`, `git status --short`, and `git log -1 --oneline`.
+- [ ] Re-run the three focused tests at exact current main. If Random truncated descriptor still returns nil, capture the error path and confirm the 4-byte fixture is active. If Resume still fails, capture full error and verify the active procedure snapshot contents at the deferred validator.
+- [ ] Run interpreter package and full tests after focused regressions pass. Go tests cannot execute in this environment; CI/Actions remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Binary Variant-array decode-time truncation cursor | Additional rollback path committed; awaiting focused execution | 100% code, unverified |
+| Random UDT truncated descriptor | Current main fixture is genuinely 4 bytes; supplied line number indicates stale/different test source | 100% code, unverified |
+| Nested If Resume | Current main retains activation snapshot; no further speculative change without exact-head reproduction | 95% |
+| Test checkout provenance | Reported source line differs from current main; local HEAD/status not supplied | Blocked |
+| Focused/full Go tests | Awaiting Go-enabled exact-head run | 0% |
+
+Follow-up implementation commit:
+- `5cb6484fddf396d7c50e78b5f6b4809a56a1974d` — restore Binary Variant payload cursor when truncation is discovered by the scalar decoder rather than the stream reader.
+
+No Go tests were run in this environment; no passing result is claimed.
