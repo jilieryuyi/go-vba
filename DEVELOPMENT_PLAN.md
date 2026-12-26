@@ -9698,3 +9698,28 @@ Commit:
 - 5e8fa480 — keep active class invocation usable after rejected external release.
 
 No CI/Actions results were consulted.
+## 2026-12-26 — TypeLib retval, re-entrant owned cleanup, and StageBatch retry contract (177-failure report)
+
+- [x] Recorded the latest user-reported local baseline: 177 failures. The three visible cases are Windows TypeLib event-interface resolution rejecting an [out, retval] ABI slot, owned-reference RetryCleanup omitting a re-entrant owner's Release error, and a sequential StageBatch test expecting an implicit retry despite the established overlap-gated retry contract.
+- [x] Fixed TypeLib structural validation: [out, retval] is an ABI return-value slot and is not subject to the ordinary [out]/[in,out] ByRef requirement. Ordinary output parameters without ByRef remain rejected. Updated the existing portable TypeLib test to assert that a non-ByRef retval slot is valid; its existing raw PARAMFLAGS and invalid input-retval cases remain covered.
+- [x] Fixed owned-reference RetryCleanup to permit one bounded follow-up batch for obligations registered re-entrantly by Release callbacks. The same call now attempts the re-entrant owner and joins its failure with the original active-owner failure. If that follow-up batch also creates more work while older cleanup remains failed, the work is retained in acquisition order for the next explicit retry; callback-driven enqueue loops cannot run without bound.
+- [x] Reconciled TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwners with the intentional overlap-gated StageBatch retry policy introduced earlier (commit 628d8a99). Its setup is sequential, with no concurrent Commit or peer StageBatch authorization, so StageBatch must make only the initial partial-Clone rollback attempt before releasing the earlier successful peer. The test now injects one failed Release and verifies that Commit performs the next explicit transaction cleanup attempt before older staged/snapshot owners. Production retry authorization was not broadened.
+- [ ] Run TestLibraryValidateAllowsRetvalDirectionFromParamFlags and TestResolveNativeAutomationEventInterfacesFromTypeLibrary on Windows/amd64; also run adjacent typelib parameter-flag, retval, event metadata and provider validation tests.
+- [ ] Run TestAutomationOwnedReferenceCellReentrantOwnerReleaseFailureIsRetryable and adjacent Cell Close/RetryCleanup reentrancy, pending-owner ordering, and status-observation tests.
+- [ ] Run TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwners, plus overlap-authorized StageBatch retry, peer-batch ordering, Commit/Rollback and clone-cleanup retry tests.
+- [ ] Run focused package tests and go test ./... -json -timeout=300s locally. This GitHub editing environment cannot execute Go tests; no passing result is claimed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| TypeLib retval ABI validation | Non-ByRef retval exempted; ordinary output ByRef invariant retained | 98% code |
+| Re-entrant owner cleanup retry | One bounded follow-up batch drains reentrant owners and aggregates errors | 95% code |
+| Sequential StageBatch cleanup expectation | Regression test aligned with existing overlap-gated retry contract | 95% code |
+| Focused/adjacent/full Go verification | Not run in this environment | 0% |
+
+Commits:
+- e160509f — exempt Automation retval slots from ordinary ByRef validation.
+- cd134a17 — update TypeLib retval validation regression.
+- c4c2a72c — drain one re-entrant owner batch during cleanup retry.
+- b1554893 — align sequential StageBatch cleanup test with explicit retry authorization.
+
+No CI/Actions results were consulted.
