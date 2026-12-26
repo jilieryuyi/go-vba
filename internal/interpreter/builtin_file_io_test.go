@@ -5782,7 +5782,7 @@ func TestLocUsesModeSpecificPositionUnits(t *testing.T) {
 		}
 	})
 
-	t.Run("Binary Loc follows current Seek cursor", func(t *testing.T) {
+	t.Run("Binary Loc retains last completed boundary after Seek", func(t *testing.T) {
 		ctx, _ := newContextWithData("loc-binary.dat", bytes.Repeat([]byte{'B'}, 300))
 		if err := ctx.OpenFileNumber(92, "loc-binary.dat", VBAFileBinary, VBAFileReadWrite); err != nil {
 			t.Fatal(err)
@@ -5792,7 +5792,7 @@ func TestLocUsesModeSpecificPositionUnits(t *testing.T) {
 			t.Fatal(err)
 		}
 		if got, err := ctx.Loc(92); err != nil || got != 128 {
-			t.Fatalf("Loc(Binary after Seek to byte 129) = %d, %v; want zero-based byte offset 128", got, err)
+			t.Fatalf("Loc(Binary after Seek to byte 129) = %d, %v; want last completed Get/Put position 0", got, err)
 		}
 	})
 
@@ -5829,7 +5829,7 @@ func TestLocUsesModeSpecificPositionUnits(t *testing.T) {
 			t.Fatal(err)
 		}
 		if got, err := ctx.Loc(93); err != nil || got != 0 {
-			t.Fatalf("Loc after Seek following Binary Get = %d, %v; want zero-based byte offset 0", got, err)
+			t.Fatalf("Loc after Seek following Binary Get = %d, %v; want last completed Get position 3", got, err)
 		}
 		writePosition := int64(4)
 		if err := ctx.PutFileBytes(93, &writePosition, []byte("XY")); err != nil {
