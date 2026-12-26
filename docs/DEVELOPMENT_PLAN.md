@@ -9966,3 +9966,8 @@ No Go tests were executed through GitHub source access.
 | Runtime/full Go suites | 0% | 0% | Pending local execution |
 
 **Verification boundary:** Source change committed to `main`; GitHub source integration cannot run Go tests. No pass is claimed. CI/Actions are ignored.
+
+
+- [x] Added `TestAutomationOwnedReferenceStageBatchRetriesOrdinaryPartialCloneAfterRejectedCommit` to the existing `internal/runtime/automation_owned_reference_test.go`. It blocks the initial partial-Clone cleanup, attempts Commit while StageBatch remains admitted, then releases the callback and asserts exactly one authorized retry discharges the retained scope.
+- [x] Kept the regression in the existing Runtime test file; no new test file.
+- [ ] Run this new test together with the four explicit-retry/panic regressions listed above, then the broader Runtime cleanup suite.
