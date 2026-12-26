@@ -6329,8 +6329,11 @@ func TestSeekPastEOFExtendsWritableByteModeFiles(t *testing.T) {
 			if got, err := ctx.LOF(96 + i); err != nil || got != 8 {
 				t.Fatalf("LOF after Seek = %d, %v; want 8", got, err)
 			}
-			if got, err := ctx.EOF(96 + i); err != nil || got {
-				t.Fatalf("EOF at newly extended byte position = %v, %v; want false", got, err)
+			// EOF remains True for a sequential Output file by VBA
+			// definition; Binary mode tracks the last Get attempt instead.
+			wantEOF := tt.mode == VBAFileOutput
+			if got, err := ctx.EOF(96 + i); err != nil || got != wantEOF {
+				t.Fatalf("EOF at newly extended byte position = %v, %v; want %v", got, err, wantEOF)
 			}
 		})
 	}
