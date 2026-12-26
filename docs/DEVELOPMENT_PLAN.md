@@ -11159,3 +11159,27 @@ The repeated user-local report still contains 128 failures and the same three re
 | Failed Class_Initialize cleanup | 94% | 0% | 0% | Open |
 | Windows native IDispatch ByRef failures | Not in latest retained-three sample; no focused pass supplied | 0% | 0% | Monitor |
 | Focused and full Go tests | N/A | N/A | 0% | Pending local execution |
+
+
+## 2026-12-26 — Follow-up Host ByRef snapshot ownership pass
+
+The latest user-local run remains at 128 failures with the same three retained interpreter tests. The prior identity-cache transfer alone did not clear the Host array CAS failure, so it is not considered verified.
+
+### Additional production change
+
+- [x] The Host ByRef staging loop creates a second per-parameter `snapshot := referenceSnapshots[parameterIndex].Clone()` and passes its address to `hostMemberArgumentWithArrayMetadata` / `hostMemberArgumentWithReferenceSnapshot`.
+- [x] Those helpers clone the supplied snapshot into the staged cell; they do not take ownership of the local `snapshot`. The local owned Variant was therefore another independent cleanup obligation.
+- [x] Release that local snapshot immediately after the helper returns, on both array and non-array paths. A failed Release is transferred to the Context's pending Variant cleanup queue and joined with any binding error.
+- [ ] User-local focused test remains pending. This is a targeted follow-up to the previous snapshot-cache fix, not a claim that the 8/7 balance is resolved.
+
+### Remaining investigations
+
+- Nested indexed Property ByRef: `classIndexedPropertyCell` captures the named index arguments in its getter/setter closures and its proxy is bound by reference through Environment.BindReference. The remaining failure must be isolated between the source call evaluator and `variable` proxy assignment/read; do not alter the setter's required index contract.
+- Failed Class_Initialize: `cleanupInitializationFrames` is called only on successful initialization; failed initialization leaves nested frames for Static subtree rollback. `cleanupInitializationArguments` then releases the saved caller-side argument bindings. The duplicate Static release sequence is still not explained by a proven single-owner violation; inspect argument ownership transfer into activation cells and child Environment Close semantics before changing retry order.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Host typed-object-array CAS cleanup | 100% — identity-cache snapshot and an additional per-parameter staging snapshot identified as distinct owned Variants | 100% — both cleanup obligations now explicit with retry transfer | 0% | Follow-up fix committed; await focused test |
+| Nested indexed Property ByRef forwarding | 91% | 0% | 0% | Open |
+| Failed Class_Initialize cleanup | 94% | 0% | 0% | Open |
+| Full Go tests | N/A | N/A | 0% | Pending local execution |
