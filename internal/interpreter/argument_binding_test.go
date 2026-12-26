@@ -661,7 +661,7 @@ func TestSourceAndHostArgumentPlanningStayInLockstep(t *testing.T) {
 		{name: "mixed fixed and ParamArray", inputs: []hostArgumentBindingInput{{}, {}, {}}, want: []int{0, 1, -1}},
 		{name: "named fixed parameters rejected with ParamArray", inputs: []hostArgumentBindingInput{{Name: "OPTIONAL"}, {Name: "first"}}, wantErr: ErrUnsupportedArgument},
 		{name: "named ParamArray is rejected", inputs: []hostArgumentBindingInput{{Name: "tail"}}, wantErr: ErrUnsupportedArgument},
-		{name: "required argument omitted", inputs: []hostArgumentBindingInput{{Name: "optional"}}, wantErr: runtime.ErrArgumentNotOptional},
+		{name: "required argument omitted", inputs: []hostArgumentBindingInput{{Missing: true}}, wantErr: runtime.ErrArgumentNotOptional},
 		{name: "positional after named rejected", inputs: []hostArgumentBindingInput{{Name: "first"}, {}}, wantErr: runtime.ErrWrongNumberOfArguments},
 	}
 	for _, tc := range tests {
