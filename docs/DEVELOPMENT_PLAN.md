@@ -14,6 +14,8 @@
 | Focused Input # regression group | 0% | 0% | 0% | Pending diagnosis and local run |
 | Interpreter/full Go suite | 0% | 0% | 0% | Pending; latest supplied run reports 53 failures |
 
+**Checkout consistency check:** Earlier Input # reports in this plan were found to be running against a stale local checkout: remote `main` already contained the comma/record-boundary parser changes and corrected stream-fixture routing. The current source includes commit `84722c24bd0c4a4949423507de328db97214d271`, which makes CR/LF terminate unquoted fields for non-String targets while preserving comma-delimited multiline String fields. Therefore this new report cannot yet be attributed to a fresh source regression. Before changing the parser again, compare the local `git rev-parse HEAD` with remote `main`, and capture `git status --short`; the focused output must come from that exact checkout or a descendant.
+
 **Verification boundary:** The GitHub repository interface can inspect and commit source/documentation but cannot execute `go test`. No test pass is claimed. The supplied local test output is diagnostic evidence only; CI/Actions are ignored.
 
 ---
