@@ -48,10 +48,10 @@ func (c *EvaluationContext) builtinError(arguments []runtime.Variant) (runtime.V
 		return runtime.Variant{}, fmt.Errorf("Error: %w", err)
 	}
 	if number < 0 {
-		// Error(number) normally accepts VBA error numbers, but callers at
-		// the Automation boundary may supply a signed HRESULT. Translate only
-		// HRESULTs explicitly recognized by the runtime; unknown negative
-		// values remain invalid VBA error numbers.
+		// Error(number) also accepts signed application-defined identifiers
+		// such as vbObjectError + n. Translate recognized Automation HRESULTs;
+		// preserve other negative signed-Long values through the generic
+		// application-defined error fallback below.
 		mapped, ok := runtime.VBAErrorNumberFromHRESULT(number)
 		if !ok {
 			// Negative values outside the recognized Automation HRESULT
