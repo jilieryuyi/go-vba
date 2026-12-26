@@ -10949,3 +10949,27 @@ Commit `68d1afcc7d62af9db8b40368e5bdc8a7c9c1de93` (`test(runtime): model begin s
 | Go tests | Not run through GitHub editing tools; latest user report has 142 failures | Pending |
 
 No CI/Actions result is used. The three code/test commits above are not claimed as locally verified.
+
+
+## 2026-12-26 — Continue indexed-property ByRef trace on current main
+
+Current remote HEAD observed before this plan update: `d5dbee1699975b0fd2aef68fb3d5b00c8026ee4d`. The latest user-provided local report remains 129 failures; the retained interpreter regressions are indexed-property ByRef forwarding, Host typed-object-array CAS cleanup, and aggregated Class_Initialize cleanup. Treat the 129 count as a report from the user's checkout, not a verified run of this remote HEAD. CI/Actions are ignored.
+
+### New source-boundary observations
+
+- [x] Re-read the complete `TestClassMethodByRefForwardsAliasedIndexedPropertyArguments` fixture in the existing `internal/interpreter/class_byref_test.go`. The path is `ForwardOuterAliases -> ForwardAliases -> MutateAliases`; the same `value.Item(2)` indexed l-value is supplied twice and is expected to remain a live alias through two ByRef forwarding frames.
+- [x] Re-read `classIndexedPropertyCell` in `internal/interpreter/lvalue.go`: it copies the evaluated `runtime.NamedArgument` index slice into `copied`; both `readValue` and `writeValue` closures capture that same slice. The setter appends the assigned value after the captured index arguments and calls `AssignPropertyWithNamedArguments`.
+- [x] Re-read `bindProcedureArgumentValue` in `internal/interpreter/argument_value_binding.go`: a ByRef argument resolves its l-value and returns the resolved `cell` directly. An identifier argument does not reconstruct an indexed property proxy.
+- [x] Re-read `Environment.BindReference` and `variable.stagedCopy` in `internal/interpreter/environment.go`: BindReference publishes the exact target cell pointer; stagedCopy preserves `readValue`, `writeValue`, and `propertyGetLocation`. These paths do not explain an empty captured index list.
+- [ ] The precise empty-index call boundary is still unlocated. Next inspect the actual `variable.assignValue`/ByRef writeback path and the call-site path that invokes `ReadMemberWithNamedArguments` or `AssignPropertyWithNamedArguments`; establish whether the error 449 comes from the getter, setter, or a second property resolution before changing code. Add a narrow assertion to the existing `class_byref_test.go` only if it can observe the first boundary that loses the index.
+- [ ] Keep the Host typed-object-array CAS ownership mismatch and Class_Initialize cleanup duplication open. Do not add a Release, suppress a cleanup retry, or change attempt-count assertions until the exact owner transition is identified.
+- [ ] Re-run the three focused tests, adjacent Interpreter tests, and full `go test ./... -json -timeout=300s` on the synchronized local checkout. GitHub repository tools cannot execute Go tests; no pass is claimed.
+
+| Work item | Source review / diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Nested aliased indexed Class Property ByRef forwarding | 80% — proxy capture, direct cell forwarding, and staged-copy preservation confirmed; actual getter/setter call boundary still unknown | 0% new fix | 0% | Open; no speculative patch |
+| Host typed-object-array CAS conflict cleanup | 86% — unmatched clone owner still unidentified | 0% new fix | 0% | Open |
+| Class_Initialize duplicate Static/field cleanup | 88% — exact overlapping owner transition still unidentified | 0% new fix | 0% | Open |
+| Focused and full local Go tests | N/A | N/A | 0% | Pending local execution |
+
+No production or test source changed in this pass. No new test file was created. Existing tests remain grouped in `class_byref_test.go`, `class_host_test.go`, and `class_initialize_test.go`. CI/Actions were not consulted.
