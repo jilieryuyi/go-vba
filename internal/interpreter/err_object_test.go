@@ -1591,7 +1591,7 @@ func TestErrorFunctionMapsKnownAutomationHRESULTsToVBACatalog(t *testing.T) {
 		{name: "dispatch type mismatch", expression: "Error(-2147352571)", want: "Type mismatch"},
 		{name: "dispatch division by zero", expression: "Error(-2147352558)", want: "Division by zero"},
 		{name: "class not registered", expression: "Error(-2147221164)", want: "ActiveX component can't create object or return reference to object"},
-		{name: "facility control HRESULT", expression: "Error(-2147221493)", want: "Division by zero"},
+		{name: "facility control HRESULT", expression: "Error(-2146828277)", want: "Division by zero"},
 		{name: "direct VBA number", expression: "Error(440)", want: "Automation error"},
 	}
 	for _, tc := range tests {
