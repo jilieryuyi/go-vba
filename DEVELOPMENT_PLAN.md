@@ -10234,3 +10234,17 @@ No CI/Actions results were consulted.
 | Focused/full Go tests | 0% | Not run in this GitHub editing environment |
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Follow-up: isolate Commit clone-scope retry from owner queues
+
+- [x] Restrict Commit's terminal pre-release retry to partial-Clone rollback scopes. Previously Commit called `retryCleanupStatusMode(true, true)`, which also detached ordinary `pending` and `pendingImmediate` owners. That could retry an old value before its isolated published-owner close (duplicate Release attempts) and consume separately queued cleanup that belongs to explicit `RetryCleanup`.
+- [ ] Verify `TestAutomationOwnedReferenceTransactionCommitCleanupFailureCanBeRetried`, `TestAutomationOwnedReferenceCommitCleanupErrorReportsCommittedState`, and `TestAutomationOwnedReferenceTransactionRetryDoesNotOverlapCommitRelease`; run adjacent transaction cleanup tests and the full Go suite. Tests cannot be executed in the current GitHub editing environment; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Keep Commit's terminal retry limited to partial-Clone scopes | 100% | Code updated; focused tests not run |
+| Runtime transaction cleanup regressions | 80% | Root cause isolated to owner-queue draining during Commit; verification pending |
+| Focused/full Go tests | 0% | Not run in this GitHub editing environment |
+
+No CI/Actions results were consulted.

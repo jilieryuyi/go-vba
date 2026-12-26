@@ -1924,7 +1924,7 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	// Clone scopes and owner wrappers share one acquisition sequence: a
 	// partial Clone created after Begin/Stage is newer than the staged owner
 	// and begin-time snapshots, so retry it before releasing those older owners.
-	_, cloneRetryErr := tx.retryCleanupStatusMode(true, true)
+	_, cloneRetryErr := tx.retryCleanupStatusMode(true, false)
 	// Keep Commit's published-owner cleanup isolated from rejected Stage calls
 	// made re-entrantly by a provider Release callback. Once the original batch
 	// has exited, give those separately queued candidates their own first
