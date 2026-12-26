@@ -161,7 +161,20 @@ func invokeNativeAutomationDispatch(dispatch uintptr, call AutomationInvokeCall,
 	}
 	if byRefErr != nil {
 		_ = clearNativeEXCEPINFO(&exception)
-		return Variant{}, fmt.Errorf("write back successful Invoke ByRef arguments: %w", byRefErr)
+		// A failed Invoke caller-storage callback is terminal for this call:
+		// no caller received the pending output, so release every decoded
+		// ByRef result now instead of leaving transient COM leases alive until
+		// the caller eventually closes the encompassing scope. Explicit
+		// SyncByReferences callers retain their retry behavior; this rollback
+		// is specific to the Invoke boundary.
+		var cleanupErr error
+		for _, reference := range parameters.byReferences {
+			if reference != nil {
+				cleanupErr = errors.Join(cleanupErr, reference.Close())
+			}
+		}
+		cleanupErr = errors.Join(cleanupErr, parameters.CloseTransactions())
+		return Variant{}, errors.Join(fmt.Errorf("write back successful Invoke ByRef arguments: %w", byRefErr), cleanupErr)
 	}
 	if fillErr != nil {
 		_ = clearNativeEXCEPINFO(&exception)
