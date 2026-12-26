@@ -158,6 +158,7 @@ func (c *EvaluationContext) CommitPeekedFileBytes(number int, start int64, count
 	end := start + int64(count)
 	if err := seekVBAStreamStart(file.stream, end); err != nil { return fmt.Errorf("Get: commit Binary cursor: %w", err) }
 	file.lastLoc = end
+	file.binaryLocPreserved = false
 	file.lastGetIncomplete = false
 	return nil
 }
@@ -178,6 +179,7 @@ func (c *EvaluationContext) CommitIncompletePeekedFileBytes(number int, start in
 	if end != size { return fmt.Errorf("Get: incomplete staged Binary read ends at %d, physical EOF is %d", end, size) }
 	if err := seekVBAStreamStart(file.stream, end); err != nil { return fmt.Errorf("Get: commit incomplete Binary cursor: %w", err) }
 	file.lastLoc = end
+	file.binaryLocPreserved = false
 	file.lastGetIncomplete = true
 	return nil
 }
@@ -233,6 +235,7 @@ func (c *EvaluationContext) GetFileBytes(number int, position *int64, count int)
 		// failures retain the prior completed Loc for compatibility.
 		if (physicalEOF || errors.Is(err, io.ErrNoProgress)) && n > 0 {
 			file.lastLoc = start + int64(n)
+			file.binaryLocPreserved = false
 		}
 		// Preserve bytes actually consumed. The caller must still treat the
 		// error as authoritative and must not commit a partial VBA value.
@@ -240,6 +243,7 @@ func (c *EvaluationContext) GetFileBytes(number int, position *int64, count int)
 	}
 	file.lastGetIncomplete = false
 	file.lastLoc = start + int64(len(data))
+	file.binaryLocPreserved = false
 	return data, nil
 }
 
@@ -276,6 +280,7 @@ func (c *EvaluationContext) PutFileBytes(number int, position *int64, data []byt
 	n, err := file.stream.Write(data)
 	if n > 0 && n <= len(data) {
 		file.lastLoc = start + int64(n)
+		file.binaryLocPreserved = false
 	}
 	if n < 0 || n > len(data) {
 		return fmt.Errorf("Put: invalid byte count %d for %d-byte buffer", n, len(data))
@@ -353,6 +358,7 @@ func (c *EvaluationContext) GetFileRecord(number int, record int64) ([]byte, err
 	}
 	file.lastGetIncomplete = false
 	file.lastLoc = record
+	file.binaryLocPreserved = false
 	return data, nil
 }
 
@@ -392,6 +398,7 @@ func (c *EvaluationContext) PutFileRecord(number int, record int64, data []byte)
 	// byte count; the caller still receives that error, but the write happened.
 	if n == len(data) {
 		file.lastLoc = record
+		file.binaryLocPreserved = false
 	}
 	if err != nil {
 		if n > 0 && n < len(data) {
