@@ -165,7 +165,18 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 			if cell == nil {
 				cellIdentity := fmt.Sprintf("dispatch:%T:%v", identity, identity)
 				if baseType == AutomationVTDispatch || baseType == AutomationVTUnknown || automationValueHasOwnedObjectReference(encoded) {
-					cell, err = NewAutomationOwnedReferenceCell(cellIdentity, encoded)
+					// encoded is a borrowed view of the caller's current Variant.
+					// The staging cell must own an independent clone: adopting the
+					// borrowed wrapper would let a later ByRef replacement close
+					// the caller's original COM reference.
+					ownedInitial, cloneErr := CloneOwnedAutomationValue(encoded)
+					if cloneErr != nil {
+						return nil, fmt.Errorf("clone initial ByRef object value: %w", cloneErr)
+					}
+					cell, err = NewAutomationOwnedReferenceCell(cellIdentity, ownedInitial)
+					if err != nil {
+						err = errors.Join(err, CloseOwnedAutomationValue(ownedInitial))
+					}
 				} else {
 					cell, err = NewAutomationReferenceCell(cellIdentity, encoded)
 				}
