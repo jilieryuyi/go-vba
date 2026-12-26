@@ -9279,3 +9279,23 @@ No Go tests were executed through GitHub source access.
 | Interpreter/full-suite verification | 0% | N/A | 0% | Pending |
 
 **Verification boundary:** The source correction is committed, but no Go tests were run through the GitHub source interface. The supplied Random destination mutation and nested Resume failure are not yet explained by the inspected `main` paths; no pass is claimed. CI/Actions remain ignored.
+
+
+### 2026-12-26 follow-up — Keep descriptor-driven Variant-array truncation atomic (reported 336 failures)
+
+- [x] Reproduced the exact accounting path from the reported test: `Prefix` successfully consumes 2 bytes; `Values` is a dynamic Variant array; its element decoder reports `io.ErrUnexpectedEOF` for a recognized Long/Currency descriptor with an incomplete payload. The outer UDT's generic physical-EOF branch then incorrectly returned `offset + consumed == 2`.
+- [x] Restored recursive `vbaUDTStreamLayoutRequiresAtomicDecode` classification for every dynamic array and fixed Variant array, including nested UDT and array-element layouts. If any member fails in such a layout, return `nil, 0, error`, including when the malformed recognized payload wraps `io.ErrUnexpectedEOF`.
+- [x] Preserved the separate physical-EOF prefix behavior for ordinary fixed-layout UDTs without descriptor-driven arrays. This keeps the prior nested fixed-layout Binary EOF contract while preventing dynamic Variant element payloads from being mistaken for record-boundary truncation.
+- [x] Kept coverage in the existing `internal/interpreter/vba_udt_layout_test.go`; no new test file.
+- [ ] Run `TestVBAUDTStreamDynamicVariantArrayRejectsMalformedElementDescriptors` with `-count=1`; verify truncated Long/Currency return consumed 0 in both Random and Binary modes.
+- [ ] Re-run `TestBinaryGetUDTFixedArrayAndNestedUDTTruncationPreservesDestinationAtNonzeroOffset` and ordinary fixed-layout scalar EOF regressions to ensure physical EOF prefix behavior remains intact.
+- [ ] Run adjacent dynamic/fixed Variant-array malformed descriptor matrices, then interpreter package and full local suite. Ignore CI/Actions.
+
+| Work item | Implementation | Source verification | Local verification | Status |
+|---|---:|---:|---:|---|
+| Dynamic Variant recognized-payload rollback | 100% | 100% | 0% | Committed; tests pending |
+| Recursive dynamic/fixed Variant array classification | 100% | 100% | 0% | Committed; tests pending |
+| Ordinary fixed-layout physical EOF prefix | 100% | 100% | 0% | Preserved; regression pending |
+| Interpreter/full-suite verification | 0% | N/A | 0% | Pending |
+
+**Verification boundary:** The source path now returns zero for the reported dynamic Variant-array malformed payloads. GitHub source access cannot execute Go tests; no pass is claimed. CI/Actions remain ignored.
