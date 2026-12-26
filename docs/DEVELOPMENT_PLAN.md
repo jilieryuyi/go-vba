@@ -1,3 +1,24 @@
+## 2026-12-26 — Restore explicit overlap-triggered transaction cleanup handoffs (reported 236 failures)
+
+- [x] Reconciled the new report against current `main`; the three failures exercise two distinct retry contracts: a public `RetryCleanup` overlapping Commit's terminal Release, and a failed partial Clone completing while another StageBatch / rejected Commit is active.
+- [x] Added `retryImmediateAfterTerminalCleanup`: `RetryCleanupStatus` now records a non-blocking request when it observes Commit's active terminal cleanup and a re-entrant immediate owner. After the original isolated batch exits, Commit drains that immediate queue even if the original owner Release failed. Without the overlapping request, the existing failed-owner isolation behavior remains unchanged.
+- [x] Added a narrowly scoped partial-Clone transaction retry when the failed StageBatch observes either a previously rejected Commit (`retryCloneAfterConcurrentCommit`) or another admitted StageBatch (`activeStageBatches > 1`). A lone failed StageBatch still defers its next attempt to explicit `RetryCleanup`; Rollback's terminal quiescence handoff remains separate.
+- [x] Reused `internal/runtime/automation_owned_reference.go` and the existing `internal/runtime/automation_owned_reference_test.go`; no new test files and no assertion changes.
+- [ ] Run the three newly reported tests individually with `-count=1 -v`: `TestAutomationOwnedReferenceCommitMergesReentrantCleanupAcrossConcurrentRetries`, `TestAutomationOwnedReferenceCommitRetainsInflightPartialCloneCleanup`, and `TestAutomationOwnedReferenceFailedStageBatchDoesNotCompleteWhileAnotherBatchIsInFlight`.
+- [ ] Run adjacent boundaries: `TestAutomationOwnedReferenceCommitRetainsReentrantRejectedStageCleanup`, `TestAutomationOwnedReferenceTransactionReentrantStageReleaseFailureIsRetryable`, `TestAutomationOwnedReferenceStageBatchCloneFailureDefersPartialRollbackRetry`, `TestAutomationOwnedReferenceRollbackRetainsInflightPartialCloneCleanup`, and `TestAutomationOwnedReferenceRollbackRetainsInflightPartialCloneCleanup`'s Rollback counterpart(s).
+- [ ] Run `go test ./internal/runtime -count=1`, then `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Commit merges explicitly overlapping re-entrant cleanup | 100% candidate fix | 0% | Committed; focused test pending |
+| Commit retry of in-flight partial Clone after rejected Commit | 100% candidate fix | 0% | Committed; focused test pending |
+| Failed StageBatch retries partial Clone when peer batch is active | 100% candidate fix | 0% | Committed; focused test pending |
+| Lone StageBatch / Rollback retry boundaries | 100% preserved by conditions | 0% | Adjacent regressions pending |
+| Runtime package/full-suite verification | 0% | 0% | Pending |
+
+**Verification boundary:** Source edits committed to `main` as `2cd5a4e6c20ad11e26247bdd65535affd23e97a6` and re-read. No Go tests were executable in this environment, so these are candidate fixes only; no test pass is claimed. CI/Actions remain ignored.
+
+---
 ## 2026-12-26 — Repeated identical runtime report; isolate cleanup-pass ownership before patching
 
 - [x] Reconciled the repeated 238-failure report with current `main` source. It contains the same three assertions and no new stack frame or changed expected behavior as the preceding report.
