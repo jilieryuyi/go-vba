@@ -3748,13 +3748,17 @@ func (s *sourceByRefAliasStage) closeOwned(c *EvaluationContext) error {
 	return result
 }
 
-// indexedExternalPropertyAliasWriteThrough identifies a nested l-value rooted
-// at an indexed external Property Get. Each ByRef assignment to that l-value
-// is an observable Property Put, so it must not be collapsed into the single
-// representative write-back used for ordinary Host-member UDT snapshots.
+// indexedExternalPropertyAliasWriteThrough identifies a setter-backed
+// property l-value. Each ByRef assignment to a property is an observable
+// Property Put/Let, so aliases must keep forwarding to the live property
+// instead of collapsing their writes into a staged representative snapshot.
+// Ordinary storage cells can still use the shared alias staging optimization.
 func indexedExternalPropertyAliasWriteThrough(cell *variable) bool {
 	if cell == nil {
 		return false
+	}
+	if cell.propertyGetLocation {
+		return true
 	}
 	identity := cell.storageIdentity()
 	for identity != nil {
