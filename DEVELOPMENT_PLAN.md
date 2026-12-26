@@ -8727,3 +8727,25 @@ NaN
 | Full local Go suite | Pending focused verification | 0% |
 
 **Commits in this checkpoint:** 03ebe20e (preserve Loc on incomplete Random Get), 3d6a127e (align UDT truncation expectation with completed-record Loc), 7c5520ef (trace named Resume lookup candidates). All target main. No Go test execution or CI result is claimed.
+
+
+## 2026-12-26 — Runtime Stage/Commit cleanup boundaries and UDT Byte compile fix
+
+- [x] Fixed the interpreter package compile error in TestRandomGetUDTStreamTruncationPreservesDestination: the recovered UDT Byte field is read with Uint64(), not Int64(). This is the remaining stale accessor after the earlier Byte assertion correction.
+- [x] StageBatch partial-Clone failure now receives its own one-time transaction retry boundary when no cleanup callback is already in flight. The previous activeStages > 1 condition incorrectly excluded the failing batch itself (activeStages is 1 for a standalone StageBatch), producing only the initial partial-clone Release attempt and skipping the retry expected before releasing earlier successful batch candidates.
+- [x] Commit now rejects while any admitted Stage or StageBatch is still cloning (activeStages != 0), rather than checking only activeStageBatches. This prevents a single Stage's candidate from being published/invalidated while its provider Clone callback remains in flight; the rejected Commit records the retry boundary for the admitted operation.
+- [x] Commit now gives re-entrant rejected Stage candidates their first isolated Release attempt even if cleanup of an older published owner failed. This is not a retry of the older owner: it is the initial cleanup attempt for a newly acquired candidate. A failed candidate remains queued for the caller's explicit RetryCleanup boundary, preserving LIFO order.
+- [ ] Run TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwners, TestAutomationOwnedReferenceCommitRejectsInFlightStage, and TestAutomationOwnedReferenceCommitRetainsReentrantRejectedStageCleanup with -count=1.
+- [ ] Run the interpreter package compile and Random UDT focused tests, then the runtime package tests and full local suite. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Interpreter Byte accessor compile failure | Corrected remaining Int64() use in UDT Byte test | 100% code change; compile unverified |
+| StageBatch partial-Clone retry boundary | Corrected standalone activeStages eligibility | 85% |
+| Commit vs in-flight Stage | Commit now rejects any active Stage/StageBatch | 90% |
+| Reentrant rejected Stage cleanup | Commit performs first isolated attempt independent of older cleanup result | 85% |
+| Random Loc / EOF / cursor | Last completed Loc retained on incomplete Get | 90% |
+| Nested If named Resume | Candidate-source trace committed; execution trace still needed | 55% |
+| Focused and full local tests | Not run in this environment | 0% |
+
+**Commits in this checkpoint:** 762c29e5 (fix recovered UDT Byte test accessor), 14e02b8d (fix StageBatch retry eligibility, Commit in-flight Stage admission, and reentrant rejected-Stage first cleanup attempt). No Go test execution or CI result is claimed.
