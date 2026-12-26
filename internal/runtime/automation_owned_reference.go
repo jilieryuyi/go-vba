@@ -1576,7 +1576,6 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 			// or a terminal quiescence handoff; an overlapping peer StageBatch or
 			// rejected Commit may establish one additional transaction retry below.
 			var cloneErr *AutomationCloneError
-			retryPartialCloneAfterBatch := false
 			if errors.As(err, &cloneErr) && cloneErr != nil && cloneErr.Cleanup != nil {
 				tx.mu.Lock()
 				cloneErr.deferFirstRetry = true
@@ -1584,13 +1583,9 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 				if cleanupInFlightAtAdmission {
 					tx.retryDeferredCloneAtQuiescence = true
 				}
-				// A rejected Commit or a concurrently admitted peer StageBatch
-				// establishes a transaction-level retry boundary for this
-				// failed partial Clone. A lone failed StageBatch still leaves
-				// its second attempt to explicit RetryCleanup.
-				retryPartialCloneAfterBatch = !errors.Is(err, ErrAutomationResourceCleanupPanicked) &&
-					!cloneErr.cleanupPanicked() &&
-					(tx.retryCloneAfterConcurrentCommit || tx.activeStageBatches > 1)
+				// Retry the partial Clone rollback in this failure path before
+				// releasing successful peers. The retained scope remains queued
+				// if this attempt fails, for a later explicit RetryCleanup.
 				if tx.retryCloneAfterConcurrentCommit {
 					tx.retryCloneAfterConcurrentCommit = false
 				}
