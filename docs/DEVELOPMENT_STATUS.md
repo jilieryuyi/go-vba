@@ -2862,3 +2862,10 @@ Latest report: 212 failing tests. The three retained failures identified two foc
 | Full Go suite | Pending | Not run here |
 
 No Go tests were executed through the GitHub source interface. CI/Actions are ignored.
+
+
+## 2026-12-26 — StageBatch cleanup-order comment audit
+
+Reviewed the isolated cleanup and retry paths and corrected two stale comments in `internal/runtime/automation_owned_reference.go`. They now match the actual order: the failed Clone's initial rollback attempt, successful peer cleanup, then the retained partial-Clone retry. The existing multi-panic test also checks both panic causes, one initial attempt per obligation, and one retry per retained obligation.
+
+No behavioral code changed in this follow-up. Focused Runtime/Interpreter tests and package/full-suite verification remain pending; no test pass is claimed. CI/Actions are ignored.
