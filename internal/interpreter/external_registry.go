@@ -217,6 +217,16 @@ func (c *EvaluationContext) registeredExternalMember(object runtime.Object, memb
 						return candidate
 					}
 				}
+				// A projected interface may implement the optional identity
+				// provider interface while having no canonical identity to report
+				// (for example, QueryExternalInterface by an unambiguous name).
+				// Empty is absence of identity evidence, not a negative answer.
+				if len(identityCandidates) > 1 {
+					return nil
+				}
+				if strings.TrimSpace(identityProvider.VBAInterfaceTypeIdentity(identityCandidates[0].TypeName)) == "" {
+					return identityCandidates[0]
+				}
 				return nil
 			}
 			if len(identityCandidates) > 1 {
