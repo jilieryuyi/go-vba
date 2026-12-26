@@ -2079,7 +2079,7 @@ func TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwner
 	}
 	want := []string{"partial-clone", "older-staged-owner", "snapshot-B", "snapshot-A"}
 	if !reflect.DeepEqual(events, want) {
-		t.Fatalf("Commit cleanup events = %v, want %v (newer clone obligation first)", events, want)
+		t.Fatalf("Commit cleanup events = %v, want %v (newer clone obligation first; snapshotA closes=%d clean=%t, snapshotB closes=%d clean=%t; pending owners=%d clone scopes=%d)", events, want, snapshotA.closeCalls, snapshotOwnerA.isClosedAndClean(), snapshotB.closeCalls, snapshotOwnerB.isClosedAndClean(), len(tx.pending), len(tx.pendingCloneCleanup))
 	}
 	if partialClone.closeCalls != 2 {
 		t.Fatalf("partial clone Close calls = %d, want 2 (initial rollback plus Commit retry)", partialClone.closeCalls)
