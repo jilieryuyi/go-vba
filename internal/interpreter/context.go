@@ -7070,7 +7070,7 @@ func formatPrintFileValue(value runtime.Variant) (string, bool, error) {
 		if err != nil {
 			return "", false, err
 		}
-		return text, true, nil
+		return " " + text + " ", true, nil
 	default:
 		converted, err := runtime.CStr(value)
 		if err != nil {
