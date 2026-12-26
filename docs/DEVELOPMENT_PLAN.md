@@ -22819,3 +22819,26 @@ Commits: 9d3f33c61c1d95b1456a3685beb44fdbc0928bdb (implementation), 9f1411661495
 | GetAttr return type | 100% | 100% | 0% | Integer expectation matches VBA semantics |
 | Other 108 failures from latest 111-failure run | 0% — diagnostics omitted | 0% | 0% | Await complete diagnostics |
 | Focused filesystem tests and full go test ./... | N/A | N/A | 0% | Not run in this session; no pass claimed; ignore CI/Actions |
+
+
+## 2026-12-26 — Repeated filesystem diagnostics: verify local checkout before further edits
+
+The subsequent user-local run reports 109 failures and repeats the exact same three filesystem diagnostics from the prior 111-failure run. These diagnostics are inconsistent with the current main branch source:
+- Lock test fixture at current main explicitly sets `access: VBAFileReadWrite`; the reported runtime value `access 0` can only arise from an older/different checkout or a different test copy.
+- Current `TestFilesystemBuiltinsUseInjectedCapability` expects `runtime.IntegerKind` for both GetAttr cases, not Long.
+- Current Kill implementation delegates a plain `fs.ErrNotExist` Stat result to `FileSystemMutator.RemoveFile`; the current regression fixture sets `removeErr: ErrPathNotFound` and asserts that classification.
+- Current main contains commits `9d3f33c6`, `9f141166`, and `91f3e061` implementing these changes.
+
+No additional production patch is justified by this repeated output. First synchronize the local checkout to current main and verify the exact HEAD and worktree before interpreting another test run. The decrease from 111 to 109 failures does not establish that these three diagnostics were executed against current main.
+
+Suggested local checks:
+```bash
+git fetch origin
+git switch main
+git pull --ff-only origin main
+git rev-parse HEAD
+git status --short
+git show HEAD:internal/interpreter/builtin_filesystem_test.go
+```
+
+Then rerun the focused filesystem tests and full suite. Ignore CI/Actions as requested. No tests were run in this session; verification remains 0%. Await the first diagnostics produced by the synchronized checkout.
