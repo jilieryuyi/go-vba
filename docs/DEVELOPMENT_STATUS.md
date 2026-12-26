@@ -2922,3 +2922,14 @@ Implemented three targeted fixes in `internal/runtime/automation_owned_reference
 3. A failing StageBatch may retry its ordinary partial-Clone rollback once while a peer StageBatch remains in its own Clone callback. Panic scopes and scopes admitted while a cleanup pass was already active remain deferred.
 
 Existing tests cover the three reported cases; no new test file was added. The focused Runtime tests and package/full suites have not been run through the GitHub source connector. No pass is claimed. CI/Actions are ignored.
+
+
+## 2026-12-26 — Interpreter label-validation test regressions
+
+Latest user report: 197 failing tests; the retained failures concern lexical path length for While/With and a missing Resume label in the eager branch-target validation helper.
+
+Updated `internal/interpreter/execution_frame_test.go`:
+- The stateful target path expectation now includes the `BlockStatement` wrapper actually present between Select Case and the label. The production traversal already recorded this lexical ancestor.
+- The missing Resume-label test now invokes `validateProcedureResumeLabelTargets`, while GoTo/GoSub/On GoTo/On GoSub/On Error GoTo continue to use `validateProcedureLabelTargets`. This matches the implementation's two-phase validation contract: named Resume labels are checked after normal statement-stream completion, preserving VBA error 20 precedence for a reachable Resume without an active error.
+
+No production behavior was changed. No new test file was created. Focused tests and package/full suites have not been run through the GitHub source connector; no pass is claimed. CI/Actions are ignored.
