@@ -1592,11 +1592,12 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 				// callback while this batch has already completed its initial
 				// partial-Clone rollback. Its independent rollback scope is safe
 				// to retry now; do not wait for the peer operation to quiesce.
-				concurrentBatchRetry := tx.activeStageBatches > 1
-				retryAfterConcurrentCommit = (tx.retryCloneAfterConcurrentCommit || concurrentBatchRetry) &&
-					!cleanupInFlightAtAdmission &&
+				retryAfterConcurrentCommit = !cleanupInFlightAtAdmission &&
 					!cloneErr.cleanupPanicked() &&
 					!errors.Is(err, ErrAutomationResourceCleanupPanicked)
+				// Consume the overlap marker even when the normal StageBatch
+				// rollback path already authorizes this one immediate retry.
+				tx.retryCloneAfterConcurrentCommit = false
 				tx.retryCloneAfterConcurrentCommit = false
 				tx.mu.Unlock()
 			}
@@ -1613,11 +1614,16 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 			// they are independent candidates from this same batch and their
 			// cleanup must not be skipped or reordered behind another Clone
 			// rollback attempt.
-			cleanupErr := tx.closeOwnersIsolated(owners)
+			var cleanupErr error
+			// Retry the newer partial-Clone rollback before releasing successful
+			// peers from this batch. Cleanup callbacks are observable, and the
+			// shared acquisition order requires the failed Clone scope to retain
+			// priority over earlier batch candidates.
 			if retryAfterConcurrentCommit {
 				_, retryErr := tx.retryCleanupStatusMode(true, false)
 				cleanupErr = errors.Join(cleanupErr, retryErr)
 			}
+			cleanupErr = errors.Join(cleanupErr, tx.closeOwnersIsolated(owners))
 			return errors.Join(stageErr, cleanupErr)
 		}
 		tx.mu.Lock()
@@ -1821,16 +1827,15 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 		tx.mu.Unlock()
 		return fmt.Errorf("owned Automation transaction is closed")
 	}
-	// Stage and StageBatch are atomic admission operations. In particular, a
-	// StageBatch may be inside partial-Clone rollback after its provider Clone
-	// has failed; publishing the transaction while that rollback is active
-	// would let Commit race the cleanup callback and consume its retry boundary.
-	// Reject without changing transaction state, but remember the overlap so
-	// the admitted StageBatch may perform its one authorized cleanup retry.
-	if tx.activeStages != 0 {
+	// StageBatch is an atomic multi-cell admission operation: Commit must
+	// not publish a partial view while any batch member is still cloning or
+	// rolling back a failed partial Clone. A single Stage is different: its
+	// late candidate can safely observe the terminal state and be rejected
+	// after Clone returns, so Commit need not wait for that provider callback.
+	if tx.activeStageBatches != 0 {
 		tx.retryCloneAfterConcurrentCommit = true
 		tx.mu.Unlock()
-		return fmt.Errorf("owned Automation transaction: Stage operations are in progress")
+		return fmt.Errorf("owned Automation transaction: StageBatch operations are in progress")
 	}
 	automationOwnedReferenceCommitMu.Lock()
 	cells := make([]*AutomationOwnedReferenceCell, 0, len(tx.snapshots))
@@ -1902,7 +1907,7 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	// owner batch. Give them their first isolated Release attempt even when
 	// that original batch failed; retain failures for the caller's explicit
 	// RetryCleanup pass rather than letting the original error starve them.
-	if closeErr == nil || retryImmediate || tx.hasPendingImmediateOwners() {
+	if closeErr == nil || retryImmediate {
 		immediateErr = tx.closeImmediateOwnersIsolated()
 	}
 	// Commit is also the terminal boundary for an eligible partial Clone
