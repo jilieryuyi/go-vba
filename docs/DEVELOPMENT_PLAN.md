@@ -502,3 +502,26 @@ The latest local report is again `go test ./... -json -timeout=300s` exiting 1 w
 | Focused and full local verification | Not executed in this session | 0% |
 
 No Go production or test source was changed. The diagnostic script change is not claimed as the root-cause fix and has not yet been executed on Windows. No Go test pass is claimed.
+
+
+## 2026-12-27 — Continue from the current zero-output test-diagnostic handoff
+
+- [x] Verify repository metadata: default branch is `main`, and the connected account has push permission.
+- [x] Verify the latest remote checkpoint before this plan update: `f6d787968c6164cb1f158952da3dcb96f43bed47`.
+- [x] Re-read the active development plan, status record, and `scripts/diagnose-go-tests.ps1`; retain the existing staged diagnostic workflow rather than creating another script.
+- [x] Confirm the latest known local report remains `go test ./... -json -timeout=300s` exiting 1 with zero captured failing test cases and zero retained output. This report does not identify a Go package, compiler error, test, panic, signal, or timeout.
+- [x] Keep the ParamArray planner, Property Get/UDT ownership, Runtime StageBatch cleanup, and Windows WAL marker work items in their existing source/test files; do not duplicate test files.
+- [ ] Obtain the diagnostic ZIP from the exact Windows checkout, or at minimum `checkout.log`, `diagnostic-summary.txt`, and the first failed stage's raw `.stdout.log`, `.stderr.log`, and `.exit` files.
+- [ ] Compare that checkout's `git rev-parse HEAD` and `git status --short` with current `origin/main`; inspect the first failed diagnostic stage before changing code.
+- [ ] Fix only a failure reproduced by the raw logs, adding regression coverage to the existing test file for the affected module.
+- [ ] Run the focused regression, affected package, and full local Go suite; record command, platform, exit code, and actual test output.
+
+| Work item | Repository preparation | Local evidence / verification | Progress |
+|---|---:|---:|---:|
+| Main-branch and plan reconciliation | Complete | Remote state verified | 100% |
+| Existing staged diagnostic workflow | Complete | Local Windows execution pending | 100% / 0% |
+| Classify zero-output exit 1 | Workflow ready | Raw logs unavailable | 0% |
+| Evidence-based source/test correction | Not started | No actionable failure evidence | 0% |
+| Focused, package, and full local verification | Commands prepared | Not verified in this session | 0% |
+
+No production or test code is changed in this checkpoint: the available failure summary is unchanged and contains no actionable source-level evidence. No Go test pass is claimed. Ignore all CI/Actions results; only local execution evidence is relevant.
