@@ -1875,8 +1875,9 @@ func TestArrayBuiltinTransfersSuccessfulObjectArgumentsToResult(t *testing.T) {
 		t.Fatalf("read Array result element: %v", err)
 	}
 	object, err := element.Object()
-	if err != nil || object == source {
-		t.Fatalf("Array result element = %p, err=%v; want an independently retained object reference", object, err)
+	closeElementErr := runtime.CloseOwnedObjectReferences(element)
+	if err != nil || object == source || closeElementErr != nil {
+		t.Fatalf("Array result element = %p, object err=%v, close err=%v; want an independently retained object reference", object, err, closeElementErr)
 	}
 	if state.clones < 2 {
 		t.Fatalf("object reference clone count before result cleanup = %d, want environment and Array ownership clones", state.clones)
