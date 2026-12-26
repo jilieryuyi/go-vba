@@ -15006,3 +15006,20 @@ Latest user report: `go test ./... -json -timeout=300s` exits 1 with zero captur
 | Full-suite regression verification | Pending diagnosis | N/A | Pending | Not started |
 
 No production code or test expectations changed in this entry. Remote GitHub editing cannot execute the repository's Go toolchain; no test pass is claimed.
+
+
+## 2026-12-27 — Align diagnostic capture with the Windows recovery-root regression
+
+- [x] Review the committed diagnostic script and replace its stale ParamArray-focused probe with the currently reported `TestWindowsRecoveryLeaseMarkerRootRejectsReplacement` probe.
+- [x] Expand captured toolchain environment to include `GOTOOLDIR` and `GOCACHE`, alongside GOOS/GOARCH and module/proxy settings.
+- [x] Keep package listing, compile-only, focused regression, and unfiltered full-suite commands as separate logs with separate exit-code files.
+- [ ] Run the script on the affected Windows checkout and inspect the first concrete error.
+- [ ] Apply only the correction supported by that diagnostic; rerun the focused Windows test and full suite locally. Ignore CI/Actions.
+
+| Work item | Script update | Local execution | Status |
+|---|---:|---:|---|
+| Toolchain/environment capture | Complete | Pending | Ready for local run |
+| Windows recovery-root focused probe | Complete | Pending Windows host | Ready for local run |
+| Root-cause correction | Not started | Pending diagnostics | Blocked |
+
+The script change improves evidence collection only; it does not change runtime behavior or test expectations. No Go tests were executed in this remote editing session.
