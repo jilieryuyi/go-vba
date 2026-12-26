@@ -10366,3 +10366,24 @@ Latest local test report supplied by the user remains 157 failures (CI/Actions i
 | Focused and full Go tests | N/A | 0% | 0% | Pending |
 
 **Commits:** `2f0db9a0d2b2200c0d93bb48a8a37396bf49963a` (introduce the separate argument-owner drain); `c98bf75f1d678b6cbfc89c0c26b49903ed0afe94` (place the drain after Static subtree cleanup in `finishDisposeUnderGuard`).
+
+
+## 2026-12-26 — Runtime retry ordering and Static reset admission
+
+Latest user-provided local report: 158 failing tests in `go test ./... -json -timeout=300s`; the three retained failures are the runtime owned-reference retry order, transaction Commit cleanup order after a failed StageBatch partial Clone, and module Static reset during a procedure. CI/Actions results are ignored.
+
+- [x] `AutomationOwnedReferenceCell.retryCleanupStatus`: when an older owner fails and a Release callback enqueues a newer reentrant owner, stop the current explicit retry. Restore failed older owners/scopes ahead of the reentrant queue in acquisition order so the next explicit retry releases the newest owner first. Do not consume the reentrant owner in the failing pass.
+- [x] `AutomationOwnedReferenceTransaction.Commit`: if a StageBatch partial Clone rollback scope remains pending, do not publish the prior staged set as if the failed atomic batch had succeeded. Retry the newer partial-Clone scope first, then release still-private staged owners and begin-time snapshots in reverse acquisition order.
+- [x] `EvaluationContext.beginModuleStaticReset`: retain atomic active-frame counters while honoring legacy `executeDepth` and `callDepth` admission markers used by internal execution adapters.
+- [ ] Verify the three reported tests locally with `-count=1`; then run runtime and interpreter package tests and the full suite. No local Go test result is available from the GitHub editing environment.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Reentrant owned-cell retry boundary | 100% | 100% | 0% | Implemented; tests pending |
+| Failed StageBatch Commit rollback ordering | 100% | 100% | 0% | Implemented; tests pending |
+| Static reset legacy execution-depth admission | 100% | 100% | 0% | Implemented; tests pending |
+| Constructor ByVal argument cleanup | 100% | 100% | 0% | Implemented; tests pending |
+| Concurrent class roots: invocation-local context frame | 90% | 0% | 0% | Open |
+| Focused and full Go tests | N/A | 0% | 0% | Pending |
+
+**Commits:** `b8c3b950efe8d6d68527534ebda87a0e72854a13` (reentrant retry boundary); `cdf4d475102bd9f19d016ed703fe8010cb80e847` (failed-batch Commit rollback); `2730894b5b9dac7bb1b2eff0141356271e62ca4e` (Static reset execution-depth guard).
