@@ -1,3 +1,27 @@
+## 2026-12-27 — Make compile-only diagnostics genuinely non-executing
+
+Static review found that the diagnostic script labeled `go test -x ./... -run ^$` as compile-only. That command still launches test binaries and runs package initialization and `TestMain`, so startup/runtime failures could be misclassified as compile failures.
+
+- [x] Replace the single `go test -run ^$` stage with test-package discovery via `go list -f`.
+- [x] Compile each package's test binary separately with `go test -c -o`; this does not execute the test binary.
+- [x] Keep each package's compile exit code and stdout/stderr in the existing diagnostic output directory; remove generated binaries after each compile to avoid bloating the ZIP.
+- [x] Preserve the preflight gate so no behavioral test runs if package discovery or any compile-only build fails.
+- [ ] Review the updated PowerShell syntax and run the script on the exact local Windows checkout.
+- [ ] Inspect the first failed stage's raw stdout/stderr/exit files; only then make any source-level correction.
+- [ ] After preflight succeeds, run focused regressions, affected packages, and the full local suite. Ignore CI/Actions.
+
+| Work item | Repository implementation | Local execution | Progress |
+|---|---:|---:|---:|
+| Non-executing per-package test compilation | 100% committed | 0% | Implemented; awaiting Windows run |
+| Stage-level failure isolation and log capture | 100% committed | 0% new evidence | Ready |
+| Root cause of prior exit-1 / zero-test report | 0% | 0% | Still unknown |
+| Evidence-based source/test correction | 0% | 0% | Not justified |
+| Focused, package, and full-suite verification | Prepared | 0% | Pending |
+
+No production code or test expectations were changed. Tests remain grouped in their existing module files. No Go test pass is claimed. CI/Actions are ignored.
+
+---
+
 ## 2026-12-27 — Repeated full-suite exit 1 with no captured failing tests
 
 The latest supplied local result is again `go test ./... -json -timeout=300s`, exit 1, with zero failing test cases and zero retained output. It adds no raw Go stdout/stderr, package name, compiler diagnostic, signal, or timeout evidence. This is not sufficient to identify a source-level regression.
