@@ -1907,3 +1907,7 @@ Important newly verified contract conflict:
 - Existing focused regressions to run: `TestAutomationOwnedReferenceStageBatchCloneFailureDefersPartialRollbackRetry`, `TestAutomationOwnedReferenceTransactionStageBatchRetainsMixedCloneRollbackAndOwnerCleanup`, `TestAutomationOwnedReferenceTransactionStageBatchCloneRollbackPanicIsRetryable`, and `TestAutomationOwnedReferenceTransactionStageBatchRetainsMultipleCleanupPanics`.
 - Coverage gap to check/add: concurrent Commit rejected while StageBatch is cloning, followed by an ordinary partial-Clone cleanup error; this is the only path still allowed an immediate transaction-level retry.
 - No Go tests were executed through the GitHub source interface. Run focused Runtime tests, overlapping cleanup regressions, then package/full suite. Ignore CI/Actions.
+
+
+- Added `TestAutomationOwnedReferenceStageBatchRetriesOrdinaryPartialCloneAfterRejectedCommit` in the existing `automation_owned_reference_test.go`; it synchronizes a rejected Commit against a blocked initial partial-Clone cleanup and checks the one authorized retry. Commit: `2917e00e7fe557dc02266323e5682e68221c3f4b`.
+- Run this new regression alongside the four StageBatch explicit-retry/panic regressions. It is source-reviewed only; no local test pass is claimed.
