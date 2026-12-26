@@ -267,6 +267,20 @@ func (c *EvaluationContext) closeTrackedEnvironmentAs(environment *Environment, 
 		}
 		return err
 	}
+	// A tracked child must be discharged before its parent Environment.
+	// Register both tokens at the point the child enters tracked teardown so
+	// the parent token exists even when the child's first Close attempt fails.
+	if parent := environment.parent; parent != nil {
+		parentToken, parentErr := c.resolveEnvironmentCleanupToken(parent, cleanupOwnerEnvironment, true)
+		if parentErr != nil {
+			return fmt.Errorf("register parent Environment cleanup dependency: %w", parentErr)
+		}
+		if parentToken != nil && token != nil {
+			if dependencyErr := c.cleanupDependencies.AddCleanupDependency(token, parentToken); dependencyErr != nil {
+				return fmt.Errorf("link child Environment cleanup before parent: %w", dependencyErr)
+			}
+		}
+	}
 	if err := requireCleanupTokenReady(token, "Environment"); err != nil {
 		return err
 	}
