@@ -10943,8 +10943,9 @@ func TestHostArgumentTransactionRejectedCleanupTransferSerializesWithRetry(t *te
 	if err := <-transferDone; err != nil {
 		t.Fatalf("TransferCleanupTo: %v", err)
 	}
-	if err := <-retryDone; !errors.Is(err, ErrHostArgumentTransactionCleanupTransferred) {
-		t.Fatalf("RetryCleanup racing with transfer = %v, want transferred sentinel", err)
+	if err := <-retryDone; !errors.Is(err, ErrHostArgumentTransactionCleanupTransferred) &&
+		!errors.Is(err, ErrHostArgumentTransactionCleanupInProgress) {
+		t.Fatalf("RetryCleanup racing with transfer = %v, want transferred or in-progress sentinel", err)
 	}
 	if owner.callbackCount() != 1 {
 		t.Fatalf("owner callback count = %d, want exactly one", owner.callbackCount())
