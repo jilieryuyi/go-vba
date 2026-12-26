@@ -244,21 +244,28 @@ func (c *EvaluationContext) evaluateBuiltinFunction(name string, arguments []*as
 
 	for i, argument := range arguments {
 		if argument == nil || argument.Value == nil || argument.Name != "" {
+			cleanupErr := c.closeTemporaryVariants(values)
+			argumentsClosed = true
 			return runtime.Variant{}, true, errors.Join(
 				fmt.Errorf("%w: %s accepts positional arguments only", ErrUnsupportedArgument, name),
-				c.closeTemporaryVariants(values),
+				cleanupErr,
 			)
 		}
 		value, err := c.Evaluate(argument.Value)
 		if err != nil {
-			return runtime.Variant{}, true, errors.Join(err, c.closeTemporaryVariants(values))
+			cleanupErr := c.closeTemporaryVariants(values)
+			argumentsClosed = true
+			return runtime.Variant{}, true, errors.Join(err, cleanupErr)
 		}
 		values = append(values, value)
 	}
 
 	value, invokeErr := function(values)
 	if invokeErr != nil {
-		return runtime.Variant{}, true, errors.Join(invokeErr, c.closeTemporaryVariants([]runtime.Variant{value}), c.closeTemporaryVariants(values))
+		valueCloseErr := c.closeTemporaryVariants([]runtime.Variant{value})
+		argumentCloseErr := c.closeTemporaryVariants(values)
+		argumentsClosed = true
+		return runtime.Variant{}, true, errors.Join(invokeErr, valueCloseErr, argumentCloseErr)
 	}
 
 	// A builtin may return a value derived from one of its arguments (IIf,
