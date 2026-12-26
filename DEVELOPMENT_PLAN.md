@@ -6997,7 +6997,6 @@ No production or test code was changed in this follow-up. No test pass is claime
 | Owned-reference initial Close duplicate cleanup | In progress; local-vs-main source reconciliation needed | 60% |
 | Production fixes and regression tests | Not started | 0% |
 | Local focused/package/full verification | Not available in GitHub editing session | 0% |
-
 No production or test code was changed in this follow-up because the supplied local compiler diagnostics are not present in the current remote-main source. No test pass is claimed. CI/Actions are ignored.
 
 ### Follow-up report: 255-failure baseline and Random UDT fixture correction (2026-12-25)
@@ -12184,3 +12183,10 @@ Latest user-provided local result: `go test ./... -json -timeout=300s` timed out
 | CI/Actions | Explicitly ignored | Out of scope |
 
 **Verification boundary:** GitHub editing tools cannot execute Go tests. Commits above are committed to `main`, but this round's production cleanup change remains unverified until the focused local tests run. No test pass is claimed.
+
+### AF. Avoid ownerless ByRef placeholder clones
+
+- [x] Final ownership pass found one additional clone: `bindHostMemberArgumentsWithReferenceSlots` cloned each ByRef snapshot into a placeholder `procedureArgument`, but `invokeNamedProcedure` replaced that placeholder with a staged reference-backed cell before invocation. The placeholder clone therefore had no cleanup owner.
+- [x] Changed the reference-slot branch to return an empty placeholder. The staged-cell path remains responsible for the actual ByRef value and owns its cleanup.
+- Commit: `b1002566` (`fix(interpreter): avoid cloning Host ByRef placeholder values`).
+- [ ] Focused and full local tests remain pending; no test pass is claimed.
