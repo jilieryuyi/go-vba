@@ -48,3 +48,16 @@ go test ./... -json -timeout=300s
 Continue from the ParamArray argument-binding workstream. If the focused tests pass, inspect the next complete local failure set and fix the next shared root cause across source and Host paths where applicable. Do not infer the nine omitted earlier failures from the retained cases. If the test command again exits before emitting test events, capture raw stdout/stderr, go version, go env GOCACHE, git status --short, and the exact HEAD; distinguish compilation, package loading, resource exhaustion, and test execution.
 
 CI/Actions are explicitly out of scope per the user. No Go tests were executed by the remote repository editor, so no test pass is claimed.
+
+## 2026-12-27 — Correct ParamArray named fixed-argument implementation
+
+A fresh review of current `main` found that the blanket named-argument rejection was still present in `planArgumentPositions`, despite the earlier handoff claiming it had been removed. The existing Host and source/Host parity tests also still expected all named fixed parameters to fail. The previous implementation/status claim was therefore inaccurate.
+
+- [x] Removed only the blanket rejection for named arguments on procedures that declare ParamArray.
+- [x] Retained the normal named-slot resolver, including case-insensitive fixed-parameter mapping and the dedicated rejection when the name resolves to the ParamArray slot.
+- [x] Updated the existing `internal/interpreter/argument_binding_test.go` cases: one and multiple named fixed parameters are accepted; named Optional Variant Missing is accepted; Missing on a Host reference remains rejected as `ErrArgumentNotOptional`; unknown names retain `ErrNamedArgumentNotFound`; named ParamArray remains rejected.
+- [x] Kept source and Host cases on the shared planner and parity test; no new test file was added.
+- [ ] Run `TestPlanHostProcedureArgumentPositionsSharesProcedureRules` and `TestSourceAndHostArgumentPlanningStayInLockstep` locally.
+- [ ] Run the interpreter package and full local Go suite after resolving the zero-test command failure. Ignore CI/Actions.
+
+Implementation and test edits are committed on `main`; this remote editing integration cannot execute Go tests. No test pass is claimed. The previous section's claim that this fix and its updated expectations were already present is superseded by this correction.
