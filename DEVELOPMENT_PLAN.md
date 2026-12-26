@@ -1,7 +1,7 @@
 ## 2026-12-26 — Fix nested Resume label snapshot and scalar UDT rollback
 
 - [x] Recorded the new user-reported local baseline: 256 failures; latest visible failures are `TestResumeLabelTargetsNestedIfLabel` and zero-byte/truncated-Byte Random/Binary UDT decode. CI/Actions are ignored.
-- [x] Fixed named Resume recovery snapshot capture: pin the immutable procedure statement stream on every active error-handler entry, not only when the handler label itself is nested. This preserves procedure-wide nested If labels after the handler replaces the live frame stream with its handler tail.
+- [x] Fixed named Resume recovery snapshot capture: refresh the immutable procedure statement stream from the active procedure frame on every error-handler entry, not only when the handler label itself is nested; this also replaces stale snapshots borrowed from an enclosing activation. This preserves procedure-wide nested If labels after the handler replaces the live frame stream with its handler tail.
 - [x] Made UDT stream field decode failures uniformly atomic: removed the special-case return of a previously consumed member prefix on `io.ErrUnexpectedEOF`. This also fixes a missing Byte payload at the next field boundary, where `len(remaining)==0` had incorrectly returned consumed=4. Binary shares the decoder path.
 - [x] Removed imports and obsolete local state made unused by the atomic rollback change. Reused existing regression tests; no test file proliferation or weakened assertions.
 - [ ] Run `TestResumeLabelTargetsNestedIfLabel` and adjacent nested Resume/GoSub label tests locally; if it still fails, inspect the active frame's procedure snapshot at handler entry and named Resume resolution.
@@ -20,7 +20,8 @@
 
 Commits on `main` in this pass:
 - `dbceb7ed` — make scalar UDT decode failures atomic, including an absent next Byte member.
-- `129ad875` — preserve procedure-wide labels for named Resume from a top-level handler.
+- `129ad875` — initially pin procedure-wide labels for named Resume from a top-level handler.
+- `dfe57807` — refresh the snapshot from the active procedure frame even when a stale non-empty snapshot already exists.
 - `7088533a` — remove unused decoder imports.
 - `2a9e4ad4` — remove obsolete decoder atomicity local.
 
