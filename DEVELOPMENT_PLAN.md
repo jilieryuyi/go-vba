@@ -1,3 +1,30 @@
+## 2026-12-26 — Validate provider positions and preserve Random Loc across Seek
+
+Latest user test report: `go test ./... -json -timeout=300s` reports 61 failures; only the latest three are available. The visible failures are negative provider positions bypassed by Random/Binary fast paths in EOF and Loc, plus Random Loc being changed by Seek before any successful Get/Put.
+
+### BA. File position query and Random Loc semantics
+
+- [x] `EOF` now calls `seekVBAStreamCurrent` before the Random/Binary `lastGetIncomplete` fast path. This preserves mode-specific EOF semantics while rejecting invalid negative provider positions.
+- [x] `Loc` now validates the provider's current position before returning the last-I/O Loc value for Random/Binary modes.
+- [x] `SeekFileRecord` no longer initializes `lastLoc` from the selected record. A Seek only repositions the stream; Random Loc remains zero until a successful Get/Put establishes a completed record. Updated the API comment to match.
+- Commits: `d37471ff1085577257b97f6b19a630b539dd3745` (EOF/Loc provider validation), `9eb3ef82ecc78998f792650860615326b00fb658` (Random Loc not modified by Seek), `5d0d53f7250d7820ee2eae25635100c79b0b3d8a` (Loc documentation).
+
+### Verification and remaining work
+
+- [ ] Run focused tests: `go test ./internal/interpreter -run 'TestFilePositionQueriesRejectNegativeProviderPositions|TestRandomLOFEOFAndPositionQueriesAtPartialAndBeyondEOF' -count=1`.
+- [ ] If focused tests pass, run `go test ./... -json -timeout=300s` and provide the next retained failures.
+- The other 58 failures in the latest report are omitted; they cannot be diagnosed from the available output. Do not infer their causes.
+- No Go tests were run in this GitHub editing session. No pass is claimed. CI/Actions remain explicitly ignored.
+
+| Work item | Source change | Verification | Progress |
+|---|---|---|---:|
+| Negative provider position in EOF | Validate current stream position before mode-specific return | Focused test pending | Code 100%; tests 0% |
+| Negative provider position in Loc | Validate current stream position before returning last-I/O Loc | Focused test pending | Code 100%; tests 0% |
+| Random Loc after Seek | Seek no longer publishes a completed-I/O record | Focused test pending | Code 100%; tests 0% |
+| Other 58 reported failures | Full diagnostics unavailable | Pending | 0% |
+
+---
+
 ## 2026-12-26 — Correct sequential Line Input fixtures and Spc Width wrapping
 
 ### Findings and changes
