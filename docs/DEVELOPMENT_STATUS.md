@@ -2972,3 +2972,14 @@ Changes committed to `main`:
 - `class_runtime.go`: defer reentrant `ReleaseObject` teardown while class procedures are active; close event ingress immediately, then dispose at the final invocation exit. Direct `dispose()` remains strict and still reports active invocations.
 
 Source-level checks confirm all three edits are present. Go tests were not executable through the GitHub connector; no test pass is claimed. Next run focused tests, then package and full suites. Ignore CI/Actions.
+
+
+## 2026-12-26 — Property Set / UDT object-reference regression assertions
+
+- Fixed three false-negative regression assertions in the existing interpreter test files. The shared `environmentOwnedObjectState.clones` field represents outstanding live AddRef clones and is decremented on successful `Close`; `releases` is cumulative. The old tests incorrectly compared these unlike quantities.
+- `property_test.go`: failed binding and Resume Next cases now require one live source-variable reference before Context.Close and zero outstanding references afterward.
+- `udt_test.go`: rejected Property Get assignment now requires the live-reference count to return to its pre-assignment value, preserves subsequent source-property readability, and requires zero outstanding references after teardown.
+- `environment_test.go`: documented the fixture counter semantics.
+- No production code changed; the supplied failures were caused by incorrect test accounting. Tests have not been executed in this GitHub editing environment. CI/Actions ignored.
+
+Commits: `8d174546`, `fef8b8d9`, `30c21e44`, `f08a9838`.
