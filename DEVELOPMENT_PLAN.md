@@ -13505,3 +13505,22 @@ The latest report (52 failures; three shown) revealed a parser contract defect i
 | Other 49 failures | 0% diagnosed | Need complete diagnostics |
 
 Commits: `bc5af4c27fb19f06f6b57d26de7aa6f1238e8c5e` and `bfc90ecd0888d3ada97a5d078013ba7cb5b0ac36`. No Go tests were executed remotely. Run focused tests for `TestInputUnquotedStringConsumesThroughCommaAcrossPhysicalLines`, `TestInputUnquotedStringRequiresCommaTerminator`, `TestInputNumericFieldRequiresTerminatingCharacter`, and `TestSeekFileNumberClearsPendingInputState`; then rerun the full suite. CI/Actions remain excluded.
+
+
+## 2026-12-26 — Input rewind-failure fixture routing
+
+The latest report (51 failures; three shown) was compared with the actual remote `main` source at `548f6383fd55d050be9175dd8ce942d42e4fe26a`. Two reported failures still describe pre-fix source: the multiline unquoted parser in remote `context.go` already reads CR/LF as payload through comma, and the numeric-followed-by-string fixture already ends in `17,tail,`. The Seek fixture likewise contains `abc\\n`. These results indicate the local test checkout/output is not testing the current remote source.
+
+One additional genuine test-fixture defect was found: `failingRewindFileSystem` overrode `OpenFile` but not `OpenFileWithLock`. The context opens through the lock-aware API, so the promoted memory filesystem method bypassed the injected failing stream. Added an explicit `OpenFileWithLock` implementation that delegates through the wrapper-producing `OpenFile`, matching the established host-failure fixture pattern. Removed the obsolete unquoted subcase from `TestInputFieldPropagatesCarriageReturnLookaheadRewindFailure`: after the comma-delimited multiline behavior change, unquoted fields no longer perform CR lookahead/rewind; the quoted case still exercises that path.
+
+### Progress / verification
+
+| Item | Implementation | Local test verification |
+|---|---:|---:|
+| Unquoted multiline field parser | 100% | Pending; reported failure conflicts with remote source |
+| Numeric-followed-by-string terminator fixture | 100% | Pending; reported failure conflicts with remote fixture |
+| Seek fixture newline | 100% | Pending; reported failure conflicts with remote fixture |
+| Quoted CR lookahead rewind injection | 100% fixture routing | Pending |
+| Other 48 failures | 0% diagnosed | Need complete diagnostics from current HEAD |
+
+Commit: `bde2daf63268a099ef3ec6614a66edc994cdf0e6`. No tests were executed in this environment. After syncing, run the focused Input tests and confirm `git rev-parse HEAD` is at least the commit above. If any listed old failures remain, capture the tested HEAD and `git diff` alongside the focused output. CI/Actions remain excluded.
