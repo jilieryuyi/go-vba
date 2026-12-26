@@ -10332,3 +10332,20 @@ No CI/Actions results were consulted.
 | Focused/full Go tests | 0% | Not run in this GitHub editing environment |
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Follow-up: keep parent fields behind Static retries and defer newly failed termination arguments
+
+- [x] Gate parent field cleanup on all remaining procedure Static scopes, not only initialized instances. This preserves child-before-parent ordering for ordinary disposal and synthetic/internal instances. Constructor rollback is explicitly marked and retains its separate best-effort policy for independent field owners.
+- [x] Do not retry temporary ByVal argument cleanup created by a failing \`Class_Terminate\` in the same disposal pass. Its failure is retained on the instance and retried on the next explicit disposal pass, preventing the first pass from consuming the transient failure and incorrectly marking the instance disposed.
+- [ ] Verify \`TestClassTerminateCreatesStaticLocalAndCleanupRetriesWithoutReentry\`, \`TestClassInstanceMultipleStaticScopesRetryIndependentlyInDeterministicOrder\`, \`TestClassInstanceStaticCleanupFailureRetainsParentForRetry\`, and constructor rollback aggregation/order tests.
+- [ ] Run focused and full Go tests when an execution environment is available. Tests not run here; no pass claimed. Ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Static child-before-parent cleanup gate | 100% | Code updated; tests not run |
+| Constructor rollback best-effort field cleanup | 100% | Explicit rollback policy added; tests not run |
+| Defer termination-created temporary cleanup retry | 100% | Code updated; tests not run |
+| Focused/full Go tests | 0% | Not run in this GitHub editing environment |
+
+No CI/Actions results were consulted.

@@ -693,6 +693,7 @@ type classInstance struct {
 	byRefRecoveryActive      bool
 	byRefRecoveryClosing     bool
 	initialized              bool
+	constructorRollback      bool
 	terminating              bool
 	terminationDone          bool
 	disposed                 bool
@@ -1836,6 +1837,9 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 	defer func() {
 		c.Variables, c.Options = previousVariables, previousOptions
 		if !constructed {
+			// Constructor rollback has a distinct cleanup policy: attempt
+			// independent field owners even when a procedure Static scope fails.
+			instance.constructorRollback = true
 			// Field declaration and Class_Initialize can fail after the
 			// instance has acquired owned references or event subscriptions.
 			// Preserve cleanup failures alongside the construction failure so
@@ -4777,7 +4781,7 @@ func (o *classInstance) finishDispose() error {
 	if err := o.beginHostByRefRecoveryShutdown(); err != nil {
 		return err
 	}
-	return o.finishDisposeUnderGuard()
+	return o.finishDisposeUnderGuard(false)
 }
 
 // closeClassEnvironment contains a panic from one owned Environment so a
@@ -4825,7 +4829,7 @@ func closeClassEnvironmentLocals(environment *Environment, description string) (
 	return err
 }
 
-func (o *classInstance) finishDisposeUnderGuard() error {
+func (o *classInstance) finishDisposeUnderGuard(deferTemporaryArgumentRetry bool) error {
 	if o == nil {
 		return nil
 	}
@@ -4871,8 +4875,10 @@ func (o *classInstance) finishDisposeUnderGuard() error {
 
 	var cleanupErr error
 	cleanupErr = errors.Join(cleanupErr, detachErr)
-	if err := o.retryTemporaryArgumentCleanup(); err != nil {
-		cleanupErr = errors.Join(cleanupErr, err)
+	if !deferTemporaryArgumentRetry {
+		if err := o.retryTemporaryArgumentCleanup(); err != nil {
+			cleanupErr = errors.Join(cleanupErr, err)
+		}
 	}
 	// Procedure Static scopes are children of the instance field scope.
 	// Tear them down first so the parent does not report pending children and
@@ -4928,7 +4934,7 @@ func (o *classInstance) finishDisposeUnderGuard() error {
 	// rollback is different: Class_Terminate never ran, so independent fields
 	// must still be released even when a Static cleanup failed.
 	staticCleanupPending := len(o.staticLocals) != 0
-	preserveFieldsForStaticRetry := o.initialized && staticCleanupPending
+	preserveFieldsForStaticRetry := staticCleanupPending && !o.constructorRollback
 	if fields != nil && !newStaticScopesRemaining && !preserveFieldsForStaticRetry {
 		if err := closeClassEnvironmentLocals(fields, fmt.Sprintf("release fields of %s", o.className())); err != nil {
 			cleanupErr = errors.Join(cleanupErr, err)
@@ -5174,7 +5180,7 @@ func (o *classInstance) disposeUnderPanicBoundary(retainOnPanic bool) error {
 	alreadyDisposed := o.disposed
 	o.referenceMu.Unlock()
 	if alreadyDisposed {
-		return o.finishDisposeUnderGuard()
+		return o.finishDisposeUnderGuard(false)
 	}
 	var terminationErr error
 	if o.initialized && !o.terminationDone {
@@ -5227,7 +5233,7 @@ func (o *classInstance) disposeUnderPanicBoundary(retainOnPanic bool) error {
 	if err := o.requireHostByRefRecoveryDrained(); err != nil {
 		return errors.Join(terminationErr, err)
 	}
-	return errors.Join(terminationErr, o.finishDisposeUnderGuard())
+	return errors.Join(terminationErr, o.finishDisposeUnderGuard(terminationErr != nil))
 }
 
 // ReleaseObject deterministically releases a GoVBA class instance and runs its
