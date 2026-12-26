@@ -1,3 +1,40 @@
+## 2026-12-26 — Preserve Binary Loc across rejected Seek and provider recovery
+
+Latest user-provided local run: `go test ./... -json -timeout=300s` failed with 59 tests; the retained failures include Variant non-numeric String Seek and both Boolean Seek cases. The relevant state-transition defects have now been corrected on remote `main`.
+
+- [x] **Source-level Seek coercion:** `executeSeekFile` evaluated the position and called `runtime.CLng` before `SeekFileNumber`. When either step failed, the lower-level Seek guard was never reached. The source-level handler now preserves the last confirmed Binary Loc on all rejected explicit Seek paths, including conversion, range, and delegated Seek errors. Successful Seek retains the existing cursor publication behavior.
+- [x] **EOF-triggered provider recovery:** a recoverable Binary provider cursor-query failure in `EOF` returned the saved Get/EOF state but did not freeze Binary Loc. EOF now sets `binaryLocPreserved` on that path, so a later healthy provider cursor cannot replace the last confirmed logical Loc.
+- [x] Added `TestBinaryEOFProviderFailurePreservesLocAcrossRecovery` to the existing `internal/interpreter/get_put_file_test.go`; no new test file was created.
+- [x] Updated `DEVELOPMENT_PLAN.md` with root-cause findings, code status, test status, and the remaining verification sequence.
+
+### Commits on main
+
+- `740ef98b` — preserve Binary Loc on rejected Seek coercion.
+- `5a03642d` — preserve Binary Loc on EOF provider failure.
+- `79367d80` — add EOF/provider recovery regression.
+- `25076618` — update Binary Seek/Loc development plan.
+
+### Progress
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Boolean/non-numeric Seek rejection | 100% | 0% | Source-level guard committed |
+| Binary EOF provider recovery | 100% | 0% | EOF guard and regression committed |
+| Existing provider query recovery | 100% code review | 0% | Existing test retained; rerun pending |
+| Remaining 56 failures | 0% | 0% | Need complete diagnostics |
+
+### Required local verification
+
+```powershell
+go test ./internal/interpreter -run '^(TestSeekPositionVariantLetCoercionErrorsPreserveFileState|TestSeekPositionBooleanLetCoercionPreservesFileState|TestBinaryPositionQueriesPreserveLogicalStateOnProviderSeekFailure|TestBinaryEOFProviderFailurePreservesLocAcrossRecovery)$' -count=1
+go test ./internal/interpreter -count=1
+go test ./... -json -timeout=300s
+```
+
+Verification boundary: the source, regression test, and plan were committed directly to remote `main`. This GitHub editing session did not execute Go tests. No test pass is claimed. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Runtime lease expiry validation and complete Windows IID fixture
 
 Latest user-provided local run: `go test ./... -json -timeout=300s` failed with 140 tests. The three retained runtime failures were investigated and addressed as follows.
