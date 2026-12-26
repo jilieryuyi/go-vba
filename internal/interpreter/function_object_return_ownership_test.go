@@ -50,9 +50,10 @@ func TestFunctionObjectReturnTransfersIndependentOwnershipBeforeFrameClose(t *te
 	if returned.Kind() != runtime.ObjectKind {
 		t.Fatalf("Function result kind = %s, want Object", returned.Kind())
 	}
-	// source variable + ByVal parameter + Function result cell + returned value
-	if state.clones != 4 {
-		t.Fatalf("AddRef count after return = %d, want 4", state.clones)
+	// Frame cleanup has released the ByVal parameter and Function result cell.
+	// Only the source variable and caller-owned returned value remain live.
+	if state.clones != 2 {
+		t.Fatalf("outstanding references after return = %d, want source + caller result (2)", state.clones)
 	}
 	// The procedure frame has already closed both its ByVal parameter and
 	// Function result cell. The caller's returned reference remains alive.
@@ -138,8 +139,8 @@ func TestNestedFunctionObjectReturnTransfersOwnershipAcrossEachFrame(t *testing.
 	// At this point only the source variable and final caller result should
 	// remain alive. Both activation frames and the inner call temporary have
 	// already completed their ownership cleanup.
-	if live := state.clones - state.releases; live != 2 {
-		t.Fatalf("live references after nested return = %d (AddRef=%d Release=%d), want source + caller result", live, state.clones, state.releases)
+	if live := state.clones; live != 2 {
+		t.Fatalf("outstanding references after nested return = %d, want source + caller result (2); cumulative Release=%d", live, state.releases)
 	}
 
 	if err := runtime.CloseOwnedObjectReferences(returned); err != nil {
@@ -148,8 +149,8 @@ func TestNestedFunctionObjectReturnTransfersOwnershipAcrossEachFrame(t *testing.
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close evaluation context: %v", err)
 	}
-	if state.clones != state.releases {
-		t.Fatalf("nested Function object references unbalanced: AddRef=%d Release=%d", state.clones, state.releases)
+	if state.clones != 0 {
+		t.Fatalf("nested Function object references remain live after cleanup: %d (cumulative Release=%d)", state.clones, state.releases)
 	}
 }
 
@@ -208,8 +209,8 @@ func TestFunctionVariantArrayReturnTransfersNestedObjectOwnership(t *testing.T) 
 		t.Fatalf("returned nested object was invalidated by frame cleanup: %v", err)
 	}
 	// Source array and final returned array are the only remaining owners.
-	if live := state.clones - state.releases; live != 2 {
-		t.Fatalf("live nested object references after return = %d (AddRef=%d Release=%d); want source + caller result", live, state.clones, state.releases)
+	if live := state.clones; live != 2 {
+		t.Fatalf("outstanding nested object references after return = %d; want source + caller result (2), cumulative Release=%d", live, state.releases)
 	}
 
 	if err := runtime.CloseOwnedObjectReferences(returned); err != nil {
@@ -218,8 +219,8 @@ func TestFunctionVariantArrayReturnTransfersNestedObjectOwnership(t *testing.T) 
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close evaluation context: %v", err)
 	}
-	if state.clones != state.releases {
-		t.Fatalf("Variant array Function return left unbalanced references: AddRef=%d Release=%d", state.clones, state.releases)
+	if state.clones != 0 {
+		t.Fatalf("Variant array Function return left %d live references after cleanup (cumulative Release=%d)", state.clones, state.releases)
 	}
 }
 
