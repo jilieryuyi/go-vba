@@ -1,3 +1,15 @@
+## 2026-12-27 — Audit ParamArray test fixture consistency
+
+- [x] Re-scan `argument_binding_test.go`, `procedure_test.go`, `project_execution_test.go`, and `class_registration_test.go` on current `main`.
+- [x] Confirm all positive/otherwise-valid ParamArray AST fixtures in these four test files declare `IsArray: true`.
+- [x] Retain the single intentionally malformed non-array ParamArray fixture in `argument_binding_test.go` (`TestInvokeProcedureDeclarationRejectsNonArrayParamArrayValue`); it explicitly verifies rejection of an invalid declaration and must not be normalized into a valid fixture.
+- [ ] Run the focused ParamArray/class-registration tests and the full interpreter/full repository suites locally. This audit is static only and does not establish runtime success.
+- [ ] Obtain complete diagnostics for the 12 failures omitted from the latest 15-failure report; do not infer or alter unrelated code without those diagnostics.
+
+No production code changes and no additional test files were needed for this audit.
+
+---
+
 ## 2026-12-27 — Align class registration ParamArray fixtures
 
 Latest local report: 15 failures; the three retained failures all stopped while registering the interface contract with `invalid ParamArray parameter values`.
