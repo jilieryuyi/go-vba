@@ -1,3 +1,30 @@
+## 2026-12-26 — Preserve transaction metadata from the original nested layout
+
+- [x] Recorded latest user-reported baseline: 314 failures (up from 313); the same nested multidimensional Variant-array truncation cases remain in the latest three.
+- [x] Re-examined the decode path and found that transaction detection was being computed from the constructor-normalized snapshot, while nested layout validation recursively clones and substitutes shallow metadata placeholders during field validation.
+- [x] Changed the transaction predicate to inspect the original caller-supplied layout declaration before normalization; the validated snapshot remains the source for actual decoding. This prevents normalization details from weakening the parent's atomic-failure decision.
+- [ ] Verify every truncated prefix in `TestVBAUDTStreamNestedMultidimensionalVariantArrayPreservesDimensionOrder` in both Random and Binary modes.
+- [ ] Verify `TestVBAUDTStreamRandomNestedVariantArrayAndMalformedTail` for truncated Tail and all shorter prefixes.
+- [ ] Re-run direct/nested dynamic-array descriptor-boundary matrices and malformed Variant element payload tests.
+- [ ] Check valid nested multidimensional Variant-array dimension order and exact consumed lengths.
+- [ ] Re-check Binary UDT EOF behavior and then continue the nested Resume-label regression.
+- [ ] Run focused/full Go tests locally. This GitHub-only environment cannot execute Go tests; CI/Actions remain ignored and no pass is claimed.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Dynamic-array UDT decode atomicity | Recursive detection now reads original layout metadata; latest local verification pending | 98% |
+| Binary UDT Long+Byte round-trip/cursor | Earlier corrections committed; local verification pending | 90% |
+| Binary UDT partial-prefix truncation/EOF | End-to-end EOF regression unresolved; regression check pending | 70% |
+| Resume nested If label | Activation snapshot and AST assertion committed; runtime verification pending | 80% |
+| Focused/full local Go tests | Not executable in current GitHub-only environment | 0% |
+
+Commit in this pass on `main`:
+- `860c7efe` — inspect original nested layout metadata when deciding UDT transactionality.
+
+The 314-failure baseline predates this commit. No Go tests were run here. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Propagate dynamic-array transaction through nested UDTs
 
 - [x] Recorded latest user-reported baseline: 313 failures (down from 358).
