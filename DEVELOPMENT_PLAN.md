@@ -9280,3 +9280,24 @@ No speculative source or test change was made. Existing same-module test ownersh
 | Focused and full local Go verification | Not executable in this environment | 0% |
 
 No production behavior was changed in this triage pass. Next implementation pass should address the three issues independently, add tests to the existing module test files, and update this table incrementally. No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Implement On Error label refresh and local event panic boundary (198-failure report)
+
+- [x] Recorded the updated user-reported baseline of 198 failures; representative failures remain the On Error GoTo label case and two RaiseEvent lifecycle cases. CI/Actions ignored.
+- [x] Changed `internal/interpreter/context.go`: when an active error handler label misses the current execution-frame index, rebuild the index from that frame's current statement stream and retry before nested-label lookup. Duplicate-label validation remains enforced by `indexLabels`; normal successful lookups retain the fast path.
+- [x] Changed `internal/interpreter/events.go`: distinguish GoVBA `classInstance` event sources from external host event sources. Local class subscriptions no longer pass through the outer host-callback panic recovery boundary; external sources retain that containment. This allows the existing event-handler conversion to report the intended `event handler panic` context.
+- [x] Reused the existing regression cases in `err_object_test.go` and `events_dispatch_test.go`; no additional test files created.
+- [ ] Verify the two changes with focused Go tests and `go test ./internal/interpreter`. This GitHub editing session cannot execute Go tests; no pass is claimed.
+- [ ] Continue tracing `TestRaiseEventStopsDispatchWhenHandlerReleasesSource`. `class_runtime.go` already marks the instance `referenceDisposing`, closes event ingress, and defers disposal from `ReleaseObject` while invocations are active. The reported active-invocation error therefore needs a call-path trace to identify which invocation/disposal entry bypasses that guard; do not duplicate the deferred-disposal mechanism.
+- [ ] Recheck the On Error failure with the refreshed label index. If it persists, inspect the exact AST and frame statement stream in the existing test rather than broadening label lookup beyond the owning procedure.
+- [ ] After local verification, update progress from observed results only. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| On Error GoTo label lookup | Added current-frame index refresh on lookup miss; focused verification pending | 70% |
+| Local event panic conversion | Local class source bypasses external host panic wrapper; focused verification pending | 80% |
+| Reentrant event-source release | Existing deferred release path confirmed; unexpected active invocation error call path unresolved | 40% |
+| Focused and full local Go verification | Not executable in this GitHub editing environment | 0% |
+
+No CI/Actions results were consulted. No test pass is claimed.
