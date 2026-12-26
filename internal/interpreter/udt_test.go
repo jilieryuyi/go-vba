@@ -633,6 +633,9 @@ func TestUDTArrayFieldPropertyGetRejectedAssignmentBalancesNestedObjectOwnership
 	if owned, ok := object.(*environmentOwnedObject); !ok || owned.state != objectState {
 		t.Fatalf("source property nested object = %T, want original owned object", object)
 	}
+	if err := runtime.CloseOwnedObjectReferences(returnedItem); err != nil {
+		t.Fatalf("release returned UDT element snapshot: %v", err)
+	}
 	if err := runtime.CloseOwnedObjectReferences(returned); err != nil {
 		t.Fatalf("release subsequent getter result: %v", err)
 	}
