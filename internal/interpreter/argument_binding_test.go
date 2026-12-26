@@ -708,8 +708,8 @@ func TestPlanArgumentPositionsValidatesParamArrayDeclarationContract(t *testing.
 		{name: "index points to ordinary parameter", parameters: []*ast.Parameter{{Name: "value", Passing: ast.ByVal}}, paramArrayIndex: 0},
 		{name: "declaration omitted from index", parameters: base, paramArrayIndex: -1},
 		{name: "index supplied without declaration", parameters: []*ast.Parameter{{Name: "value", Passing: ast.ByVal}}, paramArrayIndex: 0},
-		{name: "multiple declarations", parameters: []*ast.Parameter{{Name: "a", ParamArray: true}, {Name: "b", ParamArray: true}}, paramArrayIndex: 1},
-		{name: "ParamArray is not final", parameters: []*ast.Parameter{{Name: "tail", ParamArray: true}, {Name: "later", Passing: ast.ByVal}}, paramArrayIndex: 0},
+		{name: "multiple declarations", parameters: []*ast.Parameter{{Name: "a", ParamArray: true, IsArray: true, Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Variant"}}, {Name: "b", ParamArray: true, IsArray: true, Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Variant"}}}, paramArrayIndex: 1},
+		{name: "ParamArray is not final", parameters: []*ast.Parameter{{Name: "tail", ParamArray: true, IsArray: true, Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Variant"}}, {Name: "later", Passing: ast.ByVal}}, paramArrayIndex: 0},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1058,7 +1058,7 @@ func TestValidateProcedureParametersSharedRules(t *testing.T) {
 		{
 			name: "ParamArray rejected for property indices",
 			parameters: []*ast.Parameter{
-				{Name: "rest", Type: variantType, ParamArray: true, Passing: ast.ByVal},
+				{Name: "rest", Type: variantType, ParamArray: true, Passing: ast.ByVal, IsArray: true},
 			},
 			allowParamArray: false, wantParamArray: -1, wantErr: true,
 		},
