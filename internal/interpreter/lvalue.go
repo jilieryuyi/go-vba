@@ -884,7 +884,7 @@ func (c *EvaluationContext) arrayElementCellFromBaseCached(name string, base *va
 				return err
 			}
 			if err := base.assignValue(array, ast.LetAssignment); err != nil {
-				writeCommitted = errors.Is(err, errAssignmentCommitted)
+				writeCommitted = isAssignmentCommittedError(err)
 				return err
 			}
 			writeCommitted = true
