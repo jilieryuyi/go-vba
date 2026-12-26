@@ -10387,3 +10387,27 @@ Latest user-provided local report: 158 failing tests in `go test ./... -json -ti
 | Focused and full Go tests | N/A | 0% | 0% | Pending |
 
 **Commits:** `b8c3b950efe8d6d68527534ebda87a0e72854a13` (reentrant retry boundary); `cdf4d475102bd9f19d016ed703fe8010cb80e847` (failed-batch Commit rollback); `2730894b5b9dac7bb1b2eff0141356271e62ca4e` (Static reset execution-depth guard).
+
+
+## 2026-12-26 — Correct lifecycle admission for concurrent roots and legacy reset callers
+
+Latest user-provided local report remains 158 failing tests. The three retained diagnostics now identify two distinct compatibility requirements and one false-positive teardown admission:
+
+- `TestThreeMutuallyOwnedClassInstancesUnwindWithConcurrentRoots`: concurrent class-root teardown can transiently restore shared legacy `executeDepth`/`callDepth` cursors out of order. `EvaluationContext.Close` must use the atomic execution/procedure counters as its authoritative concurrent admission check, not those legacy cursors. Removed legacy depth checks from the top-level Close admission guard; kept atomic counters and project execution depth.
+- `TestEvaluationContextRejectsHostByRefRecoveryDuringExecution`: internal callers may mark execution by setting legacy depth fields without entering public execution-frame helpers. `RetryHostByRefCompensations` now checks both atomic activity counters and legacy `executeDepth`/`callDepth`.
+- `TestResetModuleStaticLocalsRestartsProcedureStorage`: the existing `beginModuleStaticReset` compatibility checks continue to reject direct legacy execution markers while preserving atomic checks for normal concurrent execution.
+
+- [x] Separate Close's concurrent admission contract from legacy cursor compatibility.
+- [x] Restore direct legacy execution marker checks for Host ByRef recovery.
+- [x] Keep module Static reset rejection for legacy direct execution markers.
+- [ ] Verify the three retained tests locally, then run the Interpreter package and full suite. The GitHub editing environment cannot execute Go tests; CI/Actions are ignored.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Concurrent class-root Close false positive from legacy cursors | 100% | 100% | 0% | Implemented; tests pending |
+| Host ByRef recovery legacy execution guard | 100% | 100% | 0% | Implemented; tests pending |
+| Module Static reset legacy execution guard | 100% | 100% | 0% | Implemented; tests pending |
+| Invocation-local execution context for shared mutable class procedure state | 90% | 0% | 0% | Open; still required beyond this admission fix |
+| Focused and full Go tests | N/A | 0% | 0% | Pending |
+
+**Commits:** `2c364ba711fcd43ee2736050b1a518cd70c75b49` (Close uses atomic admission); `42fa4846894d94d084818037e329ed120e149281` (Host recovery checks legacy markers); `a4cadbb0bc6b142f1c069103710d1f4fd972a6b3` (clarify guard contract).
