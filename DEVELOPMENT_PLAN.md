@@ -8862,3 +8862,25 @@ NaN
 | Focused and full Go tests | Not run in this environment | 0% |
 
 **Current main:** `19a5eed368a6224c77b9f10c908b214ad203bc02`. No Go tests were run locally; no pass is claimed.
+
+
+## 2026-12-26 — Reconcile repeated 253-failure report against current main
+
+- [x] Recorded the latest user report: 253 failures; the same Binary Byte Seek, Random UDT cursor, and nested-If Resume cases remain visible. CI/Actions are ignored.
+- [x] Re-fetched current `main` and verified the Binary Seek assertion at the reported line uses `got.Uint64()`. The runtime implementation accepts `ByteKind` and returns the stored unsigned value; the reported Variant payload visibly contains Byte value 22. The current assertion should therefore pass if this exact source is compiled.
+- [x] Re-fetched current `main` and verified successful Random stream-UDT Get computes `randomRecordOffset(recordPosition, file.recordLen) + int64(consumed)` and seeks to that position. For the reported second record (offset 16) and 5-byte UDT payload, this is byte 21, not 32.
+- [x] Re-fetched current `main` and verified a missing named Resume target returns expanded candidate diagnostics (frame/procedure/scope snapshots and flat/nested/stateful lookup results). The supplied error contains only the compact missing-label message and the test's outer recovery snapshot, not the current resolver diagnostics.
+- [ ] Reconcile the test checkout with the current remote `main`: provide `git rev-parse HEAD`, `git status --short`, and `git log -1 --oneline`. Confirm it includes commits `eecc064c`, `8228c6a0`, `6c346b30`, and the current Resume resolver changes.
+- [ ] From that checkout, run the three focused tests with cache disabled: `go test ./internal/interpreter -run '^(TestSeekPositionUsesLongLetCoercion|TestRandomGetUDTStreamTruncationPreservesDestination|TestResumeLabelTargetsNestedIfLabel)$' -count=1 -v`. If a case still fails, include the full diagnostic output and local source snippets for the corresponding implementation.
+- [ ] Do not make speculative production changes to these three paths until the current-main source is shown to reproduce the failures. In particular, retain Byte's unsigned accessor, Random UDT payload-width cursor semantics, and transactional failed Get behavior.
+- [ ] After focused verification, run the wider interpreter tests and full `go test ./... -json -timeout=300s`. This environment cannot execute Go tests; CI/Actions remain out of scope.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Binary Seek Byte assertion | Current main uses `Uint64()`; reported value is Byte 22; checkout/build reconciliation required | 100% code |
+| Random successful UDT Get cursor | Current main seeks to record offset + decoded payload bytes (expected 21); reported 32 conflicts with source | 100% code |
+| Random truncated UDT destination atomicity | Current read-error path returns before decode/assignment; keep unchanged pending local source reconciliation | 95% |
+| Resume nested If label | Current resolver searches nested targets and emits candidate diagnostics; reported compact error conflicts with source | 97% |
+| Focused/full local Go tests | Need clean local run against current main; not executable in this GitHub-only environment | 0% |
+
+No production code was changed in this pass because the three supplied failures do not match the current remote source behavior. No local test pass is claimed.
