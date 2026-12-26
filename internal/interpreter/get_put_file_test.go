@@ -10514,7 +10514,7 @@ func TestSeekPositionVariantLetCoercionErrorsPreserveFileState(t *testing.T) {
 				if mapped := MapExecutionError(err); mapped == nil || mapped.Number != operand.wantNumber {
 					t.Fatalf("Seek with %s error = %v, mapped %#v; want VBA error %d", operand.name, err, mapped, operand.wantNumber)
 				}
-				if !file.binaryLocPreserved {
+				if mode.fileMode == VBAFileBinary && !file.binaryLocPreserved {
 					t.Fatalf("rejected %s Seek did not preserve Binary Loc; lastLoc=%d, mode=%d", operand.name, file.lastLoc, file.mode)
 				}
 				if file.lastLoc != 2 {
