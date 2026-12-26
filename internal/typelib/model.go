@@ -884,7 +884,7 @@ func validatePropertyAccessorFamilies(library *Library, typ *Type) error {
 		switch member.InvokeKind {
 		case InvokePropertyGet:
 			if family.get != nil {
-				return fmt.Errorf("type %q contains duplicate member %q (%s)", typ.Name, member.Name, member.InvokeKind)
+				return fmt.Errorf("property %q has more than one Property Get", member.Name)
 			}
 			family.get = member
 		case InvokePropertyPut:
