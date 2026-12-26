@@ -11695,3 +11695,43 @@ No code changes in this follow-up trace. These observations narrow the next insp
 - Constructor trace: nested initializer activations are retained by the constructing instance; Static subtree teardown owns activation-frame cleanup, while `cleanupInitializationArguments` releases caller-side ByVal bindings. The extra Static/field attempts are not yet mapped to a unique owner transition. Keep exact attempt-count and ordering assertions unchanged.
 - No production code was changed in this triage pass. Go tests cannot be run in this GitHub editing environment. Do not treat the 129-failure report as a verified run of current `main`.
 
+
+
+## 2026-12-26 — Reconcile latest 129-failure report (three retained lifecycle regressions)
+
+Latest user-provided local run: `go test ./... -json -timeout=300s` failed with 129 tests. The retained failures are:
+- `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences`: AddRef=8, Release=7 after CAS conflict; replacement A/B release attempts are 3/2.
+- `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures`: field A/B attempts=3 each, Static A/B=4 each; observed cleanup order contains duplicate Static B/A releases before field B/A.
+- `TestThreeMutuallyOwnedClassInstancesUnwindWithConcurrentRoots`: a Class_Terminate invocation fails with `unknown VBA procedure`.
+
+CI/Actions are intentionally ignored. No local Go test run is available from this GitHub editing session; do not claim verification.
+
+### A. Host typed-object-array CAS cleanup
+
+- [x] Re-read the failing assertion and the current main implementation of `invokeNamedProcedure`.
+- [x] Confirmed the test drives two writes to one versioned Host array location: the first stages replacement A, the second stages replacement B and receives a CAS conflict. Both replacements have injected one-shot Release failures, and `Context.Close` is expected to retry retained cleanup obligations.
+- [ ] The final 8/7 imbalance plus A/B attempt asymmetry means one acquired owned clone still has no successful release. Continue by tracing the exact clone/lease identity through stage source snapshots, staged group original/current values, retired candidates, and the failure-retention queue. Do not add an outer release or relax the aggregate count assertion without identifying the owner.
+
+### B. Failed Class_Initialize aggregate cleanup
+
+- [x] Re-read the fixture: `KeepStaticA/B` each receive a ByVal object, assign it to a procedure Static local, and then constructor initialization fails. The four injected sources cover two class fields and two Static values.
+- [x] Re-read `finishDisposeUnderGuard` and `cleanupInitializationArguments`: constructor rollback closes registered Static Environment subtrees first, then separately calls `releaseBoundArgumentValues` for retained initializer caller-side argument records. The helper detaches the records before invoking Release callbacks.
+- [x] Re-read `Environment.CloseOwnedSubtree` / `Environment.close`: a subtree records attempts and deliberately skips descendants already attempted in the same owner pass; failed local cells remain attached for a later pass. This is intended to prevent immediate duplicate retries within one subtree.
+- [ ] The latest duplicate attempts therefore still need to be mapped to exact ownership records: activation ByVal parameter cell, retained caller-side argument snapshot, and Static local cell. Determine whether the caller-side record is an independent owned lease or overlaps the activation cell before changing either cleanup path. Preserve the exact attempt-count and deterministic-order assertions.
+
+### C. Concurrent mutually-owned Class_Terminate
+
+- [x] Re-read `invokeBoundWithTerminationPermitCleanupLease`: it temporarily swaps `EvaluationContext.Variables`, `procedures`, `Options`, `currentModule`, `declarationScope`, and `currentObject` around a call to `ctx.invokeProcedure`, then restores the prior values in a defer.
+- [x] Confirmed that two concurrently unwinding roots can execute this shared-context frame swap at the same time. The observed `unknown VBA procedure` is consistent with one invocation resolving against another invocation's transient procedure frame; the exact interleaving still needs a deterministic reproducer.
+- [ ] Implement reentrant-safe per-invocation execution-frame isolation (or an equivalent design that preserves nested Class_Terminate callbacks). Do not add a non-reentrant global mutex: cyclic termination callbacks may synchronously invoke peer teardown. Add a deterministic concurrency regression in the existing `class_mutual_reference_cycle_cleanup_test.go`.
+
+### Progress snapshot
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Host typed-object-array CAS cleanup | Failure path re-read; unmatched owned clone not localized | Diagnosis 92%; code 0%; tests 0% |
+| Class_Initialize cleanup | Environment retry behavior and retained argument path re-read; duplicate owner not localized | Diagnosis 90%; code 0%; tests 0% |
+| Concurrent Class_Terminate frame isolation | Shared EvaluationContext frame swap confirmed as a race surface; safe design pending | Diagnosis 90%; code 0%; tests 0% |
+| Local focused/full Go tests | Not run in this editing session | 0% |
+
+Next execution order: (1) identify and fix the Class Host stage clone ownership imbalance, (2) map and correct the constructor ByVal/Static cleanup ownership overlap, (3) design and test reentrant-safe execution-frame isolation. Keep tests in the existing interpreter module test files; do not create additional narrowly-scoped test files.
