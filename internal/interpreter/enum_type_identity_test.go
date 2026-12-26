@@ -243,12 +243,14 @@ func TestEnumArrayElementAssignmentRetainsDestinationProjectIdentity(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	// modes is a private module variable. Resolve its element while the
-	// owning module is the active lexical scope, as module code would.
-	previousVariables, previousModule := first.Variables, first.currentModule
-	first.Variables, first.currentModule = first.modules["enumarray"].variables, first.modules["enumarray"]
-	defer func() { first.Variables, first.currentModule = previousVariables, previousModule }()
-	element, err := first.resolveLValue(parseExpressionForContext("modes(0)"))
+	// Use the owning module's declared cell directly. This test targets
+	// destination Enum identity on an array-element write, not unqualified
+	// lexical name lookup (covered by module execution tests).
+	expression, ok := parseExpressionForContext("modes(0)").(*ast.CallExpression)
+	if !ok || expression == nil {
+		t.Fatal("modes(0) did not parse as an indexed array expression")
+	}
+	element, err := first.arrayElementCellFromBase("modes", firstArray, expression.Arguments)
 	if err != nil {
 		t.Fatal(err)
 	}
