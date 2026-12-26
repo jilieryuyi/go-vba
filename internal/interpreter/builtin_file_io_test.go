@@ -1220,8 +1220,8 @@ func TestRandomLocAndSeekUseDocumentedRecordPositions(t *testing.T) {
 	if got, err := ctx.SeekFileRecord(85, 2); err != nil || got != 2 {
 		t.Fatalf("SeekFileRecord(2) = %d, %v; want 2", got, err)
 	}
-	if got, err := ctx.Loc(85); err != nil || got != 1 {
-		t.Fatalf("Loc at start of record 2 = %d, %v; want last completed record 1", got, err)
+	if got, err := ctx.Loc(85); err != nil || got != 0 {
+		t.Fatalf("Loc after Seek to record 2 = %d, %v; want unchanged 0 before any successful Get/Put", got, err)
 	}
 	if got, err := ctx.SeekFileNumber(85, nil); err != nil || got != 2 {
 		t.Fatalf("Seek at start of record 2 = %d, %v; want next record 2", got, err)
