@@ -221,7 +221,10 @@ func (c *EvaluationContext) GetFileBytes(number int, position *int64, count int)
 	if count == 0 {
 		// A zero-byte Get completes without attempting a read; it supersedes
 		// any prior incomplete Get for EOF's "last executed Get" semantics.
+		// It consumes no bytes, so do not let an explicit or stale provider
+		// cursor replace the last confirmed Binary Loc.
 		file.lastGetIncomplete = false
+		file.binaryLocPreserved = true
 		return data, nil
 	}
 	if n, err := readFullVBAStream(file.stream, data); err != nil {
