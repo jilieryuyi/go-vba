@@ -15368,3 +15368,24 @@ Implementation commit: `d347ae207b9836a61e5cc0673629a1f64f4258ff`.
 | Focused/package/full local verification | 0% | Not executed here |
 
 This is diagnostic logging hardening only. No Go production or test source was changed, and no Go test pass is claimed.
+
+
+## 2026-12-27 — Continue diagnostic stages after test failures
+
+- [x] Re-inspect the diagnostic stage control flow after the repeated full-suite report still contained no raw test events.
+- [x] Identify a gating defect: the script collected every prior nonzero stage into `$runtimeFailures`. Because this included `full-test-json-original-cache` and earlier focused tests, their expected failures suppressed root-package, cleanup-race, Windows-recovery, and plain full-suite diagnostics. The warning also incorrectly attributed any such failure to the Runtime stage.
+- [x] Remove this broad gate. Once package discovery and compile-only preflight pass, run the remaining independent test stages even if an earlier test stage fails. Preserve each exit code and report the first failure in the final summary.
+- [ ] Execute the updated script on the affected Windows checkout; verify that all post-preflight stages run and that JSON and plain full-suite outputs are both captured.
+- [ ] Diagnose the earliest actionable failure from the raw stage logs and make only evidence-supported Go or environment changes.
+- [ ] Run focused, package, and full local verification after any correction. Keep same-module tests in existing test files; ignore CI/Actions.
+
+Implementation commit: `fd049074a547b01ae808bf2781abb7f677646f3f`.
+
+| Work item | Implementation | Verification |
+|---|---:|---:|
+| Continue diagnostics after test-stage failures | 100% | Pending Windows execution |
+| Identify repeated zero-event exit 1 | 0% | Blocked on raw local logs |
+| Evidence-based Go fix and regression | 0% | Not justified yet |
+| Focused/package/full local verification | 0% | Not executed in this session |
+
+This is diagnostic control-flow hardening only. No Go production or test source changed, and no Go test pass is claimed.
