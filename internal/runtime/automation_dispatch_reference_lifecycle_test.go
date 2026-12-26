@@ -376,6 +376,60 @@ func (r *expiringAtValidationDispatchReference) ValidateDispatchReference() erro
 	return nil
 }
 
+func (r *expiringAtValidationDispatchReference) BeginDispatchReferenceWrite() (DispatchReferenceWriteLease, error) {
+	lease, err := r.leasedAutomationDispatchReference.BeginDispatchReferenceWrite()
+	if err != nil {
+		return nil, err
+	}
+	return &expiringAtValidationDispatchWriteLease{owner: r, lease: lease}, nil
+}
+
+type expiringAtValidationDispatchWriteLease struct {
+	owner  *expiringAtValidationDispatchReference
+	lease  DispatchReferenceWriteLease
+	closed bool
+}
+
+// Validate the outer scope while the delegated lease is held. The embedded
+// lease's validator only knows about its inner owner and cannot see expiry
+// transitions recorded by expiringAtValidationDispatchReference.
+func (l *expiringAtValidationDispatchWriteLease) ValidateDispatchReferenceWriteLease() error {
+	if l == nil || l.closed {
+		return errors.New("lease already closed")
+	}
+	l.owner.validations++
+	if l.owner.expired || (l.owner.expireAt > 0 && l.owner.validations >= l.owner.expireAt) {
+		return errors.New("reference scope has expired")
+	}
+	return nil
+}
+
+func (l *expiringAtValidationDispatchWriteLease) DispatchReferenceVersion() (uint64, error) {
+	if l == nil || l.closed {
+		return 0, errors.New("lease already closed")
+	}
+	versioned, ok := l.lease.(DispatchReferenceWriteLeaseVersion)
+	if !ok {
+		return 0, errors.New("delegated lease does not expose its revision")
+	}
+	return versioned.DispatchReferenceVersion()
+}
+
+func (l *expiringAtValidationDispatchWriteLease) WriteDispatchReference(value Variant) error {
+	if l == nil || l.closed {
+		return errors.New("lease already closed")
+	}
+	return l.lease.WriteDispatchReference(value)
+}
+
+func (l *expiringAtValidationDispatchWriteLease) Close() error {
+	if l == nil || l.closed {
+		return errors.New("lease closed twice")
+	}
+	l.closed = true
+	return l.lease.Close()
+}
+
 func TestAutomationDispatchReferenceSetRejectsExpiryAfterPreflightBeforeIndividualWrite(t *testing.T) {
 	storage := Long(17)
 	reference := &expiringAtValidationDispatchReference{
