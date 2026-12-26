@@ -13980,3 +13980,25 @@ A final review found that SeekFileNumber checked the 1-based return-position ove
 
 - Source commit: f092e879a5c4eec0ad9df675b5ef3ed3ec69d8cb.
 - Status: implemented; focused runtime test pending (the remote editing session cannot run Go tests).
+
+
+## 2026-12-26 — Preserve Binary Loc after rejected positions and provider-query recovery
+
+Latest local report: 60 failures, with two distinct Binary Loc regressions in the retained cases.
+
+### Root causes and fixes
+
+- Boolean Let coercion can produce an invalid non-positive explicit Seek position. SeekFileNumber rejected it before enabling the Binary Loc preservation guard, so a later Loc read exposed the provider's pre-existing cursor (3) instead of the last published logical Loc (2). The non-positive-position rejection now activates binaryLocPreserved for Binary mode before returning the error.
+- Loc previously returned lastLoc on a transient provider cursor-query error but did not remember that the query had failed. Once the provider recovered, the next Loc call read its unrelated cursor (0) and overwrote lastLoc (5). Binary Loc now activates binaryLocPreserved on any cursor-query error, including invalid negative positions; negative positions still return the required error, while later recovery queries retain the last confirmed Loc.
+
+### Progress / verification
+
+| Item | Status | Progress |
+|---|---|---:|
+| Invalid/non-positive Binary Seek preserves prior Loc | Implemented; runtime pending | 100% code |
+| Binary Loc provider-query recovery preserves last confirmed value | Implemented; runtime pending | 100% code |
+| Previously tracked normal Seek cursor and failed-Seek retry semantics | Implemented; regression verification pending | 100% code |
+| Other 58 reported failures | Not included in supplied diagnostics | Pending |
+| Focused and full Go tests | Not executable in remote GitHub editing session | Pending |
+
+Source commit: c14a67a26b7d6193e7b20b9ff9241066b50d22f7. No Go tests were run in this remote editing session. CI/Actions remain ignored. Next run the two reported tests and the previously tracked Binary Loc/Seek recovery tests, then provide the remaining failure details.
