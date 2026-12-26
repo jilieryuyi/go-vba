@@ -24,6 +24,13 @@ func createHostArgumentTransactionWALWriterLeaseMarker(path string, expectedDire
 	if err := verifyHostArgumentTransactionWALWriterLeaseDirectoryPath(path, expectedDirectory); err != nil {
 		return nil, err
 	}
+	currentDirectory, err := os.Stat(filepath.Dir(path))
+	if err != nil {
+		return nil, fmt.Errorf("govba: inspect Windows WAL writer lease parent: %w", err)
+	}
+	if !sameWindowsTransactionStoreDirectoryIdentity(expectedDirectory, currentDirectory) {
+		return nil, fmt.Errorf("govba: Windows WAL writer lease directory identity changed before marker creation")
+	}
 	directory, err := openHostArgumentTransactionStoreDirectory(filepath.Dir(path), expectedDirectory)
 	if err != nil { return nil, err }
 	name := filepath.Base(path)
