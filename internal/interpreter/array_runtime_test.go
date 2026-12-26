@@ -2365,9 +2365,9 @@ Set values(1) = objectValue
 		t.Fatalf("initialize object array: %v", err)
 	}
 
-	// Fail two Releases during ReDim's transaction-snapshot cleanup. A failed
-	// temporary snapshot must remain registered with an owner that Context.Close
-	// can retry; it need not be stored on the variable cell itself.
+	// Fail two Releases during ReDim's transaction-snapshot cleanup. The
+	// transaction's cleanup owners must retain or complete every failed release
+	// so Context.Close can finish without leaking an object reference.
 	state.failNext = 2
 	if err := ctx.Execute(parseStatementsForContext("ReDim Preserve values(0 To 0)")); err == nil {
 		t.Fatal("expected ReDim Preserve to report the injected transaction-snapshot Release failure")
@@ -2381,7 +2381,7 @@ Set values(1) = objectValue
 	// remain queued on the cell/Context. The observable contract is that teardown
 	// can finish and every acquired reference is eventually released.
 	if err := ctx.Close(); err != nil {
-		t.Fatalf("context Close should retry failed transaction-snapshot cleanup: %v", err)
+		t.Fatalf("context Close should finish cleanup after injected transaction-snapshot Release failures: %v", err)
 	}
 	if state.clones != 0 {
 		t.Fatalf("object references remain unbalanced after retry: AddRef=%d Release=%d", state.clones, state.releases)
