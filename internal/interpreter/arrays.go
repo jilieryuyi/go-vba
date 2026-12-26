@@ -228,16 +228,21 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) (resultE
 	}
 
 	type pendingResize struct {
-		cell     *variable
-		name     string
-		previous runtime.Variant
-		resized  runtime.Variant
-		rank     int
+		cell            *variable
+		name            string
+		previous        runtime.Variant
+		resized         runtime.Variant
+		stagedSnapshot  runtime.Variant
+		resizedSnapshot runtime.Variant
+		rank            int
 	}
 	pending := make([]pendingResize, 0, len(plans))
 	defer func() {
 		for _, item := range pending {
-			resultErr = errors.Join(resultErr, c.closeTransactionSnapshot(item.resized, "ReDim "+item.name))
+			resultErr = errors.Join(resultErr,
+				c.closeTransactionSnapshot(item.stagedSnapshot, "ReDim "+item.name+" staged value"),
+				c.closeTransactionSnapshot(item.resizedSnapshot, "ReDim "+item.name+" resized snapshot"),
+			)
 		}
 	}()
 	for _, plan := range plans {
@@ -264,29 +269,21 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) (resultE
 			return fmt.Errorf("ReDim %s: %w", plan.name, errors.Join(assignErr, cleanupErr))
 		}
 		pendingValue := staged.value.Clone()
-		cleanupErr := errors.Join(
-			c.closeTransactionSnapshot(resized, "ReDim "+plan.name),
-			c.closeTransactionSnapshot(staged.value, "ReDim "+plan.name),
-		)
-		if cleanupErr != nil {
-			cleanupErr = errors.Join(cleanupErr, c.closeTransactionSnapshot(pendingValue, "ReDim "+plan.name))
-			return fmt.Errorf("ReDim %s: release staged array references: %w", plan.name, cleanupErr)
-		}
 		pending = append(pending, pendingResize{
-			cell: plan.cell, name: plan.name, previous: plan.current, resized: pendingValue, rank: len(bounds),
+			cell: plan.cell, name: plan.name, previous: plan.current, resized: pendingValue,
+			stagedSnapshot: staged.value, resizedSnapshot: resized, rank: len(bounds),
 		})
 	}
 
 	committed := make([]pendingResize, 0, len(pending))
 	for _, item := range pending {
 		if err := item.cell.assignValue(item.resized, ast.LetAssignment); err != nil {
-			// A variable may publish the replacement and then report a failed
-			// Release of its previous object graph. Include that current target
-			// in compensation; otherwise the statement returns an error while
-			// silently leaving this array resized.
-			if errors.Is(err, errAssignmentCommitted) {
-				committed = append(committed, item)
-			}
+			// A failed Release after publication is an already-committed
+			// assignment with a retryable cleanup obligation on the cell. Do not
+			// immediately overwrite it: that would retry and potentially hide
+			// the failure before the owning Environment can report it. Earlier
+			// targets are still compensated below.
+			_ = errors.Is(err, errAssignmentCommitted)
 			var rollbackErr error
 			for i := len(committed) - 1; i >= 0; i-- {
 				if rollback := committed[i].cell.assignValue(committed[i].previous, ast.LetAssignment); rollback != nil {
