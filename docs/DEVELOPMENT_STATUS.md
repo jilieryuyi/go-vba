@@ -2845,3 +2845,20 @@ The related ParamArray setter assigned-value-slot guard and chained indexed-prop
 | Focused and full Go tests | Not run here | 0% |
 
 No Go tests were executed through the GitHub source interface. The previously reported full-suite timeout remains unverified against a local checkout of the latest `main`; CI/Actions are ignored.
+
+
+## 2026-12-26 — StageBatch cleanup ordering and Retain/Close race regression
+
+Latest report: 212 failing tests. The three retained failures identified two focused issues.
+
+1. In `StageBatch`, the failed Clone already attempted partial rollback once. The error path immediately retried that scope before releasing successfully cloned peer candidates, causing the observed `clone-scope, clone-scope, candidate-owner` order and two initial clone cleanup attempts. The path now releases peer candidates first, then retries the partial-Clone scope. Both cleanup errors remain preserved.
+2. `TestRetainObjectReferenceForRacingContextCloseIsAdmittedAtomically` deadlocked because its test harness held `referenceMu` while trying to observe `operationMu`, opposite the production lock order (`operationMu` then `referenceMu`). The test now races Retain and Close without externally holding either lock and verifies both valid admission outcomes over 64 iterations.
+
+| Work item | Code/test status | Local verification |
+|---|---|---|
+| StageBatch clone/peer cleanup order | Fixed in source | Pending focused runtime test |
+| Multiple cleanup panic retention/order | Failure path reordered; both errors still joined | Pending focused runtime test |
+| Retain/Close test lock inversion | Test replaced with race/linearization assertions | Pending focused interpreter test |
+| Full Go suite | Pending | Not run here |
+
+No Go tests were executed through the GitHub source interface. CI/Actions are ignored.
