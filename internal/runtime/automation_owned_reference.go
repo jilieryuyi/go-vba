@@ -569,8 +569,6 @@ func (cell *AutomationOwnedReferenceCell) retryCleanupStatus(forceRetry bool) (c
 			newScopes := cell.pendingCleanup
 			cell.pending = nil
 			cell.pendingCleanup = nil
-			cell.pending = append(failed, cell.pending...)
-			cell.pendingCleanup = append(failedScopes, cell.pendingCleanup...)
 			cell.mu.Unlock()
 
 			newFailed, newErr := closeOwnedValueList(newPending)
@@ -590,10 +588,12 @@ func (cell *AutomationOwnedReferenceCell) retryCleanupStatus(forceRetry bool) (c
 			// Failed obligations are restored in acquisition order: older
 			// detached failures first, then failures from the newer batch,
 			// then any work published reentrantly by that batch.
+			reentrantPending := cell.pending
+			reentrantScopes := cell.pendingCleanup
 			cell.pending = append(failed, newFailed...)
-			cell.pending = append(cell.pending, cell.pending...)
+			cell.pending = append(cell.pending, reentrantPending...)
 			cell.pendingCleanup = append(failedScopes, newFailedScopes...)
-			cell.pendingCleanup = append(cell.pendingCleanup, cell.pendingCleanup...)
+			cell.pendingCleanup = append(cell.pendingCleanup, reentrantScopes...)
 			cell.cleanupMu.Unlock()
 			cell.mu.Unlock()
 			return false, result
