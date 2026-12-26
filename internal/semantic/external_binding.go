@@ -116,7 +116,7 @@ func BindExternalMember(symbol *Symbol) (*BoundExternalMember, error) {
 				return nil, fmt.Errorf("external member binding: %q retval parameter %q must be a required [out] parameter and cannot be LCID or ParamArray", member.Name, parameter.Name)
 			}
 		}
-		if (parameter.Direction == typelib.DirectionOut || parameter.Direction == typelib.DirectionInOut) && !parameter.ByReference && !parameter.IsRetval && !parameter.IsLCID {
+		if !symbol.ExternalType.SourceInterface && (parameter.Direction == typelib.DirectionOut || parameter.Direction == typelib.DirectionInOut) && !parameter.ByReference && !parameter.IsRetval && !parameter.IsLCID {
 			return nil, fmt.Errorf("external member binding: %q parameter %q has direction %q but is not ByRef", member.Name, parameter.Name, parameter.Direction)
 		}
 		key := normalizeName(parameter.Name)
