@@ -21,7 +21,7 @@ The latest local failures exposed a conflict between the numeric formatter and t
 
 ## 2026-12-26 — Fix Print numeric output, short-write fixture routing, and Input lookahead rewind
 
-- [x] Corrected `formatPrintFileValue`: numeric Print # values no longer receive an unconditional leading/trailing blank. This matches the source-execution regression expectation (`42\r\n`) while preserving numeric conversion through `runtime.CStr`.
+- [x] Initially removed the numeric Print # leading/trailing blanks to match a source-level expectation (`42\r\n`); **superseded by the 2026-12-26 restoration entry above** after the established MSVBAL30/type-matrix tests confirmed VBA numeric field spacing must retain both blanks.
 - [x] Corrected `shortWriteFileSystem` in the existing `builtin_file_io_test.go`: it now explicitly implements `OpenFileWithLock` and routes through its wrapped `OpenFile`, ensuring the injected short-write stream is actually used for file-number opens.
 - [x] Corrected unquoted String Input # lookahead in `readInputFieldFileNumber`: CR/LF lookahead now detects data returned together with deferred EOF, seeks back to the byte after the record ending, clears the deferred EOF, and returns the current field without consuming the next field's first byte. CRLF is handled as one record ending; ordinary embedded physical line endings remain preserved through the comma.
 - [ ] Run focused tests: `TestVBAOpenPrintCloseStatementsExecuteFromSource`, `TestVBAFileShortWritesMapToDiskFull`, `TestInputFieldRewindClearsDeferredEOFFromLookahead`, and `TestInputUnquotedStringConsumesThroughCommaAcrossPhysicalLines`.
