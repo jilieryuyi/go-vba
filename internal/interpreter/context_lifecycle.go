@@ -18,7 +18,7 @@ var ErrHostCleanupPending = errors.New("VBA Host cleanup obligations remain; con
 // beginOperation admits one ownerless proxy operation. It deliberately counts
 // rather than holds a mutex across callbacks, so nested Host re-entry remains
 // legal. Close seals admission atomically and refuses to tear down while an
-// external operation is still executing.
+// Close-blocking operation is still executing.
 func (c *EvaluationContext) beginOperation() (func(), error) {
 	if c == nil {
 		return nil, ErrEvaluationContextClosed
@@ -1176,10 +1176,10 @@ func (c *EvaluationContext) Close() error {
 	if c.closedState.Load() {
 		return nil
 	}
-	// Seal external operation admission before reading mutable execution state.
-	// Caller-owned/project-reference invocations are rejected by the admission
-	// seal; class-member Host calls are instead protected by their instance lease
-	// and may proceed to retryable cleanup-pending diagnostics.
+	// Seal operation admission before reading mutable execution state. Ordinary
+	// and caller-owned/project-reference operations are rejected by the seal;
+	// class-member Host calls use their explicit non-blocking Context lease and
+	// are protected by the instance lease during retryable cleanup.
 	wasClosing := c.closingState.Load()
 	if err := c.sealOperationsForClose(); err != nil {
 		return err
