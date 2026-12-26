@@ -6588,6 +6588,12 @@ func TestRandomGetUDTStreamTruncationPreservesDestination(t *testing.T) {
 	layout, err := ctx.BuildVBAUDTStreamLayout(module.Name, "Record")
 	if err != nil { t.Fatal(err) }
 	if err := ctx.RegisterVBAUDTStreamLayout(layout); err != nil { t.Fatal(err) }
+	decodedFields, decodedWidth, decodeErr := layout.DecodeBinary([]byte{4, 3, 2, 1, 5, 0xCC})
+	if decodeErr != nil { t.Fatalf("direct Binary UDT decode: %v", decodeErr) }
+	decodedSecond, fieldErr := decodedFields["Second"].Uint64()
+	if fieldErr != nil || decodedSecond != 5 || decodedWidth != 5 {
+		t.Fatalf("direct Binary UDT decode = Second %d, width %d, err %v; want 5 and 5", decodedSecond, decodedWidth, fieldErr)
+	}
 	original := runtime.UserDefinedValueWithIdentity("Record", layout.TypeIdentity, map[string]runtime.Variant{
 		"First": runtime.Long(77), "Second": runtime.Byte(88),
 	})
