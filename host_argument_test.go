@@ -1151,12 +1151,15 @@ func TestStageArrayHostOwnedNestedUDTGraphOutlivesCallbackLeases(t *testing.T) {
 	if arrayObject != owner || arrayNestedObject != owner || defaultObject != owner || defaultNestedObject != owner {
 		t.Fatal("Host-owned nested UDT graph lost native object identity after adapter Close")
 	}
+	// ArrayAt returns an independently owned outer element snapshot. Release
+	// it after inspecting the nested graph so the test itself leaves no leases.
+	if err := runtimebridge.CloseOwnedObjectReferences(arrayElement); err != nil { t.Fatalf("release inspected Host-owned array element: %v", err) }
 	if err := runtimebridge.CloseOwnedObjectReferences(tx.storedArray); err != nil { t.Fatalf("release Host-owned array: %v", err) }
 	if err := runtimebridge.CloseOwnedObjectReferences(tx.storedDefault); err != nil { t.Fatalf("release Host-owned metadata default: %v", err) }
-	if owner.releases != baselineReleases+10 { t.Fatalf("releases after Host-owned graph cleanup = %d, want baseline %d plus eight Host-owned and two inspection leases", owner.releases, baselineReleases) }
+	if owner.releases != baselineReleases+12 { t.Fatalf("releases after Host-owned graph cleanup = %d, want baseline %d plus eight Host-owned and four inspection leases", owner.releases, baselineReleases) }
 	if err := runtimebridge.CloseOwnedObjectReferences(source); err != nil { t.Fatalf("close source array: %v", err) }
 	if err := runtimebridge.CloseOwnedObjectReferences(metadataDefault); err != nil { t.Fatalf("close source metadata default: %v", err) }
-	if owner.releases != baselineReleases+14 { t.Fatalf("final native releases = %d, want baseline %d plus twelve source/Host-owned and two inspection releases", owner.releases, baselineReleases) }
+	if owner.releases != baselineReleases+16 { t.Fatalf("final native releases = %d, want baseline %d plus twelve source/Host-owned and four inspection releases", owner.releases, baselineReleases) }
 }
 
 type commitFailureNestedArrayHostTransaction struct {
