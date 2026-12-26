@@ -773,7 +773,7 @@ func (c *EvaluationContext) RetryHostByRefCompensations() error {
 	if c.moduleStaticResetActive {
 		return ErrModuleStaticResetInProgress
 	}
-	if c.executeDepth > 0 || c.callDepth > 0 || c.hostArgumentInvocationActive.Load() ||
+	if c.activeExecutionFrames.Load() > 0 || c.activeProcedureInvocations.Load() > 0 || c.executeDepth > 0 || c.callDepth > 0 || c.hostArgumentInvocationActive.Load() ||
 		(c.projectExecution != nil && c.projectExecution.depth() > 0) {
 		return ErrResetDuringExecution
 	}
@@ -1196,7 +1196,7 @@ func (c *EvaluationContext) Close() error {
 	if c.moduleStaticResetActive {
 		return rejectClose(ErrModuleStaticResetInProgress)
 	}
-	if c.executeDepth > 0 || c.callDepth > 0 || (c.projectExecution != nil && c.projectExecution.depth() > 0) {
+	if c.activeExecutionFrames.Load() > 0 || c.activeProcedureInvocations.Load() > 0 || c.executeDepth > 0 || c.callDepth > 0 || (c.projectExecution != nil && c.projectExecution.depth() > 0) {
 		return rejectClose(ErrResetDuringExecution)
 	}
 	var result error
