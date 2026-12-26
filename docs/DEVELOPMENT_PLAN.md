@@ -10047,3 +10047,21 @@ No Go tests were executed through GitHub source access.
 | Interpreter and full regression suites | 0% | 0% | Pending local execution |
 
 **Verification boundary:** User reported 197 full-suite failures, with the two path subtests and Resume-label preflight assertion retained. Test corrections are committed to `main`; GitHub source integration cannot execute Go tests. No pass is claimed. CI/Actions are ignored.
+
+
+## 2026-12-26 — Repeated interpreter failures match pre-fix test source
+
+- [x] Re-fetched `internal/interpreter/execution_frame_test.go` from current `main` after the user repeated the same three failures.
+- [x] Confirmed the current lexical path expectation includes the fourth `BlockStatement`: `[]ast.Statement{test.owner, conditional, selectBlock, block}`.
+- [x] Confirmed the old fatal text `expected missing branch target to be rejected before execution` is absent. Current test dispatches Resume through `validateProcedureResumeLabelTargets` and reports `expected missing branch target to be rejected by its validation phase`.
+- [x] No further source edit: the latest report is demonstrably produced by a test source older than commit `a8686c08d462f469737af205996188e96d1d2f3e`; changing production code or repeating the same patch would be incorrect.
+- [ ] User/local runner must fast-forward to current `origin/main`, capture `git rev-parse HEAD`, and rerun the two focused test functions.
+- [ ] If the failures persist at current HEAD, collect the exact current test source/line and module/worktree context before changing code.
+ 
+| Work item | Source state | Verification | Status |
+|---|---:|---:|---|
+| Lexical path expected BlockStatement | 100% | Current source inspected; local run pending | Implemented |
+| Resume deferred validation test | 100% | Current source inspected; local run pending | Implemented |
+| Reconcile local test checkout | 0% | User runner HEAD unavailable | Waiting for current revision |
+ 
+**Verification boundary:** The repeated report still has 197 failures and retains the exact pre-fix assertion text. Current GitHub `main` contains the correction. No Go tests were run and no pass is claimed. CI/Actions are ignored.
