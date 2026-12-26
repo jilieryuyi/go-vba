@@ -949,3 +949,25 @@ func TestMapErrorKeepsPrimaryRuntimeErrorAcrossMultipleNestedCleanupErrors(t *te
 		t.Error("later Close HostError is not discoverable through the joined cause tree")
 	}
 }
+
+func TestMapErrorWrappedHostErrorKeepsProviderCauseTextAndOuterChain(t *testing.T) {
+	providerCause := errors.New("directory is not empty")
+	host := NewHostError(75, "Path/File access error", "Test.FileSystem.RemoveDir", "", 0, providerCause)
+	wrapped := fmt.Errorf("RmDir %q: %w", "folder", host)
+
+	mapped := MapError(wrapped)
+	if mapped == nil || mapped.Number != 75 || mapped.Description != "Path/File access error" {
+		t.Fatalf("MapError(wrapped HostError) = %#v, want provider VBA 75 metadata", mapped)
+	}
+	if mapped.Cause == nil || mapped.Cause.Error() != providerCause.Error() {
+		t.Fatalf("mapped Cause.Error() = %v, want provider cause %q", mapped.Cause, providerCause)
+	}
+	if !errors.Is(mapped, providerCause) {
+		t.Fatal("mapped error lost provider cause from the unwrap chain")
+	}
+	var gotHost *HostError
+	if !errors.As(mapped, &gotHost) || gotHost != host {
+		t.Fatalf("mapped error lost wrapped HostError metadata: %#v", gotHost)
+	}
+}
+
