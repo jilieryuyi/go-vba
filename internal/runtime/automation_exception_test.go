@@ -199,6 +199,7 @@ func TestFormatAutomationArgumentErrorIncludesResolvedParameterContext(t *testin
 		RawIndex: 2,
 		Name: "Value",
 		PropertyValue: true,
+		OmitParameterName: true,
 		Direction: "inout",
 		Optional: true,
 	}
