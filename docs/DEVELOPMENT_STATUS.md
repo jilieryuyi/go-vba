@@ -3007,3 +3007,13 @@ Updated existing `internal/interpreter/property_test.go`:
 - Audited the whole file and replaced the same invalid `clones - releases` live-count formulas with direct `clones` checks; teardown now asserts zero outstanding clones rather than equality with cumulative Release calls.
 
 No production code or new test files. Commit: `ef160786a5d3322f13bd3b9f447cd71fd70aeebe`. Focused/full Go tests were not run in this GitHub editing environment; no pass is claimed. CI/Actions ignored.
+
+
+## 2026-12-26 — Repeated Variant-array report still reflects old assertions
+
+Rechecked current `main` after the latest 185-failure report. The current source blob for `internal/interpreter/property_test.go` is `32e0228e43296a1094521c725ffa8ced91827394`. At the reported test locations it evaluates the live clone count directly:
+- line 2299: `state.clones` (expected three);
+- line 2367: `oldState.clones` (expected zero);
+- line 2436: `state.clones` (expected three).
+
+The reported values 0 for AddRef=3/Release=3 and -1 for AddRef=0/Release=1 correspond to the old `clones - releases` formula, not the current source. Do not alter source again based on this stale diagnostic. Expected main HEAD after this documentation update: `73d305639ce8118a1d6e1096bdec610c3a6b663c`. User should synchronize worktree, check status and exact source lines, then run focused tests with `-count=1`. Tests not run here; no pass claimed. CI/Actions ignored.
