@@ -2025,6 +2025,15 @@ func TestNativeAutomationReferenceCompensationRetainsFailedRelease(t *testing.T)
 	if err := retained.RetryCleanup(); err == nil { t.Fatal("RetryCleanup succeeded with NULL Release entry") }
 
 	*(*uintptr)(unsafe.Pointer(object.vtable + 2*unsafe.Sizeof(uintptr(0)))) = nativeAutomationDispatchFixtureVTable[2]
+	originalRelease := nativeCOMReleaseCall
+	defer func() { nativeCOMReleaseCall = originalRelease }()
+	nativeCOMReleaseCall = func(function, receiver uintptr) {
+		if function != nativeAutomationDispatchFixtureVTable[2] {
+			t.Errorf("Release function = %#x, want fixture callback %#x", function, nativeAutomationDispatchFixtureVTable[2])
+			return
+		}
+		nativeFixtureRelease(receiver)
+	}
 	if err := retained.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup after restoring Release: %v", err) }
 	if object.references != 1 { t.Fatalf("references after compensation retry = %d, want 1", object.references) }
 	if err := retained.RetryCleanup(); err != nil { t.Fatalf("idempotent RetryCleanup: %v", err) }
@@ -2064,6 +2073,15 @@ func TestNativeAutomationQueryInterfaceRetainsUnexpectedOutputWhenReleaseFails(t
 		t.Fatal("Release vtable slot remained NULL after restoring fixture callback")
 	}
 	runtime.KeepAlive(unexpected)
+	originalRelease := nativeCOMReleaseCall
+	defer func() { nativeCOMReleaseCall = originalRelease }()
+	nativeCOMReleaseCall = func(function, receiver uintptr) {
+		if function != nativeAutomationDispatchFixtureVTable[2] {
+			t.Errorf("Release function = %#x, want fixture callback %#x", function, nativeAutomationDispatchFixtureVTable[2])
+			return
+		}
+		nativeFixtureRelease(receiver)
+	}
 	if err := cleanupErr.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup after restoring Release: %v", err) }
 	if unexpected.references != 1 { t.Fatalf("unexpected pointer refs after successful retry = %d, want 1", unexpected.references) }
 	if err := cleanupErr.RetryCleanup(); err != nil { t.Fatalf("idempotent RetryCleanup: %v", err) }
