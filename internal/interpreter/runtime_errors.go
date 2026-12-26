@@ -49,7 +49,14 @@ func MapExecutionError(err error) *runtime.RuntimeError {
 	}
 	var host *runtime.HostError
 	if errors.As(err, &host) && host.Number != 0 {
-		return runtime.MapError(err)
+		mapped := runtime.MapError(err)
+		if mapped != nil && host.Cause != nil {
+			// The provider's explicit VBA metadata is authoritative, but the
+			// public Cause should remain the provider's original failure rather
+			// than the interpreter's contextual fmt.Errorf wrapper.
+			mapped.Cause = host.Cause
+		}
+		return mapped
 	}
 
 	number, classified := interpreterErrorNumber(err)
