@@ -708,7 +708,7 @@ func TestBuildNativeDISPPARAMSUnknownByRefUsesOwnedReferenceCell(t *testing.T) {
 func TestNativeDISPPARAMSByRefDecodeFailurePublishesNoOwnedCells(t *testing.T) {
 	left, err := NewAutomationOwnedReferenceCell("dispatch/batch/left", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)})
 	if err != nil { t.Fatal(err) }
-	right, err := NewAutomationOwnedReferenceCell("dispatch/batch/right", AutomationValue{VARTYPE: AutomationVTVariant, Value: int32(2)})
+	right, err := NewAutomationOwnedReferenceCell("dispatch/batch/right", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(2)})
 	if err != nil { t.Fatal(err) }
 
 	var first [8]byte
@@ -865,6 +865,8 @@ func TestNativeDISPPARAMSMixedByRefTransactionsPublishTogether(t *testing.T) {
 			{cell: ordinaryCell, base: AutomationVTI4, pendingValue: &ordinaryResult},
 		},
 	}
+	var scope AutomationResourceScope
+	native.scope = &scope
 	if err := native.SyncByReferences(); err != nil { t.Fatalf("SyncByReferences: %v", err) }
 	gotOwned, _, err := ownedCell.Read()
 	if err != nil { t.Fatal(err) }
@@ -874,6 +876,7 @@ func TestNativeDISPPARAMSMixedByRefTransactionsPublishTogether(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	if gotOrdinary.Value != int32(22) { t.Fatalf("ordinary value = %#v, want 22", gotOrdinary.Value) }
 	if err := ownedCell.Close(); err != nil { t.Fatal(err) }
+	if err := scope.Close(); err != nil { t.Fatal(err) }
 }
 
 func TestNativeDISPPARAMSMixedByRefConflictPublishesNeitherFamily(t *testing.T) {
