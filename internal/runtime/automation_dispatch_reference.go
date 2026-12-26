@@ -882,9 +882,7 @@ func (s *AutomationDispatchReferenceSet) writeBackBatchDomains(staged []automati
 		domain.references = append(domain.references, item.binding.Reference)
 		domainByBinding[item.binding] = domain
 	}
-	if len(domains) < 2 {
-		// Preserve the existing single-domain implementation and its mature
-		// diagnostics/compensation behavior.
+	if len(domains) == 0 {
 		return false, nil
 	}
 	orders := make(map[uint64]any, len(domains))
