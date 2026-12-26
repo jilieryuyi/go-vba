@@ -6320,7 +6320,10 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 		for {
 			ch, err := readByte()
 			if errors.Is(err, io.EOF) {
-				return runtime.Variant{}, fmt.Errorf("%w: numeric Input # field has no terminating character", ErrInputPastEnd)
+				// EOF terminates a complete numeric field just like a comma
+				// or physical line ending. The numeric decoder below still
+				// rejects incomplete exponents and other malformed lexemes.
+				break
 			}
 			if err != nil {
 				return runtime.Variant{}, err
