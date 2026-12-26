@@ -4534,3 +4534,21 @@ Required next diagnostics from the user's checkout:
 - `git show origin/main:internal/interpreter/builtin_file_io.go` around the successful Binary Seek branch, or simply fast-forward main and rerun the three focused tests.
 
 No Go tests were run in this GitHub editing session. CI/Actions ignored. The 38 omitted failures remain unclassified.
+
+
+## 2026-12-26 — Keep Binary Loc independent of every explicit Seek
+
+Latest user-local run: 37 failures, with three retained failures in `TestBinarySeekExtendsWritableFileToSelectedByte` (read-write and write-only) and `TestBinarySeekDoesNotExtendReadOnlyFile`. Each shows Loc becoming the provider cursor (8) after an explicit Binary Seek, although the last completed Get/Put Loc was seeded as 2 or 3.
+
+Root cause: the previous retry fix still assigned `lastLoc = current` on the first successful explicit Binary Seek when `binaryLocPreserved` was false. That was incorrect: Binary Loc represents the last completed Get/Put boundary, not the current provider cursor after Seek. The preservation flag must be set for every explicit Binary Seek, but `lastLoc` must never be replaced by the Seek target.
+
+Change on main:
+- [x] Remove the `lastLoc = current` assignment from the successful explicit Binary Seek path.
+- [x] Preserve the existing logical Loc for both ordinary successful Seek and retries after failed Seek.
+- [x] Continue returning the provider cursor from Seek itself; only Loc is decoupled from that cursor.
+- [ ] Run focused Binary Seek/Loc tests locally.
+- [ ] Re-run the full suite and classify remaining failures.
+
+Commit: 45f76a3a — preserve Binary Loc across explicit Seek.
+
+No Go tests were run in this GitHub editing session. Runtime verification pending; CI/Actions ignored.
