@@ -1563,10 +1563,10 @@ func TestVBAErrorFunctionProtocolCases(t *testing.T) {
 		}
 	}
 
-	// Error(number) accepts only the non-negative VBA error-number range.
-	// Negative Long/HRESULT values are not VBA error numbers.
+ 	// Error(number) accepts VBA error numbers and explicitly recognized
+	// Automation HRESULTs; unknown negative values remain invalid.
 	for _, expression := range []string{
-		"Error(65536)", "Error(2147483648)", "Error(-1)", "Error(-2147221493)",
+		"Error(65536)", "Error(2147483648)", "Error(-1)", "Error(-2147352500)",
 		"Error(-2147483648)", "Error(-2147483649)",
 		"Error(\"not a number\")", "Error(Null)", "Error(1, 2)",
 	} {
