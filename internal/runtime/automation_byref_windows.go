@@ -138,6 +138,7 @@ func buildNativeAutomationByRefArgument(value AutomationValue, scope *Automation
 	// allocation to cover the largest supported scalar payload.
 	size := uintptr(8)
 	if base == AutomationVTVariant { size = unsafe.Sizeof(nativeVARIANTARGLayout{}) }
+	if base == AutomationVTDecimal { size = 16 }
 	if err := procCoTaskMemAlloc.Find(); err != nil { return nil, err }
 	pointer, _, callErr := procCoTaskMemAlloc.Call(size)
 	if pointer == 0 {
@@ -167,7 +168,7 @@ func nativeAutomationByRefScalarSupported(value AutomationVARTYPE) bool {
 	switch value {
 	case AutomationVTI1, AutomationVTUI1, AutomationVTI2, AutomationVTUI2,
 		AutomationVTI4, AutomationVTUI4, AutomationVTI8, AutomationVTUI8,
-		AutomationVTError, AutomationVTBool, AutomationVTR4, AutomationVTR8, AutomationVTDate, AutomationVTCurrency:
+		AutomationVTError, AutomationVTBool, AutomationVTR4, AutomationVTR8, AutomationVTDate, AutomationVTCurrency, AutomationVTDecimal:
 		return true
 	default:
 		return false
@@ -235,6 +236,10 @@ func (argument *NativeAutomationByRefArgument) writeNative(value AutomationValue
 		}
 		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(argument.storage), 8), uint64(dispatchPointer))
 		return nil
+	}
+	if argument.base == AutomationVTDecimal {
+		if value.VARTYPE != AutomationVTDecimal { return fmt.Errorf("native ByRef storage expects VT_DECIMAL, got %#x", value.VARTYPE) }
+		return writeNativeAutomationDecimal(argument.storage, value.Value.(string))
 	}
 	if argument.base == AutomationVTBSTR {
 		bstr, err := AutomationValueToBSTR(value)
