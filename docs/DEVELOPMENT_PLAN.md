@@ -22649,3 +22649,27 @@ Latest user-local run reports 16 failing tests, including two Unknown ByRef life
 | Focused Windows runtime and full Go suite | N/A | N/A | 0% | Not run here; no pass claimed; ignore CI/Actions |
 
 No production ownership change is made in this update because the precise clone/release helper implementation has not yet been confirmed. Avoiding a speculative AddRef or swallowing/retrying a Release without preserving its ownership token is safer than masking the observed counts.
+
+
+## 2026-12-26 — VBA Error signed-Long lower-bound correction
+
+The latest user-local report retains three interpreter failures, all caused by `Error(-2147483648)` being rejected as overflow through `builtinError`. The existing protocol regression test already states that negative Long values are valid, while a stale invalid-input list contradicted that rule by rejecting several negative values.
+
+Implemented on `main`:
+
+- `internal/interpreter/builtin_error.go`: accept every negative value that successfully Let/Long-coerces into signed 32-bit Long. Recognized Automation HRESULTs still map through `VBAErrorNumberFromHRESULT`; unrecognized negative Long values now return the application-defined fallback instead of overflow.
+- `internal/interpreter/builtin_functions_test.go`: consolidate signed-negative cases in the existing Error protocol test (including minimum Long, -1 and unknown negative HRESULT), and retain overflow checks for values outside signed Long range and positive values above 65535. No new test file was created.
+- Existing `err_object_test.go` already covers both `Error(-2147483648)` and `Error$(-2147483648)`; these now exercise the corrected production path.
+
+Commits: `d8ed5868b6b31552dbcf6ec2765160e90e7c47cd` (implementation), `fee5e40ccffbef83363aa40eb800483d46503302` (tests).
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Error() accepts minimum signed Long | 100% | 100% | 0% | Fixed in main; tests not run |
+| Error$() accepts minimum signed Long | 100% — shares Error builtin | 100% | 0% | Fixed in main; tests not run |
+| Unknown negative HRESULT fallback | 100% | 100% | 0% | Fixed in main; regression coverage added |
+| Positive overflow / out-of-Long rejection | Existing behavior retained | 100% — tests retained | 0% | Pending local verification |
+| Other 114 failures from latest 117-failure run | 0% — diagnostics omitted | 0% | 0% | Await complete report |
+| Focused interpreter tests and full `go test ./...` | N/A | N/A | 0% | Not run in this session; no pass claimed; ignore CI/Actions |
+
+No Go test execution was available through this GitHub editing session. CI/Actions were not consulted.
