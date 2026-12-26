@@ -9475,3 +9475,22 @@ No Go tests were executed through GitHub source access.
 | Interpreter/full-suite verification | 0% | N/A | 0% | Pending |
 
 **Verification boundary:** The implementation now distinguishes partial scalar payload consumption from a clean EOF at a later member boundary. No local Go tests have been executed in this environment; no pass is claimed.
+
+### 2026-12-26 — 修复 Input # 特殊值标记与仅时间 Date 往返
+
+- [x] 将 Input # 的 #...# 字段作为完整的哈希定界 token 读取；EOF 出现在闭合标记之后时正常结束字段，不再误判为未加引号 String 字段未终止。
+- [x] 对哈希定界字段复用 decodeWriteRecord，支持 #NULL#、#TRUE#、#FALSE#、大小写不敏感的 #ERROR n# 及 Date 字段；缺少闭合符或闭合符后紧跟额外数据仍报错。
+- [x] 保留显式 String 目标的原始文本语义，哈希前缀字符串不会被强制解释为特殊值。
+- [x] 扩展 runtime.parseCDateText，接受 HH:mm、HH:mm:ss 和带小数秒的纯时间格式，并以 OLE Automation epoch 日期 1899-12-30 组合时间部分。
+- [x] 修改限定在 internal/interpreter/context.go 和 internal/runtime/date.go，沿用 internal/interpreter/get_put_file_test.go 中已有的特殊值及 Date 往返用例，不新增测试文件。
+- [ ] 运行 TestInputFileSpecialValueMarkers、TestInputFileRejectsMalformedErrorMarker 和 TestWriteInputDateFieldRoundTrip。
+- [ ] 补跑 Input # 字段边界、String 目标及 Date 解析相关回归，再运行 interpreter 包和完整本地测试。忽略 CI/Actions。
+
+| 工作项 | 实现 | 源码回读 | 本地验证 | 状态 |
+|---|---:|---:|---:|---|
+| Input # 哈希定界特殊值读取 | 100% | 100% | 0% | 已提交，待测试 |
+| 仅时间 Date 解析 | 100% | 100% | 0% | 已提交，待测试 |
+| 特殊标记 malformed/字段边界回归 | 100% | 100% | 0% | 已复用现有用例，待测试 |
+| Interpreter/全量测试 | 0% | N/A | 0% | 待本地执行 |
+
+**验证边界：** 已从 main 回读确认修改存在；当前环境不能运行 Go 测试，未将任何用例标记为通过。CI/Actions 结果按要求忽略。
