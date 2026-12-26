@@ -3998,8 +3998,8 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 				previous := group.value
 				group.value = next
 				if runtime.HasOwnedObjectReferences(previous) {
-					if cleanupErr := closeOwnedObjectReferencesSafely(previous); cleanupErr != nil {
-						if o.context != nil {
+					if cleanupErr, released := closeOwnedObjectReferencesRetryOnceSafely(previous); cleanupErr != nil {
+						if !released && o.context != nil {
 							o.context.pendingVariantCleanup = append(o.context.pendingVariantCleanup, o.context.trackVariantCleanup(previous))
 						}
 						stagedGroupValueCleanupErr = errors.Join(stagedGroupValueCleanupErr, cleanupErr)
@@ -4926,9 +4926,6 @@ func (o *classInstance) retainPendingArgumentCell(cell *variable) {
 	o.pendingArgumentCells = append(o.pendingArgumentCells, cell)
 }
 
-// retryTemporaryArgumentCellSafely isolates each temporary argument's
-// release callbacks. A panic must not escape after its queue batch has been
-// detached, otherwise the current cell and every later sibling would be lost.
 // closeOwnedObjectReferencesRetryOnceSafely retries a transient Release
 // failure immediately while the exact Variant graph is still in scope. The
 // original error remains observable even when the retry succeeds; callers only
@@ -4942,6 +4939,9 @@ func closeOwnedObjectReferencesRetryOnceSafely(value runtime.Variant) (error, bo
 	return errors.Join(firstErr, retryErr), retryErr == nil
 }
 
+// retryTemporaryArgumentCellSafely isolates each temporary argument's
+// release callbacks. A panic must not escape after its queue batch has been
+// detached, otherwise the current cell and every later sibling would be lost.
 func retryTemporaryArgumentCellSafely(cell *variable) (err error) {
 	if cell == nil {
 		return nil
