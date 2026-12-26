@@ -2994,3 +2994,16 @@ The latest user report (188 failures) still contains three diagnostic strings th
 - Expected main HEAD: `89b5e08023463a6ab83bba2039c8cf9d61537425`.
 - No code changes were made for this stale report. Reconcile local checkout to `origin/main`, confirm `git rev-parse HEAD`, then rerun focused and full tests. If failures persist at expected HEAD, collect exact on-disk source and status for further diagnosis.
 - Tests not run here; no pass claimed. CI/Actions ignored.
+
+
+## 2026-12-26 — Variant-array Property Get ownership counter assertions
+
+The user reported 185 failures; the retained three Variant-array Property Get tests failed with live-reference diagnostics showing AddRef=3 / Release=3, or AddRef=0 / Release=1. The shared fixture semantics establish that `clones` is already the outstanding live-reference count, while `releases` is cumulative. Subtracting releases from clones therefore double-counted cleanup.
+
+Updated existing `internal/interpreter/property_test.go`:
+- Direct Variant-array assignment asserts three outstanding references (source, property field, destination).
+- Displaced-array replacement asserts zero outstanding references for the old graph and three for the new graph.
+- Resume Next follow-up-error case asserts three outstanding references remain live.
+- Audited the whole file and replaced the same invalid `clones - releases` live-count formulas with direct `clones` checks; teardown now asserts zero outstanding clones rather than equality with cumulative Release calls.
+
+No production code or new test files. Commit: `ef160786a5d3322f13bd3b9f447cd71fd70aeebe`. Focused/full Go tests were not run in this GitHub editing environment; no pass is claimed. CI/Actions ignored.
