@@ -3610,7 +3610,7 @@ func TestInputFileStringUsesEvaluationContextANSIFileCodec(t *testing.T) {
 		if err := ctx.SetFileTextCodec(VBAWindows1252FileTextCodec{}); err != nil {
 			t.Fatal(err)
 		}
-		fs.files["input-ansi.txt"] = &memoryVBAStream{data: []byte{'"', 0x80, ' ', 'c', 'a', 'f', 0xe9, '"', ',', ' ', 'c', 'a', 'f', 0xe9, '\r', '\n'}}
+		fs.files["input-ansi.txt"] = &memoryVBAStream{data: []byte{'"', 0x80, ' ', 'c', 'a', 'f', 0xe9, '"', ',', ' ', 'c', 'a', 'f', 0xe9, ',', '\r', '\n'}}
 		executeFileSource(t, ctx, "Dim quoted As String\nDim plain As String\nOpen \"input-ansi.txt\" For Input As #54\nInput #54, quoted, plain\nClose #54")
 		for _, item := range []struct{ name, want string }{{"quoted", "€ café"}, {"plain", "café"}} {
 			value, err := ctx.Variables.Get(item.name)
@@ -3689,7 +3689,7 @@ func TestPutGetWindows1250StringsUseEvaluationContextCodec(t *testing.T) {
 			t.Fatal(err)
 		}
 		fs.files["cp1250-binary.bin"] = &memoryVBAStream{}
-		executeFileSource(t, ctx, "Dim payload As String\nOpen \"cp1250-binary.bin\" For Binary Access Read Write As #56\npayload = \"Příliš žluťoučký\"\nPut #56,, payload\npayload = \"\"\nSeek #56, 1\nGet #56,, payload\nClose #56")
+		executeFileSource(t, ctx, "Dim payload As String\nOpen \"cp1250-binary.bin\" For Binary Access Read Write As #56\npayload = \"Příliš žluťoučký\"\nPut #56,, payload\npayload = \"xxxxxxxxxxxxxxxx\"\nSeek #56, 1\nGet #56,, payload\nClose #56")
 		want := []byte{0x50, 0xf8, 0xed, 0x6c, 0x69, 0x9a, 0x20, 0x9e, 0x6c, 0x75, 0x9d, 0x6f, 0x75, 0xe8, 0x6b, 0xfd}
 		if got := fs.files["cp1250-binary.bin"].data; !bytes.Equal(got, want) {
 			t.Fatalf("Windows-1250 Binary bytes = %x, want %x", got, want)
