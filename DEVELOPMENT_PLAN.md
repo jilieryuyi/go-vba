@@ -8902,3 +8902,23 @@ No production code was changed in this pass because the three supplied failures 
 | Runtime focused/full tests | Not run in this environment | 0% |
 
 No Go tests were run locally; no passing test result is claimed.
+
+
+## 2026-12-26 — Follow-up: StageBatch retry classification
+
+- [x] Rechecked the reported interpreter compile error: current `main` imports `math` in `internal/interpreter/context.go`; the supplied `undefined: math` diagnostic is from a checkout that does not contain the import fix.
+- [x] Found and fixed a real StageBatch predicate defect: the code set `cloneErr.deferFirstRetry = true` before testing that same field, making the independent-retry predicate unreachable. StageBatch now snapshots the Clone operation's original `deferFirstRetry` classification before marking the queued scope as explicit-retry-only.
+- [x] Nested clone rollback failures retain their original deferred classification and are not retried by the same StageBatch. A non-deferred partial clone may still use an independent concurrent Stage/Commit retry boundary when no cleanup was already in flight.
+- [ ] Re-run the three reported runtime tests against the exact latest main SHA. In particular, confirm the Rollback/in-flight test observes exactly one terminal quiescence retry, not a duplicate handoff.
+- [ ] Provide the tested checkout's `git rev-parse HEAD`, `git status --short`, and `git log -1 --oneline` if the same `undefined: math` diagnostic or previously fixed runtime failures persist.
+- [ ] Run the complete runtime package and full Go suite locally. This environment cannot execute Go tests; CI/Actions remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Interpreter `math` import | Present on current main; user's build error indicates source/build mismatch | 100% code |
+| StageBatch retry predicate | Captures original clone retry classification before deferral; unverified | 100% code |
+| Nested StageBatch clone cleanup | Deferred nested rollback remains explicit-retry-only | 100% code |
+| Rollback in-flight terminal retry | One terminal retry path retained; duplicate-attempt test still requires local verification | 90% |
+| Focused/full Go tests | Not executable in this environment | 0% |
+
+No local Go tests were run and no pass is claimed.
