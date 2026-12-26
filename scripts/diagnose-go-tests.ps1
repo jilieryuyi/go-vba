@@ -267,6 +267,12 @@ if ($preflightFailures.Count -eq 0) {
             $env:GOCACHE = $script:DiagnosticGoCache
         }
     }
+    # Replay the complete suite using the diagnostic cache that already passed
+    # package discovery/compile-only preflight. Comparing this with the original
+    # cache runs isolates failures caused by the caller's existing GOCACHE.
+    if (-not [string]::IsNullOrWhiteSpace($script:DiagnosticGoCache)) {
+        Invoke-Captured -Name "full-test-json-diagnostic-cache" -Executable "go" -Arguments @("test", "./...", "-json", "-timeout=300s")
+    }
     Invoke-Captured -Name "paramarray-focused" -Executable "go" -Arguments @("test", "./internal/interpreter", "-run", "^(TestProcedureParamArrayRejectsNamedParamArrayBeforeEvaluation|TestProcedureParamArrayRejectsNamedFixedArgumentsBeforeEvaluation)$", "-count=1", "-v")
     Invoke-Captured -Name "argument-planner-focused" -Executable "go" -Arguments @("test", "./internal/interpreter", "-run", "^(TestPlanHostProcedureArgumentPositionsSharesProcedureRules|TestSourceAndHostArgumentPlanningStayInLockstep)$", "-count=1", "-v")
     Invoke-Captured -Name "interpreter-package" -Executable "go" -Arguments @("test", "./internal/interpreter", "-count=1")
