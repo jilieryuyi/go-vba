@@ -10346,3 +10346,23 @@ Latest user-supplied local report: 156 failing tests (CI ignored). The report na
 | Focused and full Go tests | N/A | 0% | 0% | Pending |
 
 No source-code change is made in this triage entry: the remaining fixes affect ownership and reentrant execution invariants, and the available GitHub workflow cannot run Go tests. Avoid speculative changes that could hide a cleanup obligation or deadlock mutually-owned instance teardown.
+
+
+## 2026-12-26 — Follow-up: release deferred initializer argument owners
+
+Latest local test report supplied by the user remains 157 failures (CI/Actions ignored). Source inspection confirmed that nested procedure activations inside a failed `Class_Initialize` are deferred into `classInstance.initializationFrames`. The activation frames are owned by their procedure Static Environment child trees, but the caller-side ByVal argument bindings are separate owners. The success path drains both; failed construction previously skipped `cleanupInitializationFrames` and rollback only closed the Static/field environments, leaving the deferred argument bindings without an explicit release pass.
+
+- [x] Add a rollback-only argument drain that releases deferred initializer ByVal bindings in reverse call order without explicitly closing activation frames.
+- [x] Run the argument drain after registered Static scopes have each received their subtree cleanup attempt and before field-local cleanup. This preserves Static B/A then field B/A ordering and avoids a second same-pass frame close.
+- [ ] Re-run `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures`; verify Static frames are closed only by Static owners, ByVal argument bindings are each released once, field cleanup remains best-effort, and Context.Close performs one retry for failed obligations.
+- [ ] Re-run `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences`; verify activation-frame and temporary ByVal owners are independently retried and instance disposal completes only after both obligations clear.
+- [ ] Re-run focused Class_Initialize/Host lifecycle tests, Interpreter package tests, and full `go test ./... -json -timeout=300s` locally. CI/Actions remain ignored.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Separate failed-initializer ByVal binding ownership from Static-owned activation frames | 100% | 100% | 0% | Implemented; tests pending |
+| Preserve reverse Static/field cleanup ordering and one-retry ownership | 95% | 100% | 0% | Implemented; tests pending |
+| Concurrent class roots: invocation-local execution context | 90% | 0% | 0% | Open; requires a reentrant context-frame design |
+| Focused and full Go tests | N/A | 0% | 0% | Pending |
+
+**Commit:** `2f0db9a0d2b2200c0d93bb48a8a37396bf49963a` (release deferred initializer argument owners on rollback).
