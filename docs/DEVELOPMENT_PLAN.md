@@ -10135,3 +10135,19 @@ The new report says 203 failures, but its three retained diagnostics are byte-fo
 **Commits:** `054872d070141aff3085fbb51732f9e2703a1213` (separate execution and activation cleanup errors); `57da76bda80be5c9bc3820b4ebee222dd141f1f5` (continue Host ByRef CAS after cleanup-only failure).
 
 **Additional concurrency finding:** `executeDepth`, `callDepth`, `Variables`, `resumeState`, and related execution-frame fields are shared mutable `EvaluationContext` state. Concurrent `ReleaseObject` calls can invoke `Class_Terminate` against the same Context; making only the two depth counters atomic would not make the shared interpreter frame safe. The cycle regression therefore needs a reentrancy-aware serialization/ownership design for lifecycle callback execution, not a counter-only patch.
+
+
+## 2026-12-26 — Class_Initialize rollback: distinguish activation-frame failures from owned Static/field failures
+
+- [x] Confirmed the failing test's expected execution order is `KeepStaticA` followed by `KeepStaticB`, then the intentional missing-variable error; rollback must subsequently visit Static B, Static A, field B, field A.
+- [x] Traced the observed `release variable item: Static A Release failed` to procedure activation teardown: `invokeProcedureDeclarationWithParent` closes the activation frame and releases bound ByVal argument values in deferred cleanup before the call returns to the enclosing `Class_Initialize` body. The first cleanup error therefore interrupts the constructor body before the second Static scope is necessarily acquired.
+- [x] Confirmed failed activation frames are retained through `retainPendingFrameCleanup`; this is a distinct retry obligation from the class instance's `staticLocals` and `fields` registries. Do not mislabel an activation-frame failure as a Static Environment failure.
+- [ ] Define the constructor-initialization error policy so independent Class_Initialize statements can finish acquiring their resources while failed activation-frame cleanup remains retained and visible to rollback/Context.Close. Preserve genuine VBA execution errors as control-flow-stopping errors.
+- [ ] Rework rollback aggregation only after the activation-frame handoff semantics are explicit; then verify reverse order `staticB, staticA, fieldB, fieldA`, all causes in the error chain, and exactly one successful retry per failed owner.
+- [ ] Extend the existing `class_initialize_test.go` only; do not add a separate test file.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Class_Initialize activation cleanup vs body execution | 95% | 0% | 0% | Open |
+| Multi-owner Static/field rollback aggregation | 85% | 0% | 0% | Open |
+| Concurrent-root shared-context execution safety | 90% | 0% | 0% | Open |
