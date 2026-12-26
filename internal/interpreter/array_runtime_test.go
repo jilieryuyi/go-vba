@@ -1758,8 +1758,17 @@ Set first(1) = objectValue
 			if state.clones != beforeClones {
 				t.Fatalf("preflight changed outstanding references: before=%d after=%d", beforeClones, state.clones)
 			}
-			if releaseDelta == 0 {
-				t.Fatal("preflight did not release its temporary object-reference snapshot")
+			if strings.HasPrefix(operation, "Erase") {
+				// Erase validates every target kind before acquiring any
+				// snapshots, so a later invalid target must not cause
+				// AddRef/Release traffic for an earlier array.
+				if releaseDelta != 0 {
+					t.Fatalf("invalid Erase preflight released %d temporary references; want no snapshot acquisition", releaseDelta)
+				}
+			} else if releaseDelta == 0 {
+				// ReDim acquires snapshots while walking targets; when a
+				// later target is invalid, the earlier snapshot must close.
+				t.Fatal("ReDim preflight did not release its temporary object-reference snapshot")
 			}
 
 			array, err := ctx.Evaluate(parseExpressionForContext("first"))
