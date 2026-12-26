@@ -2,7 +2,9 @@ package interpreter
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
+	"io"
 	"math"
 	"math/big"
 	"strings"
@@ -1115,10 +1117,15 @@ func (layout VBAUDTStreamLayout) DecodeRandomWithCodec(data []byte, codec VBAFil
 			if err == nil && field.EnumID != "" { value, err = value.WithEnumType(field.EnumName, field.EnumID) }
 		}
 		if err != nil {
-			// A UDT is one decode transaction. Do not expose bytes consumed by
-			// earlier members or by a malformed recognized scalar/composite
-			// payload when any member fails validation.
-			return nil, 0, fmt.Errorf("VBA UDT stream %s.%s: %w", layout.Name, field.Name, err)
+			wrappedErr := fmt.Errorf("VBA UDT stream %s.%s: %w", layout.Name, field.Name, err)
+			// Physical truncation is different from malformed data. Preserve
+			// the complete-member prefix so Binary Get can advance to physical
+			// EOF, while never publishing the partially decoded field map.
+			// Semantic/recognized-payload failures remain fully rolled back.
+			if errors.Is(err, io.ErrUnexpectedEOF) && offset+consumed > 0 {
+				return nil, offset + consumed, wrappedErr
+			}
+			return nil, 0, wrappedErr
 		}
 		if consumed < 1 || consumed > len(remaining) { return nil, 0, fmt.Errorf("VBA UDT stream %s.%s: invalid consumed length %d", layout.Name, field.Name, consumed) }
 		values[field.Name] = value
