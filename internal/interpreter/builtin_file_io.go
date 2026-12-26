@@ -939,9 +939,9 @@ func (c *EvaluationContext) Loc(number int) (int64, error) {
 		return file.lastLoc, nil
 	}
 	if file.mode == VBAFileBinary {
-		// A failed explicit Seek must not expose a provider cursor that may
-		// have moved despite returning an error. Keep the last confirmed
-		// byte position visible until a successful Get/Put publishes progress.
+		// Seek changes the provider cursor, not the last completed Binary
+		// transfer. Keep the last confirmed byte position visible until a
+		// successful Get/Put publishes progress.
 		if file.binaryLocPreserved {
 			return file.lastLoc, nil
 		}
@@ -1035,8 +1035,10 @@ func (c *EvaluationContext) SeekFileNumber(number int, position *int64) (int64, 
 		}
 		return 0, runtime.ErrOverflow
 	}
-	if position != nil && file.mode == VBAFileBinary && !file.binaryLocPreserved {
-		file.lastLoc = current
+	if position != nil && file.mode == VBAFileBinary {
+		// An explicit Seek is positioning only; Loc remains the last
+		// confirmed Get/Put boundary until an I/O operation consumes bytes.
+		file.binaryLocPreserved = true
 	}
 	return current + 1, nil
 }
