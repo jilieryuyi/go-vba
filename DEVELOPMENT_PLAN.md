@@ -13831,3 +13831,6 @@ Follow-up to the 34-failure report and the prior Loc change. Source/test review 
 Commits on `main` (in order): `89b3921d98662c3141e4d903894dfaaa933beaee` (Random beyond-EOF cursor), `e51b3d5dd5b49bffa211a5cba2b824cb04e5ac54` (Binary Loc contract), `4cf361233119ac9298aebf97472c951ef1102ac7` (align existing Loc tests).
 
 No Go tests were executed in this remote editing session; test status remains pending, not passed. CI/Actions are intentionally ignored. Next run the focused tests `TestSeekFileNumberRetainsOneBasedBinaryBytePositions`, the Binary Loc subtests in the Loc matrix, `TestRandomGetPartialRecordReadLeavesCursorAtActualEOF`, and `TestRandomLOFEOFAndPositionQueriesAtPartialAndBeyondEOF` with `-count=1`, then obtain all 34 diagnostics for the remaining work.
+
+
+Follow-up cleanup commits: `476e70b4d380116abdf0b52b244a63d700988517` clarifies that Binary `lastLoc` is only retained for provider-error fallback/diagnostics, while public `Loc` follows the current stream cursor; `1ae6a6007727238b62557ab6a537cd9674f4c1b2` renames the existing Binary Loc subtest to describe the current-cursor contract. These do not change the implementation behavior above.
