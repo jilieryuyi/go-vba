@@ -3138,3 +3138,21 @@ On main, corrected TestNativeAutomationEventSinkFinalReleaseRetriesPartialVirtua
 Still open: TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwners reports only partial-clone and older-staged-owner, with the two snapshot Release callbacks absent. Current Commit code retries the pending clone scope before detaching snapshots/staged owners; the exact point at which snapshot owners become clean or disappear from the cleanup batch remains under investigation. No speculative ownership change made.
 
 Commit: d25c6a06. No local Go tests were run; CI/Actions ignored. No new test file added.
+
+
+## 2026-12-26 — Follow-up: 154-failure Interpreter report
+
+The latest report retains three Interpreter failures: nested ByRef forwarding of aliased indexed class properties, staged object-reference cleanup after a Host typed-array CAS conflict, and duplicate Release attempts during failed Class_Initialize rollback.
+
+Committed to main:
+- hostProcedureStage.closeOwned now queues only values whose Release failed, rather than replaying the entire detached stage batch. Successful releases are discharged immediately and excluded from the retry callback.
+- The retry callback preserves reverse-acquisition order and retains only values that still fail, so completed references are not revisited on later retries.
+
+Commits: 25230cd9 and 4c284458.
+
+Open investigations:
+- Indexed-property l-value creation captures index arguments, and nested ByRef binding uses Environment.BindReference on the exact proxy cell; the reported omitted-index error means the loss occurs elsewhere in the nested call path and is not yet fixed.
+- Failed initialization rollback closes Static subtrees and then releases retained caller-side ByVal argument bindings. The repeated callbacks need ownership tracing across argument snapshots, activation cells, and Static locals before changing cleanup order.
+- Verify the typed Host object-array conflict leak against the new failed-only retry behavior.
+
+No local Go tests were run. CI/Actions ignored; no new test file added.
