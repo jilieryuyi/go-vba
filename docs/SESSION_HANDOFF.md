@@ -1,3 +1,16 @@
+## 2026-12-27 — Diagnostic exit-code propagation
+
+- [x] Static review found the diagnostic script could record failed stages but exit successfully to its PowerShell caller.
+- [x] Updated `scripts/diagnose-go-tests.ps1` to return the first failed stage's nonzero exit code after writing logs and attempting ZIP creation; returns zero only when all stages pass.
+- [x] Updated `docs/DEVELOPMENT_PLAN.md` with the finding and pending local verification.
+- [ ] Verify exit-code propagation on local Windows PowerShell (including missing-Go and successful-run cases).
+- [ ] Execute the updated script on the exact failing checkout and inspect the first failed stage's stdout/stderr/exit artifacts.
+- [ ] Continue evidence-based root-cause repair; then run focused, package, and full local Go tests. Ignore CI/Actions.
+
+The script now has two committed diagnostic corrections: genuinely non-executing per-package test compilation and propagation of diagnostic failures to the caller. Neither has been runtime-verified on the user's Windows environment. No production code changed and no Go test pass is claimed.
+
+---
+
 ## 2026-12-27 — Diagnostic compile-only stage correction
 
 - [x] Updated `scripts/diagnose-go-tests.ps1`: the former `go test -run ^$` stage still launched test binaries and ran package initialization / `TestMain`; it is now replaced by per-package `go test -c -o` compilation.
