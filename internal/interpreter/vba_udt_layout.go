@@ -1056,18 +1056,20 @@ func (layout VBAUDTStreamLayout) DecodeRandom(data []byte) (map[string]runtime.V
 	return layout.DecodeRandomWithCodec(data, VBAASCIIFileTextCodec{})
 }
 
-// vbaUDTStreamLayoutContainsDynamicArray reports whether a UDT contains a
-// dynamic array at any nesting depth. A parent must use the same transactional
-// failure contract as a child whose variable-length payload is part of it.
-func vbaUDTStreamLayoutContainsDynamicArray(layout VBAUDTStreamLayout) bool {
+// vbaUDTStreamLayoutRequiresAtomicDecode reports whether a UDT contains a
+// dynamic array or a Variant array at any nesting depth. Dynamic arrays carry
+// variable-length descriptors; Variant arrays can fail after consuming a
+// recognized element descriptor/payload prefix. In either case, a parent must
+// not publish a partial byte count or field map when any member fails.
+func vbaUDTStreamLayoutRequiresAtomicDecode(layout VBAUDTStreamLayout) bool {
 	for _, field := range layout.Fields {
-		if field.DynamicArray {
+		if field.DynamicArray || (field.FixedArray && field.ElementKind == runtime.EmptyKind) {
 			return true
 		}
-		if field.Nested != nil && vbaUDTStreamLayoutContainsDynamicArray(*field.Nested) {
+		if field.Nested != nil && vbaUDTStreamLayoutRequiresAtomicDecode(*field.Nested) {
 			return true
 		}
-		if field.ElementNested != nil && vbaUDTStreamLayoutContainsDynamicArray(*field.ElementNested) {
+		if field.ElementNested != nil && vbaUDTStreamLayoutRequiresAtomicDecode(*field.ElementNested) {
 			return true
 		}
 	}
@@ -1086,7 +1088,7 @@ func (layout VBAUDTStreamLayout) DecodeRandomWithCodec(data []byte, codec VBAFil
 	// Inspect the caller-owned declaration before constructor normalization. The
 	// validated snapshot is used for decoding, but normalization of nested
 	// declarations must not erase the parent's transactional failure contract.
-	containsDynamicArray := vbaUDTStreamLayoutContainsDynamicArray(layout)
+	requiresAtomicDecode := vbaUDTStreamLayoutRequiresAtomicDecode(layout)
 	offset := 0
 	for _, field := range validated.Fields {
 		if offset > len(data) { return nil, 0, fmt.Errorf("VBA UDT stream %s.%s: invalid stream offset", layout.Name, field.Name) }
@@ -1141,7 +1143,7 @@ func (layout VBAUDTStreamLayout) DecodeRandomWithCodec(data []byte, codec VBAFil
 			// can report any consumed bytes. In particular, a valid earlier UDT
 			// member must not make a malformed Variant element look partially
 			// consumed to callers.
-			if containsDynamicArray {
+			if requiresAtomicDecode {
 				return nil, 0, fmt.Errorf("VBA UDT stream %s.%s: %w", layout.Name, field.Name, err)
 			}
 			return nil, offset + consumed, fmt.Errorf("VBA UDT stream %s.%s: %w", layout.Name, field.Name, err)
