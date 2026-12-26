@@ -7708,6 +7708,116 @@ func TestAutomationOwnedReferenceFailedStageBatchDoesNotCompleteWhileAnotherBatc
 }
 
 
+func TestAutomationOwnedReferenceStageBatchRetryDoesNotConsumeOlderDeferredCloneScope(t *testing.T) {
+	state := &partialAutomationCloneRetryState{calls: make(map[string]int)}
+	oldErr := errors.New("older StageBatch clone failed")
+	oldClone := &partialAutomationCloneRetryObject{
+		name: "OlderDeferredClone",
+		state: state,
+		failCloseOnce: true,
+	}
+	oldSource := &partialAutomationCloneRetryObject{
+		name: "OlderDeferredSource",
+		state: state,
+		returnClone: oldClone,
+		returnErr: oldErr,
+	}
+
+	cellA, err := NewAutomationOwnedReferenceCell("stage-batch/scoped-retry/a", AutomationValue{
+		VARTYPE: AutomationVTI4, Value: int32(1),
+	})
+	if err != nil { t.Fatal(err) }
+	gate := &rollbackStageCloneGate{}
+	cellB, err := NewAutomationOwnedReferenceCell("stage-batch/scoped-retry/b", AutomationValue{
+		VARTYPE: AutomationVTUnknown, Value: &rollbackStageCloneObject{gate: gate},
+	})
+	if err != nil { t.Fatal(err) }
+	cellC, err := NewAutomationOwnedReferenceCell("stage-batch/scoped-retry/c", AutomationValue{
+		VARTYPE: AutomationVTI4, Value: int32(3),
+	})
+	if err != nil { t.Fatal(err) }
+	tx, err := BeginAutomationOwnedReferenceTransaction(cellA, cellB, cellC)
+	if err != nil { t.Fatal(err) }
+
+	if err := tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+		cellA: {VARTYPE: AutomationVTUnknown, Value: oldSource},
+	}); err == nil || !errors.Is(err, oldErr) {
+		t.Fatalf("first StageBatch error = %v, want older provider failure", err)
+	}
+	if state.calls["OlderDeferredClone"] != 1 {
+		t.Fatalf("older partial Clone attempts after initial failure = %d, want 1", state.calls["OlderDeferredClone"])
+	}
+
+	gate.mu.Lock()
+	gate.block = true
+	gate.started = make(chan struct{})
+	gate.release = make(chan struct{})
+	started, release := gate.started, gate.release
+	gate.mu.Unlock()
+	unblock := registerStageBatchGateRelease(t, release)
+
+	peerDone := make(chan error, 1)
+	go func() {
+		peerDone <- tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+			cellB: {VARTYPE: AutomationVTUnknown, Value: &rollbackStageCloneObject{gate: gate}},
+		})
+	}()
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("peer StageBatch did not reach its Clone barrier")
+	}
+
+	currentErr := errors.New("current StageBatch clone failed")
+	currentClone := &partialAutomationCloneRetryObject{
+		name: "CurrentBatchClone",
+		state: state,
+		failCloseOnce: true,
+	}
+	currentSource := &partialAutomationCloneRetryObject{
+		name: "CurrentBatchSource",
+		state: state,
+		returnClone: currentClone,
+		returnErr: currentErr,
+	}
+	if err := tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+		cellC: {VARTYPE: AutomationVTUnknown, Value: currentSource},
+	}); err == nil || !errors.Is(err, currentErr) {
+		t.Fatalf("concurrent failing StageBatch error = %v, want current provider failure", err)
+	}
+
+	if got := state.calls["OlderDeferredClone"]; got != 1 {
+		t.Fatalf("older deferred Clone attempts after peer-authorized retry = %d, want 1", got)
+	}
+	if got := state.calls["CurrentBatchClone"]; got != 2 {
+		t.Fatalf("current Clone attempts after its authorized retry = %d, want 2", got)
+	}
+	tx.mu.Lock()
+	pendingCloneScopes := len(tx.pendingCloneCleanup)
+	tx.mu.Unlock()
+	if pendingCloneScopes != 1 {
+		t.Fatalf("pending Clone scopes after scoped retry = %d, want only the older deferred scope", pendingCloneScopes)
+	}
+
+	unblock()
+	select {
+	case err := <-peerDone:
+		if err != nil { t.Fatalf("peer StageBatch after release: %v", err) }
+	case <-time.After(2 * time.Second):
+		t.Fatal("peer StageBatch did not finish after releasing its Clone barrier")
+	}
+	if err := tx.RetryCleanup(); err != nil {
+		t.Fatalf("explicit RetryCleanup for older deferred scope: %v", err)
+	}
+	if got := state.calls["OlderDeferredClone"]; got != 2 {
+		t.Fatalf("older Clone attempts after explicit retry = %d, want 2", got)
+	}
+	if err := tx.Rollback(); err != nil { t.Fatalf("Rollback: %v", err) }
+	for _, cell := range []*AutomationOwnedReferenceCell{cellA, cellB, cellC} {
+		if err := cell.Close(); err != nil { t.Fatalf("close %q: %v", cell.Identity(), err) }
+	}
+}
+
 func TestAutomationOwnedReferenceStageBatchRetainsCleanupPanicWhilePeerBatchIsInFlight(t *testing.T) {
 	providerErr := errors.New("first StageBatch provider failed after partial allocation")
 	partial := &stagePartialClonePanicObject{panicOnce: true}
