@@ -3,6 +3,7 @@ package interpreter
 import (
 	"encoding/binary"
 	"fmt"
+	"io"
 	"math"
 	"math/big"
 	"unicode/utf16"
@@ -92,7 +93,7 @@ func decodeVBAFileValue(kind runtime.Kind, data []byte) (runtime.Variant, int, e
 		return runtime.Variant{}, 0, err
 	}
 	if len(data) < size {
-		return runtime.Variant{}, 0, fmt.Errorf("VBA file I/O: short scalar buffer: got %d bytes, need %d", len(data), size)
+		return runtime.Variant{}, 0, fmt.Errorf("VBA file I/O: short scalar buffer: got %d bytes, need %d: %w", len(data), size, io.ErrUnexpectedEOF)
 	}
 	data = data[:size]
 	switch kind {
