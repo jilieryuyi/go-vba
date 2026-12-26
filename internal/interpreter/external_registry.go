@@ -1812,7 +1812,7 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 	if c == nil {
 		return fmt.Errorf("external type library registration: nil evaluation context")
 	}
-	for _, library := range libraries {
+	for libraryIndex, library := range libraries {
 		if library == nil {
 			return fmt.Errorf("external type library registration: nil Type Library")
 		}
@@ -1837,6 +1837,48 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 					break
 				}
 			}
+		}
+		// Source-interface [out]/[in,out] direction is itself the writable
+		// contract used by WithEvents handlers. Some Type Library producers omit
+		// the redundant ByReference bit for these event parameters. Normalize a
+		// private snapshot so the generic typelib model can retain its stricter
+		// invariant for ordinary dispatch members and callers' metadata is not
+		// mutated.
+		var normalized *typelib.Library
+		for typeIndex, externalType := range library.Types {
+			if !externalType.SourceInterface {
+				continue
+			}
+			for _, member := range externalType.Members {
+				for _, parameter := range member.Parameters {
+					if (parameter.Direction == typelib.DirectionOut || parameter.Direction == typelib.DirectionInOut) && !parameter.ByReference && !parameter.IsRetval && !parameter.IsLCID {
+						if normalized == nil {
+							copy := *library
+						copy.Types = make([]typelib.Type, len(library.Types))
+						for i := range library.Types {
+							copy.Types[i] = *library.Types[i].Clone()
+						}
+						normalized = &copy
+						}
+						target := &normalized.Types[typeIndex]
+						for memberIndex := range target.Members {
+							if normalizeIdentifier(target.Members[memberIndex].Name) != normalizeIdentifier(member.Name) || target.Members[memberIndex].InvokeKind != member.InvokeKind {
+								continue
+							}
+						for parameterIndex := range target.Members[memberIndex].Parameters {
+							candidate := &target.Members[memberIndex].Parameters[parameterIndex]
+							if normalizeIdentifier(candidate.Name) == normalizeIdentifier(parameter.Name) && (candidate.Direction == typelib.DirectionOut || candidate.Direction == typelib.DirectionInOut) && !candidate.ByReference && !candidate.IsRetval && !candidate.IsLCID {
+								candidate.ByReference = true
+							}
+						}
+						}
+					}
+				}
+			}
+		}
+		if normalized != nil {
+			libraries[libraryIndex] = normalized
+			library = normalized
 		}
 		if err := library.Validate(); err != nil {
 			return fmt.Errorf("external type library registration: %w", err)
