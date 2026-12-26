@@ -11735,3 +11735,41 @@ CI/Actions are intentionally ignored. No local Go test run is available from thi
 | Local focused/full Go tests | Not run in this editing session | 0% |
 
 Next execution order: (1) identify and fix the Class Host stage clone ownership imbalance, (2) map and correct the constructor ByVal/Static cleanup ownership overlap, (3) design and test reentrant-safe execution-frame isolation. Keep tests in the existing interpreter module test files; do not create additional narrowly-scoped test files.
+
+
+## 2026-12-26 — Latest local test report: 128 failures
+
+The user supplied a newer local `go test ./... -json -timeout=300s` result with 128 failing tests. CI remains explicitly out of scope. The retained failures now include:
+- `TestClassMethodByRefForwardsAliasedIndexedPropertyArguments`: nested forwarding of the same indexed class-property l-value fails with VBA error 449, reporting omitted required property index `index`.
+- `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences`: AddRef=11, Release=8; replacement A/B release attempts=3/2.
+- `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures`: field A/B attempts=3 each and Static A/B=4 each; duplicate early Static cleanup remains.
+
+### D. Nested ByRef forwarding of indexed class properties
+
+- [x] Re-read the complete regression fixture in `class_byref_test.go`: the same `value.Item(2)` indexed property is independently supplied twice to `ForwardOuterAliases`, then forwarded through `ForwardAliases` into `MutateAliases`.
+- [x] Confirmed `classIndexedPropertyCell` captures evaluated index arguments in the proxy's read/write closures and sets `propertyGetLocation=true`.
+- [x] Confirmed `indexedExternalPropertyAliasWriteThrough` excludes these proxies from the ordinary alias staging optimization, and `Environment.BindReference` stores the original cell pointer, so the intended path is to preserve the original captured index arguments across both ByRef frames.
+- [ ] The error occurs while a later frame re-reads the forwarded proxy and its getter sees no required index. Locate where the indexed proxy is first constructed with an empty argument slice or where the captured closure is replaced. Preserve the write-through behavior and do not fix this by making the property index Optional or by changing the expected property result.
+- [ ] Add any additional assertions to the existing `class_byref_test.go`; do not create a new test file.
+
+### E. Updated Host typed-array ownership counts
+
+- [x] Re-read `hostProcedureStage.initializeOwned`, `assignAndPublish`, and `closeOwned` in `host_procedure.go`.
+- [x] Confirmed the stage owns three categories independently: transferred ReadArray source snapshot, original/current retained stage copies, and each successfully retired or failed candidate. Failed Releases are retained for context teardown retry.
+- [ ] New count 11/8 is a larger imbalance than the prior 8/7 and prior 5/4 reports. Reconstruct each clone acquisition by element identity and each corresponding Release invocation across both aliases, CAS failure, stage cleanup, and context cleanup. Do not infer which stage slot leaked from aggregate counters alone; keep exact clone/release equality assertion.
+
+### F. Updated Class_Initialize cleanup
+
+- [x] Latest report preserves the same duplicate pattern as the prior report: both field values have 3 Release attempts and both Static values have 4.
+- [ ] The existing cleanup order and ownership analysis remains incomplete. Distinguish the activation's ByVal parameter clone from the Static local clone and the retained caller-side binding; verify whether each record is an independent AddRef before modifying cleanup. Keep retry ordering and aggregated error assertions.
+
+### Progress snapshot (latest report)
+
+| Work item | Status | Diagnosis | Production code | Tests |
+|---|---|---:|---:|---:|
+| Nested indexed-property ByRef forwarding | New failure traced to missing captured index in later forwarded proxy; construction point not localized | 75% | 0% | 0% |
+| Host typed-array CAS cleanup | Stage ownership categories mapped; exact unmatched clone not localized; count worsened to 11/8 | 85% | 0% | 0% |
+| Class_Initialize cleanup | Duplicate cleanup paths identified; exact overlapping ownership not localized | 90% | 0% | 0% |
+| Local Go tests | Not run in GitHub editing session | — | — | 0% |
+
+Next order: first localize and repair the indexed-property proxy's lost index argument (the newly surfaced functional regression); then resume per-clone Host stage accounting; then correct constructor cleanup ownership. Do not claim tests passed or use CI results.
