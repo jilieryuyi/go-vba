@@ -4161,7 +4161,7 @@ func (o *classInstance) beginHostInvocation() (func(), error) {
 	if o == nil || o.context == nil {
 		return nil, ErrEvaluationContextClosed
 	}
-	releaseContextOperation, err := o.context.beginOperation()
+	releaseContextOperation, err := o.context.beginClassHostOperation()
 	if err != nil {
 		return nil, err
 	}
@@ -5118,6 +5118,7 @@ func (c *EvaluationContext) ReleaseObject(value runtime.Variant) error {
 	// temporarily releases the disposal gate while unwinding an invocation.
 	// A nested/concurrent Release must never be mistaken for an unrelated
 	// event/member release and silently deferred.
+	internalCaller := instance.isInternalCaller()
 	instance.referenceMu.Lock()
 	if instance.disposing || instance.terminating {
 		instance.referenceMu.Unlock()
@@ -5129,14 +5130,19 @@ func (c *EvaluationContext) ReleaseObject(value runtime.Variant) error {
 	// destructive teardown until the last procedure invocation exits.
 	if instance.activeInvocations > 0 {
 		active := instance.activeInvocations
-		// Preserve the release request for the last invocation safe point, but
-		// report that teardown could not complete synchronously. Callers must
-		// not mistake a deferred release for a completed ReleaseObject.
+		// Preserve the release request for the last invocation safe point.
+		// A source-language callback running on this same instance (notably an
+		// event handler releasing its source) owns the deferred release and
+		// keeps the historical successful, stop-dispatch semantics. External
+		// callers must see that disposal did not complete synchronously.
 		instance.referenceDisposing = true
 		instance.referenceMu.Unlock()
 		instance.eventMu.Lock()
 		instance.eventClosed = true
 		instance.eventMu.Unlock()
+		if internalCaller {
+			return nil
+		}
 		return fmt.Errorf("%w: %d invocation(s) still executing", ErrClassInstanceInvocationsInProgress, active)
 	}
 	instance.referenceMu.Unlock()
