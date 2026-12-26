@@ -4065,3 +4065,22 @@ No implementation commit in this update. Prior relevant commits: `9d3f33c61c1d95
 | Parser/interpreter/full suite | Pending | 0% | 0% |
 
 Remote source commits: `65e77ab19d69e502dfb0cbced7e7466bfcec5ad7` (parser) and `f2dc7c302483190f320686530e43f70d60cd593e` (file I/O). The GitHub integration does not execute Go tests; implementation is source-reviewed but not runtime-verified. The supplied 94-failure run is the pre-fix baseline. CI/Actions are ignored.
+
+## 2026-12-26 — Native COM ByRef VARIANT cleanup follow-up
+
+- [x] Updated the mixed COM SAFEARRAY test's injected VariantClear to release temporary interface references, matching real COM VariantClear behavior after SafeArrayPutElement copies the array's own reference.
+- [x] Added a dedicated retryable cleanup callback for staged SAFEARRAY(VARIANT) replacement VARIANTs. It destroys the known SAFEARRAY payload directly and retains the native pointer on failure; transactional old-cell clear remains unchanged.
+- [x] Corrected the failed owned snapshot cleanup test so it clears the source fixture's injected failure after snapshot retry, before closing the separately adopted source owner.
+- [x] All regression changes remain in `automation_byref_windows_test.go`; no new test files.
+- [ ] Run the three supplied tests and adjacent ByRef/SAFEARRAY/owned-reference lifecycle tests locally.
+- [ ] Run Windows/amd64 runtime package and full local suite; ignore CI/Actions.
+
+| Work item | Implementation | Local verification | Progress |
+|---|---:|---:|---:|
+| Mixed COM temporary VARIANT Release | 100% | 0% | 100% |
+| Transactional SAFEARRAY replacement cleanup | 100% | 0% | 100% |
+| Owned snapshot retry test isolation | 100% | 0% | 100% |
+| Focused runtime regressions | 0% | 0% | 0% |
+| Full local test suite | 0% | 0% | 0% |
+
+Commits: `841e22f2` (retryable temporary SAFEARRAY cleanup) and `93e5fc2e` (ByRef cleanup fixture corrections). GitHub source was re-fetched and verified on `main`. Local execution remains unavailable in this environment (no network resolution for cloning); no Go test result is claimed.
