@@ -217,6 +217,11 @@ type vbaOpenFile struct {
 	inputPendingReadErr error
 	lastGetIncomplete   bool
 	lastLoc             int64
+	// binaryLocPreserved keeps the last confirmed logical position visible
+	// after a failed explicit Seek, including a retry whose provider cursor
+	// finally reaches the requested offset. A subsequent successful Get/Put
+	// publishes fresh byte progress and clears this guard.
+	binaryLocPreserved  bool
 	stream              VBAFileStream
 	// locked tracks the exact VBA Lock range arguments after Long coercion.
 	// lockedProviderRefs coalesces ranges that map to the same host lock.
@@ -929,10 +934,23 @@ func (c *EvaluationContext) Loc(number int) (int64, error) {
 		return file.lastLoc, nil
 	}
 	if file.mode == VBAFileBinary {
-		// Binary Loc is the last confirmed zero-based byte position. All
-		// successful Binary operations publish it; rejected operations and
-		// transient provider cursor-query failures cannot change the value.
-		return file.lastLoc, nil
+		// A failed explicit Seek must not expose a provider cursor that may
+		// have moved despite returning an error. Keep the last confirmed
+		// byte position visible until a successful Get/Put publishes progress.
+		if file.binaryLocPreserved {
+			return file.lastLoc, nil
+		}
+		position, err := seekVBAStreamCurrent(file.stream)
+		if err != nil {
+			if errors.Is(err, errInvalidVBAStreamPosition) {
+				return 0, fmt.Errorf("Loc %d: get position: %w", number, err)
+			}
+			// A transient provider query failure must not discard the last
+			// confirmed position.
+			return file.lastLoc, nil
+		}
+		file.lastLoc = position
+		return position, nil
 	}
 	position, err := seekVBAStreamCurrent(file.stream)
 	if err != nil {
@@ -974,10 +992,19 @@ func (c *EvaluationContext) SeekFileNumber(number int, position *int64) (int64, 
 			return 0, fmt.Errorf("Seek: position must be greater than zero")
 		}
 		if err := extendVBAFileForSeek(file, *position); err != nil {
+			if file.mode == VBAFileBinary {
+				file.binaryLocPreserved = true
+			}
 			return 0, fmt.Errorf("Seek %d: %w", number, err)
 		}
 		if err := seekVBAStreamStart(file.stream, *position-1); err != nil {
+			if file.mode == VBAFileBinary {
+				file.binaryLocPreserved = true
+			}
 			return 0, fmt.Errorf("Seek %d: set position: %w", number, err)
+		}
+		if file.mode == VBAFileBinary && !file.binaryLocPreserved {
+			file.lastLoc = *position - 1
 		}
 		// A successful explicit reposition starts a new Input # read
 		// sequence; deferred state belongs to the previous stream position.
