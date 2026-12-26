@@ -45,10 +45,9 @@ type NativeAutomationByRefArgument struct {
 	pendingDispatchValue *AutomationValue
 	pendingDispatchCellWritten bool
 	// pendingValue retains the adopted native output across failed caller
-	// writeback. pendingCellValue is an independent clone published into a
-	// non-owning AutomationReferenceCell while that writeback remains pending.
+	// writeback. The reference cell holds a borrowed structural view until
+	// writeback succeeds or Close clears it; no second COM lease is required.
 	pendingValue *AutomationValue
-	pendingCellValue *AutomationValue
 	pendingCellWritten bool
 	scope *AutomationResourceScope
 	writeback func(Variant) error
@@ -594,18 +593,10 @@ func (argument *NativeAutomationByRefArgument) sync() error {
 		converted, err := AutomationValueToVariant(value)
 		if err == nil { err = writeNativeAutomationByRefCallback(argument.writeback, converted) }
 		if err != nil {
-			// The native output wrapper remains owned by pendingValue. A
-			// non-owning reference cell must receive a separate COM lease while
-			// caller writeback is pending, otherwise cleanup of pendingValue
-			// would leave the published cell pointing at a closed wrapper.
-			if argument.pendingCellValue == nil && argument.pendingCellWritten {
-				cellValue, cloneErr := CloneOwnedAutomationValue(value)
-				if cloneErr != nil { return errors.Join(err, fmt.Errorf("retain failed ByRef cell publication: %w", cloneErr)) }
-				if writeErr := writeAutomationReference(argument.cell, cellValue); writeErr != nil {
-					return errors.Join(err, writeErr, closeAutomationValueReferences(cellValue))
-				}
-				argument.pendingCellValue = &cellValue
-			}
+			// pendingValue remains the sole owner of the adopted native output
+			// while caller writeback is pending. The reference cell contains
+			// only a borrowed view and is cleared before pendingValue is released
+			// if the argument is abandoned.
 			return err
 		}
 	}
@@ -719,12 +710,6 @@ func (argument *NativeAutomationByRefArgument) close() error {
 			if err != nil { return err }
 			if err := writeAutomationReference(argument.cell, zero); err != nil { return err }
 			argument.pendingCellWritten = false
-		}
-		// Release the cell's independent clone first. Keep each exact owner
-		// reachable until its own Release has completed so Close can retry.
-		if argument.pendingCellValue != nil {
-			if err := runAutomationResourceCleanup(func() error { return closeAutomationValueReferences(*argument.pendingCellValue) }); err != nil { return err }
-			argument.pendingCellValue = nil
 		}
 		// A decoded array or VARIANT may contain several independently
 		// AddRef'd interfaces. Keep the pending graph until every Release
