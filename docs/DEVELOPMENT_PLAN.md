@@ -9971,3 +9971,23 @@ No Go tests were executed through GitHub source access.
 - [x] Added `TestAutomationOwnedReferenceStageBatchRetriesOrdinaryPartialCloneAfterRejectedCommit` to the existing `internal/runtime/automation_owned_reference_test.go`. It blocks the initial partial-Clone cleanup, attempts Commit while StageBatch remains admitted, then releases the callback and asserts exactly one authorized retry discharges the retained scope.
 - [x] Kept the regression in the existing Runtime test file; no new test file.
 - [ ] Run this new test together with the four explicit-retry/panic regressions listed above, then the broader Runtime cleanup suite.
+
+
+## 2026-12-26 — Fix three external Type Library registration regressions
+
+- [x] **Duplicate accessor identity:** `validatePropertyAccessorFamilies` now reports a repeated Property Get/Let/Set of the same logical name and InvokeKind as a duplicate member identity. Distinct Get/Let/Set entries remain a valid property accessor family; duplicate diagnostics no longer get masked by the broader family-shape wording.
+- [x] **Unsupported constant atomicity test:** changed `TestRegisterExternalTypeLibraryRejectsUnsupportedConstantAtomically` to use `Option Explicit` in its EvaluationContext. Without Explicit, `Resolve` can create an implicit Variant for any unknown identifier, making the old negative assertion incapable of distinguishing an undeclared name from a partially registered constant.
+- [x] **Registered external interface parameters:** `resolveVBATypeKind` now recognizes names in `externalObjectTypes` as declared object-reference types. Imported Automation interfaces/dispatch types are valid typed parameters and variables, but remain non-class types and are not accepted by `As New` class-only rules.
+- [x] Kept all coverage in existing module test files; no test files added.
+- [ ] Run the three reported tests: `TestTypeLibraryValidationRejectsDuplicateSameInvokeKind`, `TestRegisterExternalTypeLibraryRejectsUnsupportedConstantAtomically`, and `TestTypeLibraryInterfaceTypeSupportsTypedByRefProcedureParameter`.
+- [ ] Run adjacent Type Library validation/registration and typed-interface tests, then `go test ./internal/typelib ./internal/interpreter`.
+- [ ] Re-run `go test ./... -json -timeout=300s`; the user-reported full run timed out after 5m15s with 208 failures, so do not infer the remaining 205 failures are unrelated until the focused tests are cleared. Ignore CI/Actions.
+
+| Work item | Source/test change | Local verification | Status |
+|---|---:|---:|---|
+| Duplicate accessor identity diagnostic | 100% | 0% | Fixed in source; focused test pending |
+| Unsupported constant negative assertion | 100% | 0% | Test corrected to avoid implicit-variable false positive; pending |
+| External interface typed declaration | 100% | 0% | Type classifier fixed; focused test pending |
+| Interpreter/typelib/full suites | 0% | 0% | Pending local execution |
+
+**Verification boundary:** Three commits are on `main`; GitHub source integration cannot execute Go tests. No pass is claimed. CI/Actions are ignored.
