@@ -44,3 +44,26 @@ A review of `scripts/diagnose-go-tests.ps1` found that it recorded package-disco
 | Full local Go suite | Prepared | 0% | Pending |
 
 No Go tests were executed in the remote editing environment. No test pass is claimed. CI/Actions remain ignored.
+
+
+## 2026-12-27 — Repeated exit-1 with zero captured test failures
+
+The newest local report again contains only `go test ./... -json -timeout=300s` exit 1, zero failing test cases, and zero retained output. It is materially identical to the preceding report and adds no root-cause evidence.
+
+- [x] Reconfirm remote `main` contains the staged diagnostic preflight gate.
+- [x] Reconfirm the script records Go executable resolution, checkout HEAD/status, Go environment, package discovery, compile-only output, separate stdout/stderr, and exit codes.
+- [x] Reconfirm the report does not identify a test, package, compiler diagnostic, process-launch error, or timeout.
+- [ ] Obtain the diagnostic ZIP from the exact checkout after pulling latest `main`; do not accept another wrapper summary as a substitute for raw stage logs.
+- [ ] Use `diagnostic-summary.txt` to select the first nonzero stage, then inspect that stage's stdout, stderr, exit code, and `checkout.log`.
+- [ ] If preflight passes but the full-suite JSON stage exits 1 with empty files, compare the original-cache JSON run, isolated-cache JSON run, and plain verbose run; inspect process exit/capture behavior before changing source.
+- [ ] Only after a concrete cause is established, make the smallest source or harness fix and add/extend regression coverage in the existing module test file.
+- [ ] Re-run focused tests, affected package tests, then `go test ./...`; record actual local outputs and exit codes.
+
+| Work item | Implementation/readiness | Runtime evidence | Status |
+|---|---:|---:|---|
+| Staged diagnostic workflow | 100% committed | No ZIP/raw logs supplied | Ready; awaiting execution |
+| Root-cause classification | 100% diagnostic paths prepared | 0% | Blocked on raw logs |
+| Production/test change | 0% | No reproducible defect | Not justified |
+| Focused/package/full-suite validation | Prepared | 0% | Pending |
+
+No Go tests were run remotely and no pass is claimed. CI/Actions remain ignored.
