@@ -5,7 +5,7 @@
 - [x] Corrected the Line Input EOF regression fixtures so \\n and \\r are Go escape sequences that produce actual line terminators. The previous double-escaped literals supplied backslash characters followed by n/r, so they never exercised LF/CR handling or CR lookahead.
 - [x] Removed Width modulo from WritePrintSpacesFileNumber. Spc(n) must emit the requested number of spaces; WriteLineFileNumber already applies Width wrapping at each physical line boundary. Modulo discarded complete lines and caused Print Spc(7) with Width 5 to lose five spaces.
 - [x] Updated the focused Spc tests in the existing file: ordinary requests wrap across Width; an unallocatable MaxInt64 request returns runtime.ErrOverflow without writing partial output. No extra test file was created.
-- Commits: ffe... (implementation), 0e9... (fixtures and assertions), 497... (CRLF expectation correction).
+- Commits: ffefd90687abf3465a87300322f38f19aaa36522 (implementation), 0e9bf8cba94a4639970ea0a50755962df6d23f24 (fixtures and assertions), 4972c72813fb949bda6c180f6db39a1f8f427b53 (CRLF expectation correction).
 
 ### Verification and remaining report
 
