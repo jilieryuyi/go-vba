@@ -14404,3 +14404,9 @@ The repeated three-test report still uses pre-edit line numbers: on current `mai
 | Remaining 39 failures | 0% | Pending | Not triaged |
 
 No local Go test execution was available in this remote-editing session. CI/Actions remain intentionally ignored.
+
+
+### Test ownership correction
+
+- [x] In `TestPropertyGetVariantArrayAssignmentReleasesDisplacedObjectOwnership`, remove the remaining `CloseOwnedObjectReferences(result)` call. `result` is obtained from ordinary identifier evaluation (`copied`) and is a borrowed inspection value; closing it releases the destination cell's references without acquiring an independent lease.
+- [ ] Verify the corrected test against the latest `main`; the user's supplied line numbers still correspond to the pre-edit file.
