@@ -276,3 +276,31 @@ Static review found that a failed StageBatch could receive a one-shot retry auth
 | Runtime package and full-suite verification | Prepared | 0% | Pending |
 
 No Go test was executed in this remote GitHub editing session. This is a statically identified ownership-boundary fix, not a claim that the new regression passes. CI/Actions remain ignored.
+
+
+## 2026-12-27 — Another unchanged zero-output full-suite report
+
+The latest user result again reports only `go test ./... -json -timeout=300s` exiting 1, with zero failed test cases and zero retained output. It does not contain a new assertion, package name, compiler diagnostic, process error, or raw stdout/stderr. The result therefore does not justify another production-code edit.
+
+- [x] Re-fetch the current `main` diagnostic script and development plan.
+- [x] Reconfirm the diagnostic script already separates Go/toolchain discovery, package listing, per-package test compilation, focused/package tests, and JSON/plain full-suite runs, recording stdout, stderr, and exit codes for each stage.
+- [ ] Sync the affected Windows checkout to the current `main` commit before collecting evidence; record `git rev-parse HEAD` and `git status --short`.
+- [ ] Run `powershell -NoProfile -ExecutionPolicy Bypass -File .\\scripts\\diagnose-go-tests.ps1 -OutputDirectory "$PWD\\go-test-diagnostics"` and upload `go-test-diagnostics.zip`.
+- [ ] If the diagnostic script itself cannot be run, capture the exact failing command without a wrapper that discards streams:
+  ```powershell
+  go test ./... -json -timeout=300s *> .\\go-test-raw.log
+  $testExit = $LASTEXITCODE
+  "EXIT_CODE=$testExit" | Set-Content .\\go-test-raw.exit
+  Get-Content .\\go-test-raw.log -Raw
+  ```
+  Upload both raw files, plus checkout HEAD/status.
+- [ ] Inspect the earliest nonzero diagnostic stage and fix only a reproduced environment, package-load, compilation, process, or test failure. Then rerun focused regressions, affected packages, and the full local suite.
+
+| Work item | Repository-side preparation | Local raw evidence | Status |
+|---|---:|---:|---|
+| Diagnostic stage isolation and stream capture | Complete and committed | Not supplied | Awaiting local execution |
+| Root cause of repeated exit 1 / zero-test summary | Unknown | None | Blocked |
+| Source/test correction | Not justified by current summary | No reproducible defect | Pending evidence |
+| Focused and full-suite verification | Commands prepared | No verifiable output | Pending |
+
+No production or test source was changed in this checkpoint. No Go tests were run remotely and no pass is claimed. CI/Actions remain ignored.
