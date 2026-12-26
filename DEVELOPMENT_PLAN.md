@@ -13889,3 +13889,29 @@ These two observed values (3 and 0) cannot be produced by the currently fetched 
 | Remaining 63 failures | Not diagnosed from truncated output | 0% |
 
 No source change is justified by the supplied repeated failures because current `main` already has the required behavior. Before changing code again, capture the tested checkout's `git rev-parse HEAD`, `git status --short`, and the focused command output after syncing to `39be515b8020da25de677228e4bb52423612352c`. Run only the two named tests first with `-count=1`; then capture the full 65-failure report. CI/Actions remain excluded. No Go tests were executed in this remote editing environment.
+
+
+## 2026-12-26 — Preserve Binary Loc when explicit Seek succeeds
+
+Latest local report: 42 failing tests; all three retained failures show that a successful retry of an explicit Binary Seek incorrectly changed Loc to the target byte offset (8), although the established contract requires Loc to retain the last confirmed I/O position (3, 2, or 3 in the respective fixtures).
+
+### Root cause and correction
+
+- The prior follow-up added a Binary `lastLoc = position - 1` assignment immediately after successful provider positioning in `SeekFileNumber`.
+- Existing regression fixtures explicitly distinguish the provider cursor from the logical Loc: a successful explicit Seek changes the stream cursor to offset 8 but must not publish that cursor as Loc. Loc tracks confirmed Binary I/O progress, not explicit positioning.
+- Removed that assignment. Successful and failed explicit Seek now both leave Binary `lastLoc` unchanged; successful Binary Get/Put paths continue to publish their confirmed I/O progress.
+- Retained the previous fix that makes Binary Loc return `lastLoc`, so rejected Boolean Seek and transient provider cursor-query failures cannot expose an unrelated provider cursor.
+- Reused the existing tests in `get_put_file_test.go`; no new test file or duplicate test was added.
+
+### Progress / verification
+
+| Item | Status | Progress |
+|---|---|---:|
+| Binary Loc preserved after successful Seek retry following extension failure | Code corrected | 100% |
+| Binary Loc preserved after provider moves cursor then returns error, followed by successful retry | Code corrected | 100% |
+| Binary Loc preserved after target Seek and cursor-restore errors, followed by retry | Code corrected | 100% |
+| Rejected Boolean Seek and provider cursor-query recovery | Prior fix retained | 100% source review |
+| Focused Go tests | Not run in remote GitHub editing session | Pending |
+| Other 39 failures | Not included in report | Need complete diagnostics |
+
+Code commit: `0da0f4f5a0fa21db468c1fc3148f459e6675e09a`. No Go tests were executed here; runtime status is pending, not passed. Run the three reported tests plus `TestSeekPositionBooleanLetCoercionPreservesFileState` and `TestBinaryPositionQueriesPreserveLogicalStateOnProviderSeekFailure` with `-count=1`, then rerun the complete suite and provide all remaining failure details. CI/Actions remain ignored.
