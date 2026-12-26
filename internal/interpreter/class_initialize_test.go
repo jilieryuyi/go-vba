@@ -341,7 +341,7 @@ func TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures(t 
 	}
 	for _, source := range sources {
 		if got := state.attempts[source.name]; got != 2 {
-			t.Errorf("total attempts for %s = %d, want failed rollback plus one successful retry/caller release", source.name, got)
+			t.Errorf("total attempts for %s = %d, want failed rollback plus one successful retry/caller release (all attempts=%v; remaining causes=%v)", source.name, got, state.attempts, state.causes)
 		}
 	}
 	if got, want := state.order, []string{"staticB", "staticA", "fieldB", "fieldA", "staticB", "staticA", "fieldB", "fieldA"}; !reflect.DeepEqual(got, want) {
