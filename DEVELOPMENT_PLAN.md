@@ -1,3 +1,26 @@
+## 2026-12-26 — Reconcile repeated Input fixture failures against main
+
+The repeated report still points to the pre-fixture-change line locations and the same three missing Input paths. A fresh read of remote `main` confirms that the fixture seeds are present before each corresponding Open call. The current first test has the new `ctx, fs := newFileIOContext()` setup and `fs.files["Input.dat"]` seed; the validation test similarly seeds `fileattr-input.dat`, and the access matrix seeds `Input Read`. Therefore the supplied result does not demonstrate a failure of the current remote-main source; it is consistent with a local checkout/test run that predates commits `53fa4c7` and `a542b7d`.
+
+### BJ. Verify the local checkout is synchronized before changing code again
+
+- [x] Re-fetch the three test functions from remote `main` and verify all three Input fixtures are seeded before Open.
+- [x] Re-fetch `OpenFileNumberWithLock` and the in-memory provider: the provider passes the supplied path through to `OpenFile`, and `memoryIOFileSystem.OpenFile` performs an exact map-key lookup. The seeded keys match the paths passed by these tests in current main.
+- [x] Confirm latest remote-main commit and test-file blob SHA; no additional production or test-code change is justified by this stale-looking report.
+- [ ] Synchronize local checkout to `origin/main`; verify `git rev-parse HEAD` is at least `a542b7d8d03da3ccd7701bc071b1e2bb110f1b77` and inspect `git status --short`.
+- [ ] Re-run the three focused tests against the synchronized checkout. If they still fail, capture the actual provider path at the `OpenFile` boundary and investigate path transformation before changing fixtures.
+- [ ] Then run the interpreter package and full suite; diagnose the other 39 failures only from complete current-run diagnostics.
+
+| Work item | Remote-main status | Local verification | Progress |
+|---|---:|---|---:|
+| Three Input fixture seeds | Present | Stale report; rerun required | Source 100%; verification pending |
+| Provider path/key consistency | Source path pass-through verified | Runtime trace pending if failure persists | Static review 100% |
+| Other 39 failures | Not enough diagnostics | Pending | 0% |
+
+Remote-main test file blob SHA: `37d8d9f4b13405ff23b70574f4eeaea388167d36`. Latest remote-main commit: `a542b7d8d03da3ccd7701bc071b1e2bb110f1b77`. No Go tests were executed in this GitHub editing session. CI/Actions remain ignored; no test pass is claimed.
+
+---
+
 ## 2026-12-26 — Repair Input-mode file-I/O test fixtures
 
 The latest local report shows three Open-not-found failures in tests that intend to verify FileAttr mode values, FileAttr argument validation, and Open access-mode compatibility. The in-memory provider correctly requires an existing path for VBA Input mode; these tests had not seeded their Input files, so they failed before reaching the behavior under test.
