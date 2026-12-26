@@ -12628,3 +12628,18 @@ Latest user-provided local run: `go test ./... -json -timeout=300s` timed out af
 - [x] Refined `TestErrorHRESULTArgumentConversionStages` to evaluate each positive integer literal separately, invoke `runtime.Sub(0, magnitude)` directly, check `CLng`, check the HRESULT mapping, verify the direct `builtinError` description, and finally verify the public `Error(-...)` expression output.
 - [x] The test now distinguishes literal parsing from unary-minus arithmetic and validates the expected VBA description at both the direct builtin and public-expression boundaries.
 - [ ] Local execution remains required: `go test ./internal/interpreter -run '^(TestErrorHRESULTArgumentConversionStages|TestErrorFunctionMapsKnownAutomationHRESULTsToVBACatalog)$' -count=1 -v`. No production code change is justified until this test identifies the failing boundary.
+
+## 2026-12-26 — Preserve fallback for unrecognized negative Error identifiers
+
+- [x] New failures expose a contract mismatch: existing tests explicitly require `Error(-2147221503)` / `Error$(-2147221503)` (`vbObjectError + 1`) to return the application-defined description, while `builtinError` incorrectly converts every unrecognized negative value into `ErrOverflow`.
+- [x] Updated `builtinError`: recognized Automation HRESULTs still map through `VBAErrorNumberFromHRESULT`; unrecognized negative values now return `Application-defined or object-defined error`, consistent with existing VBA error lookup tests.
+- [x] Extended the existing interpreter tests to cover the signed Long minimum `-2147483648` for both `Error` and `Error$`, and retain the `vbObjectError + 1` fallback contract.
+- [ ] Run `go test ./internal/interpreter -run '^(TestBuiltinErrorFunctionLookupAndLastRaisedError|TestBuiltinErrorDollarAndHRESULTLookup|TestVBACVErrAndErrorBuiltins|TestErrorFunctionMapsKnownAutomationHRESULTsToVBACatalog|TestErrorHRESULTArgumentConversionStages)$' -count=1 -v` locally.
+- [ ] If known HRESULT public-expression cases still fail, use the stage diagnostic test to identify the first conversion boundary; this fallback change does not claim to resolve that separate path.
+- [ ] After focused tests pass, run interpreter tests, the runtime HRESULT mapping test, and `go test ./...`. No local Go tests were executed in this session; CI/Actions remain excluded.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Unknown negative Error identifier fallback | 100% | 0% | Production fix and regression coverage committed; local run pending |
+| Known HRESULT public-expression overflow | 0% | 0% | Separate diagnostic remains pending |
+| Interpreter/runtime/full-suite verification | 0% | 0% | Pending local execution |
