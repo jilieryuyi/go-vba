@@ -4672,12 +4672,16 @@ func TestAutomationResourceScopeMultipleWaitersObserveSameCloseResult(t *testing
 	// WaitForClose. Their result must be the same failed pass, not nil.
 	time.Sleep(20 * time.Millisecond)
 	close(release)
-	if err := <-closeDone; !errors.Is(err, wantErr) {
-		t.Fatalf("Close error = %v, want %v", err, wantErr)
+	closeErr := <-closeDone
+	if !errors.Is(closeErr, wantErr) {
+		t.Fatalf("Close error = %v, want %v", closeErr, wantErr)
 	}
 	wg.Wait()
 	close(waiterResults)
 	for err := range waiterResults {
+		if err != closeErr {
+			t.Errorf("WaitForClose error identity = %p, want shared Close result %p", err, closeErr)
+		}
 		if !errors.Is(err, wantErr) {
 			t.Errorf("WaitForClose error = %v, want %v", err, wantErr)
 		}
