@@ -84,6 +84,14 @@ func parseCDateText(value string) (Variant, error) {
 		"2006-01-02T15:04:05",
 		"2006-01-02T15:04:05.999999999",
 	}
+	// VBA/OLE Date values can represent a time without a calendar date.
+	// Such values use the OLE epoch date (1899-12-30).
+	timeLayouts := []string{"15:04", "15:04:05", "15:04:05.999999999"}
+	for _, layout := range timeLayouts {
+		if parsed, err := time.ParseInLocation(layout, value, time.UTC); err == nil {
+			return Date(time.Date(oaEpoch.Year(), oaEpoch.Month(), oaEpoch.Day(), parsed.Hour(), parsed.Minute(), parsed.Second(), parsed.Nanosecond(), time.UTC)), nil
+		}
+	}
 	for _, layout := range layouts {
 		if parsed, err := time.ParseInLocation(layout, value, time.UTC); err == nil {
 			return Date(parsed), nil
