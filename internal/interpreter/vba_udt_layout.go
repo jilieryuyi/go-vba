@@ -1095,6 +1095,10 @@ func (layout VBAUDTStreamLayout) DecodeRandomWithCodec(data []byte, codec VBAFil
 		remaining := data[offset:]
 		var value runtime.Variant
 		var consumed int
+		// Keep the current array field's failure boundary explicit at the
+		// dispatch site. The layout-wide predicate below additionally rolls
+		// back earlier fields when a later member fails.
+		atomicArrayField := field.DynamicArray || (field.FixedArray && field.ElementKind == runtime.EmptyKind)
 		if field.Variant {
 			value, consumed, err = decodeVBAFileVariantWithCodec(runtime.Empty(), remaining, true, codec)
 		} else if field.Nested != nil {
@@ -1143,7 +1147,7 @@ func (layout VBAUDTStreamLayout) DecodeRandomWithCodec(data []byte, codec VBAFil
 			// can report any consumed bytes. In particular, a valid earlier UDT
 			// member must not make a malformed Variant element look partially
 			// consumed to callers.
-			if requiresAtomicDecode {
+			if requiresAtomicDecode || atomicArrayField {
 				return nil, 0, fmt.Errorf("VBA UDT stream %s.%s: %w", layout.Name, field.Name, err)
 			}
 			return nil, offset + consumed, fmt.Errorf("VBA UDT stream %s.%s: %w", layout.Name, field.Name, err)
