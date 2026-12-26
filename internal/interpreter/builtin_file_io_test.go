@@ -815,6 +815,12 @@ func TestRandomGetPartialRecordReadLeavesCursorAtActualEOF(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Establish record 1 as the last successfully completed Random transfer.
+	// The subsequent partial read of record 2 must not replace that Loc.
+	if got, err := ctx.GetFileRecord(74, 1); err != nil || !bytes.Equal(got, []byte("AAAA")) {
+		t.Fatalf("GetFileRecord record 1 = %q, %v; want AAAA", got, err)
+	}
+
 	partial, err := ctx.GetFileRecord(74, 2)
 	if !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Fatalf("GetFileRecord error = %v, want io.ErrUnexpectedEOF", err)
