@@ -22949,3 +22949,23 @@ Latest user-supplied result: `go test ./... -json -timeout=300s` exited during c
 | Full local suite | 0% | 0% | Blocked pending disk space |
 
 No code change is justified by this report. Do not claim test success.
+
+## 2026-12-26 — Preserve pending Dispatch/Unknown ByRef leases after failed writeback
+
+User-supplied local result reports 10 failing tests (only the latest three shown) plus another compile-time disk-full error under `E:\\go-build`. The three visible behavioral failures isolate two direct interface ByRef paths: Dispatch publication was rolled back on caller writeback failure, leaving the shared cell NULL; Unknown publication used only the adopted pending owner for a non-owning cell, contrary to the required independent publication lease and cleanup retry contract. The package-wide run is also environmentally incomplete because build artifact creation again failed for lack of disk space. CI/Actions are ignored.
+
+- [x] Dispatch: retain `pendingDispatchValue` and its borrowed cell publication after writeback failure; clear the cell before releasing the pending owner during Close.
+- [x] Unknown: on failed writeback, retain a separate owned cell-publication clone while keeping the adopted output in `pendingValue`; this direct-Unknown-only clone does not reintroduce deep cloning for VARIANT/SAFEARRAY graphs.
+- [x] Unknown Close: clear the borrowed cell, release the publication lease, then release the adopted pending output; preserve whichever owner fails cleanup for scope retry.
+- [x] Keep existing regression assertions unchanged.
+- [ ] Run the three visible tests plus all seven omitted failures on Windows/amd64 after resolving build-volume exhaustion.
+- [ ] Run runtime package and full suite; distinguish actual test results from the disk-full compile failure.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Dispatch failed-writeback retention | 100% | 0% | Committed; pending local run |
+| Unknown publication lease and retryable cleanup | 100% | 0% | Committed; pending local run |
+| Existing regression tests | 100% | 0% | Assertions unchanged; pending local run |
+| Full local suite | 0% | 0% | Disk-space blocker persists |
+
+The GitHub integration cannot execute Windows Go tests. No pass is claimed.
