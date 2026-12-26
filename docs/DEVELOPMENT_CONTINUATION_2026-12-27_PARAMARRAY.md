@@ -1,0 +1,50 @@
+# 2026-12-27 — ParamArray named fixed-argument continuation
+
+## Development plan
+
+- [x] Remove the blanket rejection of named arguments whenever a procedure declares ParamArray.
+- [x] Preserve the dedicated rejection when a named argument targets the ParamArray parameter itself.
+- [x] Keep source and Host argument binding on the shared planner and update the parity cases.
+- [ ] Run the focused planner regressions on the local checkout.
+- [ ] Run the interpreter package and full Go suite; diagnose any build/package failure from complete output. Ignore CI/Actions.
+
+## Implementation and regression coverage
+
+The prior plan entry said the blanket rejection had been removed, but inspection of internal/interpreter/argument_binding_plan.go at the then-current main showed that the rejection loop was still present. It rejected valid named arguments for ordinary fixed parameters before the existing named-slot resolver could run.
+
+Commit 099e248ee5fb5af71146f32e13f90c9e222af9e0 removes only that blanket loop. The normal slot mapping still rejects a name that resolves to the ParamArray slot, and the required-parameter preflight still rejects calls that omit required fixed parameters. Source calls and Host calls continue to share planArgumentPositions.
+
+Regression cases were updated in the existing internal/interpreter/argument_binding_test.go:
+- A named fixed parameter after a positional fixed argument maps to the fixed slot.
+- Multiple named fixed parameters map case-insensitively and independently of declaration order.
+- A named Optional Variant may receive Missing when it is not a ByRef Host reference.
+- Missing for a named Optional Host reference remains rejected as ErrArgumentNotOptional.
+- Source/Host parity accepts named fixed parameters while named ParamArray and positional-after-named remain rejected.
+
+No new Go test file was created. Production declaration validation remains strict; the ParamArray must still be a final ByVal Variant array with the empty () suffix.
+
+## Verification status
+
+- Code and existing-file regression updates: complete (100%).
+- Focused local tests: pending (0%).
+- Interpreter package and repository suite: pending (0%).
+- The latest supplied go test ./... -json -timeout=300s report exited non-zero with zero captured failing test cases and no diagnostic output. This is not evidence of a test assertion failure or a pass. The next local run must retain the complete compiler/package stderr and confirm git rev-parse HEAD is this commit or a descendant.
+
+Recommended commands (PowerShell):
+
+```powershell
+git fetch origin
+git switch main
+git pull --ff-only origin main
+git rev-parse HEAD
+
+go test ./internal/interpreter -run '^(TestPlanHostProcedureArgumentPositionsSharesProcedureRules|TestSourceAndHostArgumentPlanningStayInLockstep)$' -count=1 -v
+go test ./internal/interpreter -count=1
+go test ./... -json -timeout=300s
+```
+
+## Handoff
+
+Continue from the ParamArray argument-binding workstream. If the focused tests pass, inspect the next complete local failure set and fix the next shared root cause across source and Host paths where applicable. Do not infer the nine omitted earlier failures from the retained cases. If the test command again exits before emitting test events, capture raw stdout/stderr, go version, go env GOCACHE, git status --short, and the exact HEAD; distinguish compilation, package loading, resource exhaustion, and test execution.
+
+CI/Actions are explicitly out of scope per the user. No Go tests were executed by the remote repository editor, so no test pass is claimed.
