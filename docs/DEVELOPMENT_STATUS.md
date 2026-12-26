@@ -1,3 +1,26 @@
+## 2026-12-27 — Reconcile repeated zero-output Go test failure
+
+Latest user report again states that `go test ./... -json -timeout=300s` exits 1 with zero captured failing test cases and no retained output. It adds no raw stdout/stderr, process exit details beyond the outer exit code, or local checkout identity, so it does not establish a new source-level regression.
+
+- [x] Confirm remote `main` is at `45fd97d946e6aa86cdba5a57a7470b4cad4e2bbf`.
+- [x] Confirm `go.mod` declares Go 1.23.
+- [x] Confirm `scripts/diagnose-go-tests.ps1` is present and captures checkout identity, PowerShell/Go command resolution, filesystem capacity, original and isolated GOCACHE runs, complete effective `go env -json`, package discovery, compile-only output, focused ParamArray/planner tests, interpreter/root package tests, and JSON/plain full-suite output. Stdout, stderr, combined logs, and exit codes are stored separately; a summary and ZIP are produced.
+- [x] Keep production code and test expectations unchanged: the report contains no failing test case or actionable compiler/runtime diagnostic.
+- [ ] Run `powershell -ExecutionPolicy Bypass -File .\\scripts\\diagnose-go-tests.ps1` from the affected checkout.
+- [ ] Inspect `diagnostic-summary.txt` and the first nonzero stage's matching `.stdout.log`, `.stderr.log`, and `.exit` files; share the generated ZIP or those raw files.
+- [ ] Fix only the earliest reproducible source, toolchain, cache/storage, package-loading, or process-capture cause, then resume focused/package/full local verification.
+
+| Work item | Implementation / source review | Local verification | Status |
+|---|---:|---:|---|
+| Diagnostic capture workflow | 100% committed | 0% | Ready for local execution |
+| Identify zero-test exit-1 cause | 0% | 0% | Blocked on raw local logs |
+| Production/test changes for this report | 0% | N/A | Not justified by current evidence |
+| Focused, package, and full Go tests | Existing script stages | 0% | Pending diagnostic output |
+
+**Verification boundary:** No Go tests can be executed through the remote GitHub editing interface. No local pass is claimed. CI/Actions remain ignored.
+
+---
+
 ## 2026-12-26 — Binary Loc guard for zero-progress I/O
 
 The latest local run retained failures for Binary Get at exact/beyond EOF and zero-progress Binary Put. Both operations had moved the provider cursor but published no byte progress; Loc then exposed the attempted cursor instead of the prior confirmed logical position.
