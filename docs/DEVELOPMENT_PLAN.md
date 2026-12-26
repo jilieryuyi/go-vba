@@ -10263,3 +10263,25 @@ Latest local report: 157 failing tests (CI ignored). The latest fixes are implem
 | Focused and full Interpreter/Go tests | N/A | 0% | 0% | Pending |
 
 **Commits:** `9edac6062c36f0ea18f06635354e2721f7950a22`, `c42da46233960193fecae410e50bdde0da5b913f` (Host operation admission); `50e3b2001cb0c59f6c032074bef3e916c0bc9dfd`, `78c436eccdbfd104983ca57ee5495876fce55a00` (committed array alias writes); `24328aca8d382fb473d66d2cc042daae97a0f36e`, `8428b5677d7abb8babc57b605c90d783f18f0bbd`, `f9e9883ff8b37ab7de0374a938fe744815539051` (deferred activation and constructor rollback ordering).
+
+
+## 2026-12-26 — Root-cause follow-up for unchanged 157-failure report
+
+The repeated report showed that the previous iteration's changes had not reached the failing branches. This iteration follows the actual Host/array-element and constructor invocation paths.
+
+- [x] Host ByRef after re-entrant Close: the earlier gate incorrectly required `activeProcedureInvocations > 0` at the open check. That check runs before the procedure declaration increments the counter, so an already-admitted Host call was rejected before its body began. The gate now permits the operation whenever an admitted class Host operation is still active; `beginClassHostOperation` remains the admission barrier for new calls.
+- [x] Typed object array cleanup after an element write: the failing Release is produced by the temporary enclosing-array clone's deferred `CloseOwnedObjectReferences` in `lvalue.go`, after `base.assignValue` has already published the staged array. That cleanup error is now marked `errAssignmentCommitted` only when the base write committed (or returned an already-committed error). The Host invocation guard checks the complete error chain, not only `procedureInvocationCleanupError.executionErr`, before deciding to skip CAS.
+- [x] Constructor invocation scope: add a scoped `initializingClassInstance` context pointer. Nested procedure activations during an initializer are attached to that constructor's rollback cleanup batch even if a Host callback temporarily changes `currentObject`. Nested constructors restore the previous initializer scope when they return.
+- [ ] Re-run `TestClassHostInvocationCloseRejectionAndLeaseCleanupRetry`; verify the already-admitted procedure enters and publishes ByRef value 11 while the later lease-release failure remains retryable.
+- [ ] Re-run `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences`; verify the array-element clone cleanup is classified as committed and exactly one Host CAS reports the version conflict alongside Release failures.
+- [ ] Re-run `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures`; verify activation frames are retained, then Static B/A and field B/A cleanup are all attempted with typed causes and panic details preserved.
+- [ ] Run focused Interpreter tests, package tests, and full `go test ./... -json -timeout=300s` locally. CI/Actions remain ignored.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Allow an already-admitted Host invocation through the post-Close procedure entry gate | 100% | 100% | 0% | Implemented; tests pending |
+| Mark array temporary-clone cleanup as committed only after staged publication | 100% | 100% | 0% | Implemented; tests pending |
+| Retain nested activation frames under an explicit constructor initializer scope | 95% | 100% | 0% | Implemented; tests pending |
+| Focused and full Interpreter/Go tests | N/A | 0% | 0% | Pending |
+
+**Commits:** `63a4fb05265a63aa1a44efdc3bb59149bd1484d1` (Host open gate); `3156ee1bba09192ca12c88fa86c0580a345519d4` (array lvalue committed cleanup); `2b5d62d7777621a26b02b52b433ab72438beb6c1` and `5e601c49eaf54e588fa0188af14221c9601ef40a` (constructor initializer scope).
