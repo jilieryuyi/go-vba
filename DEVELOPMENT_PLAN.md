@@ -12940,3 +12940,36 @@ Latest user-provided local command: `go test ./... -json -timeout=300s`. It exit
 | CI/Actions | — | — | — | Explicitly ignored |
 
 **Verification boundary:** source/test execution was not available in this GitHub editing session. No Go test pass is claimed.
+
+
+## 2026-12-26 — Track linker-stage missing Go cache artifacts
+
+Latest user-provided local command: `go test ./... -json -timeout=300s`. It exited during linking with zero failed test cases:
+- Public package test binary: `link.exe` cannot open `E:\\go-build\\c2\\...-d`.
+- Interpreter test binary: `link.exe` cannot open `E:\\go-build\\c6\\...-d`.
+
+### AX. Verify the effective cache path and preserve source correctness
+
+- [x] Classified both diagnostics as linker inputs missing from the Go build-cache workspace; no test body ran and the report identifies no source-level compile or test assertion failure.
+- [x] Compared the paths with AV/AW: all three reports point into `E:\\go-build`, although the subdirectories and missing artifacts change. The latest failures occur at link time for two separate test binaries, reinforcing that this is not tied to a particular source import.
+- [x] No production-code or test changes made. Do not edit package imports or test code to compensate for absent linker input archives.
+- [ ] Verify whether the requested isolated-cache retry actually took effect. The current linker errors still reference `E:\\go-build`; in the exact PowerShell session used to run tests, first print `go env GOCACHE` and `$env:GOCACHE`. If either still resolves to `E:\\go-build`, the isolated cache was not active for that invocation (or the test runner replaced the environment).
+- [ ] Run the test command in the same PowerShell session after explicitly creating and selecting a new cache directory, and verify the effective path before starting:
+  `$cache = Join-Path $env:TEMP 'go-vba-gocache-clean'`
+  `New-Item -ItemType Directory -Force -Path $cache | Out-Null`
+  `$env:GOCACHE = $cache`
+  `go env GOCACHE`
+  `go test ./... -json -timeout=300s`
+  The printed `go env GOCACHE` must point to the newly selected directory, not `E:\\go-build`.
+- [ ] If the verified isolated-cache run still fails, capture `go version`, `go env GOCACHE GOMODCACHE GOPATH GOROOT GOOS GOARCH`, `$env:GOCACHE`, free space on both cache and temp volumes, and the first complete linker/compiler diagnostic. Check concurrent Go processes and antivirus/cleanup software acting on `E:\\go-build`.
+- [ ] After the linker succeeds, run the focused packages and then the full Go suite; record test failures separately. CI/Actions remain explicitly ignored.
+
+| Work item | Diagnosis | Source changes | Local verification | Status |
+|---|---:|---:|---:|---|
+| Public package test binary linker input | 100% | 0% (no source defect evidenced) | 0% | Missing cache artifact; effective cache path must be verified |
+| Interpreter test binary linker input | 100% | 0% (same failure class) | 0% | Missing cache artifact; effective cache path must be verified |
+| Isolated-cache retry | 0% | — | 0% | Pending verified execution |
+| Focused/full test suites | 0% | — | 0% | Not reached; zero tests executed |
+| CI/Actions | — | — | — | Explicitly ignored |
+
+**Verification boundary:** no Go tests were run in this GitHub editing session. No test pass is claimed.
