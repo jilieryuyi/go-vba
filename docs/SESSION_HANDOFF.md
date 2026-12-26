@@ -2106,3 +2106,12 @@ The latest three visible failures happened while constructing test reference cel
 - In `TestNativeAutomationByRefInitializeOutputRetainsSafeArrayWhenDestroyFails`, the one-element SAFEARRAY passed to `BuildNativeAutomationSafeArray` lacked bounds. It now declares lower=0, upper=0.
 
 Only fixture inputs changed; failure injection, retry checks, and assertions remain intact. No production code change. Three of the six reported failures were omitted, so inspect those from the next local result. The same run also failed compilation due to insufficient space under `E:\\go-build`; redirect GOCACHE to a volume with free space before the next focused and full runs. CI/Actions ignored. Tests are not yet verified.
+
+## 2026-12-26 — Three runtime regressions addressed
+
+Commits:
+- `62223bcc` — ReDim Preserve retains the failed Release for a displaced initialized slot on the source array cleanup queue. The rollback error now includes `release incomplete ReDim result`; source cleanup retries the retained lease.
+- `c24391c3` — Property Put argument diagnostics include the formal property parameter name (such as `Value`) plus the property-value marker. It remains a special property-value slot, not a named argument.
+- `bcbcaf48` — Native ByRef descriptor validation rejects VT_DECIMAL, whose replacement semantics are unsupported.
+
+No test assertions were weakened and no tests were executed in this environment. The user's full run also reports the recurring `E:\\go-build` no-space compiler failure. Run the three named regressions first after redirecting `GOCACHE` to a volume with adequate free space, then rerun `go test ./...`. CI/Actions ignored.
