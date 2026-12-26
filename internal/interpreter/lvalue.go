@@ -611,6 +611,12 @@ func (c *EvaluationContext) evaluateDefaultMemberArguments(arguments []*ast.Argu
 }
 
 func namedDefaultMemberCell(context *EvaluationContext, object runtime.Object, arguments []*ast.Argument) (*variable, error) {
+	// Class instances expose a richer named default-member contract than the
+	// generic Host interfaces: their ByRef index arguments must be bound against
+	// the declared Property Get/Let/Set signatures, not flattened into values.
+	if instance, ok := object.(*classInstance); ok {
+		return classNamedDefaultMemberCell(context, instance, arguments)
+	}
 	invoker, canRead := object.(runtime.NamedDefaultMemberInvoker)
 	letWriter, canLet := object.(runtime.NamedDefaultMemberLetWriter)
 	letOutcomeWriter, canLetOutcome := object.(runtime.NamedDefaultMemberLetWriterWithOutcome)
@@ -680,6 +686,61 @@ func namedDefaultMemberCell(context *EvaluationContext, object runtime.Object, a
 		},
 	})
 	return bindHostMemberLocationRevision(object, "(default member)", copied, cell), nil
+}
+
+func classNamedDefaultMemberCell(context *EvaluationContext, instance *classInstance, arguments []*ast.Argument) (*variable, error) {
+	if context == nil || instance == nil {
+		return nil, ErrEvaluationContextClosed
+	}
+	defaultName, err := instance.DefaultMemberName()
+	if err != nil {
+		return nil, err
+	}
+	evaluated, _, err := context.evaluateDefaultMemberArguments(arguments)
+	if err != nil {
+		return nil, err
+	}
+	values := make([]runtime.Variant, len(evaluated))
+	identityArguments := make([]semantic.ExternalArgument, len(evaluated))
+	for i, argument := range evaluated {
+		values[i] = argument.Value
+		identityArguments[i] = semantic.ExternalArgument{Name: argument.Name, Value: argument.Value}
+	}
+	owned, err := context.retainLValueVariantSnapshots(values)
+	if err != nil {
+		return nil, err
+	}
+	copied := make([]HostCallArgument, len(evaluated))
+	for i, argument := range evaluated {
+		copied[i] = HostCallArgument{Name: argument.Name, Value: owned[i], Reference: argument.Reference}
+	}
+	cell := context.attachProxyRevision(&variable{
+		name: "(class named default member)",
+		referenceIdentity: externalPropertyReferenceIdentity(instance, nil, "(default member)", identityArguments),
+		readValue: func() (runtime.Variant, error) {
+			value, _, invokeErr := instance.InvokeDefaultMemberWithNamedArguments(copied)
+			return value, invokeErr
+		},
+		writeValue: func(value runtime.Variant, kind ast.AssignmentKind) error {
+			procedureKind := ast.PropertyLetProcedure
+			if kind == ast.SetAssignment {
+				procedureKind = ast.PropertySetProcedure
+			}
+			procedure := instance.findProcedure(defaultName, procedureKind)
+			if procedure == nil || len(procedure.Parameters) == 0 {
+				return fmt.Errorf("%w: default Property %s has no matching assignment accessor", ErrUnsupportedMember, defaultName)
+			}
+			valueParameter := procedure.Parameters[len(procedure.Parameters)-1]
+			if valueParameter == nil {
+				return fmt.Errorf("%w: default Property %s has an invalid value parameter", ErrUnsupportedArgument, defaultName)
+			}
+			callArguments := cloneHostCallArguments(copied)
+			callArguments = append(callArguments, HostCallArgument{Name: valueParameter.Name, Value: value})
+			_, assignErr := instance.AssignDefaultPropertyWithNamedArguments(callArguments, kind)
+			return assignErr
+		},
+	})
+	return bindHostMemberLocationRevision(instance, "(default member)", namedValuesFromVariants(owned), cell), nil
 }
 
 func hasNamedIndexedArgument(arguments []*ast.Argument) bool {
