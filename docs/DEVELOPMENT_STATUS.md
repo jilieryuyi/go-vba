@@ -4610,3 +4610,19 @@ Required local diagnosis if Random empty-file failure persists:
 3. Confirm the test's `fs.files[path]` stream pointer is the same stream held in `ctx.openFiles[79].stream`; print both positions immediately after Open, after SetRandomRecordLength, and after GetFileRecord. This will locate any cursor mutation outside GetFileRecord.
 
 Runtime verification remains pending; no Go tests were run here. CI/Actions ignored. The other 33 failures remain unclassified.
+
+
+## 2026-12-26 — Random partial Get Loc fixture correction
+
+Latest user report:
+- `TestRandomGetPartialRecordReadLeavesCursorAtActualEOF` expected Loc=1 after a partial read of record 2, but the test never completed a prior Get/Put of record 1. The production contract is that Random Loc reports the last successfully completed Get/Put record; an incomplete Get must preserve that value. With no prior completed transfer, the correct initial Loc is 0. Corrected the fixture to successfully Get record 1 ("AAAA") before attempting the truncated second record, making the intended preservation assertion meaningful.
+- The two reported Binary Loc failures print actual and expected values as identical (0 vs 0; 3 vs 3) while reporting nil errors. Those conditions cannot fail against the checked-in assertions. Current main has the corresponding conditions `got != 0` and `got != 3`. This strongly indicates the local test binary/source differs from the checked-in revision or the output was captured from a stale build; verify local HEAD, worktree, and rerun after sync rather than changing correct production behavior.
+
+Change:
+- [x] Seed the Random partial-read test with a successful first-record Get, then verify partial second-record Get leaves Loc at record 1 and provider cursor at actual EOF.
+- [ ] Run focused Random Get/Loc and Binary Loc tests locally.
+- [ ] Re-run full suite and classify the 33 omitted failures.
+
+Commit: fefe33f0 — seed Random Loc before partial record read.
+
+No Go tests were executed in this GitHub editing session. Runtime verification pending; CI/Actions ignored.
