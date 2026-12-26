@@ -4138,3 +4138,23 @@ Commit: `e5893807` — avoid duplicate COM lease for pending ByRef output. Go te
 | Full suite | 0% | 0% | Blocked |
 
 No Go test passed or failed in this run; compilation could not complete. CI/Actions are ignored.
+
+## 2026-12-26 — Dispatch/Unknown pending ByRef cleanup follow-up
+
+- [x] Dispatch failed caller writeback now retains the pending Dispatch wrapper and the borrowed cell publication rather than rolling both back immediately.
+- [x] Dispatch Close clears the borrowed cell before releasing the pending wrapper.
+- [x] Direct VT_UNKNOWN failed writeback now retains a separate owned publication lease in addition to the adopted pending output; this narrow path does not clone nested VARIANT/SAFEARRAY graphs.
+- [x] Unknown Close clears the cell, releases the publication lease, then releases the pending output. A failed Release leaves the corresponding owner available for retry.
+- [x] Existing test expectations were not weakened or edited for this repair.
+- [ ] Run the three visible regressions and seven omitted failures on Windows/amd64.
+- [ ] Resolve the recurring `E:\\go-build` disk-space exhaustion, then rerun runtime and full suites.
+
+| Work item | Implementation | Verification | Progress |
+|---|---:|---:|---:|
+| Dispatch failed-writeback lifecycle | 100% | 0% | 100% |
+| Unknown dual-lease lifecycle | 100% | 0% | 100% |
+| Close/Release retry ordering | 100% | 0% | 100% |
+| Focused Windows tests | 0% | 0% | 0% |
+| Full suite | 0% | 0% | 0% |
+
+Commit: `52326e14`. Test execution remains unverified here; latest full run also encountered build-volume exhaustion. CI/Actions ignored.
