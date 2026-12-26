@@ -424,7 +424,7 @@ func TestHostClassInvocationSupportsOptionalDefaultsAndParamArray(t *testing.T) 
 			&ast.ProcedureDeclaration{
 				Kind: ast.FunctionProcedure, Name: "Sum",
 				Parameters: []*ast.Parameter{{
-					Name: "values", Type: variantType, Passing: ast.ByVal, ParamArray: true,
+					Name: "values", Type: variantType, Passing: ast.ByVal, ParamArray: true, IsArray: true,
 				}},
 				ReturnType: longType,
 				Body: parseStatementsForContext("Sum = values(0) + values(1) + values(2)"),
@@ -476,7 +476,7 @@ func TestHostClassInvocationPreservesEmptyParamArrayAndMissingOptional(t *testin
 			&ast.ProcedureDeclaration{
 				Kind: ast.FunctionProcedure, Name: "Collect",
 				Parameters: []*ast.Parameter{{
-					Name: "values", Type: variantType, Passing: ast.ByVal, ParamArray: true,
+					Name: "values", Type: variantType, Passing: ast.ByVal, ParamArray: true, IsArray: true,
 				}},
 				ReturnType: variantType,
 				Body: parseStatementsForContext("Collect = values"),
