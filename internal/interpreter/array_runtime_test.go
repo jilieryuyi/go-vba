@@ -2354,7 +2354,11 @@ Set values(1) = objectValue
 	// The next Release occurs while the variable cell replaces its old array
 	// with the ReDim Preserve result. The cell must retain that failed graph
 	// for retry rather than losing the reference.
-	state.failNext = 1
+	// The committed ReDim reports the first failed Release, then its
+	// compensation path attempts cleanup again while restoring the prior
+	// value. Keep that retry failing too so the cell must retain the old
+	// graph for Context.Close to retry.
+	state.failNext = 2
 	if err := ctx.Execute(parseStatementsForContext("ReDim Preserve values(0 To 0)")); err == nil {
 		t.Fatal("expected ReDim Preserve to report the injected old-array Release failure")
 	}
@@ -2434,7 +2438,7 @@ func TestObjectArrayReDimPreserveShrinkAndEraseBalanceOwnedReferences(t *testing
 	if err := runtime.CloseOwnedObjectReferences(erased); err != nil {
 		t.Fatalf("close erased array value: %v", err)
 	}
-	if state.releases != state.clones {
-		t.Fatalf("unbalanced object references: AddRef=%d Release=%d", state.clones, state.releases)
+	if state.clones != 0 {
+		t.Fatalf("outstanding object references after Erase cleanup = %d, want 0 (cumulative successful Release calls=%d)", state.clones, state.releases)
 	}
 }
