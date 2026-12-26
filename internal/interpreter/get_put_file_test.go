@@ -6712,7 +6712,7 @@ func TestRandomGetUDTStreamTruncationPreservesDestination(t *testing.T) {
 	first, _ = got.Field("First")
 	firstValue, _ = first.Int64()
 	second, _ = got.Field("Second")
-	secondValue, _ = second.Int64()
+	secondValue, _ = second.Uint64()
 	if firstValue != 0 || secondValue != 0 {
 		t.Fatalf("successful recovery Get decoded (%d, %d), want zero-filled record (0, 0)", firstValue, secondValue)
 	}
