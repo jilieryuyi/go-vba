@@ -5130,19 +5130,25 @@ func (c *EvaluationContext) ReleaseObject(value runtime.Variant) error {
 	// destructive teardown until the last procedure invocation exits.
 	if instance.activeInvocations > 0 {
 		active := instance.activeInvocations
-		// Preserve the release request for the last invocation safe point.
-		// A source-language callback running on this same instance (notably an
-		// event handler releasing its source) owns the deferred release and
-		// keeps the historical successful, stop-dispatch semantics. External
-		// callers must see that disposal did not complete synchronously.
-		instance.referenceDisposing = true
-		instance.referenceMu.Unlock()
-		instance.eventMu.Lock()
-		instance.eventClosed = true
-		instance.eventMu.Unlock()
 		if internalCaller {
+			// A source-language callback running on this same instance (notably
+			// an event handler releasing its source) owns the deferred release.
+			// Mark it unavailable immediately and finish teardown at the last
+			// invocation safe point, preserving stop-dispatch semantics.
+			instance.referenceDisposing = true
+			instance.referenceMu.Unlock()
+			instance.eventMu.Lock()
+			instance.eventClosed = true
+			instance.eventMu.Unlock()
 			return nil
 		}
+		// An external concurrent Release is rejected, not queued. The active
+		// invocation may still need to perform nested member access after a
+		// blocking Host ByRef read/write returns. Marking referenceDisposing
+		// here would make that already-admitted call fail halfway through.
+		// Leave the instance fully live; the caller can retry ReleaseObject
+		// after the invocation lease drains.
+		instance.referenceMu.Unlock()
 		return fmt.Errorf("%w: %d invocation(s) still executing", ErrClassInstanceInvocationsInProgress, active)
 	}
 	instance.referenceMu.Unlock()
