@@ -348,10 +348,6 @@ type EvaluationContext struct {
 	teardownDepth            atomic.Int32
 	classRegistrationMu       sync.Mutex
 	initializingClassMu       sync.Mutex
-	// Class lifecycle callbacks temporarily publish a class-specific procedure
-	// frame on the shared EvaluationContext. Concurrent root disposal must not
-	// interleave those save/restore operations and lose sibling procedures.
-	classTerminationMu        sync.Mutex
 	initializingClassInstance *classInstance
 	classInstancesMu         sync.Mutex
 	classInstances           []*classInstance
