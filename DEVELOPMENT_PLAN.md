@@ -1,3 +1,23 @@
+## 2026-12-26 — Binary UDT Byte assertion correction
+
+- [x] Isolated the `TestBinaryGetPutUDTStreamLayoutFromSource` mismatch: the UDT stream decoder reads the Byte field through `decodeVBAFileValue(runtime.ByteKind, ...)`, which returns a Byte value. The test then incorrectly called `Variant.Int64()`; the runtime intentionally exposes Byte through `Uint64()`, while `Int64()` returns `ErrKindMismatch` (the old test discarded that error and compared the resulting zero).
+- [x] Corrected the existing test in `internal/interpreter/get_put_file_test.go` to read `Second` with `Uint64()` and fail explicitly if the accessor reports a kind mismatch. No new test file was added.
+- [ ] Run `TestBinaryGetPutUDTStreamLayoutFromSource` with `-count=1` to confirm the corrected assertion passes against the actual implementation.
+- [ ] Continue verifying the short-read cursor rollback with the existing truncation test; the previous report's cursor failure must not be marked resolved until a local test run confirms it.
+- [ ] Trace and fix the nested If named Resume failure. The current candidate-source loop does call `nestedBranchTarget`; determine why the procedure statement snapshot is absent/stale at runtime before changing lookup behavior.
+- [ ] Run adjacent Binary/Random UDT and Resume tests, then `go test ./internal/interpreter` and `go test ./... -json -timeout=300s`. CI/Actions are ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Binary UDT Long+Byte round-trip | Corrected test's invalid Byte accessor; local verification pending | 90% |
+| Binary UDT short-read cursor rollback | Production rollback implementation is on main; local verification pending | 85% |
+| Nested If named Resume | Lookup implementation inspected; missing/stale candidate stream still unresolved | 35% |
+| Focused and full local Go tests | Not executable in current GitHub-only environment | 0% |
+
+**Verification boundary:** commit `821deedc` changes only the existing test assertion. It does not change the production UDT decoder, and no Go test pass is claimed. CI/Actions remain excluded.
+
+---
+
 ## 2026-12-26 — Triage Binary UDT stream reads and nested Resume label resolution
 
 - [x] Recorded the new user-supplied local test baseline: `go test ./... -json -timeout=300s` failed with 257 tests; CI/Actions results are explicitly excluded.
