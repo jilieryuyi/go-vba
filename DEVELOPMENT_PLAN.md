@@ -15344,3 +15344,27 @@ Commit: `003ba975eaefbabdfedd09b7693f4389ec95ea1c`.
 | Focused/package/full local verification | 0% | Not executed here |
 
 This corrects diagnostic stage ordering only. No Go production or test source was changed, and no Go test pass is claimed.
+
+
+
+## 2026-12-27 — Preserve partial stderr when PowerShell invocation fails
+
+- [x] Re-inspect the diagnostic runner's native-process capture path after the repeated aggregate result still contained no test events or raw logs.
+- [x] Confirm a concrete evidence-loss defect: the `Invoke-Captured` catch block replaced the stderr file with the PowerShell exception, discarding any native stderr written before the exception.
+- [x] Change the catch path to read and preserve captured stderr, then append the PowerShell invocation exception under a clearly labeled delimiter.
+- [x] Add the resolved command's `Definition` to each stage log so aliases and functions can be distinguished from direct executable resolution.
+- [ ] Execute the revised script on the affected Windows checkout and verify both native stderr and any PowerShell invocation error remain visible in the stage files.
+- [ ] Use the earliest failed stage and its raw logs to determine the actual cause; do not infer a Go source defect from the aggregate exit code alone.
+- [ ] After an evidence-based correction, run focused, package, and full local tests. Keep same-module tests in existing test files; ignore CI/Actions.
+
+Implementation commit: `d347ae207b9836a61e5cc0673629a1f64f4258ff`.
+
+| Work item | Implementation | Verification |
+|---|---:|---:|
+| Preserve stderr on invocation exceptions | 100% | Pending Windows execution |
+| Record resolved command definition | 100% | Pending Windows execution |
+| Identify repeated zero-event exit 1 | 0% | Blocked on raw local output |
+| Evidence-based Go fix and regression | 0% | Not justified yet |
+| Focused/package/full local verification | 0% | Not executed here |
+
+This is diagnostic logging hardening only. No Go production or test source was changed, and no Go test pass is claimed.
