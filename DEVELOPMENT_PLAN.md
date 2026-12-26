@@ -1,3 +1,31 @@
+## 2026-12-26 — Propagate dynamic-array transaction through nested UDTs
+
+- [x] Recorded latest user-reported baseline: 313 failures (down from 358).
+- [x] Identified the missed case in the prior transaction fix: the predicate inspected only direct fields of the parent UDT. It did not inspect `field.Nested` or `field.ElementNested`.
+- [x] Explained both reported byte counts from this defect: a parent with a 2-byte Prefix and a nested child containing a dynamic Variant array could return consumed=2 when the child failed; if the child succeeded and the parent Tail failed, the parent could return the 36-byte prefix.
+- [x] Added recursive `vbaUDTStreamLayoutContainsDynamicArray` and used it when deciding whether a UDT decode is transactional. The helper traverses nested UDT members and nested UDT array element layouts as well as direct dynamic-array fields.
+- [ ] Verify `TestVBAUDTStreamNestedMultidimensionalVariantArrayPreservesDimensionOrder` for every truncated prefix in Random and Binary modes.
+- [ ] Verify `TestVBAUDTStreamRandomNestedVariantArrayAndMalformedTail`, including malformed parent Tail and all shorter prefixes.
+- [ ] Re-run `TestVBAUDTStreamDynamicNestedArrayDescriptorBoundaryMatrix` and the dynamic Variant-array malformed descriptor matrix to ensure direct and nested transaction behavior agree.
+- [ ] Re-check successful nested array decoding, consumed lengths, and Binary UDT partial-prefix/EOF semantics.
+- [ ] Continue nested Resume-label regression after the UDT decoder cluster is verified.
+- [ ] Run focused/full Go tests locally. This GitHub-only environment cannot execute Go tests; CI/Actions remain ignored and no pass is claimed.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Dynamic-array UDT decode atomicity | Recursive transaction detection committed; focused local verification pending | 97% |
+| Binary UDT Long+Byte round-trip/cursor | Earlier corrections committed; local verification pending | 90% |
+| Binary UDT partial-prefix truncation/EOF | End-to-end EOF regression unresolved; recursive transaction interaction needs regression check | 70% |
+| Resume nested If label | Activation snapshot and AST assertion committed; runtime verification pending | 80% |
+| Focused/full local Go tests | Not executable in current GitHub-only environment | 0% |
+
+Commit in this pass on `main`:
+- `c4e1f902` — propagate dynamic-array UDT transaction semantics through nested layouts.
+
+The reported 313-failure baseline predates this commit. No Go tests were run here. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Reconcile repeated dynamic nested-array failures
 
 - [x] Recorded latest user-reported baseline: 358 failures (down from 359); latest three are still the same dynamic nested-array descriptor-boundary cases.
