@@ -1865,6 +1865,9 @@ func TestPropertyGetUDTTransfersNestedObjectOwnership(t *testing.T) {
 	if _, err := arrayItemFields["ItemObject"].Object(); err != nil {
 		t.Fatalf("read object from UDT array item: %v", err)
 	}
+	if err := runtime.CloseOwnedObjectReferences(arrayItem); err != nil {
+		t.Fatalf("release UDT array item inspection snapshot: %v", err)
+	}
 
 	// The returned UDT owns its nested object reference independently of the
 	// source variable and the class field.
