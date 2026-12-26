@@ -1920,3 +1920,20 @@ Important newly verified contract conflict:
 - Updated `resolveVBATypeKind` to recognize registered external interfaces/dispatch types as object-reference types, not VBA classes (commit `fb605f371339585a0d68945617315b40ea0c47c3`).
 - Run the three reported tests first, then adjacent Type Library validation and external typed-interface tests; next run `go test ./internal/typelib ./internal/interpreter`, then full suite.
 - The latest user report was 208 failures with full-suite timeout after 5m15s. No tests have been executed through the GitHub source interface; no pass is claimed. Ignore CI/Actions.
+
+
+## 2026-12-26 — Repeated Type Library failures / source mismatch
+
+The latest user report repeats all three pre-fix failures. Current GitHub `main` was re-fetched and checked:
+- `internal/typelib/model.go` calls `validatePropertyAccessorFamilies` before generic member checks; duplicate Get/Let/Set identities return `contains duplicate member`. The reported old `declares more than one Property Get accessor` string is not present.
+- The current unsupported-constant test uses `semantic.ModuleOptions{Explicit: true}`; `Resolve` will reject an unknown identifier rather than silently declare an implicit Variant.
+- `resolveVBATypeKind` recognizes `context.externalObjectTypes[name]`; external registration publishes this index, and `RegisterModule` calls `validateModuleProcedureTypes` using the classifier.
+
+Relevant source commits:
+- `4353f37aeef1ff2e53fb440e2faafde462028c22` duplicate accessor identity
+- `7576727175e03df2e5e50b5434b78ad7e8c59981` Explicit atomicity test
+- `fb605f371339585a0d68945617315b40ea0c47c3` external interface type classification
+
+Current docs HEAD after the preceding handoff updates: `db1480fcfaf716f92428120dbe61a4a02897846c`.
+
+Next action: ensure the local test checkout is fast-forwarded to `origin/main` and record `git rev-parse HEAD`. Rerun the three focused tests. If they still fail at the exact revision above, inspect the local module/build inputs and full current error; do not repeat the same source changes. No local Go tests were run through GitHub integration and no pass is claimed. Continue ignoring CI/Actions.
