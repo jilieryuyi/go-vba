@@ -11870,3 +11870,24 @@ Latest user-supplied local run: `go test ./... -json -timeout=300s` failed with 
 - [ ] The duplicate Static attempts therefore need tracing below the class-instance loop, in Environment child/subtree close-attempt accounting and the initializer activation-frame parent edges. Do not reorder the cleanup list or change attempt expectations until the duplicate owner traversal is identified.
 
 The previously reported Generic COM interface concurrent QueryInterface/Close failure and indexed Property Get ByRef failure are absent from this run's three retained failures; this is not proof that either test passed. Their production commits remain unverified pending targeted local tests.
+
+
+## 2026-12-26 — Repair Windows COM build regression and duplicate Property Get diagnostic
+
+Latest user-reported local run: full suite reports one failing typelib test and Windows runtime package compile errors. No local tests were run in this GitHub editing session.
+
+### N. Windows COM wrapper compile regression
+
+- [x] Root cause: the earlier generic-interface condition-variable change accidentally inserted `activeCond` broadcasts into `NativeAutomationDispatchReference.QueryInterface` and `NativeAutomationUnknownReference.QueryInterface`. Those wrapper types do not own the generic interface condition variable, causing Windows compilation errors.
+- [x] Fix: remove only those two misplaced broadcasts. Keep condition-variable signaling on `NativeAutomationInterfaceReference` active-call exits, including QueryInterface, QueryInterfaceUnknown/Dispatch, and AddRefPointer.
+- [ ] Verify with Windows-targeted compile/tests, including generic QueryInterface/Close and concurrent Close idempotence. Re-check Release re-entrancy separately.
+
+### O. Duplicate Property Get validation diagnostic
+
+- [x] Root cause: `validatePropertyAccessorFamilies` correctly detected the duplicate getter, but returned the generic `duplicate member ... (property-get)` diagnostic. The regression test expects the accessor-specific diagnostic `more than one Property Get`.
+- [x] Fix: return `property %q has more than one Property Get` from the duplicate getter branch; duplicate Property Let/Set diagnostics remain unchanged.
+- [ ] Verify `go test ./internal/typelib -run TestImportLibraryRejectsInvalidPropertyAccessorFamilies -count=1` and the full suite.
+
+Production commits:
+- COM compile fix: `c579ed65ad6e05e89fc102f61392762dae472c75`
+- Duplicate getter diagnostic: `c52f8e1bf49257c3c83582a9b4200b8dbb9e789d`
