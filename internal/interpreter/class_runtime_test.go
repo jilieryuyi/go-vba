@@ -1570,7 +1570,7 @@ func TestClassDefaultPropertyLetAndSetBindNamedByRefIndexArguments(t *testing.T)
 				&ast.ProcedureDeclaration{
 					Kind: ast.PropertyGetProcedure, Name: "Item", Access: ast.PublicAccess,
 					ReturnType: longType,
-					Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+					Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByRef}},
 					Body: parseStatementsForContext("Item = stored"),
 				},
 				&ast.ProcedureDeclaration{
@@ -1606,7 +1606,7 @@ func TestClassDefaultPropertyLetAndSetBindNamedByRefIndexArguments(t *testing.T)
 		if value, _ := updated.Int64(); value != 4 {
 			t.Fatalf("Let ByRef index = %v, want 4", updated)
 		}
-		got, err := ctx.Evaluate(parseExpressionForContext("item(4)"))
+		got, err := ctx.Evaluate(parseExpressionForContext("item(indexValue)"))
 		if err != nil {
 			t.Fatal(err)
 		}
