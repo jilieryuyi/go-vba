@@ -261,7 +261,35 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) (resultE
 		staged.readValue = nil
 		staged.writeValue = nil
 		staged.value = plan.current.Clone()
+		pendingObjectCleanupStart := len(staged.pendingObjectCleanup)
+		pendingCloneCleanupStart := len(staged.pendingCloneCleanup)
 		if assignErr := staged.assignValue(resized, ast.LetAssignment); assignErr != nil {
+			// The staged cell is an isolated copy, but a failed Release during
+			// its assignment still owns a real object-reference graph. Hand that
+			// cleanup obligation to the live cell before discarding the stage.
+			// Otherwise ReDim returns an error while silently losing the only
+			// retry path for the failed snapshot cleanup.
+			if pendingObjectCleanupStart < len(staged.pendingObjectCleanup) {
+				plan.cell.pendingObjectCleanup = append(
+					plan.cell.pendingObjectCleanup,
+					staged.pendingObjectCleanup[pendingObjectCleanupStart:]...,
+				)
+			}
+			if pendingCloneCleanupStart < len(staged.pendingCloneCleanup) {
+				if plan.cell.pendingCloneCleanupSet == nil {
+					plan.cell.pendingCloneCleanupSet = make(map[*runtime.PendingObjectReferenceCleanup]struct{})
+				}
+				for _, cleanup := range staged.pendingCloneCleanup[pendingCloneCleanupStart:] {
+					if cleanup == nil {
+						continue
+					}
+					if _, exists := plan.cell.pendingCloneCleanupSet[cleanup]; exists {
+						continue
+					}
+					plan.cell.pendingCloneCleanupSet[cleanup] = struct{}{}
+					plan.cell.pendingCloneCleanup = append(plan.cell.pendingCloneCleanup, cleanup)
+				}
+			}
 			cleanupErr := errors.Join(
 				c.closeTransactionSnapshot(resized, "ReDim "+plan.name),
 				c.closeTransactionSnapshot(staged.value, "ReDim "+plan.name),
