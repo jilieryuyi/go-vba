@@ -3960,3 +3960,25 @@ Commits: `4ebd7173991b4f736b22d817d5c264d2169374c2`, `e832362887938c86d96cc0ab3d
 | Focused/full local tests | 0% | 0% | Not run |
 
 Commits: `dfc481b627e86b995dfba391b8c95d960e35352f`, `62a6806c670acd1d3e71843e1c8fce8600d02e89`.
+
+
+## 2026-12-26 — Numeric Format rounding and section count correction
+
+- [x] Corrected ordinary fixed-point Format midpoint rounding to round away from zero at the requested precision; 12.5 with `0` now follows the expected 13 result.
+- [x] Restored support for four numeric format sections (positive, negative, zero, fourth); only more than four sections are rejected.
+- [x] Corrected the too-many-sections regression fixture to use five sections.
+- [x] Corrected `TestFormatEscapedPercentIsLiteral` to use exactly one backslash before percent. Escaped percent remains literal and is not used as a scaling token.
+- [x] Reused `builtin_format_test.go`; no new test file.
+- [ ] Run focused tests: `go test ./internal/interpreter -run '^TestFormat' -count=1`.
+- [ ] Run full `go test ./...` after focused tests. Tests were not run in this session; no pass is claimed. Ignore CI/Actions.
+- [ ] Obtain the other 110 failure diagnostics from the reported run.
+
+| Item | Code progress | Verification | Status |
+|---|---:|---:|---|
+| Ordinary numeric rounding | 100% | 0% | Implemented |
+| Four-section support / five-section rejection | 100% | 0% | Implemented |
+| Escaped percent | 100% | 0% | Fixture corrected; scanner behavior retained |
+| Remaining 110 failures | 0% | 0% | Await diagnostics |
+| Focused/full local tests | 0% | 0% | Not run |
+
+Commits: `9f703ec4a35e18c29136642e7c427a2ab899a5b5`, `03ec29464be1b2a4fcdfb9bd29860f214b125407`.
