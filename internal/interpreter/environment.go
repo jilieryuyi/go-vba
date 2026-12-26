@@ -67,6 +67,7 @@ type Environment struct {
 	// cleanupTokenMu protects attachment when an Environment is presented to multiple contexts.
 	contextCleanupToken    *CleanupDependencyToken
 	contextCleanupRegistry *CleanupDependencyRegistry
+	contextCleanupTokenProvisional bool
 	pendingCloneCleanupMu  sync.Mutex
 	pendingCloneCleanup    []*runtime.PendingObjectReferenceCleanup
 	pendingCloneCleanupSet map[*runtime.PendingObjectReferenceCleanup]struct{}
