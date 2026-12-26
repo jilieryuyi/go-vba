@@ -312,7 +312,13 @@ func publishStagedAliasGroup(cells []*variable, writer *variable, value runtime.
 		locked = append(locked, cell)
 	}
 
-	// The writer is already updated and its revision advanced by assignValue.
+	// assignValue holds the writer's access lock while invoking this callback.
+	// It advances the writer revision before the callback, but proxy cells with
+	// no read callback still need their local snapshot updated here. Do not
+	// advance the writer revision a second time.
+	if writer != nil && writer.readValue == nil {
+		writer.value = value.Clone()
+	}
 	// Once all siblings are locked, the whole alias group can be published
 	// without a partial-update failure.
 	for _, cell := range locked {
