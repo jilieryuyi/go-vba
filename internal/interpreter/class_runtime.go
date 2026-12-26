@@ -3614,6 +3614,23 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		referenceSnapshots := make([]runtime.Variant, len(parameters))
 		hasReferenceSnapshot := make([]bool, len(parameters))
 		referenceSnapshotByIdentity := make(map[hostArgumentStorageIdentity]runtime.Variant)
+		// A successful Host Read/ReadArrayWithMetadataAndVersion returns an
+		// owned snapshot. Keep that exact snapshot as the identity cache entry
+		// while aliases are staged, then release it independently of the
+		// per-parameter and staged-cell clones below.
+		defer func() {
+			for _, snapshot := range referenceSnapshotByIdentity {
+				if !runtime.HasOwnedObjectReferences(snapshot) {
+					continue
+				}
+				if cleanupErr := closeOwnedObjectReferencesSafely(snapshot); cleanupErr != nil {
+					if o.context != nil {
+						o.context.pendingVariantCleanup = append(o.context.pendingVariantCleanup, o.context.trackVariantCleanup(snapshot))
+					}
+					memberErr = errors.Join(memberErr, fmt.Errorf("release Host ByRef identity snapshot: %w", cleanupErr))
+				}
+			}
+		}()
 		type classArrayVersionSnapshot struct {
 			reference runtime.VersionedArrayArgumentReference
 			version   string
@@ -3678,7 +3695,9 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 					}
 					return runtime.Variant{}, updated, fmt.Errorf("snapshot ByRef argument %s: %w", parameter.Name, readErr)
 				}
-				referenceSnapshotByIdentity[key] = current.Clone()
+				// Transfer the successful Read snapshot into the identity cache. Cloning
+				// here without closing current leaves one owned array graph behind.
+				referenceSnapshotByIdentity[key] = current
 			}
 			if metadata, isArray := arrayMetadataByParameter[parameterIndex]; isArray {
 				if snapshotErr := validateHostArrayReadSnapshot(parameter, current, metadata); snapshotErr != nil {
