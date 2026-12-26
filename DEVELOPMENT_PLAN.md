@@ -7,6 +7,7 @@ Latest user report: the full suite reports 62 failures; the three retained failu
 - [x] Added a typed sentinel for a negative provider cursor (errInvalidVBAStreamPosition) so callers can distinguish malformed positions from ordinary provider seek failures.
 - [x] EOF preserves the last Get's logical incomplete-read state in Random/Binary modes when the provider cannot answer SeekCurrent. Explicit negative positions remain errors.
 - [x] Loc preserves the last successfully completed I/O position in Random/Binary modes when the provider cannot answer SeekCurrent. Explicit negative positions remain errors.
+- [x] Added a Binary-mode regression alongside the existing Random-mode provider-failure tests, covering both EOF and Loc without moving the underlying cursor.
 - [x] Corrected the source-level numeric-string Random Seek regression expectation: Seek repositions the stream but does not establish a successful Get/Put, so Loc remains zero. This aligns it with TestRandomLOFEOFAndPositionQueriesAtPartialAndBeyondEOF and the documented Loc contract.
 - [ ] Run focused tests for the two injected provider failures, the numeric-string Seek case, and negative-position validation.
 - [ ] Run the full local Go test suite after focused tests pass. CI/Actions remain ignored.
@@ -16,6 +17,7 @@ Latest user report: the full suite reports 62 failures; the three retained failu
 | EOF preserves prior Random/Binary state on provider query failure | Implemented | Pending | Code 100%; tests 0% |
 | Loc preserves last completed Random/Binary I/O on provider query failure | Implemented | Pending | Code 100%; tests 0% |
 | Negative provider positions remain rejected | Typed distinction implemented | Pending | Code 100%; tests 0% |
+| Binary EOF/Loc preserve logical state on provider query failure | Regression added to existing Get/Put test file | Pending | Code 100%; tests 0% |
 | Random Seek does not fabricate a completed-I/O Loc | Regression expectation corrected | Pending | Code 100%; tests 0% |
 | Other 59 failures | Diagnostics not supplied | Pending | 0% |
 
