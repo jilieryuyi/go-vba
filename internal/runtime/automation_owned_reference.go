@@ -1588,7 +1588,9 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 				// establishes a transaction-level retry boundary for this
 				// failed partial Clone. A lone failed StageBatch still leaves
 				// its second attempt to explicit RetryCleanup.
-				retryPartialCloneAfterBatch = tx.retryCloneAfterConcurrentCommit || tx.activeStageBatches > 1
+				retryPartialCloneAfterBatch = !errors.Is(err, ErrAutomationResourceCleanupPanicked) &&
+					!cloneErr.cleanupPanicked() &&
+					(tx.retryCloneAfterConcurrentCommit || tx.activeStageBatches > 1)
 				if tx.retryCloneAfterConcurrentCommit {
 					tx.retryCloneAfterConcurrentCommit = false
 				}
