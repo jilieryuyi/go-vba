@@ -548,3 +548,26 @@ The newest supplied result is still `go test ./... -json -timeout=300s`, exit 1,
 | Focused, package, and full local verification | Commands prepared | No verifiable local output | 0% |
 
 No production or test source was changed in this continuation. No Go test pass is claimed. CI/Actions are ignored.
+
+
+## 2026-12-27 — Reject all named arguments for ParamArray procedures
+
+- [x] Re-inspect the shared source/Host argument planner and identify a contract mismatch: it rejected a named ParamArray slot but still accepted named fixed parameters in a procedure that declared ParamArray.
+- [x] Preserve argument-ordering validation precedence, then reject every named argument before slot allocation and before source expression evaluation whenever a ParamArray declaration exists.
+- [x] Update the existing planner tests so named fixed, multiple named fixed, named optional, and named ParamArray arguments are rejected consistently by source and Host planning. Keep positional-after-named ordering errors intact.
+- [x] Add a regression to the existing procedure_paramarray_evaluation_order_test.go proving Collect(head:=NextValue()) is rejected before NextValue() runs, for both source and Host calls.
+- [ ] Run gofmt on the two modified Go files and focused interpreter tests locally.
+- [ ] Run go test ./internal/interpreter -count=1, then go test ./... -json -timeout=300s; retain raw stdout/stderr and exit codes.
+- [ ] Continue the independent zero-output exit-1 diagnosis using the Windows diagnostic ZIP; this ParamArray fix is not claimed as the cause of that environment/process failure.
+
+Implementation commits: 5c0a936 (shared planner rule), 3cbba97 and edfd031 (planner expectations), c0b064f (source/Host no-evaluation regression).
+
+| Work item | Implementation | Local verification |
+|---|---:|---:|
+| Shared ParamArray named-argument rule | 100% | Pending |
+| Planner regression expectations | 100% | Pending |
+| Source/Host evaluation-order regression | 100% | Pending |
+| Focused and interpreter-package tests | 0% | Not run here |
+| Full-suite zero-output root cause | 0% | Still blocked on raw Windows logs |
+
+No local Go tests were run in this GitHub-only continuation. No test pass is claimed. CI/Actions are ignored.
