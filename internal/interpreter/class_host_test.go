@@ -2001,6 +2001,48 @@ func (r *classHostOwnedObjectArrayConflictWrapper) CompareAndWriteArray(expected
 	return r.storage.version, runtime.ErrHostArrayVersionConflict
 }
 
+func TestHostProcedureStageCloseRetriesFailedOwnedArrayRelease(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	state := &classHostOwnedCustomerState{
+		releaseFailures: map[string]int{"replacement-a": 1},
+		releaseAttempts: make(map[string]int),
+	}
+	object := &classHostOwnedCustomer{state: state, id: "replacement-a"}
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, runtime.Nothing())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := array.SetArrayAt([]int64{0}, runtime.ObjectValue(object)); err != nil {
+		t.Fatal(err)
+	}
+
+	stage := &hostProcedureStage{}
+	if err := stage.initializeOwned(ctx, array); err != nil {
+		t.Fatalf("initialize owned Host stage: %v", err)
+	}
+	if err := stage.closeOwned(ctx); !errors.Is(err, errClassHostOwnedCustomerRelease) {
+		t.Fatalf("close stage error = %v; want injected Release failure", err)
+	}
+	if got := state.releaseAttempts["replacement-a"]; got != 2 {
+		t.Fatalf("initial stage cleanup Release attempts = %d; want 2 (one failed, one succeeded)", got)
+	}
+	if got := state.releases; got != 1 {
+		t.Fatalf("successful stage cleanup Releases = %d; want 1 before Context retry", got)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close EvaluationContext and retry staged Release: %v", err)
+	}
+	if got := state.releaseAttempts["replacement-a"]; got != 3 {
+		t.Fatalf("total staged Release attempts = %d; want 3 including Context retry", got)
+	}
+	if state.releases != 2 {
+		t.Fatalf("successful staged Releases = %d; want 2", state.releases)
+	}
+	if state.releaseFailures["replacement-a"] != 0 {
+		t.Fatalf("remaining injected Release failures = %d; want 0", state.releaseFailures["replacement-a"])
+	}
+}
+
 func TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences(t *testing.T) {
 	const (
 		typeName = "Customer"
