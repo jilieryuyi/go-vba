@@ -1,3 +1,26 @@
+## 2026-12-27 — Fix Windows WAL lease marker parent-replacement regression
+
+- [x] Reproduce the reported failure from its exact assertion: `TestWALWriterLeaseMarkerCreationRejectsReplacedParentDirectory` reported that Windows marker creation accepted a replacement parent.
+- [x] Trace the Windows path: the marker is created relative to a directory handle, but the handle-relative helper previously verified only the handle against its captured `FileInfo`; it did not confirm that the marker pathname still resolved to that same pinned directory immediately before creation.
+- [x] Update `createHostArgumentTransactionWALWriterLeaseMarkerAtDirectory` to compare the current parent path against the already-open directory handle immediately before the NT relative create. The retained handle prevents Windows from recycling the original directory file ID during the replacement window.
+- [x] Route the path-based Windows wrapper through the same handle-relative helper so it receives the final path-vs-handle check and retains close-error aggregation.
+- [x] Update the existing non-Linux regression in place: on Windows it now opens and retains the original directory handle before rename/recreate, then asserts the handle-relative marker creation rejects the replacement path. This makes the test deterministic instead of depending on filesystem timestamp granularity or recycled IDs.
+- [ ] Run the focused regression on the same Windows checkout:
+  ```powershell
+  go test -count=1 -run='^TestWALWriterLeaseMarkerCreationRejectsReplacedParentDirectory$' -v -timeout=30s .
+  ```
+- [ ] If it passes, run the Windows WAL lease marker tests and then `go test ./... -count=1 -timeout=300s`; preserve complete output and exit codes. If it fails, provide the complete focused-test output before further changes.
+
+| Work item | Source/test change | Local Windows verification | Progress |
+|---|---:|---:|---:|
+| WAL lease marker path-to-pinned-handle validation | Complete | Pending | 90% |
+| Deterministic replaced-parent regression | Complete | Pending | 90% |
+| Full-suite verification | Pending | Pending | 0% |
+
+The reported failing test is now addressed at the Windows handle-relative creation boundary, but it has **not** been executed in this GitHub-only session. Do not mark it passing until the focused Windows command is run locally. No CI/Actions results are used.
+
+---
+
 ## 2026-12-27 — Resume runtime ownership verification handoff
 
 - [x] Reconfirm current `main` is `d83ad2915df14ddceafd942c3b3e702ffcdeb1d7`; the previous top-level plan note correctly described the parent head before its documentation-only commit.
