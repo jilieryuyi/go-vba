@@ -376,7 +376,8 @@ func TestFindStatefulBranchTargetTraversesEveryLexicalBlockKind(t *testing.T) {
 			if target.owner != test.owner || target.ownerIndex != 0 {
 				t.Fatalf("owner = %T at %d, want %T at 0", target.owner, target.ownerIndex, test.owner)
 			}
-			wantPath := []ast.Statement{test.owner, conditional, selectBlock}
+			block := selectBlock.Cases[0].Body[0]
+			wantPath := []ast.Statement{test.owner, conditional, selectBlock, block}
 			if len(target.path) != len(wantPath) {
 				t.Fatalf("lexical path length = %d, want %d: %#v", len(target.path), len(wantPath), target.path)
 			}
@@ -542,8 +543,17 @@ func TestValidateProcedureLabelTargetsRejectsMissingTargetsInEveryBranchForm(t *
 			if err := frame.indexLabels(); err != nil {
 				t.Fatalf("index labels: %v", err)
 			}
-			if err := validateProcedureLabelTargets(frame.statements); err == nil {
-				t.Fatal("expected missing branch target to be rejected before execution")
+			var validationErr error
+			if _, isResume := test.statement.(*ast.ResumeStatement); isResume {
+				// Named Resume targets are checked after normal completion so a
+				// reachable Resume without an active error still raises VBA error
+				// 20 before attempting to resolve its optional label.
+				validationErr = validateProcedureResumeLabelTargets(frame.statements)
+			} else {
+				validationErr = validateProcedureLabelTargets(frame.statements)
+			}
+			if validationErr == nil {
+				t.Fatal("expected missing branch target to be rejected by its validation phase")
 			}
 		})
 	}
