@@ -1,3 +1,32 @@
+## 2026-12-26 — Restore Binary composite-prefix EOF semantics; pin Resume activation snapshot
+
+- [x] Recorded latest user baseline: 255 failures. Visible regressions are Random UDT destination preservation, Binary nested/fixed-array UDT direct-decode prefix, and named Resume to a nested If label. CI/Actions ignored.
+- [x] Split UDT stream decoding semantics by mode. Random decode and scalar-only Binary malformed payloads remain atomic (failure returns consumed=0). Binary layouts containing fixed arrays or nested UDT members may report a previously completed member prefix when a later scalar reaches physical EOF; the file layer uses this count only for incomplete cursor/EOF bookkeeping and still returns the decode error before assigning the destination.
+- [x] Reordered named Resume lookup to prefer the procedure-activation snapshot captured before handler dispatch, then frame/GoSub snapshots, with the live handler tail last. Handler setup now fills the activation snapshot only when it is absent, instead of overwriting it with a potentially borrowed/stale frame namespace.
+- [x] Inspected Random Get failure path: `GetFileRecord` returns a read error on a physically short record, and `executeGetFile` returns that error before decode or `cell.assignValue`; the reported destination mutation cannot be produced by the currently fetched `main` implementation. Reconcile local checkout and inspect the actual failing source before changing this path.
+- [ ] Run `TestBinaryGetUDTFixedArrayAndNestedUDTTruncationPreservesDestinationAtNonzeroOffset`, `TestVBAUDTStreamScalarFieldNumericMalformedPayloadMatrix`, and related Binary UDT cursor tests locally.
+- [ ] Run `TestRandomGetUDTStreamTruncationPreservesDestination`; if it still changes the destination, capture local `executeGetFile`, `GetFileRecord`, and `cell.currentValue/assignValue` implementations plus local HEAD.
+- [ ] Run `TestResumeLabelTargetsNestedIfLabel` and adjacent nested Resume/GoSub tests; if still failing, inspect actual activation snapshot length and run `nestedBranchTarget` against that exact snapshot.
+- [ ] Run wider interpreter UDT/Resume tests and full `go test ./... -json -timeout=300s`. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Scalar numeric malformed UDT payload atomicity | Random and scalar-only Binary failures remain atomic; local verification pending | 100% code |
+| Dynamic-array UDT decode atomicity | Existing recursive atomic handling retained | 98% |
+| Binary UDT Long+Byte round-trip/cursor | Revalidate after mode-specific prefix semantics | 85% |
+| Binary UDT partial-prefix truncation/EOF | Composite fixed-layout prefix restored for physical EOF; local cursor verification pending | 95% |
+| Resume nested If label | Activation snapshot is now canonical and not overwritten by borrowed frames; local verification pending | 99% |
+| Random UDT truncated Get destination preservation | Remote short-record path returns before assignment; local report/source mismatch unresolved | 90% |
+| Focused/full local Go tests | Not run in this GitHub-only environment | 0% |
+
+Commits in this pass:
+- `ce3ca60a` — preserve Binary UDT composite EOF prefixes without weakening scalar malformed-payload atomicity.
+- `97e8242d` — retain the procedure-activation snapshot as the canonical named Resume label namespace.
+
+Verification boundary: source was reviewed on remote `main`; no Go tests were run in this environment and no test pass is claimed.
+
+---
+
 ## 2026-12-26 — Prefer active Resume stream; recheck UDT rollback report
 
 - [x] Recorded the latest user-reported baseline: 255 failures, with the nested-If named Resume case and truncated-Byte Random/Binary cases still visible. CI/Actions remain ignored.
