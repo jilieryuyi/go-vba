@@ -393,7 +393,7 @@ No Go tests were executed remotely. The new assertions are committed but unverif
 
 The latest local report is still `go test ./... -json -timeout=300s` exiting 1 with zero captured failing test cases and no retained command output. This is not a new actionable Go test failure and does not establish a production-code regression.
 
-- [x] Confirm the current target is `main` at `61cbdbccb616a98371e3fe836b18d729f94b60a2`.
+- [x] Confirm the implementation snapshot under review was `61cbdbccb616a98371e3fe836b18d729f94b60a2`; the subsequent plan-only reconciliation commit moved current `main` to `4330dca6c65a545c9b88ec1e67c7aa9cd63e1942`.
 - [x] Re-read the existing staged diagnostic runner and confirm it records checkout/toolchain/environment data, package discovery, per-package non-executing test compilation, focused interpreter tests, focused AutomationResourceScope waiter tests, the complete Runtime package, and separate stdout/stderr/exit-code artifacts.
 - [x] Confirm the runner now stops before full-suite stages when preflight fails, and skips full-suite stages when a preceding focused/package stage fails.
 - [x] Confirm the latest commit only gates redundant full-suite stages after a failed Runtime isolation phase; no CI/Actions result is used.
