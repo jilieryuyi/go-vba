@@ -12607,3 +12607,18 @@ Latest user-provided local run: `go test ./... -json -timeout=300s` timed out af
 - [x] Confirmed the current `TestErrorFunctionMapsKnownAutomationHRESULTsToVBACatalog` exercises the public expression path for all three cases. The current source path has no apparent range overflow for these literals.
 - [ ] Re-run that focused test against the current `main` HEAD. If it still reports Overflow, capture the complete failure output and add temporary/local instrumentation at the stages above to identify the first failing conversion; do not alter HRESULT mappings without that evidence.
 - [ ] Keep interpreter/runtime/full-suite local verification pending until the focused test is reproduced and resolved. No local Go tests were run in this session; CI/Actions remain excluded.
+
+## 2026-12-26 — Isolate signed HRESULT Error() overflow by stage
+
+- [x] Reproduced the user's latest report as the same three focused HRESULT subtests: type mismatch, division by zero, and class-not-registered; the aggregate suite reports 122 failures and exceeds 5m15s.
+- [x] Re-inspected the current main implementation: each positive literal magnitude is below math.MaxInt32; unary subtraction uses exact rational arithmetic and retains Long when the negative result fits; CLng uses exact rational conversion; all three signed HRESULTs are inside the accepted int32 interval and have explicit runtime mappings.
+- [x] Confirmed the builtinError negative-input branch is present in current main; the failure cannot be explained by a missing mapping branch in the checked-in source.
+- [x] Added TestErrorHRESULTArgumentConversionStages to the existing internal/interpreter/err_object_test.go. For each reported value it independently checks signed expression evaluation, CLng, runtime HRESULT classification, direct builtinError invocation, and the public Error(...) expression. This gives the next local run a precise first failing boundary without changing production behavior or adding a test file.
+- [ ] Run go test ./internal/interpreter -run '^(TestErrorHRESULTArgumentConversionStages|TestErrorFunctionMapsKnownAutomationHRESULTsToVBACatalog)$' -count=1 -v locally. Use the first stage named in the failure to select the fix; do not change HRESULT mapping values speculatively.
+- [ ] After the focused tests pass, run go test ./internal/interpreter, go test ./internal/runtime -run '^TestVBAErrorNumberFromHRESULT$' -count=1, then go test ./.... No local Go tests were executed in this session; CI/Actions remain excluded.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Signed HRESULT argument stage diagnostics | 100% | 0% | Added; awaiting local execution |
+| Production HRESULT conversion defect | 0% | 0% | Not yet localized; no speculative production edit |
+| Interpreter/runtime/full-suite verification | 0% | 0% | Pending local execution |
