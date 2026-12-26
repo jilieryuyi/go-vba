@@ -4294,3 +4294,24 @@ Remote main HEAD reviewed: `54195fe7de4e2c11b7ebacd6e6be5bbdd45e067c`.
 | Full suite | Not run here | E: build cache disk full |
 
 No Go tests were run during this review. CI/Actions were not consulted.
+
+
+## 2026-12-26 — Latest file-I/O and runtime compile regressions
+
+The three visible test failures were traced and source changes committed:
+
+1. `automation_byref_windows_test.go`: replaced the invalid `Long(1)` argument with `AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)}`.
+2. `builtin_file_io_test.go`: prepopulated the memory filesystem with `file-number-minimum.dat` so Input Open tests file-number 1 rather than a missing path.
+3. `context.go`: Random Open Len now converts Date values through `DateToOADate`, then coerces via Long; non-positive lengths still fail before opening, while values above 32767 are rejected by `SetRandomRecordLength` after provider open. The existing failure branch closes the stream and frees the file number. Sequential Len retains its previous CInt behavior.
+
+Commits: `62293f51` (ByRef fixture), `c73f16ad` (file-number fixture), `11da6036` (Random Len coercion/rollback).
+
+| Work item | Code | Local verification |
+|---|---:|---:|
+| ByRef test compilation | 100% | 0% |
+| File number 1 fixture | 100% | 0% |
+| Random Len Date conversion | 100% | 0% |
+| Random Len upper-bound rollback | 100% | 0% |
+| Other 69 reported failures | 0% | 0%; diagnostics omitted |
+
+No Go tests were run here. Do not claim the full suite passes. CI/Actions ignored.
