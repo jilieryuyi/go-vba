@@ -14476,3 +14476,21 @@ No production change is made in this entry: the transaction implementation file 
 | Other 36 failures | 0% | 0% | Pending full diagnostics | Not triaged |
 
 Source commit: `0c7c0221f134200690d539a7f5f952a672bef638`. No local Go test runner was available through the connected GitHub editing session; do not interpret the source commit as a passing test result.
+
+
+## 2026-12-26 — Fix native lease leaks in Host transaction test observers
+
+- [x] Trace the StageArray panic count (5 Retain / 3 Release): `nativeLeaseObservingArrayStageTransaction.StageArray` called `ArrayAt`, which returns an independently owned object-reference clone, then inspected its Object without closing that temporary clone.
+- [x] Trace both scalar nested-UDT callback failures (8 Retain / 7 Release): shared helper `nestedUDTArrayObject` had the same `ArrayAt` ownership leak. The UDT `Field` accessors used in these observers return semantic clones, but `ArrayAt` specifically returns an owned clone and must be closed.
+- [x] Fix both existing test observers in `host_argument_test.go` to close the temporary array element after extracting object identity, joining cleanup errors with inspection errors.
+- [ ] Run the three reported tests with `-count=1`, plus neighboring Host transaction Stage/StageArray lease tests.
+- [ ] Run root package tests and `go test ./...`; ignore CI/Actions results.
+
+| Work item | Diagnosis | Test-fixture implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| StageArray panic observer lease | 100% | 100% | Pending | Fixed, unverified |
+| Scalar nested UDT observer lease | 100% | 100% | Pending | Fixed, unverified |
+| Earlier ReDim committed setter compensation | 100% | 100% | Pending | Fixed, unverified |
+| Property Get nested UDT ownership | In progress | 0% | Pending | Open |
+
+The reported +1 native Retain in each affected observer is explained by its unclosed `ArrayAt` result, not by the adapter's callback snapshot cleanup. Production code in `host_argument.go` was not changed for this report. Test changes are kept in the existing root `host_argument_test.go`; no new test file was added.
