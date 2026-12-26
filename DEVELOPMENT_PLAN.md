@@ -11392,3 +11392,31 @@ Commits:
 - `1040fbd7` — retain ByRef rollback state on cleanup failure
 
 No Windows tests were run here. No pass is claimed; verify on Windows/amd64 and continue from the next local failure report. Ignore CI/Actions.
+
+
+## 2026-12-26 — Triage interpreter lifecycle failures (129-failure run)
+
+Latest user-provided local result: 129 failures. The three retained failures remain:
+- `TestClassMethodByRefForwardsAliasedIndexedPropertyArguments`: a forwarded indexed Property Get is eventually invoked without its required index; the first alias write reaches the setter before the later read fails.
+- `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences`: 5 owned clones but only 4 successful releases after the injected replacement cleanup failures have been retried.
+- `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures`: Static object cleanup callbacks are attempted twice during the initial rollback pass (and twice again during Context teardown); field cleanup callbacks are also attempted one extra time overall.
+
+### Current-main inspection (no code changes in this pass)
+
+- [x] Confirmed `classIndexedPropertyCell` captures the evaluated index arguments in its getter/setter closures. `Environment.BindReference` stores the same target cell, and `sourceByRefAliasProxies` deliberately excludes `propertyGetLocation` cells so indexed property writes remain write-through. The missing-index transition is not yet localized; do not replace the proxy with a value snapshot or bypass the setter.
+- [x] Confirmed transactional Host array snapshots are first registered in `transactionReadSnapshots`, then transferred into `hostProcedureStage.sourceSnapshots` by `initializeOwned`. The deferred cleanup visits both collections. The implementation currently relies on shared close-state idempotence; this is a concrete ownership overlap to audit against the per-object clone/release trace, but is not yet proven to account for the one missing release.
+- [x] Confirmed failed-constructor initializer activations are retained until Static environment subtrees have been visited, after which `cleanupInitializationArguments` releases their caller-side ByVal binding snapshots. The activation frames and argument snapshots are intended to be separate ownership obligations. The observed repeated Static callback attempts mean the exact frame/Static/argument ownership graph still needs to be traced before changing teardown order.
+- [ ] Trace the two indexed-property proxy instances through the outer and inner activation frames and identify the exact call that passes an empty index list to `ReadMemberWithNamedArguments`.
+- [ ] Trace every Customer AddRef clone and its owning Variant through stage initialization, both writes, CAS conflict, and deferred cleanup; reconcile the fifth clone with a successful Release.
+- [ ] Trace each `fieldA`, `fieldB`, `staticA`, and `staticB` clone from source expression through parameter binding, Static assignment, constructor rollback, and Context retry; ensure each failed obligation is retried only once in a later pass.
+- [ ] Add regression assertions only after the ownership/call-path root cause is established. Keep tests in the existing interpreter test files.
+- [ ] Run focused tests and the full `go test ./... -json -timeout=300s` locally on Windows; not executable in this GitHub editing environment. Ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Indexed-property ByRef forwarding | Investigation only; root cause not localized | Failing per latest user run |
+| Typed Object Array CAS cleanup | Ownership overlap identified; one leaked clone not assigned yet | Failing per latest user run |
+| Class_Initialize rollback cleanup | Cleanup owners identified; duplicate attempts not localized | Failing per latest user run |
+| Focused/full Go tests | 0% | Not run here |
+
+No production or test code changes in this triage pass. No test pass is claimed. Continue from current main; do not treat the investigation notes as a fix.
