@@ -60,6 +60,7 @@ type leasedAutomationDispatchReference struct {
 	leaseWriteCalls int
 	closeErrorAt int
 	panicCloseAt int
+	panicLeaseValidation bool
 }
 
 func (r *leasedAutomationDispatchReference) ValidateDispatchReference() error {
@@ -87,6 +88,18 @@ func (r *leasedAutomationDispatchReference) BeginDispatchReferenceWrite() (Dispa
 type leasedAutomationDispatchWriteLease struct {
 	owner *leasedAutomationDispatchReference
 	closed bool
+}
+
+// ValidateDispatchReferenceWriteLease runs after the exclusive lease is held.
+// Keep this callback separate from the reference's optimistic preflight check.
+func (l *leasedAutomationDispatchWriteLease) ValidateDispatchReferenceWriteLease() error {
+	if l == nil || l.closed {
+		return errors.New("lease already closed")
+	}
+	if l.owner.panicLeaseValidation {
+		panic("lease lifecycle validation panic")
+	}
+	return nil
 }
 
 // DispatchReferenceVersion exposes the revision while this lease is held.
@@ -130,6 +143,40 @@ func TestAutomationDispatchReferenceSetUsesAtomicWriteLease(t *testing.T) {
 	if got,_:=storage.Int64();got!=77{t.Fatalf("storage=%d, want 77",got)}
 	if !reflect.DeepEqual(reference.order,[]string{"begin","write","close"}){
 		t.Fatalf("lease operation order=%v, want [begin write close]",reference.order)
+	}
+}
+
+func TestAutomationDispatchReferenceSetContainsLeaseLifecycleValidationPanic(t *testing.T) {
+	storage := Long(29)
+	reference := &leasedAutomationDispatchReference{
+		automationDispatchReferenceStub: &automationDispatchReferenceStub{identity: "lease-lifecycle-panic", value: &storage},
+		panicLeaseValidation: true,
+	}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{{Name: "value", ByReference: true, Reference: reference}},
+		[]AutomationVARTYPE{AutomationVTI4},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := set.ByArgument[0].Cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(73)}); err != nil {
+		t.Fatal(err)
+	}
+	err = set.WriteBack()
+	if err == nil || !strings.Contains(err.Error(), "DispatchReferenceWriteLease.ValidateLifecycle panicked") {
+		t.Fatalf("WriteBack error = %v, want contained lease lifecycle panic", err)
+	}
+	if got, _ := storage.Int64(); got != 29 {
+		t.Fatalf("caller storage = %d, want unchanged 29", got)
+	}
+	if reference.writes != 0 {
+		t.Fatalf("caller writes = %d, want zero after lifecycle validation panic", reference.writes)
+	}
+	if reference.closeCalls != 1 {
+		t.Fatalf("lease close calls = %d, want exactly one close after validation panic", reference.closeCalls)
+	}
+	if status := set.Status(); status.Outcome != AutomationDispatchReferenceSetWriteBackFailed || status.PendingCompensations != 0 {
+		t.Fatalf("status after lifecycle panic = %+v, want terminal failure without compensation", status)
 	}
 }
 
