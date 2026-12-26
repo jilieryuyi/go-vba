@@ -8749,6 +8749,24 @@ func (c *EvaluationContext) executeWithGoSubFramesMode(statements []ast.Statemen
 				// Resume returns to a subroutine with no caller to unwind to.
 				frame.resumeState.goSubFrames = cloneGoSubReturnFrames(frame.goSubReturnStack)
 			}
+			// Capture the immutable procedure stream for every active error
+			// handler, not only handlers whose own label is nested. A top-level
+			// handler can later Resume to a label inside an ordinary nested If
+			// block; once the handler tail replaces frame.statements, the live
+			// frame is no longer a reliable source for that procedure-wide label.
+			if len(frame.resumeState.procedureStatements) == 0 {
+				if len(frame.procedureStatements) > 0 {
+					frame.resumeState.procedureStatements = cloneStatementSlice(frame.procedureStatements)
+					frame.resumeState.procedureLabels = cloneStatementLabels(frame.procedureLabels)
+				} else if scope := c.procedureGoSubScope; scope != nil {
+					frame.resumeState.procedureStatements = cloneStatementSlice(scope.procedureStatements)
+					frame.resumeState.procedureLabels = cloneStatementLabels(scope.procedureLabels)
+					if len(frame.resumeState.procedureStatements) == 0 {
+						frame.resumeState.procedureStatements = cloneStatementSlice(scope.statements)
+						frame.resumeState.procedureLabels = cloneStatementLabels(scope.labels)
+					}
+				}
+			}
 			if nestedHandlerFound {
 				// Pin the owning procedure namespace to the pending recovery.
 				// Handler execution can subsequently run through borrowed frames
