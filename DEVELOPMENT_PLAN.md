@@ -14579,3 +14579,35 @@ Production change: internal/semantic/external_binding.go. The two ReDim changes 
 | builtin argument loop unused index | 100% | 100% | Pending | Fixed, unverified |
 
 Commit: 57502d6be32a84ce332d3d11712ff0797978baba.
+
+
+## 2026-12-26 — Preserve ReDim staging cleanup and builtin/provider error identity
+
+Latest local report: 33 interpreter tests failed; the retained failures identified three independent issues.
+
+### ReDim Preserve staged cleanup handoff
+
+- Root cause: `executeReDim` validates the normalized replacement by assigning into a detached `stagedCopy`. If releasing the staged cell's previous object graph fails, `replaceOwnedValue` records that graph in the staged cell's `pendingObjectCleanup`. The error path then discarded the staged cell, losing the only retry obligation; the live array cell therefore reported zero pending graphs.
+- [x] Transfer newly-created pending object cleanup graphs from the staged cell to the live cell before discarding the failed stage.
+- [x] Transfer newly-created pending clone-cleanup handles as well, preserving the live cell's deduplication set.
+- [ ] Run `TestObjectArrayReDimPreserveRetriesFailedOldGraphRelease`, the ReDim Preserve ownership family, and Context.Close cleanup tests.
+
+### RmDir provider cause mapping
+
+- Root cause: when an explicit-number HostError was wrapped with operation context, `MapExecutionError` delegated to the runtime mapper but exposed the contextual wrapper as `RuntimeError.Cause`.
+- [x] Preserve the provider's original `HostError.Cause` in the mapped RuntimeError while retaining provider-specified VBA metadata.
+- [ ] Run the RmDir provider-cause test and filesystem mutation error family.
+
+### Filter compare sentinel identity
+
+- Root cause: `evaluateBuiltinFunction` used `errors.Join(primary, nil)` when builtin argument cleanup succeeded. Go returns a new joined error wrapper even for a single non-nil branch, breaking direct sentinel identity checks such as `err == ErrUnsupportedCompare`.
+- [x] Add `joinBuiltinCleanupErrors`, which returns the original error unchanged when cleanup succeeds and joins only when multiple non-nil errors exist.
+- [ ] Run `TestVBAFilterUsesModuleCompareOptionWhenRequested` and builtin function tests.
+
+| Work item | Diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| ReDim staged pending cleanup handoff | 100% | 100% | Pending | Implemented, unverified |
+| HostError original Cause mapping | 100% | 100% | Pending | Implemented, unverified |
+| Builtin sentinel identity after cleanup | 100% | 100% | Pending | Implemented, unverified |
+
+Source commits: `da991400bb92de0c9ad5e65bf26e35a17c7ba496`, `4a694bbbad8c6b55b2c52f76dbd25980e78b4d3c`, `2cdf94819b76093d03d37059bbd3db214f9655b4`. No Go tests were run in this remote editing session. CI/Actions remain ignored; no runtime pass is claimed.
