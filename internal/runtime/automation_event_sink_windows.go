@@ -704,15 +704,18 @@ func nativeEventGetIDsOfNamesCore(this, iid, names, count, lcid, dispids uintptr
 	defer nativeEventRelease(this)
 	namePointers := unsafe.Slice((*unsafe.Pointer)(unsafe.Pointer(names)), int(count))
 	ids := unsafe.Slice((*int32)(unsafe.Pointer(dispids)), int(count))
-	// Initialize caller memory before resolving anything. IDispatch requires
-	// every output DISPID to be DISPID_UNKNOWN if any requested name is invalid.
+	// Initialize caller memory before resolving anything so every
+	// unresolved entry is DISPID_UNKNOWN. A NULL name pointer is malformed
+	// input rather than an ordinary unknown name; reject it before publishing
+	// any partial result so stale caller values cannot survive that failure.
 	for index := range ids { ids[index] = -1 }
-	// Build the complete result privately so a valid member name is not
-	// published when a later parameter name fails validation.
-	resolvedIDs := make([]int32, int(count))
-	for index := range resolvedIDs { resolvedIDs[index] = -1 }
-	for index, namePointer := range namePointers {
+	for _, namePointer := range namePointers {
 		if namePointer == nil { return nativeCOMDispEUnknownName }
+	}
+	// Publish each successfully resolved name as it is processed. IDispatch
+	// callers may use the valid prefix even when a later non-NULL name is
+	// unknown; the unresolved and remaining entries stay DISPID_UNKNOWN.
+	for index, namePointer := range namePointers {
 		units := make([]uint16, 0, 32)
 		for offset := uintptr(0); offset < 1<<16; offset++ {
 			unit := *(*uint16)(unsafe.Add(namePointer, offset*2))
@@ -724,16 +727,15 @@ func nativeEventGetIDsOfNamesCore(this, iid, names, count, lcid, dispids uintptr
 		var id int32
 		var ok bool
 		if len(state.members) != 0 && index > 0 {
-			parameterIDs, exists := state.parameterNameIDs[resolvedIDs[0]]
+			parameterIDs, exists := state.parameterNameIDs[ids[0]]
 			if !exists { return nativeCOMDispEUnknownName }
 			id, ok = parameterIDs[name]
 		} else {
 			id, ok = state.nameIDs[name]
 		}
 		if !ok { return nativeCOMDispEUnknownName }
-		resolvedIDs[index] = id
+		ids[index] = id
 	}
-	copy(ids, resolvedIDs)
 	return nativeCOMSOK
 }
 
