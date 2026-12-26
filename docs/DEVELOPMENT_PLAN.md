@@ -9318,3 +9318,23 @@ No Go tests were executed through GitHub source access.
 | Interpreter/full-suite verification | 0% | N/A | 0% | Pending |
 
 **Verification boundary:** GitHub source confirms that only previously completed members contribute to the returned EOF prefix. No local Go tests have been executed in this environment; no pass is claimed.
+
+
+### 2026-12-26 refinement — Distinguish clean member-boundary EOF from partial scalar payload
+
+- [x] Reviewed the existing `TestVBAUDTStreamScalarFieldNumericMalformedPayloadMatrix`: it intentionally places a valid Long prefix before a truncated LongLong/Decimal and still requires `consumed == 0`. Therefore returning `offset` for every scalar `io.ErrUnexpectedEOF` is too permissive; the previous follow-up's intermediate `offset > 0` condition did not satisfy this contract.
+- [x] Compared the established `TestBinaryGetUDTFixedArrayAndNestedUDTTruncationPreservesDestinationAtNonzeroOffset`: direct decode must retain a positive prefix when a later member fails cleanly at a member boundary (`consumed == 0`), while the Get operation must leave destination unchanged.
+- [x] Refined the physical-EOF exception: return the completed-member `offset` only when the failing member reports `consumed == 0`; if the failing scalar decoder reports a partial payload count, return zero for the whole UDT decode. Descriptor-driven array layouts remain atomic regardless.
+- [x] Kept changes in the existing UDT implementation and existing UDT tests; no new test file.
+- [ ] Run `TestVBAUDTStreamScalarFieldNumericMalformedPayloadMatrix`.
+- [ ] Run `TestBinaryGetUDTFixedArrayAndNestedUDTTruncationPreservesDestinationAtNonzeroOffset` and related fixed-layout EOF tests.
+- [ ] Run dynamic/fixed Variant-array malformed tests, interpreter package, and full local suite. Ignore CI/Actions.
+
+| Work item | Implementation | Source verification | Local verification | Status |
+|---|---:|---:|---:|---|
+| Partial scalar EOF must roll back whole UDT | 100% | 100% | 0% | Refined and committed; tests pending |
+| Clean member-boundary EOF prefix preservation | 100% | 100% | 0% | Preserved by `consumed == 0`; regression pending |
+| Descriptor-driven Variant-array atomic rollback | 100% | 100% | 0% | Preserved; regression pending |
+| Interpreter/full-suite verification | 0% | N/A | 0% | Pending |
+
+**Verification boundary:** The implementation now distinguishes partial scalar payload consumption from a clean EOF at a later member boundary. No local Go tests have been executed in this environment; no pass is claimed.
