@@ -409,6 +409,19 @@ func TestTypeLibraryRejectsConstantAsDefaultMember(t *testing.T) {
 }
 
 
+func TestLibraryValidateAllowsDirectionOnlyWritableSourceEventParameters(t *testing.T) {
+	for _, direction := range []ParameterDirection{DirectionOut, DirectionInOut} {
+		library := sampleLibrary()
+		library.Types[0].SourceInterface = true
+		parameter := &library.Types[0].Members[0].Parameters[0]
+		parameter.Direction = direction
+		parameter.ByReference = false
+		if err := library.Validate(); err != nil {
+			t.Fatalf("source event direction %q without redundant ByRef flag should validate: %v", direction, err)
+		}
+	}
+}
+
 func TestLibraryValidateRequiresByRefForOutputDirections(t *testing.T) {
 	for _, direction := range []ParameterDirection{DirectionOut, DirectionInOut} {
 		library := sampleLibrary()
