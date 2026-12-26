@@ -14968,3 +14968,13 @@ The added checks are relative to the observed post-Let baseline for the three-le
 | Fixed-length String array element ByRef | Test explicit fixed-width write-back, not padded-string concatenation trimming | Complete | Pending |
 
 No Go tests were executed in this remote editing session. The fixed-string test change corrects its expression to match VBA fixed-width padding semantics; it does not change production string concatenation behavior.
+
+## 2026-12-27 — Classify full-suite exit with zero test failures
+
+- [x] Re-fetch `main` and verify the Windows replacement-directory fixture excludes the generic `os.SameFile` assertion on Windows.
+- [x] Confirm the latest report contains zero captured test failures and therefore does not identify a failing test or justify a WAL behavior change.
+- [ ] Obtain the exact local `go test` stdout/stderr, exit code, `git rev-parse HEAD`, `go version`, `go env GOCACHE`, and `go list ./...` output.
+- [ ] Classify whether failure occurs during package loading, compilation, test process startup, or test execution before making further code changes.
+- [ ] After the startup/build issue is identified, rerun the focused WAL lease test and the full suite. Ignore CI/Actions.
+
+Remote HEAD at this review: `3238e0fa99f5948161360b140ba1e4d50dbf3016`. No Go tests executed remotely; no production code change is justified by a zero-test report alone.
