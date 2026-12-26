@@ -12531,3 +12531,31 @@ Latest user-provided local run: `go test ./... -json -timeout=300s` timed out af
 - [ ] Run the two focused Windows tests and the broader runtime/interpreter suites. No Go tests were run in this session.
 - Host stage cleanup test on current main already expects 3 initial attempts and 4 total attempts (source snapshot + original + current); the user's latest reported expectation of 2 matches a pre-correction test revision and should be checked against the current commit before further changes.
 - Latest user-supplied full-suite baseline: 118 failures; overall test command exceeds 5m15s. Latest reported Windows runtime failures were old Dispatch reference count 1 (want 2) and rejected writeback replacement count 4 (want 2). CI/Actions not consulted.
+
+
+
+## 2026-12-26 — Continue native Dispatch ByRef timeout diagnosis
+
+### AV. Isolate the hanging IDispatch** replacement regression
+
+- [x] Re-confirmed the active target is `TestNativeIDispatchInvokeFixtureReplacesDispatchByRef` in the existing `internal/runtime/automation_dispatch_fixture_windows_test.go`; no new test file is needed.
+- [x] Re-traced the production sequence: `NativeAutomationDispatchReference.Invoke` enters `invokeNativeAutomationDispatch`; after the native callback returns, `syncByReferencesWithScopeLease(false)` runs even when the fixture returns `E_FAIL`. Thus the failing HRESULT does not bypass ByRef result decoding, owned-cell transaction publication, or caller writeback.
+- [x] Confirmed the fixture replaces the native cell by releasing the old IDispatch pointer, AddRef'ing the replacement wrapper, then publishing the replacement pointer. The test subsequently validates caller writeback and closes the resource scope and all three wrapper roots.
+- [ ] Localize the observed hang to one of: native fixture callback/reentrant COM AddRef/Release, ByRef decode/transaction commit/writeback, or resource-scope teardown. The supplied output ends at `=== RUN` and has no goroutine dump, so it does not identify the blocking frame.
+- [ ] On a Windows test host, rerun only this test with a short timeout and capture the complete timeout stack (for example, `go test ./internal/runtime -run '^TestNativeIDispatchInvokeFixtureReplacesDispatchByRef$' -count=1 -timeout=20s`). Use the first blocked goroutine and lock owner to choose the fix; do not change lock ordering or fixture ownership accounting speculatively.
+- [ ] After the isolated test is resolved, run the adjacent rejected-writeback Dispatch regression, the runtime package, the interpreter package, then `go test ./...`. CI/Actions results remain explicitly excluded.
+
+### Status at this checkpoint
+
+- Current branch: `main`.
+- Current HEAD before this plan update: `3e32ae8280a7eaa823d3990da56693ac2bd4d71e`.
+- Production Dispatch ownership fixes from `1a41d0421dba56fa87afccc7225b41bcfe4fe325` and `6c0b115c2516a6cb17a619eabe99ec4dc0fa29e6` are present in main.
+- No local Go test was run in this environment. The available shell has no network access to clone the repository, and the failing fixture is Windows/amd64-only; no test pass is claimed.
+- Latest user-supplied full-suite baseline remains 118 failures / timeout beyond 5m15s. CI/Actions were not inspected or used.
+
+| Work item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Preserve caller's original Dispatch reference during ByRef replacement | 100% | 0% | Implemented; focused test currently reported hanging |
+| Release unpublished Dispatch output after rejected writeback | 100% | 0% | Implemented; focused test pending |
+| Diagnose Dispatch ByRef replacement hang | 25% | 0% | Call path traced; blocked frame not yet known |
+| Runtime/interpreter/full-suite verification | 0% | 0% | Pending Windows local execution |
