@@ -10571,3 +10571,24 @@ Latest confirmed remote main before this entry: 00cc250204cfa17ae4a36b5a2f72d3ff
 | Focused and full Go regression suite | N/A | 0% | 0% | Pending local execution |
 
 Commit: 740b6540c8b2d07d64db7e57b8c0941efcc2e71e — add pre-Commit guard for transaction-private owner liveness.
+
+
+## 2026-12-26 — Forward setter-backed ByRef aliases through live property locations
+
+Latest user-provided full-suite report: 150 failing tests. Retained failures include nested aliased indexed Class Property ByRef forwarding, Host typed object-array CAS-conflict cleanup, and repeated Class_Initialize cleanup attempts. CI/Actions ignored.
+
+- [x] Fixed the shared source ByRef alias-stage eligibility check in `internal/interpreter/context.go`: setter-backed `propertyGetLocation` cells are now excluded from the ordinary storage-cell staging optimization. A property proxy represents a live getter/setter location, not an ordinary value cell; staging aliases as a single representative snapshot could hide the live property location when a ByRef parameter is forwarded through multiple procedure frames. Each alias now reads and writes through the original property proxy, so the setter observes writes and subsequent aliases observe the updated property value.
+- [x] Reused the existing `TestClassMethodByRefForwardsAliasedIndexedPropertyArguments` in `internal/interpreter/class_byref_test.go`; no new test file or duplicate test was added.
+- [ ] Run the focused nested aliased indexed-property test plus the existing indexed-property, external-property alias, ordinary aliased-cell, and nested ByRef forwarding tests. Confirm no regression in Host property write-through behavior.
+- [ ] Trace the remaining `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences` AddRef/Release delta. The existing `hostProcedureStage.closeOwned` tracks source snapshots, current/original stage copies, and retired values; inspect `assignAndPublish`/array cell write publication to identify the single staged clone whose owner is not transferred or closed. Do not change expected AddRef counts.
+- [ ] Trace duplicate `Class_Initialize` Static release attempts through `procedureArgument` ownership: `invokeProcedureDeclarationWithParent` retains both activation frame and caller-side ByVal argument list, while constructor rollback closes Static subtrees then separately releases argument values. Establish which of those values is a distinct acquired clone before altering cleanup.
+- [ ] Run focused tests, package tests, and full `go test ./... -json -timeout=300s` locally. Repository editing interface cannot execute Go tests; no pass is claimed.
+
+| Work item | Source review / diagnosis | Implementation | Local verification | Status |
+|---|---:|---:|---:|---|
+| Nested aliased indexed Class Property ByRef forwarding | 90% | 100% | 0% | Setter-backed property cells bypass ordinary alias staging; focused test pending |
+| Host typed object-array CAS conflict cleanup | 65% | 0% | 0% | One owned clone still unaccounted for |
+| Class_Initialize duplicate Static cleanup | 70% | 0% | 0% | Frame and ByVal cleanup paths identified; duplicate ownership not yet proven |
+| Focused/full Go suite | N/A | 0% | 0% | Pending local execution |
+
+Commit: abae6414b04e75468b58f0f8d5f20e14146ba563 — forward setter-backed property aliases through their live proxy rather than staging them as ordinary storage aliases.
