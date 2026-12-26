@@ -2331,7 +2331,6 @@ func TestAutomationOwnedReferenceCommitRetainsReentrantRejectedStageCleanup(t *t
 		nestedStageErr = tx.Stage(cell, AutomationValue{
 			VARTYPE: AutomationVTUnknown,
 			Value: &reentrantAutomationOwnedValueObject{
-				failFirst: true,
 				onClose: func() error {
 					events = append(events, "N")
 					return nil
