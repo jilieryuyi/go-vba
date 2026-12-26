@@ -365,13 +365,15 @@ func (argument *NativeAutomationByRefArgument) readNative() (AutomationValue, er
 			binary.LittleEndian.PutUint64(bytes, 0)
 			return AutomationValue{VARTYPE: AutomationVTUnknown, Value: reference}, nil
 		}
-		reference, err := AdoptNativeAutomationUnknownReference(pointer)
+		// Keep the caller's native output reference separate from the Go
+		// wrapper. AddRef creates the wrapper's independently-owned lease; once
+		// acquired, release the native ByRef cell's original lease and clear it.
+		reference, err := NewNativeAutomationUnknownReference(pointer)
 		if err != nil {
-			if releaseErr := releaseNativeAutomationByRefUnknownCall(pointer); releaseErr != nil {
-				return AutomationValue{}, errors.Join(err, fmt.Errorf("release rejected ByRef IUnknown pointer: %w", releaseErr))
-			}
-			binary.LittleEndian.PutUint64(bytes, 0)
-			return AutomationValue{}, err
+			return AutomationValue{}, fmt.Errorf("AddRef ByRef IUnknown output: %w", err)
+		}
+		if err := releaseNativeAutomationByRefUnknownCall(pointer); err != nil {
+			return AutomationValue{}, errors.Join(fmt.Errorf("release native ByRef IUnknown output: %w", err), reference.Close())
 		}
 		binary.LittleEndian.PutUint64(bytes, 0)
 		return AutomationValue{VARTYPE: AutomationVTUnknown, Value: reference}, nil
