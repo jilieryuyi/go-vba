@@ -4230,3 +4230,16 @@ All related regressions remain in the existing runtime test files; no new test f
 | Full Go suite | 0% | 0% | Blocked by disk exhaustion |
 
 The same report also shows `E:\\go-build` returning “There is not enough space on the disk”. This is an independent environment blocker; no tests beyond the reported assertions can be treated as verified. Ignore CI/Actions.
+
+
+## 2026-12-26 — Uninitialized native Decimal ByRef regression coverage
+
+The existing `TestNativeAutomationByRefRejectsUnsupportedTypes` now checks both construction APIs:
+- `BuildNativeAutomationByRefArgument`
+- `BuildNativeAutomationByRefArgumentUninitialized`
+
+Both must reject the same `VT_DECIMAL | VT_BYREF` descriptor. The test also closes the resource scope after the rejected attempts. No new test file was added.
+
+Commit: `caa9e8c45c936763e2a41227cf2ad697ebfc382c`.
+
+Implementation and regression coverage are committed; local Windows test verification remains 0%. The prior report's `E:\\go-build` disk exhaustion remains an external blocker. CI/Actions ignored.
