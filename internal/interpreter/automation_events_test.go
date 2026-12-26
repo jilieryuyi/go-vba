@@ -1139,7 +1139,7 @@ func TestWithEventsAutomationMissingArgumentUsesHandlerOptionalDefault(t *testin
 	if err != nil {
 		t.Fatalf("dispatch event with Missing optional argument: %v", err)
 	}
-	seenCell, err := sink.fields.localCell("seenCaption")
+	seenCell, err := sink.fields.findVariable("seenCaption")
 	if err != nil {
 		t.Fatalf("find handler default field: %v", err)
 	}
