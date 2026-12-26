@@ -6196,7 +6196,7 @@ func TestSeekPositionUsesLongLetCoercion(t *testing.T) {
 		executeFileSource(t, ctx, "Open \""+path+"\" For Binary As #141\nSeek #141, 2.5\nGet #141,, value")
 		got, err := ctx.Variables.Get("value")
 		if err != nil { t.Fatal(err) }
-		if number, _ := got.Int64(); number != 22 {
+		if number, _ := got.Uint64(); number != 22 {
 			t.Fatalf("Get after Seek #141, 2.5 = %v, want byte 22 at position 2", got)
 		}
 	})
