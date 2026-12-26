@@ -4235,7 +4235,17 @@ func (o *classInstance) endInvocation() {
 	if o.activeInvocations > 0 {
 		o.activeInvocations--
 	}
+	// An explicit ReleaseObject requested from inside this instance's own
+	// procedure cannot tear down the fields while that procedure is running.
+	// The final invocation lease becomes the safe point for deferred disposal.
+	disposeRequested := o.activeInvocations == 0 && o.referenceDisposing && !o.disposing && !o.disposed
 	o.referenceMu.Unlock()
+	if disposeRequested {
+		// The original ReleaseObject call has already returned successfully.
+		// Keep failed cleanup state attached to the instance so Context.Close
+		// or a later explicit release can retry it.
+		_ = o.dispose()
+	}
 }
 
 func (o *classInstance) invokeBound(procedure *ast.ProcedureDeclaration, arguments []procedureArgument) (result runtime.Variant, resultErr error) {
@@ -5101,5 +5111,20 @@ func (c *EvaluationContext) ReleaseObject(value runtime.Variant) error {
 	if instance.context != c {
 		return fmt.Errorf("%w: class instance %s is owned by a different EvaluationContext", ErrUnsupportedArgument, instance.className())
 	}
+
+	// Release may be called re-entrantly by an event handler while the source
+	// object's Fire (or another member procedure) is still on the stack. Mark
+	// the instance unavailable and close event ingress immediately, but defer
+	// destructive teardown until the last procedure invocation exits.
+	instance.referenceMu.Lock()
+	if instance.activeInvocations > 0 {
+		instance.referenceDisposing = true
+		instance.referenceMu.Unlock()
+		instance.eventMu.Lock()
+		instance.eventClosed = true
+		instance.eventMu.Unlock()
+		return nil
+	}
+	instance.referenceMu.Unlock()
 	return instance.dispose()
 }
