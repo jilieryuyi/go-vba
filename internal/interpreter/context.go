@@ -3930,12 +3930,25 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 	// clones each ByVal value, so the argument binding itself owns exactly one
 	// release of the temporary it evaluated. ByRef aliases (argument.cell) are
 	// borrowed caller storage and are skipped by the helper.
+	deferredInitializationCleanup := false
 	defer func() {
+		if deferredInitializationCleanup {
+			return
+		}
 		if releaseErr := c.releaseBoundArgumentValues(arguments); releaseErr != nil {
 			invocationCleanupErr = errors.Join(invocationCleanupErr, releaseErr)
 		}
 	}()
 	defer func() {
+		if invocationClassInstance != nil && invocationClassInstance.isInitializing() {
+			// Constructor rollback owns nested activation teardown. Deferring
+			// these frames lets it release later Static scopes first and then
+			// unwind earlier frames in reverse acquisition order, instead of
+			// consuming failures in source call order while initialization runs.
+			invocationClassInstance.retainInitializationFrame(frame, arguments)
+			deferredInitializationCleanup = true
+			return
+		}
 		if closeErr := closeProcedureActivation(frame); closeErr != nil {
 			// A panic bypasses the named return value, so retain failed cleanup
 			// scopes on the context for a later Close retry instead of losing
