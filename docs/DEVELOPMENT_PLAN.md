@@ -1,3 +1,27 @@
+## 2026-12-27 — Repeated zero-detail full-suite failure; runtime StageBatch work remains unverified
+
+The latest user-supplied local result again reports `go test ./... -json -timeout=300s` exiting 1 with zero failed test cases and zero retained output. This is a command-level failure summary, not a Go test failure record: it contains no package, compiler diagnostic, test event, panic, timeout stack, signal, or stdout/stderr. It does not identify a source-level regression and does not supersede the pending focused runtime checks below.
+
+- [x] Re-record the exact command and the zero-test/zero-output result.
+- [x] Reconcile current `main`: latest implementation commit remains the StageBatch deferred-clone cleanup fix `d6fbb8f`; subsequent commits only changed diagnostic tooling and plan/handoff documents.
+- [x] Re-inspect `retryCleanupStatusModeForClone`: the current `onlyClone` path removes and processes only the failed batch's authorized clone scope while retaining unrelated queued clone scopes; the recent fix prevents the general queue-clear branch from deleting those unrelated deferred scopes.
+- [ ] Obtain the diagnostic ZIP from the exact checkout that produced the latest failure. Minimum useful files: `checkout.log`, `diagnostic-summary.txt`, and the first failing stage's `.stdout.log`, `.stderr.log`, and `.exit`.
+- [ ] Run the focused StageBatch/rollback tests listed in `SESSION_HANDOFF.md` against the same synced `main` checkout and capture complete output; this generic full-suite summary cannot substitute for those tests.
+- [ ] If focused tests pass, run adjacent runtime cleanup tests and then the full local suite. If one fails, fix only the reproduced assertion/order/lifecycle defect. Ignore CI/Actions.
+
+| Work item | Repository/source review | Local runtime evidence | Progress |
+|---|---:|---:|---:|
+| Deferred clone scope isolation | Reviewed current implementation | Pending focused tests | 90% |
+| Late partial-Clone handoff after Rollback | Reviewed current implementation | Pending focused test | 90% |
+| WaitForClose lease/cleanup synchronization | Existing regression prepared | Pending focused test | 90% |
+| Latest full-suite exit-1 root cause | No actionable diagnostic | Zero raw output supplied | 0% |
+| Evidence-based correction | Not justified by summary alone | Pending reproduction | 0% |
+| Focused/adjacent/full-suite verification | Commands prepared | Pending | 0% |
+
+No production change is made in this checkpoint. No Go test was run here or claimed to pass. Tests remain in the existing runtime test file. CI/Actions are ignored.
+
+---
+
 ## 2026-12-27 — Propagate diagnostic failures to the PowerShell caller
 
 A further static audit found that the diagnostic script wrote failed stage results to its summary but fell through to normal script completion, returning success to a calling PowerShell process. A wrapper could therefore mistake a failed diagnostic run for a successful one unless it separately parsed the summary.
