@@ -14977,4 +14977,13 @@ No Go tests were executed in this remote editing session. The fixed-string test 
 - [ ] Classify whether failure occurs during package loading, compilation, test process startup, or test execution before making further code changes.
 - [ ] After the startup/build issue is identified, rerun the focused WAL lease test and the full suite. Ignore CI/Actions.
 
-Remote HEAD at this review: `3238e0fa99f5948161360b140ba1e4d50dbf3016`. No Go tests executed remotely; no production code change is justified by a zero-test report alone.
+Remote HEAD at this review: `110e329a78fdedc3b2d66a317b09c4d41ee13de9`. No Go tests executed remotely; no production code change is justified by a zero-test report alone.
+
+## 2026-12-27 — Repeated zero-test exit; no raw diagnostic attached
+
+- [x] Re-fetch current `main` and verify the Windows-only `os.SameFile` fixture assertion remains excluded.
+- [x] Correct the prior diagnostic entry's recorded remote HEAD to the actual reviewed HEAD (`110e329a78fdedc3b2d66a317b09c4d41ee13de9`).
+- [ ] Await raw `go list ./...` and `go test -x ./... -run '^$'` output and exact exit codes from the affected checkout; repeated harness summaries alone do not identify the failure layer.
+- [ ] Do not change runtime code or weaken tests until the first compiler/package-loader/process error is available.
+
+No Go tests executed remotely. Ignore CI/Actions.
