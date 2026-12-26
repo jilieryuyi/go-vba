@@ -385,7 +385,12 @@ func (v *variable) publishStagedAliasSnapshot(value runtime.Variant, advanceRevi
 		return ErrVariableBusy
 	}
 	defer v.accessMu.Unlock()
-	v.value = value.Clone()
+	// Use the ordinary owned-value replacement path: a staged alias snapshot
+	// is an independently owned graph, and replacing it must release the
+	// previous graph (retaining failed Releases on this cell for retry).
+	if err := v.replaceOwnedValue(value); err != nil {
+		return err
+	}
 	if advanceRevision {
 		v.revisionCounter().Add(1)
 	}
