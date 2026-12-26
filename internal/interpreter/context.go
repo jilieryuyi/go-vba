@@ -6464,17 +6464,17 @@ func (c *EvaluationContext) readInputFieldFileNumber(number int, targetKinds ...
 				file.inputPendingEmpty = true
 				goto fieldDone
 			}
-			if ch == '\\r' || ch == '\\n' {
+			if ch == '\r' || ch == '\n' {
 				// A physical record ending terminates an unquoted field.
 				// Consume CRLF as one boundary, preserving a non-LF byte
 				// for the next read when the stream supports seeking.
-				if ch == '\\r' {
+				if ch == '\r' {
 					position, seekErr := file.stream.Seek(0, io.SeekCurrent)
 					if seekErr != nil {
 						return runtime.Variant{}, seekErr
 					}
 					following, followingErr := readByte()
-					if followingErr == nil && following != '\\n' {
+					if followingErr == nil && following != '\n' {
 						if _, seekErr := file.stream.Seek(position, io.SeekStart); seekErr != nil {
 							return runtime.Variant{}, seekErr
 						}
