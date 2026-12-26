@@ -204,7 +204,7 @@ if ($preflightFailures.Count -eq 0) {
             $env:GOCACHE = $script:DiagnosticGoCache
         }
     }
-    Invoke-Captured -Name "paramarray-focused" -Executable "go" -Arguments @("test", "./internal/interpreter", "-run", "^TestProcedureParamArrayRejectsNamedParamArrayBeforeEvaluation$", "-count=1", "-v")
+    Invoke-Captured -Name "paramarray-focused" -Executable "go" -Arguments @("test", "./internal/interpreter", "-run", "^(TestProcedureParamArrayRejectsNamedParamArrayBeforeEvaluation|TestProcedureParamArrayRejectsNamedFixedArgumentsBeforeEvaluation)$", "-count=1", "-v")
     Invoke-Captured -Name "argument-planner-focused" -Executable "go" -Arguments @("test", "./internal/interpreter", "-run", "^(TestPlanHostProcedureArgumentPositionsSharesProcedureRules|TestSourceAndHostArgumentPlanningStayInLockstep)$", "-count=1", "-v")
     Invoke-Captured -Name "interpreter-package" -Executable "go" -Arguments @("test", "./internal/interpreter", "-count=1")
     Invoke-Captured -Name "automation-scope-waiters-focused" -Executable "go" -Arguments @("test", "./internal/runtime", "-run", "^(TestAutomationResourceScopeWaitForCloseReturnsActivePassError|TestAutomationResourceScopeMultipleWaitersObserveSameCloseResult|TestAutomationResourceScopeWaitForCloseTracksLatestCompletedPass|TestAutomationResourceScopeWaiterCanRetryAfterFailedPass)$", "-count=20", "-timeout=300s", "-v")
