@@ -141,7 +141,7 @@ func TestProjectAndHostProcedureBridgesSkipOmittedParamArrayElements(t *testing.
 	})
 }
 
-func TestProcedureParamArrayRejectsAllNamedArgumentsBeforeEvaluation(t *testing.T) {
+func TestProcedureParamArrayRejectsNamedParamArrayBeforeEvaluation(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.DeclareVariable("counter", runtime.Long(0)); err != nil {
 		t.Fatal(err)
@@ -172,19 +172,19 @@ func TestProcedureParamArrayRejectsAllNamedArgumentsBeforeEvaluation(t *testing.
 	if signatureErr != nil || paramArrayIndex != 1 {
 		t.Fatalf("Collect ParamArray declaration index = %d (%v), want 1", paramArrayIndex, signatureErr)
 	}
-	expression := parseExpressionForContext("Collect(head:=NextValue())")
+	expression := parseExpressionForContext("Collect(values:=NextValue())")
 	call, ok := expression.(*ast.CallExpression)
 	if !ok || call == nil || len(call.Arguments) != 1 || call.Arguments[0] == nil {
 		t.Fatalf("parsed named ParamArray call = %#v, want one-argument call expression", expression)
 	}
-	if call.Arguments[0].Name != "head" {
-		t.Fatalf("parsed argument name = %q, want head", call.Arguments[0].Name)
+	if call.Arguments[0].Name != "values" {
+		t.Fatalf("parsed argument name = %q, want values", call.Arguments[0].Name)
 	}
 	if _, err := ctx.Evaluate(call); !errors.Is(err, ErrUnsupportedArgument) {
-		t.Fatalf("named ParamArray call error = %v, want ErrUnsupportedArgument", err)
+		t.Fatalf("named ParamArray slot call error = %v, want ErrUnsupportedArgument", err)
 	}
 	if _, _, err := ctx.InvokePublicProcedureWithHostArguments("ParamArrayNamedArguments", "Collect", []HostCallArgument{
-		{Name: "head", Value: runtime.Long(1)},
+		{Name: "values", Value: runtime.Long(1)},
 	}); !errors.Is(err, ErrUnsupportedArgument) {
 		t.Fatalf("Host named ParamArray call error = %v, want ErrUnsupportedArgument", err)
 	}
