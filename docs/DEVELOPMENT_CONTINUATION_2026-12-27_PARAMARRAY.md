@@ -104,3 +104,44 @@ go test ./internal/interpreter -run '^TestProcedureParamArrayRejectsNamedParamAr
 ```
 
 The required minimum commit is `a7d926ab27557803408830a78d9f36c59c6b1342` or a later descendant. No further source change is warranted until a fresh run at that revision reports a new failure. CI/Actions remain ignored.
+
+
+## 2026-12-27 — Latest full-suite exit with zero captured test failures
+
+The latest user summary reports exit 1 but zero failing test cases and zero retained output. This differs from a concrete test assertion failure: it does not identify a source location or prove that test bodies ran. Do not modify interpreter code or weaken tests from this summary alone.
+
+Run from the repository root in PowerShell and provide the complete output, including exit markers:
+
+```powershell
+git fetch origin
+git switch main
+git pull --ff-only origin main
+"HEAD=$(git rev-parse HEAD)"
+git status --short
+go version
+go env GOCACHE GOPATH GOMOD GOPROXY GOFLAGS
+
+go list ./... *> go-list.log
+"GO_LIST_EXIT=$LASTEXITCODE"
+Get-Content go-list.log
+
+go test -x ./... -run '^$' -timeout=300s *> compile-only.log
+"COMPILE_ONLY_EXIT=$LASTEXITCODE"
+Get-Content compile-only.log
+
+go test ./internal/interpreter -run '^TestProcedureParamArrayRejectsNamedParamArrayBeforeEvaluation$' -count=1 -v *> paramarray-focused.log
+"PARAMARRAY_FOCUSED_EXIT=$LASTEXITCODE"
+Get-Content paramarray-focused.log
+
+go test ./... -json -timeout=300s *> full-test.jsonl
+"FULL_TEST_EXIT=$LASTEXITCODE"
+Get-Content full-test.jsonl
+```
+
+Interpretation:
+- If `go list` fails, diagnose module/package loading first.
+- If compile-only fails, diagnose the first compiler/linker/package-loader error in its raw log.
+- If focused test passes but interpreter package fails, capture that package's complete output.
+- If all prior layers pass but full suite exits 1, retain the complete JSONL and any stderr separately; the summary tool may be dropping non-test output.
+
+No new source change is justified yet. CI/Actions remain ignored.
