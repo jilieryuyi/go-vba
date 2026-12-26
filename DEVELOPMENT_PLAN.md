@@ -2997,7 +2997,6 @@ No production code was changed. The failure occurs in the initial owner's explic
 | Reconcile local source and platform | Pending user-local diagnostics | 0% |
 | Identify denied operation and implement shared fix | Pending | 0% |
 | Focused local regression verification | Blocked on diagnostics | 0% |
-
 No production code was changed. This failure occurs during explicit cleanup of the first lease, before the test exercises superseded-owner publication rejection. The recurring local error text still differs from the current remote Windows helper's wrapped read error. No Go tests were executed in this GitHub editing session. CI/Actions ignored.
 
 ---
@@ -5997,7 +5996,6 @@ Static review only; no Go compilation or tests were executed. No runtime pass is
 
 - [x] Added per-ID active lease accounting to the existing Host array transaction test fixture and included remaining IDs in the independent-failed-leaf teardown assertion. This makes the 4-reference leak attributable on the next focused local run without adding a test file.
 
-
 ## 2026-12-25 — Follow-up: nested Host array lease diagnostics
 
 - [x] Re-read the current `main` version of the three failing regressions and the runtime array/UDT close traversal. The two nested fixture failures reported previously are from before commit `0b173be`; current source now enables their one-shot ID failures only after temporary source graphs have been closed.
@@ -7998,7 +7996,6 @@ CI/Actions are intentionally ignored.
 
 CI/Actions are intentionally ignored.
 
-
 ## 2026-12-26 — UDT nested identity fixture, ANSI fixed-width expectations, and dynamic Enum arrays
 
 - [x] Traced TestVBAUDTStreamRejectsForeignNestedDeclarationIdentity to test setup rather than encoder behavior: foreignHomes used a local-identity UDT as its array default, then attempted to assign a foreign declaration into that typed array. The runtime correctly rejected the assignment immediately with VBA error 13. Changed the array default to the foreign UDT so the test reaches the intended EncodeRandom rejection path.
@@ -9998,7 +9995,6 @@ No speculative source or test change was made. Existing same-module test ownersh
 
 **Important:** the latest report does not establish a new regression in current `main`; all three representative failures were already addressed in committed source. No Go test was run by the GitHub source-editing environment, and no passing test result is claimed. The next actionable input is the failing checkout's HEAD and working-tree diff if it is already synced.
 
-
 ## 2026-12-26 — Fix empty Write # record acceptance and Runtime compile regression
 
 - [x] Reproduced the parser contract from the existing `TestWriteInputParserRejectsMissingFields`: `Write #1,` must be rejected because the field list is missing. Removed the special case that incorrectly accepted an empty `WriteFileStatement`; parser now emits `diagPAR102` when the list ends immediately after the comma.
@@ -11997,7 +11993,6 @@ Production source remains unchanged in this pass. The only source-tree change is
 | Duplicate Property Get expectation | Existing assertion aligned with validator diagnostic | Test edit 100%; execution unverified |
 | Local Go tests | Not run in this GitHub editing session; latest supplied full suite timed out | 0% verified here |
 | CI/Actions | Intentionally ignored | Out of scope |
-
 No production code changed in this pass. The existing constructor regression's accounting was corrected to model independently owned values rather than suppress legitimate Release calls. No Go test pass is claimed.
 
 
@@ -12120,3 +12115,44 @@ No production code changed in this pass. The existing constructor regression's a
 - [x] Register cleanup for both group-owned snapshots as soon as the staging phase begins, covering successful CAS, write conflict, binding failure, and early return. Intermediate `value` snapshots continue to be retired on replacement.
 - [x] Assign the bound argument slice to the cleanup scope before per-parameter staging, so an early staging error does not leave already-created temporary cells outside cleanup.
 - [ ] Validate the CAS-conflict regression and related ByRef ownership tests on this exact main revision; no local Go test execution is available in the GitHub editing session.
+
+
+## 2026-12-26 — Reconcile 123-failure report: duplicate ByRef array rank and staged Host cleanup
+
+Latest user-provided local result: `go test ./... -json -timeout=300s` timed out after more than 5m15s and reported 123 failing tests. The retained failures are:
+- `TestSameDynamicArrayPassedTwiceByRefSharesRankChangingReDim`: the first ByRef parameter was rejected because the shared dynamic array still had its original one-dimensional allocation when the callee expected two dimensions.
+- `TestPropertyGetObjectByValNestedByRefErrorReleasesTemporaries`: the supplied assertion reports `AddRef=2 Release=4`. Current main's test uses `state.clones` as the outstanding-reference gauge and checks it equals 2 before context close; `state.releases` is cumulative. The supplied assertion text therefore does not match the current main test source and is not evidence for a new production cleanup defect.
+- `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences`: current-format per-object counters still report an outstanding reference imbalance after CAS conflict and teardown; this remains a production ownership issue pending exact clone-to-release reconciliation.
+
+### AB. Rank-changing duplicate source-level ByRef array aliases
+
+- [x] Confirmed `sourceByRefAliasProxies` creates a shared invocation-local proxy group only for arguments that have the same comparable storage identity. Each alias therefore observes writes and ReDim publication through the same staged storage.
+- [x] Confirmed the existing explicit-rank regression in `array_runtime_test.go` exercises a single non-aliased argument and must continue rejecting a rank mismatch.
+- [x] Updated `invokeProcedureDeclarationWithParent` in `internal/interpreter/context.go`: retain strict allocated-rank validation for ordinary ByRef arrays, but allow a proven duplicate source-level ByRef alias group to enter the callee with its current rank so the callee can ReDim the shared storage before use.
+- [x] Reused `TestSameDynamicArrayPassedTwiceByRefSharesRankChangingReDim` in `byref_nested_test.go`; no new test file.
+- Commit: `12e23455` (`fix(interpreter): allow rank-changing duplicate ByRef array aliases`).
+- [ ] Run the duplicate-alias rank-changing ReDim test, adjacent duplicate-alias Preserve tests, and `TestExplicitArrayParameterRankRejectsMismatchedActualRank` to verify the narrow exception and preserve ordinary rank rejection.
+
+### AC. Property Get / ByVal / nested ByRef temporary cleanup
+
+- [x] Re-fetched the current main test. It asserts `state.clones == 2` before context close and `state.clones == 0` afterwards. The supplied `AddRef=2 Release=4` assertion belongs to an older counter expression/test revision.
+- [ ] Re-run the current-main test before changing production cleanup. If it fails on current main, trace Property Get result ownership, outer ByVal binding, nested ByRef slot, and caller-side `releaseBoundArgumentValues` independently; do not use cumulative Releases as a live-reference gauge.
+
+### AD. Host typed-object-array CAS conflict ownership
+
+- [x] Re-fetched current main's `class_runtime.go`: it retains per-identity Host Read snapshots, staged group original/current values, intermediate superseded values, and temporary argument cells through separate cleanup paths. Failed superseded-value Releases are placed in the context's tracked Variant cleanup queue.
+- [x] Confirmed the existing regression remains in `internal/interpreter/class_host_test.go`; no new test file is needed.
+- [ ] The latest reported counters still show `AddRef=12 Release=9` after disposal/context teardown. Reconcile every owned acquisition by object identity (initial, replacement-a, replacement-b) against the Host Read snapshot, group original/current snapshots, staged cell snapshots, ByVal frame values, superseded-value retry records, and final group cleanup. In particular, verify which values are independently owned versus shallow `Variant.Clone` views before adding or removing any Release.
+- [ ] Preserve the injected failed-Release retry assertions and the Host CAS conflict as the primary error. Do not weaken aggregate or per-object balance assertions.
+
+### Progress
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Duplicate dynamic-array ByRef aliases with rank-changing ReDim | Narrow exception implemented for proven duplicate alias groups; ordinary rank mismatch rejection retained | Code 100%; focused tests pending |
+| Property Get / ByVal / nested ByRef cleanup | Current main test uses the correct outstanding-reference gauge; supplied failure output is from an older assertion form | Source reconciliation 100%; fresh test verification 0% |
+| Host typed-object-array CAS conflict | Current staged cleanup paths reviewed; three owned references remain unmatched in supplied counters | Diagnosis in progress; production fix pending |
+| Full Go test suite | User reports timeout after >5m15s with 123 failures; no local execution in this editing session | Pending |
+| CI/Actions | Explicitly ignored | Out of scope |
+
+**Verification boundary:** this GitHub editing session cannot execute Go tests. The duplicate-array fix is committed but unverified. No test pass is claimed. CI/Actions were not consulted.
