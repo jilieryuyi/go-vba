@@ -347,3 +347,11 @@ The new assertions are committed but have not been executed in this remote GitHu
 | Full-suite exit-1 root cause | Unknown | No raw logs | Blocked on diagnostic ZIP |
 
 No Go tests were executed remotely. The new assertions are committed but unverified. The repeated exit-1/zero-test summary still does not identify a source defect. CI/Actions remain ignored.
+
+
+## 2026-12-27 — Correct close-error aggregation assertion
+
+- [x] Fix `TestAutomationResourceScopeWaitForCloseReturnsActivePassError`: the initiating `Close` result is an `errors.Join` aggregate, so the raw cleanup error is checked with `errors.Is` rather than interface identity.
+- [x] Retain strict interface-identity checks between the aggregate returned by `Close`, active `WaitForClose` observers, and the post-completion observer.
+- [ ] Re-run the focused Runtime regression and neighboring scope close/wait tests locally; remote GitHub editing does not execute Go tests.
+- [ ] Re-run the Runtime package and full suite after focused tests pass. CI/Actions remain ignored.
