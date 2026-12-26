@@ -514,8 +514,14 @@ func TestPlanProcedureArgumentPositionsParamArray(t *testing.T) {
 	if err != nil {
 		t.Fatalf("interior omitted ParamArray element rejected: %v", err)
 	}
-	if want := []int{0, omittedParamArrayArgumentPosition, -1}; !reflect.DeepEqual(got, want) {
-		t.Fatalf("positions with omitted ParamArray element = %v, want %v", got, want)
+	wantOmitted := []int{0, omittedParamArrayArgumentPosition, -1}
+	if len(got) != len(wantOmitted) {
+		t.Fatalf("positions with omitted ParamArray element = %v, want %v", got, wantOmitted)
+	}
+	for i := range wantOmitted {
+		if got[i] != wantOmitted[i] {
+			t.Fatalf("positions with omitted ParamArray element = %v, want %v", got, wantOmitted)
+		}
 	}
 	trailingMissing := []*ast.Argument{
 		{Value: parseExpressionForContext("1")},
