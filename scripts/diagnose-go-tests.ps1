@@ -42,6 +42,60 @@ if (-not [string]::IsNullOrWhiteSpace($script:SelectedGoCache)) {
     $env:GOCACHE = $script:SelectedGoCache
 }
 
+function Invoke-ProcessCaptured {
+    param(
+        [Parameter(Mandatory = $true)][string]$Name,
+        [Parameter(Mandatory = $true)][string]$Executable,
+        [Parameter(Mandatory = $true)][string[]]$Arguments
+    )
+
+    # Start-Process captures native process streams directly, independently of
+    # PowerShell's native-command redirection semantics. Keep this as a second
+    # capture path so a discrepancy with Invoke-Captured is itself diagnostic.
+    $stdoutPath = Join-Path $OutputDirectory ($Name + ".stdout.log")
+    $stderrPath = Join-Path $OutputDirectory ($Name + ".stderr.log")
+    $exitPath = Join-Path $OutputDirectory ($Name + ".exit")
+    $logPath = Join-Path $OutputDirectory ($Name + ".log")
+    $resolved = Get-Command $Executable -ErrorAction SilentlyContinue
+    $process = $null
+    $failure = ""
+    if ($null -eq $resolved -or [string]::IsNullOrWhiteSpace($resolved.Source)) {
+        $exitCode = 127
+        $failure = "Executable could not be resolved to a native file path: $Executable"
+        Set-Content -Encoding UTF8 -Path $stdoutPath -Value ""
+        Set-Content -Encoding UTF8 -Path $stderrPath -Value $failure
+    } else {
+        try {
+            Set-Content -Encoding UTF8 -Path $stdoutPath -Value ""
+            Set-Content -Encoding UTF8 -Path $stderrPath -Value ""
+            $process = Start-Process -FilePath $resolved.Source -ArgumentList $Arguments -NoNewWindow -Wait -PassThru -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath -ErrorAction Stop
+            $exitCode = [int]$process.ExitCode
+        } catch {
+            $exitCode = 1
+            $failure = ($_ | Out-String)
+            $captured = Get-Content -Raw $stderrPath -ErrorAction SilentlyContinue
+            if ([string]::IsNullOrWhiteSpace($captured)) {
+                $failure | Set-Content -Encoding UTF8 $stderrPath
+            } else {
+                ($captured.TrimEnd() + [Environment]::NewLine + "----- PROCESS START/WAIT ERROR -----" + [Environment]::NewLine + $failure) | Set-Content -Encoding UTF8 $stderrPath
+            }
+        }
+    }
+
+    @(
+        "EXECUTABLE=$($resolved.Source)"
+        "ARGUMENTS=$($Arguments -join ' ')"
+        "PROCESS_ID=$(if ($null -ne $process) { $process.Id } else { 'not-started' })"
+        "EXIT_CODE=$exitCode"
+        "STDOUT_LOG=$stdoutPath"
+        "STDERR_LOG=$stderrPath"
+        "PROCESS_ERROR=$failure"
+    ) | Set-Content -Encoding UTF8 $logPath
+    "EXIT_CODE=$exitCode" | Set-Content -Encoding UTF8 $exitPath
+    $script:StageResults.Add([pscustomobject]@{ Name = $Name; ExitCode = [int]$exitCode; Stdout = $stdoutPath; Stderr = $stderrPath })
+    Write-Host ("{0}: exit {1} (direct process capture; stdout: {2}; stderr: {3})" -f $Name, $exitCode, $stdoutPath, $stderrPath)
+}
+
 function Invoke-Captured {
     param(
         [Parameter(Mandatory = $true)][string]$Name,
@@ -201,6 +255,9 @@ if ($preflightFailures.Count -eq 0) {
         # helps distinguish a silent wrapper/process failure from a failure that
         # occurs while Go is loading packages or launching test binaries.
         Invoke-Captured -Name "full-test-json-trace-original-cache" -Executable "go" -Arguments @("test", "-x", "./...", "-json", "-timeout=300s")
+        # Independently launch the Go executable and redirect native process streams
+        # directly, bypassing PowerShell call-operator redirection for comparison.
+        Invoke-ProcessCaptured -Name "full-test-json-direct-process" -Executable "go" -Arguments @("test", "./...", "-json", "-timeout=300s")
     } finally {
         if ([string]::IsNullOrWhiteSpace($script:DiagnosticGoCache)) {
             Remove-Item Env:GOCACHE -ErrorAction SilentlyContinue
