@@ -11900,3 +11900,26 @@ Production commits:
   - `internal/typelib/model.go`: `validatePropertyAccessorFamilies` now returns `property %q has more than one Property Get`; `Library.Validate` invokes this validation before generic member validation.
 - [x] Confirmed current `main` head is `f5cf913ba62b1a4a0b0a24f20aa3e095e2597e68`, which includes both production fixes.
 - [ ] Do not add duplicate code changes for these already-fixed reports. First synchronize the local checkout to this `main` head and rerun the targeted tests; capture `git rev-parse HEAD` alongside any subsequent failure output so the tested source revision is unambiguous.
+
+
+## 2026-12-26 — Reconcile latest Property accessor-family test report
+
+Latest reported failing test: `internal/typelib.TestImportLibraryRejectsInvalidPropertyAccessorFamilies`.
+
+### Root-cause/source reconciliation
+
+- [x] Read the complete regression in `internal/typelib/import_test.go`. It checks two distinct invalid families: mismatched getter/setter DISPIDs must report `different DISPIDs`, and a repeated Property Get must report `more than one Property Get`.
+- [x] Read `internal/typelib/model.go` at current `main`. `Library.Validate` invokes `validatePropertyAccessorFamilies` before generic duplicate-member validation, and the duplicate-getter branch returns `property %q has more than one Property Get`.
+- [x] Read `internal/typelib/import.go`. `ImportLibrary` imports the descriptor and calls `library.Validate()`, so the accessor-specific validation is on the actual import path exercised by this test.
+- [x] Confirmed the production fix is already present in commit `c52f8e1bf49257c3c83582a9b4200b8dbb9e789d`; current `main` includes it. The test remains in the existing `internal/typelib/import_test.go`; no new test file is needed.
+- [ ] Re-run `go test ./internal/typelib -run '^TestImportLibraryRejectsInvalidPropertyAccessorFamilies$' -count=1` against the exact current `main` HEAD and capture `git rev-parse HEAD` plus the complete failure output if it still fails. Do not modify the already-correct diagnostic based only on a test name; the assertion/error pair is required to distinguish stale checkout output from a new validation-order regression.
+
+### Progress snapshot
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Property accessor-family validation | Existing production fix and test path verified by source inspection | Diagnosis 100%; code 100% (already committed); local tests unverified |
+| Current local Go verification | Not executable in this GitHub editing session; no test pass claimed | 0% |
+| CI/Actions | Intentionally ignored per project instruction | Out of scope |
+
+No production or test source was changed in this pass. No Go tests or CI/Actions were run. The next action is a local targeted test against current `main`; if that passes, continue with the remaining interpreter ownership regressions already listed above without duplicating their test files.
