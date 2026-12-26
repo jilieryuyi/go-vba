@@ -1146,8 +1146,11 @@ func (layout VBAUDTStreamLayout) DecodeRandomWithCodec(data []byte, codec VBAFil
 			// even when the element decoder reports io.ErrUnexpectedEOF for a
 			// truncated recognized payload. Only ordinary fixed-layout physical
 			// EOF may expose the complete-member prefix to Binary Get.
-			if !atomicLayout && errors.Is(err, io.ErrUnexpectedEOF) && offset+consumed > 0 {
-				return nil, offset + consumed, wrappedErr
+			if !atomicLayout && errors.Is(err, io.ErrUnexpectedEOF) && offset > 0 {
+				// Count only fully decoded preceding members. The failing
+				// scalar decoder may report bytes inspected/consumed from its
+				// incomplete payload; those bytes are not a valid UDT prefix.
+				return nil, offset, wrappedErr
 			}
 			return nil, 0, wrappedErr
 		}
