@@ -1742,8 +1742,8 @@ func TestChildEnvironmentAssignmentUpdatesNearestExistingScope(t *testing.T) {
 }
 
 type environmentOwnedObjectState struct {
-	clones   int
-	releases int
+	clones   int // outstanding AddRef clones; successful Close decrements this count
+	releases int // cumulative successful Release calls
 	failNext int
 }
 
