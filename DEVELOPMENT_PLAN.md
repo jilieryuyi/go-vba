@@ -9054,3 +9054,24 @@ No Go tests were run in this environment; no passing result is claimed.
 | Focused/full Go tests | Awaiting exact-HEAD execution in Go-enabled checkout | 0% |
 
 No implementation change was made in this recheck because all three supplied failure signatures conflict with the corresponding current-main source/fixture state. No Go tests were run and no passing result is claimed.
+
+
+## 2026-12-26 — Input numeric EOF and homogeneous Binary String arrays
+
+- [x] Fix numeric `Input #` scanning so EOF terminates a non-empty numeric field; pass the collected lexeme to the existing numeric decoder, which remains responsible for rejecting malformed values such as incomplete exponents.
+- [x] Fix Binary `Put #` array dispatch: only arrays with declared Variant-array metadata (`cell.arrayDeclared`) use per-element Variant descriptors. Ordinary homogeneous arrays without that declaration metadata use the homogeneous array codec, matching the existing Binary `Get #` dispatch and preserving raw String payload bytes.
+- [x] Keep regression coverage in the existing `internal/interpreter/get_put_file_test.go`: `TestInputFileFloatingPointLexemes` covers `.5` and `5.` at EOF; `TestPutGetBinaryStringArrayUsesEvaluationContextANSIFileCodec` verifies raw ANSI bytes and round-trip decoding.
+- [ ] Run focused tests: `go test ./internal/interpreter -run '^(TestInputFileFloatingPointLexemes|TestInputFileRejectsMalformedFloatingPointLexemes|TestPutGetBinaryStringArrayUsesEvaluationContextANSIFileCodec)$' -count=1 -v`.
+- [ ] Run `go test ./internal/interpreter` and `go test ./... -json -timeout=300s` after focused tests pass. CI/Actions remain ignored.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Numeric Input EOF boundary | Scanner now treats EOF as a field terminator and retains strict lexical decoding | 100% code, unverified |
+| Homogeneous Binary String array | Put dispatch now matches declared-array distinction used by Get; existing ANSI round-trip test covers bytes | 100% code, unverified |
+| Focused/full Go tests | Awaiting execution in Go-enabled checkout | 0% |
+
+Implementation commits:
+- `56553dcb07f37774dab53a468b76b230c27cbb4c` — accept EOF as numeric Input field terminator.
+- `d5736ad3ebb3b14abf5001bf8027d9b88182ffd5` — distinguish homogeneous Binary arrays from Variant arrays.
+
+No Go tests were run in this environment; no passing result is claimed.
