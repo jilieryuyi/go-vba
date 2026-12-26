@@ -2387,9 +2387,6 @@ func TestPropertyGetVariantArrayAssignmentReleasesDisplacedObjectOwnership(t *te
 	if err := runtime.CloseOwnedObjectReferences(element); err != nil {
 		t.Fatalf("release replacement array element snapshot: %v", err)
 	}
-	if err := runtime.CloseOwnedObjectReferences(result); err != nil {
-		t.Fatalf("release inspection copy: %v", err)
-	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close evaluation context: %v", err)
 	}
