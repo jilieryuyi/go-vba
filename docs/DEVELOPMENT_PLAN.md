@@ -23583,3 +23583,23 @@ Repeated user summaries still contain no raw process output. Added `scripts/diag
 | Full suite | Pending |
 
 The script does not modify repository files beyond creating its temporary diagnostic output. CI/Actions remain ignored.
+
+
+## 2026-12-27 — Correct Windows recovery-root replacement regression fixture
+
+The reported failure was in `TestWindowsRecoveryLeaseMarkerRootRejectsReplacement`: the test captured the original directory with `os.Stat` but did not keep that directory pinned, unlike the production lease store, which retains `rootHandle` and derives `rootIdentity` from the handle. The old fixture also let reader/remover assertions pass merely because the replacement directory lacked the marker.
+
+- [x] Change the Windows regression fixture to open and retain the original root directory handle, then derive the expected identity from `rootHandle.Stat()`.
+- [x] Put a sentinel marker in the replacement directory so an incorrectly accepted read or removal is observable.
+- [x] Use a distinct publication target and assert neither the temporary nor final marker appears in the replacement root.
+- [ ] Run `go test . -run '^TestWindowsRecoveryLeaseMarkerRootRejectsReplacement$' -count=1 -v` on Windows.
+- [ ] Run the Windows package tests and the full suite after the focused regression passes.
+
+| Item | Implementation | Local verification | Status |
+|---|---:|---:|---|
+| Pinned-root regression fixture | 100% committed | Pending Windows host | Updated |
+| Reader/remover replacement detection assertions | 100% committed | Pending Windows host | Updated |
+| Publisher replacement detection assertion | 100% committed | Pending Windows host | Updated |
+| Windows/full-suite verification | 0% | 0% | Pending |
+
+**Verification boundary:** Test fixture correction is committed to remote `main`; no Windows Go test was run in this environment. CI/Actions remain ignored.
