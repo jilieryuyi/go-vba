@@ -4959,8 +4959,31 @@ func (o *classInstance) finishDisposeUnderGuard(deferTemporaryArgumentRetryOptio
 	// field cleanup when their own release fails.
 	preserveFieldsForStaticRetry := pendingStaticChildOfFields
 	if fields != nil && !newStaticScopesRemaining && !preserveFieldsForStaticRetry {
-		if err := closeClassEnvironmentLocals(fields, fmt.Sprintf("release fields of %s", o.className())); err != nil {
-			cleanupErr = errors.Join(cleanupErr, err)
+		// Static scopes still registered above are closed individually so a
+		// failed scope is not retried twice in one disposal pass. If no
+		// registered Static child remains but fields still has a child edge,
+		// that edge belongs to an independently-created activation scope (for
+		// example one left behind by a concurrent root unwind). Give that
+		// unregistered subtree its own retry-aware pass instead of calling the
+		// locals-only close path, which can only report it pending forever.
+		fields.childrenMu.Lock()
+		hasPendingChildren := false
+		for child := range fields.children {
+			if child != nil && !child.closeComplete.Load() {
+				hasPendingChildren = true
+				break
+			}
+		}
+		fields.childrenMu.Unlock()
+		var fieldsErr error
+		description := fmt.Sprintf("release fields of %s", o.className())
+		if hasPendingChildren {
+			fieldsErr = closeClassEnvironment(fields, description)
+		} else {
+			fieldsErr = closeClassEnvironmentLocals(fields, description)
+		}
+		if fieldsErr != nil {
+			cleanupErr = errors.Join(cleanupErr, fieldsErr)
 		} else {
 			o.staticLocalsMu.Lock()
 			if o.fields == fields {
