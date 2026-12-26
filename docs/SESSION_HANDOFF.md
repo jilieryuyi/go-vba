@@ -1,3 +1,22 @@
+## 2026-12-27 — Latest repeated full-suite exit 1 with no test details
+
+- Latest user-supplied result: `go test ./... -json -timeout=300s` exited 1; reported failed test cases: 0; retained output: 0. No package, raw stdout/stderr, compiler diagnostic, panic, timeout stack, or signal was supplied. Do not infer a production regression from this summary.
+- Current runtime work still awaiting local verification: StageBatch failed partial-Clone retry isolation, late partial-Clone cleanup handoff after Rollback, and WaitForClose lease/cleanup synchronization. The latest relevant runtime fix is `d6fbb8f` (`fix(runtime): retain unrelated deferred clone scopes`).
+- Static review of `retryCleanupStatusModeForClone` confirms the `onlyClone` retry path should retain unrelated deferred clone scopes; `d6fbb8f` fixed the general clear branch so it does not clear the queue when a single clone scope is selected. This is source review only, not runtime verification.
+- First obtain the ZIP from `scripts/diagnose-go-tests.ps1` on the exact failing checkout. At minimum provide `checkout.log`, `diagnostic-summary.txt`, and the first failed stage's stdout/stderr/exit files.
+- Also run the following focused commands on the same synced main checkout and preserve complete output:
+  ```powershell
+  go test -count=1 -run='^TestAutomationOwnedReferenceRollbackRetainsInflightPartialCloneCleanup$' -v -parallel=1 -timeout=30s ./internal/runtime
+
+  go test -count=1 -run='^(TestAutomationOwnedReferenceStageBatchCloneFailureDefersPartialRollbackRetry|TestAutomationOwnedReferenceTransactionStageBatchRetainsMixedCloneRollbackAndOwnerCleanup|TestAutomationOwnedReferenceStageBatchQueuesCloneCleanupDuringAnotherCleanupPass|TestAutomationOwnedReferenceStageBatchRetainsCleanupPanicWhilePeerBatchIsInFlight)$' -v -parallel=1 -timeout=60s ./internal/runtime
+
+  go test -count=1 -run='^TestAutomationResourceScopeWaitForCloseWaitsForLeaseAndCleanup$' -v -parallel=1 -timeout=30s ./internal/runtime
+  ```
+- If those pass, run adjacent runtime cleanup tests and then `go test ./... -count=1 -timeout=300s`. If a focused test fails, diagnose its complete output before changing source. Ignore CI/Actions.
+- No Go tests were executed in this repository integration. No pass is claimed. No new test file is needed; keep runtime regressions in `automation_owned_reference_test.go`.
+
+---
+
 ## 2026-12-27 — Diagnostic exit-code propagation
 
 - [x] Static review found the diagnostic script could record failed stages but exit successfully to its PowerShell caller.
