@@ -165,16 +165,17 @@ func (c *EvaluationContext) CleanupRegistrationErrors() []error {
 }
 
 func (c *EvaluationContext) ensureEnvironmentCleanupToken(environment *Environment, owner string) (*CleanupDependencyToken, error) {
-	return c.resolveEnvironmentCleanupToken(environment, owner, true)
+	token, _, err := c.resolveEnvironmentCleanupToken(environment, owner, true, false)
+	return token, err
 }
 
 // resolveEnvironmentCleanupToken binds an Environment to a diagnostic
 // dependency token. Teardown callers pass recordDiagnostics=false: their
 // tokenless fallback is the documented ownership record, so an exhausted
 // registry there is not a degradation worth double-reporting.
-func (c *EvaluationContext) resolveEnvironmentCleanupToken(environment *Environment, owner string, recordDiagnostics bool) (*CleanupDependencyToken, error) {
+func (c *EvaluationContext) resolveEnvironmentCleanupToken(environment *Environment, owner string, recordDiagnostics bool, provisional bool) (*CleanupDependencyToken, bool, error) {
 	if environment == nil || c == nil {
-		return nil, nil
+		return nil, false, nil
 	}
 	if c.cleanupDependencies == nil {
 		c.cleanupDependencies = NewCleanupDependencyRegistry()
@@ -182,7 +183,7 @@ func (c *EvaluationContext) resolveEnvironmentCleanupToken(environment *Environm
 	environment.cleanupTokenMu.Lock()
 	defer environment.cleanupTokenMu.Unlock()
 	if environment.ownerContext != nil && environment.ownerContext != c {
-		return nil, fmt.Errorf("Environment is already associated with another EvaluationContext: %w", ErrCleanupDependencyOwnerMismatch)
+		return nil, false, fmt.Errorf("Environment is already associated with another EvaluationContext: %w", ErrCleanupDependencyOwnerMismatch)
 	}
 	environment.ownerContext = c
 	token := environment.contextCleanupToken
@@ -197,8 +198,9 @@ func (c *EvaluationContext) resolveEnvironmentCleanupToken(environment *Environm
 	if token != nil && environment.contextCleanupRegistry != c.cleanupDependencies {
 		err := fmt.Errorf("Environment cleanup token belongs to another context registry: %w", ErrCleanupDependencyOwnerMismatch)
 		c.recordCleanupRegistrationError(err)
-		return nil, err
+		return nil, false, err
 	}
+	created := false
 	if token == nil {
 		var err error
 		token, err = c.cleanupDependencies.Register(owner)
@@ -207,12 +209,16 @@ func (c *EvaluationContext) resolveEnvironmentCleanupToken(environment *Environm
 			if recordDiagnostics {
 				c.recordCleanupRegistrationError(wrapped)
 			}
-			return nil, wrapped
+			return nil, false, wrapped
 		}
 		environment.contextCleanupToken = token
 		environment.contextCleanupRegistry = c.cleanupDependencies
+		environment.contextCleanupTokenProvisional = provisional
+		created = true
+	} else if !provisional {
+		environment.contextCleanupTokenProvisional = false
 	}
-	return token, nil
+	return token, created, nil
 }
 
 func (c *EvaluationContext) retainPendingFrameCleanup(frame *Environment) error {
@@ -257,7 +263,7 @@ func (c *EvaluationContext) closeTrackedEnvironmentAs(environment *Environment, 
 	if c == nil {
 		return environment.Close()
 	}
-	token, err := c.resolveEnvironmentCleanupToken(environment, owner, false)
+	token, _, err := c.resolveEnvironmentCleanupToken(environment, owner, false, false)
 	if err != nil {
 		// Token IDs are diagnostic ownership metadata; the retained queue is
 		// still the authoritative fallback when the registry is exhausted.
@@ -271,7 +277,7 @@ func (c *EvaluationContext) closeTrackedEnvironmentAs(environment *Environment, 
 	// Register both tokens at the point the child enters tracked teardown so
 	// the parent token exists even when the child's first Close attempt fails.
 	if parent := environment.parent; parent != nil {
-		parentToken, parentErr := c.resolveEnvironmentCleanupToken(parent, cleanupOwnerEnvironment, true)
+		parentToken, _, parentErr := c.resolveEnvironmentCleanupToken(parent, cleanupOwnerEnvironment, true, true)
 		if parentErr != nil {
 			return fmt.Errorf("register parent Environment cleanup dependency: %w", parentErr)
 		}
@@ -313,8 +319,23 @@ func (c *EvaluationContext) closeTrackedEnvironmentAs(environment *Environment, 
 		token.Complete()
 		environment.contextCleanupToken = nil
 		environment.contextCleanupRegistry = nil
+		environment.contextCleanupTokenProvisional = false
 	}
 	environment.cleanupTokenMu.Unlock()
+	// Parent tokens created solely as hierarchy gates are diagnostic barriers,
+	// not ownership claims. Once every child has completed, discharge that
+	// provisional token; a separately tracked parent token is never completed here.
+	if parent := environment.parent; parent != nil {
+		parent.cleanupTokenMu.Lock()
+		parentToken := parent.contextCleanupToken
+		if parent.contextCleanupTokenProvisional && parentToken != nil && parentToken.CanComplete() {
+			parentToken.Complete()
+			parent.contextCleanupToken = nil
+			parent.contextCleanupRegistry = nil
+			parent.contextCleanupTokenProvisional = false
+		}
+		parent.cleanupTokenMu.Unlock()
+	}
 	return nil
 }
 
