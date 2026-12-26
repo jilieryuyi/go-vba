@@ -1,3 +1,26 @@
+## 2026-12-26 — Fix latest partial-Clone and re-entrant Commit cleanup regressions
+
+- [x] Changed `StageBatch` so it records a failed partial-Clone rollback and does not retry that same scope again on the batch return path. The initial rollback is performed by `CloneOwnedAutomationValue`; subsequent attempts belong to explicit `RetryCleanup` or a terminal quiescence handoff. This prevents a Rollback racing an admitted batch from receiving both a StageBatch-local retry and a terminal retry.
+- [x] Kept the terminal Rollback handoff for a partial Clone that returns after Rollback has observed an in-flight StageBatch; this should produce exactly one terminal attempt after the initial rollback.
+- [x] Changed Commit cleanup to make one initial attempt for re-entrant rejected Stage owners only when the published-owner cleanup batch succeeded. If the original batch already failed, both original and re-entrant owners remain queued for explicit retry, preserving the existing `[O]` event boundary.
+- [x] Reused existing tests in `internal/runtime/automation_owned_reference_test.go`; no test files added and no assertions changed.
+- [ ] Run the three newly reported runtime tests with `-count=1`, plus the related Commit re-entrant cleanup and StageBatch partial-Clone tests.
+- [ ] Run `go test ./internal/runtime -count=1`, then interpreter/runtime package tests and `go test ./... -json -timeout=300s`.
+- [ ] If any focused test fails, inspect event ordering and pending owner/clone queues before further changes. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Rollback with in-flight partial Clone | Source adjusted to avoid duplicate terminal retry; local reproduction pending | 95% |
+| StageBatch partial-Clone explicit retry boundary | Source adjusted; local reproduction pending | 95% |
+| Commit re-entrant Stage cleanup error propagation | Conditional one-shot cleanup added; local reproduction pending | 90% |
+| Interpreter PutFile compile fix | Existing source fix retained; local compile pending | 90% |
+| Focused runtime verification | Blocked pending local Go environment | 0% |
+| Full local Go suite | Pending focused verification | 0% |
+
+Verification boundary: changes are committed to `main` based on the three supplied failures and neighboring existing assertions. No local Go compile/test has been run in this environment; do not treat these changes as verified until the focused tests pass. CI/Actions remain ignored.
+
+---
+
 ## 2026-12-26 — Continuation audit of owned-reference fixes
 
 - [x] Re-read the latest `main` versions of `automation_owned_reference.go`, `automation_owned_reference_test.go`, `automation_value.go`, and `context.go`; confirmed the PutFile `cell` reference is now guarded through `putCell`.
