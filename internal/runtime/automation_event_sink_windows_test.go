@@ -3244,7 +3244,9 @@ func TestNativeAutomationEventSinkFinalReleaseRetriesPartialVirtualFree(t *testi
 	injected := errors.New("injected VirtualFree failure")
 	var attempts atomic.Int32
 	nativeEventFreeCall = func(storage unsafe.Pointer) error {
-		if attempts.Add(1) == 1 {
+		// Free the vtable first, then fail the object free to retain the
+		// intended partial state (vtable freed, object still allocated).
+		if attempts.Add(1) == 2 {
 			return injected
 		}
 		return originalFree(storage)
