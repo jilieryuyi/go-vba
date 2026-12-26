@@ -23324,3 +23324,33 @@ Latest local report: 12 failures; the three retained failures are in the root-pa
 | Production ownership implementation | No defect established by these three counters | Not changed | Pending focused tests | Open only if a regression remains |
 
 No production ownership behavior was changed. Remote GitHub editing does not provide a checked-out Go working tree, so no Go tests were executed and no runtime pass is claimed.
+
+
+## 2026-12-27 — ParamArray call-shape validation and StageArray stale-result reconciliation
+
+Latest user test report: 8 failures; retained failures include the Host-owned StageArray cleanup assertion and two ParamArray binding regressions.
+
+### ParamArray findings and changes
+
+- The shared `planArgumentPositions` previously rejected only a named argument that resolved specifically to the ParamArray parameter. This allowed named fixed parameters on procedures that declared ParamArray, contrary to the evaluation-order regression requiring all named calls to be rejected before expression evaluation.
+- A positional `Missing` at the ParamArray tail was mapped to the internal omitted-element sentinel even when no later supplied ParamArray element existed. This accepted a trailing hole with no actual element after it.
+- [x] Reject every named argument whenever the target procedure declares ParamArray, after structural ordering validation and before slot assignment/evaluation.
+- [x] Reject omitted ParamArray placeholders unless a later supplied ParamArray element exists; retain interior omitted placeholders (e.g. `Collect(1, , 3)`).
+- [x] Update shared planner/Host parity cases in the existing `argument_binding_test.go`; add source-planner coverage for interior and trailing Missing placeholders.
+- [ ] Run focused planner, source evaluation-order, and Host argument tests.
+
+### StageArray reconciliation
+
+- The supplied StageArray failure text (`want baseline 8 plus eight`) reflects the earlier assertion revision. Current `main` already has a later test change: it closes the outer `arrayElement` snapshot returned by `ArrayAt` and expects baseline +12 after Host graph cleanup and baseline +16 after source cleanup, accounting for eight Host-owned graph releases plus four inspection leases.
+- [x] Re-fetch current `main` and verify the StageArray test source before making any additional ownership change.
+- [ ] Obtain a fresh local run against current `main`; do not alter production ownership based on the stale assertion output.
+
+| Work item | Diagnosis | Code/test changes | Local verification | Status |
+|---|---:|---:|---:|---|
+| Reject named calls for ParamArray procedures | 100% | 100% | Pending | Implemented; unverified |
+| Reject trailing omitted ParamArray placeholders | 100% | 100% | Pending | Implemented; unverified |
+| Preserve interior omitted ParamArray elements | 100% | 100% | Pending | Implemented; unverified |
+| StageArray Host-owned graph assertion | 100% | Existing main fix verified by source audit | Pending fresh run | User output is stale relative to current main source |
+| Remaining five failures | 0% | 0% | Pending | Await full current-main failure report |
+
+No CI/Actions results are used. Remote source edits cannot execute Go tests; no local pass is claimed.
