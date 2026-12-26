@@ -1,3 +1,26 @@
+## 2026-12-26 — Fail closed for ambiguous external names and clarify local interface references (reported 215 failures; full run timed out)
+
+- [x] Reconciled the latest report against the current source. The name-only member lookup was consulting the first-wins compatibility map without first checking the canonical identity bindings, so it could select an arbitrary library declaration.
+- [x] Updated `registeredExternalMember` to inspect identity-scoped bindings for each traversed interface name. A name-only host now receives a binding only when exactly one canonical candidate exists; an `ExternalInterfaceTypeIdentityProvider` can still select its exact interface identity. The first-wins map remains a compatibility index, not an ambiguity-resolution policy.
+- [x] Made unqualified interface references explicitly local to the declaring Type Library and return a dedicated `missing local interface` diagnostic before global registration-batch resolution can obscure the cause.
+- [x] Preserve the spelling from the declaring `BaseType` reference in the name compatibility graph; canonical base identity continues to carry cross-library identity. This makes the intended display spelling independent of the registry resolver's returned snapshot.
+- [x] Reused the existing regression tests in `internal/interpreter/external_registry_test.go`; no new test file and no weakened assertions.
+- [ ] Run `TestExternalMemberRegistrationRejectsAmbiguousNameOnlyHost`, `TestUnqualifiedImplementedInterfaceMustBeLocalToDeclaringLibrary`, and `TestRegisteredExternalMemberResolvesQualifiedCrossLibraryBaseType` with `-count=1 -v`.
+- [ ] Run adjacent external member identity/inheritance and Type Library reference tests, then `go test ./internal/interpreter -count=1`.
+- [ ] Re-run `go test ./... -json -timeout=300s`; investigate package-level hangs/timeouts independently of the 215 reported failures. Ignore CI/Actions.
+
+| Work item | Implementation | Source review | Local test verification | Status |
+|---|---:|---:|---:|---|
+| Name-only ambiguity rejection | 100% | 100% | 0% | Committed; runtime verification pending |
+| Declaring-library local interface rule | 100% | 100% | 0% | Committed; runtime verification pending |
+| Preserve cross-library BaseType spelling | 100% | 100% | 0% | Committed; runtime verification pending |
+| Focused and adjacent registry tests | 0% | N/A | 0% | Pending local execution |
+| Interpreter/full Go suite and timeout investigation | 0% | N/A | 0% | Pending local execution |
+
+**Verification boundary:** The supplied run timed out after 5m15s and reported 215 failures. The current GitHub-connected environment can inspect and update source but cannot execute Go tests. No test pass is claimed; CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Preserve external base-type display names and harden legacy member publication (reported 216 failures)
 
 - [x] Reconciled the supplied report against remote `main` HEAD `d84d346b7d78af48a0545059e917d999891e6958`.
