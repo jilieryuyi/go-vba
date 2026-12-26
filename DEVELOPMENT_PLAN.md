@@ -1,3 +1,27 @@
+## 2026-12-26 — Reconcile scalar numeric UDT malformed-payload atomicity
+
+- [x] Recorded the latest user-reported local baseline: 270 failures from `go test ./... -json -timeout=300s`; the latest three include truncated LongLong/Binary and truncated Decimal/Random+Binary. CI/Actions are ignored.
+- [x] Re-read `internal/interpreter/vba_udt_layout.go` on `main`. `DecodeBinaryWithCodec` delegates to `DecodeRandomWithCodec`; on any field decode error the current implementation returns `nil, 0, wrappedErr`, including when the failing scalar decoder reports a partial payload count.
+- [x] Confirmed the existing regression test already requires consumed=0 for every malformed numeric scalar, in both Random and Binary modes; no test weakening or duplicate test file is needed.
+- [ ] Reconcile the user's tested checkout with remote `main`: report `git rev-parse HEAD`, `git status --short`, and the source around `DecodeRandomWithCodec`'s field-error branch. The reported consumed=4 cannot be produced by the currently fetched branch implementation.
+- [ ] If the exact current `main` revision reproduces the failure, capture the exact decoder function selected by the test and its returned tuple before changing code; check for an alternate checkout, stale test binary, or local source modifications.
+- [ ] Once reconciled, rerun the focused malformed numeric matrix (LongLong and Decimal, Random and Binary), then adjacent scalar truncation/invalid Decimal tests and the wider UDT stream matrix.
+- [ ] Continue the tracked Binary UDT partial-prefix/EOF and nested Resume-label regressions after this decoder discrepancy is resolved.
+- [ ] Run focused/full Go tests locally. This GitHub-only environment cannot execute Go tests; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Scalar numeric malformed UDT payload atomicity | Current `main` source returns zero on field errors; user's 4-byte result contradicts fetched implementation; checkout reconciliation pending | 90% |
+| Dynamic-array UDT decode atomicity | Recursive transaction detection committed; local verification pending | 98% |
+| Binary UDT Long+Byte round-trip/cursor | Earlier corrections committed; local verification pending | 90% |
+| Binary UDT partial-prefix truncation/EOF | End-to-end EOF regression unresolved | 70% |
+| Resume nested If label | Activation snapshot and AST assertion committed; runtime verification pending | 80% |
+| Focused/full local Go tests | Not executable in current GitHub-only environment | 0% |
+
+Verification boundary: 270 failures are user-reported. No Go tests were run here. CI/Actions are ignored.
+
+---
+
 ## 2026-12-26 — Preserve transaction metadata from the original nested layout
 
 - [x] Recorded latest user-reported baseline: 314 failures (up from 313); the same nested multidimensional Variant-array truncation cases remain in the latest three.
