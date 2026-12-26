@@ -98,7 +98,7 @@ func TestFormatEscapedPercentIsLiteral(t *testing.T) {
 		expression string
 		want       string
 	}{
-		{`Format(12.5, "0\\%")`, "13%"},
+		{`Format(12.5, "0\%")`, "13%"},
 		{`Format(0.125, "0.0%")`, "12.5%"},
 	}
 	for _, tc := range tests {
@@ -120,7 +120,7 @@ func TestFormatNullAndInvalidFormat(t *testing.T) {
 	if err != nil || got.Kind() != runtime.NullKind {
 		t.Fatalf("Format(Null) = %s, err=%v; want Null", got.Kind(), err)
 	}
-	if _, err := ctx.Evaluate(parseExpressionForContext(`Format(1, "0;0;0;0")`)); err == nil {
+	if _, err := ctx.Evaluate(parseExpressionForContext(`Format(1, "0;0;0;0;0")`)); err == nil {
 		t.Fatal("expected too-many-sections error")
 	}
 }
