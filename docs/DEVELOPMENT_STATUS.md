@@ -4084,3 +4084,22 @@ Remote source commits: `65e77ab19d69e502dfb0cbced7e7466bfcec5ad7` (parser) and `
 | Full local test suite | 0% | 0% | 0% |
 
 Commits: `841e22f2` (retryable temporary SAFEARRAY cleanup) and `93e5fc2e` (ByRef cleanup fixture corrections). GitHub source was re-fetched and verified on `main`. Local execution remains unavailable in this environment (no network resolution for cloning); no Go test result is claimed.
+
+## 2026-12-26 — Restore strict VBA Write # mode matrix
+
+- [x] Restored `"Write"` to the VBA sequential text operation matrix (Append Write/ReadWrite; Output Write only).
+- [x] Added a distinct `"WriteBytes"` internal operation for `WriteFileNumber`, retaining Binary/Random Write/ReadWrite support for raw byte streams.
+- [x] Kept `Print` validation separate and unchanged.
+- [x] Added Binary/Random raw-byte write coverage to the existing `builtin_file_io_test.go`; no new test file.
+- [ ] Run the supplied matrix failures, new raw-write test, invalid provider byte-count tests, and neighboring Print/Put tests locally.
+- [ ] Run interpreter and full local suites; ignore CI/Actions.
+
+| Work item | Implementation | Local verification | Progress |
+|---|---:|---:|---:|
+| Strict Write # matrix | 100% | 0% | 100% |
+| Raw byte permission split | 100% | 0% | 100% |
+| Regression coverage | 100% | 0% | 100% |
+| Focused test execution | 0% | 0% | 0% |
+| Full test execution | 0% | 0% | 0% |
+
+Commits: `b9814824` (separate raw-byte policy) and `68048d5d` (regression coverage). Tests not executed in this environment.
