@@ -5446,8 +5446,27 @@ func (c *EvaluationContext) executeGetFile(statement *ast.GetFileStatement) erro
 					return err
 				}
 			}
+			// A descriptor is a complete part of the stream once read, but
+			// a truncated payload is not. Keep the cursor at the payload
+			// boundary rather than exposing bytes from an incomplete element
+			// as consumed by the composite Get.
+			payloadStart, positionErr := seekVBAStreamCurrent(file.stream)
+			if positionErr != nil {
+				return fmt.Errorf("Get: Variant array element %d payload position: %w", index, positionErr)
+			}
 			payload, readErr := c.GetFileBytes(number, nil, payloadSize)
 			if readErr != nil {
+				if errors.Is(readErr, io.EOF) || errors.Is(readErr, io.ErrUnexpectedEOF) {
+					incomplete := file.lastGetIncomplete
+					if restoreErr := seekVBAStreamStart(file.stream, payloadStart); restoreErr != nil {
+						return errors.Join(
+							fmt.Errorf("Get: Variant array element %d payload: %w", index, readErr),
+							fmt.Errorf("Get: restore incomplete Variant payload cursor: %w", restoreErr),
+						)
+					}
+					file.lastLoc = payloadStart
+					file.lastGetIncomplete = incomplete
+				}
 				return fmt.Errorf("Get: Variant array element %d payload: %w", index, readErr)
 			}
 			encoded := append(append([]byte(nil), header...), payload...)
