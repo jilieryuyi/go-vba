@@ -9781,3 +9781,28 @@ Commit:
 - 882debcb — honor validated ParamArray in class Host binding.
 
 No CI/Actions results were consulted.
+## 2026-12-26 — Follow-up: named ParamArray preflight and owned-reference cleanup ordering (171-failure report)
+
+- [x] Recorded the reported 171-failure baseline and isolated the three visible failures into Host ParamArray diagnostic handling and Automation-owned cleanup retry ordering.
+- [x] Added an explicit ParamArray positional-only preflight in `classInstance.invokeNamedProcedure`, immediately after declaration validation and before the shared planner or any Host ByRef identity/read work. This guarantees the required `named arguments are not valid for ParamArray procedure` diagnostic even if a later name lookup path would otherwise report an unknown parameter.
+- [x] Changed `AutomationOwnedReferenceCell.retryCleanupStatus` so re-entrant newer owners remain queued for the next explicit retry whenever any older detached owner/resource scope still fails. Failed older work is restored ahead of newly registered work, preserving LIFO acquisition order and the test's `[C B A]` then `[D B A]` retry boundary.
+- [x] Reordered transaction `Commit` terminal cleanup to retry eligible newer partial-Clone rollback scopes before releasing older staged owners and begin-time snapshots. This follows the shared acquisition sequence and expected newer-before-older release order.
+- [ ] Verify `TestHostByRefAliasRejectsNamedParamArrayBeforeReadingReferences` and adjacent ParamArray Host binding tests.
+- [ ] Verify `TestAutomationOwnedReferenceCellRetryCleanupKeepsReentrantOwnerNewest`, including both retry passes and pending-owner counts.
+- [ ] Verify `TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwners`, including exact cleanup event order and final lifecycle state.
+- [ ] Run focused package tests, race-sensitive cleanup tests, and `go test ./... -json -timeout=300s` locally. This GitHub editing environment cannot execute Go tests; no pass is claimed. Ignore CI/Actions.
+
+| Work item | Status | Progress |
+|---|---|---:|
+| Named ParamArray Host preflight | Explicit positional-only diagnostic before Host reference access | 100% code; unverified |
+| Cell re-entrant retry boundary | Retain new owner until next explicit retry when old cleanup fails | 100% code; unverified |
+| Commit clone/owner cleanup ordering | Retry newer partial-Clone scope before older staged/snapshot owners | 100% code; unverified |
+| Focused and full Go verification | Not run in this environment | 0% |
+
+Commits:
+- de8d631d — preflight named ParamArray Host arguments.
+- 7c6861e8 — retain reentrant owners after failed cleanup retry.
+- 82250723 — preserve cleanup scope reversal bounds.
+- c7250d34 — release newer clone cleanup before transaction owners.
+
+No CI/Actions results were consulted.
