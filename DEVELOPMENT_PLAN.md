@@ -10399,3 +10399,21 @@ No CI/Actions results were consulted.
 | Focused/full Go tests | 0% | Not run in this GitHub editing environment |
 
 No CI/Actions results were consulted.
+
+
+## 2026-12-26 — Preserve failed nested activation cleanup across Class lifecycle boundaries
+
+- [x] Root cause: a nested procedure activation attached below a procedure Static Environment can fail its first cleanup during `Class_Initialize` or `Class_Terminate`. The outer constructor rollback/disposal then calls `CloseOwnedSubtree`, which retries that already-failed child in the same lifecycle pass. A transient Release failure is consumed before the Class instance can retain a retry obligation.
+- [x] When failed construction returns `ErrEnvironmentCleanupPending`, keep the partially constructed instance registered and skip constructor rollback for this pass. Ordinary Class_Initialize execution errors without a pending Environment cleanup still roll back immediately.
+- [x] When Class_Terminate returns `ErrEnvironmentCleanupPending`, stop disposal before visiting Static/field Environments. The one-shot termination flag remains set; the next Release/Context.Close retries the retained child cleanup without re-entering Class_Terminate.
+- [ ] Verify the three reported tests: `TestFailedClassInitializeReleasesMethodStaticLocals`, `TestFailedClassInitializeCleanupFailureIsRetriedByContextClose`, and `TestClassTerminateCreatesStaticLocalAndCleanupRetriesWithoutReentry`.
+- [ ] Run adjacent constructor rollback, nested activation cleanup, Static child/parent ordering, and full `go test ./... -json -timeout=300s` locally. No Go test execution available in GitHub editing environment; ignore CI/Actions.
+
+| Work item | Code progress | Verification |
+|---|---:|---|
+| Preserve constructor activation cleanup retry obligation | 100% | Code updated; tests pending |
+| Preserve termination activation cleanup retry obligation | 100% | Code updated; tests pending |
+| Normal constructor error immediate rollback | 100% | Guard limited to Environment cleanup-pending sentinel; tests pending |
+| Focused/full Go tests | 0% | Not run in this GitHub editing environment |
+
+No CI/Actions results were consulted.
