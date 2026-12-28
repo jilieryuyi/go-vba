@@ -840,7 +840,7 @@ func decodeHostArgumentTransactionStaleRecoveryLeaseAudit(data []byte) (hostArgu
 		return audit, fmt.Errorf("stale recovery lease audit marker digest must be canonical lowercase SHA-256 hex")
 	}
 	recordedAt, err := time.Parse(time.RFC3339Nano, audit.RecordedAt)
-	if err != nil || recordedAt.UTC().Format(time.RFC3339Nano) != audit.RecordedAt {
+	if err != nil || recordedAt.IsZero() || recordedAt.UTC().Format(time.RFC3339Nano) != audit.RecordedAt {
 		return audit, fmt.Errorf("stale recovery lease audit timestamp must be canonical UTC RFC3339")
 	}
 	return audit, nil
