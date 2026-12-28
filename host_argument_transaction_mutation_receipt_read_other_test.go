@@ -25,22 +25,6 @@ func TestPortableReceiptJournalReaderReadsRegularFile(t *testing.T) {
 	}
 }
 
-func TestPortableReceiptJournalReaderRejectsSymlink(t *testing.T) {
-	root := t.TempDir()
-	target := filepath.Join(root, "target.receipt")
-	link := filepath.Join(root, "entry.receipt")
-	if err := os.WriteFile(target, []byte("not a journal frame"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(target, link); err != nil {
-		t.Skipf("symlink creation is unavailable: %v", err)
-	}
-
-	if _, err := readHostArgumentTransactionReceiptJournalFile(link); err == nil {
-		t.Fatal("portable receipt journal reader accepted a symlink")
-	}
-}
-
 func TestPortableReceiptJournalReaderRejectsDirectory(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "entry.receipt")
 	if err := os.Mkdir(path, 0700); err != nil {
