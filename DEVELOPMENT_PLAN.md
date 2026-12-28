@@ -15979,3 +15979,25 @@ The output is required before any further repository-code work. If `type -a go` 
 - P002 — Interpreter / ParamArray and recent regression verification: 75%, blocked before test execution.
 
 No production or test source changes were made. This GitHub-only session cannot inspect the user's Windows installation or execute Bash/Go tests. CI/Actions remain ignored.
+
+
+## 2026-12-28 — Recovery-lease cancellation test blocked by another standard-library resolution failure
+
+### New failure evidence
+- [x] Record command: `go test . -run '^TestMutationBatchRecoveryLeaseCancellationWhileWaitingForGateDoesNotLeakWaiter$' -count=1 -v -timeout=60s`.
+- [x] Record standard-library package-resolution failures: `internal/syscall/windows/registry`, `crypto/internal/rand`, and `encoding` are reported as not in std despite source paths under `C:\\Program Files\\Go\\src`.
+- [x] Record a further missing compiled archive under the original `D:\\gocache` while loading `internal/project/loader.go`.
+- [x] Classify as package setup/build failure; the named recovery-lease cancellation test did not execute, so this output neither confirms nor disproves its behavior.
+- [x] Observe that the reported missing standard packages vary between runs (`errors`, `reflect`, `encoding`, Windows registry internals, crypto internals, etc.). This strengthens the need to inspect the selected Go executable, GOROOT, GOTOOLDIR, GOENV/GOFLAGS, and installation consistency rather than treating each package as a separate code issue.
+- [x] No source or test changes are justified by this diagnostic.
+
+### Required next action — unblock diagnosis
+The requested environment report from the prior entry has still not been supplied. Do not run more project test variants against the same unverified toolchain/cache. Run the exact read-only Bash diagnostic in the preceding entry (executable resolution with `type -a go` and `where.exe go`, PATH, `go version`, complete `go env`, standard-library directory checks, and `go list` probe) and provide its full output. Once the selected toolchain and GOROOT are verified, run the compile-only probe with a newly created and explicitly printed isolated GOCACHE. Keep the existing cache intact until the comparison is complete.
+
+If the Go executable and GOROOT are inconsistent or the standard-library source tree is incomplete, reinstall one official Go distribution and make PATH/GOROOT refer to that same installation. If source directories exist but Go still excludes those packages from std, inspect GOENV/GOFLAGS and toolchain selection. Only resume project tests after a clean compile-only probe.
+
+### Progress
+- P001 — Go toolchain / test diagnostics: 60%, 进行中; repeated, varying standard-library package-resolution errors and missing original-cache archives confirmed; executable/PATH/GOROOT inspection remains outstanding.
+- P002 — Interpreter / ParamArray and recent regression verification: 75%, blocked; the targeted cancellation test has not reached execution.
+
+No production or test source changes were made. This GitHub-only session cannot inspect the user's Windows installation or execute local Bash/Go tests. CI/Actions remain ignored.
