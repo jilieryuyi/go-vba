@@ -778,6 +778,59 @@ type hostArgumentTransactionStaleRecoveryLeaseAudit struct {
 }
 
 
+// decodeHostArgumentTransactionStaleRecoveryLeaseAudit rejects ambiguous JSON
+// objects before decoding the durable cleanup evidence. In particular,
+// encoding/json otherwise accepts duplicate keys and silently keeps the last
+// value, and it also accepts unknown fields by default.
+func decodeHostArgumentTransactionStaleRecoveryLeaseAudit(data []byte) (hostArgumentTransactionStaleRecoveryLeaseAudit, error) {
+	var audit hostArgumentTransactionStaleRecoveryLeaseAudit
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	token, err := decoder.Token()
+	if err != nil {
+		return audit, err
+	}
+	if delim, ok := token.(json.Delim); !ok || delim != '{' {
+		return audit, fmt.Errorf("stale recovery lease audit must be a JSON object")
+	}
+	seen := make(map[string]struct{})
+	for decoder.More() {
+		keyToken, err := decoder.Token()
+		if err != nil {
+			return audit, err
+		}
+		key, ok := keyToken.(string)
+		if !ok {
+			return audit, fmt.Errorf("stale recovery lease audit contains a non-string object key")
+		}
+		for previous := range seen {
+			if strings.EqualFold(previous, key) {
+				return audit, fmt.Errorf("stale recovery lease audit contains duplicate field %q", key)
+			}
+		}
+		seen[key] = struct{}{}
+		var value json.RawMessage
+		if err := decoder.Decode(&value); err != nil {
+			return audit, err
+		}
+	}
+	if _, err := decoder.Token(); err != nil {
+		return audit, err
+	}
+	var trailing any
+	if err := decoder.Decode(&trailing); err != io.EOF {
+		if err == nil {
+			return audit, fmt.Errorf("stale recovery lease audit contains trailing JSON")
+		}
+		return audit, fmt.Errorf("stale recovery lease audit contains trailing data: %w", err)
+	}
+	strict := json.NewDecoder(bytes.NewReader(data))
+	strict.DisallowUnknownFields()
+	if err := strict.Decode(&audit); err != nil {
+		return audit, err
+	}
+	return audit, nil
+}
+
 // hasVerifiedStaleRecoveryLeaseAuditAtRoot proves that an absent marker was
 // removed by the explicit stale-owner cleanup path. The audit binds the
 // operation identity and the SHA-256 digest of the exact marker bytes.
@@ -807,8 +860,8 @@ func hasVerifiedStaleRecoveryLeaseAuditAtRoot(root string, expected os.FileInfo,
 		if readErr != nil {
 			return false, readErr
 		}
-		var audit hostArgumentTransactionStaleRecoveryLeaseAudit
-		if err := json.Unmarshal(data, &audit); err != nil {
+		audit, err := decodeHostArgumentTransactionStaleRecoveryLeaseAudit(data)
+		if err != nil {
 			return false, fmt.Errorf("decode stale recovery lease audit %q: %w", name, err)
 		}
 		if audit.Version == 1 && audit.Domain == owner.Domain &&
