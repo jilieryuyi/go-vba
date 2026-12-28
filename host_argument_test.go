@@ -16284,6 +16284,30 @@ func TestPublishReceiptWithActiveRecoveryLeaseSerializesConcurrentPublishers(t *
 }
 
 
+func waitForRecoveryGateWaiter(t *testing.T, gatePath string) {
+	t.Helper()
+	deadline := time.NewTimer(5 * time.Second)
+	defer deadline.Stop()
+	ticker := time.NewTicker(time.Millisecond)
+	defer ticker.Stop()
+
+	for {
+		registry := &hostArgumentTransactionMutationBatchRecoveryGateRegistry
+		registry.Lock()
+		entry := registry.entries[gatePath]
+		waiting := entry != nil && entry.refs >= 2
+		registry.Unlock()
+		if waiting {
+			return
+		}
+		select {
+		case <-ticker.C:
+		case <-deadline.C:
+			t.Fatal("recovery gate waiter did not register")
+		}
+	}
+}
+
 func TestRecoveryLeaseReleaseWaitsForInFlightReceiptPublication(t *testing.T) {
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
 	if err != nil {
@@ -16315,16 +16339,14 @@ func TestRecoveryLeaseReleaseWaitsForInFlightReceiptPublication(t *testing.T) {
 	}
 
 	releaseResult := make(chan error, 1)
-	releaseStarted := make(chan struct{})
 	go func() {
-		close(releaseStarted)
 		releaseResult <- lease.Release()
 	}()
-	<-releaseStarted
+	waitForRecoveryGateWaiter(t, store.gatePath(request))
 	select {
 	case err := <-releaseResult:
 		t.Fatalf("lease release completed while receipt callback was still running: %v", err)
-	case <-time.After(50 * time.Millisecond):
+	default:
 	}
 
 	close(allowCallbackReturn)
@@ -16390,16 +16412,14 @@ func TestVerifiedStaleLeaseCleanupWaitsForInFlightReceiptPublication(t *testing.
 	}
 
 	cleanupResult := make(chan error, 1)
-	cleanupStarted := make(chan struct{})
 	go func() {
-		close(cleanupStarted)
 		cleanupResult <- RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(store, request, "supervisor-confirmed-owner-stopped")
 	}()
-	<-cleanupStarted
+	waitForRecoveryGateWaiter(t, store.gatePath(request))
 	select {
 	case err := <-cleanupResult:
 		t.Fatalf("verified cleanup completed while receipt callback was still running: %v", err)
-	case <-time.After(50 * time.Millisecond):
+	default:
 	}
 
 	close(allowCallbackReturn)
