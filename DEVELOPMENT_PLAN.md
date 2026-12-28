@@ -15545,3 +15545,25 @@ Implementation commit: `e7c2329cfe57c2827e8c5fa724a38a2ee0c14388`.
 - [x] CI/Actions were not inspected and remain ignored.
 
 Implementation commit: `7149d576c21bce82cfd3e4d451f51f0da65d661c`.
+
+
+## 2026-12-28 — Repeated standard-library imports fail from the original GOCACHE
+
+### New local evidence
+
+- [x] Record the latest user-provided `go test ./... -json -timeout=300s` output: multiple Go standard-library packages fail before project tests run because Go cannot open cached package archives under `D:\\gocache`.
+- [x] Representative missing imports include `sync/atomic`, `internal/byteorder`, `internal/bisect`, `internal/abi`, and `structs`; failures span crypto, encoding, hash, runtime support, math/rand, and reflect packages.
+- [x] Classify this as the same Go build-cache artifact availability failure, not as evidence of a project-level assertion regression. The later `reflect` ABI/type errors may be cascading from failed imports.
+- [x] Re-fetch remote `main` and confirm the cache classifier and automatic-cache lifecycle hardening are present.
+- [ ] Run the full suite with a newly created, unique `GOCACHE` and report the effective path plus complete exit/result. The latest report still names `D:\\gocache`, so it does not test the isolated-cache hypothesis.
+- [ ] If isolated-cache tests pass, investigate why files disappear from the original cache (cleanup tools, antivirus/quarantine, concurrent writers, filesystem or storage errors); if they fail, diagnose the first error from the new cache.
+- [ ] Resume focused ParamArray and runtime regressions only after package loading/compilation works.
+
+### Progress and verification
+
+| Task | Previous progress | Current progress | Status |
+|---|---:|---:|---|
+| P001 — Go toolchain / test diagnostics | 60% | 60% | 进行中; repeated original-cache archive failures confirmed; isolated-cache comparison and deletion mechanism remain pending |
+| P002 — ParamArray and recent regression verification | 70% | 70% | 阻塞中; no project test execution evidence yet |
+
+No Go source changes are justified by this output. No Go tests were run in this GitHub-only session; no pass is claimed. CI/Actions remain ignored.
