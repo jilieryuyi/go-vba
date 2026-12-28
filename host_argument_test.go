@@ -20302,6 +20302,33 @@ func TestFileMutationReceiptStoreRejectsDuplicateJSONFields(t *testing.T) {
 }
 
 // Source: host_argument_transaction_mutation_receipt_store_history_test.go
+func TestFileMutationReceiptStoreRejectsOversizedJournalFrame(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "receipts")
+	store, err := OpenFileHostArgumentTransactionMutationReceiptStore(root)
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "receipt-oversized-frame")
+	before, _ := NewHostArgumentTransactionStateCondition(true, []byte("before"))
+	receipt := newFileReceiptForTest(t, request, HostArgumentTransactionMutationReceiptApplying, before)
+	if err := store.Save(context.Background(), request, receipt); err != nil { t.Fatal(err) }
+	prefix, err := store.journalPrefix(request, 1)
+	if err != nil { t.Fatal(err) }
+	if err := os.WriteFile(receiptJournalPath(prefix, 1), make([]byte, hostArgumentTransactionMutationReceiptMaxFrameBytes+1), 0600); err != nil { t.Fatal(err) }
+	if _, err := store.Load(context.Background(), request, 1); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptCorrupt) {
+		t.Fatalf("Load oversized journal frame error = %v, want receipt corrupt", err)
+	}
+}
+
+func TestReadHostArgumentTransactionMutationReceiptFrameSizeBoundary(t *testing.T) {
+	exact := bytes.NewReader(make([]byte, hostArgumentTransactionMutationReceiptMaxFrameBytes))
+	if data, err := readHostArgumentTransactionMutationReceiptFrame(exact); err != nil || int64(len(data)) != hostArgumentTransactionMutationReceiptMaxFrameBytes {
+		t.Fatalf("read exact maximum frame: len=%d err=%v", len(data), err)
+	}
+	over := bytes.NewReader(make([]byte, hostArgumentTransactionMutationReceiptMaxFrameBytes+1))
+	if _, err := readHostArgumentTransactionMutationReceiptFrame(over); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptCorrupt) {
+		t.Fatalf("read oversized frame error = %v, want receipt corrupt", err)
+	}
+}
+
 func TestFileMutationReceiptStoreValidatesEntireJournalHistory(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "receipts")
 	store, err := OpenFileHostArgumentTransactionMutationReceiptStore(root)
