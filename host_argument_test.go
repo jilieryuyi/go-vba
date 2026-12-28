@@ -20347,6 +20347,31 @@ func TestPortableReceiptJournalReaderRejectsSymlink(t *testing.T) {
 	}
 }
 
+func TestPortableTransactionStoreReaderReadsRegularFile(t *testing.T) {
+	if goruntime.GOOS == "linux" || goruntime.GOOS == "windows" {
+		t.Skip("portable pathname reader is not used on this platform")
+	}
+	root := filepath.Join(t.TempDir(), "store")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	const want = "portable transaction store payload"
+	if err := os.WriteFile(filepath.Join(root, "entry.receipt"), []byte(want), 0600); err != nil {
+		t.Fatal(err)
+	}
+	store, err := OpenFileHostArgumentTransactionMutationReceiptStore(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := readHostArgumentTransactionStoreFileLimited(root, store.rootIdentity, "entry.receipt", 1024)
+	if err != nil {
+		t.Fatalf("read regular transaction store entry: %v", err)
+	}
+	if string(got) != want {
+		t.Fatalf("read transaction store entry = %q, want %q", got, want)
+	}
+}
+
 func TestPortableTransactionStoreReaderRejectsSymlink(t *testing.T) {
 	if goruntime.GOOS == "linux" || goruntime.GOOS == "windows" {
 		t.Skip("portable pathname reader is not used on this platform")
