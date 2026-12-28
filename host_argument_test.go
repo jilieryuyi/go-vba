@@ -34707,7 +34707,10 @@ func TestRecoveryLeaseMarkerPublicationSurvivesTemporaryNameCleanupFailure(t *te
 	if _, err := os.Stat(tempPath); err != nil {
 		t.Fatalf("failed temporary cleanup should leave reapable residue: %v", err)
 	}
-	if err := os.Remove(tempPath); err != nil {
-		t.Fatalf("remove test residue: %v", err)
+	if err := cleanupRecoveryTempsAtRoot(root, rootInfo, []string{".recovery-lease-"}); err != nil {
+		t.Fatalf("gated recovery temp cleanup: %v", err)
+	}
+	if _, err := os.Stat(tempPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("orphan temporary marker remains after cleanup: %v", err)
 	}
 }
