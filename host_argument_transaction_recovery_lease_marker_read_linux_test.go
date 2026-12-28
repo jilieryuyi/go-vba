@@ -89,3 +89,45 @@ func TestRecoveryLeaseMarkerReaderRejectsFIFOWithoutBlocking(t *testing.T) {
 		t.Fatal("FIFO marker read blocked instead of rejecting the special file")
 	}
 }
+
+func TestRecoveryLeaseMarkerRootReadRejectsFIFOWithoutBlocking(t *testing.T) {
+	root := t.TempDir()
+	identity, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const name = "marker.fifo"
+	path := filepath.Join(root, name)
+	if err := syscall.Mkfifo(path, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := readRecoveryLeaseMarkerAtRoot(root, identity, name)
+		done <- err
+	}()
+
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Fatal("accepted FIFO as a recovery lease marker through the pinned root")
+		}
+	case <-time.After(2 * time.Second):
+		// Unblock a regressed blocking open before reporting the failure.
+		fd, openErr := syscall.Open(path, syscall.O_WRONLY, 0)
+		if openErr == nil {
+			_ = syscall.Close(fd)
+		}
+		select {
+		case <-done:
+		case <-time.After(2 * time.Second):
+		}
+		t.Fatal("root-relative marker read blocked on a FIFO")
+	}
+
+	info, err := os.Lstat(path)
+	if err != nil || info.Mode()&os.ModeNamedPipe == 0 {
+		t.Fatalf("FIFO marker was unexpectedly changed: info=%v err=%v", info, err)
+	}
+}
