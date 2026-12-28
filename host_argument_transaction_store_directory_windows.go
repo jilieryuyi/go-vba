@@ -171,6 +171,21 @@ func sameWindowsTransactionStoreDirectoryIdentity(expected, actual os.FileInfo) 
 	return expectedData.CreationTime == actualData.CreationTime
 }
 
+// Windows can recycle a file ID after unlinking and recreating a marker at
+// the same directory entry. Compare the creation timestamp as well as the
+// volume/file identity before authorizing handle-relative removal.
+func sameWindowsTransactionStoreFileIdentity(expected, actual os.FileInfo) bool {
+	if expected == nil || actual == nil || !os.SameFile(expected, actual) {
+		return false
+	}
+	expectedData, expectedOK := expected.Sys().(*syscall.Win32FileAttributeData)
+	actualData, actualOK := actual.Sys().(*syscall.Win32FileAttributeData)
+	if !expectedOK || !actualOK {
+		return false
+	}
+	return expectedData.CreationTime == actualData.CreationTime
+}
+
 func openHostArgumentTransactionStoreDirectoryPlatform(root string, expected os.FileInfo) (*os.File, error) {
 	name, err := syscall.UTF16PtrFromString(root)
 	if err != nil {
