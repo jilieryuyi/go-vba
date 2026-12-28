@@ -2,6 +2,13 @@
 
 This section is the single active checklist. Dated entries below are retained as historical evidence; repeated unchecked items in those entries do not create separate work items. Update this checklist when new user-reported test results arrive. Do not infer a pass from source inspection or CI.
 
+## 2026-12-29 — Reconcile WAL writer lease regression results
+
+- [x] Record the user-reported focused Go 1.26.5 Windows run: `TestWALWriterLeaseAcquireVerificationFailureCleansOnlyOwnedMarker`, `TestWALWriterLeaseAcquireVerificationFailureRemovesOwnedMarker`, and `TestWALWriterLeaseVerifiedDirectoryOpenRejectsReplacement` passed.
+- [x] Record the two remaining failures precisely. The pinned-directory helper test attempted to rename a directory while its open handle was held; Windows denies this rename, so the test now skips only on Windows while retaining the pinned-handle rename assertion on platforms that permit directory rename. The stale-marker test did reject the case-insensitive duplicate key, but its assertion expected the validator's unit-test wording rather than the actual parser error wording; align it with `duplicate case-insensitive JSON object key`.
+- [ ] Re-run the focused WAL writer lease regressions on Go 1.26.5 Windows. The platform skip is not a Windows runtime verification of the pinned-directory rename scenario; Windows path-replacement rejection remains covered by `TestWALWriterLeaseVerifiedDirectoryOpenRejectsReplacement`.
+- Validation boundary: user supplied the Windows test output; source/test corrections are committed remotely. No Bash test, compile, or vet ran in the assistant environment. CI/Actions were not inspected.
+
 ## Environment gate
 
 - [ ] Unix runtime verification remains outstanding: the user ran `go test . -run 'TestUnixRecoveryLeaseMarker' -count=1 -v -timeout=120s`, but Go reported `testing: warning: no tests to run` followed by PASS. This is a successful command with zero matching tests, not a test pass; the Unix-only test file is build-tagged for AIX/Darwin/DragonFly/FreeBSD/NetBSD/OpenBSD/Solaris and does not match a Windows host.
