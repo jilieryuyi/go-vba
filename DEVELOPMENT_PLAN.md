@@ -2,6 +2,13 @@
 
 This section is the single active checklist. Dated entries below are retained as historical evidence; repeated unchecked items in those entries do not create separate work items. Update this checklist when new user-reported test results arrive. Do not infer a pass from source inspection or CI.
 
+## 2026-12-29 — Verify WAL writer lease regression fixes on Windows
+
+- [x] Record the user-reported Go 1.26.5 Windows focused run: `TestWALWriterLeaseAcquireVerificationFailureCleansOnlyOwnedMarker`, `TestWALWriterLeaseAcquireVerificationFailureRemovesOwnedMarker`, `TestWALWriterLeaseVerifiedDirectoryOpenRejectsReplacement`, and `TestVerifiedStaleWALWriterLeaseRejectsCaseInsensitiveDuplicateFields` all passed.
+- [x] The platform-specific pinned-directory rename test was skipped on Windows with its explicit reason; this is expected because Windows denies renaming a directory while the pinned handle is open. Its rename semantics remain unverified on Unix and other platforms that permit the operation.
+- [ ] Broader WAL writer lease regression coverage and the full Go 1.26.5 Windows package suite remain outstanding. Do not treat the focused pass as full-suite validation.
+- Validation boundary: the test output is user-reported. No local Go test, compile, or vet was run in the assistant environment. CI/Actions were not inspected.
+
 ## 2026-12-29 — Reconcile WAL writer lease regression results
 
 - [x] Record the user-reported focused Go 1.26.5 Windows run: `TestWALWriterLeaseAcquireVerificationFailureCleansOnlyOwnedMarker`, `TestWALWriterLeaseAcquireVerificationFailureRemovesOwnedMarker`, and `TestWALWriterLeaseVerifiedDirectoryOpenRejectsReplacement` passed.
