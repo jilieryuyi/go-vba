@@ -16001,3 +16001,16 @@ If the Go executable and GOROOT are inconsistent or the standard-library source 
 - P002 — Interpreter / ParamArray and recent regression verification: 75%, blocked; the targeted cancellation test has not reached execution.
 
 No production or test source changes were made. This GitHub-only session cannot inspect the user's Windows installation or execute local Bash/Go tests. CI/Actions remain ignored.
+
+
+## 2026-12-28 — Raise the module Go requirement to 1.26
+
+- [x] Updated the `go` directive in `go.mod` from `1.23` to `1.26`, as requested.
+- [x] Kept the existing `golang.org/x/sys v0.28.0` dependency unchanged; no dependency upgrade was requested or justified by the toolchain-resolution logs.
+- [ ] Verify locally with an actual Go 1.26 toolchain: `go version`, `go env GOROOT GOTOOLDIR GOENV GOFLAGS GOCACHE`, then `go test . -run '^TestMutationBatchRecoveryLeaseCancellationWhileWaitingForGateDoesNotLeakWaiter$' -count=1 -v -timeout=60s`.
+- [ ] After the focused test builds and runs, execute the full Bash test command: `go test ./... -count=1 -json -timeout=300s`.
+- Note: changing the module directive does not install or select Go 1.26 on the user's machine. The prior missing-standard-library-package and missing-cache-archive errors still require a consistent Go 1.26 installation/PATH/GOROOT and a healthy cache. No test is claimed to have passed in this GitHub-only session.
+
+### Progress
+- P001 — Go toolchain / test diagnostics: 60%, 进行中; the repository now declares Go 1.26, but local executable/GOROOT/cache verification remains outstanding.
+- P002 — Interpreter / ParamArray and recent regression verification: 75%, blocked until the focused test can compile and execute.
