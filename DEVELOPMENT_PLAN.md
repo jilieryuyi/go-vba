@@ -16715,3 +16715,12 @@ Progress remains evidence-based: P001 — 60%, 进行中 (the user reports `go v
 - [x] Re-audit receipt journal version enumeration, complete-history replay, no-replace publication, idempotent collision handling, post-publication directory sync, and Linux/Windows directory-relative store reads. No new source defect was established from this static review; avoid speculative production edits.
 - [ ] Restore the local checkout with a non-destructive `git fetch origin main` (HTTP/1.1 and one concurrent request may be used as a transport diagnostic), inspect `git status` and both local/remote HEADs, then fast-forward only if the worktree is clean and histories permit it. Do not use reset/clean or overwrite local changes.
 - [ ] On the synchronized Go 1.26 checkout, run the duplicate-JSON receipt test and adjacent journal history/concurrency tests, then the previously listed WAL crash/fencing group using Bash. Runtime verification remains pending; this GitHub-only session cannot execute the user's local Bash or Go toolchain. CI/Actions remain excluded.
+
+
+## 2026-12-28 — Receipt journal input-size hardening review
+
+- [x] Re-inspect receipt journal decoding, complete-history replay, and platform-specific file reads (Linux, Windows, and portable fallback).
+- [x] Confirm receipt journal reads currently use unbounded `io.ReadAll` in the platform readers. The JSON scanner enforces nesting depth and duplicate-key rejection, but those checks occur only after the complete file has been read into memory.
+- [ ] Define and document a conservative maximum serialized receipt-frame size, enforce it before/while reading on every supported platform (including the standalone receipt reader if still used), and return `ErrHostArgumentTransactionMutationReceiptCorrupt` for oversized journal frames.
+- [ ] Add focused oversized-frame tests in the existing `host_argument_test.go`, covering the shared store read path and boundary values. Run gofmt and the focused suite with Bash on Go 1.26 before marking this hardening complete.
+- [ ] Local synchronization and runtime verification remain pending; this GitHub-only session cannot execute local Bash/Go. Do not treat CI/Actions as evidence.
