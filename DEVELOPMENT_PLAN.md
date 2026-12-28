@@ -16698,3 +16698,11 @@ Progress remains evidence-based: P001 — 60%, 进行中 (the user reports `go v
 - [x] Re-review the deterministic Recovery Gate waiter tests for failure-path cleanup. A timeout or assertion before the normal callback release could otherwise leave the publisher goroutine blocked on `allowCallbackReturn` until the test process exits.
 - [x] Add an idempotent deferred channel release to both `TestRecoveryLeaseReleaseWaitsForInFlightReceiptPublication` and `TestVerifiedStaleLeaseCleanupWaitsForInFlightReceiptPublication`. Normal-path close remains valid; early test failure now also unblocks the callback.
 - [ ] Run both tests repeatedly (`-count=20`) and the five-test publication/lease group with Bash on Go 1.26. This GitHub-only environment cannot execute local Bash, gofmt, or Go tests; runtime verification remains pending and progress percentages are unchanged. CI/Actions remain excluded.
+
+
+## 2026-12-28 — Reject ambiguous JSON fields in mutation receipt journals
+
+- [x] Audit receipt-journal decoding against the strict WAL snapshot decoder. The receipt decoder previously used `DisallowUnknownFields` but did not reject duplicate keys; `encoding/json` can silently keep the last duplicate value, including case aliases.
+- [x] Validate the complete receipt envelope with the existing nested-object duplicate-key scanner before decoding. Ambiguous input now fails closed as `ErrHostArgumentTransactionMutationReceiptCorrupt`.
+- [x] Add focused regressions in the existing `host_argument_test.go` for duplicate envelope keys, duplicate nested receipt keys, and case-aliased nested keys.
+- [ ] Run `go test . -run '^(TestFileMutationReceiptStoreRejectsDuplicateJSONFields|TestFileMutationReceiptStoreValidatesEntireJournalHistory|TestFileMutationReceiptStoreMultiProcessTerminalRace|TestFileMutationReceiptStoreConcurrentCompetingTerminalTransitions)$' -count=1 -v -timeout=180s` with Bash on Go 1.26, then run the broader receipt/WAL groups. Source and test edits are committed, but runtime tests and gofmt have not been run in this GitHub-only environment. Do not mark runtime verification complete; CI/Actions remain excluded.
