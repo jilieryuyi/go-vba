@@ -1,3 +1,16 @@
+## 2026-12-28 — Receipt journal cancellation at the publication boundary
+
+- [x] Re-audit the lease-guarded receipt path: the recovery operation gate remains held across marker/token/epoch validation and the complete receipt Save callback, including receipt directory sync.
+- [x] Re-audit ambiguous outcomes already covered by the suite: post-link directory-sync failure, close-gate failure after publication, process exit immediately after sync failure, reopen/reload, and idempotent retry all preserve a single immutable journal version.
+- [x] Add `TestFileMutationReceiptStoreCancellationAfterPublicationSyncsAndRetriesIdempotently` to the existing `host_argument_test.go`. The injected publisher links the immutable version and cancels the context at that exact boundary; the test asserts Save still performs the mandatory sync, returns cancellation only afterward, and an identical retry syncs without creating a duplicate version.
+- [ ] Run the focused receipt publication cancellation, sync-failure, close-error, process-exit/reopen, and lease-guard tests using Bash on Windows with Go 1.26:
+  `go test . -run '^(TestFileMutationReceiptStoreCancellationAfterPublicationSyncsAndRetriesIdempotently|TestFileMutationReceiptStoreDirectorySyncFailureIsObservableAfterPublication|TestAdvanceAppliedReceiptRetriesDirectorySyncAfterPublication|TestFileRecoveryLeaseFencedReceiptJournalReopenRetriesDirectorySyncWithoutDuplicateVersion|TestFileRecoveryLeaseReceiptPublicationCloseErrorRetriesWithoutDuplicateReceipt|TestReceiptPublicationSyncFailureProcessExitReopenRetry|TestPublishReceiptWithActiveRecoveryLeaseSerializesConcurrentPublishers)$' -count=1 -v -timeout=180s`.
+- [ ] After focused tests pass, run adjacent receipt transition/history and recovery handoff tests, then the full local suite. No Go command was executed by the GitHub editing environment.
+
+The source audit did not identify a production state-machine defect; the new change is a deterministic regression test for a previously implicit cancellation boundary. P001 remains 60% and P002 remains 75% pending local Go 1.26 test evidence. CI/Actions remain ignored.
+
+---
+
 ## 2026-12-28 — Fencing epoch persistence and reader audit
 
 - [x] Re-audit acquisition ordering: the operation gate is acquired before orphan-temp cleanup and epoch allocation; the epoch high-water is advanced and file-synced before the ownership marker is published. A failed/ambiguous directory-sync result consumes the epoch and does not publish an owner marker.
