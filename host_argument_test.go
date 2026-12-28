@@ -16528,7 +16528,7 @@ func TestRecoveryLeaseAcquireUsesInjectedDirectorySyncBoundary(t *testing.T) {
 	calls := 0
 	store.syncDir = func(dir string) error {
 		calls++
-		if calls == 2 {
+		if calls == 3 {
 			return errors.New("injected lease publication directory sync failure")
 		}
 		return syncWALSnapshotDirectory(dir)
@@ -16540,8 +16540,8 @@ func TestRecoveryLeaseAcquireUsesInjectedDirectorySyncBoundary(t *testing.T) {
 	if lease != nil {
 		t.Fatal("Acquire returned a lease after publication durability failed")
 	}
-	if calls != 2 {
-		t.Fatalf("directory sync calls=%d; want cleanup and publication sync", calls)
+	if calls != 3 {
+		t.Fatalf("directory sync calls=%d; want cleanup, epoch, and publication sync", calls)
 	}
 	if _, err := os.Stat(store.leasePath(request)); err != nil {
 		t.Fatalf("published marker must remain after ambiguous sync failure: %v", err)
