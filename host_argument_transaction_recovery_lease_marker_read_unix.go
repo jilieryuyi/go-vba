@@ -51,7 +51,7 @@ func readHostArgumentTransactionRecoveryLeaseMarkerFileWithHook(path string, aft
 	}
 	if !opened.Mode().IsRegular() || !os.SameFile(before, opened) {
 		closeErr := file.Close()
-		return nil, fmt.Errorf("govba: recovery lease marker changed during open: %w", closeErr)
+		return nil, errors.Join(fmt.Errorf("govba: recovery lease marker changed during open"), closeErr)
 	}
 	data, readErr := io.ReadAll(io.LimitReader(file, 64*1024+1))
 	closeErr := file.Close()
