@@ -16798,3 +16798,11 @@ Progress remains evidence-based: P001 — 60%, 进行中 (the user reports `go v
 - [ ] Follow-up design item: assess whether the Go 1.26 portable fallback should use os.OpenRoot/root-relative operations to pin the directory against pathname replacement. This would not by itself provide a portable no-follow/nonblocking open primitive, so it must not be described as eliminating symlink/FIFO races. No code change made without platform-specific tests and Go 1.26 verification.
 - [ ] Outstanding: run TestClassifyMutationReceiptFrameReadErrorPreservesOperationalFailures; run gofmt and focused/full tests with Go 1.26; validate the portable build/test on at least one non-Linux/non-Windows target. This session has no local Go execution and performed no Go formatting/build/test.
 - Verification boundary: static review only; no new production defect established. P001 remains 60%; P002 remains 75%. CI/Actions remain excluded.
+
+## 2026-12-28 — Go 1.26 portable-reader API compatibility review
+
+- [x] Confirmed `go.mod` declares `go 1.26`; corrected a stale Go 1.23 statement in the portable reader comment. Go 1.24+ `os.Root` is available, so the old comment incorrectly described the standard library API surface.
+- [x] Reviewed the `os.Root` contract: root-relative operations prevent traversal outside the pinned directory, but `Root.Open` follows symlinks that remain inside the root. It does not provide a portable no-follow/nonblocking open primitive. The existing portable reader was therefore not replaced by a superficial `Root.Open` substitution.
+- [ ] Follow-up implementation requires an explicit policy for in-root symlinks and special files, and regression tests on a non-Linux/non-Windows target before changing the reader.
+- [ ] Still outstanding: run TestClassifyMutationReceiptFrameReadErrorPreservesOperationalFailures, Go 1.26 gofmt and focused/full tests, and non-Linux/non-Windows build/test validation. No Go command or gofmt was run in this session.
+- Verification boundary: only a stale source comment was corrected; no runtime behavior changed. P001 remains 60%; P002 remains 75%. CI/Actions remain excluded.
