@@ -20302,6 +20302,31 @@ func TestFileMutationReceiptStoreRejectsDuplicateJSONFields(t *testing.T) {
 }
 
 // Source: host_argument_transaction_mutation_receipt_store_history_test.go
+func TestPortableTransactionStoreReaderRejectsSymlink(t *testing.T) {
+	if goruntime.GOOS == "linux" || goruntime.GOOS == "windows" {
+		t.Skip("portable pathname reader is not used on this platform")
+	}
+	root := filepath.Join(t.TempDir(), "store")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(t.TempDir(), "outside.receipt")
+	if err := os.WriteFile(target, []byte("outside"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(root, "entry.receipt")
+	if err := os.Symlink(target, link); err != nil {
+		t.Skipf("symlink creation is unavailable: %v", err)
+	}
+	store, err := OpenFileHostArgumentTransactionMutationReceiptStore(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readHostArgumentTransactionStoreFileLimited(root, store.rootIdentity, filepath.Base(link), 1024); err == nil {
+		t.Fatal("portable reader accepted a symlinked transaction store entry")
+	}
+}
+
 func TestFileMutationReceiptStoreRejectsOversizedJournalFrame(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "receipts")
 	store, err := OpenFileHostArgumentTransactionMutationReceiptStore(root)
