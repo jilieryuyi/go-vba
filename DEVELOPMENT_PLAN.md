@@ -20940,3 +20940,13 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [ ] After the focused test passes, run the broader HostAdapter cleanup regression group, then repeat the full package suite when the execution wrapper permits.
 - Remote implementation commit: `5e90dc2c1380125d772bb55f4eb987c74cb106db`.
 - Validation boundary: the seven WAL/staging passes and the earlier HostAdapter failure are user-reported. The edge-direction defect was identified by source inspection of the registry contract and the adapter call site. No assistant-local Go tests were run; CI/Actions were not inspected.
+
+
+## 2026-12-29 — Verify reentrant HostAdapter cleanup dependency fix
+
+- [x] Record the user-reported Windows Go 1.26.5 pass for `TestHostAdapterCloseRetriesCloneTokenAfterReentrantDependentRegistration` after commit `5e90dc2c1380125d772bb55f4eb987c74cb106db`.
+- [x] Confirm the regression now observes the intended lifecycle: first Adapter.Close returns `ErrCleanupDependencyBlocked`, the Clone Rollback token remains pending and owned by the retry queue, the dependent Stage callback is processed without allowing premature Clone completion, and the second Close converges with exactly one underlying Host Close.
+- [x] Audit the registry contract and adjacent graph tests. `AddCleanupDependency(dependent, prerequisite)` stores the edge dependent -> prerequisite; `Complete` blocks prerequisite completion while dependents remain; `CanComplete` uses the same reverse index. Existing coverage includes stale/completed prerequisite rejection, dependency-link failure retaining payload, multi-layer DAG ordering, fork/join DAG retries, cross-queue blocking, and registry invariant validation.
+- [ ] Run the adjacent HostAdapter cleanup regression group on Windows, including reentrant registration, failed/panicking cleanup retry, dependency-link failure, DAG ordering, cross-queue prerequisites, ledger consistency, and Host Close barrier behavior.
+- [ ] If that group passes, run the broader package suite and triage only user-reported failures; do not infer full-suite success from focused tests.
+- Validation boundary: focused reentrant regression pass is user-reported. Source audit was performed against `internal/interpreter/cleanup_dependency.go` and the existing `host_argument_test.go` cases. No assistant-local Go tests were run; CI/Actions were not inspected.
