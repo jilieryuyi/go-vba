@@ -20329,6 +20329,24 @@ func TestClassifyMutationReceiptFrameReadErrorPreservesOperationalFailures(t *te
 	}
 }
 
+func TestPortableReceiptJournalReaderRejectsSymlink(t *testing.T) {
+	if goruntime.GOOS == "linux" {
+		t.Skip("portable pathname receipt reader is not used on this platform")
+	}
+	root := t.TempDir()
+	target := filepath.Join(t.TempDir(), "outside.receipt")
+	if err := os.WriteFile(target, []byte("outside"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(root, "entry.receipt")
+	if err := os.Symlink(target, link); err != nil {
+		t.Skipf("symlink creation is unavailable: %v", err)
+	}
+	if _, err := readHostArgumentTransactionReceiptJournalFile(link); err == nil {
+		t.Fatal("portable receipt journal reader accepted a symlink")
+	}
+}
+
 func TestPortableTransactionStoreReaderRejectsSymlink(t *testing.T) {
 	if goruntime.GOOS == "linux" || goruntime.GOOS == "windows" {
 		t.Skip("portable pathname reader is not used on this platform")
