@@ -25,7 +25,7 @@ This section is the single active checklist. Dated entries below are retained as
 | P001 | P1 | Local toolchain / Git validation | 部分解除阻塞 | 40% |
 | P002 | P1 | Receipt Journal readers | 进行中 | 80% |
 | P003 | P1 | Recovery Epoch reader | 进行中 | 80% |
-| P004 | P1 | Recovery Lease Marker publish/read/removal | 进行中 | 90% |
+| P004 | P1 | Recovery Lease Marker publish/read/removal | 进行中 | 91% |
 
 - **P001 — Restore a verifiable local Go 1.26 Bash environment.** Goal: inspect the post-timeout local branch/worktree without overwriting user changes and execute project validation. Acceptance: local branch is confirmed as `main`; worktree ownership is understood; Go 1.26.5 is available; relevant tests and builds report real Bash exit codes. Go 1.26.5 is confirmed on the user's Windows host, but the local branch/worktree and full-suite result remain unreported. The assistant execution container is not a repository checkout and has Go 1.23.2 only.
 - **P002 — Harden Receipt Journal reads on Unix.** Goal: reject symlink/special-file substitution without blocking while retaining bounded frame validation. Acceptance: Linux and portable Unix regular-file, symlink, FIFO, frame-boundary and corruption tests pass; Unix cross-builds pass. Implementation and regression tests are present; runtime validation remains outstanding.
@@ -769,3 +769,13 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [x] Reuse the existing Unix marker tests for regular files, symlinks, FIFOs, size bounds, and removal identity checks; no test file was added.
 - [ ] Run the direct marker reader, root-relative marker reader, removal, and publication regressions on Go 1.26.5 for the affected Unix targets; then run the Unix cross-build matrix and the Windows suite.
 - Validation: source-only change review. No local checkout is available and the current Bash environment has Go 1.23.2, so no project tests, gofmt, or cross-build were executed. Do not mark P004 complete until runtime acceptance succeeds. CI/Actions were not inspected.
+
+
+## 2026-12-28 — Reject Linux recovery FIFO before quarantine read
+
+- [x] Reinspect the Linux-specific `removeRecoveryEntryAtRoot` implementation, distinct from the portable Unix implementation updated in the previous iteration.
+- [x] Found the same validation-order issue in the Linux quarantine path: it called `io.ReadAll` immediately after `file.Stat`, and only afterward checked `Mode().IsRegular()`. The descriptor was opened with `O_NONBLOCK`, so FIFO open was nonblocking, but a read was still attempted before rejecting the special file.
+- [x] Move the regular-file check directly after descriptor stat and before any content read. Reject non-regular entries without reading, while closing both the child file and pinned directory and preserving both close errors with `errors.Join`.
+- [x] Keep the existing Linux stale-marker FIFO regression in `host_argument_platform_linux_test.go`; it already verifies that stale cleanup rejects and preserves a FIFO entry. No new test file was created.
+- [ ] Run the Linux stale-marker FIFO, same-content replacement/quarantine, and marker reader regressions on Go 1.26.5, then the full suite and Unix cross-build matrix.
+- Validation: source review and GitHub commit only. No local repository checkout is available in this Bash environment; Go 1.23.2 does not satisfy the repository's Go 1.26 requirement. No tests, gofmt, or cross-builds were executed. CI/Actions were not inspected.
