@@ -20078,6 +20078,72 @@ func TestFileMutationReceiptStorePublicationFailureLeavesNoVisibleReceipt(t *tes
 	}
 }
 
+func TestFileMutationReceiptStoreCancellationAfterPublicationSyncsAndRetriesIdempotently(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "receipts")
+	store, err := OpenFileHostArgumentTransactionMutationReceiptStore(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "receipt-cancel-after-publication")
+	before, err := NewHostArgumentTransactionStateCondition(true, []byte("before"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	receipt := newFileReceiptForTest(t, request, HostArgumentTransactionMutationReceiptApplying, before)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	publishCalls := 0
+	store.publishLink = func(oldPath, newPath string) error {
+		publishCalls++
+		if err := os.Link(oldPath, newPath); err != nil {
+			return err
+		}
+		// Model cancellation after the immutable journal version is visible
+		// but before Save begins its mandatory directory durability step.
+		cancel()
+		return nil
+	}
+	syncCalls := 0
+	store.syncDirectory = func(string) error {
+		syncCalls++
+		return nil
+	}
+	if err := store.Save(ctx, request, receipt); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Save after publication cancellation error=%v; want context.Canceled", err)
+	}
+	if publishCalls != 1 || syncCalls != 1 {
+		t.Fatalf("publication/sync calls=%d/%d; want 1/1 despite cancellation", publishCalls, syncCalls)
+	}
+
+	got, err := store.Load(context.Background(), request, 1)
+	if err != nil {
+		t.Fatalf("load receipt published before cancellation: %v", err)
+	}
+	if !sameHostArgumentTransactionMutationReceipt(got, receipt) {
+		t.Fatalf("loaded receipt=%+v; want published receipt %+v", got, receipt)
+	}
+
+	// A caller resolving the ambiguous cancellation must retry the identical
+	// receipt. The retry only syncs the already-published version.
+	if err := store.Save(context.Background(), request, receipt); err != nil {
+		t.Fatalf("idempotent retry after cancellation: %v", err)
+	}
+	if publishCalls != 1 || syncCalls != 2 {
+		t.Fatalf("publication/sync calls after retry=%d/%d; want 1/2", publishCalls, syncCalls)
+	}
+	prefix, err := store.journalPrefix(request, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	versions, err := store.versions(prefix)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(versions) != 1 || versions[0] != 1 {
+		t.Fatalf("journal versions after cancellation retry=%v; want exactly [1]", versions)
+	}
+}
+
 func TestFileMutationReceiptStoreDirectorySyncFailureIsObservableAfterPublication(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "receipts")
 	store, err := OpenFileHostArgumentTransactionMutationReceiptStore(root)
