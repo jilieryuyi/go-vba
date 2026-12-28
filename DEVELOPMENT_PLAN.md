@@ -1,3 +1,19 @@
+## 2026-12-28 — Recovery gate cancellation and platform-lock follow-up audit
+
+- [x] Re-fetch the current `main` head and the committed recovery-gate implementation/tests before continuing; no newer local Windows diagnostic output is present in this session.
+- [x] Re-audit the complete gate acquisition lifecycle: registry reference increments/decrements, local semaphore ownership, opener failure, cancellation after open, OS-lock contention, cancellation after lock success, identity-validation failure, and idempotent gate close.
+- [x] Re-audit platform lock implementations: Unix uses non-blocking exclusive `flock`; Windows uses exclusive `LockFileEx` with fail-immediately semantics; unsupported targets return an explicit unsupported-platform error. Cancellation cleanup closes the descriptor, which releases any acquired OS lock.
+- [x] Confirm the two cancellation regressions remain in the existing `host_argument_test.go` and assert both descriptor closure and successful subsequent acquisition on the same path.
+- [ ] Run the focused cancellation regressions and the waiting-contender regression using Bash on the user's Windows checkout with Go 1.26.
+- [ ] Obtain the raw first-failure output from the existing Windows diagnostic script before changing toolchain/cache settings or modifying unrelated production code.
+- [ ] After the environment is verified, run focused gate tests, adjacent recovery-lease tests, and `go test ./... -json -timeout=300s`; preserve actual exit codes and complete output.
+
+Audit result: no additional production defect was established by this static review, so no speculative code change was made. The latest confirmed remote `main` commit remains `1d85c8026a0ec2866950ea496d4b628b6990fc8b`. Go 1.26 remains the module version. Local runtime verification is still blocked pending the Windows Git Bash diagnostics; no Go command was executed in this GitHub-only continuation. CI/Actions remain ignored.
+
+Progress remains unchanged: P001 Go toolchain/test-environment diagnosis 60%; P002 ParamArray and regression verification 75% (blocked on actual local test evidence).
+
+---
+
 ## 2026-12-27 — Continue from zero-output test failure handoff
 
 - [x] Re-read the current `main` head and confirm it is still `fc5f4f33e62dc95551eb51077d93a948cf8ad497`; no newer user diagnostic archive or raw test logs are available in this continuation.
