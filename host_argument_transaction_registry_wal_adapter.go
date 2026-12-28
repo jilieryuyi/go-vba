@@ -267,8 +267,11 @@ func (r *WALHostArgumentTransactionOperationRegistry) CompareAndTransitionWithFe
 	current, ok := r.operations[key]
 	if !ok { return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionOperationNotFound }
 	if current.Fingerprint != requestFingerprint { return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionFingerprintMismatch }
-	if current.State != expected { return current, ErrHostArgumentTransactionStateConflict }
+	// Check the fencing epoch before the expected state. A successor may
+	// advance both epoch and state; a delayed predecessor must still be
+	// classified as stale rather than as an ordinary state conflict.
 	if fencingEpoch != current.RecoveryFencingEpoch { return current, ErrHostArgumentTransactionMutationReceiptStaleEpoch }
+	if current.State != expected { return current, ErrHostArgumentTransactionStateConflict }
 	if current.State == HostArgumentTransactionResolutionCommitDecided { current.CommitDecisionRecorded = true }
 	if next == HostArgumentTransactionResolutionCommitDecided || next == HostArgumentTransactionResolutionCommitted { current.CommitDecisionRecorded = true }
 	if current.State != next { current.State = next }

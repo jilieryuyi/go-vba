@@ -1,3 +1,19 @@
+## 2026-12-28 — Prioritize WAL fencing epoch over state-conflict classification
+
+- [x] Record the user-reported full-suite result: outer runner exceeded 5m15s, exit 1, eight failures reported with only the latest three detailed. Do not infer the five omitted failures.
+- [x] Confirm `TestValidateHostArgumentTransactionRecoveryRequest/domain_leading_whitespace` is already fixed on remote main by commit `214fbe6e9bcde0f5d8b40c76d6741b258dd3c732`: the validator receives the original, untrimmed domain string. Its recurrence requires checking the user's local `HEAD` and whether the checkout contains that commit before changing code again.
+- [x] Confirm the WAL fencing classification defect: after the epoch-2 owner advances the record to `CommitDecided`, a delayed epoch-1 transition checked expected state first and could return a generic state conflict before checking its stale epoch.
+- [x] Reorder checks in `CompareAndTransitionWithFencingEpoch`: fingerprint first, fencing epoch second, expected state third. A predecessor is therefore rejected as stale once a successor has advanced the epoch, even when the successor also changed state.
+- [ ] Run the exact concurrent fencing regression on Go 1.26/Windows:
+  `go test . -run '^TestWALRegistryConcurrentHandlesFenceStaleRecoveryOwner$' -count=1 -v -timeout=60s`.
+- [ ] Run domain whitespace validation independently:
+  `go test . -run '^TestValidateHostArgumentTransactionRecoveryRequest$/^domain_leading_whitespace$' -count=1 -v -timeout=30s`.
+- [ ] Investigate WAL writer-lease acquisition timeout separately. The supplied truncated stack places the blocked goroutine in `os.Stat(filepath.Dir(lockPath))` inside `acquireHostArgumentTransactionWALWriterLeaseWithVerifier`, ultimately in Windows `GetFileAttributesEx`. The excerpt omits other goroutines and the rest of the stack; do not infer a deadlock or change filesystem coordination yet. Capture the complete goroutine dump, exact local HEAD, and Go version.
+- [ ] After focused cases pass, run the full suite and provide all eight failing test names/details if any recur. Go's 300s test timeout and outer 5m15s runner deadline remain distinct.
+- P001 remains 60%; P002 remains 75% pending Windows runtime verification. No runtime pass is claimed. CI/Actions remain excluded.
+
+---
+
 ## 2026-12-28 — Restore fail-closed behavior for unexpectedly missing recovery lease markers
 
 - [x] Record the user-reported focused Bash result: `go test . -run 'RecoveryLease|RecoveryTemp' -count=1 -v -timeout=180s` failed after 68.262s; `TestMutationBatchRecoveryLeaseReleaseRejectsUnexpectedMissingMarker` observed `Release() == nil` where a stale-epoch error is required.
