@@ -20915,3 +20915,6 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [ ] Continue isolating `TestHostAdapterCloseRetriesCloneTokenAfterReentrantDependentRegistration`; do not change Close/token lifecycle until the dependency registry's in-flight edge semantics are verified.
 - Remote commits: `caff2caffe514c77d6a52c72410a2efba67cdfa0` (Windows file identity), `842f53543f92518008f4dfacb0bf8b97707abd1e` (Windows WAL marker open/removal), and `4fda1d60872227977186a1a53ff025154f7ecc2a` (WAL/staging test fixtures).
 - Validation boundary: the clean working-tree and test failure reports are user-reported. Source and test edits were made through the GitHub repository interface on the sole `main` branch; no Go tests or cross-compilation were run by the assistant. CI/Actions were not inspected.
+
+- [x] Follow-up fixture review caught and fixed an incomplete first edit: both staging tests now use the valid marker helper, which returns the marker path for post-cleanup assertions. The published-payload case also verifies that the stale marker itself is removed.
+- Remote follow-up test commit: `0aa9e75e9edaaaa9aec1177a120dfe17b3aab418`.
