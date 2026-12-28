@@ -2565,3 +2565,11 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [ ] Run the expanded decoder test together with the three stale-cleanup/Release integration regressions on Go 1.26.5; the reported integration pass occurred before this latest zero-timestamp change and does not verify the newly added cases.
 - [ ] Continue P001/P002/P003/P004 platform and full-suite acceptance gates; no Unix runtime or cross-build acceptance is implied by these Windows-targeted test results.
 - Validation: production and test changes were reviewed remotely and committed to `main`; no local tests were executed in this environment. CI/Actions were not inspected.
+
+## 2026-12-28 — Preserve combined receipt publication failures
+
+- [x] Record user-reported Go 1.26.5 result: `TestFileRecoveryLeaseReceiptPublicationPropagatesPublisherError` passed (exit 0). This is a targeted test, not full-suite acceptance.
+- [x] Extend the existing publisher-error regression to inject a publisher failure and a recovery-gate close failure in the same call; assert `errors.Is` can identify both causes and that the publisher ran exactly once for that invocation.
+- [x] Reset the injected gate closer before deferred lease release so the test isolates the combined-error contract without contaminating cleanup.
+- [ ] Run `TestFileRecoveryLeaseReceiptPublicationPropagatesPublisherError` and `TestRecoveryLeaseGateCloseErrorsPropagateFromValidationAndReceiptPublication` on Go 1.26.5. The reported pass predates this combined-failure assertion.
+- Validation: test source reviewed and committed to `main`; no local Go test was executed in this environment. CI/Actions were not inspected.
