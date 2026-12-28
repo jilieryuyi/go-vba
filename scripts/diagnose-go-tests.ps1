@@ -312,6 +312,37 @@ if ($failedStages.Count -gt 0) {
     $summaryLines += ""
     $summaryLines += "FIRST_FAILED_STAGE=none"
 }
+
+# Classify missing Go build-cache artifacts separately from package/test failures.
+# A missing cache archive can produce cascading standard-library type errors
+# (for example reflect's internal ABI types); those are not reliable evidence
+# of a source-level incompatibility until the cache is rebuilt successfully.
+$cacheFailureEvidence = @()
+foreach ($stage in $failedStages) {
+    foreach ($logPath in @($stage.Stdout, $stage.Stderr)) {
+        if (Test-Path -LiteralPath $logPath) {
+            $logText = Get-Content -Raw -LiteralPath $logPath -ErrorAction SilentlyContinue
+            if ($logText -match '(?is)could not import .*?open .*?gocache.*?-d:.*?(The system cannot find|cannot find the path)') {
+                $cacheFailureEvidence += $stage.Name
+                break
+            }
+        }
+    }
+}
+if ($cacheFailureEvidence.Count -gt 0) {
+    $summaryLines += ""
+    $summaryLines += "FAILURE_CLASS=GO_BUILD_CACHE_ARTIFACT_MISSING"
+    $summaryLines += "FAILURE_INTERPRETATION=Go could not open one or more cached package archives; follow-on standard-library type errors may be cascading."
+    $summaryLines += ("CACHE_FAILURE_STAGES={0}" -f (($cacheFailureEvidence | Select-Object -Unique) -join ","))
+    $summaryLines += ("ORIGINAL_GOCACHE={0}" -f $script:OriginalGoCache)
+    $summaryLines += "NEXT_CHECK=Repeat the failing command with a new empty GOCACHE. If it passes, investigate deletion, cleanup, antivirus/quarantine, filesystem, or concurrent cache writers affecting the original cache."
+} elseif ($failedStages.Count -gt 0) {
+    $summaryLines += ""
+    $summaryLines += "FAILURE_CLASS=UNCLASSIFIED"
+} else {
+    $summaryLines += ""
+    $summaryLines += "FAILURE_CLASS=NONE"
+}
 $summaryLines | Set-Content -Encoding UTF8 $summaryPath
 Write-Host ("Diagnostic summary: {0}" -f $summaryPath)
 if ($failedStages.Count -gt 0) {
