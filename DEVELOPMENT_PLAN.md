@@ -708,3 +708,13 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [ ] Obtain the exact Windows Bash output for `go test . -run '^TestWindowsPinnedDirectoryCloseStages$' -count=1 -v -timeout=60s`. Do not alter handle flags, close order, or replace the pinned-root reader speculatively before this stage evidence is available.
 - [ ] Then rerun `go test . -run '^TestFileRecoveryLeaseFencedReceiptJournalReopenRetriesDirectorySyncWithoutDuplicateVersion$' -count=1 -v -timeout=120s`, followed by the full package suite with an outer Bash timeout longer than the Go timeout.
 - Validation: remote source inspection only; no Bash tests or cross-builds executed. CI/Actions remain excluded.
+
+
+## 2026-12-28 — Add stage-level callbacks to the Windows Recovery Epoch close probe
+
+- [x] Keep the public/internal production entry point `readRecoveryEpochFileAtRecoveryRoot` behavior unchanged: it delegates to a private helper with both close callbacks bound to `os.File.Close`.
+- [x] Extract the existing reader body into `readRecoveryEpochFileAtRecoveryRootWithClose`. It rejects missing close callbacks, preserves pinned-directory and relative-child opens, preserves the 9-byte read limit, joins close errors, and retains LIFO close order (child file first, parent directory second).
+- [x] Upgrade the Windows `read-recovery-epoch-through-pinned-root` probe to log immediately before and after each real production close callback. The final log now distinguishes a child-handle close stall from a parent-directory close stall.
+- [ ] Run `go test . -run '^TestWindowsPinnedDirectoryCloseStages$' -count=1 -v -timeout=60s` on the affected Windows Git Bash host and capture the last stage log.
+- [ ] Run the focused receipt retry regression and then the full Go test suite after the Windows probe result is known.
+- Validation: inspected the exact GitHub commit diffs and verified only the intended reader and Windows test files changed in these two code commits. No local Bash execution or Windows runtime validation is available in this session; do not mark the new probe as passed. CI/Actions remain excluded.
