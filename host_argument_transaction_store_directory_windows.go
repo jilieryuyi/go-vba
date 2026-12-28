@@ -183,7 +183,12 @@ func sameWindowsTransactionStoreFileIdentity(expected, actual os.FileInfo) bool 
 	if !expectedOK || !actualOK {
 		return false
 	}
-	return expectedData.CreationTime == actualData.CreationTime
+	// Some Windows filesystems can recycle a file ID within the same
+	// creation-time tick. The marker protocol never mutates a published marker,
+	// so require its immutable size and last-write timestamp to match too.
+	return expectedData.CreationTime == actualData.CreationTime &&
+		expectedData.LastWriteTime == actualData.LastWriteTime &&
+		expected.Size() == actual.Size()
 }
 
 func openHostArgumentTransactionStoreDirectoryPlatform(root string, expected os.FileInfo) (*os.File, error) {
