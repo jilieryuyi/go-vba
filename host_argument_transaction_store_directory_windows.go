@@ -286,6 +286,7 @@ func readHostArgumentTransactionStoreFile(root string, expected os.FileInfo, nam
 	if !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("govba: Windows transaction store entry %q is not regular", name)
 	}
+	if maxBytes > 0 { return readLimitedTransactionStoreFile(file, maxBytes) }
 	return io.ReadAll(file)
 }
 
