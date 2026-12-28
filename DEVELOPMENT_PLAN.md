@@ -2556,3 +2556,12 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [x] Extend the existing decoder regression test with unsupported version, missing/blank verification, malformed and uppercase digest, invalid timestamp, and noncanonical UTC-offset timestamp cases. The valid fixture now uses a real 64-character lowercase digest.
 - [ ] Run the expanded decoder test and stale-cleanup/release integration regressions on Go 1.26.5, then the complete suite. The user-reported pass predates these new semantic assertions and does not validate this latest edit.
 - Validation: source and test changes reviewed through the GitHub repository API and committed to `main`; no local Go test was executed in this environment. CI/Actions were not inspected.
+
+## 2026-12-28 — Extend stale recovery audit semantic boundary tests
+
+- [x] Record user-reported Go 1.26.5 integration results: `TestRecoveryLeaseReleaseRejectsTamperedStaleCleanupAudit`, `TestVerifiedStaleLeaseCleanupWaitsForInFlightReceiptPublication`, and `TestMutationBatchRecoveryLeaseReleaseRejectsUnexpectedMissingMarker` all passed (exit 0). These are targeted integration regressions, not a full-suite result.
+- [x] Tighten audit timestamp validation to reject the zero `time.Time` value in addition to malformed and noncanonical UTC RFC3339Nano encodings.
+- [x] Extend the existing decoder test with missing domain, operation ID, fingerprint, and zero-timestamp cases. Preserve the existing valid audit fixture and malformed-input cases.
+- [ ] Run the expanded decoder test together with the three stale-cleanup/Release integration regressions on Go 1.26.5; the reported integration pass occurred before this latest zero-timestamp change and does not verify the newly added cases.
+- [ ] Continue P001/P002/P003/P004 platform and full-suite acceptance gates; no Unix runtime or cross-build acceptance is implied by these Windows-targeted test results.
+- Validation: production and test changes were reviewed remotely and committed to `main`; no local tests were executed in this environment. CI/Actions were not inspected.
