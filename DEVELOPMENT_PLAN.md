@@ -21003,3 +21003,12 @@ go test . -run '(?i)(cleanup|dependent|dependency|CloneTokenAfterReentrant)' -co
   - `be356577b99c658243f046b18e7384d23ba0a65e` — accept `io.ErrUnexpectedEOF` for explicitly verified interrupted WAL lease markers.
   - `ed4305f0a0c146a1b54a30907143781caf43bcf0` — derive the WAL snapshot temp-file test glob from the fixture path.
 - Validation boundary: the seven failures and three platform skips are user-reported. The fixes were made by remote source/test inspection and GitHub commits; no Go tests were run in the assistant environment. CI/Actions were not inspected.
+
+
+## 2026-12-29 — Cleanup/dependency regression group passes on Windows
+
+- [x] User ran `go test . -run '(?i)(cleanup|dependent|dependency|CloneTokenAfterReentrant)' -count=1 -v -timeout=240s` on Windows / Go 1.26.5. The package command returned `PASS` (`ok github.com/jilieryuyi/go-vba 16.195s`); every selected test that ran passed, including the previously failing cross-queue Clone Rollback / Stage dependency cases, Host cleanup DAG draining, WAL snapshot temp cleanup reporting, and explicitly verified truncated WAL lease-marker cleanup.
+- [x] Three directory-replacement tests were skipped because the Windows filesystem in the user's environment does not permit renaming an open/pinned directory. These are environment-specific skips, not failures; the remaining selected tests passed.
+- [ ] Expand validation to the complete root package with `go test . -count=1 -timeout=300s`. If the outer command runner times out, split the package by stable test-name prefixes and preserve the exact failed output.
+- [ ] After the root package passes, validate all packages with `go test ./... -count=1 -timeout=300s`, subject to the previously observed outer wrapper timeout; do not reinterpret a wrapper timeout as a Go test assertion failure.
+- Validation boundary: this passing result is user-reported. No Go tests were executed in the assistant environment. CI/Actions were not inspected.
