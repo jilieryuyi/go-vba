@@ -20950,3 +20950,21 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [ ] Run the adjacent HostAdapter cleanup regression group on Windows, including reentrant registration, failed/panicking cleanup retry, dependency-link failure, DAG ordering, cross-queue prerequisites, ledger consistency, and Host Close barrier behavior.
 - [ ] If that group passes, run the broader package suite and triage only user-reported failures; do not infer full-suite success from focused tests.
 - Validation boundary: focused reentrant regression pass is user-reported. Source audit was performed against `internal/interpreter/cleanup_dependency.go` and the existing `host_argument_test.go` cases. No assistant-local Go tests were run; CI/Actions were not inspected.
+
+
+
+## 2026-12-29 — Correct the adjacent cleanup regression selector
+
+- [x] Record the user's latest command result accurately: `git pull --ff-only` reported already up to date, but the cleanup/dependency `go test` command reported `testing: warning: no tests to run`. Exit status 0 therefore did not execute or validate any regression test.
+- [x] Inspect the actual test declarations in `host_argument_test.go`. The previous expression began with `Test.`, which consumes only one character after `Test` before requiring a cleanup-related substring; real test names generally have a longer type/name prefix there, so the expression matched none.
+- [x] Reconfirm the adjacent suite includes reentrant HostAdapter cleanup, dependent Stage retention when dependency linking fails, multi-layer and fork/join dependency DAG retries, transitive cross-queue cleanup, dependency-edge ownership validation, and Host Close barrier regressions.
+- [ ] Re-run the adjacent regression group with the corrected selector below. Do not mark the group passed unless the output shows tests actually ran and passed.
+- [ ] If the corrected group passes, proceed to a broader package test; if it fails, capture and fix the concrete failing case before widening validation.
+- Next user-side Bash validation command:
+  ```bash
+git pull --ff-only
+
+go test . -run '(?i)^Test.*(cleanup|dependent|dependency|CloneTokenAfterReentrant).*$' -count=1 -v -timeout=240s
+```
+
+- Validation boundary: the no-tests-to-run result is user-reported. The test-name audit is based on the current `main` source. No Go tests were run by the assistant; CI/Actions were not inspected.
