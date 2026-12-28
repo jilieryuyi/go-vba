@@ -16550,3 +16550,14 @@ Progress remains evidence-based: P001 — 60%, 进行中 (the user reports `go v
 - [ ] Run go test . -run '^TestFileMutationReceiptStoreDetectsJournalCorruption$' -count=1 -v -timeout=45s alone. If it hangs again, capture the complete goroutine dump and establish whether the root is local NTFS, network/synced storage, filesystem filter/AV interference, or a handle/enumeration issue. Include the full ReadDir caller and all other goroutines; do not infer a cause from the one blocked syscall.
 - [ ] Run the focused receipt-store journal tests and recovery-lease lifecycle tests, then resume the outstanding WAL fencing/checkpoint/process-crash regressions. Full suite only after isolated failures are resolved.
 - The failures and timeout are user-reported. Production change above was committed through remote GitHub source editing; no Go tests were executed in this assistant environment. CI/Actions remain excluded.
+
+
+## 2026-12-28 — Recovery lease cleanup durability regression group passes
+
+- [x] Record user-reported passing Bash test group (exit 0): go test . -run '^(TestRecoveryLeaseOrphanTempCleanupRetriesDirectorySyncAfterUnlink|TestRecoveryLeaseAcquireUsesInjectedDirectorySyncBoundary|TestRecoveryLeaseEpochSyncFailureConsumesEpochWithoutPublishingLease|TestRecoveryLeaseCleanupRemovesOnlyOperationEpochTemps)$' -count=1 -v -timeout=120s.
+- [x] Mark the focused orphan-temp cleanup retry, injected directory-sync boundary, epoch-consumption-on-sync-failure, and operation-epoch-scoped cleanup checks as passing in the user's environment.
+- [ ] Continue validating the latest predecessor Release fencing fix together with unexpected missing-marker handling: run go test . -run '^(TestMutationBatchRecoveryLeaseReleaseRejectsUnexpectedMissingMarker|TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover)$' -count=1 -v -timeout=90s.
+- [ ] Isolate the Windows receipt journal enumeration timeout: run go test . -run '^TestFileMutationReceiptStoreDetectsJournalCorruption$' -count=1 -v -timeout=45s and preserve the complete timeout dump if it recurs.
+- [ ] Add/confirm a Windows-specific marker-publication test that exercises the production handle-relative unlink failure path; generic helper coverage is not sufficient.
+- [ ] Resume the outstanding WAL stale-owner fencing, concurrent checkpoint convergence, concurrent reader, and process-crash-after-snapshot-publication regressions. Do not infer their status from lease cleanup passes.
+- The passing test result is user-reported; no Go tests were executed in this assistant environment. No production source changed in this continuation. CI/Actions remain excluded.
