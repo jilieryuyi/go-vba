@@ -2593,7 +2593,7 @@ func TestNativeAutomationSafeArrayTransferHandsOffDestructionToVariantClear(t *t
 
 	const pointer = uintptr(0xabc400)
 	safeArrayCreateCall = func(_, _ uintptr, _ unsafe.Pointer) (uintptr, error) { return pointer, nil }
-	destroyCalls, clearCalls := 0, 0
+	destroyCalls, clearCalls, temporaryClears := 0, 0, 0
 	safeArrayDestroyCall = func(got uintptr) uintptr {
 		if got != pointer { t.Fatalf("SafeArrayDestroy pointer=%#x, want %#x", got, pointer) }
 		destroyCalls++
@@ -2607,8 +2607,16 @@ func TestNativeAutomationSafeArrayTransferHandsOffDestructionToVariantClear(t *t
 		return 0
 	}
 	variantClearCall = func(raw unsafe.Pointer) uintptr {
-		clearCalls++
 		layout := (*nativeVARIANTARGLayout)(raw)
+		if layout.vt == uint16(AutomationVTI4) {
+			// SafeArrayPutElement copies the scalar VARIANT; the construction
+			// scope then clears its temporary source value independently.
+			temporaryClears++
+			layout.vt = uint16(AutomationVTEmpty)
+			clear(layout.unionBytes())
+			return 0
+		}
+		clearCalls++
 		if layout.vt != uint16(AutomationVTArray|AutomationVTVariant) {
 			t.Fatalf("transferred VARIANT VARTYPE=%#x", layout.vt)
 		}
@@ -2633,7 +2641,7 @@ func TestNativeAutomationSafeArrayTransferHandsOffDestructionToVariantClear(t *t
 	variant.vt = uint16(AutomationVTArray|AutomationVTVariant)
 	binary.LittleEndian.PutUint64(variant.unionBytes(), uint64(transferred))
 	if hr := variantClearCall(unsafe.Pointer(&variant)); int32(uint32(hr)) < 0 { t.Fatalf("VariantClear HRESULT=%#x", uint32(hr)) }
-	if destroyCalls != 1 || clearCalls != 1 { t.Fatalf("after VariantClear: destroy=%d clear=%d", destroyCalls, clearCalls) }
+	if destroyCalls != 1 || clearCalls != 1 || temporaryClears != 1 { t.Fatalf("after VariantClear: destroy=%d transferred clear=%d temporary clears=%d", destroyCalls, clearCalls, temporaryClears) }
 	if err := scope.Close(); err != nil { t.Fatalf("scope.Close after ownership transfer: %v", err) }
 	if err := array.Close(); err != nil { t.Fatalf("wrapper Close after ownership transfer: %v", err) }
 	if destroyCalls != 1 { t.Fatalf("SAFEARRAY destroyed %d times, want exactly once", destroyCalls) }
