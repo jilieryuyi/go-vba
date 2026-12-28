@@ -15924,3 +15924,58 @@ Then provide the complete output of `go version`, `go env GOROOT GOTOOLDIR GOENV
 - P002 — Interpreter / ParamArray and recent regression verification: 75%, blocked before test execution.
 
 No production or test source changes were made for this report. This GitHub-only session cannot inspect or repair the user's Windows Go installation and cannot execute local Bash/Go tests. CI/Actions remain ignored.
+
+
+## 2026-12-28 — Full-suite build still cannot resolve the standard package errors
+
+### New failure evidence
+- [x] Record command: `go test ./... -count=1 -json -timeout=300s`.
+- [x] Record the same root standard-library resolution failure: `bytes/buffer.go` imports `errors`, but the Go command reports `package errors is not in std (C:\\Program Files\\Go\\src\\errors)`.
+- [x] Confirm the same failure fans out across the root package and nine internal packages (`internal/ast`, `interpreter`, `lexer`, `parser`, `project`, `runtime`, `semantic`, `source`, and `token`); these are cascading package setup errors, not nine independent project defects.
+- [x] No test body or assertion is reached; no project source change is justified by this output.
+- [x] The report again does not include the requested `go version`, `go env`, directory-presence checks, or isolated-cache path. Do not interpret another default-cache test run as environment diagnosis.
+
+### Repository-side review
+- [x] Confirm `go.mod` still declares Go 1.23 and only the expected `golang.org/x/sys v0.28.0` dependency; no module-version/dependency change is warranted from this output.
+- [x] Keep this failure classified under P001 (local Go toolchain/environment), not as a regression in P002.
+
+### Required next action
+Do not run another full test command until the following read-only Git Bash diagnostic is supplied. It deliberately prints the selected executable and PATH in addition to GOROOT, which are needed to identify mixed Go installations:
+
+```bash
+set -u
+printf '%s\\n' '--- executable resolution ---'
+type -a go
+command -v go
+where.exe go 2>/dev/null || true
+printf 'PATH=%s\\n' "$PATH"
+
+printf '%s\\n' '--- selected toolchain ---'
+go version
+go env GOROOT GOTOOLDIR GOENV GOFLAGS GOCACHE GOPATH GOTOOLCHAIN GOOS GOARCH
+
+goroot="$(go env GOROOT)"
+printf 'GOROOT=%s\\n' "$goroot"
+for rel in src/errors src/bytes src/reflect src/internal/goos src/internal/chacha8rand src/internal/asan src/unicode/utf8; do
+  if [ -d "$goroot/$rel" ]; then
+    printf 'PRESENT %s\\n' "$goroot/$rel"
+  else
+    printf 'MISSING %s\\n' "$goroot/$rel"
+  fi
+done
+
+printf '%s\\n' '--- go list standard package probe ---'
+set +e
+go list -e -f '{{.ImportPath}} | {{.Dir}} | {{.Error}}' errors bytes reflect internal/goos
+probe_exit=$?
+printf 'go list exit=%s\\n' "$probe_exit"
+exit 0
+```
+
+The output is required before any further repository-code work. If `type -a go` / `where.exe go` shows multiple installations, align PATH and GOROOT to one installation. If the listed directories are missing, reinstall Go from the official distribution. If directories exist but `go list errors` still says it is not in std, inspect GOENV/GOFLAGS and toolchain selection; only after that should the isolated-cache compile-only probe be repeated. Preserve the existing `D:\\gocache`.
+
+### Progress
+- P001 — Go toolchain / test diagnostics: 60%, 进行中; repeated standard-library resolution failure is stable; executable/PATH/GOROOT/GOENV inspection is outstanding.
+- P002 — Interpreter / ParamArray and recent regression verification: 75%, blocked before test execution.
+
+No production or test source changes were made. This GitHub-only session cannot inspect the user's Windows installation or execute Bash/Go tests. CI/Actions remain ignored.
