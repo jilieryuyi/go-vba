@@ -42,6 +42,23 @@ func readHostArgumentTransactionMutationReceiptFrame(reader io.Reader) ([]byte, 
 	return data, nil
 }
 
+// classifyHostArgumentTransactionMutationReceiptFrameReadError preserves
+// operational failures while treating a missing or oversized immutable journal
+// frame as corruption. In particular, root replacement and permission errors
+// must remain distinguishable from malformed persisted data.
+func classifyHostArgumentTransactionMutationReceiptFrameReadError(version uint64, readErr error) error {
+	if errors.Is(readErr, ErrHostArgumentTransactionStoreRootUnavailable) ||
+		errors.Is(readErr, ErrHostArgumentTransactionStoreRootReplaced) ||
+		errors.Is(readErr, os.ErrPermission) {
+		return fmt.Errorf("govba: read receipt journal version %d: %w", version, readErr)
+	}
+	var pathErr *os.PathError
+	if errors.As(readErr, &pathErr) && !errors.Is(pathErr.Err, os.ErrNotExist) {
+		return fmt.Errorf("govba: read receipt journal version %d: %w", version, readErr)
+	}
+	return fmt.Errorf("%w: read journal version %d: %v", ErrHostArgumentTransactionMutationReceiptCorrupt, version, readErr)
+}
+
 type FileHostArgumentTransactionMutationReceiptStore struct {
 	root string
 	rootIdentity os.FileInfo
@@ -199,7 +216,9 @@ func (s *FileHostArgumentTransactionMutationReceiptStore) readJournal(prefix str
 	var previous HostArgumentTransactionMutationReceipt
 	for i, version := range versions {
 		data, readErr := readHostArgumentTransactionStoreFileLimited(s.root, s.rootIdentity, filepath.Base(receiptJournalPath(prefix, version)), hostArgumentTransactionMutationReceiptMaxFrameBytes)
-		if readErr != nil { return HostArgumentTransactionMutationReceipt{}, 0, fmt.Errorf("%w: read journal version %d: %v", ErrHostArgumentTransactionMutationReceiptCorrupt, version, readErr) }
+		if readErr != nil {
+			return HostArgumentTransactionMutationReceipt{}, 0, classifyHostArgumentTransactionMutationReceiptFrameReadError(version, readErr)
+		}
 		current, decodeErr := decodeHostArgumentTransactionMutationReceipt(data, request, sequence)
 		if decodeErr != nil { return HostArgumentTransactionMutationReceipt{}, 0, decodeErr }
 		if i == 0 {
@@ -311,7 +330,7 @@ func (s *FileHostArgumentTransactionMutationReceiptStore) Save(ctx context.Conte
 		if errors.Is(publishErr, os.ErrExist) {
 			existing, readErr := readHostArgumentTransactionStoreFileLimited(s.root, s.rootIdentity, filepath.Base(target), hostArgumentTransactionMutationReceiptMaxFrameBytes)
 			if readErr != nil {
-				return fmt.Errorf("%w: read concurrent receipt: %v", ErrHostArgumentTransactionMutationReceiptCorrupt, readErr)
+				return classifyHostArgumentTransactionMutationReceiptFrameReadError(nextVersion, readErr)
 			}
 			if string(existing) == string(encoded) {
 				return s.syncRoot()
