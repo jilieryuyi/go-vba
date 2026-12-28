@@ -619,7 +619,7 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [x] User-reported Windows Go 1.26.5 Bash result: `go test . -run '^TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover
 - Validation: user-reported local Bash test passed (exit 0); no test was run in the assistant environment. CI/Actions excluded.
  -count=1 -v -timeout=60s` passed (exit 0). The predecessor lease's stale-epoch rejection and successor marker preservation regression passes independently.
-- [ ] Run both stale-owner tests together in one invocation to verify they remain stable in the same package process. Neither independent pass resolves the earlier package-wide timeout or establishes a full-suite pass.
+- [x] User-reported Windows Go 1.26.5 Bash result: `go test . -run '^(TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary|TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover)
 - Validation: user-reported local Bash test passed (exit 0); no test was run in the assistant environment. CI/Actions excluded.
 
 
@@ -628,4 +628,24 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [x] Record the user-reported Bash result under Go 1.26.5 Windows: `go test . -run '^TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover$' -count=1 -v -timeout=60s` passed with exit 0.
 - [x] Confirm this independently validates that a previous lease owner is rejected after takeover and cannot disturb the successor's lease marker.
 - [ ] Run this test together with `TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary` in a single package invocation; then continue with the outstanding Windows pinned-directory close isolation and Unix runtime/cross-build validation.
+- Validation: user-reported local Bash test passed (exit 0); no test was run in the assistant environment. CI/Actions excluded.
+ -count=1 -v -timeout=120s` passed (exit 0). Both stale-owner regressions also pass together in one package process.
+- [ ] Re-run the full package suite with an outer command timeout greater than the Go `-timeout`; the two focused passes do not resolve the earlier package-wide timeout or establish a full-suite pass.
+- Validation: user-reported local Bash test passed (exit 0); no test was run in the assistant environment. CI/Actions excluded.
+
+
+## 2026-12-28 — Record predecessor lease takeover regression pass
+
+- [x] Record the user-reported Bash result under Go 1.26.5 Windows: `go test . -run '^TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover$' -count=1 -v -timeout=60s` passed with exit 0.
+- [x] Confirm this independently validates that a previous lease owner is rejected after takeover and cannot disturb the successor's lease marker.
+- [ ] Run this test together with `TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary` in a single package invocation; then continue with the outstanding Windows pinned-directory close isolation and Unix runtime/cross-build validation.
+- Validation: user-reported local Bash test passed (exit 0); no test was run in the assistant environment. CI/Actions excluded.
+
+
+## 2026-12-28 — Record combined stale-owner fencing regressions pass
+
+- [x] Record the user-reported Go 1.26.5 Windows Bash result: `go test . -run '^(TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary|TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover)$' -count=1 -v -timeout=120s` passed with exit 0.
+- [x] Confirm both independent stale-owner tests pass together in one package process, covering atomic Host-boundary fencing and predecessor lease rejection after takeover.
+- [ ] Continue isolating the separate Windows pinned-directory/epoch-handle close timeout. The combined fencing pass is scoped to these two tests and is not a full-package pass.
+- [ ] Re-run `go test ./... -json -timeout=300s` only with an outer Bash command timeout comfortably above 5m15s, after the local branch/worktree state is confirmed.
 - Validation: user-reported local Bash test passed (exit 0); no test was run in the assistant environment. CI/Actions excluded.
