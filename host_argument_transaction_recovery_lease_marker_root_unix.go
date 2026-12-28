@@ -14,7 +14,7 @@ import (
 // readRecoveryLeaseMarkerAtRoot pins the verified store directory before
 // resolving the marker entry. This prevents a pathname replacement of the
 // store root from redirecting the read after validation.
-func readRecoveryLeaseMarkerAtRoot(root string, expected os.FileInfo, name string) ([]byte, error) {
+func readRecoveryLeaseMarkerAtRoot(root string, expected os.FileInfo, name string) (data []byte, retErr error) {
 	if err := validateHostArgumentTransactionStoreEntryName(name); err != nil {
 		return nil, err
 	}
@@ -26,7 +26,11 @@ func readRecoveryLeaseMarkerAtRoot(root string, expected os.FileInfo, name strin
 	if err != nil {
 		return nil, err
 	}
-	defer dir.Close()
+	defer func() {
+		if closeErr := dir.Close(); closeErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: close recovery marker root directory: %w", closeErr))
+		}
+	}()
 
 	dirInfo, err := dir.Stat()
 	if err != nil {
