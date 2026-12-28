@@ -33174,7 +33174,7 @@ func TestStagingWriterMarkerRemovalRejectsReplacedRootIdentity(t *testing.T) {
 }
 
 
-func writeVerifiedStaleStagingWriterMarkerForTest(t *testing.T, root string) {
+func writeVerifiedStaleStagingWriterMarkerForTest(t *testing.T, root string) string {
 	t.Helper()
 	marker := hostArgumentTransactionStagingWriterMarker{
 		Version: 1,
@@ -33191,11 +33191,12 @@ func writeVerifiedStaleStagingWriterMarkerForTest(t *testing.T, root string) {
 	if err := os.WriteFile(path, data, 0600); err != nil {
 		t.Fatal(err)
 	}
+	return path
 }
 
 func TestVerifiedStaleStagingLeaseRecoversOrphanTempsOnly(t *testing.T) {
 	root := t.TempDir()
-	writeVerifiedStaleStagingWriterMarkerForTest(t, root)
+	marker := writeVerifiedStaleStagingWriterMarkerForTest(t, root)
 	orphan := filepath.Join(root, ".govba-stage-"+strings.Repeat("b", 32)+".tmp")
 	if err := os.WriteFile(orphan, []byte("partial staging envelope"), 0600); err != nil { t.Fatal(err) }
 	unrelated := filepath.Join(root, "operator-notes.txt")
@@ -33218,13 +33219,15 @@ func TestVerifiedStaleStagingLeaseRecoversOrphanTempsOnly(t *testing.T) {
 
 func TestVerifiedStaleStagingLeaseDoesNotRemovePublishedPayload(t *testing.T) {
 	root := t.TempDir()
-	marker := filepath.Join(root, ".govba-staging.writer-lock")
-	if err := os.WriteFile(marker, []byte("crash-left partial lease marker"), 0600); err != nil { t.Fatal(err) }
+	marker := writeVerifiedStaleStagingWriterMarkerForTest(t, root)
 	published := filepath.Join(root, strings.Repeat("a", 64)+".stage")
 	payload := []byte("published and durable payload")
 	if err := os.WriteFile(published, payload, 0600); err != nil { t.Fatal(err) }
 	if err := RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease(root, "test harness verified writer process exited"); err != nil {
 		t.Fatal(err)
+	}
+	if _, err := os.Stat(marker); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("stale writer marker remains: %v", err)
 	}
 	got, err := os.ReadFile(published)
 	if err != nil || string(got) != string(payload) {
