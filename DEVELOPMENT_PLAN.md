@@ -43,4 +43,15 @@ This section is the single active checklist. Dated entries below are retained as
 
 ---
 
+## 2026-12-28 — Tighten portable epoch-reader regression scope
+
+- [x] Inspect the existing `TestRecoveryEpochReadUsesOpenedRootAndRejectsSymlink` and `TestRecoveryEpochReadRejectsReplacementRootIdentity` coverage in `host_argument_test.go`: they verify regular-file reads, symlink rejection, and replacement-root identity, but do not exercise FIFO/special-file substitution or the Lstat-to-open race.
+- [x] Confirm the generic `readRecoveryEpochFile` implementation uses `os.Lstat`, then blocking `os.Open`, then descriptor `Stat`/`SameFile`, and only afterward performs a 9-byte bounded read. Therefore the size bound does not mitigate a FIFO blocking during `Open`.
+- [x] Distinguish the platform paths: Linux and Windows route through their own descriptor-relative implementations; the `!linux && !windows` path delegates to the generic pathname reader. The concern is specifically the portable fallback and any other caller of the generic helper, not the Linux/Windows specialized reader.
+- [ ] Add a fallback-target FIFO test that runs the reader in a subprocess with a hard timeout (avoid leaking a permanently blocked goroutine); include replacement-race coverage if a deterministic injection seam can be introduced without weakening production behavior.
+- [ ] Decide per supported fallback OS whether a native nonblocking/no-follow implementation can be provided; otherwise document the residual race as a platform limitation rather than asserting that `Lstat`/`SameFile` closes it.
+- Validation status: source inspection only; no Go 1.26 runtime tests or cross-builds executed in this environment. CI/Actions remain excluded.
+
+---
+
 ## Latest source-review notes (2026-12-28)
