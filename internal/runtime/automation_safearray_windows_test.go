@@ -3090,8 +3090,20 @@ func TestNativeAutomationSafeArrayTransferReservationWinsConcurrentClose(t *test
 		runtime.Gosched()
 	}
 
-	if err := array.Close(); !errors.Is(err, ErrAutomationResourceCleanupInProgress) {
-		t.Fatalf("concurrent Close error=%v, want cleanup-in-progress", err)
+	// An independent Close caller waits for the transfer reservation to
+	// finish. Run it asynchronously: blocking here would prevent this test
+	// from releasing the Element read that TransferToVariant is draining.
+	closeStarted := make(chan struct{})
+	closeDone := make(chan error, 1)
+	go func() {
+		close(closeStarted)
+		closeDone <- array.Close()
+	}()
+	<-closeStarted
+	select {
+	case err := <-closeDone:
+		t.Fatalf("concurrent Close returned before the transfer reservation drained: %v", err)
+	case <-time.After(20 * time.Millisecond):
 	}
 	if got := array.Pointer(); got != 0 {
 		t.Fatalf("Pointer during transfer reservation=%#x, want zero", got)
