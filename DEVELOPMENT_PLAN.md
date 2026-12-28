@@ -16872,3 +16872,11 @@ Progress remains evidence-based: P001 — 60%, 进行中 (the user reports `go v
 - [ ] Run both portable regular-file and symlink tests on Go 1.26 for macOS and at least one BSD target; run the broader transaction-store and receipt-store test groups.
 - [ ] Confirm cross-compilation for every declared Darwin/BSD GOOS and check whether the target's `openat` flags and `golang.org/x/sys/unix` implementation match the intended no-follow/nonblocking behavior.
 - Verification boundary: the regression test was added to remote `main`, but has not been executed or formatted by a local Go 1.26 toolchain in this session. No local checkout is available; local Go remains 1.23.2. P001 remains 60%; P002 remains 75%. CI/Actions remain excluded.
+
+## 2026-12-28 — Remaining-platform fallback boundary audit
+
+- [x] Audited the fallback build expression: it is selected for non-Linux/non-Windows targets other than Darwin, DragonFly, FreeBSD, NetBSD, and OpenBSD. This includes compatibility targets such as AIX, illumos, Plan 9, Solaris, JavaScript/Wasm, and other Go-supported targets not handled by a dedicated reader.
+- [x] Added an explicit source-level security-boundary comment to `host_argument_transaction_store_reader_fallback.go`: the Lstat/pathname-Open/SameFile sequence detects many stable replacements but is not an atomic no-follow open and is not race-free against concurrent entry replacement.
+- [ ] Decide per remaining target whether a native descriptor-relative no-follow primitive is available and supported by the pinned `golang.org/x/sys v0.28.0`; do not broaden the Darwin/BSD build tag without confirming API and flag availability for each GOOS.
+- [ ] Run the existing positive-path and symlink regressions on each supported target where the fallback is intended to build. Platforms without symlink support may skip only when symlink creation itself is unavailable.
+- Verification boundary: documentation-only source change; no Bash, formatting, compilation, or tests were run because this session has no project checkout and local Go is 1.23.2 (module requires 1.26). P001 remains 60%; P002 remains 75%. CI/Actions remain excluded.
