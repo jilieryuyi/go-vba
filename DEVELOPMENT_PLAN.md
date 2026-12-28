@@ -1,3 +1,16 @@
+# Current execution queue (refreshed 2026-12-29)
+
+## 2026-12-29 — Revalidate WAL fixes; isolate compact gate and SafeArray test crash
+
+- [x] Record user-reported focused Windows / Go 1.26.5 results: WAL concurrent append/compact convergence, changed-baseline rejection, staging crash-before-commit recovery, and failed-acquire marker cleanup all pass.
+- [ ] Investigate `TestHostArgumentTransactionRegistryWALCompactCheckpointEmptyBaseline`: `CompactCheckpoint` returns `ErrHostArgumentTransactionWALCompactCheckpointUnverified` because the feature flag remains disabled pending supported-platform recovery validation. Do not bypass the gate merely to satisfy an empty-WAL test; establish the intended qualification path and keep the test aligned with the safety contract.
+- [x] Isolate the reported SafeArray access violation to a test seam defect: `TestNativeAutomationSafeArrayTransferHandsOffDestructionToVariantClear` replaced `SafeArrayCreate` with a synthetic pointer but left `safeArrayPutElementCall` bound to real `oleaut32!SafeArrayPutElement`. The test consequently passed an invalid synthetic SAFEARRAY pointer into the native API at `automation_safearray_windows.go:47`.
+- [x] Commit a test-only correction that stubs and restores `safeArrayPutElementCall` in the transfer ownership test: `059a8852d39e506be4f1a388722c8a6b289014dd`.
+- [ ] Validate the isolated SafeArray test on Windows / Go 1.26.5. This is a test harness correction; the previous access violation does not establish a production SafeArray ownership defect.
+- [ ] Determine the compact-checkpoint qualification mechanism and the supported-platform recovery-test coverage before changing the feature gate or its empty-WAL test.
+- Validation boundary: all test results in this entry are user-reported except the source inspection and remote commit. No Go tests were run in the assistant environment. CI/Actions were not inspected.
+---
+
 ## 2026-12-29 — Record repeated root-suite failures and separate runtime crash
 
 - [x] Record user-reported `git pull --ff-only`: passed; `Already up to date.`
