@@ -86,4 +86,17 @@ This section is the single active checklist. Dated entries below are retained as
 
 ---
 
+## 2026-12-28 — Identify an existing Unix FIFO regression failure in receipt reading
+
+- [x] Re-read `host_argument_transaction_mutation_receipt_read_other.go`: its `!linux` implementation performs `Lstat` followed by blocking `os.Open`, then validates descriptor identity. A FIFO substituted before/during the open can block before the later checks.
+- [x] Re-read `host_argument_transaction_mutation_receipt_read_other_unix_test.go`: `TestPortableReceiptJournalReaderRejectsFIFOWithoutBlocking` runs that reader against a FIFO and waits two seconds. On timeout it opens a writer to release the blocked reader, then calls `t.Fatal`. Thus the test is a failure detector, not evidence that the current reader passes; source inspection predicts a failure on FIFO-capable targets selecting the `!linux` reader.
+- [x] Confirm the existing Unix test's target set (`aix || darwin || dragonfly || freebsd || netbsd || openbsd || solaris`) and that the repository already depends on `golang.org/x/sys/unix`. Existing Darwin/BSD/AIX/Solaris WAL implementations demonstrate descriptor-relative `openat` and nonblocking/no-follow flags on several of those targets, but do not by themselves prove every Unix target's exact API availability.
+- [x] Reconfirm the Recovery Epoch fallback has the same Lstat-to-blocking-Open weakness, with broader `!linux && !windows` selection; its generic helper additionally caps the read at nine bytes only after open succeeds.
+- [ ] Fix the Unix receipt reader with a platform-scoped nonblocking/no-follow open, validate regular-file type before reading, and retain the existing frame-size validation. Keep a separate conservative reader for targets without those primitives.
+- [ ] Apply the same capability split to Recovery Epoch reader; use directory-relative open where supported and preserve the nine-byte bound.
+- [ ] Run `TestPortableReceiptJournalReaderRejectsFIFOWithoutBlocking`, receipt corruption/frame-boundary tests, and epoch symlink/FIFO/high-water tests natively on Go 1.26 for each affected target. Do not mark these tests passing from static inspection.
+- Finding classification: deterministic source-level defect in the current Unix receipt reader/test contract; runtime test has not been executed in this environment. No production code changed in this review because no Go 1.26 checkout/native Unix runner is available. CI/Actions excluded.
+
+---
+
 ## Latest source-review notes (2026-12-28)
