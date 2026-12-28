@@ -35008,3 +35008,41 @@ func TestRecoveryLeaseReleaseRejectsTamperedStaleCleanupAudit(t *testing.T) {
 		t.Fatalf("Release with tampered stale-cleanup audit=%v; want stale-epoch error", err)
 	}
 }
+
+// TestStaleRecoveryLeaseAuditDecoderRejectsAmbiguousJSON protects the
+// durable ownership evidence from duplicate-key and permissive-decoder
+// ambiguities.
+func TestStaleRecoveryLeaseAuditDecoderRejectsAmbiguousJSON(t *testing.T) {
+	valid := `{"version":1,"domain":"domain","operation_id":"operation","fingerprint":"fingerprint","marker_sha256":"digest","verification":"verified","recorded_at":"2026-12-28T00:00:00Z"}`
+	if _, err := decodeHostArgumentTransactionStaleRecoveryLeaseAudit([]byte(valid)); err != nil {
+		t.Fatalf("decode valid audit: %v", err)
+	}
+	tests := []struct {
+		name string
+		data string
+	}{
+		{
+			name: "duplicate field",
+			data: `{"version":1,"version":1,"domain":"domain","operation_id":"operation","fingerprint":"fingerprint","marker_sha256":"digest","verification":"verified","recorded_at":"2026-12-28T00:00:00Z"}`,
+		},
+		{
+			name: "case-insensitive duplicate field",
+			data: `{"version":1,"Version":1,"domain":"domain","operation_id":"operation","fingerprint":"fingerprint","marker_sha256":"digest","verification":"verified","recorded_at":"2026-12-28T00:00:00Z"}`,
+		},
+		{
+			name: "unknown field",
+			data: `{"version":1,"domain":"domain","operation_id":"operation","fingerprint":"fingerprint","marker_sha256":"digest","verification":"verified","recorded_at":"2026-12-28T00:00:00Z","extra":true}`,
+		},
+		{
+			name: "trailing JSON",
+			data: valid + ` {}`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, err := decodeHostArgumentTransactionStaleRecoveryLeaseAudit([]byte(tt.data)); err == nil {
+				t.Fatal("decoder accepted ambiguous or non-canonical audit JSON")
+			}
+		})
+	}
+}
