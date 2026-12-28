@@ -2597,3 +2597,12 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [x] Add `TestFileMutationReceiptStoreRejectsBackingPathReplacedBySymlink`: rename the original root, substitute a directory symlink at the original pathname, require both Load and Save to report `ErrHostArgumentTransactionStoreRootReplaced`, and verify the original directory remains untouched. The test skips where directory symlink creation is unavailable.
 - [ ] Run the five user-reported receipt-store tests plus `TestFileMutationReceiptStoreRejectsBackingPathReplacedBySymlink` on Go 1.26.5; the five reported passes predate this change and do not validate the new regression.
 - Validation: production and test changes committed to `main` and remotely re-fetched for source verification; no local Go tests were executed in this environment. CI/Actions were not inspected.
+
+## 2026-12-28 — Verify Windows pinned-directory close stages and root reparse rejection
+
+- [x] Record user-reported Go 1.26.5 Windows result: `TestWindowsPinnedDirectoryCloseStages` passed (exit 0), covering idle parent-handle close, child-read then parent close, recovery-epoch reader child/parent close, and DELETE-child then parent close.
+- [x] Review the Windows directory-handle path: `openHostArgumentTransactionStoreDirectoryPlatform` opens with `FILE_FLAG_OPEN_REPARSE_POINT` semantics, validates directory identity (including creation time), and rejects reparse-point roots using handle metadata.
+- [x] Add `TestWindowsPinnedDirectoryRejectsRootReparsePoint` to the existing Windows platform test file. It creates a directory symlink at the root pathname, requires the pinned-directory opener to reject it, and verifies the target sentinel remains unchanged. The test skips when Windows symlink privileges/Developer Mode are unavailable.
+- [ ] Run `TestWindowsPinnedDirectoryRejectsRootReparsePoint` on Go 1.26.5 Windows; the reported close-stage pass predates this new regression and does not validate it.
+- [ ] Run the receipt-store root symlink substitution regression on Windows as well; it exercises the generic `Lstat` validation path.
+- Validation: Windows production code and test source reviewed remotely; new test committed to `main`. No local Windows test was executed in this environment. CI/Actions were not inspected.
