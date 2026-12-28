@@ -10,9 +10,10 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// BSD and Darwin provide openat with O_NOFOLLOW. Resolve the child relative
-// to the already-pinned store directory so a pathname replacement cannot
-// redirect the read, and use O_NONBLOCK so a raced-in FIFO cannot hang it.
+// AIX, Solaris, Darwin, and the supported BSD targets provide openat
+// with O_NOFOLLOW. Resolve the child relative to the already-pinned store
+// directory so a pathname replacement cannot redirect the read, and use
+// O_NONBLOCK so a raced-in FIFO cannot hang it.
 func readHostArgumentTransactionStoreFile(root string, expected os.FileInfo, name string) ([]byte, error) {
 	return readHostArgumentTransactionStoreFileLimited(root, expected, name, 0)
 }
