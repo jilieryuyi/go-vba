@@ -15725,3 +15725,61 @@ exit "$suite_exit"
 - P002 — Interpreter / ParamArray and recent regressions: 75%, 等待基础构建恢复; do not advance runtime regression status based on a cache failure.
 
 No production or test source changes were made for this report. No local Bash/Go execution is available from this GitHub-only session; test status remains unverified. CI/Actions remain ignored.
+
+
+## 2026-12-28 — Focused symlink test blocked by standard-library cache artifacts
+
+### New failure evidence
+- [x] Record the exact command: `go test . -run '^TestRecoveryLeaseMarkerReaderPortableRejectsSymlink$' -count=1 -v -timeout=60s`.
+- [x] Record that `vet.exe` cannot import standard-library packages because compiled cache archives for `internal/cpu` and `internal/runtime/sys` are missing under `D:\\gocache`.
+- [x] Confirm the failure occurs during build/vet dependency loading and ends with package build failure; the symlink test body did not run.
+- [x] Correlate with repeated missing archive reports from the same configured cache, including earlier project and standard-library imports.
+- [x] Do not modify the symlink implementation or test: this output contains no assertion, test-body, or project-source failure.
+- [x] Note that this report still uses `D:\\gocache`; it does not demonstrate the isolated-`GOCACHE` comparison requested in the previous entry.
+
+### Required Bash verification
+Run from Git Bash at the repository root. Place the isolated cache under the user's home directory and convert it to a Windows-native path before passing it to Go:
+
+```bash
+set -u
+repo_root="$(git rev-parse --show-toplevel)" || exit 1
+cd "$repo_root" || exit 1
+
+printf 'HEAD: '; git rev-parse HEAD
+printf 'Branch: '; git branch --show-current
+printf 'Original GOCACHE: '; go env GOCACHE
+printf 'GOMOD: '; go env GOMOD
+
+isolated_cache="$(mktemp -d "$HOME/go-vba-gocache.XXXXXX")" || exit 1
+if command -v cygpath >/dev/null 2>&1; then
+  export GOCACHE="$(cygpath -w "$isolated_cache")"
+else
+  export GOCACHE="$isolated_cache"
+fi
+printf 'Isolated GOCACHE: %s\\n' "$GOCACHE"
+
+set +e
+go test . -run '^TestRecoveryLeaseMarkerReaderPortableRejectsSymlink$' -count=1 -v -timeout=60s
+focused_exit=$?
+printf 'Focused test exit: %s\\n' "$focused_exit"
+
+if [ "$focused_exit" -eq 0 ]; then
+  go test ./... -count=1 -timeout=300s
+  suite_exit=$?
+  printf 'Full suite exit: %s\\n' "$suite_exit"
+else
+  suite_exit=$focused_exit
+fi
+exit "$suite_exit"
+```
+
+- [ ] Run the focused symlink test with the isolated cache and capture the actual exit code.
+- [ ] If it passes, run the complete suite with the same cache.
+- [ ] If it fails, classify the first error from the isolated cache; only investigate project source after compilation reaches project code or the test body.
+- [ ] If isolated cache passes while `D:\\gocache` continues to fail, investigate cache-file disappearance (concurrent Go processes, antivirus/quarantine, cleanup tools, filesystem/storage errors). Preserve the original cache; do not clear it as a shortcut.
+
+### Progress
+- P001 — Go toolchain / test diagnostics: 60%, 进行中; repeated missing Go standard-library and project build-cache archives are confirmed, but isolated-cache verification has not yet been supplied.
+- P002 — Interpreter / ParamArray and recent regression verification: 75%, blocked pending successful package build and actual test execution.
+
+No production or test source changes were made for this report. This GitHub-only session cannot execute the user's Windows Bash command; no local test pass is claimed. CI/Actions remain ignored.
