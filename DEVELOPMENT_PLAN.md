@@ -7,22 +7,36 @@ This section is the single active checklist. Dated entries below are retained as
 - [x] Remote default branch is `main`; all implementation and plan changes in this iteration are committed directly to `main`. The existing `test/gosub-three-level-loop-boundaries` branch was left untouched.
 - [x] `go.mod` declares Go 1.26.
 - [x] User-reported `git pull` output shows `origin/main` advanced from `047853314` to `c4a4fe2d5` and reports a fast-forward update, although the command exceeded the 50-second timeout. Treat the fetch/update as having made progress; do not blindly repeat pull or assume its final local status.
-- [ ] Inspect the user's actual local `git status` and current branch after the timed-out pull before any further local Git operation. The assistant execution container has no repository checkout, reports Go 1.23.2 linux/amd64, and cannot run this Go 1.26 module locally.
-- [ ] Re-run the user-reported full test command and the receipt/recovery-epoch regression suites, then execute the Unix target cross-build matrix under Go 1.26. The user supplied a package compile failure caused by a duplicate test declaration; the duplicate was removed in commit `709cc75`, but the rerun has not yet been performed.
+- [x] User reports `go version` passes with `go1.26.5 windows/amd64`; the required Go 1.26 toolchain is available in the user's Windows environment.
+- [ ] Inspect the user's actual `git status` and current branch after the earlier timed-out pull before further local Git operations. The assistant execution container has no project checkout and cannot run the user's Windows tests.
+- [ ] Re-run `go test ./... -json -timeout=300s` under the confirmed Go 1.26.5 Windows environment. The duplicate test declaration was removed in commit `709cc75`, but the full-suite rerun has not yet been reported.
+- [ ] Run Linux and portable Unix reader regressions plus the AIX, Darwin, DragonFly, FreeBSD, NetBSD, OpenBSD, and Solaris cross-build matrix under Go 1.26.5. The Windows toolchain check does not validate those Unix targets.
 
 ## Active task ledger
 
 | ID | Priority | Module | Status | Progress |
 |---|---|---|---|---:|
-| P001 | P1 | Local toolchain / Git validation | 阻塞中 | 25% |
+| P001 | P1 | Local toolchain / Git validation | 部分解除阻塞 | 40% |
 | P002 | P1 | Receipt Journal readers | 进行中 | 80% |
 | P003 | P1 | Recovery Epoch reader | 进行中 | 80% |
+| P004 | P1 | Recovery Lease Marker reader | 进行中 | 70% |
 
 - **P001 — Restore a verifiable local Go 1.26 Bash environment.** Goal: inspect the post-timeout local branch/worktree without overwriting user changes and execute project validation. Acceptance: local branch is confirmed as `main`; worktree ownership is understood; Go 1.26 is available; relevant tests and builds report real Bash exit codes. Blocker: the current assistant container is not a repository checkout and has Go 1.23.2 only. User's pull output indicates a fast-forward was attempted/applied, but the local final state still needs confirmation.
 - **P002 — Harden Receipt Journal reads on Unix.** Goal: reject symlink/special-file substitution without blocking while retaining bounded frame validation. Acceptance: Linux and portable Unix regular-file, symlink, FIFO, frame-boundary and corruption tests pass; Unix cross-builds pass. Implementation and regression tests are present; runtime validation remains outstanding.
 - **P003 — Harden Recovery Epoch reads on Unix.** Goal: open the epoch entry relative to a verified directory descriptor, reject final-component symlinks and special files without blocking, and retain the nine-byte corruption-detection bound. Acceptance: regular-file, symlink, FIFO, nine-byte-bound and epoch high-water tests pass on supported Unix targets; cross-builds pass. Implementation and targeted regression tests are present; runtime validation remains outstanding.
+- **P004 — Harden Recovery Lease Marker reads on Unix.** Goal: reject symlink and special-file substitution without blocking, while retaining the 64 KiB size cap and replacement-race hook. Acceptance: regular-file, symlink, FIFO, exact-limit and over-limit tests pass on supported Unix targets; full Windows suite and Unix cross-builds pass. Implementation and targeted tests are present; runtime validation remains outstanding.
 
-Progress snapshot: 3 active tasks; 0 completed, 2 in progress, 1 blocked; mean task progress 62%; most recent implementation iteration 2026-12-28. Progress is implementation-stage only; no task is marked complete until runtime acceptance tests pass.
+Progress snapshot: 4 active tasks; 0 completed, 3 in progress, 1 partially unblocked; mean task progress 68%; most recent implementation iteration 2026-12-28. Progress is implementation-stage only; no task is marked complete until runtime acceptance tests pass.
+
+## 2026-12-28 — Harden portable Unix Recovery Lease Marker reads
+
+- [x] Record the user-reported toolchain: `go1.26.5 windows/amd64`. This confirms Go 1.26 is available on the user's Windows host; it does not establish that the full suite passed or that Unix cross-builds ran.
+- [x] Inspect `host_argument_transaction_recovery_lease_marker_read_other.go`: its `Lstat` then `OpenFile` sequence lacked `O_NOFOLLOW` on Unix. A raced symlink could be followed; a raced FIFO was not covered by a portable Unix-specific regression.
+- [x] Narrow the generic marker-reader build constraint so AIX, Darwin, DragonFly, FreeBSD, NetBSD, OpenBSD, and Solaris select a dedicated Unix implementation while Windows retains the generic implementation.
+- [x] Add `host_argument_transaction_recovery_lease_marker_read_unix.go`: preserve the invocation-scoped post-Lstat test hook and identity/size checks, but open with `unix.Open(O_RDONLY|O_CLOEXEC|O_NOFOLLOW|O_NONBLOCK)`; inspect the opened descriptor and reject non-regular files before accepting up to 64 KiB.
+- [x] Add `host_argument_transaction_recovery_lease_marker_read_unix_test.go` for exact/over-limit reads, symlink rejection, and FIFO nonblocking behavior.
+- [ ] Run the Windows full suite under the user's Go 1.26.5 environment, then run Unix tests and the seven-target Unix cross-build matrix. No test command has been executed by the assistant in this iteration.
+- Verification boundary: implementation and tests are committed; source inspection does not establish compilation or runtime success. CI/Actions were not inspected.
 
 ## 2026-12-28 — Fix duplicate portable receipt symlink test declaration
 
