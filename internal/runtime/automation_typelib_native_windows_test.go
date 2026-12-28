@@ -690,7 +690,7 @@ func TestNativeAutomationValidateVariableMetadataValue(t *testing.T) {
 		{name: "constant with payload", kind: 2, hasValue: true, value: valid},
 		{name: "nonconstant without payload", kind: 0},
 		{name: "constant missing payload", kind: 2, hasValue: true, wantError: "no decoded VARIANT"},
-		{name: "nonconstant with payload", kind: 0, value: valid, wantError: "must not expose"},
+		{name: "nonconstant with payload", kind: 0, value: valid, wantError: "exposes a VARIANT payload"},
 		{name: "invalid automation payload", kind: 2, hasValue: true, value: invalid, wantError: "invalid VARDESC VARIANT"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -981,17 +981,18 @@ func TestNativeAutomationVariableMapping(t *testing.T) {
 		name string
 		kind int32
 		want typelib.VariableKind
+		value *typelib.AutomationValue
 	}{
 		{"instance", 0, typelib.VariablePerInstance},
 		{"static", 1, typelib.VariableStatic},
-		{"constant", 2, typelib.VariableConstant},
+		{"constant", 2, typelib.VariableConstant, &value},
 		{"dispatch", 3, typelib.VariableDispatch},
 	}
 	for _, test := range tests {
 		got := nativeAutomationVariable(NativeAutomationVariableMetadata{
 			Name: "Answer", VARTYPE: 3, Kind: test.kind,
 			Flags: typelib.VarFlagReadOnly | typelib.VarFlagHidden,
-			HasValue: test.kind == 2, HelpString: "A constant or field",
+			HasValue: test.kind == 2, Value: test.value, HelpString: "A constant or field",
 		})
 		if got.Name != "Answer" || got.Type != "Long" || got.Kind != test.want ||
 			got.Flags != (typelib.VarFlagReadOnly|typelib.VarFlagHidden) ||
@@ -999,8 +1000,9 @@ func TestNativeAutomationVariableMapping(t *testing.T) {
 			t.Fatalf("variable mapping for %s = %#v", test.name, got)
 		}
 		if test.kind == 2 {
-			if !got.HasValue || got.Value.(typelib.AutomationValue).Int64 != 123 {
-				t.Fatalf("constant value = %#v", got)
+			constant, ok := got.Value.(typelib.AutomationValue)
+			if !got.HasValue || !ok || constant.Int64 != 123 {
+				t.Fatalf("constant value = %#v (decoded value present: %t)", got, ok)
 			}
 		} else if got.HasValue {
 			t.Fatalf("non-constant %s unexpectedly has value", test.name)
