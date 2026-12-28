@@ -236,3 +236,14 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [x] Add focused regressions for valid audit JSON, duplicate keys, case-insensitive duplicate aliases, unknown fields, and trailing JSON in the existing consolidated `host_argument_test.go`.
 - [ ] Execute the focused decoder and stale-cleanup release regressions under Go 1.26.5, followed by the relevant lease tests and full package suite. This environment has no repository checkout and cannot run the required native Windows validation.
 - Validation: source and test changes committed directly to `main`; no local Bash test was run. CI/Actions remain excluded.
+
+
+### 2026-12-28 — Record Windows Recovery Lease Release timeout after publisher-error regression
+
+- [x] Record the user-reported `go test ./... -json -timeout=300s` result: exit 1 after the five-minute package timeout, with `TestFileRecoveryLeaseReceiptPublicationPropagatesPublisherError` as the only reported active test.
+- [x] Trace the supplied stack to `lease.Release()` -> `removeRecoveryEntryAtRoot` -> deferred `dir.Close()` -> Windows `CloseHandle` at `host_argument_transaction_recovery_lease_marker_root_windows.go:77`. The publisher callback and its injected error assertions occur before the deferred Release, so the evidence localizes the stall to cleanup after publication-error propagation, not to the publisher callback.
+- [x] Inspect the Windows removal implementation: it opens a read-only child handle, verifies exact bytes and identity, reopens the same entry with DELETE access, marks that handle for deletion, closes the child handle, then returns through the directory-handle close defer. The stack alone does not establish whether the kernel close is blocked by pending deletion, a filesystem/filter driver, or another Windows handle interaction.
+- [ ] Re-run `go test . -run '^TestFileRecoveryLeaseReceiptPublicationPropagatesPublisherError$' -count=1 -v -timeout=45s` on Go 1.26.5 Windows with an outer command timeout above 60 seconds, preserving the complete stack if it reproduces.
+- [ ] Run the existing Windows root-relative marker removal test independently and the other Release/removal regressions to determine whether the hang requires the lease lifecycle or reproduces in the low-level remover.
+- [ ] Add narrowly scoped phase diagnostics or an injectable close boundary only after the isolated run confirms the exact blocking phase; do not weaken pinned-root deletion, skip closing handles, or change publisher error propagation as a speculative workaround.
+- Validation: user-reported full-suite run failed by timeout; no local checkout or Windows runtime is available in the assistant execution container. No test pass is inferred. CI/Actions remain excluded.
