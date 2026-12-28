@@ -82,3 +82,80 @@ func TestUnixRecoveryLeaseMarkerReaderRejectsFIFOWithoutBlocking(t *testing.T) {
 		t.Fatal("FIFO recovery lease marker read blocked")
 	}
 }
+
+
+func TestUnixRecoveryLeaseMarkerAtRootReadsVerifiedEntry(t *testing.T) {
+	root := t.TempDir()
+	name := "marker.json"
+	want := []byte(`{"token":"inside"}`)
+	if err := os.WriteFile(filepath.Join(root, name), want, 0600); err != nil {
+		t.Fatal(err)
+	}
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := readRecoveryLeaseMarkerAtRoot(root, rootInfo, name)
+	if err != nil {
+		t.Fatalf("read marker relative to verified root: %v", err)
+	}
+	if !bytes.Equal(got, want) {
+		t.Fatalf("read marker = %q, want %q", got, want)
+	}
+}
+
+func TestUnixRecoveryLeaseMarkerAtRootRejectsFIFOWithoutBlocking(t *testing.T) {
+	root := t.TempDir()
+	name := "marker.fifo"
+	path := filepath.Join(root, name)
+	if err := unix.Mkfifo(path, 0600); err != nil {
+		t.Skipf("FIFO creation unavailable: %v", err)
+	}
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	done := make(chan error, 1)
+	go func() {
+		_, readErr := readRecoveryLeaseMarkerAtRoot(root, rootInfo, name)
+		done <- readErr
+	}()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Fatal("accepted FIFO as a recovery lease marker")
+		}
+	case <-time.After(2 * time.Second):
+		fd, openErr := unix.Open(path, unix.O_WRONLY, 0)
+		if openErr == nil {
+			_ = unix.Close(fd)
+		}
+		select {
+		case <-done:
+		case <-time.After(2 * time.Second):
+		}
+		t.Fatal("root-relative recovery marker read blocked on FIFO")
+	}
+}
+
+func TestUnixRecoveryLeaseMarkerAtRootRejectsSymlink(t *testing.T) {
+	root := t.TempDir()
+	name := "marker.json"
+	target := filepath.Join(root, "target.json")
+	if err := os.WriteFile(target, []byte(`{"token":"outside"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, filepath.Join(root, name)); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got, err := readRecoveryLeaseMarkerAtRoot(root, rootInfo, name); err == nil {
+		t.Fatalf("accepted symlink marker: %q", got)
+	}
+}
