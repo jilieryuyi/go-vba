@@ -21100,6 +21100,43 @@ func TestFileMutationReceiptStoreRejectsBackingPathReplacedByFile(t *testing.T) 
 	}
 }
 
+func TestFileMutationReceiptStoreRejectsBackingPathReplacedBySymlink(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "receipts")
+	store, err := OpenFileHostArgumentTransactionMutationReceiptStore(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "receipt-directory-replaced-by-symlink")
+	before, err := NewHostArgumentTransactionStateCondition(true, []byte("before"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	receipt := newFileReceiptForTest(t, request, HostArgumentTransactionMutationReceiptApplying, before)
+
+	actual := filepath.Join(parent, "actual-receipts")
+	if err := os.Rename(root, actual); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(actual, root); err != nil {
+		t.Skipf("directory symlink unavailable: %v", err)
+	}
+
+	if _, err := store.Load(context.Background(), request, 1); !errors.Is(err, ErrHostArgumentTransactionStoreRootReplaced) {
+		t.Fatalf("Load after root symlink substitution error = %v; want ErrHostArgumentTransactionStoreRootReplaced", err)
+	}
+	if err := store.Save(context.Background(), request, receipt); !errors.Is(err, ErrHostArgumentTransactionStoreRootReplaced) {
+		t.Fatalf("Save after root symlink substitution error = %v; want ErrHostArgumentTransactionStoreRootReplaced", err)
+	}
+	entries, err := os.ReadDir(actual)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("original receipt directory changed through symlink: entries=%v", entries)
+	}
+}
+
 func TestFileMutationReceiptStoreRejectsBackingDirectoryReplacedByDirectory(t *testing.T) {
 	parent := t.TempDir()
 	root := filepath.Join(parent, "receipts")
