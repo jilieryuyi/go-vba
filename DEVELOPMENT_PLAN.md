@@ -16950,3 +16950,14 @@ Progress remains evidence-based: P001 — 60%, 进行中 (the user reports `go v
 - [ ] Run the three outstanding receipt tests together on the Go 1.26 checkout with Bash: `go test . -run '^(TestFileMutationReceiptStoreRejectsDuplicateJSONFields|TestFileMutationReceiptStoreValidatesEntireJournalHistory|TestFileMutationReceiptStoreConcurrentCompetingTerminalTransitions)$' -count=1 -v -timeout=180s`.
 - [ ] After that result, continue the native portable-reader positive/symlink tests and supported-Unix FIFO nonblocking test; record GOOS/GOARCH and skips, then resume target cross-compilation.
 - Verification boundary: this entry records source/test inspection only, not execution. No new test pass, compile result, or cross-platform support is claimed. CI/Actions remain excluded.
+
+
+## 2026-12-28 — Add direct Unix descriptor-relative reader coverage
+
+- [x] Add `TestUnixTransactionStoreReaderReadsRegularFile` to the existing platform-scoped reader test file; verify a regular entry is read with its exact payload through the descriptor-relative limited reader.
+- [x] Add `TestUnixTransactionStoreReaderRejectsSymlink` to the same file; create an outside regular file and an in-store symlink, then require the descriptor-relative reader to reject it. Symlink creation is skipped only when the host disallows it.
+- [x] Keep the existing FIFO nonblocking regression beside the new cases. No production reader behavior or build tags were changed.
+- [ ] On a native target covered by the Unix reader build tag, run all three together and report GOOS/GOARCH and any skips: `go test . -run '^(TestUnixTransactionStoreReaderReadsRegularFile|TestUnixTransactionStoreReaderRejectsSymlink|TestUnixTransactionStoreReaderRejectsFIFOWithoutBlocking)$' -count=1 -v -timeout=45s`.
+- [ ] On the user's Windows checkout, compile the platform test file for the intended targets using Go 1.26, for example: `for target in aix/ppc64 solaris/amd64 darwin/amd64 darwin/arm64 freebsd/amd64 netbsd/amd64 openbsd/amd64 dragonfly/amd64; do GOOS=${target%/*} GOARCH=${target#*/} go test -c -o "/tmp/go-vba-${target%/*}-${target#*/}.test" . || exit 1; done`. Confirm each target is supported by the selected Go 1.26 toolchain; record the first exact failure rather than treating an unsupported target as a source regression.
+- [ ] Run the three remaining receipt integrity/concurrency tests already listed above, then continue portable fallback reader validation.
+- Verification boundary: the two new test cases are committed but have not been executed or cross-compiled in this session. The previously user-reported passing tests remain unchanged; no platform support or test pass is inferred. CI/Actions remain excluded.
