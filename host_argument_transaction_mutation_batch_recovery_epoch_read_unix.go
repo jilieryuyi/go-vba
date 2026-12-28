@@ -3,6 +3,7 @@
 package govba
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -15,7 +16,7 @@ import (
 // directory descriptor. O_NOFOLLOW rejects a final-component symlink and
 // O_NONBLOCK prevents a replaced FIFO or device from blocking before its type
 // can be checked. The nine-byte read preserves the counter's corruption bound.
-func readRecoveryEpochFileAtRecoveryRoot(root string, expected os.FileInfo, name string) ([]byte, error) {
+func readRecoveryEpochFileAtRecoveryRoot(root string, expected os.FileInfo, name string) (data []byte, retErr error) {
 	if name == "" || name == "." || name == ".." || filepath.Base(name) != name {
 		return nil, fmt.Errorf("govba: invalid recovery epoch entry name")
 	}
@@ -27,7 +28,11 @@ func readRecoveryEpochFileAtRecoveryRoot(root string, expected os.FileInfo, name
 	if err != nil {
 		return nil, err
 	}
-	defer directory.Close()
+	defer func() {
+		if closeErr := directory.Close(); closeErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: close recovery epoch root directory: %w", closeErr))
+		}
+	}()
 
 	directoryInfo, err := directory.Stat()
 	if err != nil {
@@ -46,7 +51,11 @@ func readRecoveryEpochFileAtRecoveryRoot(root string, expected os.FileInfo, name
 		_ = unix.Close(fd)
 		return nil, fmt.Errorf("govba: wrap opened recovery epoch")
 	}
-	defer file.Close()
+	defer func() {
+		if closeErr := file.Close(); closeErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: close recovery epoch file: %w", closeErr))
+		}
+	}()
 
 	info, err := file.Stat()
 	if err != nil {
