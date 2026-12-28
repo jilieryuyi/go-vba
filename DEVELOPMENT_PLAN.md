@@ -666,3 +666,13 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [ ] Run Linux and portable Unix reader/marker regression tests under Go 1.26.5, then execute the AIX, Darwin, DragonFly, FreeBSD, NetBSD, OpenBSD, and Solaris cross-build matrix.
 - [ ] Run the Windows pinned-root Recovery Epoch close probe; this remains independent and unverified.
 - Validation: three source changes committed directly to `main`; no local Bash tests or cross-builds executed in the assistant environment. CI/Actions excluded.
+
+
+## 2026-12-28 — Finish Linux Recovery Lease Marker reader/publisher close handling
+
+- [x] Audit Linux-specific marker operations after the cross-platform reader changes. The pathname marker reader discarded its file close error; the pinned-root marker reader discarded both child-file and directory close errors; the publisher discarded directory close errors and deferred temp-file close failures on early exits.
+- [x] Join close failures into named return errors for both Linux marker readers and the publisher. Track whether the temp file has already been explicitly closed so the deferred cleanup does not treat a second `Close` as a new failure; preserve the original explicit close error when it occurs.
+- [x] Also harden the standalone Linux recovery-epoch counter reader to propagate its file close error.
+- [ ] Run Linux marker/epoch/receipt regression tests and the full package suite under Go 1.26.5; no test execution occurred in the assistant environment.
+- [ ] Run the Windows pinned-root epoch close probe and the seven supported Unix cross-builds; both remain pending.
+- Validation: four Linux production files updated and verified on remote `main`; CI/Actions excluded.
