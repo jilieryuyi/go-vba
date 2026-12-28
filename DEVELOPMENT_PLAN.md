@@ -273,3 +273,12 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [x] This reduces (but does not eliminate) the likelihood that an outstanding Go file-I/O operation is keeping the parent directory descriptor alive. It does not explain a native `CloseHandle` stall, and it is not sufficient evidence to change the handle wrapper or bypass `os.File.Close`.
 - [ ] On the affected Windows host, run `TestRecoveryLeaseMarkerRootReadAndRemove` first. If it reproduces, instrument only the test path with phase logs immediately before/after directory open, child read close, DELETE-handle open, `NtSetInformationFile`, DELETE-handle close, and parent close. Capture whether the native call returns and whether the child entry is absent before the parent close.
 - Validation: remote source review only; no Go tests executed. No production changes. CI/Actions excluded.
+
+
+### 2026-12-28 — Corrected Windows os.File runtime interpretation
+
+- [x] Inspect Go 1.26.5 `internal/syscall/windows.IsNonblock`: it queries `FileModeInformation` with `NtQueryInformationFile` and classifies handles carrying synchronous-I/O mode bits as blocking.
+- [x] The project's directory `CreateFile` flags do not include `FILE_FLAG_OVERLAPPED`, and the native child opens explicitly request `FILE_SYNCHRONOUS_IO_NONALERT`. Therefore `os.NewFile` wraps these as blocking handles; subsequent `dir.Fd()` does not disassociate an IOCP association because the descriptor is not pollable/overlapped. Correct the earlier shorthand that implied this path necessarily disassociates IOCP.
+- [x] Go's `os.NewFile` does perform the `IsNonblock` query during wrapping, but that occurs immediately after handle creation, before this path issues child operations. The supplied hang stack is later in `CloseHandle`; there is no evidence that the initial mode query is the reported blocking point.
+- [ ] Keep the next experiment unchanged: run the positive-path `TestRecoveryLeaseMarkerRootReadAndRemove` on the affected Windows host; if it reproduces, collect phase logs around the native operations before making a production change.
+- Validation: Go 1.26.5 source inspection and repository source inspection only; no project tests executed. No production changes. CI/Actions excluded.
