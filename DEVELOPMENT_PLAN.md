@@ -2530,3 +2530,11 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [x] Re-fetch and inspect the modified acquisition function; no ignored `_ = file.Close()` remains in that function.
 - [ ] Run recovery lease/gate regression tests and the full suite on Go 1.26.5. Fault-injected close-error coverage remains desirable if a deterministic close seam can be added without broadening production API surface.
 - Validation: remote source review and commits only. No local project checkout is available in this environment; installed Go 1.23.2 is below the module's Go 1.26 requirement. Tests, gofmt, and cross-builds were not executed. CI/Actions were not inspected.
+
+## 2026-12-28 — Verify real Receipt Store lease takeover fencing
+
+- [x] Inspect the existing `TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover` coverage in `host_argument_test.go`: it exercises a real file-backed recovery lease store and receipt store, not only an in-memory guard.
+- [x] Record user-reported Go 1.26.5 Windows result: `go test . -run '^TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover$' -count=1 -v -timeout=60s` passed (exit 0).
+- [x] Confirm the test asserts epoch-1 predecessor Save rejection after epoch-2 takeover; epoch-2 successor handoff and terminal receipt persistence across store reopen; predecessor Release rejection with the precise stale-epoch error; byte-for-byte preservation of the successor's durable marker; and successful active validation of the successor lease.
+- [ ] Continue the broader P001/P002/P003/P004 acceptance gates: inspect the user's local branch/worktree; run the complete Go 1.26.5 suite; execute applicable Unix runtime regressions and the supported Unix cross-build matrix. This isolated Windows regression does not satisfy those gates.
+- Validation: user-reported targeted Windows test only; no local test command was run in the assistant environment. CI/Actions were not inspected.
