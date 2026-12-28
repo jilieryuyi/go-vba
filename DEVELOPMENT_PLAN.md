@@ -697,3 +697,14 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [ ] Before changing the receipt retry implementation or synchronizing code, obtain the user's current Bash `git status --short --branch`, `git rev-parse HEAD`, and the exact test source/result. Preserve any local modifications; do not reset, clean, or overwrite them.
 - [ ] Once local/remote provenance is reconciled, inspect whether the reported recovery-lease-fenced retry path uses the same receipt store instance, a reopened store, or a different wrapper; verify the journal remains contiguous and exactly one version is published after sync retry.
 - Validation: remote source inspection only. No Bash test was executed and no runtime result is inferred. CI/Actions remain excluded.
+
+
+## 2026-12-28 — Correct receipt retry test inventory and narrow Windows close diagnosis
+
+- [x] Correct the previous iteration's test-inventory statement: the current remote `main` does contain `TestFileRecoveryLeaseFencedReceiptJournalReopenRetriesDirectorySyncWithoutDuplicateVersion` in `host_argument_test.go` (around line 17603). The earlier claim that this test was absent was an inspection error; do not use that claim to explain the user's timeout.
+- [x] Re-read the complete regression. It publishes Applying, injects a post-publication directory-sync failure for Applied, verifies the frame through a newly opened store, retries through the reopened store under the same live lease, and asserts the journal versions are exactly `[1 2]` plus a final successful reopen/load.
+- [x] Re-read the Windows epoch reader and the Windows pinned-directory stage probe. The reader opens the pinned root, opens the child relative to it, reads at most nine bytes, then closes the child and parent via deferred `os.File.Close`; close errors are joined, but a synchronous close that does not return remains outside error handling.
+- [x] The existing Windows probe separates idle directory close, child-read then child/parent close, production epoch-reader close path, and child-delete then parent close. Its logs can identify the last completed stage when run with `-v`.
+- [ ] Obtain the exact Windows Bash output for `go test . -run '^TestWindowsPinnedDirectoryCloseStages$' -count=1 -v -timeout=60s`. Do not alter handle flags, close order, or replace the pinned-root reader speculatively before this stage evidence is available.
+- [ ] Then rerun `go test . -run '^TestFileRecoveryLeaseFencedReceiptJournalReopenRetriesDirectorySyncWithoutDuplicateVersion$' -count=1 -v -timeout=120s`, followed by the full package suite with an outer Bash timeout longer than the Go timeout.
+- Validation: remote source inspection only; no Bash tests or cross-builds executed. CI/Actions remain excluded.
