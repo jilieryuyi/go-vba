@@ -52,7 +52,7 @@ This section is the single active checklist. Dated entries below are retained as
 | P001 | P1 | Local toolchain / Git validation | 部分解除阻塞 | 40% |
 | P002 | P1 | Receipt Journal readers | 进行中 | 80% |
 | P003 | P1 | Recovery Epoch reader | 进行中 | 80% |
-| P004 | P1 | Recovery Lease Marker publish/read/removal | 进行中 | 91% |
+| P004 | P1 | Recovery Lease Marker publish/read/removal | 进行中 | 93% |
 | P005 | P1 | Transaction registry domain identity validation and fixtures | 进行中 | 45% |
 
 - **P001 — Restore a verifiable local Go 1.26 Bash environment.** Goal: inspect the post-timeout local branch/worktree without overwriting user changes and execute project validation. Acceptance: local branch is confirmed as `main`; worktree ownership is understood; Go 1.26.5 is available; relevant tests and builds report real Bash exit codes. Go 1.26.5 is confirmed on the user's Windows host, but the local branch/worktree and full-suite result remain unreported. The assistant execution container is not a repository checkout and has Go 1.23.2 only.
@@ -62,7 +62,7 @@ This section is the single active checklist. Dated entries below are retained as
 - **P005 — Reconcile transaction registry domain identity validation and test fixtures.** Goal: keep the public recovery-request contract consistent (domain identity must be non-empty, bounded, and free of surrounding whitespace) while ensuring memory, file-backed, and WAL registry tests use valid canonical identities. Acceptance: all registry Reserve/idempotency/replay/conformance tests pass; the explicit leading-whitespace rejection remains covered; whitespace-only and over-limit values remain rejected. Updated four legacy padded test fixtures in `ff66b2c`; no production validation semantics were changed. Focused Windows Go 1.26.5 runtime verification remains outstanding.
 
 
-Progress snapshot: 5 active tasks; 0 completed, 5 in progress; mean task progress 67.2%; most recent implementation iteration 2026-12-28. P005 is 45%; P001–P004 remain at 40%, 80%, 80%, and 91%, respectively. Progress is implementation-stage only; no task is marked complete until runtime acceptance tests pass.
+Progress snapshot: 5 active tasks; 0 completed, 5 in progress; mean task progress 67.6%; most recent implementation iteration 2026-12-29. P005 is 45%; P001–P004 remain at 40%, 80%, 80%, and 93%, respectively. Progress is implementation-stage only; no task is marked complete until runtime acceptance tests pass.
 
 ## 2026-12-28 — Reconcile stale lease Release assertion with fencing contract
 
