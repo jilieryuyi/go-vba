@@ -229,3 +229,75 @@ func TestUnixRecoveryLeaseMarkerRemovalRejectsSameContentEntryReplacement(t *tes
 		t.Fatalf("displaced original marker missing: %v", statErr)
 	}
 }
+
+
+func TestUnixRecoveryLeaseMarkerPublishUsesPinnedRootAndNoReplace(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "root")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const tempName = ".lease-publish.tmp"
+	const finalName = "lease.json"
+	payload := []byte(`{"token":"published"}`)
+
+	if err := publishRecoveryLeaseMarkerAtRoot(root, rootInfo, tempName, finalName, payload); err != nil {
+		t.Fatalf("publish marker: %v", err)
+	}
+	got, err := os.ReadFile(filepath.Join(root, finalName))
+	if err != nil {
+		t.Fatalf("read published marker: %v", err)
+	}
+	if !bytes.Equal(got, payload) {
+		t.Fatalf("published marker = %q, want %q", got, payload)
+	}
+	if _, err := os.Lstat(filepath.Join(root, tempName)); !os.IsNotExist(err) {
+		t.Fatalf("temporary marker still exists after successful publication: %v", err)
+	}
+
+	replacement := []byte(`{"token":"replacement"}`)
+	if err := os.WriteFile(filepath.Join(root, tempName), payload, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := publishRecoveryLeaseMarkerAtRoot(root, rootInfo, tempName, finalName, replacement); err == nil {
+		t.Fatal("publication replaced an existing final marker")
+	}
+	got, err = os.ReadFile(filepath.Join(root, finalName))
+	if err != nil || !bytes.Equal(got, payload) {
+		t.Fatalf("existing final marker changed: data=%q err=%v", got, err)
+	}
+}
+
+func TestUnixRecoveryLeaseMarkerPublishRejectsReplacedRootIdentity(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "root")
+	replacementRoot := filepath.Join(parent, "replacement")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(replacementRoot, 0700); err != nil {
+		t.Fatal(err)
+	}
+	expected, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(root, filepath.Join(parent, "original-root")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(replacementRoot, root); err != nil {
+		t.Fatal(err)
+	}
+
+	err = publishRecoveryLeaseMarkerAtRoot(root, expected, ".lease.tmp", "lease.json", []byte("marker"))
+	if err == nil {
+		t.Fatal("published marker through a replacement root")
+	}
+	if _, statErr := os.Lstat(filepath.Join(root, "lease.json")); !os.IsNotExist(statErr) {
+		t.Fatalf("replacement root was modified: %v", statErr)
+	}
+}
