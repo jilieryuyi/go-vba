@@ -15880,6 +15880,64 @@ func (c *observedDoneContext) Err() error {
 	}
 }
 
+// TestRecoveryGateCancellationDuringOpenDoesNotReturnAcquiredGate covers the
+// cancellation window after the local semaphore is acquired but while the
+// platform-specific gate opener is still running.
+func TestRecoveryGateCancellationDuringOpenDoesNotReturnAcquiredGate(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "cancel-during-open.gate")
+	if err := os.WriteFile(path, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	openEntered := make(chan struct{})
+	type acquireResult struct {
+		gate *hostArgumentTransactionMutationBatchRecoveryGate
+		err  error
+	}
+	result := make(chan acquireResult, 1)
+	go func() {
+		gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGateWithOpener(
+			ctx,
+			path,
+			func() (*os.File, error) {
+				close(openEntered)
+				<-ctx.Done()
+				return os.Open(path)
+			},
+			func(*os.File) error { return nil },
+		)
+		result <- acquireResult{gate: gate, err: err}
+	}()
+
+	<-openEntered
+	cancel()
+	got := <-result
+	if got.gate != nil {
+		_ = got.gate.Close()
+		t.Fatal("canceled acquisition returned a recovery gate")
+	}
+	if !errors.Is(got.err, context.Canceled) {
+		t.Fatalf("acquisition error = %v; want context.Canceled", got.err)
+	}
+
+	// The canceled opener must close its descriptor and return the local
+	// semaphore/reference so a later acquisition of the same path can proceed.
+	next, err := acquireHostArgumentTransactionMutationBatchRecoveryGateWithOpener(
+		context.Background(),
+		path,
+		func() (*os.File, error) { return os.Open(path) },
+		func(*os.File) error { return nil },
+	)
+	if err != nil {
+		t.Fatalf("acquire after canceled opener: %v", err)
+	}
+	if err := next.Close(); err != nil {
+		t.Fatalf("close gate acquired after cancellation: %v", err)
+	}
+}
+
 func TestMutationBatchRecoveryLeaseCancellationWhileWaitingForGateDoesNotLeakWaiter(t *testing.T) {
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
 	if err != nil {
