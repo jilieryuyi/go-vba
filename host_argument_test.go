@@ -29364,8 +29364,10 @@ func TestValidateHostArgumentTransactionRegistryWALSnapshotV2RejectsChangedBasel
 	// Keep the previous baseline structurally valid and at the same sequence,
 	// but substitute another operation. A zero-length compact tail cannot
 	// legitimately change the baseline at an unchanged boundary.
-	replacement := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "snapshot-v2-substituted-baseline")
-	payload.PreviousBaseline.Records[0].Record = replacement
+	// Mutate a field directly instead of relying on the test-record helper
+	// to produce a distinct operation identity. The replacement remains a
+	// structurally valid record but is guaranteed to differ from the baseline.
+	payload.PreviousBaseline.Records[0].Record.DomainIdentity = "snapshot-v2-substituted-domain"
 	if err := ValidateHostArgumentTransactionRegistryWALSnapshotV2Payload(payload); !errors.Is(err, ErrHostArgumentTransactionWALCorrupt) {
 		t.Fatalf("changed same-boundary baseline error = %v, want WAL corruption", err)
 	}
