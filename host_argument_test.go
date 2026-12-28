@@ -21468,6 +21468,7 @@ func TestReceiptPublicationHoldsRecoveryGateAcrossDurableSave(t *testing.T) {
 	condition, err := NewHostArgumentTransactionStateCondition(true, []byte("before"))
 	if err != nil { t.Fatal(err) }
 	receipt := newFileReceiptForTest(t, request, HostArgumentTransactionMutationReceiptApplying, condition)
+	receipt.RecoveryFencingEpoch = epoch
 
 	publishEntered := make(chan struct{})
 	allowPublish := make(chan struct{})

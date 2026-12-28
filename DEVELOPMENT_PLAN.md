@@ -1,3 +1,17 @@
+## 2026-12-28 — Fix recovery request whitespace validation and receipt test epoch fixture
+
+- [x] Record the latest user-reported full-suite result: outer runner exceeded 5m15s, exit 1, seven failures reported with only the latest three detailed. Do not infer the four omitted failures.
+- [x] Fix a confirmed validation bug in `ValidateHostArgumentTransactionRecoveryRequest`: it previously passed `strings.TrimSpace(domainIdentity)` into the strict text validator, silently accepting leading/trailing whitespace despite the existing `domain leading whitespace` regression case. It now validates the original domain string, matching the strict operation-ID and evidence-field contract.
+- [x] Fix the fixture in `TestReceiptPublicationHoldsRecoveryGateAcrossDurableSave`: the test directly calls the raw receipt store inside the publication callback, so it must set `receipt.RecoveryFencingEpoch = epoch` before durable Save. Without this, it persisted epoch 0 and then incorrectly diagnosed that as stale-owner overwrite. No production receipt-store behavior is changed by this test correction.
+- [ ] Run the two focused tests on Go 1.26/Windows:
+  `go test . -run '^(TestValidateHostArgumentTransactionRecoveryRequest|TestReceiptPublicationHoldsRecoveryGateAcrossDurableSave)$' -count=1 -v -timeout=60s`.
+- [ ] Investigate `TestWALRegistryCompactCheckpointPreservesFencingEpochHighWater` separately. The supplied stack shows the test blocked in Windows `CreateFile` while opening the WAL parent directory through `openHostArgumentTransactionStoreDirectoryPlatform`, called from `openHostArgumentTransactionWALFiles` and `OpenHostArgumentTransactionRegistryWAL`. This fragment alone does not identify a lock owner or prove a code deadlock. Run the isolated test with `-timeout=45s` and preserve the entire goroutine dump, including every goroutine after the runtime alarm.
+- [ ] Re-run the full suite after the focused validation/receipt tests and WAL investigation; provide all seven failing test names/details if any recur. Keep Go's `-timeout=300s` distinct from the outer runner's 5m15s deadline.
+
+Code commit below includes only the validation correction, the receipt test fixture correction, and this plan entry. No claim of runtime test success: this assistant environment cannot execute the project's Go 1.26/Windows test suite. P001 remains 60%; P002 remains 75% pending runtime verification. CI/Actions remain excluded.
+
+---
+
 ## 2026-12-28 — Three focused Windows Recovery Lease regressions pass
 
 - [x] Record the user-reported Bash result (exit 0): `go test . -run '^(TestVerifiedStaleLeaseCleanupWaitsForInFlightReceiptPublication|TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary|TestRecoveryLeaseAcquireUsesInjectedDirectorySyncBoundary)$' -count=1 -v -timeout=120s`.
