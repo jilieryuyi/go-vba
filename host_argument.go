@@ -1193,8 +1193,18 @@ func (t *publicHostArgumentTransactionAdapter) retainPendingDependentStageCleanu
 	token, registerErr := t.registerCleanupTokenLocked(hostCleanupOwnerDependentStage)
 	var linkErr error
 	if token != nil && prerequisite != nil && t.cleanupDependencies != nil {
-		if err := t.cleanupDependencies.AddCleanupDependency(token, prerequisite); err != nil {
-			linkErr = fmt.Errorf("link Host clone rollback to dependent Stage snapshot: %w", err)
+		// In the ordinary ReadArray/partial-clone path, the dependent Stage
+		// snapshot must wait until the Clone Rollback prerequisite is released.
+		// A Clone Rollback Release callback can also register Stage cleanup
+		// re-entrantly while its token is in flight. In that case the callback
+		// has already begun the Clone cleanup, so the new Stage obligation must
+		// instead finish before the Clone token may be completed.
+		dependent, required := prerequisite, token
+		if prerequisite.Owner() == hostCleanupOwnerCloneInFlight {
+			dependent, required = token, prerequisite
+		}
+		if err := t.cleanupDependencies.AddCleanupDependency(dependent, required); err != nil {
+			linkErr = fmt.Errorf("link Host clone rollback and dependent Stage cleanup: %w", err)
 			t.cleanupDependencyErr = errors.Join(t.cleanupDependencyErr, linkErr)
 		}
 	}
