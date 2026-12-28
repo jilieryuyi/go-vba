@@ -790,3 +790,13 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [x] Keep the existing portable regular-file and directory-rejection tests in the current test file; no test-file fragmentation.
 - [ ] Run portable reader tests on Go 1.26.5 for Windows and at least one other fallback target, then run the receipt journal regression group and full suite.
 - Validation: source inspection and remote commit only. No local project checkout is available in this Bash environment; installed Go is 1.23.2 while the module requires Go 1.26. No tests, gofmt, or cross-builds were executed. CI/Actions were not inspected.
+
+
+## 2026-12-28 — Preserve portable recovery epoch reader close failures
+
+- [x] Extend the cross-platform close-error audit from receipt journals to the shared recovery epoch counter reader.
+- [x] Found the non-Linux recovery epoch reader used a bare defer file.Close(), discarding close failures after a successful read and when an earlier validation/read error was returned.
+- [x] Use named return values and errors.Join with a contextual close error, preserving the primary operation error.
+- [x] Keep existing recovery epoch reader tests and platform-specific tests; no test-file fragmentation.
+- [ ] Run recovery epoch reader regressions on Go 1.26.5 across Linux, Windows, and a supported Unix target; run relevant receipt/recovery tests and full suite.
+- Validation: source inspection and remote commit only. No local project checkout is available in this Bash environment; installed Go 1.23.2 is below the module's Go 1.26 requirement. No tests, gofmt, or cross-builds were executed. CI/Actions were not inspected.
