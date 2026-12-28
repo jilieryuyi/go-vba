@@ -16097,3 +16097,16 @@ Static review only; no Go test was executed in this GitHub-only session and no p
 - [ ] After the diagnostic preflight succeeds, execute the focused cancellation regression and adjacent recovery-gate tests before the full suite. Preserve raw stdout/stderr and the true process exit code.
 
 This is a source-level review only. No production or test source changed and no Go command was executed. CI/Actions remain out of scope.
+
+
+## 2026-12-28 — Close recovery-gate cancellation window during open/lock acquisition
+
+- [x] Identify an additional cancellation race adjacent to the queued-waiter regression: after the in-process semaphore is received, cancellation can occur while the platform opener runs; without a post-open context check, an immediately available OS lock could still be returned to a canceled caller.
+- [x] Update `acquireHostArgumentTransactionMutationBatchRecoveryGateWithOpener` to re-check the context after opening the gate descriptor, after successful OS lock acquisition, and after identity validation. On cancellation, close the descriptor and release the local semaphore/reference before returning the context error.
+- [x] Add `TestRecoveryGateCancellationDuringOpenDoesNotReturnAcquiredGate` to the existing root-level `host_argument_test.go`. The injected opener waits until cancellation, then returns a valid descriptor; the test asserts cancellation is returned and a subsequent acquisition of the same path succeeds.
+- [ ] Run the new focused regression and the adjacent recovery-gate cancellation/serialization tests using Bash on Go 1.26.
+- [ ] Run the full root package and `go test ./... -json -timeout=300s` after the Windows toolchain/cache diagnostic is resolved. Preserve real exit codes and raw output.
+
+Commits: production fix `47d83fde817a3f357ca385087ddbebb956db04c2`; regression test `55946a9a075918e3b2108ed78fad925b7342e870`.
+
+Static source verification only. No Go command was executed in this GitHub-only session; P001 remains 60% and broader P002 verification remains blocked. CI/Actions are ignored.
