@@ -25,11 +25,19 @@ func openHostArgumentTransactionStoreDirectoryPlatform(root string, expected os.
 // but Go 1.23 has no portable directory-relative file-open API. The final file
 // open therefore remains pathname-based on these targets.
 func readHostArgumentTransactionStoreFile(root string, expected os.FileInfo, name string) ([]byte, error) {
+	return readHostArgumentTransactionStoreFileLimited(root, expected, name, 0)
+}
+
+func readHostArgumentTransactionStoreFileLimited(root string, expected os.FileInfo, name string, maxBytes int64) ([]byte, error) {
 	if err := validateHostArgumentTransactionStoreEntryName(name); err != nil { return nil, err }
 	dir, err := openHostArgumentTransactionStoreDirectory(root, expected)
 	if err != nil { return nil, err }
 	defer dir.Close()
-	return os.ReadFile(filepath.Join(root, name))
+	file, err := os.Open(filepath.Join(root, name))
+	if err != nil { return nil, err }
+	defer file.Close()
+	if maxBytes > 0 { return readLimitedTransactionStoreFile(file, maxBytes) }
+	return io.ReadAll(file)
 }
 
 func listHostArgumentTransactionStoreDirectory(root string, expected os.FileInfo) ([]os.DirEntry, error) {
