@@ -187,7 +187,14 @@ func acquireHostArgumentTransactionMutationBatchRecoveryGateWithOpener(ctx conte
 	select {
 	case <-ctx.Done():
 		dropRef()
-		return nil, ctx.Err()
+		cancelErr := ctx.Err()
+		if cancelErr == nil {
+			// A Context implementation must report a non-nil Err after Done
+			// closes. Preserve the gate helper's nil-gate/non-nil-error contract
+			// even if a custom Context violates that requirement.
+			cancelErr = context.Canceled
+		}
+		return nil, cancelErr
 	case <-entry.semaphore:
 	}
 
@@ -217,7 +224,11 @@ func acquireHostArgumentTransactionMutationBatchRecoveryGateWithOpener(ctx conte
 		case <-ctx.Done():
 			_ = file.Close()
 			releaseLocal()
-			return nil, ctx.Err()
+			cancelErr := ctx.Err()
+			if cancelErr == nil {
+				cancelErr = context.Canceled
+			}
+			return nil, cancelErr
 		case <-ticker.C:
 		}
 	}
