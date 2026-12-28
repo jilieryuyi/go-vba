@@ -399,7 +399,24 @@ func openHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory *os.Fi
 	if directory == nil {
 		return nil, fmt.Errorf("govba: WAL writer lease directory handle is unavailable")
 	}
-	return openHostArgumentTransactionStoreEntryAtWithAccess(directory, filepath.Base(path), transactionStoreDelete|transactionStoreFileReadData|transactionStoreFileReadAttributes|transactionStoreSynchronize)
+	marker, err := openHostArgumentTransactionStoreEntryAtWithAccess(directory, filepath.Base(path), transactionStoreDelete|transactionStoreFileReadData|transactionStoreFileReadAttributes|transactionStoreSynchronize)
+	if err != nil {
+		return nil, err
+	}
+	var native syscall.ByHandleFileInformation
+	if err := syscall.GetFileInformationByHandle(syscall.Handle(marker.Fd()), &native); err != nil {
+		return nil, closeWindowsTransactionStoreFileOnError(marker, "inspect WAL writer lease marker", err)
+	}
+	info, err := marker.Stat()
+	if err != nil {
+		return nil, closeWindowsTransactionStoreFileOnError(marker, "stat WAL writer lease marker", err)
+	}
+	if native.FileAttributes&(transactionStoreFileAttributeDir|transactionStoreFileAttributeReparse) != 0 ||
+		native.NumberOfLinks != 1 || !info.Mode().IsRegular() {
+		err := fmt.Errorf("govba: WAL writer lease marker is not a single-link regular file")
+		return nil, closeWindowsTransactionStoreFileOnError(marker, "reject non-regular WAL writer lease marker", err)
+	}
+	return marker, nil
 }
 
 // removeHostArgumentTransactionWALLeaseMarkerAtDirectory deletes the verified
@@ -422,7 +439,7 @@ func removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory *os.File, 
 	if infoErr == nil && (native.FileAttributes&(transactionStoreFileAttributeDir|transactionStoreFileAttributeReparse) != 0 || native.NumberOfLinks != 1) {
 		infoErr = fmt.Errorf("govba: WAL writer lease marker is not a single-link regular non-reparse file")
 	}
-	if infoErr == nil && (statErr != nil || !openedInfo.Mode().IsRegular() || !os.SameFile(markerInfo, openedInfo)) {
+	if infoErr == nil && (statErr != nil || !openedInfo.Mode().IsRegular() || !sameWindowsTransactionStoreFileIdentity(markerInfo, openedInfo)) {
 		infoErr = fmt.Errorf("govba: WAL writer lease marker changed; refusing handle deletion")
 	}
 	if infoErr == nil {
