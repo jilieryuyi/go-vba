@@ -1,3 +1,14 @@
+## 2026-12-28 — Recovery-gate cancellation regressions pass
+
+- [x] Record the user-reported Bash result (exit 0): `go test . -run '^(TestMutationBatchRecoveryLeaseCancellationWhileWaitingForGateDoesNotLeakWaiter|TestRecoveryGateCancellationDuringOpenDoesNotReturnAcquiredGate|TestRecoveryGateCancellationDuringValidationDoesNotReturnAcquiredGate)$' -count=1 -v -timeout=120s`.
+- [x] Confirm the three tested cancellation windows pass: cancellation while queued for the local gate; cancellation while the platform gate opener is in progress; cancellation after OS lock acquisition but during identity validation.
+- [x] Keep this result scoped to the three named tests. It does not verify the recovery lease marker regressions, the WAL fencing regression, WAL compact-checkpoint recovery, or the full suite.
+- [ ] Run adjacent recovery-gate serialization and recovery-lease lifecycle tests on the same Go 1.26/Windows checkout.
+- [ ] Then isolate `TestWALRegistryConcurrentHandlesFenceStaleRecoveryOwner` and the compact-checkpoint tests. The previous full-suite report contained eight failures; only three were detailed, and the Windows writer-lease directory `os.Stat` timeout remains unresolved.
+- No new production change is justified by this passing test group. No test was executed in this assistant environment. CI/Actions remain excluded.
+
+---
+
 ## 2026-12-28 — Prioritize WAL fencing epoch over state-conflict classification
 
 - [x] Record the user-reported full-suite result: outer runner exceeded 5m15s, exit 1, eight failures reported with only the latest three detailed. Do not infer the five omitted failures.
@@ -16424,7 +16435,20 @@ This is a source-level review only. No production or test source changed and no 
 - [x] Identify an additional cancellation race adjacent to the queued-waiter regression: after the in-process semaphore is received, cancellation can occur while the platform opener runs; without a post-open context check, an immediately available OS lock could still be returned to a canceled caller.
 - [x] Update `acquireHostArgumentTransactionMutationBatchRecoveryGateWithOpener` to re-check the context immediately after receiving the local semaphore, after opening the gate descriptor, after successful OS lock acquisition, and after identity validation. On cancellation, close any opened descriptor and release the local semaphore/reference before returning the context error.
 - [x] Add `TestRecoveryGateCancellationDuringOpenDoesNotReturnAcquiredGate` and `TestRecoveryGateCancellationDuringValidationDoesNotReturnAcquiredGate` to the existing root-level `host_argument_test.go`. The first cancels inside the injected opener; the second cancels inside identity validation after the OS lock succeeds. Both assert cancellation is returned, the opened descriptor is closed (`os.ErrClosed`), and a subsequent acquisition of the same path succeeds.
-- [ ] Run the new focused regression and the adjacent recovery-gate cancellation/serialization tests using Bash on Go 1.26.
+- [x] Record the user-reported Bash result (exit 0): `go test . -run '^(TestMutationBatchRecoveryLeaseCancellationWhileWaitingForGateDoesNotLeakWaiter|TestRecoveryGateCancellationDuringOpenDoesNotReturnAcquiredGate|TestRecoveryGateCancellationDuringValidationDoesNotReturnAcquiredGate)
+- [ ] Run the full root package and `go test ./... -json -timeout=300s` after the Windows toolchain/cache diagnostic is resolved. Preserve real exit codes and raw output.
+
+Commits: production fixes `47d83fde817a3f357ca385087ddbebb956db04c2` and `895364abeba3e02a8ce402153851bd67e4ee960f`; regression tests `55946a9a075918e3b2108ed78fad925b7342e870` and `67006b2f3532372f2987902e4b0f5e4032078aff`.
+
+Static source verification only. No Go command was executed in this GitHub-only session; P001 remains 60% and broader P002 verification remains blocked. CI/Actions are ignored.
+
+
+Execution-environment note for this continuation: the available isolated runner has Go 1.23.2, which is below the module's Go 1.26 requirement. Attempting a shallow clone of the public repository into a temporary directory failed because the runner cannot resolve `github.com`. Therefore this runner could not obtain the source or the required toolchain; no test command was run and no test result is claimed. The Windows Git Bash diagnostic output remains the required next input.
+
+
+- [x] Strengthen both cancellation regressions to assert that the descriptor returned by the opener is closed on cancellation, in addition to checking that the local gate can be acquired again. Test commit: `d8423950b3f0fa72b7d415c8cfedab63aee84908`.
+ -count=1 -v -timeout=120s`. All three cancellation regressions passed on the user's Go 1.26/Windows checkout.
+- [ ] Run adjacent recovery-gate cancellation/serialization and lease lifecycle tests using Bash; preserve raw stdout/stderr and the true exit code.
 - [ ] Run the full root package and `go test ./... -json -timeout=300s` after the Windows toolchain/cache diagnostic is resolved. Preserve real exit codes and raw output.
 
 Commits: production fixes `47d83fde817a3f357ca385087ddbebb956db04c2` and `895364abeba3e02a8ce402153851bd67e4ee960f`; regression tests `55946a9a075918e3b2108ed78fad925b7342e870` and `67006b2f3532372f2987902e4b0f5e4032078aff`.
