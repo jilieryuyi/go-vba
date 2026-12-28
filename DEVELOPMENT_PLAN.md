@@ -1,3 +1,16 @@
+## 2026-12-28 — Fencing epoch persistence and reader audit
+
+- [x] Re-audit acquisition ordering: the operation gate is acquired before orphan-temp cleanup and epoch allocation; the epoch high-water is advanced and file-synced before the ownership marker is published. A failed/ambiguous directory-sync result consumes the epoch and does not publish an owner marker.
+- [x] Re-audit monotonicity and corruption handling: zero, truncated, oversized, non-regular, symlink/reparse, and exhausted counters are rejected; reads are bounded to a 9-byte probe; the next acquisition advances from the persisted high-water rather than reusing an ambiguous epoch.
+- [x] Re-audit root pinning: Linux epoch reads/writes use directory-relative operations; Windows opens epoch entries relative to the verified directory handle and rejects reparse points; portable fallback explicitly documents its pathname-based limitation.
+- [x] Re-audit validation and receipt publication: the active marker token/epoch and persisted high-water are checked while the per-operation gate is held, before invoking the receipt publisher. Existing tests cover marker-behind-high-water rejection and publisher suppression.
+- [x] Re-audit recovery after stale cleanup: the epoch file is intentionally retained, and existing `TestFileMutationBatchRecoveryFencingEpochSurvivesVerifiedStaleCleanup` verifies that cleanup cannot reset or reuse the fencing sequence.
+- [ ] Execute the existing epoch-specific tests on Windows Git Bash with Go 1.26, followed by adjacent recovery-lease and receipt-publication tests. No Go commands were executed during this source audit.
+
+No additional production change was justified by this pass: the identified invariants already have explicit implementation and regression coverage. P001 remains 60% and P002 remains 75% pending local Go 1.26 test output. CI/Actions remain ignored.
+
+---
+
 ## 2026-12-28 — Anchor verified stale recovery-lease cleanup to the pinned root
 
 - [x] Re-audit the verified stale-owner cleanup path after the recovery-gate and Release retry work. The old implementation read the marker through the verified root but then used pathname-based `os.Rename`, `os.ReadFile`, and `os.Remove` for quarantine and deletion; those operations could be redirected if the configured root path were replaced between checks.
