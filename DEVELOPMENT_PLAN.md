@@ -4,7 +4,7 @@ This section is the single active checklist. Dated entries below are retained as
 
 ## Environment gate
 
-- [x] Remote default branch is `main`; latest source-reviewed implementation HEAD: `4c2ce46ade04d282a414e70613e36f4844942d49` (the commit changes only this plan; the subsequent test-only commits `839ef8de75bcfe7621840b7eb1530e5186e2ada7`, `382cf052599f3e09725b52f18d94baf5f27bd64a`, and `33bc7d602ec55f84e3c288c96fc928ab0f524efc` add Linux/fallback recovery-lease marker and Linux receipt-journal reader regressions without changing implementation).
+- [x] Remote default branch is `main`; latest reviewed implementation HEAD remains `4c2ce46ade04d282a414e70613e36f4844942d49`; subsequent commits through `b7d760f709268fb200f4c12fad1fd67462527168` update tests and this plan only. The latest receipt-reader coverage commits `33bc7d602ec55f84e3c288c96fc928ab0f524efc`, `674d48dadb96146fcfb3cd0d239e25c7370a0a17`, and `24f4b7bb916c7e94b2d047d58e9eeb3d9469cf21` add Linux special-file, Linux regular-file, and portable regular/special-file tests; no production implementation changed.
 - [x] `go.mod` declares Go 1.26.
 - [ ] Obtain a Bash checkout on Go 1.26. The assistant execution environment currently has no `go-vba` checkout, reports Go 1.23.2 linux/amd64, and cannot resolve `github.com`; no project tests can validly run there.
 
@@ -17,29 +17,32 @@ This section is the single active checklist. Dated entries below are retained as
 - [x] Add fallback-specific `TestPortableRecoveryLeaseMarkerReaderEnforcesSizeLimit` and `TestPortableRecoveryLeaseMarkerReaderRejectsSymlink` in `host_argument_transaction_recovery_lease_marker_read_other_test.go`, covering the exact 64 KiB boundary, one-byte overflow, and symlink rejection. An isolated Bash harness using the fallback reader source and these tests passed on Linux with Go 1.23.2 (exit 0); this does not establish execution on a native fallback target or Go 1.26.
 - [ ] Execute the Linux and fallback marker-reader test groups on Go 1.26. The fallback group must run on a target selecting the `!linux && !js && !wasip1` implementation.
 - [x] Add Linux-specific `TestLinuxReceiptJournalReaderRejectsSymlink`, `TestLinuxReceiptJournalReaderRejectsFIFOWithoutBlocking`, and `TestLinuxReceiptJournalReaderRejectsDirectory` in `host_argument_transaction_mutation_receipt_read_linux_test.go`. An isolated Bash harness using the Linux receipt-reader source passed all three tests with Go 1.23.2 (exit 0); the frame parser was stubbed because these cases must reject before parsing.
+- [x] Add `TestLinuxReceiptJournalReaderReadsRegularFile` and a portable receipt-reader group covering regular-file reads, symlink/FIFO/directory rejection in `host_argument_transaction_mutation_receipt_read_linux_positive_test.go` and `host_argument_transaction_mutation_receipt_read_other_test.go`. Both isolated Bash harnesses passed (Linux group 4/4; portable-reader group 4/4; Go 1.23.2, exit 0). The frame parser was stubbed, and the portable group ran on Linux rather than a native fallback target; neither result is a Go 1.26 repository test.
 - Review outcome: no confirmed production defect found; no implementation change is justified without a reproducible failing case. CI/Actions remain excluded.
 
 ## Active validation sequence
 
-1. [ ] On Linux/Go 1.26, run the new receipt-journal reader symlink/FIFO/directory rejection tests:
-   `go test . -run '^(TestLinuxReceiptJournalReaderRejectsSymlink|TestLinuxReceiptJournalReaderRejectsFIFOWithoutBlocking|TestLinuxReceiptJournalReaderRejectsDirectory)$' -count=1 -v -timeout=30s`.
-2. [ ] On Linux/Go 1.26, run the recovery-lease marker reader exact-boundary/oversize/symlink/FIFO tests:
+1. [ ] On Linux/Go 1.26, run the complete Linux receipt-journal reader regular/symlink/FIFO/directory tests:
+   `go test . -run '^(TestLinuxReceiptJournalReaderReadsRegularFile|TestLinuxReceiptJournalReaderRejectsSymlink|TestLinuxReceiptJournalReaderRejectsFIFOWithoutBlocking|TestLinuxReceiptJournalReaderRejectsDirectory)$' -count=1 -v -timeout=30s`.
+2. [ ] On a native non-Linux target, run the portable receipt-journal reader regular/symlink/FIFO/directory tests and record GOOS/GOARCH:
+   `go test . -run '^(TestPortableReceiptJournalReaderReadsRegularFile|TestPortableReceiptJournalReaderRejectsSymlink|TestPortableReceiptJournalReaderRejectsFIFOWithoutBlocking|TestPortableReceiptJournalReaderRejectsDirectory)$' -count=1 -v -timeout=60s`.
+3. [ ] On Linux/Go 1.26, run the recovery-lease marker reader exact-boundary/oversize/symlink/FIFO tests:
    `go test . -run '^(TestRecoveryLeaseMarkerReaderEnforcesSizeLimit|TestRecoveryLeaseMarkerReaderRejectsSymlink|TestRecoveryLeaseMarkerReaderRejectsFIFOWithoutBlocking)$' -count=1 -v -timeout=30s`.
-3. [ ] On a non-Linux, non-js/wasip1 target using the fallback reader, run the portable recovery-lease marker boundary/oversize/symlink tests and record GOOS/GOARCH plus skips:
+4. [ ] On a non-Linux, non-js/wasip1 target using the fallback reader, run the portable recovery-lease marker boundary/oversize/symlink tests and record GOOS/GOARCH plus skips:
    `go test . -run '^(TestPortableRecoveryLeaseMarkerReaderEnforcesSizeLimit|TestPortableRecoveryLeaseMarkerReaderRejectsSymlink)$' -count=1 -v -timeout=60s`.
-4. [ ] On Linux/Go 1.26, run the platform-selected transaction-store read-limit regression and oversized concurrent journal-frame regression:
+5. [ ] On Linux/Go 1.26, run the platform-selected transaction-store read-limit regression and oversized concurrent journal-frame regression:
    `go test . -run '^(TestTransactionStoreReaderEnforcesReadLimit|TestFileMutationReceiptStoreRejectsOversizedConcurrentJournalFrame)$' -count=1 -v -timeout=90s`.
-5. [ ] On a supported Unix target selected by the build tag in `host_argument_transaction_store_reader_unix_test.go` (AIX, Darwin, DragonFly, FreeBSD, NetBSD, OpenBSD, or Solaris), run all four descriptor-relative tests and record GOOS/GOARCH plus skips:
+6. [ ] On a supported Unix target selected by the build tag in `host_argument_transaction_store_reader_unix_test.go` (AIX, Darwin, DragonFly, FreeBSD, NetBSD, OpenBSD, or Solaris), run all four descriptor-relative tests and record GOOS/GOARCH plus skips:
    `go test . -run '^(TestUnixTransactionStoreReaderReadsRegularFile|TestUnixTransactionStoreReaderRejectsSymlink|TestUnixTransactionStoreReaderRejectsFIFOWithoutBlocking|TestUnixTransactionStoreReaderRejectsDirectory)$' -count=1 -v -timeout=90s`.
-6. [ ] On a target selecting `host_argument_transaction_store_reader_fallback.go`, run the portable positive-path and symlink tests; record GOOS/GOARCH and skips:
+7. [ ] On a target selecting `host_argument_transaction_store_reader_fallback.go`, run the portable positive-path and symlink tests; record GOOS/GOARCH and skips:
    `go test . -run '^(TestPortableTransactionStoreReaderReadsRegularFile|TestPortableTransactionStoreReaderRejectsSymlink)$' -count=1 -v -timeout=90s`.
-7. [ ] With Go 1.26, compile the package/tests for supported targets in the existing matrix: AIX/ppc64, Solaris/amd64, Darwin/amd64 and arm64, DragonFly/amd64, FreeBSD/amd64, NetBSD/amd64, and OpenBSD/amd64. Record unsupported targets separately from source failures.
-8. [ ] After focused validation, revisit the broader receipt/recovery lease and WAL regressions already tracked in the dated history; run the full suite only with a suitable target environment and preserve complete failure output.
+8. [ ] With Go 1.26, compile the package/tests for supported targets in the existing matrix: AIX/ppc64, Solaris/amd64, Darwin/amd64 and arm64, DragonFly/amd64, FreeBSD/amd64, NetBSD/amd64, and OpenBSD/amd64. Record unsupported targets separately from source failures.
+9. [ ] After focused validation, revisit the broader receipt/recovery lease and WAL regressions already tracked in the dated history; run the full suite only with a suitable target environment and preserve complete failure output.
 
 ## Evidence boundaries
 
 - User-reported receipt integrity/concurrency results remain scoped to the exact test names and commands recorded below.
-- The Linux recovery-lease marker, non-Linux fallback marker, and Linux receipt-journal special-file test groups each passed isolated Bash harnesses on Go 1.23.2; none of these results is a Go 1.26 repository test run. The transaction-store read-limit test, four descriptor-relative Unix tests, portable transaction-store fallback tests, and target cross-build matrix remain unverified.
+- The Linux recovery-lease marker, non-Linux fallback marker, Linux receipt-journal reader (regular and special files), and portable receipt-journal reader test groups passed isolated Bash harnesses on Go 1.23.2. The portable receipt-reader harness ran on Linux and is not native fallback-platform evidence. None of these results is a Go 1.26 repository test run. The transaction-store read-limit test, four descriptor-relative Unix tests, portable transaction-store fallback tests, and target cross-build matrix remain unverified.
 - Linux uses its own reader implementation; the descriptor-relative Unix test build tag excludes Linux. Do not substitute results across these implementations.
 - No production-code change is justified by the latest source-only review. CI/Actions are intentionally excluded.
 
