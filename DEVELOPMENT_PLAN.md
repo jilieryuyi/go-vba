@@ -16103,7 +16103,7 @@ This is a source-level review only. No production or test source changed and no 
 
 - [x] Identify an additional cancellation race adjacent to the queued-waiter regression: after the in-process semaphore is received, cancellation can occur while the platform opener runs; without a post-open context check, an immediately available OS lock could still be returned to a canceled caller.
 - [x] Update `acquireHostArgumentTransactionMutationBatchRecoveryGateWithOpener` to re-check the context immediately after receiving the local semaphore, after opening the gate descriptor, after successful OS lock acquisition, and after identity validation. On cancellation, close any opened descriptor and release the local semaphore/reference before returning the context error.
-- [x] Add `TestRecoveryGateCancellationDuringOpenDoesNotReturnAcquiredGate` and `TestRecoveryGateCancellationDuringValidationDoesNotReturnAcquiredGate` to the existing root-level `host_argument_test.go`. The first cancels inside the injected opener; the second cancels inside identity validation after the OS lock succeeds. Both assert cancellation is returned and a subsequent acquisition of the same path succeeds.
+- [x] Add `TestRecoveryGateCancellationDuringOpenDoesNotReturnAcquiredGate` and `TestRecoveryGateCancellationDuringValidationDoesNotReturnAcquiredGate` to the existing root-level `host_argument_test.go`. The first cancels inside the injected opener; the second cancels inside identity validation after the OS lock succeeds. Both assert cancellation is returned, the opened descriptor is closed (`os.ErrClosed`), and a subsequent acquisition of the same path succeeds.
 - [ ] Run the new focused regression and the adjacent recovery-gate cancellation/serialization tests using Bash on Go 1.26.
 - [ ] Run the full root package and `go test ./... -json -timeout=300s` after the Windows toolchain/cache diagnostic is resolved. Preserve real exit codes and raw output.
 
@@ -16113,3 +16113,6 @@ Static source verification only. No Go command was executed in this GitHub-only 
 
 
 Execution-environment note for this continuation: the available isolated runner has Go 1.23.2, which is below the module's Go 1.26 requirement. Attempting a shallow clone of the public repository into a temporary directory failed because the runner cannot resolve `github.com`. Therefore this runner could not obtain the source or the required toolchain; no test command was run and no test result is claimed. The Windows Git Bash diagnostic output remains the required next input.
+
+
+- [x] Strengthen both cancellation regressions to assert that the descriptor returned by the opener is closed on cancellation, in addition to checking that the local gate can be acquired again. Test commit: `d8423950b3f0fa72b7d415c8cfedab63aee84908`.
