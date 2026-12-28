@@ -1,3 +1,23 @@
+## 2026-12-29 — Record compact-checkpoint concurrency pass and root-suite status ambiguity
+
+- [x] Record user-reported Windows / Go 1.26.5 result for `go test . -run '^(TestHostArgumentTransactionRegistryWALConcurrentCompactCheckpointsSerialize|TestHostArgumentTransactionRegistryWALCompactCheckpointRejectsInvalidPartialInitialOverlap|TestHostArgumentTransactionRegistryWALCompactCheckpointPreservesCommitDecisionAcrossRestart|TestHostArgumentTransactionRegistryWALCompactValidatesHistoryBeforeRepairingIncompleteTail|TestHostArgumentTransactionRegistryWALConcurrentAppendAndCompactCheckpointConverge)$' -count=1 -v -timeout=240s`: all five selected tests executed and passed.
+- [x] Close the remaining focused compact-checkpoint concurrency/boundary/restart validation items: concurrent checkpoint serialization, invalid partial-overlap rejection, commit-decision preservation across restart, history validation before incomplete-tail repair, and concurrent append/compact convergence.
+- [ ] Resolve the reported status discrepancy for `go test . -count=1 -timeout=600s`: the user labels execution as failed, but the supplied Go output is `ok   github.com/jilieryuyi/go-vba 411.895s`, which is Go's package-success line. Treat the Go package output as positive evidence, but do not claim the outer command completed successfully until its actual process exit code / wrapper error is captured.
+- [ ] Re-run the root-package suite with explicit exit-code reporting and a larger Go test timeout. If it exits 0, proceed to the repository-wide suite in bounded batches; if nonzero, capture the exact failing test or external runner error and triage it before expanding scope.
+- [ ] Keep production compact checkpointing fail-closed; focused and root-package test evidence alone does not establish the full supported-platform crash/recovery qualification.
+- Next user-side Bash validation command:
+  ```bash
+git pull --ff-only
+
+go test . -count=1 -timeout=900s
+rc=$?
+printf 'GO_TEST_EXIT_CODE=%s\\n' "$rc"
+exit "$rc"
+  ```
+- Validation boundary: the five focused passes and the root-suite output above are user-reported. The root-suite status remains ambiguous because no exit code or wrapper error accompanied the reported failure. No assistant-local Go tests were run; source/plan inspection used current `main`. CI/Actions were not inspected.
+
+---
+
 ## 2026-12-29 — Record compact-checkpoint fault-injection suite pass
 
 - [x] Record user-reported Windows / Go 1.26.5 result: `git pull --ff-only` completed with `Already up to date.`.
