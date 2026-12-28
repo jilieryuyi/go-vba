@@ -16324,6 +16324,13 @@ func TestRecoveryLeaseReleaseWaitsForInFlightReceiptPublication(t *testing.T) {
 
 	callbackEntered := make(chan struct{})
 	allowCallbackReturn := make(chan struct{})
+	defer func() {
+		select {
+		case <-allowCallbackReturn:
+		default:
+			close(allowCallbackReturn)
+		}
+	}()
 	publishResult := make(chan error, 1)
 	go func() {
 		publishResult <- store.PublishReceiptWithActiveRecoveryLease(context.Background(), request, token, epoch, func() error {
@@ -16397,6 +16404,13 @@ func TestVerifiedStaleLeaseCleanupWaitsForInFlightReceiptPublication(t *testing.
 
 	callbackEntered := make(chan struct{})
 	allowCallbackReturn := make(chan struct{})
+	defer func() {
+		select {
+		case <-allowCallbackReturn:
+		default:
+			close(allowCallbackReturn)
+		}
+	}()
 	publishResult := make(chan error, 1)
 	go func() {
 		publishResult <- store.PublishReceiptWithActiveRecoveryLease(context.Background(), request, token, epoch, func() error {
