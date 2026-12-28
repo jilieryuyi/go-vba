@@ -309,7 +309,7 @@ func (s *FileHostArgumentTransactionMutationReceiptStore) Save(ctx context.Conte
 	}
 	if publishErr != nil {
 		if errors.Is(publishErr, os.ErrExist) {
-						existing, readErr := readHostArgumentTransactionStoreFileLimited(s.root, s.rootIdentity, filepath.Base(target), hostArgumentTransactionMutationReceiptMaxFrameBytes)
+			existing, readErr := readHostArgumentTransactionStoreFileLimited(s.root, s.rootIdentity, filepath.Base(target), hostArgumentTransactionMutationReceiptMaxFrameBytes)
 			if readErr != nil {
 				return fmt.Errorf("%w: read concurrent receipt: %v", ErrHostArgumentTransactionMutationReceiptCorrupt, readErr)
 			}
