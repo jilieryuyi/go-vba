@@ -1,3 +1,17 @@
+## 2026-12-28 — Three focused Windows Recovery Lease regressions pass
+
+- [x] Record the user-reported Bash result (exit 0): `go test . -run '^(TestVerifiedStaleLeaseCleanupWaitsForInFlightReceiptPublication|TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary|TestRecoveryLeaseAcquireUsesInjectedDirectorySyncBoundary)$' -count=1 -v -timeout=120s`.
+- [x] Mark these three scenarios as passing in this run: stale cleanup waits for in-flight receipt publication; stale predecessor fencing at the atomic Host boundary; Acquire's injected directory-sync boundary / ambiguous marker publication.
+- [x] Reconcile with the preceding full-suite report: the marker-disappearance and stale-owner Release failures did not reproduce in this focused run. This is positive regression evidence, not proof that the full suite is green.
+- [ ] Isolate `TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover` with `-timeout=45s`; preserve the complete goroutine dump and exact exit code if it hangs. Current main test explicitly requires predecessor `Release()` to return an error while preserving the successor's active marker.
+- [ ] Re-run the adjacent lease durability/lifecycle group: `TestRecoveryLeaseOrphanTempCleanupRetriesDirectorySyncAfterUnlink`, `TestRecoveryLeaseEpochSyncFailureConsumesEpochWithoutPublishingLease`, `TestRecoveryLeaseCleanupRemovesOnlyOperationEpochTemps`, `TestFileMutationBatchRecoveryLeaseConcurrentReleaseIsIdempotent`, `TestMutationBatchRecoveryLeaseReleaseRefusesForeignMarker`, and `TestFileMutationBatchRecoveryLeaseReleaseRetriesAfterDirectorySyncFailure`.
+- [ ] Re-run the three recovery-gate cancellation tests only after confirming local HEAD equals current `origin/main`, since earlier output still showed obsolete `Stat()/os.ErrClosed` assertions.
+- [ ] Once isolated and adjacent groups pass, rerun `go test ./... -json -timeout=300s`. Capture all six failure names/details if any recur; the earlier report contained only three of six. Record separately the Go test timeout and outer Bash runner timeout (>5m15s).
+
+Verification boundary: the three passing results above are reported by the user; no tests were executed by the assistant. This focused pass does not resolve the earlier receipt takeover timeout or establish a full-suite pass. P001 remains 60%; P002 remains 75% pending broader Go 1.26/Windows verification. CI/Actions remain excluded.
+
+---
+
 ## 2026-12-28 — Triage renewed Windows full-suite failures: publication, fencing, and CloseHandle timeout
 
 - [x] Record the user's latest `go test ./... -json -timeout=300s` report: outer Bash runner exceeded 5m15s and exited 1; six failing tests were reported, but only the latest three were included. Do not infer or fabricate the other three failures.
