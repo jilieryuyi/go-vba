@@ -65,4 +65,15 @@ This section is the single active checklist. Dated entries below are retained as
 
 ---
 
+## 2026-12-28 — Refine fallback FIFO scope and existing test patterns
+
+- [x] Recheck build constraints before generalizing the WAL snapshot finding: `host_argument_transaction_registry_wal_fs_other.go` is selected only when the target is not Linux, Windows, Darwin, FreeBSD, OpenBSD, NetBSD, DragonFly, AIX, or Solaris. Darwin/BSD/AIX/Solaris have dedicated descriptor-relative snapshot readers; the pathname fallback finding must not be attributed to those targets.
+- [x] Confirm the recovery epoch reader fallback is broader (`!linux && !windows`) and therefore remains a separate, wider portability concern than the WAL snapshot fallback.
+- [x] Inspect the existing Unix receipt-journal FIFO regression in `host_argument_transaction_mutation_receipt_read_other_unix_test.go`: it uses a bounded wait and opens a FIFO writer after timeout to release a potentially blocked reader before failing. This is a useful cleanup pattern, but it is not a subprocess hard-timeout test and does not exercise WAL/epoch snapshot paths.
+- [ ] Identify the exact remaining GOOS values selecting the WAL `fs_other` implementation and choose a native FIFO-capable target (likely illumos) before adding a platform-specific regression; do not add a generic FIFO test to targets that cannot create FIFOs.
+- [ ] For the broader epoch fallback, split Unix-like targets from non-Unix targets if introducing `O_NONBLOCK|O_NOFOLLOW` via `x/sys/unix`; preserve a portable implementation for targets without those flags and state its limits.
+- Validation status: build-tag and source inspection only; no Go 1.26 native test or cross-build executed. CI/Actions remain excluded.
+
+---
+
 ## Latest source-review notes (2026-12-28)
