@@ -718,3 +718,12 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [ ] Run `go test . -run '^TestWindowsPinnedDirectoryCloseStages$' -count=1 -v -timeout=60s` on the affected Windows Git Bash host and capture the last stage log.
 - [ ] Run the focused receipt retry regression and then the full Go test suite after the Windows probe result is known.
 - Validation: inspected the exact GitHub commit diffs and verified only the intended reader and Windows test files changed in these two code commits. No local Bash execution or Windows runtime validation is available in this session; do not mark the new probe as passed. CI/Actions remain excluded.
+
+
+## 2026-12-28 — Verify Windows Recovery Epoch close-error aggregation
+
+- [x] Add `TestWindowsRecoveryEpochReaderCloseErrors` alongside the existing Windows platform tests. It exercises the extracted reader with real file/directory handles and injected close errors, asserts both errors remain discoverable through `errors.Is`, and verifies strict child-before-parent close order.
+- [x] Verify that the helper rejects a missing close callback before opening handles.
+- [x] Correct import ordering and keep the stage-probe documentation attached to `TestWindowsPinnedDirectoryCloseStages` rather than the new test.
+- [ ] Run `go test . -run '^(TestWindowsRecoveryEpochReaderCloseErrors|TestWindowsPinnedDirectoryCloseStages)$' -count=1 -v -timeout=90s` on Windows Git Bash. Then rerun the focused receipt retry regression and full package suite.
+- Validation: reviewed the GitHub diffs for the test addition and tidy-up; no local Bash, gofmt, Windows runtime, or cross-build execution was available. Do not treat source inspection as a passing test. CI/Actions remain excluded.
