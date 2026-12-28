@@ -727,3 +727,12 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [x] Correct import ordering and keep the stage-probe documentation attached to `TestWindowsPinnedDirectoryCloseStages` rather than the new test.
 - [ ] Run `go test . -run '^(TestWindowsRecoveryEpochReaderCloseErrors|TestWindowsPinnedDirectoryCloseStages)$' -count=1 -v -timeout=90s` on Windows Git Bash. Then rerun the focused receipt retry regression and full package suite.
 - Validation: reviewed the GitHub diffs for the test addition and tidy-up; no local Bash, gofmt, Windows runtime, or cross-build execution was available. Do not treat source inspection as a passing test. CI/Actions remain excluded.
+
+
+## 2026-12-28 — Complete symmetric close-callback validation and retry local checkout
+
+- [x] Extend `TestWindowsRecoveryEpochReaderCloseErrors` to reject both missing close callbacks (file and directory), covering the symmetric guard paths.
+- [x] Verify the new test-only commit changes only `host_argument_platform_windows_test.go`.
+- [ ] Execute the Windows close-stage and close-error tests on the affected Windows Git Bash host; the result is still required before changing native handle flags or close behavior.
+- [ ] Rerun the focused receipt retry test and full Go suite after Windows diagnosis.
+- Validation attempt: the available Linux shell reports Go 1.23.2, but an isolated shallow clone failed because this execution environment cannot resolve `github.com`. No local repository checkout was created, no Go tests were run, and no local user worktree was touched. GitHub remote inspection confirms `main` at `dacbdafabdae93e6d570294111e59e574377218c`. CI/Actions remain excluded.
