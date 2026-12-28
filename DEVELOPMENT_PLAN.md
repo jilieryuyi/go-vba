@@ -1,3 +1,18 @@
+## 2026-12-28 — Restore fail-closed behavior for unexpectedly missing recovery lease markers
+
+- [x] Record the user-reported focused Bash result: `go test . -run 'RecoveryLease|RecoveryTemp' -count=1 -v -timeout=180s` failed after 68.262s; `TestMutationBatchRecoveryLeaseReleaseRejectsUnexpectedMissingMarker` observed `Release() == nil` where a stale-epoch error is required.
+- [x] Confirm the regression in `fileHostArgumentTransactionMutationBatchRecoveryLease.Release`: the missing-marker branch treated every absent marker as successful cleanup, ignoring the existing `removalPending` distinction and the test's ownership-integrity contract.
+- [x] Restore fail-closed semantics: a missing marker is accepted only for a retry after this lease instance performed the unlink, or when a durable stale-cleanup audit matches the exact marker digest and operation identity. Unexpected disappearance returns `ErrHostArgumentTransactionMutationReceiptStaleEpoch`. The audit reader uses the platform's verified-root marker reader and rejects unreadable/malformed audit entries rather than trusting path contents.
+- [ ] Run the focused recovery lease/temp group on Go 1.26/Windows:
+  `go test . -run 'RecoveryLease|RecoveryTemp' -count=1 -v -timeout=180s`.
+- [ ] Run the exact regression independently:
+  `go test . -run '^TestMutationBatchRecoveryLeaseReleaseRejectsUnexpectedMissingMarker$' -count=1 -v -timeout=60s`.
+- [ ] Re-run previously passing verified-stale-cleanup and directory-sync-retry cases to confirm the two legitimate missing-marker paths remain valid:
+  `go test . -run '^(TestVerifiedStaleLeaseCleanupWaitsForInFlightReceiptPublication|TestFileMutationBatchRecoveryLeaseReleaseRetriesAfterDirectorySyncFailure|TestMutationBatchRecoveryLeaseReleaseRejectsUnexpectedMissingMarker)$' -count=1 -v -timeout=120s`.
+- [ ] After focused recovery tests pass, continue the pending WAL isolated timeout and then full suite. No runtime pass is claimed here; Go 1.26/Windows tests cannot be executed in this assistant environment. Keep P001 at 60% and P002 at 75% until runtime evidence is supplied. CI/Actions remain excluded.
+
+---
+
 ## 2026-12-28 — Fix recovery request whitespace validation and receipt test epoch fixture
 
 - [x] Record the latest user-reported full-suite result: outer runner exceeded 5m15s, exit 1, seven failures reported with only the latest three detailed. Do not infer the four omitted failures.

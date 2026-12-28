@@ -613,10 +613,20 @@ func (l *fileHostArgumentTransactionMutationBatchRecoveryLease) Release() (retEr
 
 	current, err := readRecoveryLeaseMarkerAtRoot(filepath.Dir(l.path), l.rootIdentity, filepath.Base(l.path))
 	if errors.Is(err, os.ErrNotExist) {
-		// Release is cleanup, not an ownership assertion. If a separately
-		// verified stale-owner cleanup already removed this marker, there is
-		// nothing left for this lease to unlink. Sync the directory before
-		// treating the local lease handle as released.
+		// An absent marker is safe to accept only when this Release call
+		// already unlinked it (directory-sync retry), or when a durable audit
+		// proves that verified stale-owner cleanup removed this exact marker.
+		// Unexpected disappearance is an ownership/fencing violation.
+		verifiedCleanup := false
+		if !l.removalPending {
+			verifiedCleanup, err = hasVerifiedStaleRecoveryLeaseAuditAtRoot(filepath.Dir(l.path), l.rootIdentity, l.data)
+			if err != nil {
+				return fmt.Errorf("govba: verify missing recovery lease marker audit: %w", err)
+			}
+			if !verifiedCleanup {
+				return fmt.Errorf("%w: recovery lease marker disappeared before release", ErrHostArgumentTransactionMutationReceiptStaleEpoch)
+			}
+		}
 		if err := l.syncDir(filepath.Dir(l.path)); err != nil {
 			return err
 		}
@@ -768,6 +778,55 @@ type hostArgumentTransactionStaleRecoveryLeaseAudit struct {
 	MarkerSHA256 string `json:"marker_sha256"`
 	Verification string `json:"verification"`
 	RecordedAt   string `json:"recorded_at"`
+}
+
+
+// hasVerifiedStaleRecoveryLeaseAuditAtRoot proves that an absent marker was
+// removed by the explicit stale-owner cleanup path. The audit binds the
+// operation identity and the SHA-256 digest of the exact marker bytes.
+func hasVerifiedStaleRecoveryLeaseAuditAtRoot(root string, expected os.FileInfo, marker []byte) (bool, error) {
+	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(root, expected); err != nil {
+		return false, err
+	}
+	owner, err := decodeHostArgumentTransactionMutationBatchRecoveryLeaseRecord(marker)
+	if err != nil {
+		return false, fmt.Errorf("decode released recovery lease marker: %w", err)
+	}
+	digest := sha256.Sum256(marker)
+	wantDigest := hex.EncodeToString(digest[:])
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return false, err
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if !strings.HasPrefix(name, "stale-lease-cleanup-") || !strings.HasSuffix(name, ".json") {
+			continue
+		}
+		data, readErr := readRecoveryLeaseMarkerAtRoot(root, expected, name)
+		if errors.Is(readErr, os.ErrNotExist) {
+			continue
+		}
+		if readErr != nil {
+			return false, readErr
+		}
+		var audit hostArgumentTransactionStaleRecoveryLeaseAudit
+		if err := json.Unmarshal(data, &audit); err != nil {
+			return false, fmt.Errorf("decode stale recovery lease audit %q: %w", name, err)
+		}
+		if audit.Version == 1 && audit.Domain == owner.Domain &&
+			audit.OperationID == owner.OperationID && audit.Fingerprint == owner.Fingerprint &&
+			audit.MarkerSHA256 == wantDigest && strings.TrimSpace(audit.Verification) != "" {
+			if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(root, expected); err != nil {
+				return false, err
+			}
+			return true, nil
+		}
+	}
+	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(root, expected); err != nil {
+		return false, err
+	}
+	return false, nil
 }
 
 func persistVerifiedStaleRecoveryLeaseAudit(root string, expected os.FileInfo, request HostArgumentTransactionOperationRequest, marker []byte, verification string) error {
