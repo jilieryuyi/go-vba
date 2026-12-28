@@ -687,3 +687,13 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [ ] Obtain the isolated Windows Recovery Epoch close-stage result, then rerun the named reopen/retry regression and full Go 1.26.5 suite with an outer Bash timeout longer than the Go test timeout. The stale-owner pair passing does not cover this close-stage failure.
 - [ ] Run the Linux/portable Unix reader and marker regressions plus the seven-target Unix cross-build matrix; source inspection is not a substitute for execution.
 - Validation: remote source review only. No Bash test, cross-build, or local worktree inspection was available in this assistant environment; no test is marked passed from this review. CI/Actions remain intentionally excluded.
+
+
+## 2026-12-28 — Reconcile reported receipt retry test with remote main
+
+- [x] Recheck the latest remote `main` ref (`3210aa32a09572e945b0ad39fdb40dc41e3f126c`) before further edits; repository default branch and active branch remain `main`.
+- [x] Inspect the complete remote `host_argument_test.go` and receipt-store implementation around directory-sync retry. Remote main contains `TestFileMutationReceiptStoreReopenResyncsPublishedReceiptAfterDirectorySyncFailure` and the idempotent `Save` path calls `syncRoot()` when the already-published receipt exactly matches.
+- [x] The user-reported test name `TestFileRecoveryLeaseFencedReceiptJournalReopenRetriesDirectorySyncWithoutDuplicateVersion` is not present in the current remote main test source. Do not infer that the local failure has been fixed or that the test is obsolete: the earlier timed-out pull left the user's actual local branch/worktree status unverified, and the reported test may exist in local-only changes or a different checkout state.
+- [ ] Before changing the receipt retry implementation or synchronizing code, obtain the user's current Bash `git status --short --branch`, `git rev-parse HEAD`, and the exact test source/result. Preserve any local modifications; do not reset, clean, or overwrite them.
+- [ ] Once local/remote provenance is reconciled, inspect whether the reported recovery-lease-fenced retry path uses the same receipt store instance, a reopened store, or a different wrapper; verify the journal remains contiguous and exactly one version is published after sync retry.
+- Validation: remote source inspection only. No Bash test was executed and no runtime result is inferred. CI/Actions remain excluded.
