@@ -98,6 +98,11 @@ func encodeHostArgumentTransactionMutationReceipt(receipt HostArgumentTransactio
 
 func decodeHostArgumentTransactionMutationReceipt(data []byte, request HostArgumentTransactionOperationRequest, sequence uint64) (HostArgumentTransactionMutationReceipt, error) {
 	var envelope hostArgumentTransactionMutationReceiptEnvelope
+	// Match WAL snapshot strictness: duplicate and case-aliased keys are
+	// ambiguous because encoding/json otherwise silently keeps the last value.
+	if err := validateUniqueWALSnapshotJSONKeys(data); err != nil {
+		return HostArgumentTransactionMutationReceipt{}, fmt.Errorf("%w: ambiguous JSON fields: %v", ErrHostArgumentTransactionMutationReceiptCorrupt, err)
+	}
 	decoder := json.NewDecoder(strings.NewReader(string(data)))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&envelope); err != nil {
