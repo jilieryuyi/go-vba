@@ -21,9 +21,13 @@ func openHostArgumentTransactionStoreDirectoryPlatform(root string, expected os.
 	return dir, nil
 }
 
-// Non-Linux fallback retains and validates a directory handle for enumeration,
-// but Go 1.23 has no portable directory-relative file-open API. The final file
-// open therefore remains pathname-based on these targets.
+// Non-Linux fallback retains and validates a directory handle for enumeration.
+// Go 1.24+ provides os.Root for traversal-resistant relative operations, but
+// Root.Open follows symlinks that remain inside the root and does not expose a
+// portable no-follow/nonblocking open primitive. Replacing this pathname-based
+// reader therefore needs an explicit policy for in-root symlinks and special
+// files, plus target-platform regression tests; do not treat os.Root alone as
+// eliminating those races.
 func readHostArgumentTransactionStoreFile(root string, expected os.FileInfo, name string) ([]byte, error) {
 	return readHostArgumentTransactionStoreFileLimited(root, expected, name, 0)
 }
