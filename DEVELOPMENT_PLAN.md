@@ -20918,3 +20918,13 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 
 - [x] Follow-up fixture review caught and fixed an incomplete first edit: both staging tests now use the valid marker helper, which returns the marker path for post-cleanup assertions. The published-payload case also verifies that the stale marker itself is removed.
 - Remote follow-up test commit: `0aa9e75e9edaaaa9aec1177a120dfe17b3aab418`.
+
+
+## 2026-12-29 — Tighten Windows WAL marker replacement identity after focused retest
+
+- [x] Record the user's Go 1.26.5 Windows focused result: the ambiguous-marker JSON test, no-follow marker open test, and both valid staging recovery tests passed. Three marker regressions remained: replacement-marker removal, failed-acquire replacement cleanup, and release symlink diagnostic wording.
+- [x] Strengthen the Windows marker identity fingerprint beyond os.SameFile and creation time: because a filesystem may recycle a file ID within the same creation-time tick, require the immutable marker's last-write timestamp and size to match as well. The lease marker protocol does not mutate a published marker.
+- [x] Remove the common failed-acquire cleanup's early os.SameFile decision and delegate the final identity decision to the platform's handle-relative removal helper. This ensures Windows' stronger native identity check is not bypassed by the portable pre-check.
+- [x] Clarify the Windows symlink/reparse rejection error to include the stable phrase "not a regular file", matching the release contract while retaining the single-link/non-reparse requirements.
+- [ ] Re-run the three remaining Windows marker regressions, then repeat the full WAL/staging focused group. No tests were run in the assistant environment; the changes require Go 1.26.5 Windows validation.
+- Validation boundary: the 4-pass/3-fail result is user-reported. Source changes are committed remotely only after this entry is appended; no assistant-local Bash tests or CI/Actions checks were performed.
