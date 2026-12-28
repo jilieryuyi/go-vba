@@ -17029,3 +17029,13 @@ Progress remains evidence-based: P001 — 60%, 进行中 (the user reports `go v
 - [ ] Run the oversized concurrent journal-frame test separately; it was not part of this five-test command.
 - [ ] Continue the supported Go 1.26 cross-build matrix after focused tests; distinguish unsupported toolchain targets from source failures. No full-suite pass is inferred.
 - Verification boundary: this is a user-reported Bash test result, not an execution performed in this assistant environment. No production implementation changed in this iteration. CI/Actions remain excluded.
+
+
+## 2026-12-28 — Recheck reader validation prerequisites
+
+- [x] Reconfirm the current remote branch is `main` and inspect the latest receipt-reader source/tests and the existing plan before continuing.
+- [x] Confirm `go.mod` still declares Go 1.26 and the planned `TestTransactionStoreReaderEnforcesReadLimit` plus four Unix descriptor-relative reader tests are present in the existing test files; no duplicate test file is needed.
+- [ ] Execute the read-limit regression and the four Unix reader tests with Bash on a Go 1.26 checkout. The current assistant Bash environment has no mounted `go-vba` checkout and reports `go version go1.23.2 linux/amd64`; it is not a valid environment for claiming project test results.
+- [ ] Run the compatibility-reader positive/symlink tests on an actual target selecting the fallback implementation, and record the target GOOS/GOARCH.
+- [ ] Complete the previously listed Go 1.26 cross-build matrix only after a Go 1.26 toolchain is available.
+- Verification boundary: this pass is source/plan review only. No Go tests, vet, race checks, or cross-builds were executed; no production-code change is claimed. CI/Actions remain excluded.
