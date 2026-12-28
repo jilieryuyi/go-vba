@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"reflect"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -1993,6 +1994,53 @@ func TestWindowsRecoveryLeaseCleanupHandleCanReadAndDeleteMarker(t *testing.T) {
 // boundary from marker publication and recovery-lease orchestration. Run with
 // -v so the last emitted stage identifies the operation that stopped making
 // progress on the affected filesystem.
+
+// TestWindowsRecoveryEpochReaderCloseErrors verifies that the injected
+// diagnostic close operations do not change the reader's error aggregation or
+// child-before-parent close order.
+func TestWindowsRecoveryEpochReaderCloseErrors(t *testing.T) {
+	root := t.TempDir()
+	identity, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const name = "recovery-epoch.close-errors"
+	want := []byte{0, 0, 0, 0, 0, 0, 0, 9}
+	if err := os.WriteFile(filepath.Join(root, name), want, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	fileCloseErr := errors.New("injected recovery epoch file close error")
+	dirCloseErr := errors.New("injected recovery epoch directory close error")
+	var closeOrder []string
+	got, err := readRecoveryEpochFileAtRecoveryRootWithClose(
+		root, identity, name,
+		func(file *os.File) error {
+			closeOrder = append(closeOrder, "file")
+			return errors.Join(file.Close(), fileCloseErr)
+		},
+		func(dir *os.File) error {
+			closeOrder = append(closeOrder, "directory")
+			return errors.Join(dir.Close(), dirCloseErr)
+		},
+	)
+	if !bytes.Equal(got, want) {
+		t.Fatalf("recovery epoch bytes=%v, want %v", got, want)
+	}
+	if !errors.Is(err, fileCloseErr) || !errors.Is(err, dirCloseErr) {
+		t.Fatalf("reader close error=%v, want both injected close errors", err)
+	}
+	if !reflect.DeepEqual(closeOrder, []string{"file", "directory"}) {
+		t.Fatalf("close order=%v, want [file directory]", closeOrder)
+	}
+
+	if _, err := readRecoveryEpochFileAtRecoveryRootWithClose(root, identity, name, nil, func(dir *os.File) error {
+		return dir.Close()
+	}); err == nil {
+		t.Fatal("reader accepted a missing file close operation")
+	}
+}
+
 func TestWindowsPinnedDirectoryCloseStages(t *testing.T) {
 	t.Run("idle-directory", func(t *testing.T) {
 		root := t.TempDir()
