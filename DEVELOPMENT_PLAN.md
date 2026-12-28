@@ -12,6 +12,8 @@ This section is the single active checklist. Dated entries below are retained as
 - [ ] Re-run `go test ./... -json -timeout=300s` under the confirmed Go 1.26.5 Windows environment. User-reported run on 2026-12-28 exited 1 after the 5-minute Go test timeout: one stale-lease Release assertion contradicted the established stale-epoch contract and has been corrected in `6670fe9`; the next test was only just starting when the global timeout fired, so it is not yet evidence of an isolated deadlock.
 - [ ] Run Linux and portable Unix reader regressions plus the AIX, Darwin, DragonFly, FreeBSD, NetBSD, OpenBSD, and Solaris cross-build matrix under Go 1.26.5. The Windows toolchain check does not validate those Unix targets.
 - [x] Source-check `golang.org/x/sys/unix` API availability before using descriptor-relative publication: `Linkat` exists for Darwin, DragonFly, FreeBSD, NetBSD, and OpenBSD in v0.28.0, but not AIX or Solaris; implementation build tags and fallbacks now reflect that distinction.
+- [x] User-reported Go 1.26.5 Windows combined stale-owner regression passed: `go test . -run '^(TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary|TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover)$' -count=1 -v -timeout=120s` (exit 0).
+- [ ] Run the isolated production Recovery Epoch reader close probe: `go test . -run '^TestWindowsPinnedDirectoryCloseStages/read-recovery-epoch-through-pinned-root$' -count=1 -v -timeout=60s`; preserve the final stage log.
 
 ## Active task ledger
 
@@ -33,8 +35,8 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 
 - [x] Record user-reported `go test ./... -json -timeout=300s` result: exit 1 after the 5-minute package timeout. `TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary` expected `owner1.Release()` to succeed after epoch 2 had superseded epoch 1, but production correctly returned `ErrHostArgumentTransactionMutationReceiptStaleEpoch`.
 - [x] Cross-check `TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover`, which already requires the predecessor's `Release()` to return the same stale-epoch error while preserving the successor marker. Updated the earlier atomic-host-boundary test to assert the same contract; no production fencing behavior was weakened.
-- [x] User-reported Windows Go 1.26.5 Bash result: `go test . -run '^TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary
-- [ ] Re-run the full package suite with a test timeout comfortably above 5 minutes and an outer command timeout that also exceeds it. The user's command wrapper currently reports its own timeout at 5m15s, so a longer Go `-timeout` alone will not help unless the outer execution limit is raised too.
+- [x] User-reported Windows Go 1.26.5 Bash result: `go test . -run '^TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary$' -count=1 -v -timeout=60s` passed (exit 0).
+- [ ] Re-run the full package suite with a test timeout comfortably above 5 minutes and an outer command timeout that also exceeds it. The user's command wrapper previously reported its own timeout at 5m15s, so a longer Go `-timeout` alone will not help unless the outer execution limit is raised too.
 - [x] Review the Windows recovery-gate open path and the existing cancellation regressions. The production opener performs synchronous `NtCreateFile` before the caller's post-open context check; the cancellation-during-open test exercises a deliberately blocked injected opener, not a blocked native filesystem syscall. The reported stack identifies the syscall active at the package alarm, but because the test had just started (`0s`) it does not prove the native open itself hung. Do not alter gate semantics until the second test is run alone with a dedicated timeout and its own elapsed-time/stack evidence.
 - Validation: test assertion change committed as `6670fe9`; no test execution occurred in the assistant environment.
 
@@ -615,37 +617,12 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 ## 2026-12-28 — Record atomic host-boundary fencing regression pass
 
 - [x] Record the user-reported Bash result under Go 1.26.5 Windows: `go test . -run '^TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary$' -count=1 -v -timeout=60s` passed with exit 0.
-- [x] Confirm the test asserts the superseded epoch-1 owner cannot write after epoch-2 takeover, the successor's conflict receipt remains authoritative, Host state and epoch remain unchanged by the stale worker, and the stale predecessor's `Release()` returns `ErrHostArgumentTransactionMutationReceiptStaleEpoch`.
-- [x] User-reported Windows Go 1.26.5 Bash result: `go test . -run '^TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover
-- Validation: user-reported local Bash test passed (exit 0); no test was run in the assistant environment. CI/Actions excluded.
- -count=1 -v -timeout=60s` passed (exit 0). The predecessor lease's stale-epoch rejection and successor marker preservation regression passes independently.
-- [x] User-reported Windows Go 1.26.5 Bash result: `go test . -run '^(TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary|TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover)
-- Validation: user-reported local Bash test passed (exit 0); no test was run in the assistant environment. CI/Actions excluded.
-
-
-## 2026-12-28 — Record predecessor lease takeover regression pass
-
-- [x] Record the user-reported Bash result under Go 1.26.5 Windows: `go test . -run '^TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover$' -count=1 -v -timeout=60s` passed with exit 0.
-- [x] Confirm this independently validates that a previous lease owner is rejected after takeover and cannot disturb the successor's lease marker.
-- [ ] Run this test together with `TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary` in a single package invocation; then continue with the outstanding Windows pinned-directory close isolation and Unix runtime/cross-build validation.
-- Validation: user-reported local Bash test passed (exit 0); no test was run in the assistant environment. CI/Actions excluded.
- -count=1 -v -timeout=120s` passed (exit 0). Both stale-owner regressions also pass together in one package process.
-- [ ] Re-run the full package suite with an outer command timeout greater than the Go `-timeout`; the two focused passes do not resolve the earlier package-wide timeout or establish a full-suite pass.
-- Validation: user-reported local Bash test passed (exit 0); no test was run in the assistant environment. CI/Actions excluded.
-
-
-## 2026-12-28 — Record predecessor lease takeover regression pass
-
-- [x] Record the user-reported Bash result under Go 1.26.5 Windows: `go test . -run '^TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover$' -count=1 -v -timeout=60s` passed with exit 0.
-- [x] Confirm this independently validates that a previous lease owner is rejected after takeover and cannot disturb the successor's lease marker.
-- [ ] Run this test together with `TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary` in a single package invocation; then continue with the outstanding Windows pinned-directory close isolation and Unix runtime/cross-build validation.
-- Validation: user-reported local Bash test passed (exit 0); no test was run in the assistant environment. CI/Actions excluded.
-
+- [x] User-reported independent predecessor-lease test passed (exit 0): `go test . -run '^TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover$' -count=1 -v -timeout=60s`.
 
 ## 2026-12-28 — Record combined stale-owner fencing regressions pass
 
-- [x] Record the user-reported Go 1.26.5 Windows Bash result: `go test . -run '^(TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary|TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover)$' -count=1 -v -timeout=120s` passed with exit 0.
-- [x] Confirm both independent stale-owner tests pass together in one package process, covering atomic Host-boundary fencing and predecessor lease rejection after takeover.
-- [ ] Continue isolating the separate Windows pinned-directory/epoch-handle close timeout. The combined fencing pass is scoped to these two tests and is not a full-package pass.
-- [ ] Re-run `go test ./... -json -timeout=300s` only with an outer Bash command timeout comfortably above 5m15s, after the local branch/worktree state is confirmed.
+- [x] User-reported Go 1.26.5 Windows Bash result: `go test . -run '^(TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary|TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover)$' -count=1 -v -timeout=120s` passed (exit 0).
+- [x] Both stale-owner regressions pass together in one package process, covering atomic Host-boundary fencing and predecessor lease rejection after takeover.
+- [ ] Run `go test . -run '^TestWindowsPinnedDirectoryCloseStages/read-recovery-epoch-through-pinned-root$' -count=1 -v -timeout=60s` on the affected Windows host; capture the final `stage:` log.
+- [ ] Re-run the full suite only after confirming local branch/worktree state and arranging an outer Bash timeout longer than the Go test timeout.
 - Validation: user-reported local Bash test passed (exit 0); no test was run in the assistant environment. CI/Actions excluded.
