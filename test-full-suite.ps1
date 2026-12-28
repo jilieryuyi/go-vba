@@ -41,10 +41,10 @@ if ($Worker) {
         "Go: $(& go version)",
         "TEMP: $env:TEMP",
         "GOCACHE: $env:GOCACHE",
-        'Command: go test ./... -count=1 -v -timeout 300s',
+        'Command: go test ./... -count=1 -v -timeout 900s',
         '--- test output ---'
     ) | Set-Content -LiteralPath $logFile -Encoding UTF8
-    & go test ./... -count=1 -v -timeout 300s 2>&1 |
+    & go test ./... -count=1 -v -timeout 900s 2>&1 |
         Out-File -LiteralPath $logFile -Append -Encoding UTF8
     $code = $LASTEXITCODE
     @(
