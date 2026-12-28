@@ -282,3 +282,13 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [x] Go's `os.NewFile` does perform the `IsNonblock` query during wrapping, but that occurs immediately after handle creation, before this path issues child operations. The supplied hang stack is later in `CloseHandle`; there is no evidence that the initial mode query is the reported blocking point.
 - [ ] Keep the next experiment unchanged: run the positive-path `TestRecoveryLeaseMarkerRootReadAndRemove` on the affected Windows host; if it reproduces, collect phase logs around the native operations before making a production change.
 - Validation: Go 1.26.5 source inspection and repository source inspection only; no project tests executed. No production changes. CI/Actions excluded.
+
+
+### 2026-12-28 — Cross-path check of Windows pinned-directory close
+
+- [x] Confirm the pinned root is opened by `CreateFile` with read-attributes, synchronize, list-directory, and add-file access, shared read/write/delete, and backup-semantics plus open-reparse-point flags. It is then checked for directory type, captured identity, and non-reparse status.
+- [x] Compare the marker removal path with independent Windows code paths: `cleanupRecoveryTempsAtRootWithEnumerationHook`, `cleanupHostArgumentTransactionStoreOrphanTemps`, marker reads, marker publication, and directory sync all open the same pinned-root abstraction and close the resulting `os.File` handle. The temp cleanup and staging cleanup paths also perform child unlink operations before closing the root handle.
+- [x] This indicates the observed parent-directory `CloseHandle` stall may be a shared pinned-directory-handle lifecycle issue rather than unique to marker removal. It is not proof: these paths may differ in filesystem state, access pattern, or whether the directory contains pending-delete entries.
+- [x] The shared close path means a useful discriminating experiment should compare: (1) open/validate/close an otherwise idle pinned directory; (2) open/read/close a child then close the directory; (3) open DELETE child, mark delete, close child, then close directory. Keep each case in an isolated temporary directory and log before/after each close. This can be implemented as Windows-only tests using the existing helpers, without weakening production behavior.
+- [ ] Do not change production handle flags or replace `os.File.Close` until the above cases run on the affected Windows filesystem. In particular, do not remove the parent close or ignore close errors.
+- Validation: source inspection only; no Go tests executed. CI/Actions excluded.
