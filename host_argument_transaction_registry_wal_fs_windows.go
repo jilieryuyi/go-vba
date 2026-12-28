@@ -413,7 +413,7 @@ func openHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directory *os.Fi
 	}
 	if native.FileAttributes&(transactionStoreFileAttributeDir|transactionStoreFileAttributeReparse) != 0 ||
 		native.NumberOfLinks != 1 || !info.Mode().IsRegular() {
-		err := fmt.Errorf("govba: WAL writer lease marker is not a single-link regular file")
+		err := fmt.Errorf("govba: WAL writer lease marker is not a regular file (must be single-link and non-reparse)")
 		return nil, closeWindowsTransactionStoreFileOnError(marker, "reject non-regular WAL writer lease marker", err)
 	}
 	return marker, nil
