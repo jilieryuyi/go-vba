@@ -218,3 +218,11 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [x] Confirm the epoch sync-failure regression separately consumes the uncertain epoch and ensures the next acquisition advances to the next value instead of reusing it.
 - [ ] Keep native Go 1.26.5 execution of the lease publication, epoch high-water, and Windows takeover regressions as an open validation gate; source inspection does not establish runtime success.
 - Validation: existing test and production source reviewed on GitHub; no code changed and no test executed in this session. CI/Actions remain excluded.
+
+
+### 2026-12-28 — Bind lease release authorization to an intact stale-cleanup audit
+
+- [x] Re-read the release path: when the active marker is absent, a lease object may complete release only after finding a verified stale-cleanup audit bound to the exact original marker digest and operation identity.
+- [x] Add `TestRecoveryLeaseReleaseRejectsTamperedStaleCleanupAudit`: acquire a lease, perform explicitly verified stale cleanup, alter the persisted audit's marker digest, and assert that the old lease's `Release` fails with the stale-epoch error instead of accepting the altered evidence.
+- [ ] Run this regression together with `TestVerifiedStaleLeaseCleanupWaitsForInFlightReceiptPublication`, `TestMutationBatchRecoveryLeaseReleaseRejectsUnexpectedMissingMarker`, and the two Windows takeover/fencing regressions on Go 1.26.5.
+- Validation: test added by source update only; it has not been executed in this environment. No claim of test success. CI/Actions remain excluded.
