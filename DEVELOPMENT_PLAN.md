@@ -1,3 +1,19 @@
+## 2026-12-28 — Reconcile Windows full-suite failures against current main
+
+- [x] Record the user's Windows report: `go test ./... -json -timeout=300s` exceeded 5m15s and exited 1; four failures were reported, with only three detailed. Do not infer the omitted failure.
+- [x] Compare the supplied failure text with current `main`. The reported validation test still expects `os.File.Stat()` to return an error matching `os.ErrClosed`; current `main` instead checks the closed-file `Fd()` sentinel in both open-cancellation and validation-cancellation tests (commit `b7926d1990604e5a853dca6405136b506cdd4f93`). This establishes that the reported test run did not execute the current test source.
+- [x] Verify the stale-release failure text is the pre-fix branch that rejects a marker already removed by independently verified stale-owner cleanup. Current `main` syncs the lease directory and completes local release idempotently when the marker is already absent (commit `6b75d8738fb15b7671231f06c08b7cca062d1805`).
+- [x] Verify current `main` has the Windows publication behavior that preserves the authoritative final marker after a successful no-replace link even if unlinking the private temp name fails (commit `618307a8adaaaf5ffb0a74762038c68627f49999`), and the directory-sync test injects failure at callback 3 after cleanup and epoch sync (commit `265a099a59db1756827cda5cc454e769fe16e682`).
+- [ ] Before interpreting another test result, safely reconcile the user's local checkout to current `origin/main`: inspect `git status --short`, `git diff`, current branch, and local commits; preserve any local work; only fast-forward if clean and non-diverged. Do not reset, clean, or overwrite.
+- [ ] Re-run the three focused regressions on Go 1.26/Windows against the exact current `main` revision, then investigate the directory-sync marker assertion and the omitted fourth failure if either persists.
+- [ ] Run the full suite only after focused tests pass; diagnose the 5m15s timeout independently and record the actual Bash exit code/output. Do not treat CI as evidence.
+
+Verification boundary: the current remote `main` source has the fixes listed above, but the user's latest test output is from a source revision that still contains the pre-fix `Stat()/os.ErrClosed` assertion. No post-sync test pass is claimed. This assistant cannot execute the user's Windows Bash environment; no local Go test, vet, or race pass is claimed. P001/P002 percentages remain unchanged. CI/Actions remain intentionally excluded.
+
+Current `main` reviewed: `d07824c9bfa74d66cd55c024c16ecc4e5880afc2`. No production-code change is justified until the same tests are rerun against this revision and any remaining failures are reproduced.
+
+---
+
 ## 2026-12-28 — Make canceled recovery-gate close assertions Windows-portable
 
 - [x] Record the user's focused Windows test result: the gate-wait cancellation test passed; the open-cancellation and validation-cancellation tests failed only at post-close `os.File.Stat()` assertions. Windows returned `GetFileType ... The handle is invalid`, not an error matching `os.ErrClosed`.
