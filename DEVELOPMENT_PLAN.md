@@ -1,3 +1,33 @@
+# Current execution queue (refreshed 2026-12-28)
+
+This section is the single active checklist. Dated entries below are retained as historical evidence; repeated unchecked items in those entries do not create separate work items. Update this checklist when new user-reported test results arrive. Do not infer a pass from source inspection or CI.
+
+## Environment gate
+
+- [x] Remote default branch is `main`; latest reviewed HEAD before this plan refresh: `f7025637218be727fd66f2a60414e5ef89e442c6`.
+- [x] `go.mod` declares Go 1.26.
+- [ ] Obtain a Bash checkout on Go 1.26. The assistant execution environment currently has no `go-vba` checkout, reports Go 1.23.2 linux/amd64, and cannot resolve `github.com`; no project tests can validly run there.
+
+## Active validation sequence
+
+1. [ ] On Linux/Go 1.26, run the platform-selected read-limit regression and oversized concurrent journal-frame regression:
+   `go test . -run '^(TestTransactionStoreReaderEnforcesReadLimit|TestFileMutationReceiptStoreRejectsOversizedConcurrentJournalFrame)$' -count=1 -v -timeout=90s`.
+2. [ ] On a supported Unix target selected by the build tag in `host_argument_transaction_store_reader_unix_test.go` (AIX, Darwin, DragonFly, FreeBSD, NetBSD, OpenBSD, or Solaris), run all four descriptor-relative tests and record GOOS/GOARCH plus skips:
+   `go test . -run '^(TestUnixTransactionStoreReaderReadsRegularFile|TestUnixTransactionStoreReaderRejectsSymlink|TestUnixTransactionStoreReaderRejectsFIFOWithoutBlocking|TestUnixTransactionStoreReaderRejectsDirectory)$' -count=1 -v -timeout=90s`.
+3. [ ] On a target selecting `host_argument_transaction_store_reader_fallback.go`, run the portable positive-path and symlink tests; record GOOS/GOARCH and skips:
+   `go test . -run '^(TestPortableTransactionStoreReaderReadsRegularFile|TestPortableTransactionStoreReaderRejectsSymlink)$' -count=1 -v -timeout=90s`.
+4. [ ] With Go 1.26, compile the package/tests for supported targets in the existing matrix: AIX/ppc64, Solaris/amd64, Darwin/amd64 and arm64, DragonFly/amd64, FreeBSD/amd64, NetBSD/amd64, and OpenBSD/amd64. Record unsupported targets separately from source failures.
+5. [ ] After focused validation, revisit the broader receipt/recovery lease and WAL regressions already tracked in the dated history; run the full suite only with a suitable target environment and preserve complete failure output.
+
+## Evidence boundaries
+
+- User-reported receipt integrity/concurrency results remain scoped to the exact test names and commands recorded below.
+- The read-limit test, four descriptor-relative Unix tests, portable fallback tests, and target cross-build matrix remain unverified until actual Go 1.26 Bash output is supplied.
+- Linux uses its own reader implementation; the descriptor-relative Unix test build tag excludes Linux. Do not substitute results across these implementations.
+- No production-code change is justified by the latest source-only review. CI/Actions are intentionally excluded.
+
+---
+
 ## 2026-12-28 — Recovery-gate cancellation regressions pass
 
 - [x] Record the user-reported Bash result (exit 0): `go test . -run '^(TestMutationBatchRecoveryLeaseCancellationWhileWaitingForGateDoesNotLeakWaiter|TestRecoveryGateCancellationDuringOpenDoesNotReturnAcquiredGate|TestRecoveryGateCancellationDuringValidationDoesNotReturnAcquiredGate)$' -count=1 -v -timeout=120s`.
