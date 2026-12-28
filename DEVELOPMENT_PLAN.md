@@ -1,3 +1,13 @@
+## 2026-12-29 — Record Windows pinned-directory close-stage regression
+
+- [x] Record user-reported Windows / Go 1.26.5 result: `go test . -run '^TestWindowsPinnedDirectoryCloseStages$' -count=1 -v -timeout=90s` passed; the focused test completed successfully with exit code 0.
+- [x] Keep this evidence scoped to the Windows pinned-directory close-stage lifecycle. It does not validate Unix directory-rename behavior while a directory handle is pinned.
+- [ ] Continue the outstanding SafeArray harness verification: run `TestNativeAutomationSafeArrayTransferReservationWinsConcurrentClose` in isolation, then the complete `TestNativeAutomationSafeArrayTransfer` group on Windows / Go 1.26.5.
+- [ ] Re-run `TestHostArgumentTransactionRegistryWALCompactCheckpointEmptyBaseline` after the explicit recovery-qualified opt-in, without changing the production fail-closed feature gate.
+- Validation boundary: the focused close-stage result is user-reported. No Go tests were run in the assistant environment; repository network access from the shell was unavailable. CI/Actions were not inspected.
+
+---
+
 # Current execution queue (refreshed 2026-12-29)
 
 ## 2026-12-29 — SafeArray test harness follow-up and WAL regression confirmation
