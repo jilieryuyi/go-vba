@@ -810,3 +810,13 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [x] Add fallback-build-tagged regression coverage for empty, dot, dot-dot, parent traversal, absolute path, and valid regular-file reads.
 - [ ] Run the fallback reader tests on Go 1.26.5 for an applicable fallback target, plus Linux/Windows/Unix recovery epoch suites and full tests.
 - Validation: source inspection and remote commits only. No local project checkout is available in this Bash environment; installed Go 1.23.2 is below the module's Go 1.26 requirement. Tests, gofmt, and cross-builds were not executed. CI/Actions were not inspected.
+
+
+## 2026-12-28 — Preserve fallback transaction-store reader close failures
+
+- [x] Audit the compatibility transaction-store reader after the receipt journal and recovery epoch close-error fixes.
+- [x] Found both the opened entry handle and pinned directory handle were closed with bare deferred Close calls, discarding close failures on success and on early error returns.
+- [x] Convert the limited reader to named returns and join contextual file-close and directory-close errors; defer order preserves entry-before-directory close.
+- [x] Add fallback-build-tagged tests for regular-file reads, invalid/escaping names, and directory rejection.
+- [ ] Run fallback reader tests on a supported fallback target with Go 1.26.5; run reader regressions for Linux, Windows, Unix, and full suite.
+- Validation: remote source review and commits only. No local checkout is available in this environment; installed Go 1.23.2 is below the module's Go 1.26 requirement. No tests, gofmt, or cross-builds were executed. CI/Actions were not inspected.
