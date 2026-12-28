@@ -1,3 +1,18 @@
+## 2026-12-28 — Extend recovery marker cleanup regression through platform cleanup
+
+- [x] Re-audit the passing regression: its original form proved that a failed post-publication temp unlink leaves the authoritative final marker intact and leaves the temp entry present, but manually removed the residue. It did not exercise the actual orphan-temp cleanup implementation.
+- [x] Extend the same test in the existing `host_argument_test.go` to call `cleanupRecoveryTempsAtRoot` with the recovery-temp prefix and assert that the leftover entry is removed. This now covers the publisher-to-platform-cleaner handoff without creating another test file.
+- [ ] Re-run `go test . -run '^TestRecoveryLeaseMarkerPublicationSurvivesTemporaryNameCleanupFailure$' -count=1 -v -timeout=60s` on Go 1.26 after this extension; the previously reported pass predates this additional assertion and does not validate the latest test body.
+- [ ] Run adjacent cleanup and recovery lease tests on Windows and Linux, then the full suite. Verify directory-sync durability through the store-level cleanup path, not just the low-level cleanup helper.
+- [ ] Reassess the previously reported five full-suite failures once current focused and full-suite results are available.
+
+Verification boundary: the earlier user-reported focused test passed before this test extension. No test pass is claimed for the newly added cleanup assertion. The assistant execution environment still has Go 1.23.2 and cannot independently clone the repository due GitHub DNS failure. P001/P002 percentages remain unchanged. CI/Actions remain intentionally excluded.
+
+Commit on `main`:
+- `6d9e4d35eba11dbec26afed55f425bcc765dce3d` — extend the recovery marker regression to verify orphan-temp cleanup.
+
+---
+
 ## 2026-12-28 — Validate portable recovery marker temp-cleanup regression
 
 - [x] Record the user-reported Bash result: `go test . -run '^TestRecoveryLeaseMarkerPublicationSurvivesTemporaryNameCleanupFailure$' -count=1 -v -timeout=60s` passed with exit code 0.
