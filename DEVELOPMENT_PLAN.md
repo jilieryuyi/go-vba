@@ -17016,3 +17016,16 @@ Progress remains evidence-based: P001 — 60%, 进行中 (the user reports `go v
 - [ ] Run the four descriptor-relative Unix reader tests on a native supported Unix host, then run the compatibility-reader positive/symlink tests on a fallback target. Record actual GOOS/GOARCH and skips.
 - [ ] Complete the supported Go 1.26 cross-build matrix: AIX/ppc64, Solaris/amd64, Darwin, DragonFly, FreeBSD, NetBSD, and OpenBSD. Distinguish unsupported toolchain targets from source failures.
 - Verification boundary: this iteration reviewed remote source only. The available assistant environment has no attached local checkout/Bash execution channel for this repository, so no Go test, vet, race, or cross-build result is claimed. The read-limit test remains pending; no implementation change is justified by source review alone. CI/Actions remain excluded.
+
+
+## 2026-12-28 — Receipt frame classification and journal integrity/concurrency group passes
+
+- [x] Record the user-reported Bash result (exit 0) for the exact five-test command:
+  `go test . -run '^(TestClassifyMutationReceiptFrameReadErrorPreservesOperationalFailures|TestFileMutationReceiptStoreRejectsDuplicateJSONFields|TestFileMutationReceiptStoreValidatesEntireJournalHistory|TestFileMutationReceiptStoreMultiProcessTerminalRace|TestFileMutationReceiptStoreConcurrentCompetingTerminalTransitions)$' -count=1 -v -timeout=180s`.
+- [x] Mark only these five named tests as passing. Evidence covers operational-error preservation while reading receipt frames, duplicate JSON-field rejection, complete journal-history validation, a multi-process terminal race, and competing in-process terminal transitions.
+- [x] The passing classification test includes the adjacent wrapped-error cases already added to `host_argument_test.go`; this user-reported run therefore verifies those assertions as well.
+- [ ] Run `TestTransactionStoreReaderEnforcesReadLimit` on Go 1.26 with Bash: `go test . -run '^TestTransactionStoreReaderEnforcesReadLimit$' -count=1 -v -timeout=60s`.
+- [ ] Run the four descriptor-relative Unix reader tests natively on a supported host, recording GOOS/GOARCH and any skips. Then validate the portable fallback reader on a target where it is selected.
+- [ ] Run the oversized concurrent journal-frame test separately; it was not part of this five-test command.
+- [ ] Continue the supported Go 1.26 cross-build matrix after focused tests; distinguish unsupported toolchain targets from source failures. No full-suite pass is inferred.
+- Verification boundary: this is a user-reported Bash test result, not an execution performed in this assistant environment. No production implementation changed in this iteration. CI/Actions remain excluded.
