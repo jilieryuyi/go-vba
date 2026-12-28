@@ -34796,8 +34796,8 @@ func TestWALWriterLeaseVerifiedDirectoryOpenRejectsReplacement(t *testing.T) {
 		_ = directory.Close()
 		t.Fatal("verified directory open returned a handle for the replacement directory")
 	}
-	if err == nil || !strings.Contains(err.Error(), "changed while opening") {
-		t.Fatalf("verified directory open error = %v, want replacement refusal", err)
+	if err == nil || !strings.Contains(err.Error(), "directory identity changed") {
+		t.Fatalf("verified directory open error = %v, want directory identity replacement refusal", err)
 	}
 	entries, err := os.ReadDir(path)
 	if err != nil {
@@ -34852,7 +34852,16 @@ func TestValidateUniqueWALWriterLeaseJSONFieldsRejectsCaseInsensitiveAliases(t *
 func TestVerifiedStaleWALWriterLeaseRejectsCaseInsensitiveDuplicateFields(t *testing.T) {
 	walPath := filepath.Join(t.TempDir(), "duplicate-alias.wal")
 	markerPath := walPath + ".writer-lock"
-	marker := []byte(`{"version":1,"pid":123,"hostname":"host","token":"0123456789abcdef0123456789abcdef","wal_path":"` + walPath + `","created_at":"2026-12-22T00:00:00Z","\u0056ERSION":null}`)
+	record := hostArgumentTransactionWALWriterLeaseRecord{
+		Version: 1, PID: 123, Hostname: "host",
+		Token: "0123456789abcdef0123456789abcdef",
+		WALPath: walPath, CreatedAt: "2026-12-22T00:00:00Z",
+	}
+	marker, err := json.Marshal(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	marker = append(marker[:len(marker)-1], []byte(`,"\\u0056ERSION":null}`)...)
 	if err := os.WriteFile(markerPath, marker, 0600); err != nil {
 		t.Fatal(err)
 	}
