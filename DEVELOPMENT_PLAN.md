@@ -800,3 +800,13 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [x] Keep existing recovery epoch reader tests and platform-specific tests; no test-file fragmentation.
 - [ ] Run recovery epoch reader regressions on Go 1.26.5 across Linux, Windows, and a supported Unix target; run relevant receipt/recovery tests and full suite.
 - Validation: source inspection and remote commit only. No local project checkout is available in this Bash environment; installed Go 1.23.2 is below the module's Go 1.26 requirement. No tests, gofmt, or cross-builds were executed. CI/Actions were not inspected.
+
+
+## 2026-12-28 — Validate fallback recovery epoch entry names
+
+- [x] Compare recovery epoch entry-name validation across Linux, Windows, supported Unix, and portable fallback readers.
+- [x] Found the fallback reader joined the caller-supplied name to the root without applying the shared single-entry-name validator used by the other platform implementations. A traversal or absolute path could therefore escape the intended recovery root.
+- [x] Apply validateHostArgumentTransactionStoreEntryName before root validation and pathname construction.
+- [x] Add fallback-build-tagged regression coverage for empty, dot, dot-dot, parent traversal, absolute path, and valid regular-file reads.
+- [ ] Run the fallback reader tests on Go 1.26.5 for an applicable fallback target, plus Linux/Windows/Unix recovery epoch suites and full tests.
+- Validation: source inspection and remote commits only. No local project checkout is available in this Bash environment; installed Go 1.23.2 is below the module's Go 1.26 requirement. Tests, gofmt, and cross-builds were not executed. CI/Actions were not inspected.
