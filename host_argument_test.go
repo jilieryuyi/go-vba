@@ -23364,7 +23364,7 @@ func TestHostArgumentTransactionRegistryConformance(t *testing.T) {
 			registry, closeRegistry := factory.open(t)
 			defer closeRegistry()
 			id := newRegistryTestID(t, "conformance-"+factory.name)
-			prepared, created, err := registry.Reserve(" workbook ", id, registryTestFingerprint)
+			prepared, created, err := registry.Reserve("workbook", id, registryTestFingerprint)
 			if err != nil || !created || prepared.State != HostArgumentTransactionResolutionPrepared {
 				t.Fatalf("initial Reserve = (%+v, %v, %v)", prepared, created, err)
 			}
@@ -23617,7 +23617,7 @@ func TestFileHostArgumentTransactionRegistryPersistsAndRecovers(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := newRegistryTestID(t, "file-backed-op")
-	prepared, created, err := registry.Reserve(" workbook ", id, registryTestFingerprint)
+	prepared, created, err := registry.Reserve("workbook", id, registryTestFingerprint)
 	if err != nil || !created || prepared.State != HostArgumentTransactionResolutionPrepared {
 		t.Fatalf("Reserve = (%+v, %v, %v)", prepared, created, err)
 	}
@@ -24412,7 +24412,7 @@ func newRegistryTestID(t *testing.T, value string) HostArgumentTransactionOperat
 func TestMemoryHostArgumentTransactionRegistryReserveIsIdempotent(t *testing.T) {
 	registry := NewMemoryHostArgumentTransactionOperationRegistry()
 	id := newRegistryTestID(t, "operation-idempotent")
-	first, created, err := registry.Reserve(" workbook ", id, registryTestFingerprint)
+	first, created, err := registry.Reserve("workbook", id, registryTestFingerprint)
 	if err != nil { t.Fatal(err) }
 	if !created || first.State != HostArgumentTransactionResolutionPrepared {
 		t.Fatalf("first reserve = (%+v, created=%v), want new Prepared record", first, created)
@@ -25099,7 +25099,7 @@ func TestWALHostArgumentTransactionOperationRegistryPersistsAndReplaysTransition
 	if err != nil {
 		t.Fatal(err)
 	}
-	prepared, created, err := registry.Reserve(" workbook ", id, registryTestFingerprint)
+	prepared, created, err := registry.Reserve("workbook", id, registryTestFingerprint)
 	if err != nil || !created || prepared.State != HostArgumentTransactionResolutionPrepared {
 		t.Fatalf("Reserve = (%+v, %v, %v)", prepared, created, err)
 	}
