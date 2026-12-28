@@ -1,5 +1,15 @@
 # Current execution queue (refreshed 2026-12-29)
 
+## 2026-12-29 — Record repeated root-suite failures and separate runtime crash
+
+- [x] Record user-reported `git pull --ff-only`: passed; `Already up to date.`
+- [x] Record user-reported Go 1.26.5 Windows root-package run: `go test . -count=1 -timeout=300s` failed after 82.488s with the same four named regressions previously recorded (unchanged-boundary baseline comparison, changed-baseline rejection test, staging writer-marker path, and Windows failed-acquire marker cleanup). This disproves the prior assumption that the four source/test corrections were sufficient.
+- [x] Record user-reported `go test ./... -count=1 -timeout=300s`: root package repeated the same four failures after 77.129s; the run then emitted a Windows access violation in `internal/runtime.TestNativeAutomationSafeArrayTransferHandsOffDestructionToVariantClear` at `automation_safearray_windows.go:47` via `BuildNativeAutomationSafeArray`. Treat this as a separate native-runtime crash requiring isolated reproduction; do not conflate it with the four root-package failures.
+- [ ] Re-diagnose the four failures against current `main`; previous diagnoses in the prior entry are hypotheses, not accepted fixes. In particular, verify actual baseline equality inputs, make the changed-baseline test mutate a guaranteed-distinct but structurally valid field, inspect the staging-store lock lifecycle/path creation, and capture Windows marker identity only after the file handle is closed.
+- [ ] Run the four root regressions individually and as a group on Go 1.26.5 Windows; separately isolate the SafeArray access-violation test and preserve the complete crash output.
+- [ ] Do not rerun the full repository until focused root regressions pass and the native crash has an isolated disposition.
+- Validation boundary: all test results and host details above are user-reported. The assistant environment has no checkout and Go 1.23.2; no local test, compile, or vet was run. CI/Actions were not inspected.
+
 ## 2026-12-29 — Reconcile four root-package regression failures
 
 - [x] Record the user-reported focused Go 1.26.5 Windows result: `go test . -run '^TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover$' -count=1 -v -timeout=60s` passed; output included the named test and package PASS.
