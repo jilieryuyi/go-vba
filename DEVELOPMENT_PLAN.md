@@ -17005,3 +17005,14 @@ Progress remains evidence-based: P001 — 60%, 进行中 (the user reports `go v
 - [ ] Run the four descriptor-relative Unix reader tests on a supported native host, recording GOOS/GOARCH and skips; run the compatibility-reader positive/symlink tests on an applicable fallback target.
 - [ ] Complete the Go 1.26 cross-build matrix for AIX/ppc64, Solaris/amd64, Darwin, DragonFly, FreeBSD, NetBSD, and OpenBSD; distinguish unsupported toolchain targets from source failures.
 - Verification boundary: the six-test receipt group is user-reported as passing. The newly added read-limit test has not yet been executed; no native Unix reader result, fallback-target result, cross-build, or full-suite pass is inferred. No production code changed. CI/Actions remain excluded.
+
+
+## 2026-12-28 — Resume receipt-reader validation from current main
+
+- [x] Verify the repository default branch is `main`; current remote `main` HEAD at review start is `6c50ef4b6074506cfaf52ab0b2272da92638c307` (`docs: record receipt regressions and reader limit plan`). No alternate branch or PR workflow is used.
+- [x] Re-read the existing plan and inspect the receipt-store reader implementation plus its adjacent tests. The already-added `TestTransactionStoreReaderEnforcesReadLimit` checks both the exact four-byte boundary and one byte over; it is correctly colocated in `host_argument_test.go`, so no extra test file or duplicate boundary case is needed at this point.
+- [x] Confirm `go.mod` declares Go 1.26. Record the user's reported `go version` command exit 0 as tool-command availability only; no exact toolchain version string was supplied, and this does not establish Go 1.26 compatibility.
+- [ ] Run `go test . -run '^TestTransactionStoreReaderEnforcesReadLimit$' -count=1 -v -timeout=60s` with Bash on the target Go 1.26 checkout.
+- [ ] Run the four descriptor-relative Unix reader tests on a native supported Unix host, then run the compatibility-reader positive/symlink tests on a fallback target. Record actual GOOS/GOARCH and skips.
+- [ ] Complete the supported Go 1.26 cross-build matrix: AIX/ppc64, Solaris/amd64, Darwin, DragonFly, FreeBSD, NetBSD, and OpenBSD. Distinguish unsupported toolchain targets from source failures.
+- Verification boundary: this iteration reviewed remote source only. The available assistant environment has no attached local checkout/Bash execution channel for this repository, so no Go test, vet, race, or cross-build result is claimed. The read-limit test remains pending; no implementation change is justified by source review alone. CI/Actions remain excluded.
