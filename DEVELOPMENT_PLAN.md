@@ -2573,3 +2573,11 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [x] Reset the injected gate closer before deferred lease release so the test isolates the combined-error contract without contaminating cleanup.
 - [ ] Run `TestFileRecoveryLeaseReceiptPublicationPropagatesPublisherError` and `TestRecoveryLeaseGateCloseErrorsPropagateFromValidationAndReceiptPublication` on Go 1.26.5. The reported pass predates this combined-failure assertion.
 - Validation: test source reviewed and committed to `main`; no local Go test was executed in this environment. CI/Actions were not inspected.
+
+## 2026-12-28 — Verify recovery marker removal content binding
+
+- [x] Record user-reported Go 1.26.5 result: `TestRecoveryLeaseMarkerRootRemovalRejectsReplacedContents` passed (exit 0). The regression confirms removal refuses a pathname whose current bytes differ from the caller's expected marker bytes and preserves the replacement contents.
+- [x] Review the platform implementations: Unix descriptor-relative removal and the portable pathname fallback both compare the opened regular file's bytes with `expectedData` and recheck file identity before unlink/removal.
+- [ ] Retain the documented residual check-to-unlink race: portable fallback has a pathname check-to-`os.Remove` window; Unix `unlinkat` is relative to the pinned directory but cannot atomically condition unlink on the previously verified inode. Do not claim either path eliminates hostile concurrent replacement.
+- [ ] Run the combined receipt publisher/gate-close error regression added in the preceding iteration; the most recent user result covers marker removal, not that receipt test.
+- Validation: implementation and test source reviewed remotely; the marker-removal test pass is user-reported. No local tests were executed in this environment. CI/Actions were not inspected.
