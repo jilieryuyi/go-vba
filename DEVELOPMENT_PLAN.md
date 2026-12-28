@@ -1,3 +1,15 @@
+## 2026-12-28 — Continue receipt-publication verification; local checkout unavailable
+
+- [x] Reconfirm the repository default branch and current target: `main`, HEAD `ecce23df7a9e439e8e5525db721ed6ec6ac905b4`.
+- [x] Confirm `go.mod` still declares Go 1.26; no version downgrade or unrelated module change is needed.
+- [x] Re-inspect the new `TestFileMutationReceiptStoreCancellationAfterPublicationSyncsAndRetriesIdempotently` in the existing `host_argument_test.go`; it covers cancellation after no-replace publication, mandatory directory sync, cancellation reporting, and idempotent retry without a duplicate journal version.
+- [x] Trace `FileHostArgumentTransactionMutationReceiptStore.Save`: it checks cancellation before publication, always completes `syncRoot` after successful publication, then reports a post-publication cancellation. The implementation matches the test's intended durability boundary; this source review did not establish a production defect.
+- [x] Attempt to create a clean local checkout using Bash and `git clone --depth=1 --branch main`; the environment cannot resolve `github.com` (DNS failure), so no repository worktree is available here.
+- [ ] Run the focused receipt publication cancellation/sync-failure/close-error/reopen/lease-guard tests using Bash on the Windows checkout with Go 1.26, using the command recorded in the preceding section.
+- [ ] Run adjacent receipt transition/history and recovery handoff tests, then the full local suite after obtaining the local test output.
+
+Verification boundary: no Go test or vet command was executed in this environment. The container's installed Go is 1.23.2, which is below the module's declared Go 1.26 requirement; network DNS also prevents cloning the repository or obtaining the required toolchain. Do not treat this as a test pass or a code failure. No production/test source was changed because the available static review found the intended behavior already implemented and did not justify a speculative patch. CI/Actions remain ignored.
+  
 ## 2026-12-28 — Receipt journal cancellation at the publication boundary
 
 - [x] Re-audit the lease-guarded receipt path: the recovery operation gate remains held across marker/token/epoch validation and the complete receipt Save callback, including receipt directory sync.
