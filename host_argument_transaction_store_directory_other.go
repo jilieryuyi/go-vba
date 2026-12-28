@@ -33,10 +33,36 @@ func readHostArgumentTransactionStoreFileLimited(root string, expected os.FileIn
 	dir, err := openHostArgumentTransactionStoreDirectory(root, expected)
 	if err != nil { return nil, err }
 	defer dir.Close()
-	file, err := os.Open(filepath.Join(root, name))
-	if err != nil { return nil, err }
+	path := filepath.Join(root, name)
+	before, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !before.Mode().IsRegular() {
+		return nil, fmt.Errorf("govba: transaction store entry %q is not a regular file", name)
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
 	defer file.Close()
-	if maxBytes > 0 { return readLimitedTransactionStoreFile(file, maxBytes) }
+	opened, err := file.Stat()
+	if err != nil {
+		return nil, fmt.Errorf("govba: inspect opened transaction store entry %q: %w", name, err)
+	}
+	if !opened.Mode().IsRegular() || !os.SameFile(before, opened) {
+		return nil, fmt.Errorf("govba: transaction store entry %q changed during open", name)
+	}
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		return nil, fmt.Errorf("govba: revalidate transaction store directory: %w", err)
+	}
+	if !rootInfo.IsDir() || !os.SameFile(dir, rootInfo) {
+		return nil, fmt.Errorf("govba: transaction store directory identity changed during read")
+	}
+	if maxBytes > 0 {
+		return readLimitedTransactionStoreFile(file, maxBytes)
+	}
 	return io.ReadAll(file)
 }
 
