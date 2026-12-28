@@ -828,6 +828,21 @@ func decodeHostArgumentTransactionStaleRecoveryLeaseAudit(data []byte) (hostArgu
 	if err := strict.Decode(&audit); err != nil {
 		return audit, err
 	}
+	if audit.Version != 1 {
+		return audit, fmt.Errorf("unsupported stale recovery lease audit version %d", audit.Version)
+	}
+	if strings.TrimSpace(audit.Domain) == "" || strings.TrimSpace(audit.OperationID) == "" ||
+		strings.TrimSpace(audit.Fingerprint) == "" || strings.TrimSpace(audit.Verification) == "" {
+		return audit, fmt.Errorf("stale recovery lease audit is missing required identity or verification fields")
+	}
+	digest, err := hex.DecodeString(audit.MarkerSHA256)
+	if err != nil || len(digest) != sha256.Size || hex.EncodeToString(digest) != audit.MarkerSHA256 {
+		return audit, fmt.Errorf("stale recovery lease audit marker digest must be canonical lowercase SHA-256 hex")
+	}
+	recordedAt, err := time.Parse(time.RFC3339Nano, audit.RecordedAt)
+	if err != nil || recordedAt.UTC().Format(time.RFC3339Nano) != audit.RecordedAt {
+		return audit, fmt.Errorf("stale recovery lease audit timestamp must be canonical UTC RFC3339")
+	}
 	return audit, nil
 }
 
