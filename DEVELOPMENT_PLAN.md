@@ -15520,3 +15520,28 @@ This creates an isolated empty cache and leaves the old cache untouched. Do not 
 - CI/Actions remain ignored.
 
 Implementation commit: `e7c2329cfe57c2827e8c5fa724a38a2ee0c14388`.
+
+
+## 2026-12-28 — Prevent diagnostic cache accumulation
+
+### Static review and change
+
+- [x] Inspect the diagnostic cache lifecycle in `scripts/diagnose-go-tests.ps1`.
+- [x] Identify that each automatic diagnostic run created a timestamp-only cache directory and never removed it; repeated runs could accumulate large Go build caches and worsen disk-space failures.
+- [x] Add a GUID suffix to automatically generated cache directory names so simultaneous invocations cannot select the same path.
+- [x] Track ownership of the automatically created cache and remove only that exact directory after diagnostic logs and the ZIP have been written.
+- [x] Preserve the caller's original `GOCACHE` and any explicitly supplied `-GoCacheDirectory`; cleanup is limited to a directory created by this script in automatic mode.
+- [ ] Execute the PowerShell diagnostic script on the affected Windows checkout and verify the automatic cache is removed while logs/ZIP remain available.
+
+### Progress and verification
+
+| Task | Previous progress | Current progress | Status |
+|---|---:|---:|---|
+| P001 — Go toolchain / test diagnostics | 55% | 60% | 进行中; cache-archive failure classified and diagnostic cache lifecycle hardened; fresh-cache confirmation and original-cache deletion cause still pending |
+| P002 — ParamArray and recent regression verification | 70% | 70% | 阻塞中; local Go tests remain unverified |
+
+- [x] Remote source change committed directly to `main`.
+- [ ] PowerShell execution and local Go tests: not run in this GitHub-only session; no pass is claimed.
+- [x] CI/Actions were not inspected and remain ignored.
+
+Implementation commit: `7149d576c21bce82cfd3e4d451f51f0da65d661c`.
