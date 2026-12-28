@@ -17281,6 +17281,47 @@ func TestVerifiedStaleLeaseCleanupRejectsMalformedOrForeignMarker(t *testing.T) 
 	}
 }
 
+func TestRemoveVerifiedStaleRecoveryLeaseRejectsReplacedRootBeforeMutation(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "leases")
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+	if err != nil { t.Fatal(err) }
+	registerFileTransactionStoreCleanup(t, store)
+	request := newCoordinatorTestRequest(t, "stale-cleanup-replaced-root")
+	marker := []byte(`{"version":2,"domain":"` + request.DomainIdentity + `","operation_id":"` + string(request.OperationID) + `","fingerprint":"` + request.Fingerprint + `","pid":123,"hostname":"former-owner","token":"former-owner-token","epoch":7,"created_at":"2026-12-10T00:00:00Z"}`)
+	activeName := filepath.Base(store.leasePath(request))
+	if err := os.WriteFile(filepath.Join(root, activeName), marker, 0600); err != nil { t.Fatal(err) }
+
+	original := root + ".original"
+	if err := os.Rename(root, original); err != nil { t.Fatal(err) }
+	if err := os.Mkdir(root, 0700); err != nil {
+		_ = os.Rename(original, root)
+		t.Fatal(err)
+	}
+	replacementMarker := filepath.Join(root, activeName)
+	if err := os.WriteFile(replacementMarker, marker, 0600); err != nil {
+		_ = os.RemoveAll(root)
+		_ = os.Rename(original, root)
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := os.RemoveAll(root); err != nil { t.Errorf("remove replacement root: %v", err) }
+		if err := os.Rename(original, root); err != nil { t.Errorf("restore original recovery root: %v", err) }
+	}()
+
+	err = RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(store, request, "operator verified former owner stopped")
+	if !errors.Is(err, ErrHostArgumentTransactionStoreRootReplaced) {
+		t.Fatalf("stale cleanup against replaced root error=%v; want root-replaced error", err)
+	}
+	got, err := os.ReadFile(replacementMarker)
+	if err != nil || !bytes.Equal(got, marker) {
+		t.Fatalf("replacement root marker changed: bytes=%q err=%v", got, err)
+	}
+	if audits, err := filepath.Glob(filepath.Join(root, "stale-lease-cleanup-*.json")); err != nil || len(audits) != 0 {
+		t.Fatalf("replacement root received stale-cleanup audit files: %v err=%v", audits, err)
+	}
+}
+
 func TestStaleRecoveryLeaseQuarantineRestoreNeverOverwritesNewOwner(t *testing.T) {
 	root := t.TempDir()
 	active := filepath.Join(root, "operation.recovery-lock")
