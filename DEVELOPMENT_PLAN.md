@@ -15674,3 +15674,54 @@ If the checkout is behind, update it to the latest `main` first, preserving any 
 - P002 — Interpreter / ParamArray and recent regression verification: 75%, 进行中; this recovery-lease regression is corrected in source, but Windows runtime verification remains pending.
 
 The source and test changes are committed directly to `main`. This GitHub-only session cannot execute Bash or Go tests, so runtime verification is not claimed. CI/Actions remain ignored.
+
+
+## 2026-12-28 — Repeated missing Go build-cache archive
+
+### Failure evidence
+- [x] Record the latest Windows failure: `vet.exe` cannot import `io` because a required archive under `D:\\gocache\\09\\...` is missing.
+- [x] Confirm the linker subsequently fails to open the same missing cache artifact; this is a build-cache availability failure, not evidence of a source-level error in `host_argument_transaction_commit_evidence_store.go`.
+- [x] Correlate this with earlier missing-archive reports from the same configured `D:\\gocache` directory.
+- [x] Keep production source and tests unchanged; do not attempt to repair a missing cache archive by editing Go code or deleting the user's existing cache.
+
+### Required Bash verification on the affected Windows checkout
+Run from Git Bash in the repository root. This creates a new isolated cache and leaves `D:\\gocache` untouched:
+
+```bash
+set -u
+repo_root="$(git rev-parse --show-toplevel)" || exit 1
+cd "$repo_root" || exit 1
+
+printf 'HEAD: '; git rev-parse HEAD
+printf 'Branch: '; git branch --show-current
+printf 'GOCACHE before: %s\\n' "$(go env GOCACHE)"
+printf 'GOMOD: '; go env GOMOD
+
+isolated_cache="$(mktemp -d "${TMPDIR:-/tmp}/go-vba-gocache.XXXXXX")" || exit 1
+export GOCACHE="$isolated_cache"
+printf 'GOCACHE isolated: %s\\n' "$GOCACHE"
+
+set +e
+go test -timeout=60s
+test_exit=$?
+printf 'go test -timeout=60s exit: %s\\n' "$test_exit"
+if [ "$test_exit" -eq 0 ]; then
+  go test ./... -count=1 -timeout=300s
+  suite_exit=$?
+  printf 'go test ./... exit: %s\\n' "$suite_exit"
+else
+  suite_exit=$test_exit
+fi
+exit "$suite_exit"
+```
+
+- [ ] Run the exact reported command with the isolated cache and capture its actual exit code.
+- [ ] If it passes, run the complete suite with the same isolated cache; investigate original-cache disappearance separately (concurrent Go processes, antivirus/quarantine, cleanup tooling, disk/filesystem errors).
+- [ ] If it still fails, classify the first error from the isolated cache before making any source change.
+- [ ] Preserve the original `D:\\gocache`; do not run cache-cleaning commands or delete cache contents as a diagnostic shortcut.
+
+### Progress
+- P001 — Go toolchain / test diagnostics: 60%, 进行中; repeated missing archive from the configured cache is confirmed; isolated-cache comparison is still pending.
+- P002 — Interpreter / ParamArray and recent regressions: 75%, 等待基础构建恢复; do not advance runtime regression status based on a cache failure.
+
+No production or test source changes were made for this report. No local Bash/Go execution is available from this GitHub-only session; test status remains unverified. CI/Actions remain ignored.
