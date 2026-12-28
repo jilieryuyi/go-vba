@@ -279,9 +279,13 @@ func removeCreatedHostArgumentTransactionWALWriterLeaseMarkerWithSync(
 	if statErr != nil || closeErr != nil {
 		return errors.Join(fmt.Errorf("govba: inspect WAL writer lease during failed-create cleanup"), statErr, closeErr)
 	}
-	if !currentInfo.Mode().IsRegular() || !os.SameFile(createdInfo, currentInfo) {
+	if !currentInfo.Mode().IsRegular() {
 		return fmt.Errorf("govba: WAL writer lease marker changed; refusing failed-create cleanup")
 	}
+	// Delegate identity comparison to the platform's handle-relative removal
+	// implementation. On Windows, os.SameFile alone can accept a replacement
+	// when the filesystem rapidly recycles a file ID. The pinned helper also
+	// compares the immutable metadata captured for the created marker.
 	if err := removeHostArgumentTransactionWALLeaseMarkerAtDirectory(directory, path, directoryInfo, createdInfo); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("govba: remove failed WAL writer lease marker: %w", err)
 	}
