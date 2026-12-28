@@ -15783,3 +15783,75 @@ exit "$suite_exit"
 - P002 — Interpreter / ParamArray and recent regression verification: 75%, blocked pending successful package build and actual test execution.
 
 No production or test source changes were made for this report. This GitHub-only session cannot execute the user's Windows Bash command; no local test pass is claimed. CI/Actions remain ignored.
+
+
+## 2026-12-28 — Standard-library package resolution failure during compile-only test
+
+### New failure evidence
+- [x] Record the command: `go test -run '^$' . -timeout=60s`; no test functions were selected, but package setup/compilation still failed.
+- [x] Record Go reporting standard-library imports as unavailable: `internal/goos`, `internal/syscall/windows/sysdll`, `crypto/internal/fips140/subtle`, and `internal/filepathlite`, despite resolving source paths beneath `C:\\Program Files\\Go\\src`.
+- [x] Record a separate missing project build-cache artifact under `D:\\gocache` for `internal/project/model.go`.
+- [x] Classify this as an environment/toolchain integrity or configuration problem pending inspection: the current output is not a Go test assertion failure and does not establish a defect in project source.
+- [x] Note that this command again references the original `D:\\gocache`; it does not prove that an isolated cache was active.
+
+### Repository context
+- [x] Confirm `go.mod` declares `go 1.23` and `golang.org/x/sys v0.28.0`; do not change the module Go version based only on this environment output.
+
+### Required Bash environment inspection
+Run from Git Bash at the repository root and provide the complete output. This is read-only and does not clear or modify the existing cache:
+
+```bash
+set -u
+repo_root="$(git rev-parse --show-toplevel)" || exit 1
+cd "$repo_root" || exit 1
+
+printf '%s\\n' '--- repository ---'
+printf 'HEAD: '; git rev-parse HEAD
+printf 'Branch: '; git branch --show-current
+printf 'GOMOD file: '; go env GOMOD
+
+printf '%s\\n' '--- Go toolchain ---'
+go version
+go env GOROOT GOTOOLDIR GOENV GOFLAGS GOCACHE GOPATH GOTOOLCHAIN GOOS GOARCH
+
+goroot="$(go env GOROOT)"
+printf '%s\\n' '--- expected standard-library source directories ---'
+for path in \
+  "$goroot/src/internal/goos" \
+  "$goroot/src/internal/syscall/windows/sysdll" \
+  "$goroot/src/crypto/internal/fips140/subtle" \
+  "$goroot/src/internal/filepathlite"; do
+  if [ -d "$path" ]; then
+    printf 'PRESENT %s\\n' "$path"
+  else
+    printf 'MISSING %s\\n' "$path"
+  fi
+done
+
+printf '%s\\n' '--- isolated cache compile-only probe ---'
+isolated_cache="$(mktemp -d "$HOME/go-vba-gocache.XXXXXX")" || exit 1
+if command -v cygpath >/dev/null 2>&1; then
+  export GOCACHE="$(cygpath -w "$isolated_cache")"
+else
+  export GOCACHE="$isolated_cache"
+fi
+printf 'GOCACHE used: %s\\n' "$GOCACHE"
+
+set +e
+go test -run '^$' . -timeout=60s
+probe_exit=$?
+printf 'Compile-only probe exit: %s\\n' "$probe_exit"
+exit "$probe_exit"
+```
+
+- [ ] Inspect Go version, GOROOT/GOTOOLDIR, GOENV/GOFLAGS and whether all listed standard-library source directories exist.
+- [ ] Run the compile-only probe using the explicitly printed isolated cache.
+- [ ] If standard-library directories are missing or the Go installation reports inconsistent package resolution, repair/reinstall a single official Go toolchain and ensure PATH/GOROOT point to that same installation before changing project code.
+- [ ] If the isolated-cache probe still reports missing cache artifacts but standard-library directories are present, investigate cache path conversion, permissions, concurrent Go processes, antivirus/quarantine, and filesystem cleanup.
+- [ ] Only after `go test -run '^$' .` succeeds, run the focused symlink test and then the full suite.
+
+### Progress
+- P001 — Go toolchain / test diagnostics: 60%, 进行中; repeated cache archive loss and standard-library package resolution failures are recorded; toolchain/environment inspection is now required.
+- P002 — Interpreter / ParamArray and recent regression verification: 75%, blocked until package compilation succeeds and tests actually execute.
+
+No production or test source changes were made for this report. This GitHub-only session cannot inspect the user's Windows installation or execute Bash/Go tests; no test pass is claimed. CI/Actions remain ignored.
