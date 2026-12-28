@@ -2649,13 +2649,23 @@ func TestNativeAutomationSafeArrayTransferHandsOffDestructionToVariantClear(t *t
 
 
 func TestNativeAutomationSafeArrayTransferRejectsDependencyLinkedResource(t *testing.T) {
-	oldCreate, oldDestroy := safeArrayCreateCall, safeArrayDestroyCall
+	oldCreate, oldDestroy, oldPut := safeArrayCreateCall, safeArrayDestroyCall, safeArrayPutElementCall
 	defer func() {
-		safeArrayCreateCall, safeArrayDestroyCall = oldCreate, oldDestroy
+		safeArrayCreateCall, safeArrayDestroyCall, safeArrayPutElementCall = oldCreate, oldDestroy, oldPut
 	}()
 
 	const pointer = uintptr(0xabc500)
 	safeArrayCreateCall = func(_, _ uintptr, _ unsafe.Pointer) (uintptr, error) { return pointer, nil }
+	// The synthetic descriptor must never reach the real oleaut32 API.
+	safeArrayPutElementCall = func(got uintptr, indices unsafe.Pointer, value unsafe.Pointer) uintptr {
+		if got != pointer {
+			t.Fatalf("SafeArrayPutElement pointer=%#x, want %#x", got, pointer)
+		}
+		if indices == nil || value == nil {
+			t.Fatal("SafeArrayPutElement received nil arguments")
+		}
+		return 0
+	}
 	destroyCalls := 0
 	safeArrayDestroyCall = func(got uintptr) uintptr {
 		if got != pointer {
