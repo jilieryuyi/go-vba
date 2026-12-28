@@ -20302,6 +20302,32 @@ func TestFileMutationReceiptStoreRejectsDuplicateJSONFields(t *testing.T) {
 }
 
 // Source: host_argument_transaction_mutation_receipt_store_history_test.go
+func TestClassifyMutationReceiptFrameReadErrorPreservesOperationalFailures(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		err  error
+		want error
+	}{
+		{name: "root unavailable", err: ErrHostArgumentTransactionStoreRootUnavailable, want: ErrHostArgumentTransactionStoreRootUnavailable},
+		{name: "root replaced", err: ErrHostArgumentTransactionStoreRootReplaced, want: ErrHostArgumentTransactionStoreRootReplaced},
+		{name: "permission denied", err: os.ErrPermission, want: os.ErrPermission},
+		{name: "device I/O failure", err: &os.PathError{Op: "open", Path: "receipt", Err: errors.New("device I/O failure")}, want: nil},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			got := classifyHostArgumentTransactionMutationReceiptFrameReadError(3, test.err)
+			if errors.Is(got, ErrHostArgumentTransactionMutationReceiptCorrupt) {
+				t.Fatalf("operational read error was classified as receipt corruption: %v", got)
+			}
+			if test.want != nil && !errors.Is(got, test.want) {
+				t.Fatalf("classified error = %v; want it to preserve %v", got, test.want)
+			}
+		})
+	}
+	if got := classifyHostArgumentTransactionMutationReceiptFrameReadError(3, os.ErrNotExist); !errors.Is(got, ErrHostArgumentTransactionMutationReceiptCorrupt) {
+		t.Fatalf("missing immutable frame error = %v; want receipt corruption", got)
+	}
+}
+
 func TestPortableTransactionStoreReaderRejectsSymlink(t *testing.T) {
 	if goruntime.GOOS == "linux" || goruntime.GOOS == "windows" {
 		t.Skip("portable pathname reader is not used on this platform")
