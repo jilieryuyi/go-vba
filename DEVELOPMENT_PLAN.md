@@ -676,3 +676,14 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [ ] Run Linux marker/epoch/receipt regression tests and the full package suite under Go 1.26.5; no test execution occurred in the assistant environment.
 - [ ] Run the Windows pinned-root epoch close probe and the seven supported Unix cross-builds; both remain pending.
 - Validation: four Linux production files updated and verified on remote `main`; CI/Actions excluded.
+
+
+## 2026-12-28 — Reassess Recovery Epoch close stall and Linux marker publisher cleanup
+
+- [x] Reconfirm the active remote development ref is `main` at `23ac86a93715a984e2c3c1d2a646a1e82bc727db`; no other branch was selected or modified.
+- [x] Inspect the Windows pinned-root Recovery Epoch reader after the reported full-suite timeout. Its child-file and parent-directory `Close()` failures are now joined into the returned error, but the calls remain synchronous; error propagation cannot resolve a `CloseHandle` that itself blocks. Keep the isolated `TestWindowsPinnedDirectoryCloseStages/read-recovery-epoch-through-pinned-root` probe as a required diagnostic, and do not claim the timeout is fixed without its Windows Bash result.
+- [x] Reinspect the Linux root-relative Recovery Lease Marker publisher: the temp file is synced and explicitly closed before no-replace `linkat`; deferred cleanup closes the temp file on early exits and joins close errors, then closes the pinned directory. Existing publication ordering and owner-preservation behavior remain unchanged.
+- [x] Confirm the marker publisher's existing regression coverage remains consolidated in `host_argument_test.go`; no per-case test file was added.
+- [ ] Obtain the isolated Windows Recovery Epoch close-stage result, then rerun the named reopen/retry regression and full Go 1.26.5 suite with an outer Bash timeout longer than the Go test timeout. The stale-owner pair passing does not cover this close-stage failure.
+- [ ] Run the Linux/portable Unix reader and marker regressions plus the seven-target Unix cross-build matrix; source inspection is not a substitute for execution.
+- Validation: remote source review only. No Bash test, cross-build, or local worktree inspection was available in this assistant environment; no test is marked passed from this review. CI/Actions remain intentionally excluded.
