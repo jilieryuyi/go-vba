@@ -34964,3 +34964,47 @@ func TestRecoveryLeaseMarkerPublicationSurvivesTemporaryNameCleanupFailure(t *te
 		t.Fatalf("orphan temporary marker remains after cleanup: %v", err)
 	}
 }
+
+
+func TestRecoveryLeaseReleaseRejectsTamperedStaleCleanupAudit(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	registerFileTransactionStoreCleanup(t, store)
+	request := newCoordinatorTestRequest(t, "lease-release-tampered-stale-audit")
+	lease, err := store.Acquire(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(
+		store, request, "supervisor confirmed former owner stopped",
+	); err != nil {
+		t.Fatalf("verified stale cleanup: %v", err)
+	}
+	audits, err := filepath.Glob(filepath.Join(store.root, "stale-lease-cleanup-*.json"))
+	if err != nil || len(audits) != 1 {
+		t.Fatalf("stale cleanup audits=%v err=%v; want exactly one", audits, err)
+	}
+	data, err := os.ReadFile(audits[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var audit hostArgumentTransactionStaleRecoveryLeaseAudit
+	if err := json.Unmarshal(data, &audit); err != nil {
+		t.Fatal(err)
+	}
+	audit.MarkerSHA256 = strings.Repeat("0", 64)
+	tampered, err := json.Marshal(audit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(audits[0], tampered, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := lease.Release(); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
+		t.Fatalf("Release with tampered stale-cleanup audit=%v; want stale-epoch error", err)
+	}
+}
