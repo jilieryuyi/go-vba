@@ -928,3 +928,62 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) PublishRece
 	if err := ctx.Err(); err != nil { return err }
 	return publish()
 }
+
+// publishRecoveryLeaseMarkerAtRootWithOps publishes a fully synced temporary
+// marker using no-replace hard-link semantics. Once the final link succeeds,
+// failure to remove the temporary name is cleanup residue, not publication
+// failure: callers must continue to own and release the now-visible marker.
+// The next gated acquisition reaps operation-scoped temporary names.
+func publishRecoveryLeaseMarkerAtRootWithOps(
+	root string,
+	expected os.FileInfo,
+	tempName, finalName string,
+	data []byte,
+	link func(string, string) error,
+	remove func(string) error,
+) error {
+	for _, name := range []string{tempName, finalName} {
+		if name == "" || filepath.Base(name) != name || name == "." || name == ".." {
+			return fmt.Errorf("govba: invalid recovery lease entry name")
+		}
+	}
+	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(root, expected); err != nil {
+		return err
+	}
+	if link == nil {
+		link = os.Link
+	}
+	if remove == nil {
+		remove = os.Remove
+	}
+	tmpPath := filepath.Join(root, tempName)
+	finalPath := filepath.Join(root, finalName)
+	tmp, err := os.OpenFile(tmpPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return fmt.Errorf("govba: create recovery lease temp file: %w", err)
+	}
+	published := false
+	defer func() {
+		if !published {
+			_ = tmp.Close()
+			_ = remove(tmpPath)
+		}
+	}()
+	if err := writeAll(tmp, data); err != nil {
+		return fmt.Errorf("govba: write recovery lease temp file: %w", err)
+	}
+	if err := tmp.Sync(); err != nil {
+		return fmt.Errorf("govba: sync recovery lease temp file: %w", err)
+	}
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("govba: close recovery lease temp file: %w", err)
+	}
+	if err := link(tmpPath, finalPath); err != nil {
+		return err
+	}
+	published = true
+	// The final name is now authoritative. A failed unlink leaves only a
+	// private temporary hard link, which gated orphan cleanup can safely reap.
+	_ = remove(tmpPath)
+	return nil
+}
