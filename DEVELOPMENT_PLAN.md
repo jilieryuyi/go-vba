@@ -20928,3 +20928,15 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [x] Clarify the Windows symlink/reparse rejection error to include the stable phrase "not a regular file", matching the release contract while retaining the single-link/non-reparse requirements.
 - [ ] Re-run the three remaining Windows marker regressions, then repeat the full WAL/staging focused group. No tests were run in the assistant environment; the changes require Go 1.26.5 Windows validation.
 - Validation boundary: the 4-pass/3-fail result is user-reported. Source changes are committed remotely only after this entry is appended; no assistant-local Bash tests or CI/Actions checks were performed.
+
+
+## 2026-12-29 — Correct reentrant dependent Stage cleanup edge direction
+
+- [x] Record the user-reported Go 1.26.5 Windows result: all seven focused WAL writer-lease and stale-staging regressions passed, including marker replacement rejection, failed-acquire cleanup preservation, symlink rejection, ambiguous JSON marker rejection, and orphan-temp/published-payload recovery.
+- [x] Trace `TestHostAdapterCloseRetriesCloneTokenAfterReentrantDependentRegistration` through `publicHostArgumentTransactionAdapter.Close`, the reentrant Release callback, and `CleanupDependencyRegistry.AddCleanupDependency`.
+- [x] Root cause: `AddCleanupDependency(dependent, prerequisite)` means the dependent must finish before the prerequisite. `retainPendingDependentStageCleanup` had supplied the Clone Rollback prerequisite as the dependent and the newly registered dependent-Stage token as the prerequisite, reversing the required edge. That allowed the Clone Rollback token to complete before the reentrant Stage cleanup obligation.
+- [x] Correct the registration to `AddCleanupDependency(dependentStageToken, cloneRollbackToken)` by passing `token, prerequisite`. This makes Clone Rollback completion wait until the reentrant dependent-Stage cleanup is discharged; the queue remains retryable and the Host transaction cannot close prematurely.
+- [ ] Run the focused reentrant HostAdapter test and adjacent cleanup dependency regressions on Go 1.26.5 Windows. The production change is committed remotely but has not been compiled or executed in the assistant environment.
+- [ ] After the focused test passes, run the broader HostAdapter cleanup regression group, then repeat the full package suite when the execution wrapper permits.
+- Remote implementation commit: `5e90dc2c1380125d772bb55f4eb987c74cb106db`.
+- Validation boundary: the seven WAL/staging passes and the earlier HostAdapter failure are user-reported. The edge-direction defect was identified by source inspection of the registry contract and the adapter call site. No assistant-local Go tests were run; CI/Actions were not inspected.
