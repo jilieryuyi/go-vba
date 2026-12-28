@@ -22,6 +22,7 @@ New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
 $script:OriginalGoCache = $env:GOCACHE
 $script:SelectedGoCache = $null
 $script:GoCacheSelection = "existing"
+$script:OwnsSelectedGoCache = $false
 if (-not [string]::IsNullOrWhiteSpace($GoCacheDirectory)) {
     $script:GoCacheSelection = "explicit"
     $script:SelectedGoCache = [System.IO.Path]::GetFullPath($GoCacheDirectory)
@@ -34,8 +35,9 @@ if (-not [string]::IsNullOrWhiteSpace($GoCacheDirectory)) {
     if ($null -ne $cacheDrive) {
         $script:GoCacheSelection = "automatic"
         $cacheRoot = Join-Path $cacheDrive.Root "go-vba-diagnostic-cache"
-        $script:SelectedGoCache = Join-Path $cacheRoot (Get-Date -Format "yyyyMMdd-HHmmss")
+        $script:SelectedGoCache = Join-Path $cacheRoot ((Get-Date -Format "yyyyMMdd-HHmmss") + "-" + [guid]::NewGuid().ToString("N"))
         New-Item -ItemType Directory -Force -Path $script:SelectedGoCache | Out-Null
+        $script:OwnsSelectedGoCache = Test-Path -LiteralPath $script:SelectedGoCache -PathType Container
     }
 }
 if (-not [string]::IsNullOrWhiteSpace($script:SelectedGoCache)) {
@@ -364,6 +366,19 @@ if ([string]::IsNullOrWhiteSpace($script:SelectedGoCache)) {
     Write-Warning "No filesystem volume had at least 2 GiB free; the existing GOCACHE was retained. Supply -GoCacheDirectory on a volume with sufficient space."
 } else {
     Write-Host ("Diagnostic GOCACHE: {0}" -f $script:SelectedGoCache)
+}
+
+# Only remove the uniquely named cache created by this invocation. Preserve the
+# caller original GOCACHE and every explicitly supplied -GoCacheDirectory.
+# The diagnostic logs and ZIP already contain the evidence needed for follow-up;
+# retaining a fresh cache after every run would gradually consume disk space.
+if ($script:GoCacheSelection -eq "automatic" -and $script:OwnsSelectedGoCache) {
+    try {
+        Remove-Item -LiteralPath $script:SelectedGoCache -Recurse -Force -ErrorAction Stop
+        Write-Host "Removed the temporary diagnostic GOCACHE created by this run."
+    } catch {
+        Write-Warning ("Could not remove temporary diagnostic GOCACHE {0}: {1}" -f $script:SelectedGoCache, $_)
+    }
 }
 
 # Propagate diagnostic failure to callers (including CI-independent local wrappers).
