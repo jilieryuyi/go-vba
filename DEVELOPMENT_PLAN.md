@@ -15855,3 +15855,29 @@ exit "$probe_exit"
 - P002 — Interpreter / ParamArray and recent regression verification: 75%, blocked until package compilation succeeds and tests actually execute.
 
 No production or test source changes were made for this report. This GitHub-only session cannot inspect the user's Windows installation or execute Bash/Go tests; no test pass is claimed. CI/Actions remain ignored.
+
+
+## 2026-12-28 — Full-suite build blocked again by missing standard-library cache entries
+
+### New failure evidence
+- [x] Record the command: `go test ./... -json -timeout=300s`.
+- [x] Record missing cache archives under `D:\\gocache` for standard-library dependencies including `crypto/internal/constanttime`, `internal/runtime/atomic`, `internal/bytealg`, `internal/runtime/gc/scan`, `internal/strconv`, `internal/profilerecord`, and `internal/trace/tracev2`.
+- [x] Record additional package-resolution messages for `go/internal/scannerhooks` and `go/token` (`cannot find package`); these require reassessment only after confirming a consistent GOROOT/toolchain and isolated cache.
+- [x] Classify the reported failure as package setup/build failure before test execution; no project test assertion or runtime regression is demonstrated.
+- [x] Note that this command again uses `D:\\gocache`; it does not provide the requested isolated-cache probe or the requested Go environment inspection output.
+- [x] Leave production source and tests unchanged; repeated standard-library cache failures are not a basis for code edits.
+
+### Next required action — complete the pending environment inspection
+The previously requested diagnostic output is still missing. Run the read-only Go environment inspection and isolated compile-only probe from the preceding plan entry, without changing the original cache. In particular, capture:
+- `go version` and `go env GOROOT GOTOOLDIR GOENV GOFLAGS GOCACHE GOPATH GOTOOLCHAIN GOOS GOARCH`;
+- whether each expected standard-library source directory exists under the reported GOROOT;
+- the exact isolated `GOCACHE` path printed immediately before `go test -run '^$' . -timeout=60s`;
+- the complete first error and exit code from that isolated-cache probe.
+
+Do not treat another `go test ./...` run with `GOCACHE=D:\\gocache` as a substitute for the isolation check. If the isolated probe still reports missing standard-library packages while the corresponding source directories are absent, repair the Go installation/PATH/GOROOT consistency first. If source directories exist but isolated-cache compilation fails, inspect the actual isolated cache path, Windows path conversion, permissions, and interference from concurrent Go processes or security/cleanup software. Do not clear the existing cache.
+
+### Progress
+- P001 — Go toolchain / test diagnostics: 60%, 进行中; repeated missing standard-library archives confirmed; required GOROOT/toolchain inspection and isolated-cache probe remain outstanding.
+- P002 — Interpreter / ParamArray and recent regression verification: 75%, blocked; no test body has been shown to execute successfully.
+
+No production or test source changes were made for this report. This GitHub-only session cannot execute the user's Windows Bash commands; no local test pass is claimed. CI/Actions remain ignored.
