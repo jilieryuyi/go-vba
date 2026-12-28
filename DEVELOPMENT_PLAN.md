@@ -1,3 +1,15 @@
+## 2026-12-28 — Recovery lease Release retry after gate-close failure
+
+- [x] Inspect the lease `Release` retry state machine and confirm that marker removal followed by an operation-gate close error must leave the lease retryable.
+- [x] Add `TestFileMutationBatchRecoveryLeaseReleaseRetriesAfterGateCloseFailure` to the existing `host_argument_test.go`; inject a one-shot close error after actually closing the first gate descriptor.
+- [x] Assert the first call reports the injected error, the marker is already absent, the second call completes the pending release state, and a third call is idempotent without another gate close.
+- [ ] Run this regression together with `TestFileMutationBatchRecoveryLeaseReleaseRetriesAfterGateOpenFailure`, `TestFileMutationBatchRecoveryLeaseConcurrentReleaseIsIdempotent`, and the recovery-gate cancellation tests using Bash on Windows with Go 1.26.
+- [ ] Run adjacent recovery lease tests and the full local suite after the existing Go toolchain diagnostic blocker is resolved.
+
+Commit: `2090660521df7925fc69bf34500915304182f4c7`. This is a source-level regression addition only; no Go tests were executed in the remote GitHub editing environment. P001 remains 60% and P002 remains 75% pending local test evidence. CI/Actions remain ignored.
+
+---
+
 ## 2026-12-28 — Recovery gate cancellation and platform-lock follow-up audit
 
 - [x] Re-fetch the current `main` head and the committed recovery-gate implementation/tests before continuing; no newer local Windows diagnostic output is present in this session.
