@@ -15430,3 +15430,35 @@ Progress definition: P001's diagnostic harness is implemented and statically rev
 5. Reconcile P001/P002 progress only from those results; continue with other independent P1/P2 tasks if one remains blocked.
 
 No Go source or test code was changed in this iteration. This entry supersedes stale HEAD references above but does not claim a local checkout, test pass, or production fix. CI/Actions ignored.
+
+
+---
+
+## 2026-12-28 — Harden PowerShell diagnostic startup against architecture type shadowing
+
+### Review finding
+
+- [x] Re-read the current diagnostic script and the consolidated interpreter argument-binding planner/tests.
+- [x] Identified a portability risk in the diagnostic script's startup metadata: direct PowerShell access to `[System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture` can be affected by same-name type shadowing in Windows PowerShell 5.1 (documented in environments with older PSReadLine).
+- [x] Replaced the direct static-property access with the process-scoped `PROCESSOR_ARCHITECTURE` environment variable, and added `PROCESSOR_ARCHITEW6432` to preserve native-OS architecture evidence for WOW64 processes.
+- [x] Kept this fix in the existing diagnostic script; no extra script or test file was created.
+- [x] Reviewed the argument-binding planner and existing consolidated tests. The current source already checks nil declarations, ParamArray declaration/index consistency, named-argument rejection, ordering, omitted ParamArray placeholders, required-parameter preflight, and source/Host planner parity. No additional interpreter change was sufficiently justified by static inspection alone.
+
+### Task progress
+
+| Task | Previous progress | Current progress | Status |
+|---|---:|---:|---|
+| P001 — Go test zero-event exit diagnosis | 25% | 30% | 阻塞中; diagnostic startup compatibility hardened, but actual Windows run and root-cause evidence remain pending |
+| P002 — ParamArray and recent regression verification | 70% | 70% | 阻塞中; no local Go execution evidence available |
+
+### Verification and limitations
+
+- [x] Reviewed the changed script line and surrounding checkout metadata collection.
+- [ ] PowerShell 5.1 / PSReadLine compatibility execution: pending on the affected Windows checkout.
+- [ ] Diagnostic script end-to-end execution: pending.
+- [ ] Go focused/package/full tests: not run in this session; no pass claimed.
+- [x] CI/Actions not inspected.
+
+Implementation commit: `fcb54a6a7934826f94d937248d2e8baa81989468`.
+
+The change removes a startup dependency on PowerShell's resolution of the `RuntimeInformation` type. It does not establish the cause of the reported Go test exit 1. Continue P001 only after obtaining raw diagnostic stage output; continue P002 when local test execution is available. CI/Actions ignored.
