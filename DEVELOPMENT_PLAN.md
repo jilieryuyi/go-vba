@@ -16865,3 +16865,10 @@ Progress remains evidence-based: P001 — 60%, 进行中 (the user reports `go v
 - [ ] Execute the portable reader symlink regression and transaction-store test group on Go 1.26 for macOS and at least one BSD target; confirm the `x/sys/unix.Openat` build/API compatibility on each target.
 - [ ] Review remaining fallback targets (including Solaris/AIX/Plan 9 where supported by the module) and explicitly document or improve their no-follow/nonblocking guarantees. The fallback retains an Lstat/Open pathname race and must not be described as race-free.
 - Verification boundary: source edits were committed remotely; this session did not run Bash, gofmt, tests, or cross-compilation because no local checkout is mounted and the available local Go toolchain is 1.23.2 while `go.mod` requires Go 1.26. Existing P001 (60%) and P002 (75%) progress figures remain unchanged. CI/Actions remain excluded.
+
+## 2026-12-28 — Portable reader positive-path regression
+
+- [x] Add `TestPortableTransactionStoreReaderReadsRegularFile` beside the existing portable symlink regression in `host_argument_test.go`. On non-Linux/non-Windows targets it opens a regular entry through the platform-selected transaction-store reader and verifies the exact payload, exercising the success path of the new Darwin/BSD `openat` implementation as well as the fallback implementation.
+- [ ] Run both portable regular-file and symlink tests on Go 1.26 for macOS and at least one BSD target; run the broader transaction-store and receipt-store test groups.
+- [ ] Confirm cross-compilation for every declared Darwin/BSD GOOS and check whether the target's `openat` flags and `golang.org/x/sys/unix` implementation match the intended no-follow/nonblocking behavior.
+- Verification boundary: the regression test was added to remote `main`, but has not been executed or formatted by a local Go 1.26 toolchain in this session. No local checkout is available; local Go remains 1.23.2. P001 remains 60%; P002 remains 75%. CI/Actions remain excluded.
