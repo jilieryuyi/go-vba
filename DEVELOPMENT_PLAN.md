@@ -4,9 +4,17 @@ This section is the single active checklist. Dated entries below are retained as
 
 ## Environment gate
 
-- [x] Remote default branch is `main`; latest source-reviewed HEAD: `a3c398d57764c1c188ab763b7a93ce8365bb9341` (this commit only consolidates the validation queue; the reviewed transaction-store implementation is unchanged).
+- [x] Remote default branch is `main`; latest source-reviewed HEAD: `ee03d287029a387424d9df7ae3790762251971dc` (the preceding commit only refreshes this plan; this review also rechecked the Linux receipt reader, recovery-lease marker reader, and WAL replay/refresh path).
 - [x] `go.mod` declares Go 1.26.
 - [ ] Obtain a Bash checkout on Go 1.26. The assistant execution environment currently has no `go-vba` checkout, reports Go 1.23.2 linux/amd64, and cannot resolve `github.com`; no project tests can validly run there.
+
+## Latest source-review notes (2026-12-28)
+
+- [x] Rechecked the Linux receipt-journal reader: it opens with `O_NOFOLLOW|O_NONBLOCK`, rejects non-regular files, and delegates bounded frame parsing to the shared receipt-frame reader.
+- [x] Rechecked the Linux recovery-lease marker reader: it opens with `O_NOFOLLOW|O_NONBLOCK`, rejects non-regular files, and enforces a 64 KiB maximum using a `LimitReader` with a one-byte overflow probe. The non-Linux reader retains its `Lstat`/`Open`/`SameFile` check and bounded read; its check-to-open race remains a documented fallback limitation.
+- [x] Rechecked WAL refresh/replay staging: disk recovery is assembled in an isolated temporary WAL value and copied into the live handle only after snapshot loading, replay/repair, seek, and disk-state capture all succeed.
+- [ ] Add/verify focused regression coverage for the recovery-lease marker reader's exact 64 KiB boundary, oversized input, and special-file behavior on Linux and fallback targets. Source review is not test evidence.
+- Review outcome: no confirmed production defect found; no implementation change is justified without a reproducible failing case. CI/Actions remain excluded.
 
 ## Active validation sequence
 
