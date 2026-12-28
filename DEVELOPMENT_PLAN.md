@@ -20816,7 +20816,7 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 
 ## 2026-12-29 — Record Unix Recovery Lease Marker test result
 
-- [x] Record the user-reported Bash result: `go test . -run 'TestUnixRecoveryLeaseMarker' -count=1 -v -timeout=120s` passed (exit 0).
+- [x] Record the user-reported Bash command result: `go test . -run 'TestUnixRecoveryLeaseMarker' -count=1 -v -timeout=120s` exited 0 but reported `testing: warning: no tests to run`; this is recorded as zero tests executed, not a test pass.
 - [ ] Continue P004 acceptance with the remaining Unix marker publication, root-relative read, and removal regressions, including symlink/FIFO/root-replacement and no-replace collision cases; then run the supported Unix cross-build matrix.
 - [ ] Continue P001/P002/P003/P005 gates: verify the user's actual local branch/worktree, execute the focused registry tests and isolate the WAL checkpoint timeout, and run the complete Go 1.26.5 validation suite when the user's execution environment permits.
 - Validation boundary: this is a user-supplied test result; no tests were run in the assistant container. A Bash `git clone` attempt failed because the container could not resolve `github.com`; no local repository state was available to inspect. No CI/Actions results were consulted.
