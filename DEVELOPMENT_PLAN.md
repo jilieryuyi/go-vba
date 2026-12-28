@@ -4,7 +4,7 @@ This section is the single active checklist. Dated entries below are retained as
 
 ## Environment gate
 
-- [x] Remote default branch is `main`; latest reviewed implementation HEAD remains `4c2ce46ade04d282a414e70613e36f4844942d49`; subsequent commits through `572533aaa7bbdd606f76459f71a09cd25e03634a` update tests and this plan only. Receipt-reader coverage commits `33bc7d602ec55f84e3c288c96fc928ab0f524efc`, `674d48dadb96146fcfb3cd0d239e25c7370a0a17`, `24f4b7bb916c7e94b2d047d58e9eeb3d9469cf21`, `e03ba6b1ae9563729a5376eb41e578070b8da379`, `96978f203bee604c645e957653c8f85e7a11ab0b`, and `572533aaa7bbdd606f76459f71a09cd25e03634a` add Linux and portable receipt-reader coverage; no production implementation changed.
+- [x] Remote default branch is `main`; latest reviewed implementation HEAD remains `4c2ce46ade04d282a414e70613e36f4844942d49`; subsequent commits through `607e9379a78e0c3f36ed1b1169990bfb732f11cc` update tests and this plan only. Receipt-reader coverage commits `33bc7d602ec55f84e3c288c96fc928ab0f524efc`, `674d48dadb96146fcfb3cd0d239e25c7370a0a17`, `24f4b7bb916c7e94b2d047d58e9eeb3d9469cf21`, `e03ba6b1ae9563729a5376eb41e578070b8da379`, `96978f203bee604c645e957653c8f85e7a11ab0b`, and `572533aaa7bbdd606f76459f71a09cd25e03634a` add Linux and portable receipt-reader coverage; no production implementation changed.
 - [x] `go.mod` declares Go 1.26.
 - [ ] Obtain a Bash checkout on Go 1.26. The assistant execution environment currently has no `go-vba` checkout, reports Go 1.23.2 linux/amd64, and cannot resolve `github.com`; no project tests can validly run there.
 
