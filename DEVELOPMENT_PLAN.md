@@ -33,6 +33,7 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [x] Inspect the portable `readRecoveryLeaseMarkerAtRoot` path: it validated the root pathname and then reopened the marker by a joined pathname, leaving a root-directory replacement window between validation and entry open.
 - [x] Remove the generic pathname-based root-read implementation from `host_argument_transaction_recovery_lease_marker_root_fallback.go` while retaining its portable removal fallback.
 - [x] Add `host_argument_transaction_recovery_lease_marker_root_unix.go`: open the store directory, compare the opened directory identity to the expected root, then use `unix.Openat(O_RDONLY|O_CLOEXEC|O_NOFOLLOW|O_NONBLOCK)`; reject non-regular files and retain the 64 KiB bound.
+- [x] Preserve the pathname-based root-reader fallback for JS/WASI and other non-Linux/non-Windows/non-Unix targets in `host_argument_transaction_recovery_lease_marker_root_other.go`; the Unix split must not leave those build targets without an implementation.
 - [x] Extend the existing Unix marker reader test file with root-relative regular-file, symlink, and FIFO cases; keep tests consolidated within the same module test file.
 - [ ] Validate direct and root-relative marker tests on Go 1.26.5 for supported Unix targets and run the full Windows suite. No tests were executed by the assistant in this iteration.
 - Verification boundary: implementation and regression tests are committed; compile/runtime success remains unverified. CI/Actions were not inspected.
