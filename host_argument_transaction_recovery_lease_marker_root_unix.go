@@ -51,13 +51,18 @@ func readRecoveryLeaseMarkerAtRoot(root string, expected os.FileInfo, name strin
 	}
 
 	info, statErr := file.Stat()
-	data, readErr := io.ReadAll(io.LimitReader(file, 64*1024+1))
-	closeErr := file.Close()
-	if statErr != nil || readErr != nil || closeErr != nil {
-		return nil, fmt.Errorf("govba: inspect recovery marker: %w", errors.Join(statErr, readErr, closeErr))
+	if statErr != nil {
+		closeErr := file.Close()
+		return nil, fmt.Errorf("govba: inspect recovery marker: %w", errors.Join(statErr, closeErr))
 	}
 	if !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("govba: recovery lease marker is not a regular file")
+		closeErr := file.Close()
+		return nil, fmt.Errorf("govba: recovery lease marker is not a regular file: %w", closeErr)
+	}
+	data, readErr := io.ReadAll(io.LimitReader(file, 64*1024+1))
+	closeErr := file.Close()
+	if readErr != nil || closeErr != nil {
+		return nil, fmt.Errorf("govba: inspect recovery marker: %w", errors.Join(readErr, closeErr))
 	}
 	if len(data) > 64*1024 {
 		return nil, fmt.Errorf("govba: recovery lease marker exceeds 64 KiB")
