@@ -779,3 +779,14 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [x] Keep the existing Linux stale-marker FIFO regression in `host_argument_platform_linux_test.go`; it already verifies that stale cleanup rejects and preserves a FIFO entry. No new test file was created.
 - [ ] Run the Linux stale-marker FIFO, same-content replacement/quarantine, and marker reader regressions on Go 1.26.5, then the full suite and Unix cross-build matrix.
 - Validation: source review and GitHub commit only. No local repository checkout is available in this Bash environment; Go 1.23.2 does not satisfy the repository's Go 1.26 requirement. No tests, gofmt, or cross-builds were executed. CI/Actions were not inspected.
+
+
+## 2026-12-28 — Preserve close failures in the portable receipt journal reader
+
+- [x] Reinspect Linux, Unix, and fallback receipt journal readers alongside their existing tests.
+- [x] Confirm Linux and supported Unix readers already use named return errors and join deferred file-close failures into the returned error.
+- [x] Found that the portable fallback reader (build constraint !linux && !aix && !darwin && !dragonfly && !freebsd && !netbsd && !openbsd && !solaris) used a bare defer file.Close(), silently discarding close failures on successful reads and on earlier error returns.
+- [x] Change the fallback reader to named return values and join a contextual close error using errors.Join, preserving the primary read/stat/identity error while making close failures observable.
+- [x] Keep the existing portable regular-file and directory-rejection tests in the current test file; no test-file fragmentation.
+- [ ] Run portable reader tests on Go 1.26.5 for Windows and at least one other fallback target, then run the receipt journal regression group and full suite.
+- Validation: source inspection and remote commit only. No local project checkout is available in this Bash environment; installed Go is 1.23.2 while the module requires Go 1.26. No tests, gofmt, or cross-builds were executed. CI/Actions were not inspected.
