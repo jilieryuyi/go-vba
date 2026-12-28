@@ -15986,8 +15986,8 @@ func TestRecoveryGateCancellationDuringOpenDoesNotReturnAcquiredGate(t *testing.
 	if openedFile == nil {
 		t.Fatal("canceled opener did not return its file descriptor")
 	}
-	if _, err := openedFile.Stat(); !errors.Is(err, os.ErrClosed) {
-		t.Fatalf("canceled opener file Stat error = %v; want os.ErrClosed", err)
+	if fd := openedFile.Fd(); fd != ^uintptr(0) {
+		t.Fatalf("canceled opener file descriptor = %#x; want invalid descriptor after close", fd)
 	}
 
 	// The canceled opener must close its descriptor and return the local
@@ -16040,8 +16040,8 @@ func TestRecoveryGateCancellationDuringValidationDoesNotReturnAcquiredGate(t *te
 	if openedFile == nil {
 		t.Fatal("validation did not receive its file descriptor")
 	}
-	if _, err := openedFile.Stat(); !errors.Is(err, os.ErrClosed) {
-		t.Fatalf("canceled validation file Stat error = %v; want os.ErrClosed", err)
+	if fd := openedFile.Fd(); fd != ^uintptr(0) {
+		t.Fatalf("canceled validation file descriptor = %#x; want invalid descriptor after close", fd)
 	}
 
 	next, err := acquireHostArgumentTransactionMutationBatchRecoveryGateWithOpener(
