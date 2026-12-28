@@ -21,12 +21,21 @@ This section is the single active checklist. Dated entries below are retained as
 | P003 | P1 | Recovery Epoch reader | 进行中 | 80% |
 | P004 | P1 | Recovery Lease Marker reader | 进行中 | 70% |
 
-- **P001 — Restore a verifiable local Go 1.26 Bash environment.** Goal: inspect the post-timeout local branch/worktree without overwriting user changes and execute project validation. Acceptance: local branch is confirmed as `main`; worktree ownership is understood; Go 1.26 is available; relevant tests and builds report real Bash exit codes. Blocker: the current assistant container is not a repository checkout and has Go 1.23.2 only. User's pull output indicates a fast-forward was attempted/applied, but the local final state still needs confirmation.
+- **P001 — Restore a verifiable local Go 1.26 Bash environment.** Goal: inspect the post-timeout local branch/worktree without overwriting user changes and execute project validation. Acceptance: local branch is confirmed as `main`; worktree ownership is understood; Go 1.26.5 is available; relevant tests and builds report real Bash exit codes. Go 1.26.5 is confirmed on the user's Windows host, but the local branch/worktree and full-suite result remain unreported. The assistant execution container is not a repository checkout and has Go 1.23.2 only.
 - **P002 — Harden Receipt Journal reads on Unix.** Goal: reject symlink/special-file substitution without blocking while retaining bounded frame validation. Acceptance: Linux and portable Unix regular-file, symlink, FIFO, frame-boundary and corruption tests pass; Unix cross-builds pass. Implementation and regression tests are present; runtime validation remains outstanding.
 - **P003 — Harden Recovery Epoch reads on Unix.** Goal: open the epoch entry relative to a verified directory descriptor, reject final-component symlinks and special files without blocking, and retain the nine-byte corruption-detection bound. Acceptance: regular-file, symlink, FIFO, nine-byte-bound and epoch high-water tests pass on supported Unix targets; cross-builds pass. Implementation and targeted regression tests are present; runtime validation remains outstanding.
-- **P004 — Harden Recovery Lease Marker reads on Unix.** Goal: reject symlink and special-file substitution without blocking, while retaining the 64 KiB size cap and replacement-race hook. Acceptance: regular-file, symlink, FIFO, exact-limit and over-limit tests pass on supported Unix targets; full Windows suite and Unix cross-builds pass. Implementation and targeted tests are present; runtime validation remains outstanding.
+- **P004 — Harden Recovery Lease Marker reads on Unix.** Goal: reject symlink and special-file substitution without blocking, retain the 64 KiB size cap and replacement-race hook, and pin the verified store root for root-relative reads. Acceptance: direct and root-relative regular-file, symlink, FIFO, exact-limit and over-limit tests pass on supported Unix targets; full Windows suite and Unix cross-builds pass. Implementation and targeted tests are present; runtime validation remains outstanding.
 
-Progress snapshot: 4 active tasks; 0 completed, 3 in progress, 1 partially unblocked; mean task progress 68%; most recent implementation iteration 2026-12-28. Progress is implementation-stage only; no task is marked complete until runtime acceptance tests pass.
+Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progress 70%; most recent implementation iteration 2026-12-28. Progress is implementation-stage only; no task is marked complete until runtime acceptance tests pass.
+
+## 2026-12-28 — Pin the Unix Recovery Lease Marker root during reads
+
+- [x] Inspect the portable `readRecoveryLeaseMarkerAtRoot` path: it validated the root pathname and then reopened the marker by a joined pathname, leaving a root-directory replacement window between validation and entry open.
+- [x] Remove the generic pathname-based root-read implementation from `host_argument_transaction_recovery_lease_marker_root_fallback.go` while retaining its portable removal fallback.
+- [x] Add `host_argument_transaction_recovery_lease_marker_root_unix.go`: open the store directory, compare the opened directory identity to the expected root, then use `unix.Openat(O_RDONLY|O_CLOEXEC|O_NOFOLLOW|O_NONBLOCK)`; reject non-regular files and retain the 64 KiB bound.
+- [x] Extend the existing Unix marker reader test file with root-relative regular-file, symlink, and FIFO cases; keep tests consolidated within the same module test file.
+- [ ] Validate direct and root-relative marker tests on Go 1.26.5 for supported Unix targets and run the full Windows suite. No tests were executed by the assistant in this iteration.
+- Verification boundary: implementation and regression tests are committed; compile/runtime success remains unverified. CI/Actions were not inspected.
 
 ## 2026-12-28 — Harden portable Unix Recovery Lease Marker reads
 
