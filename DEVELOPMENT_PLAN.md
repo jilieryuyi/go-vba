@@ -841,3 +841,13 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [x] Add fallback-build-tagged regression coverage injecting directory-sync failure and checking the published epoch bytes and absence of leftover temp files.
 - [ ] Run applicable Unix and fallback-target Recovery Epoch writer/reader suites on Go 1.26.5, then the full suite.
 - Validation: remote source review and commits only. No local project checkout is available in this environment; installed Go 1.23.2 is below the module's Go 1.26 requirement. Tests, gofmt, and cross-builds were not executed. CI/Actions were not inspected.
+
+
+## 2026-12-28 — Preserve recovery gate acquisition close failures
+
+- [x] Verify the Recovery Epoch increment call site: `Acquire` holds the per-operation cross-process recovery gate from before the current-owner check through epoch allocation and marker publication, so concurrent acquisitions for the same operation are serialized; the writer is not independently callable as a lease-store transaction.
+- [x] Audit recovery-gate acquisition failure paths and found opened gate handles were closed with ignored errors after context cancellation, lock failure, and identity validation failure.
+- [x] Join contextual gate-file close failures with the primary acquisition error on every post-open failure path, including cancellation while waiting for the OS lock.
+- [x] Re-fetch and inspect the modified acquisition function; no ignored `_ = file.Close()` remains in that function.
+- [ ] Run recovery lease/gate regression tests and the full suite on Go 1.26.5. Fault-injected close-error coverage remains desirable if a deterministic close seam can be added without broadening production API surface.
+- Validation: remote source review and commits only. No local project checkout is available in this environment; installed Go 1.23.2 is below the module's Go 1.26 requirement. Tests, gofmt, and cross-builds were not executed. CI/Actions were not inspected.
