@@ -1,4 +1,4 @@
-//go:build !linux && !js && !wasip1
+//go:build !linux && !js && !wasip1 && !aix && !darwin && !dragonfly && !freebsd && !netbsd && !openbsd && !solaris
 
 package govba
 
