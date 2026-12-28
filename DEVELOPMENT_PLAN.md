@@ -16880,3 +16880,11 @@ Progress remains evidence-based: P001 — 60%, 进行中 (the user reports `go v
 - [ ] Decide per remaining target whether a native descriptor-relative no-follow primitive is available and supported by the pinned `golang.org/x/sys v0.28.0`; do not broaden the Darwin/BSD build tag without confirming API and flag availability for each GOOS.
 - [ ] Run the existing positive-path and symlink regressions on each supported target where the fallback is intended to build. Platforms without symlink support may skip only when symlink creation itself is unavailable.
 - Verification boundary: documentation-only source change; no Bash, formatting, compilation, or tests were run because this session has no project checkout and local Go is 1.23.2 (module requires 1.26). P001 remains 60%; P002 remains 75%. CI/Actions remain excluded.
+
+## 2026-12-28 — Extend descriptor-relative reads to AIX and Solaris
+
+- [x] Inspected the exact pinned dependency source `golang.org/x/sys v0.28.0`: its generated AIX/ppc64 and Solaris/amd64 unix implementations expose `Openat`; their generated error-constant files also define `O_NOFOLLOW` and `O_NONBLOCK`.
+- [x] Extended `host_argument_transaction_store_reader_unix.go` build constraints to include `aix` and `solaris`, reusing the same directory-descriptor-relative no-follow/nonblocking read path instead of the pathname fallback.
+- [ ] Cross-compile AIX/ppc64 and Solaris/amd64 with Go 1.26 and run the portable regular-file/symlink regressions on native hosts. Verify supported architectures before claiming broader platform coverage; the dependency evidence checked here is specifically AIX/ppc64 and Solaris/amd64.
+- [ ] Investigate illumos separately: the pinned dependency's illumos generated syscall file does not expose `Openat` in the inspected source, so illumos remains on the documented compatibility fallback.
+- Verification boundary: the implementation and plan updates are remote commits. No local Bash, gofmt, build, or test execution occurred in this session. The user reported `go version` passed, but did not provide its output/version; this does not establish Go 1.26 availability or project test success. P001 remains 60%; P002 remains 75%. CI/Actions remain excluded.
