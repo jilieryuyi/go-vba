@@ -1,5 +1,12 @@
 # Current execution queue (refreshed 2026-12-29)
 
+## 2026-12-29 — Record receipt publication and Recovery Lease gate close-error regressions
+
+- [x] Record the user-reported focused run: `go test . -run '^(TestFileRecoveryLeaseReceiptPublicationPropagatesPublisherError|TestRecoveryLeaseGateCloseErrorsPropagateFromValidationAndReceiptPublication)$' -count=1 -v -timeout=120s` passed (exit 0).
+- [x] Close the outstanding targeted retest recorded in the historical “Preserve combined receipt publication failures” entry: both publisher-error and gate-close-error propagation regressions are now reported passing together.
+- [ ] Continue with the complete root-package suite after the remaining focused regressions are reconciled; preserve full failure output and the Bash exit code if it fails or times out.
+- Validation boundary: this result is user-reported. No local Bash test, compile, or vet was run in the assistant environment. CI/Actions were not inspected.
+
 ## 2026-12-29 — Record Unix Recovery Lease Marker focused test result
 
 - [x] Record the user-reported result: `go test . -run '^TestUnixRecoveryLeaseMarker' -count=1 -v -timeout=120s` passed (exit 0).
@@ -27,6 +34,7 @@ This section is the single active checklist. Dated entries below are retained as
 
 ## Environment gate
 
+- [x] Record user-reported receipt-publication error propagation and Recovery Lease gate close-error regressions: `go test . -run '^(TestFileRecoveryLeaseReceiptPublicationPropagatesPublisherError|TestRecoveryLeaseGateCloseErrorsPropagateFromValidationAndReceiptPublication)$' -count=1 -v -timeout=120s` passed (exit 0); this closes the previously pending focused retest only, not full-package or platform acceptance.
 - [x] Record the latest user-reported Unix Recovery Lease Marker run: `go test . -run '^TestUnixRecoveryLeaseMarker' -count=1 -v -timeout=120s` passed (exit 0). This supersedes the earlier no-tests-to-run observation for this run; the exact `=== RUN` output and host GOOS were not included in the report, so platform-specific execution evidence should still be retained when available.
 
 - [x] Remote default branch is `main`; all implementation and plan changes in this iteration are committed directly to `main`. The existing `test/gosub-three-level-loop-boundaries` branch was left untouched.
