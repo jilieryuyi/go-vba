@@ -20351,6 +20351,37 @@ func TestPortableReceiptJournalReaderRejectsSymlink(t *testing.T) {
 	}
 }
 
+func TestTransactionStoreReaderEnforcesReadLimit(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "store")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	store, err := OpenFileHostArgumentTransactionMutationReceiptStore(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const limit = int64(4)
+	entry := filepath.Join(root, "entry.receipt")
+	if err := os.WriteFile(entry, []byte("1234"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := readHostArgumentTransactionStoreFileLimited(root, store.rootIdentity, filepath.Base(entry), limit)
+	if err != nil {
+		t.Fatalf("read entry at exact limit: %v", err)
+	}
+	if string(got) != "1234" {
+		t.Fatalf("read entry at exact limit = %q, want %q", got, "1234")
+	}
+
+	if err := os.WriteFile(entry, []byte("12345"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readHostArgumentTransactionStoreFileLimited(root, store.rootIdentity, filepath.Base(entry), limit); err == nil {
+		t.Fatal("transaction store reader accepted an entry larger than its read limit")
+	}
+}
+
 func TestPortableTransactionStoreReaderReadsRegularFile(t *testing.T) {
 	if goruntime.GOOS == "linux" || goruntime.GOOS == "windows" {
 		t.Skip("portable pathname reader is not used on this platform")
