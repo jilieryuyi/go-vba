@@ -1,3 +1,13 @@
+## 2026-12-29 — Record complete SafeArray transfer regression pass
+
+- [x] Record user-reported Windows / Go 1.26.5 result: `go test ./internal/runtime -run '^TestNativeAutomationSafeArrayTransfer' -count=1 -v -timeout=180s` passed. All 10 matching tests passed, covering reentrant-transfer rejection, owned-scope enforcement, scope-close and active-lease rejection, pending VARIANT cleanup retry, destruction handoff to VariantClear, dependency-linked resource rejection, concurrent-close reservation, and reservation release after a post-read Disown failure.
+- [x] Close the SafeArray transfer validation queue: the isolated reservation-vs-close regression and the complete transfer group both pass. This records test evidence only; it does not claim a broader native Automation integration suite has passed.
+- [ ] Re-run the empty-baseline compact-checkpoint regression on Windows / Go 1.26.5: `go test . -run '^TestHostArgumentTransactionRegistryWALCompactCheckpointEmptyBaseline$' -count=1 -v -timeout=120s`.
+- [ ] After the empty-baseline case passes, run the focused compact-checkpoint recovery/gate tests together, including `TestHostArgumentTransactionRegistryWALCompactCheckpointIsGatedByDefault`, to confirm the production fail-closed default remains intact.
+- Validation boundary: the SafeArray suite result is user-reported. No Go tests were run in the assistant shell because GitHub DNS resolution is unavailable there; repository inspection and this plan update used the GitHub connector. CI/Actions were not inspected.
+
+---
+
 ## 2026-12-29 — Record SafeArray reservation and pinned-directory retest results
 
 - [x] Record user-reported Windows / Go 1.26.5 result: `go test . -run '^TestWindowsPinnedDirectoryCloseStages$' -count=1 -v -timeout=90s` passed, including all four lifecycle subtests (idle close, child-read close, production recovery-epoch child/parent close, and delete-child close).
