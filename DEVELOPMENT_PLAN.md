@@ -15602,3 +15602,54 @@ No Go source changes are justified by this output. No Go tests were run in this 
 - [x] CI/Actions were not inspected and remain explicitly ignored.
 
 The source change addresses the observed mismatch without weakening Windows reparse-point rejection. If the focused test exposes another failure, preserve its complete output and investigate that next; do not treat this source-level correction as runtime verification. CI/Actions ignored.
+
+
+---
+
+## 2026-12-28 — Follow-up report still contains the pre-fix Acquire error wrapper
+
+### Evidence review
+
+- [x] Re-read the current remote `main` source and verified that `Acquire` no longer emits the old `govba: inspect existing recovery lease marker: %w` wrapper at the reported code path.
+- [x] The current source instead wraps unsafe marker inspection failures with `ErrHostArgumentTransactionMutationBatchRecoveryOwned` and preserves the underlying error.
+- [x] Re-read `host_argument_platform_nonlinux_test.go:217`; the assertion checks `errors.Is(err, ErrHostArgumentTransactionMutationBatchRecoveryOwned)`.
+- [x] The newly supplied failure output still contains the exact old wrapper text. It therefore does not demonstrate execution of the current remote source; likely explanations are a local checkout/build input that predates commit `d5fe038ee25eb9eec25917a0f2c3c6bbb8d3b9aa`, or a different worktree/module being tested. This is evidence-based diagnosis, not proof of which local condition applies.
+- [x] No further source change is justified until the tested revision is identified.
+
+### Required local verification
+
+Run in the exact directory where `go test` is invoked:
+
+```powershell
+git rev-parse --show-toplevel
+git branch --show-current
+git rev-parse HEAD
+git status --short
+git log -1 --oneline
+Select-String -Path .\host_argument_transaction_mutation_batch_recovery_lease.go -Pattern 'inspect existing recovery lease marker|cannot safely inspect existing marker'
+```
+
+Expected:
+- Branch: `main`
+- HEAD: `5245a6e59dff2f241985a08a7e884fa4c5b47759` (or a later descendant of it)
+- Source contains `cannot safely inspect existing marker`, and does not contain the old `inspect existing recovery lease marker` wrapper in `Acquire`.
+
+Then run:
+
+```powershell
+go test . -run '^TestRecoveryLeaseMarkerReaderPortableRejectsSymlink$' -count=1 -v
+```
+
+If the checkout is behind, update it to the latest `main` first, preserving any local work. Do not overwrite or reset an unknown dirty worktree.
+
+### Progress
+
+| Task | Progress | Status |
+|---|---:|---|
+| P001 — Go toolchain / test diagnostics | 60% | 进行中; isolated-cache comparison remains pending |
+| P002 — Interpreter / ParamArray and recent regressions | 75% | 阻塞验证; fix is present on remote main, but the latest reported test output appears to come from pre-fix source |
+
+- [ ] Obtain local HEAD, branch, worktree status, and source-match output.
+- [ ] Re-run the focused test against the verified current revision.
+- [ ] No Go tests were executed in this GitHub-only session.
+- [x] CI/Actions remain ignored.
