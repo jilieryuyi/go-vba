@@ -15389,3 +15389,44 @@ Implementation commit: `fd049074a547b01ae808bf2781abb7f677646f3f`.
 | Focused/package/full local verification | 0% | Not executed in this session |
 
 This is diagnostic control-flow hardening only. No Go production or test source changed, and no Go test pass is claimed.
+
+
+---
+
+## 2026-12-28 — Resume main-branch iteration; reconcile remote head and test-verification blocker
+
+### Repository state and source review
+
+- [x] Confirmed the repository default branch is `main`; the inspected branch ref is `main` (no alternate development branch was created or used).
+- [x] Confirmed the current remote `main` HEAD is `2e5bfaabf5290a7057cdd5ee3e3a47bb0ccbcdb7` (`docs: record isolated cache full-suite diagnostic`, 2026-12-26 19:03:30Z). This supersedes the stale `fc5f4f33e62dc95551eb51077d93a948cf8ad497` head recorded in the older 2026-12-27 handoff section above.
+- [x] Re-read the canonical root `DEVELOPMENT_PLAN.md`, `scripts/diagnose-go-tests.ps1`, `internal/interpreter/procedure_paramarray_evaluation_order_test.go`, and the recent commit diff.
+- [x] Confirmed the diagnostic script already captures Go command resolution, Go version and full effective environment, package discovery, per-package test compilation, original-cache JSON reproduction, traced/direct-process reproductions, isolated-cache replay, focused ParamArray/planner tests, interpreter/runtime/root package tests, and full plain/JSON output. It preserves stdout, stderr, and exit codes and gates test execution on successful preflight.
+- [x] Confirmed the ParamArray named-argument regressions remain in the existing interpreter test file, including source/Host rejection before expression evaluation. No extra test file is needed.
+- [x] Confirmed the latest commit only adds the isolated-cache full-suite diagnostic record; no newer local test archive, raw output, or execution evidence is present in the repository state inspected here.
+
+### Active task register
+
+| Task | Module | Goal / acceptance criteria | Priority | Status | Progress |
+|---|---|---|---|---|---:|
+| P001 | Go toolchain / test diagnostics | Obtain the diagnostic archive or raw stage logs from the affected local checkout; identify the first reproducible cause of `go test ./... -json -timeout=300s` exit 1 with zero test events; apply an evidence-based fix and verify the relevant stages. | P1 | 阻塞中 | 25% |
+| P002 | Interpreter / ParamArray and recent regressions | Run the focused ParamArray evaluation-order and argument-planner tests, interpreter package tests, and relevant recent ownership/runtime regressions; reconcile implementation and verification status using actual local output. | P2 | 阻塞中 | 70% |
+
+Progress definition: P001's diagnostic harness is implemented and statically reviewed, but root-cause identification is not complete. P002's source/test changes are present and statically reviewed, but runtime verification is still pending; code presence is not acceptance.
+
+### This iteration's verification boundary
+
+- [x] Static source and Git metadata review completed against remote `main`.
+- [ ] Local Go commands executed: none. The GitHub repository API used for this continuation can read and commit repository content but cannot execute `go test` or inspect the user's local working tree, Go toolchain, cache volume, or unshared diagnostic archive.
+- [ ] Focused, package, and full-suite Go test results: pending; no pass is claimed.
+- [ ] Root cause of zero-event exit 1: unresolved; no production-code change is justified without the first failing stage's raw stdout/stderr/exit evidence.
+- [x] CI/Actions results were not consulted and remain explicitly excluded.
+
+### Next actions
+
+1. On the exact local checkout that produced the zero-event report, update safely to the latest `main` and confirm `git status --short`, `git branch --show-current`, and `git rev-parse HEAD`.
+2. Run `powershell -ExecutionPolicy Bypass -File .\\scripts\\diagnose-go-tests.ps1` and provide the generated ZIP, or `checkout.log`, `diagnostic-summary.txt`, and every stage's stdout/stderr/exit files—especially the first nonzero stage.
+3. Diagnose the earliest failing preflight or process stage before changing application code. Do not repeat the same aggregate command without new evidence.
+4. Once the local execution evidence is available, fix the demonstrated cause, keep tests in existing module files, then run focused tests, affected package tests, and the full local suite.
+5. Reconcile P001/P002 progress only from those results; continue with other independent P1/P2 tasks if one remains blocked.
+
+No Go source or test code was changed in this iteration. This entry supersedes stale HEAD references above but does not claim a local checkout, test pass, or production fix. CI/Actions ignored.
