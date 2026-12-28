@@ -413,6 +413,15 @@ func (s *FileHostArgumentTransactionMutationReceiptStore) DirectorySyncSupported
 
 func (s *FileHostArgumentTransactionMutationReceiptStore) syncRoot() error {
 	if s.syncDirectory == nil {
+		// Save reaches this point only after readJournal has validated the root,
+		// or after the publication path has operated through a verified pinned
+		// directory handle. On platforms without directory Sync support there
+		// is no durability operation to perform; reopening and immediately
+		// closing a Windows directory handle adds a native CloseHandle boundary
+		// without strengthening the receipt publication guarantee.
+		if !hostArgumentTransactionReceiptDirectorySyncSupported() {
+			return nil
+		}
 		return syncHostArgumentTransactionStoreDirectory(s.root, s.rootIdentity)
 	}
 	if err := s.validateRoot(); err != nil { return err }
