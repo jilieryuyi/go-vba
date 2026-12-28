@@ -28900,7 +28900,7 @@ func TestWriteAtomicWALSnapshotReportsTemporaryCleanupFailures(t *testing.T) {
 			t.Fatalf("snapshot error = %v, want it to preserve %v", err, want)
 		}
 	}
-	temps, globErr := filepath.Glob(filepath.Join(dir, ".registry.wal.snapshot-*.tmp"))
+	temps, globErr := filepath.Glob(filepath.Join(dir, walSnapshotTempPatternPrefix(path)+"*.tmp"))
 	if globErr != nil {
 		t.Fatal(globErr)
 	}
