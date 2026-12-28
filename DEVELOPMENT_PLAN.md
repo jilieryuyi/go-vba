@@ -16561,3 +16561,15 @@ Progress remains evidence-based: P001 — 60%, 进行中 (the user reports `go v
 - [ ] Add/confirm a Windows-specific marker-publication test that exercises the production handle-relative unlink failure path; generic helper coverage is not sufficient.
 - [ ] Resume the outstanding WAL stale-owner fencing, concurrent checkpoint convergence, concurrent reader, and process-crash-after-snapshot-publication regressions. Do not infer their status from lease cleanup passes.
 - The passing test result is user-reported; no Go tests were executed in this assistant environment. No production source changed in this continuation. CI/Actions remain excluded.
+
+
+## 2026-12-28 — Git pull fast-forward reported but command timed out
+
+- [x] Record user-reported Bash result: git pull exceeded 50 seconds. Output shows fetch advanced origin/main from 125cf80fb to 214fbe6e9 and Git began a fast-forward update touching DEVELOPMENT_PLAN.md, host_argument_test.go, and host_argument_transaction_recovery.go (16 insertions, 1 deletion).
+- [x] Compare the reported target 214fbe6e9 with current remote main: current main is 12 commits ahead and not behind that target. The intervening remote history includes the missing-marker Release fix (ccf3d8509da4a2fc2b0fbacc6c572db4d82ddd0b), stale WAL-owner classification (bfc9b9ff05a8c3d0b367befca6e545ebcdb53930), and predecessor Release fencing fix (9c88534e79e517c4667d8d255d79f13c4116063b), plus plan updates. The remote source currently contains both Release protections and the WAL epoch-first stale-owner check.
+- [ ] Do not rerun git pull blindly. First capture local state: git status --short --branch; git rev-parse HEAD; git log -1 --oneline; git diff --stat; git diff --cached --stat. This distinguishes a completed fast-forward followed by a timeout from an interrupted worktree update and preserves uncommitted changes.
+- [ ] If HEAD is 214fbe6e9 and status is clean, the fast-forward completed despite wrapper timeout; use git fetch origin with a bounded timeout, then inspect git rev-parse origin/main and compare it with HEAD before any further integration.
+- [ ] If HEAD remains 125cf80fb or another earlier commit, inspect git status and diffs before retrying. Preserve local changes; do not use reset --hard, clean -fd, or force checkout. Use a bounded git fetch origin first, then a separately bounded git merge --ff-only origin/main so fetch and worktree update failures are distinguishable.
+- [ ] If fast-forward repeatedly stalls after fetch, inspect git config --show-origin --get core.hooksPath, .git/hooks/post-merge, antivirus/sync-folder interference, and Git process activity; do not disable hooks or alter config without identifying the cause.
+- [ ] Once the checkout is reconciled with remote main, run the pending focused lease predecessor/missing-marker tests and the isolated Windows receipt journal corruption test. Continue WAL checkpoint/concurrent-reader/process-crash triage after those results.
+- No local Git commands or Go tests were executed in this assistant environment. CI/Actions remain excluded.
