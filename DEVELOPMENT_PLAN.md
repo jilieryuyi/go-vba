@@ -820,3 +820,13 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [x] Add fallback-build-tagged tests for regular-file reads, invalid/escaping names, and directory rejection.
 - [ ] Run fallback reader tests on a supported fallback target with Go 1.26.5; run reader regressions for Linux, Windows, Unix, and full suite.
 - Validation: remote source review and commits only. No local checkout is available in this environment; installed Go 1.23.2 is below the module's Go 1.26 requirement. No tests, gofmt, or cross-builds were executed. CI/Actions were not inspected.
+
+
+## 2026-12-28 — Preserve portable transaction-store directory close failures
+
+- [x] Audit non-Linux/non-Windows transaction-store directory lifecycle across open, enumeration, portable publication, and directory-sync preparation.
+- [x] Found identity-check error paths and the enumeration/publication/sync helpers discarded directory-handle Close failures.
+- [x] Join close errors with the primary identity/stat/read errors; make publication and sync preparation abort if the validated directory handle cannot be closed cleanly.
+- [x] Keep the documented pathname check-to-use limitation unchanged; this change improves error observability and does not claim to remove portable races.
+- [ ] Run applicable Unix and fallback-target directory/store tests on Go 1.26.5, followed by the full suite.
+- Validation: remote source review and commit only. No local project checkout is available in this environment; installed Go 1.23.2 is below the module's Go 1.26 requirement. Tests, gofmt, and cross-builds were not executed. CI/Actions were not inspected.
