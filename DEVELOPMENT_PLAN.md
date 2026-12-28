@@ -25,14 +25,14 @@ This section is the single active checklist. Dated entries below are retained as
 | P001 | P1 | Local toolchain / Git validation | 部分解除阻塞 | 40% |
 | P002 | P1 | Receipt Journal readers | 进行中 | 80% |
 | P003 | P1 | Recovery Epoch reader | 进行中 | 80% |
-| P004 | P1 | Recovery Lease Marker publish/read/removal | 进行中 | 88% |
+| P004 | P1 | Recovery Lease Marker publish/read/removal | 进行中 | 90% |
 
 - **P001 — Restore a verifiable local Go 1.26 Bash environment.** Goal: inspect the post-timeout local branch/worktree without overwriting user changes and execute project validation. Acceptance: local branch is confirmed as `main`; worktree ownership is understood; Go 1.26.5 is available; relevant tests and builds report real Bash exit codes. Go 1.26.5 is confirmed on the user's Windows host, but the local branch/worktree and full-suite result remain unreported. The assistant execution container is not a repository checkout and has Go 1.23.2 only.
 - **P002 — Harden Receipt Journal reads on Unix.** Goal: reject symlink/special-file substitution without blocking while retaining bounded frame validation. Acceptance: Linux and portable Unix regular-file, symlink, FIFO, frame-boundary and corruption tests pass; Unix cross-builds pass. Implementation and regression tests are present; runtime validation remains outstanding.
 - **P003 — Harden Recovery Epoch reads on Unix.** Goal: open the epoch entry relative to a verified directory descriptor, reject final-component symlinks and special files without blocking, and retain the nine-byte corruption-detection bound. Acceptance: regular-file, symlink, FIFO, nine-byte-bound and epoch high-water tests pass on supported Unix targets; cross-builds pass. Implementation and targeted regression tests are present; runtime validation remains outstanding.
 - **P004 — Harden Recovery Lease Marker publication, reads, and removal on Unix.** Audit JSON is now decoded fail-closed: duplicate keys (including case-folded aliases), unknown fields, and trailing JSON are rejected; dedicated parser regressions added. Runtime acceptance remains outstanding. Goal: reject symlink and special-file substitution without blocking, retain the 64 KiB size cap, use pinned-root operations where the target API supports them, and preserve no-replace publication semantics. Acceptance: direct/root-relative publish, read, and removal tests cover regular files, symlinks, FIFOs, size bounds, same-content entry replacement, root replacement, and existing-final-name collisions; full Windows suite and Unix cross-builds pass. Darwin, DragonFly, FreeBSD, NetBSD, and OpenBSD use descriptor-relative `Linkat` publication. AIX and Solaris do not expose `Linkat` in `x/sys/unix v0.28.0`, so their publication remains on the existing path-based no-replace fallback; this is an explicit platform security limitation, not equivalent root-replacement protection. Unix removal still has a final same-name race between identity recheck and `unlinkat`; runtime validation remains outstanding.
 
-Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progress 72%; most recent implementation iteration 2026-12-28. Progress is implementation-stage only; no task is marked complete until runtime acceptance tests pass.
+Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progress 72.5%; most recent implementation iteration 2026-12-28. Progress is implementation-stage only; no task is marked complete until runtime acceptance tests pass.
 
 ## 2026-12-28 — Reconcile stale lease Release assertion with fencing contract
 
@@ -758,3 +758,14 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [ ] Run project tests and cross-builds under Go 1.26. The available Bash environment reports `go1.23.2 linux/amd64`, while `go.mod` requires Go 1.26; do not run or report project tests as valid under this incompatible toolchain.
 - [ ] Continue P001 by reconciling the user's Go 1.26.5 Windows Git Bash checkout and collecting the exact targeted test output for the Windows close-stage probe, close-error regression, receipt retry regression, and full suite. Then continue the independent Unix runtime/cross-build acceptance for P002/P003/P004.
 - Validation: Bash environment inspection confirmed no repository checkout and Go 1.23.2. Remote GitHub source/commit inspection only; no project test, gofmt, or cross-build was executed. No production source change is claimed. CI/Actions were not inspected.
+
+
+## 2026-12-28 — Reject non-regular Unix recovery markers before reading
+
+- [x] Reinspect the Unix direct marker reader, pinned-root marker reader, and pinned-root removal path after reviewing their special-file protections.
+- [x] Found a validation-order defect: each path opened with `O_NONBLOCK` but performed a bounded read before checking the opened descriptor's file type. Although this prevents the usual FIFO open hang, it can still issue a read against a non-regular device before rejecting it.
+- [x] Reorder all three paths to stat and validate the opened descriptor as a regular file (and, where applicable, the expected inode) before reading any bytes.
+- [x] Preserve explicit file-close error propagation on every early return, including descriptor-stat failure and non-regular/replaced entries; use `errors.Join` so a nil close error is not formatted as a spurious wrapped error.
+- [x] Reuse the existing Unix marker tests for regular files, symlinks, FIFOs, size bounds, and removal identity checks; no test file was added.
+- [ ] Run the direct marker reader, root-relative marker reader, removal, and publication regressions on Go 1.26.5 for the affected Unix targets; then run the Unix cross-build matrix and the Windows suite.
+- Validation: source-only change review. No local checkout is available and the current Bash environment has Go 1.23.2, so no project tests, gofmt, or cross-build were executed. Do not mark P004 complete until runtime acceptance succeeds. CI/Actions were not inspected.
