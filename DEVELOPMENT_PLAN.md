@@ -14,6 +14,7 @@ This section is the single active checklist. Dated entries below are retained as
 - [x] Source-check `golang.org/x/sys/unix` API availability before using descriptor-relative publication: `Linkat` exists for Darwin, DragonFly, FreeBSD, NetBSD, and OpenBSD in v0.28.0, but not AIX or Solaris; implementation build tags and fallbacks now reflect that distinction.
 - [x] User-reported Go 1.26.5 Windows combined stale-owner regression passed: `go test . -run '^(TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary|TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover)$' -count=1 -v -timeout=120s` (exit 0).
 - [ ] Run the isolated production Recovery Epoch reader close probe: `go test . -run '^TestWindowsPinnedDirectoryCloseStages/read-recovery-epoch-through-pinned-root$' -count=1 -v -timeout=60s`; preserve the final stage log.
+- [x] Harden the Windows Recovery Epoch reader's close-error handling: both child-file and parent-directory `Close()` failures are now joined into the returned error, matching adjacent pinned-root readers; close order remains child before parent.
 
 ## Active task ledger
 
@@ -626,3 +627,12 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [ ] Run `go test . -run '^TestWindowsPinnedDirectoryCloseStages/read-recovery-epoch-through-pinned-root$' -count=1 -v -timeout=60s` on the affected Windows host; capture the final `stage:` log.
 - [ ] Re-run the full suite only after confirming local branch/worktree state and arranging an outer Bash timeout longer than the Go test timeout.
 - Validation: user-reported local Bash test passed (exit 0); no test was run in the assistant environment. CI/Actions excluded.
+
+
+## 2026-12-28 — Propagate Windows Recovery Epoch close errors
+
+- [x] Review the Windows Recovery Epoch reader against adjacent pinned-root readers and find that its two deferred `Close()` calls silently discarded errors.
+- [x] Change the reader to use named return values and join child-file and parent-directory close failures into the returned error, preserving the child-before-parent close order and existing bounded read/identity checks.
+- [ ] Run `go test . -run '^TestWindowsPinnedDirectoryCloseStages/read-recovery-epoch-through-pinned-root$' -count=1 -v -timeout=60s` on Go 1.26.5 Windows. This diagnostic is still needed to determine whether native `CloseHandle` blocks; propagating returned close errors does not fix or explain a blocking close.
+- [ ] Run the focused Recovery Epoch reader, recovery lease reopen/retry, and Windows package regressions after the close-stage probe.
+- Validation: source change committed; no Bash tests executed in the assistant environment. CI/Actions excluded.
