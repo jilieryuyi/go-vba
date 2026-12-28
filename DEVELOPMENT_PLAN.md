@@ -736,3 +736,12 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [ ] Execute the Windows close-stage and close-error tests on the affected Windows Git Bash host; the result is still required before changing native handle flags or close behavior.
 - [ ] Rerun the focused receipt retry test and full Go suite after Windows diagnosis.
 - Validation attempt: the available Linux shell reports Go 1.23.2, but an isolated shallow clone failed because this execution environment cannot resolve `github.com`. No local repository checkout was created, no Go tests were run, and no local user worktree was touched. GitHub remote inspection confirms `main` at `dacbdafabdae93e6d570294111e59e574377218c`. CI/Actions remain excluded.
+
+
+## 2026-12-28 — Cover Windows Recovery Epoch child-open failure cleanup
+
+- [x] Extend `TestWindowsRecoveryEpochReaderCloseErrors` with a missing-child case. The Windows NTSTATUS translation maps object-name/path-not-found to `os.ErrNotExist`, so the test asserts the original open failure and injected parent-directory close failure are both preserved via `errors.Is`.
+- [x] Assert the file close callback is not invoked when the child handle was never opened, while the parent directory close callback still runs exactly once.
+- [x] Review `windowsTransactionStoreNTStatusError` and the relative `NtCreateFile` error path to ground the not-exist assertion in the implementation.
+- [ ] Run `go test . -run '^TestWindowsRecoveryEpochReaderCloseErrors$' -count=1 -v -timeout=60s` on Windows, then the pinned-directory stage probe, receipt retry regression, and full suite.
+- Validation: remote diff/source inspection only. No local test or gofmt execution is available in this session; this test remains unverified until run on Windows. CI/Actions remain excluded.
