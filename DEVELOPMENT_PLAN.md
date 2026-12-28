@@ -16691,3 +16691,10 @@ Progress remains evidence-based: P001 — 60%, 进行中 (the user reports `go v
 - [x] Replace both startup-channel/50ms timing checks with the registry-backed waiter barrier, then assert the competing operation has not completed while the receipt callback still owns the gate. Keep all related tests in the existing test file.
 - [ ] Run the two affected regressions and the adjacent five-test publication/lease serialization group with Bash on the Go 1.26 checkout. Then continue with Release fencing, journal corruption, adversarial journal, and WAL tests.
 - Verification boundary: source/test edit committed, but no Bash, gofmt, or Go test command was available in this GitHub-only execution. Do not mark runtime verification complete; P001 remains 60% in progress and P002 remains 75% blocked pending local Go 1.26 evidence. CI/Actions remain excluded.
+
+
+## 2026-12-28 — Ensure concurrency-test callbacks are released on early failure
+
+- [x] Re-review the deterministic Recovery Gate waiter tests for failure-path cleanup. A timeout or assertion before the normal callback release could otherwise leave the publisher goroutine blocked on `allowCallbackReturn` until the test process exits.
+- [x] Add an idempotent deferred channel release to both `TestRecoveryLeaseReleaseWaitsForInFlightReceiptPublication` and `TestVerifiedStaleLeaseCleanupWaitsForInFlightReceiptPublication`. Normal-path close remains valid; early test failure now also unblocks the callback.
+- [ ] Run both tests repeatedly (`-count=20`) and the five-test publication/lease group with Bash on Go 1.26. This GitHub-only environment cannot execute local Bash, gofmt, or Go tests; runtime verification remains pending and progress percentages are unchanged. CI/Actions remain excluded.
