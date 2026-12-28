@@ -1,3 +1,23 @@
+## 2026-12-29 — Root package passes; repair two Windows TypeLib test defects
+
+- [x] Record user-reported Windows / Go 1.26.5 result: `git pull --ff-only` completed with `Already up to date.`.
+- [x] Record user-reported root-package suite result: `go test . -count=1 -timeout=900s` passed with `ok github.com/jilieryuyi/go-vba 290.522s`. Root-package status is now confirmed by the user as passing.
+- [x] Record the two user-reported full-suite failures in `internal/runtime/automation_typelib_native_windows_test.go`: the non-constant payload test expected wording not present in the correct validator error, and the constant variable mapping fixture omitted its `Value` pointer, causing a nil interface type-assertion panic.
+- [x] Inspect the Windows-only production validator and mapper. Confirm the validator intentionally rejects a non-constant VARDESC carrying a payload, and the mapper only copies a constant value when both `HasValue` and `Value` are present. No production behavior change was warranted.
+- [x] Correct the test expectation to match the validator's actual rejection message; populate the constant fixture's `Value`; and replace the unchecked interface assertion with a checked assertion and diagnostic. Commit: `bc55c940fe63d4aafb6ab65857b4f452f4fa1486`.
+- [ ] Run the two affected Windows TypeLib regressions on Windows / Go 1.26.5 and verify both execute and pass.
+- [ ] If focused tests pass, rerun the complete repository suite with the updated helper / a 900-second Go test timeout, capturing the real process exit code and worker log. Triage any further failures by package and exact test.
+- [ ] Keep compact WAL checkpointing production default fail-closed until the supported-platform crash/recovery matrix is qualified.
+- Next user-side Bash validation command:
+  ```bash
+git pull --ff-only
+
+go test ./internal/runtime -run '^(TestNativeAutomationValidateVariableMetadataValue|TestNativeAutomationVariableMapping)$' -count=1 -v -timeout=120s
+  ```
+- Validation boundary: root-package and full-suite failure outputs are user-reported. The two TypeLib failures were diagnosed by source inspection; the test-only correction is committed and verified on `main`, but the corrected Windows tests have not yet been executed. CI/Actions were not inspected.
+
+---
+
 ## 2026-12-29 — Increase full-suite helper timeout after long root-package run
 
 - [x] Inspect the repository's existing `test-full-suite.ps1` helper after the user-reported root-package run took 411.895 seconds.
