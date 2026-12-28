@@ -492,7 +492,12 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 		return nil, fmt.Errorf("%w: %s (%s)", ErrHostArgumentTransactionMutationBatchRecoveryOwned, path, string(existing))
 	}
 	if !errors.Is(readErr, os.ErrNotExist) {
-		return nil, fmt.Errorf("govba: inspect existing recovery lease marker: %w", readErr)
+		// A marker that exists but cannot be safely inspected is not evidence
+		// that the operation is unowned. Fail closed and classify it as
+		// recovery-owned (including Windows reparse points and other unsafe
+		// marker entries) while preserving the underlying inspection error.
+		return nil, fmt.Errorf("%w: %s (cannot safely inspect existing marker: %w)",
+			ErrHostArgumentTransactionMutationBatchRecoveryOwned, path, readErr)
 	}
 	token := make([]byte, 24)
 	if _, err := rand.Read(token); err != nil {
