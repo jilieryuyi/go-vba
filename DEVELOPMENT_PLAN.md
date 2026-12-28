@@ -2547,3 +2547,12 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [ ] Run the two new Unix marker-removal race tests on a supported Unix Go 1.26.5 runtime, then run the complete marker removal/read/publish suites and supported Unix cross-build matrix.
 - [ ] Keep the residual final identity-check-to-`unlinkat` pathname race explicitly open: POSIX `unlinkat` cannot conditionally unlink only a previously verified inode. Do not claim the second check makes this last interval atomic; assess a platform-specific safe strategy separately before changing production semantics.
 - Validation: new test source was committed after remote source review, but was not executed in this environment. The reported Windows atomic-host-boundary test is user-provided and does not execute these Unix-only tests. No local checkout/Go 1.26.5 toolchain is available here. CI/Actions were not inspected.
+
+## 2026-12-28 — Validate stale recovery lease audit schema
+
+- [x] Record user-reported Go 1.26.5 targeted result: `go test . -run '^TestStaleRecoveryLeaseAuditDecoderRejectsAmbiguousJSON$' -count=1 -v -timeout=60s` passed (exit 0).
+- [x] Review the strict decoder: it already rejects duplicate/case-insensitive duplicate keys, unknown fields, and trailing JSON, but previously accepted unsupported schema versions and structurally valid records with missing identity, digest, verification, or timestamp values.
+- [x] Harden decoding to require schema version 1, nonblank domain/operation/fingerprint/verification, an exact canonical lowercase 32-byte SHA-256 digest, and a canonical UTC RFC3339Nano timestamp. Keep duplicate-key and unknown-field rejection unchanged.
+- [x] Extend the existing decoder regression test with unsupported version, missing/blank verification, malformed and uppercase digest, invalid timestamp, and noncanonical UTC-offset timestamp cases. The valid fixture now uses a real 64-character lowercase digest.
+- [ ] Run the expanded decoder test and stale-cleanup/release integration regressions on Go 1.26.5, then the complete suite. The user-reported pass predates these new semantic assertions and does not validate this latest edit.
+- Validation: source and test changes reviewed through the GitHub repository API and committed to `main`; no local Go test was executed in this environment. CI/Actions were not inspected.
