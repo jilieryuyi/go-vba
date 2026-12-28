@@ -20,6 +20,26 @@ var ErrHostArgumentTransactionMutationReceiptCorrupt = errors.New("govba: mutati
 
 const hostArgumentTransactionMutationReceiptJournalVersion uint32 = 1
 
+// Receipt frames are bounded before JSON validation to prevent untrusted journal
+// files from causing unbounded memory allocation.
+const hostArgumentTransactionMutationReceiptMaxFrameBytes int64 = 16 << 20
+
+func readLimitedTransactionStoreFile(reader io.Reader, maxBytes int64) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(reader, maxBytes+1))
+	if err != nil { return nil, err }
+	if int64(len(data)) > maxBytes { return nil, fmt.Errorf("transaction store entry exceeds %d bytes", maxBytes) }
+	return data, nil
+}
+
+func readHostArgumentTransactionMutationReceiptFrame(reader io.Reader) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(reader, const hostArgumentTransactionMutationReceiptMaxFrameBytes int64 = 16 << 20+1))
+	if err != nil { return nil, fmt.Errorf("govba: read receipt journal: %w", err) }
+	if int64(len(data)) > const hostArgumentTransactionMutationReceiptMaxFrameBytes int64 = 16 << 20 {
+		return nil, fmt.Errorf("%w: receipt frame exceeds %d bytes", ErrHostArgumentTransactionMutationReceiptCorrupt, const hostArgumentTransactionMutationReceiptMaxFrameBytes int64 = 16 << 20)
+	}
+	return data, nil
+}
+
 type FileHostArgumentTransactionMutationReceiptStore struct {
 	root string
 	rootIdentity os.FileInfo
@@ -176,7 +196,7 @@ func (s *FileHostArgumentTransactionMutationReceiptStore) readJournal(prefix str
 	if len(versions) == 0 { return HostArgumentTransactionMutationReceipt{}, 0, ErrHostArgumentTransactionMutationReceiptNotFound }
 	var previous HostArgumentTransactionMutationReceipt
 	for i, version := range versions {
-				data, readErr := readHostArgumentTransactionStoreFile(s.root, s.rootIdentity, filepath.Base(receiptJournalPath(prefix, version)))
+		data, readErr := readHostArgumentTransactionStoreFileLimited(s.root, s.rootIdentity, filepath.Base(receiptJournalPath(prefix, version)), hostArgumentTransactionMutationReceiptMaxFrameBytes)
 		if readErr != nil { return HostArgumentTransactionMutationReceipt{}, 0, fmt.Errorf("%w: read journal version %d: %v", ErrHostArgumentTransactionMutationReceiptCorrupt, version, readErr) }
 		current, decodeErr := decodeHostArgumentTransactionMutationReceipt(data, request, sequence)
 		if decodeErr != nil { return HostArgumentTransactionMutationReceipt{}, 0, decodeErr }
