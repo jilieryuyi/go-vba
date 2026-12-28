@@ -1,3 +1,16 @@
+## 2026-12-28 — Validate portable recovery marker temp-cleanup regression
+
+- [x] Record the user-reported Bash result: `go test . -run '^TestRecoveryLeaseMarkerPublicationSurvivesTemporaryNameCleanupFailure$' -count=1 -v -timeout=60s` passed with exit code 0.
+- [x] Confirm the repository still targets Go 1.26 (`go.mod: go 1.26`) and that the regression is kept in the existing `host_argument_test.go`; no additional test file was introduced.
+- [x] Reconcile the passing test with the portable publisher contract: after no-replace publication succeeds, a temp-name unlink failure must not turn a live authoritative marker into an Acquire error; the leftover operation-scoped temp is eligible for later gated orphan cleanup.
+- [ ] Run the adjacent portable recovery lease tests (including orphan-temp cleanup, marker collision/no-replace, sync failure, and Acquire/Release lifecycle) on the same Go 1.26 environment.
+- [ ] Run the corresponding Windows and Linux lease-publication regressions, then `go test ./... -json -timeout=300s`; record exact output and exit status. This single focused pass does not establish full-suite or cross-platform success.
+- [ ] Revisit the previously reported five full-suite failures (three detailed, two omitted) after focused validation; do not assume this new test resolves unrelated failures.
+
+Verification boundary: the focused regression pass above is user-reported evidence. The assistant execution environment still has Go 1.23.2 and previously could not resolve GitHub during clone, so no independent Go test, gofmt, or vet run is claimed. P001/P002 percentages remain unchanged pending broader runtime evidence. CI/Actions remain intentionally excluded.
+
+---
+
 ## 2026-12-28 — Diagnose Windows Recovery Lease failures from full-suite report
 
 - [x] Record the user-reported full-suite command: `go test ./... -json -timeout=300s` exceeded the 5m15s execution window and exited 1; five failures were reported, with only three detailed. Do not infer the two omitted failures.
