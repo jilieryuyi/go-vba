@@ -20,7 +20,7 @@ func readHostArgumentTransactionReceiptJournalFile(path string) ([]byte, error) 
 	if !opened.Mode().IsRegular() || !os.SameFile(before, opened) {
 		return nil, fmt.Errorf("govba: receipt journal changed during open")
 	}
-	data, err := io.ReadAll(file)
+	data, err := readHostArgumentTransactionMutationReceiptFrame(file)
 	if err != nil { return nil, fmt.Errorf("govba: read receipt journal: %w", err) }
 	return data, nil
 }
