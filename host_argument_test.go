@@ -34247,6 +34247,9 @@ func TestHostArgumentTransactionWALVerifyPathIdentityRejectsParentDirectoryRepla
 // that the rollback path used after post-create verification failure never
 // removes a marker from a replacement parent directory.
 func TestWALWriterLeaseFailedAcquireCleanupUsesPinnedDirectoryAfterReplacement(t *testing.T) {
+	if goruntime.GOOS == "windows" {
+		t.Skip("Windows does not permit renaming a directory while its pinned handle is open")
+	}
 	parent := t.TempDir()
 	directory := filepath.Join(parent, "journal")
 	if err := os.Mkdir(directory, 0700); err != nil {
@@ -34866,7 +34869,7 @@ func TestVerifiedStaleWALWriterLeaseRejectsCaseInsensitiveDuplicateFields(t *tes
 		t.Fatal(err)
 	}
 	err = RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, "operator independently verified no writer can access this WAL")
-	if err == nil || !strings.Contains(err.Error(), "duplicate case-insensitive JSON field") {
+	if err == nil || !strings.Contains(err.Error(), "duplicate case-insensitive JSON object key") {
 		t.Fatalf("stale cleanup error=%v; want case-insensitive duplicate rejection", err)
 	}
 	got, readErr := os.ReadFile(markerPath)
