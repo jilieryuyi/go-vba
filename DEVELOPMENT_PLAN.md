@@ -16726,3 +16726,13 @@ Progress remains evidence-based: P001 — 60%, 进行中 (the user reports `go v
 - [x] Add regressions to the existing `host_argument_test.go`: store-level oversized frame rejection, exact 16 MiB acceptance at the bounded-reader layer, and 16 MiB + 1 rejection.
 - [ ] Run `gofmt` and the focused Go 1.26 Bash tests on the synchronized local checkout; then run the receipt journal and WAL regression groups. This GitHub-only session cannot execute local Bash/Go, so runtime verification is not complete. Ignore CI/Actions.
 - [ ] Local synchronization remains pending after the previously reported interrupted Git transport; inspect local status and HEAD before any fast-forward. Do not reset/clean or overwrite local work.
+
+## 2026-12-28 — Bound receipt reads on the concurrent-publication collision path
+
+- [x] Re-audit every receipt journal read path after the 16 MiB frame limit was introduced.
+- [x] Identify a bypass in `FileHostArgumentTransactionMutationReceiptStore.Save`: when no-replace publication returned `os.ErrExist`, the collision-recovery branch read the already-published receipt through the unrestricted shared store reader. A concurrently created or replaced oversized journal frame could therefore still trigger an unbounded allocation on this path.
+- [x] Route the collision-recovery read through `readHostArgumentTransactionStoreFileLimited` with the same 16 MiB receipt-frame limit. Classify an oversized or unreadable collision target as `ErrHostArgumentTransactionMutationReceiptCorrupt`, preserving fail-closed behavior.
+- [x] Add `TestFileMutationReceiptStoreRejectsOversizedConcurrentJournalFrame` to the existing `host_argument_test.go`. The injected no-replace publisher creates an oversized target during the publication attempt and returns `os.ErrExist`, exercising the exact race/collision branch without creating a test file.
+- [ ] Run the focused receipt tests with Bash on Go 1.26, including `TestFileMutationReceiptStoreRejectsOversizedConcurrentJournalFrame`, `TestFileMutationReceiptStoreRejectsOversizedJournalFrame`, `TestReadHostArgumentTransactionMutationReceiptFrameSizeBoundary`, and `TestFileMutationReceiptStoreMultiProcessTerminalRace`.
+- [ ] Run `gofmt` and the broader receipt journal adversarial tests after the focused group.
+- Verification limitation: this execution environment has Go 1.23.2 (the module requires Go 1.26) and cannot resolve `github.com`; a Bash `git clone` attempt failed with DNS resolution error. Therefore no local source checkout, gofmt, or Go tests were available. The code and regression test are committed to remote `main`, but runtime verification is pending. P001 remains 60%; P002 remains 75% pending the existing Go 1.26/Windows validation backlog. CI/Actions remain excluded.
