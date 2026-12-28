@@ -15461,6 +15461,57 @@ func TestFileMutationBatchRecoveryLeaseReleaseRetriesAfterGateOpenFailure(t *tes
 	}
 }
 
+func TestFileMutationBatchRecoveryLeaseReleaseRetriesAfterGateCloseFailure(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	registerFileTransactionStoreCleanup(t, store)
+	request := newCoordinatorTestRequest(t, "lease-release-gate-close-retry")
+	lease, err := store.Acquire(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	fileLease, ok := lease.(*fileHostArgumentTransactionMutationBatchRecoveryLease)
+	if !ok {
+		t.Fatalf("lease type = %T; want file-backed recovery lease", lease)
+	}
+	injected := errors.New("injected recovery gate close failure")
+	closeCalls := 0
+	fileLease.closeGate = func(file *os.File) error {
+		closeCalls++
+		closeErr := file.Close()
+		if closeCalls == 1 {
+			return errors.Join(injected, closeErr)
+		}
+		return closeErr
+	}
+
+	if err := lease.Release(); !errors.Is(err, injected) {
+		t.Fatalf("first Release error = %v; want injected gate close failure", err)
+	}
+	if _, err := os.Lstat(store.leasePath(request)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("marker after first Release = %v; want removed marker", err)
+	}
+
+	// The marker was removed, but the failed gate close keeps Release
+	// retryable. The retry must establish the directory-sync completion state
+	// without treating the already-removed marker as unexpected ownership loss.
+	if err := lease.Release(); err != nil {
+		t.Fatalf("Release retry after gate close failure: %v", err)
+	}
+	if closeCalls != 2 {
+		t.Fatalf("recovery gate close calls = %d; want 2", closeCalls)
+	}
+	if err := lease.Release(); err != nil {
+		t.Fatalf("repeated Release after successful retry: %v", err)
+	}
+	if closeCalls != 2 {
+		t.Fatalf("idempotent Release repeated gate close: %d calls; want 2", closeCalls)
+	}
+}
+
 func TestFileMutationBatchRecoveryLeaseConcurrentReleaseIsIdempotent(t *testing.T) {
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
 	if err != nil {
