@@ -16110,3 +16110,6 @@ This is a source-level review only. No production or test source changed and no 
 Commits: production fixes `47d83fde817a3f357ca385087ddbebb956db04c2` and `895364abeba3e02a8ce402153851bd67e4ee960f`; regression tests `55946a9a075918e3b2108ed78fad925b7342e870` and `67006b2f3532372f2987902e4b0f5e4032078aff`.
 
 Static source verification only. No Go command was executed in this GitHub-only session; P001 remains 60% and broader P002 verification remains blocked. CI/Actions are ignored.
+
+
+Execution-environment note for this continuation: the available isolated runner has Go 1.23.2, which is below the module's Go 1.26 requirement. Attempting a shallow clone of the public repository into a temporary directory failed because the runner cannot resolve `github.com`. Therefore this runner could not obtain the source or the required toolchain; no test command was run and no test result is claimed. The Windows Git Bash diagnostic output remains the required next input.
