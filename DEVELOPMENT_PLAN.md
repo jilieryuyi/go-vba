@@ -20985,3 +20985,21 @@ go test . -run '(?i)(cleanup|dependent|dependency|CloneTokenAfterReentrant)' -co
 
 - [ ] Verify the output contains actual `=== RUN` entries and passing test results. Only then mark the adjacent regression group validated and widen to package-level tests.
 - Validation boundary: both no-tests-to-run results are user-reported. Test names were inspected in the current `main` source. No Go tests were run by the assistant; CI/Actions were not inspected.
+
+
+## 2026-12-29 — Correct direction-sensitive cleanup dependencies and repair WAL regressions
+
+- [x] Record the user's corrected selector run: `go test . -run '(?i)(cleanup|dependent|dependency|CloneTokenAfterReentrant)' -count=1 -v -timeout=240s` executed real tests, but failed with seven named cases. Three Windows directory-rename cases were skipped because the filesystem does not permit the tested open-directory rename; these are skips, not failures.
+- [x] Group the five cleanup failures around one semantic distinction that the previous unconditional edge fix missed:
+  - For ordinary partial-clone / ReadArray cleanup, Clone Rollback must complete before the dependent Stage snapshot is released. The registry edge is therefore Clone token (dependent) -> Stage token (prerequisite), which blocks Stage cleanup until Clone Rollback succeeds.
+  - When a Clone Rollback Release callback registers Stage cleanup re-entrantly while the Clone token is already in-flight, the Clone release callback has begun but cannot complete its token until the newly registered Stage obligation finishes. In this specific in-flight case, the edge is Stage token (dependent) -> Clone token (prerequisite), which blocks Clone-token completion until Stage cleanup is discharged.
+  - `retainPendingDependentStageCleanup` now selects the edge direction from the prerequisite token's current owner: normal Clone ownership establishes Clone-before-Stage; `hostCleanupOwnerCloneInFlight` establishes Stage-before-Clone. This retains the already passing reentrant-registration behavior without allowing ordinary dependent Stage cleanup to run ahead of failed Clone Rollback.
+- [x] Repair `TestWriteAtomicWALSnapshotReportsTemporaryCleanupFailures`: the test used a hard-coded `.registry.wal.snapshot-*.tmp` glob even though its fixture path is `registry.snapshot` and the production temp prefix is derived from `filepath.Base(snapshotPath)`. The assertion now uses `walSnapshotTempPatternPrefix(path)`, so it observes the exact temp file created for that fixture.
+- [x] Repair verified partial WAL writer-marker cleanup: `json.Decoder.Decode` reports the test's truncated marker as `io.ErrUnexpectedEOF`, not necessarily `*json.SyntaxError` with the message `unexpected end of JSON input`. The explicit-operator-verification path now recognizes both representations of true unexpected EOF, while continuing to reject malformed syntax with remaining input and complete-but-invalid JSON markers.
+- [ ] Run the focused five cleanup dependency regressions plus the reentrant regression and the two WAL regressions on Go 1.26.5 Windows. Do not mark the fixes validated until the output shows every intended test actually ran and passed.
+- [ ] If this focused group passes, rerun the full cleanup/dependency selector; then run the package suite in bounded batches if the full command again exceeds the outer wrapper timeout.
+- Remote commits:
+  - `af82909a5bf64430f0324722a266d741b64696d7` — direction-sensitive Clone Rollback / dependent Stage dependency edge.
+  - `be356577b99c658243f046b18e7384d23ba0a65e` — accept `io.ErrUnexpectedEOF` for explicitly verified interrupted WAL lease markers.
+  - `ed4305f0a0c146a1b54a30907143781caf43bcf0` — derive the WAL snapshot temp-file test glob from the fixture path.
+- Validation boundary: the seven failures and three platform skips are user-reported. The fixes were made by remote source/test inspection and GitHub commits; no Go tests were run in the assistant environment. CI/Actions were not inspected.
