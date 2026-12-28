@@ -30,6 +30,10 @@ func openHostArgumentTransactionStoreDirectoryPlatform(root string, expected os.
 // verified directory descriptor. O_NOFOLLOW and O_NONBLOCK prevent a swapped
 // symlink or FIFO from redirecting or hanging the reader.
 func readHostArgumentTransactionStoreFile(root string, expected os.FileInfo, name string) ([]byte, error) {
+	return readHostArgumentTransactionStoreFileLimited(root, expected, name, 0)
+}
+
+func readHostArgumentTransactionStoreFileLimited(root string, expected os.FileInfo, name string, maxBytes int64) ([]byte, error) {
 	if err := validateHostArgumentTransactionStoreEntryName(name); err != nil { return nil, err }
 	dir, err := openHostArgumentTransactionStoreDirectory(root, expected)
 	if err != nil { return nil, err }
@@ -41,6 +45,7 @@ func readHostArgumentTransactionStoreFile(root string, expected os.FileInfo, nam
 	info, err := file.Stat()
 	if err != nil { return nil, fmt.Errorf("govba: inspect transaction store entry %q: %w", name, err) }
 	if !info.Mode().IsRegular() { return nil, fmt.Errorf("govba: transaction store entry %q is not a regular file", name) }
+	if maxBytes > 0 { return readLimitedTransactionStoreFile(file, maxBytes) }
 	return io.ReadAll(file)
 }
 
