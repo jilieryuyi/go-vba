@@ -4,9 +4,21 @@ This section is the single active checklist. Dated entries below are retained as
 
 ## Environment gate
 
-- [x] Remote default branch is `main`; latest reviewed code/test change is `d28fbd1c7fec163dbff8aab43d3fb66f1e8c488a`. Subsequent commits in this review sequence only maintain `DEVELOPMENT_PLAN.md`; no production implementation change is present. Receipt-reader coverage commits `33bc7d602ec55f84e3c288c96fc928ab0f524efc`, `674d48dadb96146fcfb3cd0d239e25c7370a0a17`, `24f4b7bb916c7e94b2d047d58e9eeb3d9469cf21`, `e03ba6b1ae9563729a5376eb41e578070b8da379`, `96978f203bee604c645e957653c8f85e7a11ab0b`, and `572533aaa7bbdd606f76459f71a09cd25e03634a` add Linux and portable receipt-reader coverage; no production implementation changed.
+- [x] Remote default branch is `main`; this iteration's production changes are committed directly to `main` as `ce77997b6ca478cb5c0413b385fd827e724ffebb` and `d325b96a96071196fea983c255dccecefac09a2f`.
 - [x] `go.mod` declares Go 1.26.
-- [ ] Obtain a Bash checkout on Go 1.26. The assistant execution environment currently has no `go-vba` checkout, reports Go 1.23.2 linux/amd64, and cannot resolve `github.com`; no project tests can validly run there.
+- [ ] Obtain a Bash checkout on Go 1.26. The available execution environment has no project checkout, reports Go 1.23.2 linux/amd64, and cannot resolve `github.com`; project tests and cross-builds cannot validly run here.
+- [ ] Validate the new Unix receipt reader on Go 1.26 across the supported Unix targets; no local test command has been run in this iteration.
+
+## 2026-12-28 — Implement nonblocking Unix receipt journal open
+
+- [x] Reconfirm `main` as the only branch used for this iteration. Existing non-main branches were left untouched.
+- [x] Replace the Unix receipt-reader path's `Lstat` + blocking `os.Open` sequence with `unix.Open(O_RDONLY|O_CLOEXEC|O_NOFOLLOW|O_NONBLOCK)`; inspect the opened descriptor and reject non-regular files before reading the bounded journal frame.
+- [x] Scope the generic pathname reader to targets outside the Unix build-tag set, so Unix targets select the nonblocking implementation while Linux retains its existing specialized implementation.
+- [x] Reuse the existing `TestPortableReceiptJournalReaderRejectsFIFOWithoutBlocking` in `host_argument_transaction_mutation_receipt_read_other_unix_test.go`; no new test file was created.
+- [ ] Run the FIFO regression, receipt frame/corruption tests, and cross-builds for AIX, Darwin, DragonFly, FreeBSD, NetBSD, OpenBSD, and Solaris using Go 1.26. The existing regression is present but has not been executed in this environment.
+- [ ] Review whether the same portable fallback risk in Recovery Epoch warrants a corresponding capability split after receipt-reader validation.
+- Verification boundary: source changes are committed; no Bash test, vet, or cross-build ran. Do not report the regression as passing. CI/Actions were not inspected.
+
 
 ## 2026-12-28 — Recheck remote main and strengthen stale-lease handoff evidence
 
