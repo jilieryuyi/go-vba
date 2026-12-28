@@ -301,3 +301,13 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [x] The delete case verifies the child pathname is absent after the DELETE handle closes and before the parent directory close, separating namespace completion from the final parent-handle close.
 - [ ] Execute on the affected Windows host before changing production handle behavior. Suggested command: `go test . -run '^TestWindowsPinnedDirectoryCloseStages$' -count=1 -v -timeout=60s`; keep the outer command timeout above 75 seconds so the Go timeout stack is retained.
 - Validation: source edit only; no Windows runtime available in this environment. No Go tests claimed. CI/Actions excluded.
+
+
+### 2026-12-28 — Avoid redundant Windows receipt-directory handle close after no-op sync
+
+- [x] Triage the new Windows timeout in `TestMutationBatchReconcilesInOrderAndPersistsEachReceipt`: the stack reaches `FileHostArgumentTransactionMutationReceiptStore.Save -> syncRoot -> syncHostArgumentTransactionStoreDirectory -> dir.Close -> CloseHandle`.
+- [x] Confirm Windows reports receipt directory-entry sync as unsupported and `syncWALSnapshotDirectory` is a no-op on `!unix`. The previous receipt `syncRoot` path nevertheless opened a verified directory handle solely to run that no-op and immediately close the handle.
+- [x] Change the default receipt `syncRoot` path to skip this redundant open/close when `DirectorySyncSupported()` is false. The Save call sites reach this boundary only after journal reading/validation or publication through the verified pinned-directory path. Explicit injected `syncDirectory` callbacks retain their existing root-validation and error-propagation behavior; platforms with real directory sync retain the platform implementation.
+- [x] Existing tests already cover observable injected sync failures, retry after ambiguous publication, directory-sync capability reporting, removed roots, and replacement directories. These paths were reviewed as regression coverage; they were not executed in this environment.
+- [ ] Run the focused Windows regression first: `go test . -run '^(TestMutationBatchReconcilesInOrderAndPersistsEachReceipt|TestFileMutationReceiptStoreDirectorySyncCapabilityMatchesPlatformImplementation|TestFileMutationReceiptStoreReportsRemovedDirectory|TestFileMutationReceiptStoreRejectsBackingPathReplacedByFile|TestFileMutationReceiptStoreRejectsBackingDirectoryReplacedByDirectory)$' -count=1 -v -timeout=90s`. Then run the previously added `TestWindowsPinnedDirectoryCloseStages` separately to continue diagnosing the broader CloseHandle issue.
+- Validation: remote source change and test-coverage review only. No Go tests executed; Windows runtime is unavailable in this environment. CI/Actions excluded.
