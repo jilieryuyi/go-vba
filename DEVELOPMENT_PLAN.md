@@ -10,6 +10,7 @@
 
 Commits on `main`:
 - `6b75d8738fb15b7671231f06c08b7cca062d1805` — idempotent release after marker removal or newer owner.
+- `7f3da981760427a0049340816caa10c4fd42aecd` — additionally verify the original token and epoch before treating a replacement marker as a successor.
 - `618307a8adaaaf5ffb0a74762038c68627f49999` — Windows marker publication no longer fails solely on post-link temp unlink.
 - `265a099a59db1756827cda5cc454e769fe16e682` — exercise the third (lease publication) directory-sync boundary.
 - A follow-up comment-only commit removes duplicated Windows publisher documentation.
