@@ -82,9 +82,9 @@ func listHostArgumentTransactionStoreDirectory(root string, expected os.FileInfo
 }
 
 
-// Non-Linux compatibility implementation. Go 1.23 does not expose a
-// cross-platform directory-relative no-replace publication primitive, so this
-// fallback validates the directory handle and then uses pathname operations.
+// Non-Linux compatibility implementation. The Go 1.26 standard library does
+// not expose a portable directory-relative no-replace publication primitive,
+// so this fallback validates the directory handle and then uses pathname operations.
 func publishHostArgumentTransactionStoreFilePortable(root string, expected os.FileInfo, targetName string, data []byte) error {
 	if err := validateHostArgumentTransactionStoreEntryName(targetName); err != nil { return err }
 	dir, err := openHostArgumentTransactionStoreDirectory(root, expected)
