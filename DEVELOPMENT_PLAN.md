@@ -10,8 +10,6 @@
 - Validation boundary: test results are user-reported. The assistant inspected source and committed a test-only adjustment but did not run Go tests locally. CI/Actions were not inspected.
 ---
 
-# Current execution queue (refreshed 2026-12-29)
-
 ## 2026-12-29 — Revalidate WAL fixes; isolate compact gate and SafeArray test crash
 
 - [x] Record user-reported focused Windows / Go 1.26.5 results: WAL concurrent append/compact convergence, changed-baseline rejection, staging crash-before-commit recovery, and failed-acquire marker cleanup all pass.
