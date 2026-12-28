@@ -1,3 +1,23 @@
+## 2026-12-29 — Increase full-suite helper timeout after long root-package run
+
+- [x] Inspect the repository's existing `test-full-suite.ps1` helper after the user-reported root-package run took 411.895 seconds.
+- [x] Identify that the helper used `go test ./... -count=1 -v -timeout 300s`, a per-test-binary timeout shorter than the observed root-package runtime. This could terminate the root package during a full-repository run.
+- [x] Raise both the helper's logged command and executed command to `-timeout 900s`. Commit: `174335ee3582166c6c7cc0976a4522de7bd85b0d`.
+- [ ] Re-run the root-package suite with explicit shell exit-code reporting to resolve the user's contradictory status report (`ok ... 411.895s` versus wrapper-reported failure).
+- [ ] Once root-package exit code 0 is confirmed, use the updated full-suite helper for repository-wide testing; inspect its recorded exit file and log rather than relying only on the launching shell result.
+- Next user-side Bash validation command:
+  ```bash
+git pull --ff-only
+
+go test . -count=1 -timeout=900s
+rc=$?
+printf 'GO_TEST_EXIT_CODE=%s\\n' "$rc"
+exit "$rc"
+  ```
+- Validation boundary: the timeout adjustment is a workflow-script change verified by reading the committed file on `main`; no Go tests were run locally. The five focused compact-checkpoint tests and root-suite output are user-reported. Root-suite process status remains unconfirmed. CI/Actions were not inspected.
+
+---
+
 ## 2026-12-29 — Record compact-checkpoint concurrency pass and root-suite status ambiguity
 
 - [x] Record user-reported Windows / Go 1.26.5 result for `go test . -run '^(TestHostArgumentTransactionRegistryWALConcurrentCompactCheckpointsSerialize|TestHostArgumentTransactionRegistryWALCompactCheckpointRejectsInvalidPartialInitialOverlap|TestHostArgumentTransactionRegistryWALCompactCheckpointPreservesCommitDecisionAcrossRestart|TestHostArgumentTransactionRegistryWALCompactValidatesHistoryBeforeRepairingIncompleteTail|TestHostArgumentTransactionRegistryWALConcurrentAppendAndCompactCheckpointConverge)$' -count=1 -v -timeout=240s`: all five selected tests executed and passed.
