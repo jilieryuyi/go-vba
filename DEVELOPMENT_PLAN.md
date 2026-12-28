@@ -1,3 +1,19 @@
+## 2026-12-28 — Make canceled recovery-gate close assertions Windows-portable
+
+- [x] Record the user's focused Windows test result: the gate-wait cancellation test passed; the open-cancellation and validation-cancellation tests failed only at post-close `os.File.Stat()` assertions. Windows returned `GetFileType ... The handle is invalid`, not an error matching `os.ErrClosed`.
+- [x] Trace both failure sites to the same test assumption in `host_argument_test.go`. The production gate helper closes the exact `*os.File` returned by the injected opener before returning `context.Canceled`; the tests then used `Stat()` and over-constrained the platform-specific error mapping.
+- [x] Replace both `Stat()/errors.Is(os.ErrClosed)` assertions with the documented `os.File.Fd()` closed-descriptor sentinel check (`^uintptr(0)`). This verifies that the descriptor is no longer live without requiring Windows and Unix to expose the same post-close `Stat` error text/wrapping.
+- [ ] Re-run all three cancellation tests on Go 1.26/Windows, including the follow-up acquisition checks that prove the local gate semaphore/reference was released.
+- [ ] Run adjacent recovery-gate identity, lock contention, and recovery-lease lifecycle tests on Windows and Linux; then run the full suite and preserve exact output/exit code.
+- [ ] Keep investigating any remaining failures independently; do not treat this test-only portability correction as proof of a production gate race or as full validation.
+
+Verification boundary: the above is a source-level diagnosis and test correction. The user's supplied run failed before this patch; no post-patch test run has been reported or independently executed. The assistant runner still has Go 1.23.2 and cannot clone GitHub due DNS failure, so no Go test, gofmt, or vet pass is claimed. P001/P002 completion percentages remain unchanged. CI/Actions remain intentionally excluded.
+
+Commit on `main`:
+- `b7926d1990604e5a853dca6405136b506cdd4f93` — assert canceled gate file descriptors are closed using the portable `Fd` sentinel.
+
+---
+
 ## 2026-12-28 — Extend recovery marker cleanup regression through platform cleanup
 
 - [x] Re-audit the passing regression: its original form proved that a failed post-publication temp unlink leaves the authoritative final marker intact and leaves the temp entry present, but manually removed the residue. It did not exercise the actual orphan-temp cleanup implementation.
