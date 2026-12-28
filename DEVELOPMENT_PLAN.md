@@ -2589,3 +2589,11 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [ ] Run the new root-reader FIFO test together with `TestRecoveryLeaseMarkerRootReadAndRemove`, `TestRecoveryLeaseMarkerRootRejectsSymlinkAndReplacement`, and the standalone FIFO reader regression on Go 1.26.5.
 - [ ] Continue platform-specific review: Linux uses descriptor-relative `openat`; BSD/macOS-family Unix and Windows have separate root-relative implementations. This Linux test does not establish runtime acceptance on those targets.
 - Validation: test change committed to `main` and source/imports reviewed remotely; no local Go tests were executed in this environment. CI/Actions were not inspected.
+
+## 2026-12-28 — Reject receipt-store root symlink substitution
+
+- [x] Record user-reported Go 1.26.5 results: ordered mutation-batch reconciliation and per-receipt persistence; directory-sync capability/platform agreement; removed-root reporting; backing-path replacement by a regular file; and backing-directory replacement by another directory all passed (exit 0).
+- [x] Change receipt-store `validateRoot` from `os.Stat` to `os.Lstat`. The store canonicalizes its root when opened, so a later symlink/reparse-point substitution must be rejected even when following that link would reach the original directory inode.
+- [x] Add `TestFileMutationReceiptStoreRejectsBackingPathReplacedBySymlink`: rename the original root, substitute a directory symlink at the original pathname, require both Load and Save to report `ErrHostArgumentTransactionStoreRootReplaced`, and verify the original directory remains untouched. The test skips where directory symlink creation is unavailable.
+- [ ] Run the five user-reported receipt-store tests plus `TestFileMutationReceiptStoreRejectsBackingPathReplacedBySymlink` on Go 1.26.5; the five reported passes predate this change and do not validate the new regression.
+- Validation: production and test changes committed to `main` and remotely re-fetched for source verification; no local Go tests were executed in this environment. CI/Actions were not inspected.
