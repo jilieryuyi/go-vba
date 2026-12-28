@@ -201,22 +201,28 @@ func acquireHostArgumentTransactionWALWriterLeaseWithVerifier(
 		return errors.Join(cause, cleanupErr)
 	}
 	refreshCreatedInfo := func() error {
-		currentInfo, statErr := file.Stat()
-		if statErr != nil {
-			return fmt.Errorf("govba: inspect newly created WAL writer lease marker metadata: %w", statErr)
+		// Capture the identity through a fresh handle after the writer handle
+		// has been closed. On Windows, file size and last-write metadata can
+		// still change as the final handle closes, so Stat on the open writer
+		// handle is not a stable cleanup identity.
+		marker, openErr := openHostArgumentTransactionWALWriterLeaseMarkerAtDirectory(directoryHandle, lockPath)
+		if openErr != nil {
+			return fmt.Errorf("govba: reopen newly created WAL writer lease marker for identity: %w", openErr)
+		}
+		currentInfo, statErr := marker.Stat()
+		closeErr := marker.Close()
+		if statErr != nil || closeErr != nil {
+			return errors.Join(fmt.Errorf("govba: inspect newly created WAL writer lease marker metadata"), statErr, closeErr)
 		}
 		if !currentInfo.Mode().IsRegular() {
 			return fmt.Errorf("govba: newly created WAL writer lease marker is no longer a regular file")
 		}
-		// Windows identity checks include immutable size/write-time metadata.
-		// Capture it after the final content write, not from the empty file
-		// immediately after O_EXCL creation.
 		createdInfo = currentInfo
 		return nil
 	}
 	if err := writeAll(file, data); err != nil {
-		metadataErr := refreshCreatedInfo()
 		closeErr := file.Close()
+		metadataErr := refreshCreatedInfo()
 		return nil, cleanupFailedCreate(errors.Join(
 			fmt.Errorf("govba: write WAL writer lease marker: %w", err),
 			metadataErr,
@@ -224,23 +230,23 @@ func acquireHostArgumentTransactionWALWriterLeaseWithVerifier(
 		))
 	}
 	if err := file.Sync(); err != nil {
-		metadataErr := refreshCreatedInfo()
 		closeErr := file.Close()
+		metadataErr := refreshCreatedInfo()
 		return nil, cleanupFailedCreate(errors.Join(
 			fmt.Errorf("govba: sync WAL writer lease marker: %w", err),
 			metadataErr,
 			func() error { if closeErr != nil { return fmt.Errorf("govba: close WAL writer lease marker after sync failure: %w", closeErr) }; return nil }(),
 		))
 	}
-	if err := refreshCreatedInfo(); err != nil {
-		closeErr := file.Close()
+	if err := file.Close(); err != nil {
+		metadataErr := refreshCreatedInfo()
 		return nil, cleanupFailedCreate(errors.Join(
-			err,
-			func() error { if closeErr != nil { return fmt.Errorf("govba: close WAL writer lease marker after metadata refresh failure: %w", closeErr) }; return nil }(),
+			fmt.Errorf("govba: close WAL writer lease marker: %w", err),
+			metadataErr,
 		))
 	}
-	if err := file.Close(); err != nil {
-		return nil, cleanupFailedCreate(fmt.Errorf("govba: close WAL writer lease marker: %w", err))
+	if err := refreshCreatedInfo(); err != nil {
+		return nil, cleanupFailedCreate(err)
 	}
 	lease := &hostArgumentTransactionWALWriterLease{path: lockPath, data: data, directoryInfo: directoryInfo, directory: directoryHandle, closeDirectory: directoryHandle.Close, syncDirectory: syncWALSnapshotDirectory}
 	if err := syncHostArgumentTransactionWALWriterLeaseDirectory(lease); err != nil {
