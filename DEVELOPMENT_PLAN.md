@@ -1,3 +1,18 @@
+## 2026-12-28 — Reconcile repeated Windows gate-cancellation output with current main
+
+- [x] Record the user's repeated focused Windows failure: both `TestRecoveryGateCancellationDuringOpenDoesNotReturnAcquiredGate` and `TestRecoveryGateCancellationDuringValidationDoesNotReturnAcquiredGate` still report `Stat()/os.ErrClosed` mismatch; the queued-waiter cancellation test is not reported as failing in this run.
+- [x] Re-fetch current `main` source at review time. Both affected test bodies at lines 15990 and 16044 use `openedFile.Fd() != ^uintptr(0)`; neither contains the reported `openedFile.Stat()` assertion. Current main HEAD before this plan entry: `ae0251af8f7285a573113ab6c3112d800d4e09eb`.
+- [x] Classify this as a checkout/source-revision mismatch, not a newly demonstrated gate lifecycle defect. The exact failure text cannot be produced by the current main test source. Do not change production code or rewrite the already-portable assertion again.
+- [ ] On the Windows checkout, first run `git status --short`, `git branch --show-current`, `git log -5 --oneline --decorate`, and `git diff -- host_argument_test.go`; preserve any uncommitted work and identify whether the checkout is behind or diverged from `origin/main`.
+- [ ] If and only if the worktree is clean and the local branch can fast-forward, run `git fetch origin main` then `git merge --ff-only origin/main`. Do not use `reset --hard`, `clean`, force push, or discard local edits. If it diverged or contains local changes, inspect and reconcile manually.
+- [ ] Confirm the source now contains the portable assertions using `grep -n -A 4 -E 'canceled opener file descriptor|canceled validation file descriptor' host_argument_test.go`; verify no old `openedFile.Stat()` assertion remains in these two tests.
+- [ ] Re-run the focused three-test command on Go 1.26/Windows. Only if the current source still fails should the gate close/cancellation implementation be investigated further.
+- [ ] Once focused tests pass, continue the adjacent store cleanup/durability and lease lifecycle groups already listed above; then revisit the full-suite timeout. Preserve actual Bash exit codes and output.
+
+Verification boundary: this is a repeated user-reported failure from a source revision that does not match current `main`. The current main test source is verified by repository file inspection, but no Windows test was run by this assistant. The single marker-temp cleanup test reported earlier remains the only new passing runtime evidence in this sequence. P001 remains 60%; P002 remains 75% and blocked on local Go 1.26/Windows verification. CI/Actions remain ignored.
+
+---
+
 ## 2026-12-28 — Record recovery marker cleanup regression pass and advance adjacent validation
 
 - [x] Record the user's Bash result: `go test . -run '^TestRecoveryLeaseMarkerPublicationSurvivesTemporaryNameCleanupFailure$' -count=1 -v -timeout=60s` passed with exit code 0.
