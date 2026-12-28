@@ -213,48 +213,48 @@ func acquireHostArgumentTransactionMutationBatchRecoveryGateWithOpener(ctx conte
 	// context before attempting the OS lock so cancellation during open cannot
 	// turn into a successful acquisition merely because the lock is available.
 	if err := ctx.Err(); err != nil {
-		_ = file.Close()
+		closeErr := closeHostArgumentTransactionMutationBatchRecoveryGateFile(file, "after canceled open")
 		releaseLocal()
-		return nil, err
+		return nil, errors.Join(err, closeErr)
 	}
 	ticker := time.NewTicker(10 * time.Millisecond)
 	defer ticker.Stop()
 	for {
 		locked, lockErr := tryLockHostArgumentTransactionMutationBatchRecoveryGate(file)
 		if lockErr != nil {
-			_ = file.Close()
+			closeErr := closeHostArgumentTransactionMutationBatchRecoveryGateFile(file, "after lock failure")
 			releaseLocal()
-			return nil, fmt.Errorf("govba: lock recovery lease gate: %w", lockErr)
+			return nil, errors.Join(fmt.Errorf("govba: lock recovery lease gate: %w", lockErr), closeErr)
 		}
 		if locked {
 			// Cancellation can race with a successful non-blocking OS lock
 			// attempt. Do not return a gate for a context that is already done.
 			if cancelErr := ctx.Err(); cancelErr != nil {
-				_ = file.Close()
+				closeErr := closeHostArgumentTransactionMutationBatchRecoveryGateFile(file, "after lock cancellation")
 				releaseLocal()
-				return nil, cancelErr
+				return nil, errors.Join(cancelErr, closeErr)
 			}
 			if identityErr := validate(file); identityErr != nil {
-				_ = file.Close()
+				closeErr := closeHostArgumentTransactionMutationBatchRecoveryGateFile(file, "after identity validation failure")
 				releaseLocal()
-				return nil, identityErr
+				return nil, errors.Join(identityErr, closeErr)
 			}
 			if cancelErr := ctx.Err(); cancelErr != nil {
-				_ = file.Close()
+				closeErr := closeHostArgumentTransactionMutationBatchRecoveryGateFile(file, "after post-validation cancellation")
 				releaseLocal()
-				return nil, cancelErr
+				return nil, errors.Join(cancelErr, closeErr)
 			}
 			return &hostArgumentTransactionMutationBatchRecoveryGate{path:path, file:file, entry:entry}, nil
 		}
 		select {
 		case <-ctx.Done():
-			_ = file.Close()
+			closeErr := closeHostArgumentTransactionMutationBatchRecoveryGateFile(file, "after waiting cancellation")
 			releaseLocal()
 			cancelErr := ctx.Err()
 			if cancelErr == nil {
 				cancelErr = context.Canceled
 			}
-			return nil, cancelErr
+			return nil, errors.Join(cancelErr, closeErr)
 		case <-ticker.C:
 		}
 	}
@@ -1112,5 +1112,15 @@ func publishRecoveryLeaseMarkerAtRootWithOps(
 	// The final name is now authoritative. A failed unlink leaves only a
 	// private temporary hard link, which gated orphan cleanup can safely reap.
 	_ = remove(tmpPath)
+	return nil
+}
+
+func closeHostArgumentTransactionMutationBatchRecoveryGateFile(file *os.File, phase string) error {
+	if file == nil {
+		return nil
+	}
+	if err := file.Close(); err != nil {
+		return fmt.Errorf("govba: close recovery lease gate file %s: %w", phase, err)
+	}
 	return nil
 }
