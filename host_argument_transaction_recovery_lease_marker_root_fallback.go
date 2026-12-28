@@ -11,12 +11,6 @@ import (
 	"path/filepath"
 )
 
-func readRecoveryLeaseMarkerAtRoot(root string, expected os.FileInfo, name string) ([]byte, error) {
-	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(root, expected); err != nil { return nil, err }
-	if err := validateHostArgumentTransactionStoreEntryName(name); err != nil { return nil, err }
-	return readHostArgumentTransactionRecoveryLeaseMarkerFile(filepath.Join(root, name))
-}
-
 // removeRecoveryEntryAtRoot performs best-effort identity and content checks
 // before pathname removal. Portable APIs do not provide a descriptor-relative
 // unlink primitive here, so a final check-to-remove race remains on this
