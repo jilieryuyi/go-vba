@@ -12,17 +12,25 @@ import (
 	"syscall"
 )
 
-func readRecoveryLeaseMarkerAtRoot(root string, expected os.FileInfo, name string) ([]byte, error) {
+func readRecoveryLeaseMarkerAtRoot(root string, expected os.FileInfo, name string) (data []byte, retErr error) {
 	if name == "" || filepath.Base(name) != name || name == "." || name == ".." {
 		return nil, fmt.Errorf("govba: invalid recovery lease marker entry name")
 	}
 	dir, err := openVerifiedRecoveryRoot(root, expected)
 	if err != nil { return nil, err }
-	defer dir.Close()
+	defer func() {
+		if closeErr := dir.Close(); closeErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: close recovery marker root directory: %w", closeErr))
+		}
+	}()
 	fd, err := syscall.Openat(int(dir.Fd()), name, syscall.O_RDONLY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil { return nil, err }
 	file := os.NewFile(uintptr(fd), name)
-	defer file.Close()
+	defer func() {
+		if closeErr := file.Close(); closeErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: close recovery marker file: %w", closeErr))
+		}
+	}()
 	var st syscall.Stat_t
 	if err := syscall.Fstat(fd, &st); err != nil { return nil, err }
 	if st.Mode&syscall.S_IFMT != syscall.S_IFREG {
