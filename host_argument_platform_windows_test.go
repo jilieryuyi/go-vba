@@ -151,6 +151,36 @@ func TestWindowsRecoveryGateRootRelativeOpenRejectsReparsePoint(t *testing.T) {
 	}
 }
 
+func TestWindowsPinnedDirectoryRejectsRootReparsePoint(t *testing.T) {
+	parent := t.TempDir()
+	actual := filepath.Join(parent, "actual-root")
+	root := filepath.Join(parent, "root-link")
+	if err := os.Mkdir(actual, 0700); err != nil {
+		t.Fatal(err)
+	}
+	identity, err := os.Stat(actual)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const sentinelName = "sentinel"
+	const sentinel = "original directory must remain untouched"
+	if err := os.WriteFile(filepath.Join(actual, sentinelName), []byte(sentinel), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(actual, root); err != nil {
+		t.Skipf("Windows directory symlink privilege or Developer Mode unavailable: %v", err)
+	}
+
+	if dir, err := openHostArgumentTransactionStoreDirectoryPlatform(root, identity); err == nil {
+		_ = dir.Close()
+		t.Fatal("pinned directory opener accepted a root reparse point")
+	}
+	got, err := os.ReadFile(filepath.Join(actual, sentinelName))
+	if err != nil || got == nil || string(got) != sentinel {
+		t.Fatalf("target directory changed: data=%q err=%v", got, err)
+	}
+}
+
 // Source: host_argument_transaction_recovery_lease_marker_root_windows_test.go
 
 func TestWindowsRecoveryLeaseMarkerRootPublishReadRemove(t *testing.T) {
