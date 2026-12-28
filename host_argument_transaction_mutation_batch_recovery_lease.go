@@ -198,6 +198,12 @@ func acquireHostArgumentTransactionMutationBatchRecoveryGateWithOpener(ctx conte
 	case <-entry.semaphore:
 	}
 
+	// The semaphore and context may become ready together; if select chose
+	// the semaphore, honor cancellation before opening the platform gate.
+	if err := ctx.Err(); err != nil {
+		releaseLocal()
+		return nil, err
+	}
 	file, err := open()
 	if err != nil {
 		releaseLocal()
