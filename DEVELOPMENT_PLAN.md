@@ -15881,3 +15881,46 @@ Do not treat another `go test ./...` run with `GOCACHE=D:\\gocache` as a substit
 - P002 — Interpreter / ParamArray and recent regression verification: 75%, blocked; no test body has been shown to execute successfully.
 
 No production or test source changes were made for this report. This GitHub-only session cannot execute the user's Windows Bash commands; no local test pass is claimed. CI/Actions remain ignored.
+
+
+## 2026-12-28 — Go standard-library packages repeatedly reported as not in std
+
+### New failure evidence
+- [x] Record command: `go test -timeout=60s`.
+- [x] Record package-resolution failures for standard-library packages: `errors`, `internal/chacha8rand`, `internal/asan`, `internal/runtime/syscall/windows`, `unicode/utf8`, `crypto/internal/fips140/check`, `crypto/internal/fips140/aes/gcm`, `crypto/internal/fips140/drbg`, `reflect`, and `internal/syscall/execenv`.
+- [x] Note that Go prints source locations under `C:\\Program Files\\Go\\src` but reports those standard packages as unavailable in std. This broad pattern is consistent with a broken/inconsistent Go installation or GOROOT/toolchain configuration; it is not evidence of a project-level defect.
+- [x] Note that this report does not include `go version`, `go env`, standard-library directory existence checks, or an explicitly printed isolated `GOCACHE`; the earlier environment diagnostic remains outstanding.
+- [x] Do not change project source, module version, or tests in response to standard-library package-resolution errors.
+
+### Required next step
+Stop repeating ordinary `go test` commands until the local Go installation is checked. From Git Bash, run the read-only environment inspection and directory checks in the preceding plan entry. In addition, explicitly check representative package directories and files under the reported GOROOT:
+
+```bash
+set -u
+goroot="$(go env GOROOT)"
+for path in \
+  "$goroot/src/errors" \
+  "$goroot/src/internal/chacha8rand" \
+  "$goroot/src/internal/asan" \
+  "$goroot/src/internal/runtime/syscall/windows" \
+  "$goroot/src/unicode/utf8" \
+  "$goroot/src/crypto/internal/fips140/check" \
+  "$goroot/src/crypto/internal/fips140/aes/gcm" \
+  "$goroot/src/crypto/internal/fips140/drbg" \
+  "$goroot/src/reflect" \
+  "$goroot/src/internal/syscall/execenv"; do
+  if [ -d "$path" ]; then
+    printf 'PRESENT %s\\n' "$path"
+  else
+    printf 'MISSING %s\\n' "$path"
+  fi
+done
+```
+
+Then provide the complete output of `go version`, `go env GOROOT GOTOOLDIR GOENV GOFLAGS GOCACHE GOPATH GOTOOLCHAIN GOOS GOARCH`, the directory checks, and the isolated-cache compile-only probe. If standard-library directories are actually absent, reinstall a single official Go distribution and ensure PATH and GOROOT resolve to that same installation. If directories exist but Go still says packages are not in std, investigate GOROOT/GOENV/GOFLAGS and toolchain consistency before touching this repository.
+
+### Progress
+- P001 — Go toolchain / test diagnostics: 60%, 进行中; multiple runs now report broad standard-library package resolution failures; local toolchain/environment inspection is still required.
+- P002 — Interpreter / ParamArray and recent regression verification: 75%, blocked before test execution.
+
+No production or test source changes were made for this report. This GitHub-only session cannot inspect or repair the user's Windows Go installation and cannot execute local Bash/Go tests. CI/Actions remain ignored.
