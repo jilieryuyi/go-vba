@@ -20849,3 +20849,12 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [ ] Keep P004 Unix runtime acceptance open. Run the list and targeted test commands on a native supported build-tag platform, and require actual listed test names plus executed test output. Do not rerun this Unix-only regex on Windows or count an empty list as coverage. Separately retain Windows/portable `RecoveryLeaseMarker` regression coverage as already recorded.
 - [ ] Continue Windows P005/P001/P002/P003 work, beginning with isolated diagnosis of `TestHostArgumentTransactionRegistryWALCheckpointSyncFailureRecoversSnapshot`; then run the focused registry group and full suite after the isolated result is understood.
 - Validation boundary: platform and test outputs above are user-reported. Unix source/build-tag inspection was performed against remote `main`; no local Go tests or production changes were made in this iteration. Local clone remains unavailable due to GitHub DNS resolution failure in the assistant environment. CI/Actions were not inspected.
+
+
+## 2026-12-29 — Isolate and pass WAL checkpoint sync-failure recovery regression
+
+- [x] Record the user-reported Go 1.26.5 Windows run of `go test . -run '^TestHostArgumentTransactionRegistryWALCheckpointSyncFailureRecoversSnapshot$' -count=1 -v -timeout=90s`: the test passed in 0.36s; package exited 0 (0.905s total).
+- [x] The previously reported full-suite timeout stack was insufficient to establish a checkpoint deadlock. The isolated reproduction now passes promptly, so do not change WAL checkpoint or Windows cleanup logic based on that historical timeout alone.
+- [ ] Run the remaining focused registry acceptance group: memory reserve idempotency, WAL persistence/replay, registry conformance, file-backed persistence/recovery, and explicit recovery-request validation. Preserve verbose output and use a bounded timeout; investigate any individually failing case before changing implementation.
+- [ ] After the focused group passes, rerun the full Go 1.26.5 Windows suite and retain complete failure output if the outer wrapper times out. Continue P001/P002/P003 and P004 native-Unix/cross-build gates independently.
+- Validation boundary: isolated test result is user-reported. No local Go tests or production changes were performed in the assistant environment; remote plan update only. CI/Actions were not inspected.
