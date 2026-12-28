@@ -1,5 +1,17 @@
 # Current execution queue (refreshed 2026-12-29)
 
+## 2026-12-29 — SafeArray test harness follow-up and WAL regression confirmation
+
+- [x] Record user-reported Windows / Go 1.26.5 focused root-package result: the four WAL/baseline/staging/writer-lease regressions all passed in one run.
+- [x] Record user-reported isolated SafeArray test result after stubbing `SafeArrayPutElement`: the access violation is gone, but the test now fails because its `VariantClear` stub assumes every cleared VARIANT is the transferred SAFEARRAY; actual construction cleanup first clears a temporary scalar VARIANT (`VT_I4`, `0x3`).
+- [x] Correct the test stub to model both lifecycle events: clear the temporary scalar VARIANT independently, and only count/validate/destroy the transferred `VT_ARRAY | VT_VARIANT` payload. Assert one temporary clear and exactly one transferred-array clear/destruction.
+- [ ] Re-run `TestNativeAutomationSafeArrayTransferHandsOffDestructionToVariantClear` on Windows / Go 1.26.5. Do not treat the earlier AV as a production ownership defect; validate the corrected test double.
+- [ ] Investigate why empty-WAL compaction is gated by `ErrHostArgumentTransactionWALCompactCheckpointUnverified`; locate the qualification/enablement path and supported-platform recovery test matrix before changing production gating or the test expectation.
+- Validation boundary: test results are user-reported. The assistant inspected source and committed a test-only adjustment but did not run Go tests locally. CI/Actions were not inspected.
+---
+
+# Current execution queue (refreshed 2026-12-29)
+
 ## 2026-12-29 — Revalidate WAL fixes; isolate compact gate and SafeArray test crash
 
 - [x] Record user-reported focused Windows / Go 1.26.5 results: WAL concurrent append/compact convergence, changed-baseline rejection, staging crash-before-commit recovery, and failed-acquire marker cleanup all pass.
