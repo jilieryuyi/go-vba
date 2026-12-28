@@ -159,3 +159,73 @@ func TestUnixRecoveryLeaseMarkerAtRootRejectsSymlink(t *testing.T) {
 		t.Fatalf("accepted symlink marker: %q", got)
 	}
 }
+
+
+func TestUnixRecoveryLeaseMarkerRemovalRejectsRootReplacementAfterLstat(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "root")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const name = "marker.json"
+	original := []byte(`{"token":"original"}`)
+	replacement := []byte(`{"token":"replacement"}`)
+	if err := os.WriteFile(filepath.Join(root, name), original, 0600); err != nil {
+		t.Fatal(err)
+	}
+	oldRoot := filepath.Join(parent, "old-root")
+
+	err = removeRecoveryEntryAtRootWithOpenHook(root, rootInfo, name, original, func() error {
+		if err := os.Rename(root, oldRoot); err != nil {
+			return err
+		}
+		if err := os.Mkdir(root, 0700); err != nil {
+			return err
+		}
+		return os.WriteFile(filepath.Join(root, name), replacement, 0600)
+	})
+	if err == nil {
+		t.Fatal("removal accepted a root replacement after metadata validation")
+	}
+	if got, readErr := os.ReadFile(filepath.Join(oldRoot, name)); readErr != nil || !bytes.Equal(got, original) {
+		t.Fatalf("original root marker changed: data=%q err=%v", got, readErr)
+	}
+	if got, readErr := os.ReadFile(filepath.Join(root, name)); readErr != nil || !bytes.Equal(got, replacement) {
+		t.Fatalf("replacement root marker changed: data=%q err=%v", got, readErr)
+	}
+}
+
+func TestUnixRecoveryLeaseMarkerRemovalRejectsSameContentEntryReplacement(t *testing.T) {
+	root := t.TempDir()
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const name = "marker.json"
+	path := filepath.Join(root, name)
+	payload := []byte(`{"token":"same-content"}`)
+	displaced := path + ".displaced"
+	if err := os.WriteFile(path, payload, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	err = removeRecoveryEntryAtRootWithOpenHook(root, rootInfo, name, payload, func() error {
+		if err := os.Rename(path, displaced); err != nil {
+			return err
+		}
+		return os.WriteFile(path, payload, 0600)
+	})
+	if err == nil {
+		t.Fatal("removal accepted a same-content entry replacement")
+	}
+	if got, readErr := os.ReadFile(path); readErr != nil || !bytes.Equal(got, payload) {
+		t.Fatalf("replacement marker changed: data=%q err=%v", got, readErr)
+	}
+	if _, statErr := os.Stat(displaced); statErr != nil {
+		t.Fatalf("displaced original marker missing: %v", statErr)
+	}
+}
