@@ -15892,6 +15892,7 @@ func TestRecoveryGateCancellationDuringOpenDoesNotReturnAcquiredGate(t *testing.
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	openEntered := make(chan struct{})
+	var openedFile *os.File
 	type acquireResult struct {
 		gate *hostArgumentTransactionMutationBatchRecoveryGate
 		err  error
@@ -15904,7 +15905,9 @@ func TestRecoveryGateCancellationDuringOpenDoesNotReturnAcquiredGate(t *testing.
 			func() (*os.File, error) {
 				close(openEntered)
 				<-ctx.Done()
-				return os.Open(path)
+				var err error
+				openedFile, err = os.Open(path)
+				return openedFile, err
 			},
 			func(*os.File) error { return nil },
 		)
@@ -15920,6 +15923,12 @@ func TestRecoveryGateCancellationDuringOpenDoesNotReturnAcquiredGate(t *testing.
 	}
 	if !errors.Is(got.err, context.Canceled) {
 		t.Fatalf("acquisition error = %v; want context.Canceled", got.err)
+	}
+	if openedFile == nil {
+		t.Fatal("canceled opener did not return its file descriptor")
+	}
+	if _, err := openedFile.Stat(); !errors.Is(err, os.ErrClosed) {
+		t.Fatalf("canceled opener file Stat error = %v; want os.ErrClosed", err)
 	}
 
 	// The canceled opener must close its descriptor and return the local
@@ -15947,11 +15956,16 @@ func TestRecoveryGateCancellationDuringValidationDoesNotReturnAcquiredGate(t *te
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	var openedFile *os.File
 
 	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGateWithOpener(
 		ctx,
 		path,
-		func() (*os.File, error) { return os.Open(path) },
+		func() (*os.File, error) {
+			var err error
+			openedFile, err = os.Open(path)
+			return openedFile, err
+		},
 		func(*os.File) error {
 			cancel()
 			return nil
@@ -15963,6 +15977,12 @@ func TestRecoveryGateCancellationDuringValidationDoesNotReturnAcquiredGate(t *te
 	}
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("acquisition error = %v; want context.Canceled", err)
+	}
+	if openedFile == nil {
+		t.Fatal("validation did not receive its file descriptor")
+	}
+	if _, err := openedFile.Stat(); !errors.Is(err, os.ErrClosed) {
+		t.Fatalf("canceled validation file Stat error = %v; want os.ErrClosed", err)
 	}
 
 	next, err := acquireHostArgumentTransactionMutationBatchRecoveryGateWithOpener(
