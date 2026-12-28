@@ -34861,11 +34861,11 @@ func TestVerifiedStaleWALWriterLeaseRejectsCaseInsensitiveDuplicateFields(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	marker = append(marker[:len(marker)-1], []byte(`,"\\u0056ERSION":null}`)...)
+	marker = append(marker[:len(marker)-1], []byte(\`,"\u0056ERSION":null}\`)...)
 	if err := os.WriteFile(markerPath, marker, 0600); err != nil {
 		t.Fatal(err)
 	}
-	err := RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, "operator independently verified no writer can access this WAL")
+	err = RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, "operator independently verified no writer can access this WAL")
 	if err == nil || !strings.Contains(err.Error(), "duplicate case-insensitive JSON field") {
 		t.Fatalf("stale cleanup error=%v; want case-insensitive duplicate rejection", err)
 	}
