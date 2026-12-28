@@ -16961,3 +16961,14 @@ Progress remains evidence-based: P001 — 60%, 进行中 (the user reports `go v
 - [ ] On the user's Windows checkout, compile the platform test file for the intended targets using Go 1.26, for example: `for target in aix/ppc64 solaris/amd64 darwin/amd64 darwin/arm64 freebsd/amd64 netbsd/amd64 openbsd/amd64 dragonfly/amd64; do GOOS=${target%/*} GOARCH=${target#*/} go test -c -o "/tmp/go-vba-${target%/*}-${target#*/}.test" . || exit 1; done`. Confirm each target is supported by the selected Go 1.26 toolchain; record the first exact failure rather than treating an unsupported target as a source regression.
 - [ ] Run the three remaining receipt integrity/concurrency tests already listed above, then continue portable fallback reader validation.
 - Verification boundary: the two new test cases are committed but have not been executed or cross-compiled in this session. The previously user-reported passing tests remain unchanged; no platform support or test pass is inferred. CI/Actions remain excluded.
+
+
+## 2026-12-28 — Verify pinned x/sys Unix reader API surface
+
+- [x] Inspect the exact pinned dependency tag `golang.org/x/sys v0.28.0`, rather than relying on current upstream: its AIX, Solaris, Darwin, DragonFly, FreeBSD, NetBSD, and OpenBSD syscall declarations each expose `Openat` and `Mkfifo`.
+- [x] Inspect the generated amd64/ppc64 platform constants for the selected targets: `O_NOFOLLOW`, `O_NONBLOCK`, and `O_CLOEXEC` are defined for AIX/ppc64, Solaris/amd64, Darwin/amd64, DragonFly/amd64, FreeBSD/amd64, NetBSD/amd64, and OpenBSD/amd64. The exact Openat signatures differ by OS, but all expose the four-argument call used by the shared reader.
+- [x] Keep this as dependency-source/API inspection only. It does not prove compiler type compatibility, runtime flag semantics on every OS/filesystem, or test execution.
+- [ ] Run the committed Unix reader regular-file, symlink, and FIFO tests natively on an applicable host, recording GOOS/GOARCH and skips.
+- [ ] Cross-compile the package/tests for AIX/ppc64, Solaris/amd64, Darwin/amd64 and arm64, DragonFly/amd64, FreeBSD/amd64, NetBSD/amd64, and OpenBSD/amd64 using Go 1.26. Capture exact first failure and distinguish unsupported toolchain targets from source errors.
+- [ ] Run the remaining receipt regressions: `go test . -run '^(TestFileMutationReceiptStoreRejectsDuplicateJSONFields|TestFileMutationReceiptStoreValidatesEntireJournalHistory|TestFileMutationReceiptStoreConcurrentCompetingTerminalTransitions)$' -count=1 -v -timeout=180s`.
+- Verification boundary: only the pinned x/sys source declarations/constants were inspected remotely in this entry. No compile, native test, or runtime platform guarantee is claimed. CI/Actions remain excluded.
