@@ -199,3 +199,13 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 ---
 
 ## Latest source-review notes (2026-12-28)
+
+
+### 2026-12-28 — Recheck Windows root-relative recovery-gate open and timeout coverage
+
+- [x] Re-read `openWindowsRecoveryGateAtRoot`: it pins the verified root directory handle, uses relative `NtCreateFile` with `FILE_OPEN_REPARSE_POINT` and no delete sharing, then verifies the returned handle is a regular non-reparse disk file. Existing-entry handling is an exclusive `FILE_CREATE` followed by `FILE_OPEN` on the name-collision path; it does not block on the package-local semaphore while the OS lock is held.
+- [x] Re-read `acquireHostArgumentTransactionMutationBatchRecoveryGateWithOpener`: local semaphore wait is context-selectable; the native open itself is synchronous and has no cancellation primitive in this wrapper; after open, cancellation is checked before attempting the nonblocking OS lock and again after lock/identity validation.
+- [x] Confirm existing coverage includes root replacement rejection, regular gate creation, root-relative competing-process serialization, and injected opener/validation cancellation cleanup. The injected opener test does not establish cancellation of a blocked native `NtCreateFile` call.
+- [x] Review conclusion: no deterministic source-level deadlock was established. The reported stack's `0s` elapsed time remains consistent with the suite-wide timeout firing as this test began. Do not add an async goroutine wrapper around the native open: without a cancellable kernel operation that could leak a blocked goroutine and file/root handles.
+- [ ] Obtain isolated Go 1.26.5 Windows results for `TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover` and `TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary`; if the former still hangs, capture its own timeout stack and elapsed time before changing native gate behavior.
+- Validation: GitHub source review only. No local checkout, Windows runtime, Go 1.26.5 execution, or cross-build was available in this session. CI/Actions remain excluded.
