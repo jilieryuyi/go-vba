@@ -32,4 +32,15 @@ This section is the single active checklist. Dated entries below are retained as
 
 ---
 
+## 2026-12-28 — Review fencing-epoch readers and platform implementations
+
+- [x] Inspect the Linux epoch reader and writer in `host_argument_transaction_mutation_batch_recovery_epoch_read_linux.go` and `host_argument_transaction_mutation_batch_recovery_epoch_write_linux.go`. Directory-relative `openat` uses `O_NOFOLLOW|O_NONBLOCK`, verifies regular-file type before reading, and caps the counter read at nine bytes; publication stages and syncs the eight-byte counter before rename and directory sync.
+- [x] Inspect Windows epoch reader: it opens relative to the verified store directory, rejects directory/reparse attributes and non-regular handles, and limits reads to nine bytes.
+- [x] Identify an additional portable-fallback hardening target in `host_argument_transaction_mutation_batch_recovery_epoch_read_fallback.go` / `host_argument_transaction_mutation_batch_recovery_epoch_write_fallback.go`: the reader performs `Lstat` followed by blocking pathname `Open`, then `SameFile`; a hostile replacement with a FIFO between those calls can block before descriptor validation. The fallback does cap bytes after opening, but that does not prevent the open-time race.
+- [ ] Add a deterministic, bounded regression for epoch-reader path replacement where supported, and evaluate a platform-safe nonblocking/no-follow fallback or explicitly document the residual race on platforms without such primitives. Do not claim the Lstat/Open check removes the race.
+- [ ] Run epoch corruption, symlink, FIFO, and high-water persistence tests on native Go 1.26 targets, including the portable fallback target.
+- Review outcome: Linux and Windows reader paths appear bounded and reject special files based on source inspection; portable fallback retains a check-to-open race. No production edit made because target-platform reproduction and validation are unavailable in this environment. CI/Actions remain excluded.
+
+---
+
 ## Latest source-review notes (2026-12-28)
