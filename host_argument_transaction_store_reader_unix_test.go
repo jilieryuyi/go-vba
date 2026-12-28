@@ -83,3 +83,20 @@ func TestUnixTransactionStoreReaderRejectsSymlink(t *testing.T) {
 		t.Fatal("descriptor-relative transaction store reader accepted a symlink")
 	}
 }
+
+func TestUnixTransactionStoreReaderRejectsDirectory(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "store")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(root, "entry.receipt"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	store, err := OpenFileHostArgumentTransactionMutationReceiptStore(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readHostArgumentTransactionStoreFileLimited(root, store.rootIdentity, "entry.receipt", 1024); err == nil {
+		t.Fatal("descriptor-relative transaction store reader accepted a directory")
+	}
+}
