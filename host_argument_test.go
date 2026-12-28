@@ -34672,3 +34672,42 @@ func registerFileTransactionStoreCleanup(t *testing.T, store interface{ Close() 
 		}
 	})
 }
+
+
+func TestRecoveryLeaseMarkerPublicationSurvivesTemporaryNameCleanupFailure(t *testing.T) {
+	root := t.TempDir()
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	injected := errors.New("injected temporary marker unlink failure")
+	removeCalls := 0
+	if err := publishRecoveryLeaseMarkerAtRootWithOps(
+		root, rootInfo, ".recovery-lease-test.tmp", "active.recovery-lock", []byte("lease-marker"),
+		nil,
+		func(path string) error {
+			removeCalls++
+			return injected
+		},
+	); err != nil {
+		t.Fatalf("publication must succeed after final hard link is visible: %v", err)
+	}
+	if removeCalls != 1 {
+		t.Fatalf("temporary cleanup calls = %d, want 1", removeCalls)
+	}
+	finalPath := filepath.Join(root, "active.recovery-lock")
+	got, err := os.ReadFile(finalPath)
+	if err != nil {
+		t.Fatalf("read published lease marker: %v", err)
+	}
+	if !bytes.Equal(got, []byte("lease-marker")) {
+		t.Fatalf("published marker = %q, want %q", got, "lease-marker")
+	}
+	tempPath := filepath.Join(root, ".recovery-lease-test.tmp")
+	if _, err := os.Stat(tempPath); err != nil {
+		t.Fatalf("failed temporary cleanup should leave reapable residue: %v", err)
+	}
+	if err := os.Remove(tempPath); err != nil {
+		t.Fatalf("remove test residue: %v", err)
+	}
+}
