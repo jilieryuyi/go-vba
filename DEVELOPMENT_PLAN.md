@@ -16993,3 +16993,15 @@ Progress remains evidence-based: P001 — 60%, 进行中 (the user reports `go v
 - [ ] Run the three outstanding receipt integrity/concurrency cases: `go test . -run '^(TestFileMutationReceiptStoreRejectsDuplicateJSONFields|TestFileMutationReceiptStoreValidatesEntireJournalHistory|TestFileMutationReceiptStoreConcurrentCompetingTerminalTransitions)$' -count=1 -v -timeout=180s`.
 - [ ] Run all four descriptor-relative Unix reader tests natively, recording GOOS/GOARCH and any skips, then complete the Go 1.26 cross-target compile matrix.
 - Verification boundary: the first execution result is user-reported and predates the two added assertions; the extended test has not yet been executed. No production code changed. CI/Actions remain excluded.
+
+
+## 2026-12-28 — Receipt integrity/concurrency regression group passes; cover transaction-store read limits
+
+- [x] Record the user-reported Bash result (exit 0) for the exact six-test command:
+  `go test . -run '^(TestClassifyMutationReceiptFrameReadErrorPreservesOperationalFailures|TestFileMutationReceiptStoreRejectsDuplicateJSONFields|TestFileMutationReceiptStoreValidatesEntireJournalHistory|TestFileMutationReceiptStoreMultiProcessTerminalRace|TestFileMutationReceiptStoreConcurrentCompetingTerminalTransitions|TestFileMutationReceiptStoreRejectsOversizedConcurrentJournalFrame)$' -count=1 -v -timeout=180s`.
+- [x] Mark only those six named tests as passing. This now supplies user-reported execution evidence for the wrapped read-error classification assertions, duplicate JSON-field rejection, complete-history validation, multi-process terminal race, in-process competing terminal transition, and oversized concurrent publication rejection.
+- [x] Add `TestTransactionStoreReaderEnforcesReadLimit` beside the existing transaction-store reader regressions in `host_argument_test.go`. It exercises the actual platform-selected limited reader at the exact byte limit and one byte above it, so both accepted-boundary and oversized-rejection behavior are covered without adding another test file.
+- [ ] Run the new cross-platform reader limit regression on Go 1.26: `go test . -run '^TestTransactionStoreReaderEnforcesReadLimit$' -count=1 -v -timeout=60s`.
+- [ ] Run the four descriptor-relative Unix reader tests on a supported native host, recording GOOS/GOARCH and skips; run the compatibility-reader positive/symlink tests on an applicable fallback target.
+- [ ] Complete the Go 1.26 cross-build matrix for AIX/ppc64, Solaris/amd64, Darwin, DragonFly, FreeBSD, NetBSD, and OpenBSD; distinguish unsupported toolchain targets from source failures.
+- Verification boundary: the six-test receipt group is user-reported as passing. The newly added read-limit test has not yet been executed; no native Unix reader result, fallback-target result, cross-build, or full-suite pass is inferred. No production code changed. CI/Actions remain excluded.
