@@ -635,7 +635,8 @@ func (l *fileHostArgumentTransactionMutationBatchRecoveryLease) Release() (retEr
 		ownerRecord, ownerErr := decodeHostArgumentTransactionMutationBatchRecoveryLeaseRecord(l.data)
 		currentRecord, currentErr := decodeHostArgumentTransactionMutationBatchRecoveryLeaseRecord(current)
 		if ownerErr == nil && currentErr == nil &&
-			ownerRecord.Version == 2 && currentRecord.Version == 2 &&
+			ownerRecord.Version == 2 && ownerRecord.Token == l.token && ownerRecord.Epoch == l.epoch &&
+			currentRecord.Version == 2 &&
 			currentRecord.Domain == ownerRecord.Domain &&
 			currentRecord.OperationID == ownerRecord.OperationID &&
 			currentRecord.Fingerprint == ownerRecord.Fingerprint &&
