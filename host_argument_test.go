@@ -20281,6 +20281,26 @@ func TestPersistMutationReceiptRetriesAmbiguousTerminalPublication(t *testing.T)
 	if syncCalls != 2 { t.Fatalf("directory sync calls = %d; want failed publication plus successful retry", syncCalls) }
 }
 
+// TestFileMutationReceiptStoreRejectsDuplicateJSONFields keeps receipt
+// decoding aligned with the WAL's strict duplicate-key policy.
+func TestFileMutationReceiptStoreRejectsDuplicateJSONFields(t *testing.T) {
+	request := newCoordinatorTestRequest(t, "receipt-duplicate-json-fields")
+	for _, test := range []struct {
+		name string
+		data string
+	}{
+		{name: "duplicate envelope field", data: `{"version":1,"Version":1,"receipt":{},"checksum":""}`},
+		{name: "duplicate nested receipt field", data: `{"version":1,"receipt":{"state":"Applying","state":"Applied"},"checksum":""}`},
+		{name: "case aliased nested receipt field", data: `{"version":1,"receipt":{"state":"Applying","State":"Applied"},"checksum":""}`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if _, err := decodeHostArgumentTransactionMutationReceipt([]byte(test.data), request, 1); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptCorrupt) {
+				t.Fatalf("decoder error = %v, want receipt corruption", err)
+			}
+		})
+	}
+}
+
 // Source: host_argument_transaction_mutation_receipt_store_history_test.go
 func TestFileMutationReceiptStoreValidatesEntireJournalHistory(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "receipts")
