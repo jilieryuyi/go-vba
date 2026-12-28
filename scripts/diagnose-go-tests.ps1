@@ -170,7 +170,11 @@ function Invoke-Captured {
     "REPOSITORY_ROOT=$(Get-Location)"
     "POWERSHELL_VERSION=$($PSVersionTable.PSVersion)"
     "POWERSHELL_EDITION=$($PSVersionTable.PSEdition)"
-    "PROCESS_ARCHITECTURE=$([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture)"
+    # Avoid RuntimeInformation type-name shadowing in Windows PowerShell 5.1 (for example, by PSReadLine 2.0).
+    # PROCESSOR_ARCHITECTURE describes this PowerShell process; PROCESSOR_ARCHITEW6432, when set,
+    # records the native OS architecture for a 32-bit process on 64-bit Windows.
+    "PROCESS_ARCHITECTURE=$env:PROCESSOR_ARCHITECTURE"
+    "PROCESSOR_ARCHITEW6432=$env:PROCESSOR_ARCHITEW6432"
     "GOCACHE_ORIGINAL=$($script:OriginalGoCache)"
     "GOCACHE_EFFECTIVE=$($env:GOCACHE)"
     "GOCACHE_SELECTION=$($script:GoCacheSelection)"
