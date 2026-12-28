@@ -15938,6 +15938,47 @@ func TestRecoveryGateCancellationDuringOpenDoesNotReturnAcquiredGate(t *testing.
 	}
 }
 
+// TestRecoveryGateCancellationDuringValidationDoesNotReturnAcquiredGate
+// covers cancellation after the OS lock succeeds but before acquisition returns.
+func TestRecoveryGateCancellationDuringValidationDoesNotReturnAcquiredGate(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "cancel-during-validation.gate")
+	if err := os.WriteFile(path, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGateWithOpener(
+		ctx,
+		path,
+		func() (*os.File, error) { return os.Open(path) },
+		func(*os.File) error {
+			cancel()
+			return nil
+		},
+	)
+	if gate != nil {
+		_ = gate.Close()
+		t.Fatal("canceled acquisition during validation returned a recovery gate")
+	}
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("acquisition error = %v; want context.Canceled", err)
+	}
+
+	next, err := acquireHostArgumentTransactionMutationBatchRecoveryGateWithOpener(
+		context.Background(),
+		path,
+		func() (*os.File, error) { return os.Open(path) },
+		func(*os.File) error { return nil },
+	)
+	if err != nil {
+		t.Fatalf("acquire after canceled validation: %v", err)
+	}
+	if err := next.Close(); err != nil {
+		t.Fatalf("close gate acquired after canceled validation: %v", err)
+	}
+}
+
 func TestMutationBatchRecoveryLeaseCancellationWhileWaitingForGateDoesNotLeakWaiter(t *testing.T) {
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
 	if err != nil {
