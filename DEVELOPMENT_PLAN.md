@@ -292,3 +292,12 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [x] The shared close path means a useful discriminating experiment should compare: (1) open/validate/close an otherwise idle pinned directory; (2) open/read/close a child then close the directory; (3) open DELETE child, mark delete, close child, then close directory. Keep each case in an isolated temporary directory and log before/after each close. This can be implemented as Windows-only tests using the existing helpers, without weakening production behavior.
 - [ ] Do not change production handle flags or replace `os.File.Close` until the above cases run on the affected Windows filesystem. In particular, do not remove the parent close or ignore close errors.
 - Validation: source inspection only; no Go tests executed. CI/Actions excluded.
+
+
+### 2026-12-28 — Add isolated Windows pinned-directory close probes
+
+- [x] Added Windows-only `TestWindowsPinnedDirectoryCloseStages` in the existing Windows platform test file, with three independent subtests: idle directory open/close; child open/read/close followed by parent close; and DELETE child open/disposition/close followed by parent close.
+- [x] Each operation emits a `t.Log` stage marker. Run with `-v` and a bounded Go timeout to identify the last completed native-handle boundary if the affected host stalls.
+- [x] The delete case verifies the child pathname is absent after the DELETE handle closes and before the parent directory close, separating namespace completion from the final parent-handle close.
+- [ ] Execute on the affected Windows host before changing production handle behavior. Suggested command: `go test . -run '^TestWindowsPinnedDirectoryCloseStages$' -count=1 -v -timeout=60s`; keep the outer command timeout above 75 seconds so the Go timeout stack is retained.
+- Validation: source edit only; no Windows runtime available in this environment. No Go tests claimed. CI/Actions excluded.
