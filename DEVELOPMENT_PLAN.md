@@ -16888,3 +16888,11 @@ Progress remains evidence-based: P001 — 60%, 进行中 (the user reports `go v
 - [ ] Cross-compile AIX/ppc64 and Solaris/amd64 with Go 1.26 and run the portable regular-file/symlink regressions on native hosts. Verify supported architectures before claiming broader platform coverage; the dependency evidence checked here is specifically AIX/ppc64 and Solaris/amd64.
 - [ ] Investigate illumos separately: the pinned dependency's illumos generated syscall file does not expose `Openat` in the inspected source, so illumos remains on the documented compatibility fallback.
 - Verification boundary: the implementation and plan updates are remote commits. No local Bash, gofmt, build, or test execution occurred in this session. The user reported `go version` passed, but did not provide its output/version; this does not establish Go 1.26 availability or project test success. P001 remains 60%; P002 remains 75%. CI/Actions remain excluded.
+
+## 2026-12-28 — FIFO nonblocking regression for descriptor-relative readers
+
+- [x] Added one platform-scoped regression file, `host_argument_transaction_store_reader_unix_test.go`, covering the same AIX/Darwin/BSD/Solaris build set as the descriptor-relative implementation.
+- [x] The test creates a FIFO entry and calls the real limited transaction-store reader asynchronously; it requires the reader to return an error within three seconds, proving special files are rejected and FIFO open does not block indefinitely. FIFO creation is skipped only when the host cannot create the FIFO.
+- [x] Confirmed the pinned `golang.org/x/sys v0.28.0` syscall declarations include `unix.Mkfifo` for AIX, Solaris, Darwin, NetBSD, and OpenBSD; the BSD syscall sources are split across additional generated/platform files and still require target compilation confirmation.
+- [ ] Cross-compile the new test and reader for every intended GOOS/GOARCH, especially AIX/ppc64 and Solaris/amd64, and execute natively on available hosts. Confirm `Mkfifo` availability for DragonFly and FreeBSD with the exact target builds.
+- Verification boundary: source and plan are committed remotely; no local Go formatting, Bash, compilation, or tests were run. The user-reported `go version` command passed, but its version output was not supplied. P001 remains 60%; P002 remains 75%. CI/Actions remain excluded.
