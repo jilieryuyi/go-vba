@@ -1,3 +1,23 @@
+## 2026-12-28 — Diagnose Windows Recovery Lease failures from full-suite report
+
+- [x] Record the user-reported full-suite command: `go test ./... -json -timeout=300s` exceeded the 5m15s execution window and exited 1; five failures were reported, with only three detailed. Do not infer the two omitted failures.
+- [x] Trace `TestVerifiedStaleLeaseCleanupWaitsForInFlightReceiptPublication`: verified stale cleanup removes the marker while the original lease object remains live. `Release` previously treated the already-removed marker as a stale-epoch error, even though release has no marker left to delete. Changed it to sync the directory and complete local release idempotently when the marker is absent.
+- [x] Trace `TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary`: after verified cleanup, epoch-2 owner can publish a replacement marker. Epoch-1 `Release` previously treated the successor's marker as corruption. It now recognizes only a structurally valid v2 marker for the same domain/operation/fingerprint with a strictly greater epoch, leaves that marker untouched, and completes the superseded local release.
+- [x] Trace `TestRecoveryLeaseAcquireUsesInjectedDirectorySyncBoundary`: Acquire performs three directory-sync callbacks in order (orphan-temp cleanup, durable epoch publication, lease-marker publication). The test injected failure on callback 2, so Windows failed before publishing the marker. Updated the test to inject callback 3 and assert all three calls, exercising the intended ambiguous lease-publication boundary.
+- [x] Align the Windows marker publisher with the portable/Linux publication contract: after the no-replace link succeeds, failure to unlink the private temp name is cleanup residue, not a failed lease publication. The authoritative marker remains and gated orphan cleanup can remove the temp later.
+- [ ] Run focused Recovery Lease regressions and the full suite on Go 1.26/Windows and supported Unix targets. No test pass is claimed from source edits; the assistant execution environment still has Go 1.23.2 and cannot clone from GitHub due DNS failure. User-provided test report is failure evidence, not validation of these new changes.
+- [ ] Obtain details for the two omitted failures if they remain after the focused fixes; keep the timeout as a separate suite-level observation until the five failures and runtime duration are rechecked.
+
+Commits on `main`:
+- `6b75d8738fb15b7671231f06c08b7cca062d1805` — idempotent release after marker removal or newer owner.
+- `618307a8adaaaf5ffb0a74762038c68627f49999` — Windows marker publication no longer fails solely on post-link temp unlink.
+- `265a099a59db1756827cda5cc454e769fe16e682` — exercise the third (lease publication) directory-sync boundary.
+- A follow-up comment-only commit removes duplicated Windows publisher documentation.
+
+P001/P002 remain unchanged pending actual Go 1.26 test execution. CI/Actions were not inspected or used.
+
+---
+
 ## 2026-12-28 — External Go version probe reported successful
 
 - [x] Record the user-reported Bash preflight result: `go version` exited 0.
