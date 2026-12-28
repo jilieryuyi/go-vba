@@ -656,3 +656,13 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [x] Join those close failures into named return errors with `errors.Join`, preserving existing read, validation, publication, and sync errors. The transaction-store reader retains child-before-parent close order.
 - [ ] Run the portable Unix reader and recovery-marker regression suites and the seven-target Go 1.26.5 cross-build matrix; execution remains pending in the user's environment.
 - Validation: source changes committed directly to `main`; no Bash tests or cross-builds executed in the assistant environment. CI/Actions excluded.
+
+
+## 2026-12-28 — Extend close-error handling to Linux readers and Unix marker removal
+
+- [x] Audit Linux-specific Receipt Journal and Recovery Epoch readers; both still discarded child-file close errors despite the portable Unix equivalents being hardened.
+- [x] Join Linux child-file close failures into returned errors while preserving `O_NOFOLLOW`, `O_NONBLOCK`, regular-file checks, frame validation, and the nine-byte epoch read bound.
+- [x] Audit descriptor-relative Unix Recovery Lease Marker removal; it reported child descriptor errors but discarded the pinned root directory close failure. Join that failure into the removal result without changing unlink ordering or identity checks.
+- [ ] Run Linux and portable Unix reader/marker regression tests under Go 1.26.5, then execute the AIX, Darwin, DragonFly, FreeBSD, NetBSD, OpenBSD, and Solaris cross-build matrix.
+- [ ] Run the Windows pinned-root Recovery Epoch close probe; this remains independent and unverified.
+- Validation: three source changes committed directly to `main`; no local Bash tests or cross-builds executed in the assistant environment. CI/Actions excluded.
