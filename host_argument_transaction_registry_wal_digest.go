@@ -320,6 +320,12 @@ func BuildHostArgumentTransactionRegistryWALSnapshotV2FromBaselineAndTail(
 	if baseline.LastSequence != previousSequence {
 		return hostArgumentTransactionRegistryWALSnapshotV2Payload{}, fmt.Errorf("%w: prior digest boundary does not match baseline high-watermark", ErrHostArgumentTransactionWALCorrupt)
 	}
+	// Keep sequence-zero baselines canonical across the initial builder and
+	// incremental checkpoint path. The latter may receive a zero-value
+	// baseline whose Records slice is nil.
+	if previousSequence == 0 {
+		baseline.Records = make([]HostArgumentTransactionRegistryWALBaselineRecord, 0)
+	}
 	if err := ValidateHostArgumentTransactionRegistryWALTail(baseline, nil); err != nil {
 		return hostArgumentTransactionRegistryWALSnapshotV2Payload{}, err
 	}
@@ -339,6 +345,9 @@ func BuildHostArgumentTransactionRegistryWALSnapshotV2FromBaselineAndTail(
 	extended, err := ExtendHostArgumentTransactionRegistryWALBaseline(baseline, tail)
 	if err != nil {
 		return hostArgumentTransactionRegistryWALSnapshotV2Payload{}, err
+	}
+	if extended.LastSequence == 0 {
+		extended.Records = make([]HostArgumentTransactionRegistryWALBaselineRecord, 0)
 	}
 	digest, err := AdvanceHostArgumentTransactionRegistryWALPrefixDigest(previousDigest, previousSequence, tail)
 	if err != nil {
