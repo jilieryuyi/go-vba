@@ -17,7 +17,7 @@ func readHostArgumentTransactionReceiptJournalFile(path string) ([]byte, error) 
 	info, err := file.Stat()
 	if err != nil { return nil, fmt.Errorf("govba: inspect receipt journal: %w", err) }
 	if !info.Mode().IsRegular() { return nil, fmt.Errorf("govba: receipt journal is not a regular file") }
-	data, err := io.ReadAll(file)
+	data, err := readHostArgumentTransactionMutationReceiptFrame(file)
 	if err != nil { return nil, fmt.Errorf("govba: read receipt journal: %w", err) }
 	return data, nil
 }
