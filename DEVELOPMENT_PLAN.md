@@ -4,6 +4,8 @@ This section is the single active checklist. Dated entries below are retained as
 
 ## Environment gate
 
+- [x] User-reported Unix runtime result: `go test . -run 'TestUnixRecoveryLeaseMarker' -count=1 -v -timeout=120s` passed (exit 0). This confirms only the selected Unix Recovery Lease Marker tests in the user's environment; it does not establish the complete Unix reader/publish/remove matrix, cross-builds, or Windows suite.
+
 - [x] Remote default branch is `main`; all implementation and plan changes in this iteration are committed directly to `main`. The existing `test/gosub-three-level-loop-boundaries` branch was left untouched.
 - [x] `go.mod` declares Go 1.26.
 - [x] User-reported `git pull` output shows `origin/main` advanced from `047853314` to `c4a4fe2d5` and reports a fast-forward update, although the command exceeded the 50-second timeout. Treat the fetch/update as having made progress; do not blindly repeat pull or assume its final local status.
@@ -20809,3 +20811,11 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [ ] Triage `TestHostArgumentTransactionRegistryWALCheckpointSyncFailureRecoversSnapshot` separately. User output shows the test active for 1s when the package 5-minute timeout fired and a truncated goroutine in Windows `os.RemoveAll`/`Deleteat`; this does not establish whether the cause is WAL handle cleanup, a package-wide prior stall, or timeout scheduling. Do not change checkpoint logic without isolated reproduction and a complete stack.
 - [ ] Recover details for the other four reported failures if they recur; they were not present in the retained output.
 - Validation: source changes committed directly to `main`; no local Bash tests were executed in this assistant environment. User report is the only test evidence. CI/Actions were not inspected.
+
+
+## 2026-12-29 — Record Unix Recovery Lease Marker test result
+
+- [x] Record the user-reported Bash result: `go test . -run 'TestUnixRecoveryLeaseMarker' -count=1 -v -timeout=120s` passed (exit 0).
+- [ ] Continue P004 acceptance with the remaining Unix marker publication, root-relative read, and removal regressions, including symlink/FIFO/root-replacement and no-replace collision cases; then run the supported Unix cross-build matrix.
+- [ ] Continue P001/P002/P003/P005 gates: verify the user's actual local branch/worktree, execute the focused registry tests and isolate the WAL checkpoint timeout, and run the complete Go 1.26.5 validation suite when the user's execution environment permits.
+- Validation boundary: this is a user-supplied test result; no tests were run in the assistant container. A Bash `git clone` attempt failed because the container could not resolve `github.com`; no local repository state was available to inspect. No CI/Actions results were consulted.
