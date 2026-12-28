@@ -4,7 +4,7 @@ This section is the single active checklist. Dated entries below are retained as
 
 ## Environment gate
 
-- [x] Remote default branch is `main`; latest source-reviewed implementation HEAD: `4c2ce46ade04d282a414e70613e36f4844942d49` (the commit changes only this plan; the subsequent test-only commits `839ef8de75bcfe7621840b7eb1530e5186e2ada7` and `382cf052599f3e09725b52f18d94baf5f27bd64a` add Linux and non-Linux recovery-lease marker reader regressions without changing implementation).
+- [x] Remote default branch is `main`; latest source-reviewed implementation HEAD: `4c2ce46ade04d282a414e70613e36f4844942d49` (the commit changes only this plan; the subsequent test-only commits `839ef8de75bcfe7621840b7eb1530e5186e2ada7`, `382cf052599f3e09725b52f18d94baf5f27bd64a`, and `33bc7d602ec55f84e3c288c96fc928ab0f524efc` add Linux/fallback recovery-lease marker and Linux receipt-journal reader regressions without changing implementation).
 - [x] `go.mod` declares Go 1.26.
 - [ ] Obtain a Bash checkout on Go 1.26. The assistant execution environment currently has no `go-vba` checkout, reports Go 1.23.2 linux/amd64, and cannot resolve `github.com`; no project tests can validly run there.
 
@@ -16,6 +16,7 @@ This section is the single active checklist. Dated entries below are retained as
 - [x] Add Linux-specific `TestRecoveryLeaseMarkerReaderEnforcesSizeLimit`, `TestRecoveryLeaseMarkerReaderRejectsSymlink`, and `TestRecoveryLeaseMarkerReaderRejectsFIFOWithoutBlocking` in `host_argument_transaction_recovery_lease_marker_read_linux_test.go`. An isolated Bash harness using the current Linux reader source and these tests passed (Go 1.23.2, exit 0); this is not the repository's Go 1.26 test run.
 - [x] Add fallback-specific `TestPortableRecoveryLeaseMarkerReaderEnforcesSizeLimit` and `TestPortableRecoveryLeaseMarkerReaderRejectsSymlink` in `host_argument_transaction_recovery_lease_marker_read_other_test.go`, covering the exact 64 KiB boundary, one-byte overflow, and symlink rejection. An isolated Bash harness using the fallback reader source and these tests passed on Linux with Go 1.23.2 (exit 0); this does not establish execution on a native fallback target or Go 1.26.
 - [ ] Execute the Linux and fallback marker-reader test groups on Go 1.26. The fallback group must run on a target selecting the `!linux && !js && !wasip1` implementation.
+- [x] Add Linux-specific `TestLinuxReceiptJournalReaderRejectsSymlink`, `TestLinuxReceiptJournalReaderRejectsFIFOWithoutBlocking`, and `TestLinuxReceiptJournalReaderRejectsDirectory` in `host_argument_transaction_mutation_receipt_read_linux_test.go`. An isolated Bash harness using the Linux receipt-reader source passed all three tests with Go 1.23.2 (exit 0); the frame parser was stubbed because these cases must reject before parsing.
 - Review outcome: no confirmed production defect found; no implementation change is justified without a reproducible failing case. CI/Actions remain excluded.
 
 ## Active validation sequence
