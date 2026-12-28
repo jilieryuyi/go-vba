@@ -1,7 +1,7 @@
-//go:build !linux && !windows && !darwin && !dragonfly && !freebsd && !netbsd && !openbsd
+//go:build !linux && !windows && !aix && !darwin && !dragonfly && !freebsd && !netbsd && !openbsd && !solaris
 
 // This is the compatibility reader for remaining Go targets (for example
-// AIX, illumos, Plan 9, Solaris, and JavaScript/Wasm). It validates the opened
+// illumos, Plan 9, and JavaScript/Wasm). It validates the opened
 // file identity, but Lstat followed by pathname Open is not an atomic no-follow
 // operation. Do not rely on this fallback against a concurrent entry swap.
 
