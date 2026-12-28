@@ -16526,3 +16526,13 @@ Progress remains evidence-based: P001 — 60%, 进行中 (the user reports `go v
 - [ ] Run `go test . -run '^TestHostArgumentTransactionRegistryWALProcessCrashAfterSnapshotPublishBeforeTruncate$' -count=1 -v -timeout=45s` with the crash-helper environment variable explicitly unset in the parent shell. If it times out, add temporary diagnostic output to the child before Open, after Open, after Append, and immediately before `os.Exit(74)`; do not alter crash semantics or replace `os.Exit` with `t.Fatal`.
 - [ ] Run the related WAL writer-lease and snapshot publication tests individually after the process-crash helper is understood. Then run the remaining WAL checkpoint/reader cases, followed by the full Bash suite. CI/Actions remain excluded.
 - No Go tests were executed in this assistant environment. No production/test source changed in this continuation; this entry records user-reported failures and remote source inspection only.
+
+
+## 2026-12-28 — Recovery lease marker publication survives temp cleanup failure
+
+- [x] Record user-reported passing test: `go test . -run '^TestRecoveryLeaseMarkerPublicationSurvivesTemporaryNameCleanupFailure$' -count=1 -v -timeout=60s` (exit 0).
+- [x] Inspect the regression test: it injects a failed temporary-name removal after the final hard link succeeds, verifies that the final marker remains readable and authoritative, then verifies gated orphan-temp cleanup removes the residue.
+- [x] Inspect the shared publication helper: it intentionally treats temp unlink failure after successful no-replace link as cleanup residue, not publication failure. The Windows implementation follows the same ownership rule and does not abandon the published marker on unlink failure.
+- [ ] Add/confirm a Windows-specific regression around the production `publishRecoveryLeaseMarkerAtRoot` path and injected `unlinkHostArgumentTransactionStoreEntryAt` failure. The currently passing test invokes the generic `publishRecoveryLeaseMarkerAtRootWithOps` seam, so it does not alone prove the Windows handle-relative implementation's unlink-failure path.
+- [ ] After that platform-specific check, run the focused Acquire/reap/release marker tests, then resume the outstanding WAL validation/fencing/process-crash diagnostics from the previous entry. Do not treat this lease test as evidence that the WAL failures are resolved.
+- The test result is user-reported; no Go tests were executed in this assistant environment. No production/test source changed in this continuation. CI/Actions remain excluded.
