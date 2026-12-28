@@ -4,7 +4,7 @@ This section is the single active checklist. Dated entries below are retained as
 
 ## Environment gate
 
-- [x] Remote default branch is `main`; latest reviewed HEAD before this plan refresh: `f7025637218be727fd66f2a60414e5ef89e442c6`.
+- [x] Remote default branch is `main`; latest source-reviewed HEAD: `a3c398d57764c1c188ab763b7a93ce8365bb9341` (this commit only consolidates the validation queue; the reviewed transaction-store implementation is unchanged).
 - [x] `go.mod` declares Go 1.26.
 - [ ] Obtain a Bash checkout on Go 1.26. The assistant execution environment currently has no `go-vba` checkout, reports Go 1.23.2 linux/amd64, and cannot resolve `github.com`; no project tests can validly run there.
 
