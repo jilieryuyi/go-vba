@@ -12,6 +12,14 @@
 - [x] Correct the test stub to model both lifecycle events: clear the temporary scalar VARIANT independently, and only count/validate/destroy the transferred `VT_ARRAY | VT_VARIANT` payload. Assert one temporary clear and exactly one transferred-array clear/destruction.
 - [x] Re-run `TestNativeAutomationSafeArrayTransferHandsOffDestructionToVariantClear` on Windows / Go 1.26.5; user reports it passes. Do not treat the earlier AV as a production ownership defect; validate the corrected test double.
 - [ ] Investigate why empty-WAL compaction is gated by `ErrHostArgumentTransactionWALCompactCheckpointUnverified`; locate the qualification/enablement path and supported-platform recovery test matrix before changing production gating or the test expectation.
+- [x] Record user-reported Windows / Go 1.26.5 result: `TestNativeAutomationSafeArrayTransferRejectsDependencyLinkedResource` passes in isolation after the native-call stub correction.
+- [x] Record user-reported `SafeArray` group timeout: `TestNativeAutomationSafeArrayTransferReservationWinsConcurrentClose` blocked with the element callback, `TransferToVariant`, and synchronous `Close` all waiting.
+- [x] Diagnose the timeout as a test-ordering deadlock: the independent `Close` contract waits for an in-progress transfer reservation; the test synchronously called `Close` before releasing the active Element read that the transfer is waiting to drain. Preserve the production wait semantics and make the test assert asynchronous waiting instead.
+- [x] Correct the transfer-reservation race test to run the independent `Close` call concurrently, verify it remains pending while the read is pinned, then release the read and validate successful transfer/close completion. Commit: `d211627f63ce4bfa222f15a028bcc663eb0f2720`.
+- [ ] Re-run `TestNativeAutomationSafeArrayTransferReservationWinsConcurrentClose` and then the full `SafeArray` group on Windows / Go 1.26.5.
+- [x] Record user-reported `TestFileRecoveryLeaseReceiptPublicationPropagatesPublisherError` pass and diagnose the empty-WAL compaction failure as a test setup omission: the test did not explicitly opt into the recovery-qualified compaction path, unlike neighboring compaction tests.
+- [x] Keep the production compact-checkpoint gate fail-closed by default; explicitly opt the empty-baseline test into the gated path. Commit: `103d2c79d30480da91f4cedac471a24115a6c87f`.
+- [ ] Re-run `TestHostArgumentTransactionRegistryWALCompactCheckpointEmptyBaseline` on Windows / Go 1.26.5. Production enablement remains blocked until the supported-platform recovery matrix is explicitly qualified.
 - Validation boundary: test results are user-reported. The assistant inspected source and committed a test-only adjustment but did not run Go tests locally. CI/Actions were not inspected.
 ---
 
