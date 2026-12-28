@@ -251,6 +251,10 @@ func openHostArgumentTransactionStoreEntryAtWithAccess(dir *os.File, name string
 // FILE_OPEN_REPARSE_POINT prevents following a final-component reparse point;
 // the handle metadata check rejects reparse points and non-regular files.
 func readHostArgumentTransactionStoreFile(root string, expected os.FileInfo, name string) (data []byte, retErr error) {
+	return readHostArgumentTransactionStoreFileLimited(root, expected, name, 0)
+}
+
+func readHostArgumentTransactionStoreFileLimited(root string, expected os.FileInfo, name string, maxBytes int64) (data []byte, retErr error) {
 	if err := validateHostArgumentTransactionStoreEntryName(name); err != nil {
 		return nil, err
 	}
