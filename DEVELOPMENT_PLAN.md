@@ -16904,3 +16904,15 @@ Progress remains evidence-based: P001 — 60%, 进行中 (the user reports `go v
 - [x] Re-fetched the updated fallback source and verified its build expression now complements the descriptor-relative reader for AIX/Solaris.
 - [ ] Compile all affected target combinations with Go 1.26. Source-level build-tag inspection is not a substitute for `go test -c` or `go test`.
 - Verification boundary: fix committed remotely; no Bash, gofmt, compilation, or test execution in this environment. User-reported `go version` passed; exact version output remains unknown. P001 remains 60%; P002 remains 75%. CI/Actions remain excluded.
+
+
+## 2026-12-28 — Record user formatting result and continue portable-reader validation
+
+- [x] Record the user-reported Bash formatting result (exit 0): `gofmt -w host_argument_transaction_store_directory_other.go host_argument_test.go host_argument_transaction_mutation_receipt_store.go`.
+- [x] Reconfirm the current `main` reader build constraints are complementary: the descriptor-relative Unix reader covers AIX/Darwin/BSD/Solaris, while the fallback excludes those targets plus Linux and Windows. The recent AIX/Solaris overlap correction remains present.
+- [x] Reinspect the descriptor-relative reader: child opens are relative to a pinned directory descriptor with `O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC`; opened entries must be regular files, and the directory identity is revalidated before reading.
+- [x] Reinspect the compatibility fallback: its `Lstat`/pathname-`Open`/identity-check sequence remains explicitly documented as non-atomic against concurrent entry replacement. Do not claim FIFO-race protection for this fallback.
+- [ ] Run the adjacent recovery-gate/recovery-lease and receipt-journal regression groups on the user's Go 1.26 checkout using Bash; formatting success alone does not establish compilation or runtime correctness.
+- [ ] Cross-compile the descriptor-relative reader and FIFO regression for every intended GOOS/GOARCH, especially AIX/ppc64 and Solaris/amd64; execute the FIFO and symlink regressions natively where hosts are available. Confirm the exact pinned `x/sys v0.28.0` API coverage before claiming target support.
+- [ ] Keep the remaining-platform fallback race policy explicit and avoid broadening its build tag without target-specific no-follow/nonblocking evidence.
+- Verification boundary: formatting is user-reported as successful. This session performed remote source inspection only; the available local Go toolchain is 1.23.2 while `go.mod` requires Go 1.26, and no Go test or cross-build was run. No production-code change is justified by source inspection alone. P001 remains 60%; P002 remains 75% pending target runtime/build evidence. CI/Actions remain excluded.
