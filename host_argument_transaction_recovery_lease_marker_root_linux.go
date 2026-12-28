@@ -72,13 +72,23 @@ func removeRecoveryEntryAtRootWithHooks(
 	if err != nil { _ = dir.Close(); return err }
 	file := os.NewFile(uintptr(fd), name)
 	info, statErr := file.Stat()
+	if statErr != nil {
+		closeErr := file.Close()
+		dirCloseErr := dir.Close()
+		return fmt.Errorf("govba: inspect recovery entry before quarantine: %w", errors.Join(statErr, closeErr, dirCloseErr))
+	}
+	if !info.Mode().IsRegular() {
+		closeErr := file.Close()
+		dirCloseErr := dir.Close()
+		return errors.Join(fmt.Errorf("govba: recovery entry is not a regular file"), closeErr, dirCloseErr)
+	}
 	data, readErr := io.ReadAll(io.LimitReader(file, 64*1024+1))
 	closeErr := file.Close()
 	dirCloseErr := dir.Close()
-	if statErr != nil || readErr != nil || closeErr != nil || dirCloseErr != nil {
-		return fmt.Errorf("govba: inspect recovery entry before quarantine: %w", errors.Join(statErr, readErr, closeErr, dirCloseErr))
+	if readErr != nil || closeErr != nil || dirCloseErr != nil {
+		return fmt.Errorf("govba: inspect recovery entry before quarantine: %w", errors.Join(readErr, closeErr, dirCloseErr))
 	}
-	if !info.Mode().IsRegular() || len(data) > 64*1024 || !bytes.Equal(data, expectedData) {
+	if len(data) > 64*1024 || !bytes.Equal(data, expectedData) {
 		return fmt.Errorf("govba: recovery entry changed before removal")
 	}
 	return removeHostArgumentTransactionWALLeaseMarkerWithHooks(
