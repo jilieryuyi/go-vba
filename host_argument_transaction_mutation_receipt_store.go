@@ -173,8 +173,11 @@ func decodeHostArgumentTransactionMutationReceipt(data []byte, request HostArgum
 
 func (s *FileHostArgumentTransactionMutationReceiptStore) validateRoot() error {
 	if s == nil || s.root == "" { return fmt.Errorf("%w: receipt store is required", ErrInvalidHostArgumentTransaction) }
-	info, err := os.Stat(s.root)
+	info, err := os.Lstat(s.root)
 	if err != nil { return fmt.Errorf("%w: inspect receipt directory %q: %w", ErrHostArgumentTransactionStoreRootUnavailable, s.root, err) }
+	// The store canonicalizes its root at construction. Reject a later
+	// symlink/reparse-point substitution rather than following it back to the
+	// original directory and treating the path as unchanged.
 	if !info.IsDir() || (s.rootIdentity != nil && !os.SameFile(s.rootIdentity, info)) {
 		return fmt.Errorf("%w: receipt directory %q no longer identifies the directory opened by this store", ErrHostArgumentTransactionStoreRootReplaced, s.root)
 	}
