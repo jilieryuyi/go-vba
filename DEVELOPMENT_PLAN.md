@@ -15,6 +15,7 @@ This section is the single active checklist. Dated entries below are retained as
 - [x] User-reported Go 1.26.5 Windows combined stale-owner regression passed: `go test . -run '^(TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary|TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover)$' -count=1 -v -timeout=120s` (exit 0).
 - [ ] Run the isolated production Recovery Epoch reader close probe: `go test . -run '^TestWindowsPinnedDirectoryCloseStages/read-recovery-epoch-through-pinned-root$' -count=1 -v -timeout=60s`; preserve the final stage log.
 - [x] Harden the Windows Recovery Epoch reader's close-error handling: both child-file and parent-directory `Close()` failures are now joined into the returned error, matching adjacent pinned-root readers; close order remains child before parent.
+- [x] Harden the Unix Recovery Epoch reader and portable Unix Receipt Journal reader to join child-file close failures into their returned errors; the Unix Epoch reader also reports pinned-root directory close failures. Child-before-parent close ordering and bounded reads are preserved.
 
 ## Active task ledger
 
@@ -636,3 +637,13 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [ ] Run `go test . -run '^TestWindowsPinnedDirectoryCloseStages/read-recovery-epoch-through-pinned-root$' -count=1 -v -timeout=60s` on Go 1.26.5 Windows. This diagnostic is still needed to determine whether native `CloseHandle` blocks; propagating returned close errors does not fix or explain a blocking close.
 - [ ] Run the focused Recovery Epoch reader, recovery lease reopen/retry, and Windows package regressions after the close-stage probe.
 - Validation: source change committed; no Bash tests executed in the assistant environment. CI/Actions excluded.
+
+
+## 2026-12-28 — Propagate Unix epoch and receipt journal close errors
+
+- [x] Review portable Unix Recovery Epoch and Receipt Journal readers after the Windows close-error hardening; both silently discarded file close failures, and the epoch reader also discarded pinned-root directory close failures.
+- [x] Update the Unix Recovery Epoch reader to join file and directory close failures into its named return error while preserving descriptor-relative `openat`, `O_NOFOLLOW`, `O_NONBLOCK`, regular-file validation, and the nine-byte read bound.
+- [x] Update the portable Unix Receipt Journal reader to join file close failures into its named return error while preserving `O_NOFOLLOW`, `O_NONBLOCK`, regular-file validation, and frame validation.
+- [ ] Run Unix reader tests and cross-builds for AIX, Darwin, DragonFly, FreeBSD, NetBSD, OpenBSD, and Solaris with Go 1.26.5; no runtime or cross-build validation was available in the assistant environment.
+- [ ] Run the Windows pinned-root close probe to determine whether the reported native `CloseHandle` block reproduces after the close-error propagation change.
+- Validation: source changes committed; no Bash tests executed in the assistant environment. CI/Actions excluded.
