@@ -15796,6 +15796,14 @@ func TestRemoveVerifiedStaleRecoveryLeaseAcceptsStrictlyValidMarker(t *testing.T
 		t.Fatalf("first stale cleanup error=%v; want injected directory sync failure", err)
 	}
 	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) { t.Fatalf("marker should be unlinked before sync failure: %v", err) }
+	audits, err := filepath.Glob(filepath.Join(store.root, "stale-lease-cleanup-*.json"))
+	if err != nil || len(audits) != 1 {
+		t.Fatalf("audit records after marker removal=%v err=%v; want exactly one durable audit", audits, err)
+	}
+	auditData, err := os.ReadFile(audits[0])
+	if err != nil || !bytes.Contains(auditData, []byte(`"verification":"supervisor confirmed former owner stopped"`)) {
+		t.Fatalf("stale cleanup audit missing verification evidence: data=%q err=%v", auditData, err)
+	}
 	// Retry must sync the parent directory even though the marker is absent.
 	if err := RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(store, request, "supervisor confirmed former owner stopped"); err != nil {
 		t.Fatalf("stale cleanup retry: %v", err)
