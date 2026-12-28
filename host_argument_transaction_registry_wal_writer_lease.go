@@ -184,7 +184,14 @@ func acquireHostArgumentTransactionWALWriterLeaseWithVerifier(
 
 	cleanupFailedCreate := func(cause error) error {
 		pending := &hostArgumentTransactionWALWriterLease{path: lockPath, data: data, directoryInfo: directoryInfo, directory: directoryHandle, closeDirectory: directoryHandle.Close, syncDirectory: syncWALSnapshotDirectory}
-		cleanupErr := removeCreatedHostArgumentTransactionWALWriterLeaseMarker(directoryHandle, lockPath, directoryInfo, createdInfo)
+		// The pinned handle still names the original directory after a rename,
+		// but failed-acquire rollback must not mutate that displaced directory
+		// once the WAL path has been rebound to a replacement directory. Keep
+		// the handle and marker for an explicit, later recovery decision.
+		cleanupErr := verifyHostArgumentTransactionWALWriterLeaseDirectoryPath(lockPath, directoryInfo)
+		if cleanupErr == nil {
+			cleanupErr = removeCreatedHostArgumentTransactionWALWriterLeaseMarker(directoryHandle, lockPath, directoryInfo, createdInfo)
+		}
 		if cleanupErr != nil {
 			// Keep the directory capability reachable so a later acquire can
 			// retry cleanup instead of closing the only safe cleanup handle.
