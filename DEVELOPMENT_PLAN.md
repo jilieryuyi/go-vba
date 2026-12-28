@@ -10,13 +10,25 @@ This section is the single active checklist. Dated entries below are retained as
 
 ## 2026-12-28 — Recheck remote main and strengthen stale-lease handoff evidence
 
-- [x] Reconfirm the only remote branch is `main`; latest reviewed code/test change remains `d28fbd1c7fec163dbff8aab43d3fb66f1e8c488a`. Plan-only commits follow that code/test change.
+- [x] Reconfirm the remote default branch is `main`; branch listing also shows an existing `test/gosub-three-level-loop-boundaries` branch. Leave it untouched; all ongoing work remains restricted to `main`. Latest reviewed code/test change remains `d28fbd1c7fec163dbff8aab43d3fb66f1e8c488a`.
 - [x] Inspect commit `d28fbd1c7fec163dbff8aab43d3fb66f1e8c488a`: it strengthens `TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover` to require the precise `ErrHostArgumentTransactionMutationReceiptStaleEpoch` from the predecessor's `Release()`, and compares successor marker bytes before/after the stale release before validating the successor lease. This is test-only; no production behavior changed in that commit.
 - [x] Re-read the updated integration test in `host_argument_test.go` and confirm its assertions cover durable receipt state/epoch, stale predecessor Save rejection, exact stale Release classification, byte-for-byte successor marker preservation, and successor lease validity.
 - [ ] Execute `TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover` and adjacent lease lifecycle tests on Go 1.26 in the supported Bash environment. Source inspection is not a test pass.
 - [ ] Keep the Go 1.26 environment gate open: this execution environment has Go 1.23.2, no repository checkout, and DNS resolution for `github.com` fails. A direct Bash `git ls-remote` attempt exited 128 with `Could not resolve host: github.com`; do not claim local Git status, tests, or commits.
 - [ ] Resume with the active validation sequence above once a Go 1.26 checkout is available. Do not make production changes without a reproducible defect and runtime evidence.
 - Verification boundary: no project test or vet command ran in this iteration. CI/Actions were not inspected.
+
+---
+
+## 2026-12-28 — Audit file-backed recovery lease release fencing
+
+- [x] Recheck repository metadata: default branch is `main`; the remote branch listing contains `main` and an existing `test/gosub-three-level-loop-boundaries`. Do not create, switch to, modify, or delete the latter; this workflow remains on `main`.
+- [x] Review `host_argument_transaction_mutation_batch_recovery_lease.go` acquisition and release paths. Acquisition checks for an existing marker before allocating a fencing epoch, allocates the epoch before marker publication, publishes with no-replace semantics, and syncs the directory before returning the lease.
+- [x] Review `fileHostArgumentTransactionMutationBatchRecoveryLease.Release`: it serializes through the operation gate; distinguishes an unexpected missing marker from a same-call unlink awaiting directory-sync retry; validates a changed marker as a newer owner only when identity fields match and the successor epoch is greater; refuses to remove a changed marker; and marks the lease released only after directory sync succeeds.
+- [x] Cross-check the existing takeover regression in `host_argument_test.go`: stale predecessor Release must return the stale-epoch sentinel, leave successor marker bytes unchanged, and leave the successor lease valid.
+- [ ] Execute the takeover regression plus missing-marker, directory-sync retry, stale-cleanup audit, and concurrent Release lifecycle tests with Go 1.26. Static source review is not runtime verification.
+- [ ] Environment gate remains open: this Bash environment has Go 1.23.2, no local checkout, and failed GitHub DNS resolution. No project test, vet, or build ran in this iteration.
+- Review outcome: no reproducible production defect established; do not change lease implementation without runtime evidence. CI/Actions remain excluded.
 
 ---
 
