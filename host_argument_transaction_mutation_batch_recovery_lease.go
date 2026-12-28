@@ -203,6 +203,14 @@ func acquireHostArgumentTransactionMutationBatchRecoveryGateWithOpener(ctx conte
 		releaseLocal()
 		return nil, fmt.Errorf("govba: open recovery lease gate: %w", err)
 	}
+	// Opening the gate may block in a platform-specific opener. Re-check the
+	// context before attempting the OS lock so cancellation during open cannot
+	// turn into a successful acquisition merely because the lock is available.
+	if err := ctx.Err(); err != nil {
+		_ = file.Close()
+		releaseLocal()
+		return nil, err
+	}
 	ticker := time.NewTicker(10 * time.Millisecond)
 	defer ticker.Stop()
 	for {
@@ -213,10 +221,22 @@ func acquireHostArgumentTransactionMutationBatchRecoveryGateWithOpener(ctx conte
 			return nil, fmt.Errorf("govba: lock recovery lease gate: %w", lockErr)
 		}
 		if locked {
+			// Cancellation can race with a successful non-blocking OS lock
+			// attempt. Do not return a gate for a context that is already done.
+			if cancelErr := ctx.Err(); cancelErr != nil {
+				_ = file.Close()
+				releaseLocal()
+				return nil, cancelErr
+			}
 			if identityErr := validate(file); identityErr != nil {
 				_ = file.Close()
 				releaseLocal()
 				return nil, identityErr
+			}
+			if cancelErr := ctx.Err(); cancelErr != nil {
+				_ = file.Close()
+				releaseLocal()
+				return nil, cancelErr
 			}
 			return &hostArgumentTransactionMutationBatchRecoveryGate{path:path, file:file, entry:entry}, nil
 		}
