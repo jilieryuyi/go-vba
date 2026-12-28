@@ -16896,3 +16896,11 @@ Progress remains evidence-based: P001 — 60%, 进行中 (the user reports `go v
 - [x] Confirmed the pinned `golang.org/x/sys v0.28.0` syscall declarations include `unix.Mkfifo` for AIX, Solaris, Darwin, NetBSD, and OpenBSD; the BSD syscall sources are split across additional generated/platform files and still require target compilation confirmation.
 - [ ] Cross-compile the new test and reader for every intended GOOS/GOARCH, especially AIX/ppc64 and Solaris/amd64, and execute natively on available hosts. Confirm `Mkfifo` availability for DragonFly and FreeBSD with the exact target builds.
 - Verification boundary: source and plan are committed remotely; no local Go formatting, Bash, compilation, or tests were run. The user-reported `go version` command passed, but its version output was not supplied. P001 remains 60%; P002 remains 75%. CI/Actions remain excluded.
+
+## 2026-12-28 — Correct platform-reader build-tag overlap
+
+- [x] Follow-up review found the compatibility reader build expression still excluded Darwin/BSD targets but not the newly promoted AIX and Solaris targets. Those two GOOS values would therefore compile both the descriptor-relative reader and fallback reader, producing duplicate function definitions.
+- [x] Updated `host_argument_transaction_store_reader_fallback.go` build constraint to explicitly exclude `aix` and `solaris`, and corrected its remaining-platform examples.
+- [x] Re-fetched the updated fallback source and verified its build expression now complements the descriptor-relative reader for AIX/Solaris.
+- [ ] Compile all affected target combinations with Go 1.26. Source-level build-tag inspection is not a substitute for `go test -c` or `go test`.
+- Verification boundary: fix committed remotely; no Bash, gofmt, compilation, or test execution in this environment. User-reported `go version` passed; exact version output remains unknown. P001 remains 60%; P002 remains 75%. CI/Actions remain excluded.
