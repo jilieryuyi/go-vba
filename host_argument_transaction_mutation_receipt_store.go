@@ -217,6 +217,9 @@ func (s *FileHostArgumentTransactionMutationReceiptStore) readJournal(prefix str
 	for i, version := range versions {
 		data, readErr := readHostArgumentTransactionStoreFileLimited(s.root, s.rootIdentity, filepath.Base(receiptJournalPath(prefix, version)), hostArgumentTransactionMutationReceiptMaxFrameBytes)
 		if readErr != nil {
+			if rootErr := s.validateRoot(); rootErr != nil {
+				return HostArgumentTransactionMutationReceipt{}, 0, rootErr
+			}
 			return HostArgumentTransactionMutationReceipt{}, 0, classifyHostArgumentTransactionMutationReceiptFrameReadError(version, readErr)
 		}
 		current, decodeErr := decodeHostArgumentTransactionMutationReceipt(data, request, sequence)
@@ -330,6 +333,9 @@ func (s *FileHostArgumentTransactionMutationReceiptStore) Save(ctx context.Conte
 		if errors.Is(publishErr, os.ErrExist) {
 			existing, readErr := readHostArgumentTransactionStoreFileLimited(s.root, s.rootIdentity, filepath.Base(target), hostArgumentTransactionMutationReceiptMaxFrameBytes)
 			if readErr != nil {
+				if rootErr := s.validateRoot(); rootErr != nil {
+					return rootErr
+				}
 				return classifyHostArgumentTransactionMutationReceiptFrameReadError(nextVersion, readErr)
 			}
 			if string(existing) == string(encoded) {
