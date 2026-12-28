@@ -54,4 +54,15 @@ This section is the single active checklist. Dated entries below are retained as
 
 ---
 
+## 2026-12-28 — Review portable WAL snapshot-open race coverage
+
+- [x] Inspect the portable WAL fallback in `host_argument_transaction_registry_wal_fs_other.go`: `openHostArgumentTransactionWALSnapshotWithHook` performs `Lstat`, then blocking `os.Open`, then descriptor/path identity checks. As with the epoch fallback, the later `SameFile` checks cannot prevent a FIFO substituted between the first two operations from blocking in `Open`.
+- [x] Inspect `host_argument_transaction_registry_wal_other_test.go`: deterministic regular-file replacement tests exist for WAL and snapshot opens, but no FIFO replacement test currently exercises the snapshot-open boundary.
+- [x] Inspect `host_argument_transaction_registry_wal_unix_fallback_test.go`: it already covers FIFO replacement during snapshot-temp cleanup using `O_NONBLOCK`; that is a separate path and does not cover portable snapshot opening.
+- [ ] Add a subprocess-bounded FIFO replacement regression for `openHostArgumentTransactionWALSnapshotWithHook` on a target using `host_argument_transaction_registry_wal_fs_other.go`; preserve the existing deterministic regular-file replacement test.
+- [ ] Evaluate whether each remaining fallback target can use a platform-specific nonblocking/no-follow open primitive. Do not change the shared fallback to a platform-specific syscall without build-tag isolation and native target validation.
+- Validation status: source/test inspection only; no Go 1.26 test or cross-build executed. CI/Actions remain excluded.
+
+---
+
 ## Latest source-review notes (2026-12-28)
