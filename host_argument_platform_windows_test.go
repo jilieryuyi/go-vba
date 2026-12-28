@@ -2038,6 +2038,26 @@ func TestWindowsRecoveryEpochReaderCloseErrors(t *testing.T) {
 	}, nil); err == nil {
 		t.Fatal("reader accepted a missing directory close operation")
 	}
+
+	missingEntryCloseErr := errors.New("injected directory close error after missing entry")
+	var failedOpenCloseOrder []string
+	_, err = readRecoveryEpochFileAtRecoveryRootWithClose(
+		root, identity, "missing-recovery-epoch",
+		func(file *os.File) error {
+			failedOpenCloseOrder = append(failedOpenCloseOrder, "file")
+			return file.Close()
+		},
+		func(dir *os.File) error {
+			failedOpenCloseOrder = append(failedOpenCloseOrder, "directory")
+			return errors.Join(dir.Close(), missingEntryCloseErr)
+		},
+	)
+	if !errors.Is(err, os.ErrNotExist) || !errors.Is(err, missingEntryCloseErr) {
+		t.Fatalf("missing-entry reader error=%v, want not-exist and directory close errors", err)
+	}
+	if !reflect.DeepEqual(failedOpenCloseOrder, []string{"directory"}) {
+		t.Fatalf("missing-entry close order=%v, want [directory]", failedOpenCloseOrder)
+	}
 }
 
 // TestWindowsPinnedDirectoryCloseStages isolates the parent-directory close
