@@ -2581,3 +2581,11 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [ ] Retain the documented residual check-to-unlink race: portable fallback has a pathname check-to-`os.Remove` window; Unix `unlinkat` is relative to the pinned directory but cannot atomically condition unlink on the previously verified inode. Do not claim either path eliminates hostile concurrent replacement.
 - [ ] Run the combined receipt publisher/gate-close error regression added in the preceding iteration; the most recent user result covers marker removal, not that receipt test.
 - Validation: implementation and test source reviewed remotely; the marker-removal test pass is user-reported. No local tests were executed in this environment. CI/Actions were not inspected.
+
+## 2026-12-28 — Exercise FIFO rejection through the pinned-root marker reader
+
+- [x] Record user-reported Go 1.26.5 result: `TestRecoveryLeaseMarkerRootReadAndRemove` passed (exit 0), covering the root-relative marker read/remove happy path.
+- [x] Extend the Linux-specific marker reader tests with `TestRecoveryLeaseMarkerRootReadRejectsFIFOWithoutBlocking`. Exercise `readRecoveryLeaseMarkerAtRoot` itself (not only the standalone pathname reader), assert prompt rejection, and verify the FIFO remains untouched.
+- [ ] Run the new root-reader FIFO test together with `TestRecoveryLeaseMarkerRootReadAndRemove`, `TestRecoveryLeaseMarkerRootRejectsSymlinkAndReplacement`, and the standalone FIFO reader regression on Go 1.26.5.
+- [ ] Continue platform-specific review: Linux uses descriptor-relative `openat`; BSD/macOS-family Unix and Windows have separate root-relative implementations. This Linux test does not establish runtime acceptance on those targets.
+- Validation: test change committed to `main` and source/imports reviewed remotely; no local Go tests were executed in this environment. CI/Actions were not inspected.
