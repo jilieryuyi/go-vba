@@ -16789,3 +16789,12 @@ Progress remains evidence-based: P001 — 60%, 进行中 (the user reports `go v
 - [x] Confirm the crash-test scope is limited to the two reported snapshot-publication/truncation boundaries; do not infer coverage of every crash point or every filesystem durability behavior.
 - [ ] Outstanding verification remains: TestClassifyMutationReceiptFrameReadErrorPreservesOperationalFailures; Go 1.26 gofmt and full/focused build/test validation; and non-Linux/non-Windows portable-reader coverage. This session did not execute Go commands or gofmt.
 - Verification boundary: test results above are user-reported. Static review found no sufficiently evidenced production defect warranting a speculative change. P001 remains 60%; P002 remains 75% pending the verification backlog. CI/Actions remain excluded.
+
+## 2026-12-28 — WAL refresh/append and platform reader follow-up audit
+
+- [x] Re-fetch current main and inspect Receipt Journal frame-read classification, journal replay, WAL Append/Entries, WAL disk-generation refresh, and Linux/Windows/portable transaction-store readers.
+- [x] Confirm the existing focused classifier regression test is present in host_argument_test.go. It covers root unavailable/replaced, permission denied, generic PathError I/O failure, and missing immutable frame classification; its execution result is still outstanding.
+- [x] Confirm Linux uses directory-relative open with O_NOFOLLOW|O_NONBLOCK and rejects non-regular files; Windows uses a pinned directory handle and rejects reparse points; the portable implementation checks Lstat/opened-file identity and revalidates the directory pathname identity.
+- [ ] Follow-up design item: assess whether the Go 1.26 portable fallback should use os.OpenRoot/root-relative operations to pin the directory against pathname replacement. This would not by itself provide a portable no-follow/nonblocking open primitive, so it must not be described as eliminating symlink/FIFO races. No code change made without platform-specific tests and Go 1.26 verification.
+- [ ] Outstanding: run TestClassifyMutationReceiptFrameReadErrorPreservesOperationalFailures; run gofmt and focused/full tests with Go 1.26; validate the portable build/test on at least one non-Linux/non-Windows target. This session has no local Go execution and performed no Go formatting/build/test.
+- Verification boundary: static review only; no new production defect established. P001 remains 60%; P002 remains 75%. CI/Actions remain excluded.
