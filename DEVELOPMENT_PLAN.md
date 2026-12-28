@@ -1,3 +1,20 @@
+## 2026-12-28 — ParamArray cross-entry-point audit; local execution still blocked
+
+- [x] Reconfirm `main` HEAD before this entry: `0321b668c66436f759272ac6755ff0719b54b379`; no other branch was checked out or modified.
+- [x] Reconfirm `go.mod` declares Go 1.26 and retains `golang.org/x/sys v0.28.0`.
+- [x] Audit `internal/interpreter/argument_binding_plan.go`: source and Host inputs share the same slot planner; declaration integrity, positional/named ordering, duplicate assignment, named-argument rejection for ParamArray procedures, omitted-element sentinel handling, and trailing omitted-element rejection occur before source expression evaluation.
+- [x] Audit `internal/interpreter/argument_binding_execute.go`: execution recomputes and compares the plan before evaluating arguments; omitted ParamArray positions are skipped without evaluation; supplied variadic expressions are evaluated once in input order and packed once.
+- [x] Audit `internal/interpreter/argument_binding_preflight.go` and the existing ParamArray tests: both variadic sentinels are excluded from fixed required-parameter assignment; regression coverage is consolidated in `internal/interpreter/procedure_paramarray_evaluation_order_test.go` and `internal/runtime/paramarray_test.go`, without creating test files.
+- [x] Re-attempt repository checkout through Bash in the available runner. `go version` reports `go1.23.2 linux/amd64`; `git clone --depth=1 --branch main` exits 128 because `github.com` cannot be resolved. No project Go command can be run from this runner.
+- [ ] Obtain the requested Windows Git Bash toolchain diagnostic from the actual development checkout (executable resolution, Go 1.26, GOROOT/GOTOOLDIR, GOENV/GOFLAGS/GOCACHE, standard-library `go list` probe). Do not run more project test variants until this preflight is clean.
+- [ ] After preflight succeeds, run the focused receipt-publication and recovery-gate cancellation regressions, then focused ParamArray interpreter/runtime tests, then the full suite. Preserve Bash exit codes and raw output.
+
+Assessment: this pass found no new source-level defect in the shared ParamArray binding path and therefore made no speculative production/test edit. This is a static audit, not runtime validation. P001 remains 60% in progress; P002 remains 75% blocked pending a valid local Go 1.26 execution. No CI/Actions results were consulted or used.
+
+Correction to the preceding continuation note: the current `main` HEAD for this entry is `0321b668c66436f759272ac6755ff0719b54b379`, not `ecce23df7a9e439e8e5525db721ed6ec6ac905b4`; the latter was the parent commit observed before the documentation-only commit.
+
+---
+
 ## 2026-12-28 — Continue receipt-publication verification; local checkout unavailable
 
 - [x] Reconfirm the repository default branch and current target: `main`, HEAD `ecce23df7a9e439e8e5525db721ed6ec6ac905b4`.
