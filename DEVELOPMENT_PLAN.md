@@ -16756,3 +16756,12 @@ Progress remains evidence-based: P001 — 60%, 进行中 (the user reports `go v
 - [x] Add TestClassifyMutationReceiptFrameReadErrorPreservesOperationalFailures to the existing host_argument_test.go, including missing-frame corruption behavior.
 - [ ] Run the new classifier test and the receipt regression group with Bash on Go 1.26; run gofmt and inspect the final diff. The user-reported passing tests predate this change and do not validate the new implementation.
 - Verification boundary: source/test/plan changes are committed to remote main through GitHub. No local Go compilation, gofmt, or tests are claimed in this session. P001 remains 60%; P002 remains 75% pending Go 1.26 and cross-platform verification. CI/Actions remain excluded.
+
+## 2026-12-28 — Receipt Journal regression confirmation and read-path re-audit
+
+- [x] Record the user-reported Bash result: TestFileMutationReceiptStoreRejectsDuplicateJSONFields, TestFileMutationReceiptStoreValidatesEntireJournalHistory, TestFileMutationReceiptStoreMultiProcessTerminalRace, and TestFileMutationReceiptStoreConcurrentCompetingTerminalTransitions all passed with exit code 0 using -count=1 -v -timeout=180s.
+- [x] Re-inspect the latest receipt journal read path and platform-specific bounded readers. Linux opens entries relative to a verified directory descriptor with O_NOFOLLOW/O_NONBLOCK and rejects non-regular files; Windows opens relative to the directory handle and rejects directory/reparse-point entries; the portable fallback performs Lstat, post-open identity comparison, and directory-handle identity revalidation.
+- [x] Reconfirm that versions are sorted and checked for contiguous numbering before the journal history is replayed, and each immutable frame is bounded before JSON decoding.
+- [ ] Execute TestClassifyMutationReceiptFrameReadErrorPreservesOperationalFailures and the updated receipt regression group on the user's Go 1.26 Bash environment. The four reported passing tests predate the error-classification change and do not validate it.
+- [ ] Run gofmt and the cross-platform portable-reader regression on a non-Linux/non-Windows target. Do not mark those checks complete until actual command results are supplied.
+- Verification boundary: no source change was justified by this static re-audit; avoid speculative changes to immutable journal ordering. Remote main remains the sole development branch. P001 remains 60%; P002 remains 75% pending the outstanding Go 1.26 and cross-platform verification. CI/Actions remain excluded.
