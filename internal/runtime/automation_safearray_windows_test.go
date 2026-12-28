@@ -2586,9 +2586,9 @@ func TestNativeAutomationSafeArrayTransferRetriesPendingVariantCleanup(t *testin
 }
 
 func TestNativeAutomationSafeArrayTransferHandsOffDestructionToVariantClear(t *testing.T) {
-	oldCreate, oldDestroy, oldClear := safeArrayCreateCall, safeArrayDestroyCall, variantClearCall
+	oldCreate, oldDestroy, oldPut, oldClear := safeArrayCreateCall, safeArrayDestroyCall, safeArrayPutElementCall, variantClearCall
 	defer func() {
-		safeArrayCreateCall, safeArrayDestroyCall, variantClearCall = oldCreate, oldDestroy, oldClear
+		safeArrayCreateCall, safeArrayDestroyCall, safeArrayPutElementCall, variantClearCall = oldCreate, oldDestroy, oldPut, oldClear
 	}()
 
 	const pointer = uintptr(0xabc400)
@@ -2597,6 +2597,13 @@ func TestNativeAutomationSafeArrayTransferHandsOffDestructionToVariantClear(t *t
 	safeArrayDestroyCall = func(got uintptr) uintptr {
 		if got != pointer { t.Fatalf("SafeArrayDestroy pointer=%#x, want %#x", got, pointer) }
 		destroyCalls++
+		return 0
+	}
+	// BuildNativeAutomationSafeArray must not pass the synthetic pointer to
+	// the real oleaut32 SafeArrayPutElement implementation.
+	safeArrayPutElementCall = func(got uintptr, indices unsafe.Pointer, value unsafe.Pointer) uintptr {
+		if got != pointer { t.Fatalf("SafeArrayPutElement pointer=%#x, want %#x", got, pointer) }
+		if indices == nil || value == nil { t.Fatal("SafeArrayPutElement received nil arguments") }
 		return 0
 	}
 	variantClearCall = func(raw unsafe.Pointer) uintptr {
