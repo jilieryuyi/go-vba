@@ -17541,6 +17541,31 @@ func TestFileRecoveryLeaseReceiptPublicationPropagatesPublisherError(t *testing.
 	if calls != 1 {
 		t.Fatalf("publisher calls=%d; want exactly 1", calls)
 	}
+
+	// Both the publisher failure and the gate-close failure must remain
+	// discoverable when the publication callback has already failed.
+	gateCloseErr := errors.New("injected receipt publication gate close failure")
+	store.closeGate = func(file *os.File) error {
+		if err := file.Close(); err != nil {
+			return err
+		}
+		return gateCloseErr
+	}
+	combinedPublisherErr := errors.New("injected second receipt publisher failure")
+	err = store.PublishReceiptWithActiveRecoveryLease(
+		context.Background(), request, token, epoch,
+		func() error {
+			calls++
+			return combinedPublisherErr
+		},
+	)
+	if !errors.Is(err, combinedPublisherErr) || !errors.Is(err, gateCloseErr) {
+		t.Fatalf("combined publication error=%v; want publisher and gate-close errors", err)
+	}
+	if calls != 2 {
+		t.Fatalf("publisher calls after combined failure=%d; want exactly 2", calls)
+	}
+	store.closeGate = nil
 }
 
 
