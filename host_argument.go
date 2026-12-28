@@ -1193,7 +1193,7 @@ func (t *publicHostArgumentTransactionAdapter) retainPendingDependentStageCleanu
 	token, registerErr := t.registerCleanupTokenLocked(hostCleanupOwnerDependentStage)
 	var linkErr error
 	if token != nil && prerequisite != nil && t.cleanupDependencies != nil {
-		if err := t.cleanupDependencies.AddCleanupDependency(prerequisite, token); err != nil {
+		if err := t.cleanupDependencies.AddCleanupDependency(token, prerequisite); err != nil {
 			linkErr = fmt.Errorf("link Host clone rollback to dependent Stage snapshot: %w", err)
 			t.cleanupDependencyErr = errors.Join(t.cleanupDependencyErr, linkErr)
 		}
