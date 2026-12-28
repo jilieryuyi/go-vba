@@ -11,6 +11,9 @@ import (
 // Platforms with native directory-relative APIs should provide a platform
 // implementation; this fallback retains the existing pathname-based checks.
 func readRecoveryEpochFileAtRecoveryRoot(root string, expected os.FileInfo, name string) ([]byte, error) {
+	if err := validateHostArgumentTransactionStoreEntryName(name); err != nil {
+		return nil, err
+	}
 	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(root, expected); err != nil {
 		return nil, err
 	}
