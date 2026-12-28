@@ -16084,3 +16084,16 @@ Progress remains evidence-based: P001 — 60%, 进行中; P002 — 75%, 阻塞�
 - [ ] With the toolchain verified, run the focused cancellation test, then adjacent recovery-gate tests and the full Bash test suite; retain actual exit codes and raw output.
 
 Static review only; no Go test was executed in this GitHub-only session and no production/test source was changed. P001 remains 60% in progress; P002 remains 75% blocked pending local execution evidence. CI/Actions remain ignored.
+
+
+## 2026-12-28 — Continue static review and correct branch inventory
+
+- [x] Re-fetch `go.mod` from `main`: module directive remains `go 1.26`; `golang.org/x/sys v0.28.0` is unchanged.
+- [x] Re-fetch the latest commit list: current observed `main` HEAD is `642f7ef443efed169a68b508b1e8565b4da957d0`.
+- [x] Re-run repository branch inventory. The repository currently exposes `main` and an existing `test/gosub-three-level-loop-boundaries` branch. Correction to the previous handoff: it was inaccurate to say that `main` was the only branch. This continuation did not create, checkout, update, or merge the other branch; all writes in this workflow continue to target `main` only.
+- [x] Re-read the complete recovery-gate acquisition and lease `Acquire` / `Release` paths around the reported regression. The local semaphore reference count is incremented/decremented under the registry mutex; cancellation while queued drops the reference without consuming the semaphore token; a gate owner returns the token and drops its reference in `Close`.
+- [x] Re-read the regression test's synchronization helper. It closes the custom context only after the acquisition path evaluates `Done()`, which makes the queued-cancellation branch deterministic rather than relying on a timing sleep.
+- [ ] Still require the actual Windows Git Bash diagnostic output. Without it, no local Go test, build, race test, or Windows behavior is verified; keep P001 at 60% and P002 at 75%.
+- [ ] After the diagnostic preflight succeeds, execute the focused cancellation regression and adjacent recovery-gate tests before the full suite. Preserve raw stdout/stderr and the true process exit code.
+
+This is a source-level review only. No production or test source changed and no Go command was executed. CI/Actions remain out of scope.
