@@ -16938,3 +16938,15 @@ Progress remains evidence-based: P001 — 60%, 进行中 (the user reports `go v
 - [ ] Run the descriptor-relative FIFO regression on a supported Unix target and confirm FIFO creation did not skip: `go test . -run '^TestUnixTransactionStoreReaderRejectsFIFOWithoutBlocking$' -count=1 -v -timeout=30s`.
 - [ ] Keep cross-compilation of AIX/ppc64, Solaris/amd64, Darwin, and BSD plus native execution where available outstanding; these receipt journal results do not establish platform reader build/runtime coverage.
 - Verification boundary: only the four exact tests above are user-reported as passing (exit 0). No inference is made about the omitted receipt integrity tests, portable reader tests, FIFO regression, full suite, or cross-builds. CI/Actions remain excluded.
+
+
+## 2026-12-28 — Receipt journal remaining-test review
+
+- [x] Reinspect the current receipt-store implementation and the three outstanding test bodies before changing production code.
+- [x] Confirm the duplicate-key regression covers duplicate envelope keys, duplicate nested receipt keys, and case-aliased nested keys; the decoder rejects ambiguous JSON before decoding the typed envelope.
+- [x] Confirm the full-history regression corrupts the first immutable journal frame after creating a valid two-version history, then requires both `Load` and a subsequent `Save` to reject the corrupted history.
+- [x] Confirm the in-process competing-terminal regression opens two independent store instances, races distinct terminal states, requires exactly one winner and one conflict, and verifies the persisted journal has contiguous versions `[1 2]`.
+- [x] Reinspect `Save`: it validates the complete existing journal before selecting the next version, publishes with no-replace semantics, checks a competing published frame for byte-identical idempotency, and completes directory sync after publication even if the caller context is cancelled. No production change is justified by this review alone.
+- [ ] Run the three outstanding receipt tests together on the Go 1.26 checkout with Bash: `go test . -run '^(TestFileMutationReceiptStoreRejectsDuplicateJSONFields|TestFileMutationReceiptStoreValidatesEntireJournalHistory|TestFileMutationReceiptStoreConcurrentCompetingTerminalTransitions)$' -count=1 -v -timeout=180s`.
+- [ ] After that result, continue the native portable-reader positive/symlink tests and supported-Unix FIFO nonblocking test; record GOOS/GOARCH and skips, then resume target cross-compilation.
+- Verification boundary: this entry records source/test inspection only, not execution. No new test pass, compile result, or cross-platform support is claimed. CI/Actions remain excluded.
