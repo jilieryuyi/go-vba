@@ -3,6 +3,7 @@
 package govba
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
@@ -13,7 +14,7 @@ import (
 // then links it into place without replacement. Both names are resolved
 // relative to one verified directory descriptor, so replacing the configured
 // root pathname cannot redirect publication into another directory.
-func publishRecoveryLeaseMarkerAtRoot(root string, expected os.FileInfo, tempName, finalName string, data []byte) error {
+func publishRecoveryLeaseMarkerAtRoot(root string, expected os.FileInfo, tempName, finalName string, data []byte) (retErr error) {
 	for _, name := range []string{tempName, finalName} {
 		if err := validateHostArgumentTransactionStoreEntryName(name); err != nil {
 			return err
@@ -27,7 +28,11 @@ func publishRecoveryLeaseMarkerAtRoot(root string, expected os.FileInfo, tempNam
 	if err != nil {
 		return err
 	}
-	defer dir.Close()
+	defer func() {
+		if closeErr := dir.Close(); closeErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: close recovery marker root directory after publication: %w", closeErr))
+		}
+	}()
 	dirInfo, err := dir.Stat()
 	if err != nil {
 		return fmt.Errorf("govba: inspect opened recovery marker root before publication: %w", err)
