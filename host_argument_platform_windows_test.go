@@ -2063,12 +2063,24 @@ func TestWindowsPinnedDirectoryCloseStages(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(root, name), want, 0600); err != nil {
 			t.Fatal(err)
 		}
-		t.Log("stage: read recovery epoch through production pinned-root reader")
-		got, err := readRecoveryEpochFileAtRecoveryRoot(root, identity, name)
+		got, err := readRecoveryEpochFileAtRecoveryRootWithClose(
+			root, identity, name,
+			func(file *os.File) error {
+				t.Log("stage: close production recovery epoch child handle")
+				err := file.Close()
+				t.Log("stage: production recovery epoch child close returned")
+				return err
+			},
+			func(dir *os.File) error {
+				t.Log("stage: close production recovery epoch parent handle")
+				err := dir.Close()
+				t.Log("stage: production recovery epoch parent close returned")
+				return err
+			},
+		)
 		if err != nil {
 			t.Fatalf("read recovery epoch through pinned root: %v", err)
 		}
-		t.Log("stage: production recovery epoch reader returned after child and directory closes")
 		if !bytes.Equal(got, want) {
 			t.Fatalf("recovery epoch bytes=%v, want %v", got, want)
 		}
