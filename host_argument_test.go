@@ -35046,6 +35046,18 @@ func TestStaleRecoveryLeaseAuditDecoderRejectsAmbiguousJSON(t *testing.T) {
 			data: strings.Replace(valid, `,"verification":"verified"`, "", 1),
 		},
 		{
+			name: "missing domain",
+			data: strings.Replace(valid, `"domain":"domain",`, "", 1),
+		},
+		{
+			name: "missing operation identity",
+			data: strings.Replace(valid, `"operation_id":"operation",`, "", 1),
+		},
+		{
+			name: "missing fingerprint",
+			data: strings.Replace(valid, `"fingerprint":"fingerprint",`, "", 1),
+		},
+		{
 			name: "invalid marker digest",
 			data: strings.Replace(valid, strings.Repeat("a", 64), "digest", 1),
 		},
@@ -35060,6 +35072,10 @@ func TestStaleRecoveryLeaseAuditDecoderRejectsAmbiguousJSON(t *testing.T) {
 		{
 			name: "invalid timestamp",
 			data: strings.Replace(valid, "2026-12-28T00:00:00Z", "not-a-time", 1),
+		},
+		{
+			name: "zero timestamp",
+			data: strings.Replace(valid, "2026-12-28T00:00:00Z", "0001-01-01T00:00:00Z", 1),
 		},
 		{
 			name: "noncanonical timestamp offset",
