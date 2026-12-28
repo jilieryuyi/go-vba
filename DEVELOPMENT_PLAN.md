@@ -16706,3 +16706,12 @@ Progress remains evidence-based: P001 — 60%, 进行中 (the user reports `go v
 - [x] Validate the complete receipt envelope with the existing nested-object duplicate-key scanner before decoding. Ambiguous input now fails closed as `ErrHostArgumentTransactionMutationReceiptCorrupt`.
 - [x] Add focused regressions in the existing `host_argument_test.go` for duplicate envelope keys, duplicate nested receipt keys, and case-aliased nested keys.
 - [ ] Run `go test . -run '^(TestFileMutationReceiptStoreRejectsDuplicateJSONFields|TestFileMutationReceiptStoreValidatesEntireJournalHistory|TestFileMutationReceiptStoreMultiProcessTerminalRace|TestFileMutationReceiptStoreConcurrentCompetingTerminalTransitions)$' -count=1 -v -timeout=180s` with Bash on Go 1.26, then run the broader receipt/WAL groups. Source and test edits are committed, but runtime tests and gofmt have not been run in this GitHub-only environment. Do not mark runtime verification complete; CI/Actions remain excluded.
+
+
+## 2026-12-28 — Diagnose interrupted local synchronization and re-audit receipt reads
+
+- [x] Classify the reported `git pull` failure (`Send failure: Connection was aborted`) as a transport failure before merge; it provides no evidence of a source conflict or Go regression.
+- [x] Reconfirm remote `main` currently ends at `7bbd3ffaa48dbbbb4961c24062dedb3a83a8290b`, and `go.mod` targets Go 1.26. The prior strict receipt JSON decoder and its three duplicate/case-alias regressions are present remotely.
+- [x] Re-audit receipt journal version enumeration, complete-history replay, no-replace publication, idempotent collision handling, post-publication directory sync, and Linux/Windows directory-relative store reads. No new source defect was established from this static review; avoid speculative production edits.
+- [ ] Restore the local checkout with a non-destructive `git fetch origin main` (HTTP/1.1 and one concurrent request may be used as a transport diagnostic), inspect `git status` and both local/remote HEADs, then fast-forward only if the worktree is clean and histories permit it. Do not use reset/clean or overwrite local changes.
+- [ ] On the synchronized Go 1.26 checkout, run the duplicate-JSON receipt test and adjacent journal history/concurrency tests, then the previously listed WAL crash/fencing group using Bash. Runtime verification remains pending; this GitHub-only session cannot execute the user's local Bash or Go toolchain. CI/Actions remain excluded.
