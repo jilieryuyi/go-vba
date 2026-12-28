@@ -29322,6 +29322,9 @@ func TestHostArgumentTransactionRegistryWALCompactCheckpointEmptyBaseline(t *tes
 		t.Fatal(err)
 	}
 	defer wal.Close()
+	// Compact checkpoint remains fail-closed by default; this test explicitly
+	// opts into the recovery-qualified path like the other compaction tests.
+	wal.compactCheckpointEnabled = true
 	sequence, err := wal.CompactCheckpoint()
 	if err != nil {
 		t.Fatalf("compact empty WAL: %v", err)
