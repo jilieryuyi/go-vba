@@ -15653,3 +15653,24 @@ If the checkout is behind, update it to the latest `main` first, preserving any 
 - [ ] Re-run the focused test against the verified current revision.
 - [ ] No Go tests were executed in this GitHub-only session.
 - [x] CI/Actions remain ignored.
+
+
+## 2026-12-28 — Fix recovery lease gate cancellation panic
+
+### Failure evidence and root cause
+- [x] Record the local panic from `TestMutationBatchRecoveryLeaseCancellationWhileWaitingForGateDoesNotLeakWaiter`: nil-pointer dereference in `FileHostArgumentTransactionMutationBatchRecoveryLeaseStore.Acquire`.
+- [x] Trace the panic to the test-only `observedDoneContext`: it overrode `Done()` but inherited `Err()` from `context.Background()`. After its custom Done channel closed, Err still returned nil, violating the `context.Context` contract.
+- [x] Confirm the gate wait cancellation branch could consequently return `(nil, nil)`; Acquire then dereferenced the nil gate.
+
+### Changes
+- [x] Implement `Err()` on `observedDoneContext`, returning `context.Canceled` once its custom Done channel closes.
+- [x] Harden both gate cancellation branches: if a custom Context closes Done but incorrectly returns nil from Err, return `context.Canceled` rather than the invalid `(nil, nil)` result.
+- [ ] Run `go test . -run '^TestMutationBatchRecoveryLeaseCancellationWhileWaitingForGateDoesNotLeakWaiter$' -count=1 -v` on the affected Windows checkout.
+- [ ] Run adjacent recovery gate/lease tests, then `go test ./... -count=1 -timeout=300s`.
+- [ ] Confirm the waiter is removed, the semaphore is reusable, and subsequent Acquire/Release succeeds.
+
+### Progress
+- P001 — Go toolchain / test diagnostics: 60%, 进行中; the new panic is classified as a malformed test Context plus a missing defensive invariant in the gate helper. Earlier cache diagnostics remain independently pending.
+- P002 — Interpreter / ParamArray and recent regression verification: 75%, 进行中; this recovery-lease regression is corrected in source, but Windows runtime verification remains pending.
+
+The source and test changes are committed directly to `main`. This GitHub-only session cannot execute Bash or Go tests, so runtime verification is not claimed. CI/Actions remain ignored.
