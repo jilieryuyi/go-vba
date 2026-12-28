@@ -19834,9 +19834,22 @@ func TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover(t *testi
 		t.Fatalf("durable receipt state=%q epoch=%d; want applied epoch 2", got.State, got.RecoveryFencingEpoch)
 	}
 	// The predecessor's stale handle must refuse to remove the successor's
-	// marker. The verified stale cleanup already removed its own marker.
-	if err := firstLease.Release(); err == nil {
-		t.Fatal("predecessor Release unexpectedly accepted a successor marker")
+	// marker with the precise fencing error. Also compare the durable marker
+	// bytes so this test detects accidental replacement, not only absence.
+	successorMarkerPath := leases.leasePath(request)
+	successorMarkerBefore, err := os.ReadFile(successorMarkerPath)
+	if err != nil {
+		t.Fatalf("read successor marker before predecessor Release: %v", err)
+	}
+	if err := firstLease.Release(); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
+		t.Fatalf("predecessor Release error = %v; want stale-epoch fencing error", err)
+	}
+	successorMarkerAfter, err := os.ReadFile(successorMarkerPath)
+	if err != nil {
+		t.Fatalf("read successor marker after predecessor Release: %v", err)
+	}
+	if !bytes.Equal(successorMarkerAfter, successorMarkerBefore) {
+		t.Fatal("predecessor Release changed the successor's durable lease marker")
 	}
 	if err := leases.ValidateActiveRecoveryLease(ctx, request, secondToken, secondEpoch); err != nil {
 		t.Fatalf("predecessor release disturbed successor lease: %v", err)
