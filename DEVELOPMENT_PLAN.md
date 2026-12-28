@@ -15567,3 +15567,38 @@ Implementation commit: `7149d576c21bce82cfd3e4d451f51f0da65d661c`.
 | P002 — ParamArray and recent regression verification | 70% | 70% | 阻塞中; no project test execution evidence yet |
 
 No Go source changes are justified by this output. No Go tests were run in this GitHub-only session; no pass is claimed. CI/Actions remain ignored.
+
+
+---
+
+## 2026-12-28 — Classify unsafe existing recovery lease markers as owned
+
+### User-provided regression evidence
+
+- [x] Record the failing test `TestRecoveryLeaseMarkerReaderPortableRejectsSymlink` in `host_argument_platform_nonlinux_test.go:217`.
+- [x] The failure occurred during `Acquire`: the test expected `ErrHostArgumentTransactionMutationBatchRecoveryOwned`, but Windows returned the more specific low-level error that the marker was not a regular non-reparse file.
+- [x] Trace the path through `Acquire` and the Windows root-relative marker reader. Windows correctly rejects the reparse-point entry; the mismatch was the public error classification in `Acquire`, which propagated the low-level inspection error instead of classifying an existing but unsafe marker as occupied/owned.
+- [x] Preserve the security check. Do not follow, read through, replace, or remove the symlink/reparse point.
+
+### Implementation
+
+- [x] Change `FileHostArgumentTransactionMutationBatchRecoveryLeaseStore.Acquire` so any existing marker that cannot be safely inspected fails closed with `ErrHostArgumentTransactionMutationBatchRecoveryOwned`.
+- [x] Preserve both the ownership sentinel and the underlying inspection error in the returned error chain.
+- [x] Keep the change in the existing recovery-lease implementation file; no new source or test file was added.
+- [x] Commit directly to `main`: `d5fe038ee25eb9eec25917a0f2c3c6bbb8d3b9aa`.
+
+### Progress and verification
+
+| Task | Previous progress | Current progress | Status |
+|---|---:|---:|---|
+| P001 — Go toolchain / test diagnostics | 60% | 60% | 进行中; isolated-cache comparison and original-cache disappearance cause remain pending |
+| P002 — Interpreter / ParamArray and recent regressions | 70% | 75% | 进行中; the recovery-marker error-classification regression is fixed in source, but focused Windows/non-Linux and full-suite execution remain pending |
+
+- [x] Static control-flow review confirms that `os.ErrNotExist` still permits acquisition to proceed, while every other marker-inspection failure now fails closed as recovery-owned.
+- [ ] Run `go test ./... -run '^TestRecoveryLeaseMarkerReaderPortableRejectsSymlink$' -count=1` on the affected Windows checkout.
+- [ ] Run the focused recovery lease marker tests, then the affected package and full suite.
+- [ ] Confirm that the symlink itself and its target remain unchanged after the rejected acquisition.
+- [ ] No Go tests were executed in this GitHub-only session; no test pass is claimed.
+- [x] CI/Actions were not inspected and remain explicitly ignored.
+
+The source change addresses the observed mismatch without weakening Windows reparse-point rejection. If the focused test exposes another failure, preserve its complete output and investigate that next; do not treat this source-level correction as runtime verification. CI/Actions ignored.
