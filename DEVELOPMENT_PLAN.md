@@ -4,10 +4,35 @@ This section is the single active checklist. Dated entries below are retained as
 
 ## Environment gate
 
-- [x] Remote default branch is `main`; this iteration's production changes are committed directly to `main` as `ce77997b6ca478cb5c0413b385fd827e724ffebb` and `d325b96a96071196fea983c255dccecefac09a2f`.
+- [x] Remote default branch is `main`; all implementation and plan changes in this iteration are committed directly to `main`. The existing `test/gosub-three-level-loop-boundaries` branch was left untouched.
 - [x] `go.mod` declares Go 1.26.
-- [ ] Obtain a Bash checkout on Go 1.26. The available execution environment has no project checkout, reports Go 1.23.2 linux/amd64, and cannot resolve `github.com`; project tests and cross-builds cannot validly run here.
-- [ ] Validate the new Unix receipt reader on Go 1.26 across the supported Unix targets; no local test command has been run in this iteration.
+- [x] User-reported `git pull` output shows `origin/main` advanced from `047853314` to `c4a4fe2d5` and reports a fast-forward update, although the command exceeded the 50-second timeout. Treat the fetch/update as having made progress; do not blindly repeat pull or assume its final local status.
+- [ ] Inspect the user's actual local `git status` and current branch after the timed-out pull before any further local Git operation. The assistant execution container has no repository checkout, reports Go 1.23.2 linux/amd64, and cannot run this Go 1.26 module locally.
+- [ ] Run the receipt and recovery-epoch regression suites and the Unix target cross-build matrix under Go 1.26. No project test, vet, or cross-build was run in this iteration.
+
+## Active task ledger
+
+| ID | Priority | Module | Status | Progress |
+|---|---|---|---|---:|
+| P001 | P1 | Local toolchain / Git validation | 阻塞中 | 25% |
+| P002 | P1 | Receipt Journal readers | 进行中 | 80% |
+| P003 | P1 | Recovery Epoch reader | 进行中 | 80% |
+
+- **P001 — Restore a verifiable local Go 1.26 Bash environment.** Goal: inspect the post-timeout local branch/worktree without overwriting user changes and execute project validation. Acceptance: local branch is confirmed as `main`; worktree ownership is understood; Go 1.26 is available; relevant tests and builds report real Bash exit codes. Blocker: the current assistant container is not a repository checkout and has Go 1.23.2 only. User's pull output indicates a fast-forward was attempted/applied, but the local final state still needs confirmation.
+- **P002 — Harden Receipt Journal reads on Unix.** Goal: reject symlink/special-file substitution without blocking while retaining bounded frame validation. Acceptance: Linux and portable Unix regular-file, symlink, FIFO, frame-boundary and corruption tests pass; Unix cross-builds pass. Implementation and regression tests are present; runtime validation remains outstanding.
+- **P003 — Harden Recovery Epoch reads on Unix.** Goal: open the epoch entry relative to a verified directory descriptor, reject final-component symlinks and special files without blocking, and retain the nine-byte corruption-detection bound. Acceptance: regular-file, symlink, FIFO, nine-byte-bound and epoch high-water tests pass on supported Unix targets; cross-builds pass. Implementation and targeted regression tests are present; runtime validation remains outstanding.
+
+Progress snapshot: 3 active tasks; 0 completed, 2 in progress, 1 blocked; mean task progress 62%; most recent implementation iteration 2026-12-28. Progress is implementation-stage only; no task is marked complete until runtime acceptance tests pass.
+
+## 2026-12-28 — Harden portable Unix Recovery Epoch reads
+
+- [x] Re-read the current portable epoch fallback and confirm it still performs pathname-based checks before a potentially blocking open; the fallback read cap is applied only after open succeeds.
+- [x] Add `host_argument_transaction_mutation_batch_recovery_epoch_read_unix.go`: open the verified store directory, compare its descriptor identity with the expected root, then use `unix.Openat(O_RDONLY|O_CLOEXEC|O_NOFOLLOW|O_NONBLOCK)`; reject non-regular descriptors before reading at most nine bytes.
+- [x] Narrow `host_argument_transaction_mutation_batch_recovery_epoch_read_fallback.go` so the Unix implementation owns AIX, Darwin, DragonFly, FreeBSD, NetBSD, OpenBSD, and Solaris targets while Linux and Windows keep their existing specialized implementations.
+- [x] Add `host_argument_transaction_mutation_batch_recovery_epoch_read_unix_test.go` covering regular-file reads and the nine-byte bound, symlink rejection, and nonblocking FIFO rejection. The test uses the existing x/sys Unix dependency; no unrelated production abstraction was introduced.
+- [ ] Run the new Unix epoch tests, receipt reader tests, epoch high-water/corruption tests, and Go 1.26 cross-builds on all affected targets. No Bash test command ran because this execution container has no checkout and only Go 1.23.2.
+- Verification boundary: source edits were committed to `main`; implementation and tests have not been compiled or executed here. Do not report tests as passing. CI/Actions were not inspected.
+
 
 ## 2026-12-28 — Implement nonblocking Unix receipt journal open
 
