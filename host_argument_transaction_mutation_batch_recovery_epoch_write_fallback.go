@@ -11,7 +11,7 @@ import (
 	"os"
 )
 
-func incrementRecoveryEpochAtRoot(root string, expected os.FileInfo, request HostArgumentTransactionOperationRequest, syncDirectory func(string) error) (uint64, error) {
+func incrementRecoveryEpochAtRoot(root string, expected os.FileInfo, request HostArgumentTransactionOperationRequest, syncDirectory func(string) error) (epoch uint64, retErr error) {
 	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(root, expected); err != nil {
 		return 0, err
 	}
@@ -40,14 +40,46 @@ func incrementRecoveryEpochAtRoot(root string, expected os.FileInfo, request Hos
 	if err != nil {
 		return 0, fmt.Errorf("govba: create recovery fencing epoch temp file: %w", err)
 	}
+
 	tmpPath := tmp.Name()
-	cleanup := func() { _ = tmp.Close(); _ = os.Remove(tmpPath) }
-	if err := tmp.Chmod(0600); err != nil { cleanup(); return 0, err }
-	if err := writeAll(tmp, encoded); err != nil { cleanup(); return 0, err }
-	if err := tmp.Sync(); err != nil { cleanup(); return 0, err }
-	if err := tmp.Close(); err != nil { _ = os.Remove(tmpPath); return 0, err }
-	if err := os.Rename(tmpPath, path); err != nil { _ = os.Remove(tmpPath); return 0, err }
-	if syncDirectory == nil { syncDirectory = syncWALSnapshotDirectory }
-	if err := syncDirectory(root); err != nil { return 0, err }
+	closed := false
+	published := false
+	defer func() {
+		if !published {
+			if !closed {
+				if closeErr := tmp.Close(); closeErr != nil {
+					retErr = errors.Join(retErr, fmt.Errorf("govba: close unpublished recovery epoch temp file: %w", closeErr))
+				}
+			}
+			if removeErr := os.Remove(tmpPath); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
+				retErr = errors.Join(retErr, fmt.Errorf("govba: remove unpublished recovery epoch temp file: %w", removeErr))
+			}
+		}
+	}()
+
+	if err := tmp.Chmod(0600); err != nil {
+		return 0, fmt.Errorf("govba: set recovery epoch temp file permissions: %w", err)
+	}
+	if err := writeAll(tmp, encoded); err != nil {
+		return 0, fmt.Errorf("govba: write recovery epoch temp file: %w", err)
+	}
+	if err := tmp.Sync(); err != nil {
+		return 0, fmt.Errorf("govba: sync recovery epoch temp file: %w", err)
+	}
+	if err := tmp.Close(); err != nil {
+		closed = true
+		return 0, fmt.Errorf("govba: close recovery epoch temp file before publish: %w", err)
+	}
+	closed = true
+	if err := os.Rename(tmpPath, path); err != nil {
+		return 0, fmt.Errorf("govba: publish recovery epoch file: %w", err)
+	}
+	published = true
+	if syncDirectory == nil {
+		syncDirectory = syncWALSnapshotDirectory
+	}
+	if err := syncDirectory(root); err != nil {
+		return 0, fmt.Errorf("govba: persist recovery epoch directory entry: %w", err)
+	}
 	return next, nil
 }
