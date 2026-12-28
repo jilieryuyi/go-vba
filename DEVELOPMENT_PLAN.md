@@ -15462,3 +15462,61 @@ No Go source or test code was changed in this iteration. This entry supersedes s
 Implementation commit: `fcb54a6a7934826f94d937248d2e8baa81989468`.
 
 The change removes a startup dependency on PowerShell's resolution of the `RuntimeInformation` type. It does not establish the cause of the reported Go test exit 1. Continue P001 only after obtaining raw diagnostic stage output; continue P002 when local test execution is available. CI/Actions ignored.
+
+
+---
+
+## 2026-12-28 — Diagnose reported Go test failure: missing GOCACHE archives
+
+### Evidence received from the affected Windows checkout
+
+The user supplied the output from `go test ./... -json -timeout=300s`. The earliest visible errors are package-loading / vet import failures, not failed Go test cases:
+
+- `internal/godebug`: `vet.exe` cannot import `internal/bisect`; opening a hashed archive under `D:\\gocache` fails with “The system cannot find the file specified”.
+- `internal/reflectlite`: `vet.exe` cannot import `internal/abi`; the corresponding hashed cache path is missing.
+- `os`: cannot import `slices`; another hashed cache archive under `D:\\gocache` is missing.
+- `reflect`: cannot import `internal/abi`, followed by standard-library internal type/member errors (`Common`, `Type`, `Len`, etc.). These are consistent with cascading errors after a required import archive cannot be read; they are not evidence by themselves of a project source defect.
+
+### Diagnosis
+
+- [x] Classified the immediate failure as missing/unreadable Go build-cache artifacts under the effective `D:\\gocache` path.
+- [x] Distinguished package/vet import failures from actual `TestXxx` failures: the supplied output contains package-level errors and no demonstrated failing test case.
+- [x] Identified the most useful discriminator: rerun the exact command with a newly created, empty `GOCACHE`, without deleting or modifying the existing cache.
+- [ ] Confirm whether a fresh cache completes the full suite: pending user-side execution.
+- [ ] If a fresh cache passes, investigate why entries disappeared from the original cache (external cleanup, antivirus/quarantine, filesystem/storage issue, permissions, or concurrent cache manipulation). The supplied excerpt does not identify which actor or mechanism removed the files.
+
+### Diagnostic tooling change
+
+- [x] Updated `scripts/diagnose-go-tests.ps1` to classify matching missing-cache-archive errors in captured stage output.
+- [x] Added `FAILURE_CLASS=GO_BUILD_CACHE_ARTIFACT_MISSING`, the affected stages, original GOCACHE path, and a targeted next-check hint to `diagnostic-summary.txt`.
+- [x] Kept the change in the existing diagnostic script; no additional files created.
+- [ ] Execute the updated PowerShell diagnostic script on the affected Windows machine: pending.
+
+### Task progress
+
+| Task | Previous progress | Current progress | Status |
+|---|---:|---:|---|
+| P001 — Go toolchain / test diagnostics | 30% | 55% | 进行中; missing cache artifacts identified from raw output, fresh-cache confirmation and underlying deletion mechanism pending |
+| P002 — ParamArray and recent regression verification | 70% | 70% | 阻塞中; local Go tests remain unverified |
+
+### Exact safe confirmation command
+
+In the affected Windows PowerShell session, preserve the existing `D:\\gocache` and run sequentially:
+
+```powershell
+$env:GOCACHE = Join-Path $env:TEMP ("go-vba-clean-cache-" + [guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Force -Path $env:GOCACHE | Out-Null
+go env GOCACHE
+go test ./... -json -timeout=300s
+```
+
+This creates an isolated empty cache and leaves the old cache untouched. Do not run multiple builds concurrently against the suspect cache during this check. If this command passes, that strongly confirms the original cache was incomplete/corrupt; it does not yet explain why. If it fails, preserve the first package-level error and the new cache path for the next diagnosis. Do not use `-vet=off` as a purported fix: the missing import artifacts can also affect ordinary compilation.
+
+### Verification boundary
+
+- User-provided test output is the evidence for the cache diagnosis.
+- Repository-side script change was committed, but cannot be executed from the GitHub API session.
+- No Go test pass is claimed; no local Go command was run here.
+- CI/Actions remain ignored.
+
+Implementation commit: `e7c2329cfe57c2827e8c5fa724a38a2ee0c14388`.
