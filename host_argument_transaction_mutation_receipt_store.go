@@ -309,9 +309,9 @@ func (s *FileHostArgumentTransactionMutationReceiptStore) Save(ctx context.Conte
 	}
 	if publishErr != nil {
 		if errors.Is(publishErr, os.ErrExist) {
-						existing, readErr := readHostArgumentTransactionStoreFile(s.root, s.rootIdentity, filepath.Base(target))
+						existing, readErr := readHostArgumentTransactionStoreFileLimited(s.root, s.rootIdentity, filepath.Base(target), hostArgumentTransactionMutationReceiptMaxFrameBytes)
 			if readErr != nil {
-				return fmt.Errorf("govba: read concurrent receipt: %w", readErr)
+				return fmt.Errorf("%w: read concurrent receipt: %v", ErrHostArgumentTransactionMutationReceiptCorrupt, readErr)
 			}
 			if string(existing) == string(encoded) {
 				return s.syncRoot()
