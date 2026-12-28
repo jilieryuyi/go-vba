@@ -25,7 +25,7 @@ func removeRecoveryEntryAtRoot(root string, expected os.FileInfo, name string, e
 // The hook is invocation-scoped for deterministic root/entry replacement
 // tests. It runs after the initial pathname metadata check and before the
 // descriptor-relative open.
-func removeRecoveryEntryAtRootWithOpenHook(root string, expected os.FileInfo, name string, expectedData []byte, afterLstat func() error) error {
+func removeRecoveryEntryAtRootWithOpenHook(root string, expected os.FileInfo, name string, expectedData []byte, afterLstat func() error) (retErr error) {
 	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(root, expected); err != nil {
 		return err
 	}
@@ -37,7 +37,11 @@ func removeRecoveryEntryAtRootWithOpenHook(root string, expected os.FileInfo, na
 	if err != nil {
 		return err
 	}
-	defer dir.Close()
+	defer func() {
+		if closeErr := dir.Close(); closeErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: close recovery marker root directory after removal: %w", closeErr))
+		}
+	}()
 	dirInfo, err := dir.Stat()
 	if err != nil {
 		return fmt.Errorf("govba: inspect opened recovery marker root before removal: %w", err)
