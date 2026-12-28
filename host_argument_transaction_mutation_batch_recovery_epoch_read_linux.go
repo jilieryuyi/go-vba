@@ -3,6 +3,7 @@
 package govba
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -14,7 +15,7 @@ import (
 // opened directory descriptor. The descriptor is checked against the identity
 // captured by the store before any child entry is opened. A concurrent rename
 // of the pathname cannot redirect this operation to a replacement directory.
-func readRecoveryEpochFileAtRecoveryRoot(root string, expected os.FileInfo, name string) ([]byte, error) {
+func readRecoveryEpochFileAtRecoveryRoot(root string, expected os.FileInfo, name string) (data []byte, retErr error) {
 	if name == "" || name == "." || name == ".." || filepath.Base(name) != name {
 		return nil, fmt.Errorf("govba: invalid recovery epoch entry name")
 	}
@@ -22,7 +23,11 @@ func readRecoveryEpochFileAtRecoveryRoot(root string, expected os.FileInfo, name
 	if err != nil {
 		return nil, err
 	}
-	defer dir.Close()
+	defer func() {
+		if closeErr := dir.Close(); closeErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: close recovery epoch root directory: %w", closeErr))
+		}
+	}()
 	openedDir, err := dir.Stat()
 	if err != nil {
 		return nil, err
@@ -36,7 +41,11 @@ func readRecoveryEpochFileAtRecoveryRoot(root string, expected os.FileInfo, name
 		return nil, err
 	}
 	file := os.NewFile(uintptr(fd), name)
-	defer file.Close()
+	defer func() {
+		if closeErr := file.Close(); closeErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: close recovery epoch file: %w", closeErr))
+		}
+	}()
 	var stat syscall.Stat_t
 	if err := syscall.Fstat(fd, &stat); err != nil {
 		return nil, err
