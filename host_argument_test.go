@@ -15871,6 +15871,15 @@ func (c *observedDoneContext) Done() <-chan struct{} {
 	return c.done
 }
 
+func (c *observedDoneContext) Err() error {
+	select {
+	case <-c.done:
+		return context.Canceled
+	default:
+		return nil
+	}
+}
+
 func TestMutationBatchRecoveryLeaseCancellationWhileWaitingForGateDoesNotLeakWaiter(t *testing.T) {
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
 	if err != nil {
