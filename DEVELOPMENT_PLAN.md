@@ -8,7 +8,7 @@ This section is the single active checklist. Dated entries below are retained as
 - [x] `go.mod` declares Go 1.26.
 - [x] User-reported `git pull` output shows `origin/main` advanced from `047853314` to `c4a4fe2d5` and reports a fast-forward update, although the command exceeded the 50-second timeout. Treat the fetch/update as having made progress; do not blindly repeat pull or assume its final local status.
 - [ ] Inspect the user's actual local `git status` and current branch after the timed-out pull before any further local Git operation. The assistant execution container has no repository checkout, reports Go 1.23.2 linux/amd64, and cannot run this Go 1.26 module locally.
-- [ ] Run the receipt and recovery-epoch regression suites and the Unix target cross-build matrix under Go 1.26. No project test, vet, or cross-build was run in this iteration.
+- [ ] Re-run the user-reported full test command and the receipt/recovery-epoch regression suites, then execute the Unix target cross-build matrix under Go 1.26. The user supplied a package compile failure caused by a duplicate test declaration; the duplicate was removed in commit `709cc75`, but the rerun has not yet been performed.
 
 ## Active task ledger
 
@@ -23,6 +23,14 @@ This section is the single active checklist. Dated entries below are retained as
 - **P003 — Harden Recovery Epoch reads on Unix.** Goal: open the epoch entry relative to a verified directory descriptor, reject final-component symlinks and special files without blocking, and retain the nine-byte corruption-detection bound. Acceptance: regular-file, symlink, FIFO, nine-byte-bound and epoch high-water tests pass on supported Unix targets; cross-builds pass. Implementation and targeted regression tests are present; runtime validation remains outstanding.
 
 Progress snapshot: 3 active tasks; 0 completed, 2 in progress, 1 blocked; mean task progress 62%; most recent implementation iteration 2026-12-28. Progress is implementation-stage only; no task is marked complete until runtime acceptance tests pass.
+
+## 2026-12-28 — Fix duplicate portable receipt symlink test declaration
+
+- [x] Record the user-reported `go test ./... -json -timeout=300s` compile failure: `TestPortableReceiptJournalReaderRejectsSymlink` was declared both in `host_argument_test.go` and `host_argument_transaction_mutation_receipt_read_other_test.go`; package compilation stopped before running tests (zero failing test cases).
+- [x] Keep the existing cross-platform symlink regression in `host_argument_test.go` (it skips Linux, where the portable pathname reader is not used).
+- [x] Remove only the duplicate declaration from `host_argument_transaction_mutation_receipt_read_other_test.go`; retain its regular-file and directory rejection coverage.
+- [ ] Re-run `go test ./... -json -timeout=300s` under the project's Go 1.26 toolchain and inspect the full JSON output for subsequent compile/runtime failures. The fix is committed remotely, but no local Bash execution is available in this assistant container.
+- Verification boundary: this resolves the specific duplicate symbol visible in the supplied compiler diagnostic by source inspection; it is not a test pass. CI/Actions were not inspected.
 
 ## 2026-12-28 — Harden portable Unix Recovery Epoch reads
 
