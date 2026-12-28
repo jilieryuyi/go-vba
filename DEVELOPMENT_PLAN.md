@@ -16089,7 +16089,7 @@ Static review only; no Go test was executed in this GitHub-only session and no p
 ## 2026-12-28 — Continue static review and correct branch inventory
 
 - [x] Re-fetch `go.mod` from `main`: module directive remains `go 1.26`; `golang.org/x/sys v0.28.0` is unchanged.
-- [x] Re-fetch the latest commit list: current observed `main` HEAD is `642f7ef443efed169a68b508b1e8565b4da957d0`.
+- [x] Re-fetch the commit list before this documentation update: observed `main` HEAD was `642f7ef443efed169a68b508b1e8565b4da957d0`; this entry is then committed on `main` as `6885a4c4496c1f000853295e15c12f42331a1f64`.
 - [x] Re-run repository branch inventory. The repository currently exposes `main` and an existing `test/gosub-three-level-loop-boundaries` branch. Correction to the previous handoff: it was inaccurate to say that `main` was the only branch. This continuation did not create, checkout, update, or merge the other branch; all writes in this workflow continue to target `main` only.
 - [x] Re-read the complete recovery-gate acquisition and lease `Acquire` / `Release` paths around the reported regression. The local semaphore reference count is incremented/decremented under the registry mutex; cancellation while queued drops the reference without consuming the semaphore token; a gate owner returns the token and drops its reference in `Close`.
 - [x] Re-read the regression test's synchronization helper. It closes the custom context only after the acquisition path evaluates `Done()`, which makes the queued-cancellation branch deterministic rather than relying on a timing sleep.
