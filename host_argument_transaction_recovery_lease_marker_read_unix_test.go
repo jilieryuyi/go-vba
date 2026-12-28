@@ -301,3 +301,75 @@ func TestUnixRecoveryLeaseMarkerPublishRejectsReplacedRootIdentity(t *testing.T)
 		t.Fatalf("replacement root was modified: %v", statErr)
 	}
 }
+
+func TestUnixRecoveryLeaseMarkerRemovalRejectsSymlinkSubstitutionAfterLstat(t *testing.T) {
+	root := t.TempDir()
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const name = "marker.json"
+	path := filepath.Join(root, name)
+	target := filepath.Join(root, "outside.json")
+	payload := []byte(`{"token":"original"}`)
+	outside := []byte(`{"token":"outside"}`)
+	if err := os.WriteFile(path, payload, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(target, outside, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	err = removeRecoveryEntryAtRootWithOpenHook(root, rootInfo, name, payload, func() error {
+		if err := os.Remove(path); err != nil {
+			return err
+		}
+		return os.Symlink(target, path)
+	})
+	if err == nil {
+		t.Fatal("removal accepted a symlink substituted after the initial lstat")
+	}
+	if got, readErr := os.ReadFile(target); readErr != nil || !bytes.Equal(got, outside) {
+		t.Fatalf("symlink target changed: data=%q err=%v", got, readErr)
+	}
+	info, statErr := os.Lstat(path)
+	if statErr != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("substituted symlink was unexpectedly removed: info=%v err=%v", info, statErr)
+	}
+}
+
+func TestUnixRecoveryLeaseMarkerRemovalRejectsFIFOSubstitutionWithoutBlocking(t *testing.T) {
+	root := t.TempDir()
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const name = "marker.json"
+	path := filepath.Join(root, name)
+	payload := []byte(`{"token":"original"}`)
+	if err := os.WriteFile(path, payload, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	done := make(chan error, 1)
+	go func() {
+		done <- removeRecoveryEntryAtRootWithOpenHook(root, rootInfo, name, payload, func() error {
+			if err := os.Remove(path); err != nil {
+				return err
+			}
+			return unix.Mkfifo(path, 0600)
+		})
+	}()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Fatal("removal accepted a FIFO substituted after the initial lstat")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("removal blocked while opening a substituted FIFO")
+	}
+	info, statErr := os.Lstat(path)
+	if statErr != nil || info.Mode()&os.ModeNamedPipe == 0 {
+		t.Fatalf("substituted FIFO was unexpectedly removed: info=%v err=%v", info, statErr)
+	}
+}
