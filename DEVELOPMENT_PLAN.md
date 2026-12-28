@@ -16717,10 +16717,12 @@ Progress remains evidence-based: P001 — 60%, 进行中 (the user reports `go v
 - [ ] On the synchronized Go 1.26 checkout, run the duplicate-JSON receipt test and adjacent journal history/concurrency tests, then the previously listed WAL crash/fencing group using Bash. Runtime verification remains pending; this GitHub-only session cannot execute the user's local Bash or Go toolchain. CI/Actions remain excluded.
 
 
-## 2026-12-28 — Receipt journal input-size hardening review
+## 2026-12-28 — Receipt journal input-size hardening
 
-- [x] Re-inspect receipt journal decoding, complete-history replay, and platform-specific file reads (Linux, Windows, and portable fallback).
-- [x] Confirm receipt journal reads currently use unbounded `io.ReadAll` in the platform readers. The JSON scanner enforces nesting depth and duplicate-key rejection, but those checks occur only after the complete file has been read into memory.
-- [ ] Define and document a conservative maximum serialized receipt-frame size, enforce it before/while reading on every supported platform (including the standalone receipt reader if still used), and return `ErrHostArgumentTransactionMutationReceiptCorrupt` for oversized journal frames.
-- [ ] Add focused oversized-frame tests in the existing `host_argument_test.go`, covering the shared store read path and boundary values. Run gofmt and the focused suite with Bash on Go 1.26 before marking this hardening complete.
-- [ ] Local synchronization and runtime verification remain pending; this GitHub-only session cannot execute local Bash/Go. Do not treat CI/Actions as evidence.
+- [x] Re-inspect receipt journal decoding, complete-history replay, and platform-specific file reads (Linux, Windows, and portable fallback); confirm that the previous readers used unbounded `io.ReadAll`.
+- [x] Set a 16 MiB maximum serialized receipt-frame size and enforce it while reading, using a limit-plus-one read so the boundary is unambiguous.
+- [x] Apply the limit to the shared receipt-store read path on Linux (directory-relative `openat`), Windows (directory-handle-relative native open), and the portable fallback. Preserve the existing unrestricted shared reader for non-receipt store formats.
+- [x] Apply the same bound to the standalone platform-specific receipt journal readers. Oversized standalone frames return `ErrHostArgumentTransactionMutationReceiptCorrupt`; the store path wraps oversized-read failures in the same sentinel.
+- [x] Add regressions to the existing `host_argument_test.go`: store-level oversized frame rejection, exact 16 MiB acceptance at the bounded-reader layer, and 16 MiB + 1 rejection.
+- [ ] Run `gofmt` and the focused Go 1.26 Bash tests on the synchronized local checkout; then run the receipt journal and WAL regression groups. This GitHub-only session cannot execute local Bash/Go, so runtime verification is not complete. Ignore CI/Actions.
+- [ ] Local synchronization remains pending after the previously reported interrupted Git transport; inspect local status and HEAD before any fast-forward. Do not reset/clean or overwrite local work.
