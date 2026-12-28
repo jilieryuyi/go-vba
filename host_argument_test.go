@@ -35013,7 +35013,7 @@ func TestRecoveryLeaseReleaseRejectsTamperedStaleCleanupAudit(t *testing.T) {
 // durable ownership evidence from duplicate-key and permissive-decoder
 // ambiguities.
 func TestStaleRecoveryLeaseAuditDecoderRejectsAmbiguousJSON(t *testing.T) {
-	valid := `{"version":1,"domain":"domain","operation_id":"operation","fingerprint":"fingerprint","marker_sha256":"digest","verification":"verified","recorded_at":"2026-12-28T00:00:00Z"}`
+	valid := `{"version":1,"domain":"domain","operation_id":"operation","fingerprint":"fingerprint","marker_sha256":"` + strings.Repeat("a", 64) + `","verification":"verified","recorded_at":"2026-12-28T00:00:00Z"}`
 	if _, err := decodeHostArgumentTransactionStaleRecoveryLeaseAudit([]byte(valid)); err != nil {
 		t.Fatalf("decode valid audit: %v", err)
 	}
@@ -35036,6 +35036,34 @@ func TestStaleRecoveryLeaseAuditDecoderRejectsAmbiguousJSON(t *testing.T) {
 		{
 			name: "trailing JSON",
 			data: valid + ` {}`,
+		},
+		{
+			name: "unsupported version",
+			data: strings.Replace(valid, `"version":1`, `"version":2`, 1),
+		},
+		{
+			name: "missing required verification",
+			data: strings.Replace(valid, `,"verification":"verified"`, "", 1),
+		},
+		{
+			name: "invalid marker digest",
+			data: strings.Replace(valid, strings.Repeat("a", 64), "digest", 1),
+		},
+		{
+			name: "noncanonical uppercase marker digest",
+			data: strings.Replace(valid, strings.Repeat("a", 64), strings.Repeat("A", 64), 1),
+		},
+		{
+			name: "empty verification",
+			data: strings.Replace(valid, `"verification":"verified"`, `"verification":"  "`, 1),
+		},
+		{
+			name: "invalid timestamp",
+			data: strings.Replace(valid, "2026-12-28T00:00:00Z", "not-a-time", 1),
+		},
+		{
+			name: "noncanonical timestamp offset",
+			data: strings.Replace(valid, "2026-12-28T00:00:00Z", "2026-12-28T00:00:00+00:00", 1),
 		},
 	}
 	for _, tt := range tests {
