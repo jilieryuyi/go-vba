@@ -16014,3 +16014,60 @@ No production or test source changes were made. This GitHub-only session cannot 
 ### Progress
 - P001 — Go toolchain / test diagnostics: 60%, 进行中; the repository now declares Go 1.26, but local executable/GOROOT/cache verification remains outstanding.
 - P002 — Interpreter / ParamArray and recent regression verification: 75%, blocked until the focused test can compile and execute.
+
+
+## 2026-12-28 — Resume iteration: verify main and Go 1.26 handoff
+
+- [x] Confirm the only repository branch returned by the branch inspection is `main`; no development branch was created.
+- [x] Inspect the latest repository commits. Current observed `main` HEAD: `208ff5f407c3b01ce91c76340eb3243deca9721a` (`docs: record Go 1.26 module requirement`), following `61b21445e150eb06baa446f6bd946267351b094e` (`build: require Go 1.26`).
+- [x] Re-fetch `go.mod`: the committed module directive is `go 1.26`; `golang.org/x/sys v0.28.0` remains unchanged.
+- [x] Re-fetch this plan and confirm the unresolved highest-priority blocker is still P001: local Go executable / GOROOT / GOENV / GOCACHE consistency has not been diagnosed. P002 remains blocked because the recovery-lease cancellation regression and prior interpreter regressions have not reached reliable local test execution.
+- [ ] Obtain the complete read-only Bash environment report below from the same checkout that produced the failures. Do not run more project tests until the selected Go toolchain and standard-library package resolution are verified.
+- [ ] After the environment is consistent, run the focused recovery-lease cancellation test, then the relevant package tests and full suite; preserve each command's actual exit code and complete output.
+- [ ] Reassess P001/P002 progress only from the resulting local evidence; do not infer test success from remote source inspection.
+
+Required diagnostic (run from Git Bash in the repository root):
+
+```bash
+set -u
+printf '%s\\n' '--- checkout ---'
+git branch --show-current
+git rev-parse HEAD
+git status --short
+
+printf '%s\\n' '--- Go executable resolution ---'
+type -a go
+command -v go
+where.exe go 2>/dev/null || true
+printf 'PATH=%s\\n' "$PATH"
+
+printf '%s\\n' '--- selected Go toolchain ---'
+go version
+go env GOROOT GOTOOLDIR GOENV GOFLAGS GOCACHE GOPATH GOTOOLCHAIN GOOS GOARCH
+
+goroot="$(go env GOROOT)"
+printf 'GOROOT=%s\\n' "$goroot"
+for rel in src/errors src/bytes src/reflect src/internal/goos src/internal/chacha8rand src/internal/asan src/unicode/utf8 src/crypto/internal/rand src/encoding; do
+  if [ -d "$goroot/$rel" ]; then
+    printf 'PRESENT %s\\n' "$goroot/$rel"
+  else
+    printf 'MISSING %s\\n' "$goroot/$rel"
+  fi
+done
+
+printf '%s\\n' '--- standard-library package probe ---'
+set +e
+go list -e -f '{{.ImportPath}} | {{.Dir}} | {{.Error}}' errors bytes reflect internal/goos
+probe_exit=$?
+printf 'go list exit=%s\\n' "$probe_exit"
+exit 0
+```
+
+Once the above probe succeeds consistently, use an explicitly printed, newly created isolated `GOCACHE` for the compile-only check (`go test -run '^$' . -timeout=60s`); preserve the existing cache. Then run:
+
+```bash
+go test . -run '^TestMutationBatchRecoveryLeaseCancellationWhileWaitingForGateDoesNotLeakWaiter$' -count=1 -v -timeout=60s
+go test ./... -count=1 -json -timeout=300s
+```
+
+Progress remains evidence-based: P001 — 60%, 进行中; P002 — 75%, 阻塞中. No production or test source change is justified by the current evidence. This GitHub-only inspection cannot execute the required local Bash commands or inspect the Windows toolchain, so no local test pass is claimed. CI/Actions are not inspected or used as a signal.
