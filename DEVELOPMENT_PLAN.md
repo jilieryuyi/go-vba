@@ -745,3 +745,16 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [x] Review `windowsTransactionStoreNTStatusError` and the relative `NtCreateFile` error path to ground the not-exist assertion in the implementation.
 - [ ] Run `go test . -run '^TestWindowsRecoveryEpochReaderCloseErrors$' -count=1 -v -timeout=60s` on Windows, then the pinned-directory stage probe, receipt retry regression, and full suite.
 - Validation: remote diff/source inspection only. No local test or gofmt execution is available in this session; this test remains unverified until run on Windows. CI/Actions remain excluded.
+
+## 2026-12-28 — Resume iteration and reconcile remote main with available Bash environment
+
+- [x] Recheck the remote branch search for the repository: the matching development branch is `main`; no branch was created, switched, or modified during this inspection.
+- [x] Recheck recent commits. Remote `main` is at `30113a453c6169d5fc0954dd79fb3bf8e72bcbcd` (`docs: record Windows epoch open cleanup coverage`), following the Windows Recovery Epoch child-open cleanup regression commit `edc98e634790604f9a9af9b45d6c86c1dbaef166`.
+- [x] Re-read the active task ledger and the latest implementation notes. P001 remains the highest-priority active task; P002/P003/P004 remain implemented but not runtime-accepted.
+- [x] Reinspect the Unix Recovery Epoch reader and its consolidated test file. Confirmed pinned-root identity validation, descriptor-relative `Openat`, `O_NOFOLLOW|O_NONBLOCK`, regular-file validation, a nine-byte read cap, and FIFO/symlink/boundary regression cases. This is source review, not execution evidence.
+- [x] Reinspect the Unix Recovery Lease Marker removal path. Confirmed descriptor-relative opens and `Unlinkat`, plus the documented final same-name replacement window between identity recheck and unlink.
+- [x] Reinspect the Windows Recovery Epoch reader and its close-error helper. Confirmed child-before-parent close order, joined close errors, callback validation, and the missing-child cleanup regression in the latest commit.
+- [ ] Obtain the user's actual local `git status --short --branch` and `git rev-parse HEAD` after the earlier timed-out pull. The available execution container is at `/`, has no checkout of this repository, and therefore cannot establish the user's local worktree state.
+- [ ] Run project tests and cross-builds under Go 1.26. The available Bash environment reports `go1.23.2 linux/amd64`, while `go.mod` requires Go 1.26; do not run or report project tests as valid under this incompatible toolchain.
+- [ ] Continue P001 by reconciling the user's Go 1.26.5 Windows Git Bash checkout and collecting the exact targeted test output for the Windows close-stage probe, close-error regression, receipt retry regression, and full suite. Then continue the independent Unix runtime/cross-build acceptance for P002/P003/P004.
+- Validation: Bash environment inspection confirmed no repository checkout and Go 1.23.2. Remote GitHub source/commit inspection only; no project test, gofmt, or cross-build was executed. No production source change is claimed. CI/Actions were not inspected.
