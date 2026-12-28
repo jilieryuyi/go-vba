@@ -20313,6 +20313,7 @@ func TestClassifyMutationReceiptFrameReadErrorPreservesOperationalFailures(t *te
 		{name: "root replaced", err: ErrHostArgumentTransactionStoreRootReplaced, want: ErrHostArgumentTransactionStoreRootReplaced},
 		{name: "permission denied", err: os.ErrPermission, want: os.ErrPermission},
 		{name: "device I/O failure", err: &os.PathError{Op: "open", Path: "receipt", Err: deviceIOErr}, want: deviceIOErr},
+		{name: "wrapped device I/O failure", err: fmt.Errorf("read frame: %w", &os.PathError{Op: "open", Path: "receipt", Err: deviceIOErr}), want: deviceIOErr},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			got := classifyHostArgumentTransactionMutationReceiptFrameReadError(3, test.err)
@@ -20326,6 +20327,9 @@ func TestClassifyMutationReceiptFrameReadErrorPreservesOperationalFailures(t *te
 	}
 	if got := classifyHostArgumentTransactionMutationReceiptFrameReadError(3, os.ErrNotExist); !errors.Is(got, ErrHostArgumentTransactionMutationReceiptCorrupt) {
 		t.Fatalf("missing immutable frame error = %v; want receipt corruption", got)
+	}
+	if got := classifyHostArgumentTransactionMutationReceiptFrameReadError(3, &os.PathError{Op: "open", Path: "receipt", Err: os.ErrNotExist}); !errors.Is(got, ErrHostArgumentTransactionMutationReceiptCorrupt) {
+		t.Fatalf("missing immutable frame PathError = %v; want receipt corruption", got)
 	}
 }
 
