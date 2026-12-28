@@ -3,6 +3,7 @@
 package govba
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -18,7 +19,7 @@ func readHostArgumentTransactionStoreFile(root string, expected os.FileInfo, nam
 	return readHostArgumentTransactionStoreFileLimited(root, expected, name, 0)
 }
 
-func readHostArgumentTransactionStoreFileLimited(root string, expected os.FileInfo, name string, maxBytes int64) ([]byte, error) {
+func readHostArgumentTransactionStoreFileLimited(root string, expected os.FileInfo, name string, maxBytes int64) (data []byte, retErr error) {
 	if err := validateHostArgumentTransactionStoreEntryName(name); err != nil {
 		return nil, err
 	}
@@ -26,14 +27,22 @@ func readHostArgumentTransactionStoreFileLimited(root string, expected os.FileIn
 	if err != nil {
 		return nil, err
 	}
-	defer dir.Close()
+	defer func() {
+		if closeErr := dir.Close(); closeErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: close transaction store directory: %w", closeErr))
+		}
+	}()
 
 	fd, err := unix.Openat(int(dir.Fd()), name, unix.O_RDONLY|unix.O_CLOEXEC|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, fmt.Errorf("govba: open transaction store entry %q relative to pinned directory: %w", name, err)
 	}
 	file := os.NewFile(uintptr(fd), name)
-	defer file.Close()
+	defer func() {
+		if closeErr := file.Close(); closeErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: close transaction store entry %q: %w", name, closeErr))
+		}
+	}()
 
 	info, err := file.Stat()
 	if err != nil {
