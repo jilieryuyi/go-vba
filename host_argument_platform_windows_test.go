@@ -2033,6 +2033,11 @@ func TestWindowsRecoveryEpochReaderCloseErrors(t *testing.T) {
 	}); err == nil {
 		t.Fatal("reader accepted a missing file close operation")
 	}
+	if _, err := readRecoveryEpochFileAtRecoveryRootWithClose(root, identity, name, func(file *os.File) error {
+		return file.Close()
+	}, nil); err == nil {
+		t.Fatal("reader accepted a missing directory close operation")
+	}
 }
 
 // TestWindowsPinnedDirectoryCloseStages isolates the parent-directory close
