@@ -19,7 +19,7 @@
 
 - [x] Record the user-reported Go 1.26.5 Windows run: `go test . -run '^(TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary|TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover)$' -count=1 -v -timeout=120s` passed; both tests executed and passed, exit 0.
 - [x] Confirm the paired regressions cover stale-owner rejection at the atomic host mutation boundary and rejection of the previous receipt-store owner after Lease takeover. This is focused regression evidence only, not full root-package acceptance.
-- [ ] Run the complete root package on the user's Go 1.26.5 Windows environment: `go test . -count=1 -timeout=300s`. Preserve full verbose failure details if it fails; if the outer command wrapper times out, split by stable test-name prefixes and retain exact exit codes.
+- [x] Run the complete root package on the user's Go 1.26.5 Windows environment: `go test . -count=1 -timeout=300s`; the latest user-reported run completed in 100.294s and failed with the four regressions recorded in the active reconciliation entry. The next step is the focused regression group, not another blind full-suite retry.
 - [ ] After the root package passes, run `go test ./... -count=1 -timeout=300s`; diagnose any failure by package and named test rather than inferring from focused passes.
 - Validation boundary: the focused pass above is user-reported. The assistant environment has no repository checkout and only Go 1.23.2, so no local Go test, compile, or vet was run. CI/Actions were not inspected.
 
@@ -27,7 +27,7 @@
 
 - [x] Record the user-reported focused run: `go test . -run '^(TestFileRecoveryLeaseReceiptPublicationPropagatesPublisherError|TestRecoveryLeaseGateCloseErrorsPropagateFromValidationAndReceiptPublication)$' -count=1 -v -timeout=120s` passed (exit 0).
 - [x] Close the outstanding targeted retest recorded in the historical “Preserve combined receipt publication failures” entry: both publisher-error and gate-close-error propagation regressions are now reported passing together.
-- [ ] Continue with the complete root-package suite after the remaining focused regressions are reconciled; preserve full failure output and the Bash exit code if it fails or times out.
+- [x] Continue with the complete root-package suite after the remaining focused regressions were reconciled; the user-reported run completed in 100.294s but failed with four named regressions, now tracked in the active reconciliation entry.
 - Validation boundary: this result is user-reported. No local Bash test, compile, or vet was run in the assistant environment. CI/Actions were not inspected.
 
 ## 2026-12-29 — Record Unix Recovery Lease Marker focused test result
