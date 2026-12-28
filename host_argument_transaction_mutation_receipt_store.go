@@ -32,10 +32,12 @@ func readLimitedTransactionStoreFile(reader io.Reader, maxBytes int64) ([]byte, 
 }
 
 func readHostArgumentTransactionMutationReceiptFrame(reader io.Reader) ([]byte, error) {
-	data, err := io.ReadAll(io.LimitReader(reader, const hostArgumentTransactionMutationReceiptMaxFrameBytes int64 = 16 << 20+1))
-	if err != nil { return nil, fmt.Errorf("govba: read receipt journal: %w", err) }
-	if int64(len(data)) > const hostArgumentTransactionMutationReceiptMaxFrameBytes int64 = 16 << 20 {
-		return nil, fmt.Errorf("%w: receipt frame exceeds %d bytes", ErrHostArgumentTransactionMutationReceiptCorrupt, const hostArgumentTransactionMutationReceiptMaxFrameBytes int64 = 16 << 20)
+	data, err := io.ReadAll(io.LimitReader(reader, hostArgumentTransactionMutationReceiptMaxFrameBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("govba: read receipt journal: %w", err)
+	}
+	if int64(len(data)) > hostArgumentTransactionMutationReceiptMaxFrameBytes {
+		return nil, fmt.Errorf("%w: receipt frame exceeds %d bytes", ErrHostArgumentTransactionMutationReceiptCorrupt, hostArgumentTransactionMutationReceiptMaxFrameBytes)
 	}
 	return data, nil
 }
