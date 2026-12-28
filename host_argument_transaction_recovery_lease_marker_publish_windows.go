@@ -9,10 +9,6 @@ import (
 )
 
 // publishRecoveryLeaseMarkerAtRoot creates and syncs a private marker file,
-// links it into the final name without replacement, then removes the temporary
-// name. All namespace operations are relative to one verified directory handle.
-// Cleanup and close failures are retained by the shared publication protocol.
-// publishRecoveryLeaseMarkerAtRoot creates and syncs a private marker file,
 // then links it into the final name without replacement. Once that link
 // succeeds, the final marker is authoritative: failure to unlink the private
 // temp name is cleanup residue and must not make Acquire abandon a live lease.
