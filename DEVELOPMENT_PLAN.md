@@ -16460,3 +16460,18 @@ Execution-environment note for this continuation: the available isolated runner 
 
 
 - [x] Strengthen both cancellation regressions to assert that the descriptor returned by the opener is closed on cancellation, in addition to checking that the local gate can be acquired again. Test commit: `d8423950b3f0fa72b7d415c8cfedab63aee84908`.
+
+
+## 2026-12-28 — Resume WAL regression triage; Go executable responds
+
+- [x] Record the user's Bash result: `go version` exited 0. The version string was not included in the report, so this confirms the command ran but does not independently establish that the selected toolchain is Go 1.26.
+- [x] Confirm the repository module requirement remains `go 1.26`; no dependency change is needed.
+- [x] Re-check remote `main` source for the two reported deterministic assertion failures. The domain validator validates the original domain string (no `TrimSpace` before strict validation), committed in `214fbe6e9bcde0f5d8b40c76d6741b258dd3c732`. The fenced WAL transition refreshes the journal while holding the shared registry lock and checks `fencingEpoch != current.RecoveryFencingEpoch` before expected-state classification, committed in `bfc9b9ff05a8c3d0b367befca6e545ebcdb53930`.
+- [x] Confirm the current regression test explicitly leaves the old handle's cache at epoch 1, advances the second handle to epoch 2, and requires the old transition to return `ErrHostArgumentTransactionMutationReceiptStaleEpoch`. The current `main` implementation contains the corresponding stale-epoch-first check.
+- [x] Inspect `TestHostArgumentTransactionRegistryWALCheckpointTruncateFailureRecoversPublishedSnapshot`: it injects a truncate error, expects the WAL handle to become poisoned, closes it, then reopens the WAL and verifies the record from the published snapshot. The reported Windows stack is in relative directory-entry open (`NtCreateFile`) during WAL open, not in the injected truncate callback itself; the supplied stack is insufficient to identify why the native call is blocked.
+- [ ] On the Windows checkout, verify `git branch --show-current`, `git rev-parse HEAD`, `git status --short`, and compare local HEAD with `origin/main`. Preserve all local modifications; only fast-forward a clean, non-diverged `main`.
+- [ ] Confirm the checkout contains both fixes above before rerunning the exact whitespace and concurrent-fencing tests. If it does not, diagnose the source revision first rather than changing already-correct current-main code.
+- [ ] Run `TestHostArgumentTransactionRegistryWALCheckpointTruncateFailureRecoversPublishedSnapshot` alone with `-timeout=45s`; if it hangs, capture the complete goroutine dump and identify the goroutine that owns/uses the directory handle. Do not infer a deadlock from the truncated syscall stack.
+- [ ] Once the isolated cases run on the verified Go 1.26 checkout, run adjacent WAL checkpoint/recovery tests, then the full suite. Preserve Bash exit codes and full output.
+
+Progress remains evidence-based: P001 — 60%, 进行中 (the user reports `go version` succeeds, but the exact version and checkout identity are not yet supplied); P002 — 75%, 阻塞中 pending Windows runtime verification of WAL fencing/checkpoint behavior. No production or test source change is justified by this source review. No local Go tests were executed in this session. CI/Actions remain excluded.
