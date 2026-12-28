@@ -16030,36 +16030,36 @@ Required diagnostic (run from Git Bash in the repository root):
 
 ```bash
 set -u
-printf '%s\\n' '--- checkout ---'
+printf '%s\n' '--- checkout ---'
 git branch --show-current
 git rev-parse HEAD
 git status --short
 
-printf '%s\\n' '--- Go executable resolution ---'
+printf '%s\n' '--- Go executable resolution ---'
 type -a go
 command -v go
 where.exe go 2>/dev/null || true
-printf 'PATH=%s\\n' "$PATH"
+printf 'PATH=%s\n' "$PATH"
 
-printf '%s\\n' '--- selected Go toolchain ---'
+printf '%s\n' '--- selected Go toolchain ---'
 go version
 go env GOROOT GOTOOLDIR GOENV GOFLAGS GOCACHE GOPATH GOTOOLCHAIN GOOS GOARCH
 
 goroot="$(go env GOROOT)"
-printf 'GOROOT=%s\\n' "$goroot"
+printf 'GOROOT=%s\n' "$goroot"
 for rel in src/errors src/bytes src/reflect src/internal/goos src/internal/chacha8rand src/internal/asan src/unicode/utf8 src/crypto/internal/rand src/encoding; do
   if [ -d "$goroot/$rel" ]; then
-    printf 'PRESENT %s\\n' "$goroot/$rel"
+    printf 'PRESENT %s\n' "$goroot/$rel"
   else
-    printf 'MISSING %s\\n' "$goroot/$rel"
+    printf 'MISSING %s\n' "$goroot/$rel"
   fi
 done
 
-printf '%s\\n' '--- standard-library package probe ---'
+printf '%s\n' '--- standard-library package probe ---'
 set +e
 go list -e -f '{{.ImportPath}} | {{.Dir}} | {{.Error}}' errors bytes reflect internal/goos
 probe_exit=$?
-printf 'go list exit=%s\\n' "$probe_exit"
+printf 'go list exit=%s\n' "$probe_exit"
 exit 0
 ```
 
@@ -16071,3 +16071,16 @@ go test ./... -count=1 -json -timeout=300s
 ```
 
 Progress remains evidence-based: P001 — 60%, 进行中; P002 — 75%, 阻塞中. No production or test source change is justified by the current evidence. This GitHub-only inspection cannot execute the required local Bash commands or inspect the Windows toolchain, so no local test pass is claimed. CI/Actions are not inspected or used as a signal.
+
+
+## 2026-12-28 — Audit the recovery-gate cancellation regression and repair diagnostic command quoting
+
+- [x] Locate `TestMutationBatchRecoveryLeaseCancellationWhileWaitingForGateDoesNotLeakWaiter` in the existing root-level `host_argument_test.go`; keep the test with the existing root transaction tests rather than creating a new test file.
+- [x] Trace the test setup: an owner lease is acquired, the short-lived operation gate is held explicitly, and the contender is canceled while queued for the per-path local semaphore.
+- [x] Trace the cancellation branch in `acquireHostArgumentTransactionMutationBatchRecoveryGateWithOpener`: it drops the contender's registry reference and returns the context cancellation error; the gate owner's close path returns the semaphore token and drops its own reference.
+- [x] Confirm the reported command still has no assertion output establishing that the test body ran; prior output identifies Go standard-library package resolution / cache setup failures. Do not change production behavior based on a test process that fails before test execution.
+- [x] Correct the Git Bash diagnostic snippet in this plan: single-quoted Bash `printf` format strings now use a single backslash in `\\n` escapes, and the preserved Windows cache path is written as `D:\\gocache`. The previous doubled backslashes would print literal escape text instead of line breaks / a valid path.
+- [ ] Obtain the diagnostic output from the same Windows checkout, verify the selected Go 1.26 executable and matching GOROOT, and run the standard-library package probe.
+- [ ] With the toolchain verified, run the focused cancellation test, then adjacent recovery-gate tests and the full Bash test suite; retain actual exit codes and raw output.
+
+Static review only; no Go test was executed in this GitHub-only session and no production/test source was changed. P001 remains 60% in progress; P002 remains 75% blocked pending local execution evidence. CI/Actions remain ignored.
