@@ -20968,3 +20968,20 @@ go test . -run '(?i)^Test.*(cleanup|dependent|dependency|CloneTokenAfterReentran
 ```
 
 - Validation boundary: the no-tests-to-run result is user-reported. The test-name audit is based on the current `main` source. No Go tests were run by the assistant; CI/Actions were not inspected.
+
+
+
+## 2026-12-29 — Second cleanup regression command did not select tests
+
+- [x] Record the repeated user-reported result: `git pull --ff-only` succeeded and reported already up to date; `go test` exited successfully but again printed `testing: warning: no tests to run`.
+- [x] Confirm the command supplied by the user still used the old anchored expression `(?i)^(Test.(cleanup|dependent|dependency|CloneTokenAfterReentrant).)$`, not the corrected selector from the previous plan entry. This remains a selector mismatch, not a passing test run.
+- [ ] Execute the cleanup/dependency regression group using unanchored substring matching, which avoids assuming the test-name prefix or suffix shape.
+- Next user-side Bash validation command:
+  ```bash
+git pull --ff-only
+
+go test . -run '(?i)(cleanup|dependent|dependency|CloneTokenAfterReentrant)' -count=1 -v -timeout=240s
+```
+
+- [ ] Verify the output contains actual `=== RUN` entries and passing test results. Only then mark the adjacent regression group validated and widen to package-level tests.
+- Validation boundary: both no-tests-to-run results are user-reported. Test names were inspected in the current `main` source. No Go tests were run by the assistant; CI/Actions were not inspected.
