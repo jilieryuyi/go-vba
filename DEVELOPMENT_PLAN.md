@@ -70,9 +70,19 @@ This section is the single active checklist. Dated entries below are retained as
 - [x] Recheck build constraints before generalizing the WAL snapshot finding: `host_argument_transaction_registry_wal_fs_other.go` is selected only when the target is not Linux, Windows, Darwin, FreeBSD, OpenBSD, NetBSD, DragonFly, AIX, or Solaris. Darwin/BSD/AIX/Solaris have dedicated descriptor-relative snapshot readers; the pathname fallback finding must not be attributed to those targets.
 - [x] Confirm the recovery epoch reader fallback is broader (`!linux && !windows`) and therefore remains a separate, wider portability concern than the WAL snapshot fallback.
 - [x] Inspect the existing Unix receipt-journal FIFO regression in `host_argument_transaction_mutation_receipt_read_other_unix_test.go`: it uses a bounded wait and opens a FIFO writer after timeout to release a potentially blocked reader before failing. This is a useful cleanup pattern, but it is not a subprocess hard-timeout test and does not exercise WAL/epoch snapshot paths.
-- [ ] Identify the exact remaining GOOS values selecting the WAL `fs_other` implementation and choose a native FIFO-capable target (likely illumos) before adding a platform-specific regression; do not add a generic FIFO test to targets that cannot create FIFOs.
+- [x] Resolve the WAL `fs_other` target set using `go tool dist list` plus Go build-tag aliases: after Android→Linux, iOS→Darwin, and illumos→Solaris matching, the remaining targets are `js`, `plan9`, and `wasip1`. These do not provide a POSIX named-pipe test target; do not add an inapplicable FIFO regression to this fallback. Preserve deterministic regular-file replacement coverage instead.
 - [ ] For the broader epoch fallback, split Unix-like targets from non-Unix targets if introducing `O_NONBLOCK|O_NOFOLLOW` via `x/sys/unix`; preserve a portable implementation for targets without those flags and state its limits.
 - Validation status: build-tag and source inspection only; no Go 1.26 native test or cross-build executed. CI/Actions remain excluded.
+
+---
+
+## 2026-12-28 — Correct WAL fallback FIFO target assumptions
+
+- [x] Use Bash `go tool dist list` and `go help buildconstraint` to resolve implicit GOOS aliases: Android also matches Linux, iOS also matches Darwin, and illumos also matches Solaris.
+- [x] Derive the actual `host_argument_transaction_registry_wal_fs_other.go` target set from its build constraint: among the listed GOOS values, only `js`, `plan9`, and `wasip1` remain. The earlier suggestion to target illumos for this fallback was incorrect because illumos selects the Solaris implementation.
+- [x] Correct the active queue: do not add a POSIX FIFO regression to the WAL `fs_other` target set. Keep its deterministic regular-file replacement coverage; prioritize FIFO tests for the broader epoch fallback only on Unix-like targets that can create named pipes.
+- [ ] Split the epoch fallback by supported OS capability and add a FIFO-safe reader implementation for applicable Unix targets; retain an explicit conservative fallback for targets without the required open flags/APIs.
+- Validation boundary: only Go toolchain metadata/build-tag resolution was run under local Go 1.23.2. No repository checkout, project test, cross-build, or production edit. Go 1.26 environment gate remains open; CI/Actions excluded.
 
 ---
 
