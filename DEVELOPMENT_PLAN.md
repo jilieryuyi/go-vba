@@ -16573,3 +16573,15 @@ Progress remains evidence-based: P001 — 60%, 进行中 (the user reports `go v
 - [ ] If fast-forward repeatedly stalls after fetch, inspect git config --show-origin --get core.hooksPath, .git/hooks/post-merge, antivirus/sync-folder interference, and Git process activity; do not disable hooks or alter config without identifying the cause.
 - [ ] Once the checkout is reconciled with remote main, run the pending focused lease predecessor/missing-marker tests and the isolated Windows receipt journal corruption test. Continue WAL checkpoint/concurrent-reader/process-crash triage after those results.
 - No local Git commands or Go tests were executed in this assistant environment. CI/Actions remain excluded.
+
+
+## 2026-12-28 — Second reported fast-forward timeout (ccf3d8509 → bfc9b9ff)
+
+- [x] Record the user-reported Bash output: git pull exceeded the 50s wrapper deadline; fetch advanced origin/main from ccf3d8509 to bfc9b9ff0 and printed a Fast-forward summary for DEVELOPMENT_PLAN.md and host_argument_transaction_registry_wal_adapter.go (20 insertions, 1 deletion).
+- [x] Independently inspect GitHub main: its current head is 79292ff630228b12d35352a7b6fb159aa4d0461d, and GitHub compare confirms bfc9b9ff05a8c3d0b367befca6e545ebcdb53930 is an ancestor (11 commits behind, 0 ahead). The current remote history therefore contains the reported fast-forward target plus later commits; do not assume the user's local worktree reached the current remote head.
+- [x] Confirm the bfc9b9ff change in CompareAndTransitionWithFencingEpoch: after fingerprint validation, persisted fencing epoch is checked before expected state, so a stale predecessor is classified as stale even if the successor changed state.
+- [x] Confirm current remote main also contains later updates to host_argument_transaction_mutation_batch_recovery_lease.go; no local status or local HEAD can be inferred from GitHub's remote view.
+- [ ] On the user's Windows Git Bash checkout, run the non-destructive state capture before another sync: git status --short --branch; git rev-parse HEAD; git rev-parse origin/main; git log -5 --oneline --decorate; git diff --stat; and git diff --cached --stat. Preserve all existing modifications.
+- [ ] If the worktree is clean and HEAD equals bfc9b9ff, use a bounded git fetch origin followed by a separately bounded git merge --ff-only origin/main; do not repeat an unbounded git pull. If local HEAD differs or the worktree is dirty, inspect the status and diffs first and reconcile without reset/clean/force operations.
+- [ ] After local main is reconciled, run the pending Bash regressions for predecessor lease Release plus unexpected missing marker, then isolate TestFileMutationReceiptStoreDetectsJournalCorruption. Continue the WAL checkpoint, concurrent-reader, and process-crash diagnostics afterward.
+- No local Git command or Go test was executed in this assistant environment. This entry records the supplied pull output and independently verified remote refs only; it does not claim that the local fast-forward completed, nor that any pending test passed. CI/Actions remain excluded.
