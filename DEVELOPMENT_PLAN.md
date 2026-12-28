@@ -1,3 +1,21 @@
+## 2026-12-29 — Record compact-checkpoint fault-injection suite pass
+
+- [x] Record user-reported Windows / Go 1.26.5 result: `git pull --ff-only` completed with `Already up to date.`.
+- [x] Record user-reported result for `go test . -run '^TestHostArgumentTransactionRegistryWALCompactCheckpoint(PublishFailurePreservesHistory|PartialTruncateFailureRecovers|SyncFailureRecovers|RefreshesOtherOpenInstances|PublishFailureIsRetryable|TruncateFailureRecoversSnapshot|DirectorySyncFailureKeepsWALRecoverable)$' -count=1 -v -timeout=240s`: all seven selected tests passed.
+- [x] Close the fault-injection validation items for snapshot publication failure preserving history, partial truncate recovery, WAL sync failure recovery, cross-instance refresh, retry after publication failure, truncate failure recovery, and directory-sync failure recoverability.
+- [x] Re-inspect the remaining compact-checkpoint tests and identify five distinct cases not included in the preceding focused groups: concurrent compact serialization, invalid partial initial overlap rejection, commit-decision preservation across restart, validation of complete history before incomplete-tail repair, and concurrent append/compact convergence.
+- [ ] Run those five remaining compact/concurrency/recovery cases on Windows / Go 1.26.5 with the command below. Verify all five are present in output and pass.
+- [ ] If they pass, run the complete root-package suite with `go test . -count=1 -timeout=600s`; triage any failure by exact test and keep CI/Actions out of scope. Do not enable production compact checkpointing based only on focused test passes.
+- Next user-side Bash validation command:
+  ```bash
+git pull --ff-only
+
+go test . -run '^(TestHostArgumentTransactionRegistryWALConcurrentCompactCheckpointsSerialize|TestHostArgumentTransactionRegistryWALCompactCheckpointRejectsInvalidPartialInitialOverlap|TestHostArgumentTransactionRegistryWALCompactCheckpointPreservesCommitDecisionAcrossRestart|TestHostArgumentTransactionRegistryWALCompactValidatesHistoryBeforeRepairingIncompleteTail|TestHostArgumentTransactionRegistryWALConcurrentAppendAndCompactCheckpointConverge)$' -count=1 -v -timeout=240s
+```
+- Validation boundary: the seven passing tests are user-reported. No assistant-local Go tests were run; source and plan inspection used current `main`. CI/Actions were not inspected.
+
+---
+
 ## 2026-12-29 — Record compact-checkpoint baseline and recovery validation
 
 - [x] Record the user-reported Windows / Go 1.26.5 result for `go test . -run '^TestHostArgumentTransactionRegistryWALCompactCheckpointEmptyBaseline$' -count=1 -v -timeout=120s`: the empty-baseline compact checkpoint and reopen regression passed.
