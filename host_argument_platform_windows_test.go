@@ -9,11 +9,11 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"reflect"
 	"path/filepath"
+	"reflect"
 	"strings"
-	"syscall"
 	"sync"
+	"syscall"
 	"testing"
 	"unsafe"
 )
@@ -1990,11 +1990,6 @@ func TestWindowsRecoveryLeaseCleanupHandleCanReadAndDeleteMarker(t *testing.T) {
 }
 
 
-// TestWindowsPinnedDirectoryCloseStages isolates the parent-directory close
-// boundary from marker publication and recovery-lease orchestration. Run with
-// -v so the last emitted stage identifies the operation that stopped making
-// progress on the affected filesystem.
-
 // TestWindowsRecoveryEpochReaderCloseErrors verifies that the injected
 // diagnostic close operations do not change the reader's error aggregation or
 // child-before-parent close order.
@@ -2040,6 +2035,11 @@ func TestWindowsRecoveryEpochReaderCloseErrors(t *testing.T) {
 		t.Fatal("reader accepted a missing file close operation")
 	}
 }
+
+// TestWindowsPinnedDirectoryCloseStages isolates the parent-directory close
+// boundary from marker publication and recovery-lease orchestration. Run with
+// -v so the last emitted stage identifies the operation that stopped making
+// progress on the affected filesystem.
 
 func TestWindowsPinnedDirectoryCloseStages(t *testing.T) {
 	t.Run("idle-directory", func(t *testing.T) {
