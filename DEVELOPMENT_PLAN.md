@@ -22,7 +22,8 @@ This section is the single active checklist. Dated entries below are retained as
 ## Active validation sequence
 
 1. [ ] On Linux/Go 1.26, run the new receipt-journal reader symlink/FIFO/directory rejection tests:
-   `go test . -run '^(TestLinuxReceiptJournalReaderRejectsSymlink|TestLinuxReceiptJournalReaderRejectsFIFOWithoutBlocking|TestLinuxReceiptJournalReaderRejectsDirectory)
+   `go test . -run '^(TestLinuxReceiptJournalReaderRejectsSymlink|TestLinuxReceiptJournalReaderRejectsFIFOWithoutBlocking|TestLinuxReceiptJournalReaderRejectsDirectory)$' -count=1 -v -timeout=30s`.
+2. [ ] On Linux/Go 1.26, run the recovery-lease marker reader exact-boundary/oversize/symlink/FIFO tests:
    `go test . -run '^(TestRecoveryLeaseMarkerReaderEnforcesSizeLimit|TestRecoveryLeaseMarkerReaderRejectsSymlink|TestRecoveryLeaseMarkerReaderRejectsFIFOWithoutBlocking)$' -count=1 -v -timeout=30s`.
 3. [ ] On a non-Linux, non-js/wasip1 target using the fallback reader, run the portable recovery-lease marker boundary/oversize/symlink tests and record GOOS/GOARCH plus skips:
    `go test . -run '^(TestPortableRecoveryLeaseMarkerReaderEnforcesSizeLimit|TestPortableRecoveryLeaseMarkerReaderRejectsSymlink)$' -count=1 -v -timeout=60s`.
@@ -34,20 +35,6 @@ This section is the single active checklist. Dated entries below are retained as
    `go test . -run '^(TestPortableTransactionStoreReaderReadsRegularFile|TestPortableTransactionStoreReaderRejectsSymlink)$' -count=1 -v -timeout=90s`.
 7. [ ] With Go 1.26, compile the package/tests for supported targets in the existing matrix: AIX/ppc64, Solaris/amd64, Darwin/amd64 and arm64, DragonFly/amd64, FreeBSD/amd64, NetBSD/amd64, and OpenBSD/amd64. Record unsupported targets separately from source failures.
 8. [ ] After focused validation, revisit the broader receipt/recovery lease and WAL regressions already tracked in the dated history; run the full suite only with a suitable target environment and preserve complete failure output.
-
- -count=1 -v -timeout=30s`.
-2. [ ] On Linux/Go 1.26, run the new recovery-lease marker reader boundary/symlink/FIFO tests:
-   `go test . -run '^(TestRecoveryLeaseMarkerReaderEnforcesSizeLimit|TestRecoveryLeaseMarkerReaderRejectsSymlink|TestRecoveryLeaseMarkerReaderRejectsFIFOWithoutBlocking)$' -count=1 -v -timeout=30s`.
-2. [ ] On a non-Linux, non-js/wasip1 target using the fallback reader, run the portable recovery-lease marker boundary/oversize/symlink tests and record GOOS/GOARCH plus skips:
-   `go test . -run '^(TestPortableRecoveryLeaseMarkerReaderEnforcesSizeLimit|TestPortableRecoveryLeaseMarkerReaderRejectsSymlink)$' -count=1 -v -timeout=60s`.
-3. [ ] On Linux/Go 1.26, run the platform-selected transaction-store read-limit regression and oversized concurrent journal-frame regression:
-   `go test . -run '^(TestTransactionStoreReaderEnforcesReadLimit|TestFileMutationReceiptStoreRejectsOversizedConcurrentJournalFrame)$' -count=1 -v -timeout=90s`.
-4. [ ] On a supported Unix target selected by the build tag in `host_argument_transaction_store_reader_unix_test.go` (AIX, Darwin, DragonFly, FreeBSD, NetBSD, OpenBSD, or Solaris), run all four descriptor-relative tests and record GOOS/GOARCH plus skips:
-   `go test . -run '^(TestUnixTransactionStoreReaderReadsRegularFile|TestUnixTransactionStoreReaderRejectsSymlink|TestUnixTransactionStoreReaderRejectsFIFOWithoutBlocking|TestUnixTransactionStoreReaderRejectsDirectory)$' -count=1 -v -timeout=90s`.
-5. [ ] On a target selecting `host_argument_transaction_store_reader_fallback.go`, run the portable positive-path and symlink tests; record GOOS/GOARCH and skips:
-   `go test . -run '^(TestPortableTransactionStoreReaderReadsRegularFile|TestPortableTransactionStoreReaderRejectsSymlink)$' -count=1 -v -timeout=90s`.
-6. [ ] With Go 1.26, compile the package/tests for supported targets in the existing matrix: AIX/ppc64, Solaris/amd64, Darwin/amd64 and arm64, DragonFly/amd64, FreeBSD/amd64, NetBSD/amd64, and OpenBSD/amd64. Record unsupported targets separately from source failures.
-7. [ ] After focused validation, revisit the broader receipt/recovery lease and WAL regressions already tracked in the dated history; run the full suite only with a suitable target environment and preserve complete failure output.
 
 ## Evidence boundaries
 
