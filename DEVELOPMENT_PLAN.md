@@ -1,3 +1,23 @@
+## 2026-12-28 — Fix portable recovery lease publication after temp-unlink failure
+
+- [x] Reconfirm `main` before the code change and keep all edits on `main`.
+- [x] Identify a cross-platform publication bug in `host_argument_transaction_recovery_lease_marker_publish_fallback.go`: after `os.Link(temp, final)` succeeds, a failed `os.Remove(temp)` was returned as a publication error. `Acquire` then returned before constructing the lease object, even though the authoritative final marker was already visible. That can strand a live-looking recovery marker and block subsequent acquisitions until explicit stale-owner cleanup.
+- [x] Align portable behavior with the Linux implementation: after successful no-replace publication, treat temporary-name unlink failure as cleanup residue, not publication failure. The existing gated `cleanupOrphanRecoveryLeaseTemps` path removes operation-scoped abandoned temp names on a later acquisition and syncs the directory.
+- [x] Extract the portable publication sequence into `publishRecoveryLeaseMarkerAtRootWithOps` in the existing lease implementation file, retaining pre-publication cleanup/error handling and allowing deterministic link/unlink fault injection.
+- [x] Replace the fallback implementation with the shared helper; validate entry names before filesystem operations.
+- [x] Add `TestRecoveryLeaseMarkerPublicationSurvivesTemporaryNameCleanupFailure` to the existing `host_argument_test.go`. It injects a temp unlink failure after the final hard link, asserts publication succeeds and final marker bytes are intact, and verifies the leftover temp name remains available for gated cleanup. No new test file was created.
+- [ ] Run the focused regression and lease-store tests on a supported Go 1.26 environment using Bash, then run the full suite. Runtime validation remains pending: this runner still cannot resolve `github.com` and only has Go 1.23.2; no test pass is claimed.
+- [ ] On non-Linux/non-Windows platforms, additionally verify the build-tagged fallback path and directory-sync behavior.
+
+Commits on `main`:
+- `9f4e3981406b03ed705a1122143652f93072e022` — fix shared publication semantics.
+- `dd99d37e8f0612725bdabad97b823b280d0e8aea` — route the portable fallback through the shared helper.
+- `c0fd2d85c9d78bc3770fedef783c54ca670b1b9a` — add the regression to the existing test file.
+
+P002 remains at 75% pending runtime evidence; no percentage increase is claimed from static review alone. CI/Actions were not inspected or used.
+
+---
+
 ## 2026-12-28 — ParamArray cross-entry-point audit; local execution still blocked
 
 - [x] Reconfirm `main` HEAD before this entry: `0321b668c66436f759272ac6755ff0719b54b379`; no other branch was checked out or modified.
