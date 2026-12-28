@@ -1,3 +1,19 @@
+## 2026-12-28 — Record recovery marker cleanup regression pass and advance adjacent validation
+
+- [x] Record the user's Bash result: `go test . -run '^TestRecoveryLeaseMarkerPublicationSurvivesTemporaryNameCleanupFailure$' -count=1 -v -timeout=60s` passed with exit code 0.
+- [x] Confirm the current test body covers the full publisher/cleanup handoff: injected post-link temp unlink failure; authoritative final marker content remains readable; the private temp residue remains available for cleanup; `cleanupRecoveryTempsAtRoot` removes the residue.
+- [x] Keep the result scoped to this regression only. It does not establish store-level gated cleanup, directory-sync durability, Acquire/Release lifecycle, or full-suite success.
+- [ ] Next run adjacent store-level recovery cleanup and durability tests together: `TestRecoveryLeaseOrphanTempCleanupRetriesDirectorySyncAfterUnlink`, `TestRecoveryLeaseAcquireUsesInjectedDirectorySyncBoundary`, `TestRecoveryLeaseEpochSyncFailureConsumesEpochWithoutPublishingLease`, and `TestRecoveryLeaseCleanupRemovesOnlyOperationEpochTemps`.
+- [ ] Run lease lifecycle and stale-owner handoff regressions: `TestVerifiedStaleLeaseCleanupWaitsForInFlightReceiptPublication`, `TestFileMutationBatchRecoveryLeaseConcurrentReleaseIsIdempotent`, `TestMutationBatchRecoveryLeaseReleaseRefusesForeignMarker`, and `TestFileMutationBatchRecoveryLeaseReleaseRetriesAfterDirectorySyncFailure`.
+- [ ] If the adjacent focused groups pass on Go 1.26/Windows, run `go test ./... -json -timeout=300s` and record exact duration, exit code, all failures, and whether the timeout recurs. Investigate any omitted failure from the earlier report if it recurs.
+- [ ] Preserve platform coverage: repeat the recovery lease publication/cleanup and lifecycle groups on a supported Unix target. Do not use CI as evidence.
+
+Verification boundary: the one passing test is user-reported and is recorded as such. No independent test execution is claimed by the assistant. The full suite remains unverified; prior 5m15s timeout remains open. P001/P002 percentages remain unchanged pending broader runtime evidence. CI/Actions remain intentionally excluded.
+
+Current `main` reviewed: `e214bcfd613ab213ff8ddf046de8116ee0772f8c`.
+
+---
+
 ## 2026-12-28 — Reconcile Windows full-suite failures against current main
 
 - [x] Record the user's Windows report: `go test ./... -json -timeout=300s` exceeded 5m15s and exited 1; four failures were reported, with only three detailed. Do not infer the omitted failure.
