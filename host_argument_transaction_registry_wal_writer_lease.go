@@ -548,8 +548,18 @@ func removeVerifiedStaleHostArgumentTransactionWALWriterLeaseWithSync(
 	var firstValue json.RawMessage
 	decodeErr := decoder.Decode(&firstValue)
 	if decodeErr != nil && decodeErr != io.EOF {
-		var syntaxErr *json.SyntaxError
-		if !errors.As(decodeErr, &syntaxErr) || syntaxErr.Offset < int64(len(data)) || !strings.Contains(syntaxErr.Error(), "unexpected end of JSON input") {
+		// encoding/json may report a truncated token as io.ErrUnexpectedEOF
+		// rather than *json.SyntaxError, depending on where the input ends.
+		// Both forms are eligible for the explicit-operator-verification
+		// recovery path; malformed syntax with remaining input is not.
+		incomplete := errors.Is(decodeErr, io.ErrUnexpectedEOF)
+		if !incomplete {
+			var syntaxErr *json.SyntaxError
+			incomplete = errors.As(decodeErr, &syntaxErr) &&
+				syntaxErr.Offset >= int64(len(data)) &&
+					strings.Contains(syntaxErr.Error(), "unexpected end of JSON input")
+		}
+		if !incomplete {
 			return fmt.Errorf("govba: malformed WAL writer lease marker; refusing stale cleanup: %w", decodeErr)
 		}
 	}
