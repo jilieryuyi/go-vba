@@ -1,3 +1,14 @@
+## 2026-12-28 — External Go version probe reported successful
+
+- [x] Record the user-reported Bash preflight result: `go version` exited 0.
+- [ ] Confirm the exact output is `go version go1.26.x ...` before treating the project's Go toolchain requirement as satisfied. The supplied result contains only command status, not the version string.
+- [ ] Run the focused recovery-lease publication regression and existing lease cancellation/gate tests under Go 1.26, then run the full suite; preserve each Bash command's actual exit code and output.
+- [ ] Do not interpret a successful `go version` invocation as evidence that any project test passed.
+
+The execution container available to this assistant still reports `go version go1.23.2 linux/amd64` and has no local repository checkout; GitHub DNS was unavailable on the prior clone attempt. Thus no local Go tests or vet were run in this pass. This is separate from the user's reported preflight command. P001/P002 percentages remain unchanged until exact toolchain and project-test evidence is available. CI/Actions remain intentionally excluded.
+
+---
+
 ## 2026-12-28 — Fix portable recovery lease publication after temp-unlink failure
 
 - [x] Reconfirm `main` before the code change and keep all edits on `main`.
