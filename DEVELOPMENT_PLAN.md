@@ -16982,3 +16982,14 @@ Progress remains evidence-based: P001 — 60%, 进行中 (the user reports `go v
   `go test . -run '^(TestUnixTransactionStoreReaderReadsRegularFile|TestUnixTransactionStoreReaderRejectsSymlink|TestUnixTransactionStoreReaderRejectsFIFOWithoutBlocking|TestUnixTransactionStoreReaderRejectsDirectory)$' -count=1 -v -timeout=45s`.
 - [ ] Run the remaining receipt journal tests and cross-compile the supported Unix target matrix listed in the preceding plan entry.
 - Verification boundary: regression test added to remote main only; it has not been executed here. CI/Actions remain excluded.
+
+
+## 2026-12-28 — Receipt frame read-error classification regression pass and wrapped-error coverage
+
+- [x] Record the user-reported Bash result (exit 0): `go test . -run '^TestClassifyMutationReceiptFrameReadErrorPreservesOperationalFailures$' -count=1 -v -timeout=60s`.
+- [x] Mark only this named test as passing. It covers preservation of root-unavailable/root-replaced, permission, and device-I/O failures, while a missing immutable frame remains classified as receipt corruption.
+- [x] Extend the same test in `host_argument_test.go` with two adjacent error-chain cases: a device-I/O `os.PathError` wrapped by `fmt.Errorf` remains operational, while a missing-frame `os.PathError` remains receipt corruption. This checks the existing `errors.As`/`errors.Is` behavior without changing production classification.
+- [ ] Run the extended focused test on Go 1.26: `go test . -run '^TestClassifyMutationReceiptFrameReadErrorPreservesOperationalFailures$' -count=1 -v -timeout=60s`.
+- [ ] Run the three outstanding receipt integrity/concurrency cases: `go test . -run '^(TestFileMutationReceiptStoreRejectsDuplicateJSONFields|TestFileMutationReceiptStoreValidatesEntireJournalHistory|TestFileMutationReceiptStoreConcurrentCompetingTerminalTransitions)$' -count=1 -v -timeout=180s`.
+- [ ] Run all four descriptor-relative Unix reader tests natively, recording GOOS/GOARCH and any skips, then complete the Go 1.26 cross-target compile matrix.
+- Verification boundary: the first execution result is user-reported and predates the two added assertions; the extended test has not yet been executed. No production code changed. CI/Actions remain excluded.
