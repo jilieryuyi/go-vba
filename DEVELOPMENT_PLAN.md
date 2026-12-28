@@ -830,3 +830,14 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [x] Keep the documented pathname check-to-use limitation unchanged; this change improves error observability and does not claim to remove portable races.
 - [ ] Run applicable Unix and fallback-target directory/store tests on Go 1.26.5, followed by the full suite.
 - Validation: remote source review and commit only. No local project checkout is available in this environment; installed Go 1.23.2 is below the module's Go 1.26 requirement. Tests, gofmt, and cross-builds were not executed. CI/Actions were not inspected.
+
+
+## 2026-12-28 — Preserve fallback recovery epoch temp cleanup failures
+
+- [x] Audit portable Recovery Epoch publication and failure cleanup.
+- [x] Found the fallback cleanup closure discarded temporary-file Close and Remove errors on chmod/write/sync failures; rename failure also discarded removal errors.
+- [x] Track close/publication state and join contextual close/removal failures into the named return error without double-closing an already-closed handle.
+- [x] Preserve the published epoch when directory sync fails, report the sync failure explicitly, and avoid treating a post-rename file as an unpublished temp.
+- [x] Add fallback-build-tagged regression coverage injecting directory-sync failure and checking the published epoch bytes and absence of leftover temp files.
+- [ ] Run applicable Unix and fallback-target Recovery Epoch writer/reader suites on Go 1.26.5, then the full suite.
+- Validation: remote source review and commits only. No local project checkout is available in this environment; installed Go 1.23.2 is below the module's Go 1.26 requirement. Tests, gofmt, and cross-builds were not executed. CI/Actions were not inspected.
