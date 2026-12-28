@@ -613,9 +613,10 @@ func (l *fileHostArgumentTransactionMutationBatchRecoveryLease) Release() (retEr
 
 	current, err := readRecoveryLeaseMarkerAtRoot(filepath.Dir(l.path), l.rootIdentity, filepath.Base(l.path))
 	if errors.Is(err, os.ErrNotExist) {
-		if !l.removalPending {
-			return fmt.Errorf("%w: recovery lease marker disappeared before this owner began releasing it", ErrHostArgumentTransactionMutationReceiptStaleEpoch)
-		}
+		// Release is cleanup, not an ownership assertion. If a separately
+		// verified stale-owner cleanup already removed this marker, there is
+		// nothing left for this lease to unlink. Sync the directory before
+		// treating the local lease handle as released.
 		if err := l.syncDir(filepath.Dir(l.path)); err != nil {
 			return err
 		}
@@ -626,6 +627,22 @@ func (l *fileHostArgumentTransactionMutationBatchRecoveryLease) Release() (retEr
 		return fmt.Errorf("govba: read recovery lease before release: %w", err)
 	}
 	if !bytes.Equal(current, l.data) {
+		// A successor may have acquired the operation after a verified stale
+		// cleanup. Never remove its marker on behalf of the old owner. A
+		// structurally valid same-operation marker with a strictly newer epoch
+		// proves this lease has already been superseded, so local Release is a
+		// safe no-op rather than an error that leaves the old handle live.
+		ownerRecord, ownerErr := decodeHostArgumentTransactionMutationBatchRecoveryLeaseRecord(l.data)
+		currentRecord, currentErr := decodeHostArgumentTransactionMutationBatchRecoveryLeaseRecord(current)
+		if ownerErr == nil && currentErr == nil &&
+			ownerRecord.Version == 2 && currentRecord.Version == 2 &&
+			currentRecord.Domain == ownerRecord.Domain &&
+			currentRecord.OperationID == ownerRecord.OperationID &&
+			currentRecord.Fingerprint == ownerRecord.Fingerprint &&
+			currentRecord.Token != "" && currentRecord.Epoch > l.epoch {
+			l.released = true
+			return nil
+		}
 		return fmt.Errorf("govba: recovery lease marker changed; refusing to remove %s", l.path)
 	}
 	removeMarker := l.removeMarker
