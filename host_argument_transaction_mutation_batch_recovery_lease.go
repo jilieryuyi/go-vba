@@ -695,32 +695,19 @@ func RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(
 	// Explicit external verification remains the authority for removal, but
 	// it never overrides structural or operation-identity validation.
 	//
-	// Claim the exact marker with an atomic same-directory rename. If another
-	// process replaced the path after our read, the quarantined bytes will not
-	// match and must be restored without overwriting a newly acquired lease.
-	quarantine, err := newStaleRecoveryLeaseQuarantinePath(store.root)
-	if err != nil { return err }
-	if err := os.Rename(path, quarantine); err != nil {
-		return fmt.Errorf("govba: claim stale recovery lease marker: %w", err)
+	// Persist the audit before removal. Both publication and removal are
+	// anchored to the verified root on platforms with directory-relative
+	// operations; a pathname replacement must not redirect stale cleanup into
+	// a different directory.
+	if err := persistVerifiedStaleRecoveryLeaseAudit(store.root, store.rootIdentity, request, data, verification); err != nil {
+		return fmt.Errorf("govba: persist stale recovery lease audit: %w", err)
 	}
-	claimed, err := os.ReadFile(quarantine)
-	if err != nil {
-		return errors.Join(fmt.Errorf("govba: read quarantined recovery lease: %w", err), restoreStaleRecoveryLeaseQuarantine(quarantine, path))
-	}
-	if !bytes.Equal(claimed, data) {
-		return errors.Join(fmt.Errorf("govba: recovery lease marker changed during stale cleanup; refusing removal"), restoreStaleRecoveryLeaseQuarantine(quarantine, path))
+	if err := removeRecoveryEntryAtRoot(store.root, store.rootIdentity, filepath.Base(path), data); err != nil {
+		return fmt.Errorf("govba: remove verified stale recovery lease marker: %w", err)
 	}
 	if err := store.syncDirectory(filepath.Dir(path)); err != nil {
-		return fmt.Errorf("govba: persist stale recovery lease quarantine: %w", err)
+		return fmt.Errorf("govba: persist stale recovery lease removal: %w", err)
 	}
-	// The quarantined file is now the exact marker we validated. Persist its
-	// audit before unlinking it; a failed audit leaves the marker recoverable
-	// in quarantine rather than risking deletion without an audit trail.
-	if err := persistVerifiedStaleRecoveryLeaseAudit(store.root, request, claimed, verification); err != nil {
-		return fmt.Errorf("govba: persist stale recovery lease audit (marker retained at %s): %w", quarantine, err)
-	}
-	if err := os.Remove(quarantine); err != nil { return fmt.Errorf("govba: remove quarantined stale recovery lease %s: %w", quarantine, err) }
-	if err := store.syncDirectory(filepath.Dir(path)); err != nil { return fmt.Errorf("govba: persist stale recovery lease removal: %w", err) }
 	return nil
 }
 
@@ -765,11 +752,13 @@ type hostArgumentTransactionStaleRecoveryLeaseAudit struct {
 	RecordedAt   string `json:"recorded_at"`
 }
 
-func persistVerifiedStaleRecoveryLeaseAudit(root string, request HostArgumentTransactionOperationRequest, marker []byte, verification string) error {
+func persistVerifiedStaleRecoveryLeaseAudit(root string, expected os.FileInfo, request HostArgumentTransactionOperationRequest, marker []byte, verification string) error {
 	markerDigest := sha256.Sum256(marker)
 	nonce := make([]byte, 16)
 	if _, err := rand.Read(nonce); err != nil { return fmt.Errorf("generate audit identifier: %w", err) }
-	path := filepath.Join(root, "stale-lease-cleanup-"+hex.EncodeToString(nonce)+".json")
+	suffix := hex.EncodeToString(nonce)
+	finalName := "stale-lease-cleanup-" + suffix + ".json"
+	tempName := ".stale-lease-audit-" + suffix + ".tmp"
 	record := hostArgumentTransactionStaleRecoveryLeaseAudit{
 		Version: 1, Domain: request.DomainIdentity, OperationID: string(request.OperationID),
 		Fingerprint: request.Fingerprint, MarkerSHA256: hex.EncodeToString(markerDigest[:]),
@@ -777,11 +766,11 @@ func persistVerifiedStaleRecoveryLeaseAudit(root string, request HostArgumentTra
 	}
 	data, err := json.Marshal(record)
 	if err != nil { return fmt.Errorf("encode audit record: %w", err) }
-	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
-	if err != nil { return fmt.Errorf("create audit record: %w", err) }
-	if err := writeAll(file, data); err != nil { _ = file.Close(); _ = os.Remove(path); return fmt.Errorf("write audit record: %w", err) }
-	if err := file.Sync(); err != nil { _ = file.Close(); _ = os.Remove(path); return fmt.Errorf("sync audit record: %w", err) }
-	if err := file.Close(); err != nil { _ = os.Remove(path); return fmt.Errorf("close audit record: %w", err) }
+	if err := publishRecoveryLeaseMarkerAtRoot(root, expected, tempName, finalName, data); err != nil {
+		return fmt.Errorf("publish audit record without replacement: %w", err)
+	}
+	// The platform publisher syncs through its verified directory handle where
+	// supported. Retain the existing portability barrier for fallback targets.
 	if err := syncWALSnapshotDirectory(root); err != nil { return fmt.Errorf("sync audit directory: %w", err) }
 	return nil
 }
