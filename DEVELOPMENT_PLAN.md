@@ -1,4 +1,13 @@
-# Current execution queue (refreshed 2026-12-28)
+# Current execution queue (refreshed 2026-12-29)
+
+## 2026-12-29 — Record Unix Recovery Lease Marker focused test result
+
+- [x] Record the user-reported result: `go test . -run '^TestUnixRecoveryLeaseMarker' -count=1 -v -timeout=120s` passed (exit 0).
+- [x] Update the environment gate to reflect this latest successful focused run; do not carry forward the previous no-tests-to-run result as the current result.
+- [ ] Retain the verbose `=== RUN` output and host `GOOS/GOARCH` in the next report if platform-specific coverage needs to be established conclusively. A successful exit alone does not identify which build-tagged test bodies executed.
+- [ ] Continue with the outstanding root-package validation: `go test . -count=1 -timeout=300s`. If the outer command wrapper times out, split by stable test-name prefixes and preserve every failure; do not infer a package pass from focused runs.
+- Validation boundary: this focused pass is user-reported. No local Bash test, compile, or vet was run in the assistant environment. CI/Actions were not inspected.
+
 
 This section is the single active checklist. Dated entries below are retained as historical evidence; repeated unchecked items in those entries do not create separate work items. Update this checklist when new user-reported test results arrive. Do not infer a pass from source inspection or CI.
 
@@ -18,7 +27,7 @@ This section is the single active checklist. Dated entries below are retained as
 
 ## Environment gate
 
-- [ ] Unix runtime verification remains outstanding: the user ran `go test . -run 'TestUnixRecoveryLeaseMarker' -count=1 -v -timeout=120s`, but Go reported `testing: warning: no tests to run` followed by PASS. This is a successful command with zero matching tests, not a test pass; the Unix-only test file is build-tagged for AIX/Darwin/DragonFly/FreeBSD/NetBSD/OpenBSD/Solaris and does not match a Windows host.
+- [x] Record the latest user-reported Unix Recovery Lease Marker run: `go test . -run '^TestUnixRecoveryLeaseMarker' -count=1 -v -timeout=120s` passed (exit 0). This supersedes the earlier no-tests-to-run observation for this run; the exact `=== RUN` output and host GOOS were not included in the report, so platform-specific execution evidence should still be retained when available.
 
 - [x] Remote default branch is `main`; all implementation and plan changes in this iteration are committed directly to `main`. The existing `test/gosub-three-level-loop-boundaries` branch was left untouched.
 - [x] `go.mod` declares Go 1.26.
