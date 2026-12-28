@@ -30097,7 +30097,14 @@ func TestVerifiedStaleWALWriterLeaseRejectsAmbiguousCompleteMarkers(t *testing.T
 	duplicatePIDAlias := bytes.Replace(valid, []byte(`"pid":`), []byte(`"pid":`+strconv.Itoa(validRecord.PID)+`, "PID":`+strconv.Itoa(validRecord.PID)), 1)
 	duplicateHostnameAlias := bytes.Replace(valid, []byte(`"hostname":"test-host"`), []byte(`"hostname":"test-host","HOSTNAME":"test-host"`), 1)
 	duplicateTokenAlias := bytes.Replace(valid, []byte(`"token":"`+validRecord.Token+`"`), []byte(`"token":"`+validRecord.Token+`","TOKEN":"`+validRecord.Token+`"`), 1)
-	duplicateWALPathAlias := bytes.Replace(valid, []byte(`"wal_path":"`+path+`"`), []byte(`"wal_path":"`+path+`","WAL_PATH":"`+path+`"`), 1)
+	walPathJSON, err := json.Marshal(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	walPathField := append([]byte(`"wal_path":`), walPathJSON...)
+	duplicateWALPathField := append(append([]byte(nil), walPathField...), []byte(`,"WAL_PATH":`)...)
+	duplicateWALPathField = append(duplicateWALPathField, walPathJSON...)
+	duplicateWALPathAlias := bytes.Replace(valid, walPathField, duplicateWALPathField, 1)
 	duplicateCreatedAtAlias := bytes.Replace(valid, []byte(`"created_at":"`+validRecord.CreatedAt+`"`), []byte(`"created_at":"`+validRecord.CreatedAt+`","CREATED_AT":"`+validRecord.CreatedAt+`"`), 1)
 	unknownField := bytes.Replace(valid, []byte(`}`), []byte(`,"unexpected":true}`), 1)
 	trailingJSON := append(append([]byte(nil), valid...), []byte(` {}`)...)
@@ -33167,11 +33174,29 @@ func TestStagingWriterMarkerRemovalRejectsReplacedRootIdentity(t *testing.T) {
 }
 
 
+func writeVerifiedStaleStagingWriterMarkerForTest(t *testing.T, root string) {
+	t.Helper()
+	marker := hostArgumentTransactionStagingWriterMarker{
+		Version: 1,
+		PID: os.Getpid(),
+		Token: strings.Repeat("b", 32),
+		Root: root,
+		CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+	}
+	data, err := json.Marshal(marker)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, ".govba-staging.writer-lock")
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestVerifiedStaleStagingLeaseRecoversOrphanTempsOnly(t *testing.T) {
 	root := t.TempDir()
-	marker := filepath.Join(root, ".govba-staging.writer-lock")
-	if err := os.WriteFile(marker, []byte("crash-left partial lease marker"), 0600); err != nil { t.Fatal(err) }
-	orphan := filepath.Join(root, ".govba-stage-crash-left.tmp")
+	writeVerifiedStaleStagingWriterMarkerForTest(t, root)
+	orphan := filepath.Join(root, ".govba-stage-"+strings.Repeat("b", 32)+".tmp")
 	if err := os.WriteFile(orphan, []byte("partial staging envelope"), 0600); err != nil { t.Fatal(err) }
 	unrelated := filepath.Join(root, "operator-notes.txt")
 	if err := os.WriteFile(unrelated, []byte("preserve me"), 0600); err != nil { t.Fatal(err) }
