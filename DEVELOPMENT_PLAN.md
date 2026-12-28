@@ -16972,3 +16972,13 @@ Progress remains evidence-based: P001 — 60%, 进行中 (the user reports `go v
 - [ ] Cross-compile the package/tests for AIX/ppc64, Solaris/amd64, Darwin/amd64 and arm64, DragonFly/amd64, FreeBSD/amd64, NetBSD/amd64, and OpenBSD/amd64 using Go 1.26. Capture exact first failure and distinguish unsupported toolchain targets from source errors.
 - [ ] Run the remaining receipt regressions: `go test . -run '^(TestFileMutationReceiptStoreRejectsDuplicateJSONFields|TestFileMutationReceiptStoreValidatesEntireJournalHistory|TestFileMutationReceiptStoreConcurrentCompetingTerminalTransitions)$' -count=1 -v -timeout=180s`.
 - Verification boundary: only the pinned x/sys source declarations/constants were inspected remotely in this entry. No compile, native test, or runtime platform guarantee is claimed. CI/Actions remain excluded.
+
+
+## 2026-12-28 — Add Unix transaction reader directory rejection regression
+
+- [x] Extend the existing Unix-specific reader test file with `TestUnixTransactionStoreReaderRejectsDirectory`; it verifies that a directory entry cannot be consumed as a transaction receipt.
+- [x] Keep the test alongside the existing regular-file, symlink, and FIFO cases; no new test file and no production implementation change.
+- [ ] Run all four Unix reader tests on an applicable Unix host with Go 1.26 and record GOOS/GOARCH plus any environment-dependent skips:
+  `go test . -run '^(TestUnixTransactionStoreReaderReadsRegularFile|TestUnixTransactionStoreReaderRejectsSymlink|TestUnixTransactionStoreReaderRejectsFIFOWithoutBlocking|TestUnixTransactionStoreReaderRejectsDirectory)$' -count=1 -v -timeout=45s`.
+- [ ] Run the remaining receipt journal tests and cross-compile the supported Unix target matrix listed in the preceding plan entry.
+- Verification boundary: regression test added to remote main only; it has not been executed here. CI/Actions remain excluded.
