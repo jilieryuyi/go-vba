@@ -1,3 +1,20 @@
+## 2026-12-28 — Anchor verified stale recovery-lease cleanup to the pinned root
+
+- [x] Re-audit the verified stale-owner cleanup path after the recovery-gate and Release retry work. The old implementation read the marker through the verified root but then used pathname-based `os.Rename`, `os.ReadFile`, and `os.Remove` for quarantine and deletion; those operations could be redirected if the configured root path were replaced between checks.
+- [x] Replace that pathname quarantine lifecycle with audit-first cleanup: publish the audit through `publishRecoveryLeaseMarkerAtRoot`, sync it through `syncHostArgumentTransactionRecoveryLeaseDirectory(root, expected)`, then remove the exact marker through `removeRecoveryEntryAtRoot` and persist removal through the store's verified-root sync path.
+- [x] Keep the platform boundary explicit: Linux and Windows use their existing directory-relative / pinned-handle helpers; the non-Linux/non-Windows fallback retains its documented pathname race limitation rather than claiming equivalent atomicity.
+- [x] Add `TestRemoveVerifiedStaleRecoveryLeaseRejectsReplacedRootBeforeMutation` to the existing `host_argument_test.go`; it verifies a replaced root is rejected without changing the replacement marker or creating an audit there.
+- [x] Extend `TestRemoveVerifiedStaleRecoveryLeaseAcceptsStrictlyValidMarker` to assert the audit record is present before a deliberately injected post-unlink directory-sync failure, preserving the retry behavior.
+- [ ] Run the focused stale-cleanup regressions using Bash on Windows with Go 1.26:
+  `go test . -run '^(TestRemoveVerifiedStaleRecoveryLeaseRejectsReplacedRootBeforeMutation|TestRemoveVerifiedStaleRecoveryLeaseAcceptsStrictlyValidMarker|TestRemoveVerifiedStaleRecoveryLeaseRejectsMalformedMarkers|TestStaleRecoveryLeaseQuarantineRestoreNeverOverwritesNewOwner|TestStaleRecoveryLeaseQuarantineRestoreWhenPathVacant)$' -count=1 -v -timeout=120s`.
+- [ ] Run adjacent recovery-lease gate, acquire/release, fencing, and receipt-publication tests, then the full local suite after the existing Windows Go toolchain/cache diagnostic blocker is resolved.
+
+Commits: `c42431e5c2c415d110945600bf5085854710eec8` (production path), `d2864bc3d4a3f38caec57835752b136bf3cf0665` (root-replacement regression), `6ccc06ff9f4fd58b1c4a3ad3a7d325f0de0c07ab` (verified-root audit sync), and `4f342f8e9b9ab72281d293da410df64f46796bb6` (audit-before-removal assertion).
+
+This is source-level and test-fixture verification only; no Go command was executed in the GitHub editing environment. P001 remains 60% and P002 remains 75% pending local Go 1.26 test evidence. CI/Actions remain ignored.
+
+---
+
 ## 2026-12-28 — Recovery lease Release retry after gate-close failure
 
 - [x] Inspect the lease `Release` retry state machine and confirm that marker removal followed by an operation-gate close error must leave the lease retryable.
