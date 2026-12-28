@@ -616,5 +616,16 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 
 - [x] Record the user-reported Bash result under Go 1.26.5 Windows: `go test . -run '^TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary$' -count=1 -v -timeout=60s` passed with exit 0.
 - [x] Confirm the test asserts the superseded epoch-1 owner cannot write after epoch-2 takeover, the successor's conflict receipt remains authoritative, Host state and epoch remain unchanged by the stale worker, and the stale predecessor's `Release()` returns `ErrHostArgumentTransactionMutationReceiptStaleEpoch`.
-- [ ] Run `TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover` independently and then run both stale-owner tests together. The reported pass is scoped to the single named test; it does not resolve the earlier package-wide timeout or establish a full-suite pass.
+- [x] User-reported Windows Go 1.26.5 Bash result: `go test . -run '^TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover
+- Validation: user-reported local Bash test passed (exit 0); no test was run in the assistant environment. CI/Actions excluded.
+ -count=1 -v -timeout=60s` passed (exit 0). The predecessor lease's stale-epoch rejection and successor marker preservation regression passes independently.
+- [ ] Run both stale-owner tests together in one invocation to verify they remain stable in the same package process. Neither independent pass resolves the earlier package-wide timeout or establishes a full-suite pass.
+- Validation: user-reported local Bash test passed (exit 0); no test was run in the assistant environment. CI/Actions excluded.
+
+
+## 2026-12-28 — Record predecessor lease takeover regression pass
+
+- [x] Record the user-reported Bash result under Go 1.26.5 Windows: `go test . -run '^TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover$' -count=1 -v -timeout=60s` passed with exit 0.
+- [x] Confirm this independently validates that a previous lease owner is rejected after takeover and cannot disturb the successor's lease marker.
+- [ ] Run this test together with `TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary` in a single package invocation; then continue with the outstanding Windows pinned-directory close isolation and Unix runtime/cross-build validation.
 - Validation: user-reported local Bash test passed (exit 0); no test was run in the assistant environment. CI/Actions excluded.
