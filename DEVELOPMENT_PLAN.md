@@ -1,3 +1,13 @@
+## 2026-12-29 — Record SafeArray reservation and pinned-directory retest results
+
+- [x] Record user-reported Windows / Go 1.26.5 result: `go test . -run '^TestWindowsPinnedDirectoryCloseStages$' -count=1 -v -timeout=90s` passed, including all four lifecycle subtests (idle close, child-read close, production recovery-epoch child/parent close, and delete-child close).
+- [x] Record user-reported Windows / Go 1.26.5 result: `go test ./internal/runtime -run '^TestNativeAutomationSafeArrayTransferReservationWinsConcurrentClose$' -count=1 -v -timeout=120s` passed. The reservation-wins race test now completes with the concurrent Close caller waiting until the active Element read drains.
+- [ ] Run the complete SafeArray transfer test group on Windows / Go 1.26.5: `go test ./internal/runtime -run '^TestNativeAutomationSafeArrayTransfer' -count=1 -v -timeout=180s`. Keep the test group focused so any remaining ownership/cleanup failure is attributable.
+- [ ] Re-run `TestHostArgumentTransactionRegistryWALCompactCheckpointEmptyBaseline` after the explicit recovery-qualified opt-in, without changing the production fail-closed feature gate.
+- Validation boundary: both passes above are user-reported. No Go tests were run in the assistant shell because GitHub DNS resolution is unavailable there; the GitHub connector was used only to inspect and update the repository. CI/Actions were not inspected.
+
+---
+
 ## 2026-12-29 — Record Windows pinned-directory close-stage regression
 
 - [x] Record user-reported Windows / Go 1.26.5 result: `go test . -run '^TestWindowsPinnedDirectoryCloseStages$' -count=1 -v -timeout=90s` passed; the focused test completed successfully with exit code 0.
