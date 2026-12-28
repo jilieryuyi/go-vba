@@ -200,18 +200,43 @@ func acquireHostArgumentTransactionWALWriterLeaseWithVerifier(
 		}
 		return errors.Join(cause, cleanupErr)
 	}
+	refreshCreatedInfo := func() error {
+		currentInfo, statErr := file.Stat()
+		if statErr != nil {
+			return fmt.Errorf("govba: inspect newly created WAL writer lease marker metadata: %w", statErr)
+		}
+		if !currentInfo.Mode().IsRegular() {
+			return fmt.Errorf("govba: newly created WAL writer lease marker is no longer a regular file")
+		}
+		// Windows identity checks include immutable size/write-time metadata.
+		// Capture it after the final content write, not from the empty file
+		// immediately after O_EXCL creation.
+		createdInfo = currentInfo
+		return nil
+	}
 	if err := writeAll(file, data); err != nil {
+		metadataErr := refreshCreatedInfo()
 		closeErr := file.Close()
 		return nil, cleanupFailedCreate(errors.Join(
 			fmt.Errorf("govba: write WAL writer lease marker: %w", err),
+			metadataErr,
 			func() error { if closeErr != nil { return fmt.Errorf("govba: close WAL writer lease marker after write failure: %w", closeErr) }; return nil }(),
 		))
 	}
 	if err := file.Sync(); err != nil {
+		metadataErr := refreshCreatedInfo()
 		closeErr := file.Close()
 		return nil, cleanupFailedCreate(errors.Join(
 			fmt.Errorf("govba: sync WAL writer lease marker: %w", err),
+			metadataErr,
 			func() error { if closeErr != nil { return fmt.Errorf("govba: close WAL writer lease marker after sync failure: %w", closeErr) }; return nil }(),
+		))
+	}
+	if err := refreshCreatedInfo(); err != nil {
+		closeErr := file.Close()
+		return nil, cleanupFailedCreate(errors.Join(
+			err,
+			func() error { if closeErr != nil { return fmt.Errorf("govba: close WAL writer lease marker after metadata refresh failure: %w", closeErr) }; return nil }(),
 		))
 	}
 	if err := file.Close(); err != nil {

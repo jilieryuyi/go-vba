@@ -1,5 +1,20 @@
 # Current execution queue (refreshed 2026-12-29)
 
+## 2026-12-29 — Reconcile four root-package regression failures
+
+- [x] Record the user-reported focused Go 1.26.5 Windows result: `go test . -run '^TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover$' -count=1 -v -timeout=60s` passed; output included the named test and package PASS.
+- [x] Record the user-reported full root-package run: `go test . -count=1 -timeout=300s` completed in 100.294s and failed (exit 1), with four failing tests. This was a completed failing test run, not a timeout:
+  - `TestHostArgumentTransactionRegistryWALConcurrentAppendAndCompactCheckpointConverge`: compact checkpoint 0 rejected an unchanged empty boundary because the previous empty baseline used a nil Records slice while the current empty baseline used a non-nil empty slice.
+  - `TestValidateHostArgumentTransactionRegistryWALSnapshotV2RejectsChangedBaselineAtSameBoundary`: the test assigned PreviousBaseline directly from Baseline, aliasing the Records slice; its attempted mutation changed both copies and therefore did not exercise rejection.
+  - `TestStagingPayloadCrashBeforeCommitDecisionRemainsPrepared`: the child completes staging Save before calling os.Exit; Save's deferred lease release has already removed the staging writer marker, so stale-marker removal in the parent incorrectly required a marker that should no longer exist.
+  - `TestWALWriterLeaseAcquireVerificationFailureRemovesOwnedMarker`: the acquire path captured Windows marker identity before writing; the Windows identity check also compares file size and last-write metadata, so cleanup misidentified the just-written owned marker as a replacement.
+- [x] Normalize the sequence-zero previous snapshot baseline to a non-nil empty Records slice and add a deterministic empty compact-checkpoint/reopen regression.
+- [x] Deep-copy the previous baseline Records in the changed-baseline test so the mutation cannot alter the current baseline through slice aliasing.
+- [x] Correct the staging crash test to assert that the completed Save left no staging writer marker; retain stale WAL lease cleanup because the child exits before closing the registry.
+- [x] Refresh the created WAL writer marker's identity metadata after writing/syncing (and before cleanup on write/sync failures), so Windows cleanup compares the actual created file generation.
+- [ ] Run the focused four-failure regression group plus the new empty-baseline test on Go 1.26.5 Windows Bash. No local Bash test or compile was run in the assistant environment; all changes require user-side runtime verification.
+- Validation boundary: the failing and passing results above are user-reported. Source diagnosis was performed against remote `main`; no local project checkout is available. CI/Actions were not inspected.
+
 ## 2026-12-29 — Record combined stale-owner fencing regressions and continue package validation
 
 - [x] Record the user-reported Go 1.26.5 Windows run: `go test . -run '^(TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary|TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover)$' -count=1 -v -timeout=120s` passed; both tests executed and passed, exit 0.
@@ -20,7 +35,7 @@
 - [x] Record the user-reported result: `go test . -run '^TestUnixRecoveryLeaseMarker' -count=1 -v -timeout=120s` passed (exit 0).
 - [x] Update the environment gate to reflect this latest successful focused run; do not carry forward the previous no-tests-to-run result as the current result.
 - [ ] Retain the verbose `=== RUN` output and host `GOOS/GOARCH` in the next report if platform-specific coverage needs to be established conclusively. A successful exit alone does not identify which build-tagged test bodies executed.
-- [ ] Continue with the outstanding root-package validation: `go test . -count=1 -timeout=300s`. If the outer command wrapper times out, split by stable test-name prefixes and preserve every failure; do not infer a package pass from focused runs.
+- [x] Execute the root-package validation: `go test . -count=1 -timeout=300s`; the latest user-reported run completed in 100.294s but failed with four named regressions. See the active 2026-12-29 reconciliation entry above; the next step is the focused regression group, not another blind full-suite retry.
 - Validation boundary: this focused pass is user-reported. No local Bash test, compile, or vet was run in the assistant environment. CI/Actions were not inspected.
 
 
@@ -70,15 +85,19 @@ This section is the single active checklist. Dated entries below are retained as
 | P003 | P1 | Recovery Epoch reader | 进行中 | 80% |
 | P004 | P1 | Recovery Lease Marker publish/read/removal | 进行中 | 93% |
 | P005 | P1 | Transaction registry domain identity validation and fixtures | 进行中 | 45% |
+| P006 | P1 | WAL compact checkpoint baseline validation | 进行中 | 25% |
+| P007 | P1 | Windows WAL/staging writer lease cleanup | 进行中 | 25% |
 
 - **P001 — Restore a verifiable local Go 1.26 Bash environment.** Goal: inspect the post-timeout local branch/worktree without overwriting user changes and execute project validation. Acceptance: local branch is confirmed as `main`; worktree ownership is understood; Go 1.26.5 is available; relevant tests and builds report real Bash exit codes. Go 1.26.5 is confirmed on the user's Windows host, but the local branch/worktree and full-suite result remain unreported. The assistant execution container is not a repository checkout and has Go 1.23.2 only.
 - **P002 — Harden Receipt Journal reads on Unix.** Goal: reject symlink/special-file substitution without blocking while retaining bounded frame validation. Acceptance: Linux and portable Unix regular-file, symlink, FIFO, frame-boundary and corruption tests pass; Unix cross-builds pass. Implementation and regression tests are present; runtime validation remains outstanding.
 - **P003 — Harden Recovery Epoch reads on Unix.** Goal: open the epoch entry relative to a verified directory descriptor, reject final-component symlinks and special files without blocking, and retain the nine-byte corruption-detection bound. Acceptance: regular-file, symlink, FIFO, nine-byte-bound and epoch high-water tests pass on supported Unix targets; cross-builds pass. Implementation and targeted regression tests are present; runtime validation remains outstanding.
 - **P004 — Harden Recovery Lease Marker publication, reads, and removal on Unix.** Audit JSON is now decoded fail-closed: duplicate keys (including case-folded aliases), unknown fields, and trailing JSON are rejected; dedicated parser regressions added. Runtime acceptance remains outstanding. Goal: reject symlink and special-file substitution without blocking, retain the 64 KiB size cap, use pinned-root operations where the target API supports them, and preserve no-replace publication semantics. Acceptance: direct/root-relative publish, read, and removal tests cover regular files, symlinks, FIFOs, size bounds, same-content entry replacement, root replacement, and existing-final-name collisions; full Windows suite and Unix cross-builds pass. Darwin, DragonFly, FreeBSD, NetBSD, and OpenBSD use descriptor-relative `Linkat` publication. AIX and Solaris do not expose `Linkat` in `x/sys/unix v0.28.0`, so their publication remains on the existing path-based no-replace fallback; this is an explicit platform security limitation, not equivalent root-replacement protection. Unix removal still has a final same-name race between identity recheck and `unlinkat`; runtime validation remains outstanding.
 - **P005 — Reconcile transaction registry domain identity validation and test fixtures.** Goal: keep the public recovery-request contract consistent (domain identity must be non-empty, bounded, and free of surrounding whitespace) while ensuring memory, file-backed, and WAL registry tests use valid canonical identities. Acceptance: all registry Reserve/idempotency/replay/conformance tests pass; the explicit leading-whitespace rejection remains covered; whitespace-only and over-limit values remain rejected. Updated four legacy padded test fixtures in `ff66b2c`; no production validation semantics were changed. Focused Windows Go 1.26.5 runtime verification remains outstanding.
+- **P006 — Fix WAL compact checkpoint baseline canonicalization.** Goal: ensure sequence-zero and unchanged checkpoint boundaries compare canonical baselines while still rejecting independently mutated same-boundary baselines. Acceptance: empty compact checkpoint/reopen, changed same-boundary baseline rejection, and concurrent append/compact convergence pass under Go 1.26.5; compact snapshot overlap and replay regressions remain green.
+- **P007 — Correct Windows WAL/staging writer lease cleanup verification.** Goal: compare the created WAL marker using post-write immutable metadata on Windows and ensure crash-boundary tests reflect staging Save's completed lease release. Acceptance: failed-acquire cleanup removes only its own marker, replacement markers remain protected, completed staging Save leaves no writer marker, and the staging crash-recovery test passes under Go 1.26.5 Windows.
 
 
-Progress snapshot: 5 active tasks; 0 completed, 5 in progress; mean task progress 67.6%; most recent implementation iteration 2026-12-29. P005 is 45%; P001–P004 remain at 40%, 80%, 80%, and 93%, respectively. Progress is implementation-stage only; no task is marked complete until runtime acceptance tests pass.
+Progress snapshot: 7 active tasks; 0 completed, 7 in progress; mean task progress 55.4%; most recent implementation iteration 2026-12-29. P001–P007 are at 40%, 80%, 80%, 93%, 45%, 25%, and 25%, respectively. Progress is implementation-stage only; no task is marked complete until runtime acceptance tests pass.
 
 ## 2026-12-28 — Reconcile stale lease Release assertion with fencing contract
 

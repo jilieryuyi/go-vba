@@ -29315,6 +29315,37 @@ func TestBuildHostArgumentTransactionRegistryWALSnapshotV2FromBaselineAndTail(t 
 }
 
 
+func TestHostArgumentTransactionRegistryWALCompactCheckpointEmptyBaseline(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "empty-compact-checkpoint.wal")
+	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer wal.Close()
+	sequence, err := wal.CompactCheckpoint()
+	if err != nil {
+		t.Fatalf("compact empty WAL: %v", err)
+	}
+	if sequence != 0 {
+		t.Fatalf("empty compact checkpoint sequence = %d, want 0", sequence)
+	}
+	if err := wal.Close(); err != nil {
+		t.Fatalf("close compacted WAL: %v", err)
+	}
+	reopened, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatalf("reopen empty compact checkpoint: %v", err)
+	}
+	defer reopened.Close()
+	records, err := reopened.CurrentRecords()
+	if err != nil {
+		t.Fatalf("read empty compact checkpoint: %v", err)
+	}
+	if len(records) != 0 {
+		t.Fatalf("empty compact checkpoint recovered %d records, want 0", len(records))
+	}
+}
+
 func TestValidateHostArgumentTransactionRegistryWALSnapshotV2RejectsChangedBaselineAtSameBoundary(t *testing.T) {
 	original := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "snapshot-v2-same-boundary")
 	entries := []HostArgumentTransactionRegistryWALEntry{{Sequence: 1, Record: original}}
@@ -29325,6 +29356,10 @@ func TestValidateHostArgumentTransactionRegistryWALSnapshotV2RejectsChangedBasel
 	payload.PreviousSequence = payload.Baseline.LastSequence
 	payload.PreviousDigest = payload.PrefixDigest
 	payload.PreviousBaseline = payload.Baseline
+	payload.PreviousBaseline.Records = append(
+		[]HostArgumentTransactionRegistryWALBaselineRecord(nil),
+		payload.Baseline.Records...,
+	)
 
 	// Keep the previous baseline structurally valid and at the same sequence,
 	// but substitute another operation. A zero-length compact tail cannot
@@ -31775,8 +31810,11 @@ func TestStagingPayloadCrashBeforeCommitDecisionRemainsPrepared(t *testing.T) {
 	if err := RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, "test harness observed child process exit 95"); err != nil {
 		t.Fatal(err)
 	}
-	if err := RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease(stageRoot, "test harness observed child process exit 95"); err != nil {
-		t.Fatal(err)
+	// Save completed normally and released its staging writer lease before
+	// the crash helper exits. Verify that no marker remains instead of trying
+	// to remove a stale marker that the completed Save already retired.
+	if _, err := os.Lstat(filepath.Join(stageRoot, ".govba-staging.writer-lock")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("staging writer marker after completed Save: stat error = %v, want not-exist", err)
 	}
 
 	registry, err := OpenWALHostArgumentTransactionOperationRegistry(walPath)

@@ -93,6 +93,11 @@ func BuildHostArgumentTransactionRegistryWALSnapshotV2Payload(
 	if previousSequence > 0 {
 		previousBaseline, err = BuildHostArgumentTransactionRegistryWALBaseline(entries[:int(previousSequence)])
 		if err != nil { return hostArgumentTransactionRegistryWALSnapshotV2Payload{}, err }
+	} else {
+		// Keep the empty checkpoint baseline canonical: the current baseline
+		// builder returns an empty, non-nil Records slice, so the previous
+		// boundary must use the same representation when both are sequence 0.
+		previousBaseline.Records = make([]HostArgumentTransactionRegistryWALBaselineRecord, 0)
 	}
 	tail := entries[previousSequence:]
 	digest, err := AdvanceHostArgumentTransactionRegistryWALPrefixDigest(previousDigest, previousSequence, tail)
