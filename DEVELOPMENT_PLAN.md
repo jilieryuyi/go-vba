@@ -2538,3 +2538,12 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [x] Confirm the test asserts epoch-1 predecessor Save rejection after epoch-2 takeover; epoch-2 successor handoff and terminal receipt persistence across store reopen; predecessor Release rejection with the precise stale-epoch error; byte-for-byte preservation of the successor's durable marker; and successful active validation of the successor lease.
 - [ ] Continue the broader P001/P002/P003/P004 acceptance gates: inspect the user's local branch/worktree; run the complete Go 1.26.5 suite; execute applicable Unix runtime regressions and the supported Unix cross-build matrix. This isolated Windows regression does not satisfy those gates.
 - Validation: user-reported targeted Windows test only; no local test command was run in the assistant environment. CI/Actions were not inspected.
+
+## 2026-12-28 — Extend Unix recovery marker removal race coverage
+
+- [x] Record the user-reported Go 1.26.5 Windows atomic-host-boundary regression result: `go test . -run '^TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary$' -count=1 -v -timeout=60s` passed (exit 0). This is a repeat targeted confirmation, not a full-suite result.
+- [x] Review the Unix descriptor-relative marker removal path: it pins the root directory, uses `openat(O_NOFOLLOW|O_NONBLOCK)`, validates the opened entry identity and bytes, then performs a second identity check before `unlinkat`.
+- [x] Add Unix build-tagged regression tests that replace a regular marker with a symlink or FIFO after the initial `Lstat`; assert removal rejects both substitutions, preserves the symlink target/FIFO entry, and does not block on FIFO open.
+- [ ] Run the two new Unix marker-removal race tests on a supported Unix Go 1.26.5 runtime, then run the complete marker removal/read/publish suites and supported Unix cross-build matrix.
+- [ ] Keep the residual final identity-check-to-`unlinkat` pathname race explicitly open: POSIX `unlinkat` cannot conditionally unlink only a previously verified inode. Do not claim the second check makes this last interval atomic; assess a platform-specific safe strategy separately before changing production semantics.
+- Validation: new test source was committed after remote source review, but was not executed in this environment. The reported Windows atomic-host-boundary test is user-provided and does not execute these Unix-only tests. No local checkout/Go 1.26.5 toolchain is available here. CI/Actions were not inspected.
