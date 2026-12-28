@@ -20318,6 +20318,29 @@ func TestFileMutationReceiptStoreRejectsOversizedJournalFrame(t *testing.T) {
 	}
 }
 
+func TestFileMutationReceiptStoreRejectsOversizedConcurrentJournalFrame(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "receipts")
+	store, err := OpenFileHostArgumentTransactionMutationReceiptStore(root)
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "receipt-oversized-concurrent-frame")
+	before, err := NewHostArgumentTransactionStateCondition(true, []byte("before"))
+	if err != nil { t.Fatal(err) }
+	after, err := NewHostArgumentTransactionStateCondition(true, []byte("after"))
+	if err != nil { t.Fatal(err) }
+	first := newFileReceiptForTest(t, request, HostArgumentTransactionMutationReceiptApplying, before)
+	if err := store.Save(context.Background(), request, first); err != nil { t.Fatal(err) }
+	second := newFileReceiptForTest(t, request, HostArgumentTransactionMutationReceiptApplied, after)
+	store.publishLink = func(_, target string) error {
+		if err := os.WriteFile(target, make([]byte, hostArgumentTransactionMutationReceiptMaxFrameBytes+1), 0600); err != nil {
+			return err
+		}
+		return os.ErrExist
+	}
+	if err := store.Save(context.Background(), request, second); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptCorrupt) {
+		t.Fatalf("Save with oversized concurrent journal frame error = %v, want receipt corruption", err)
+	}
+}
+
 func TestReadHostArgumentTransactionMutationReceiptFrameSizeBoundary(t *testing.T) {
 	exact := bytes.NewReader(make([]byte, hostArgumentTransactionMutationReceiptMaxFrameBytes))
 	if data, err := readHostArgumentTransactionMutationReceiptFrame(exact); err != nil || int64(len(data)) != hostArgumentTransactionMutationReceiptMaxFrameBytes {
