@@ -53,11 +53,15 @@ func readHostArgumentTransactionStoreFileLimited(root string, expected os.FileIn
 	if !opened.Mode().IsRegular() || !os.SameFile(before, opened) {
 		return nil, fmt.Errorf("govba: transaction store entry %q changed during open", name)
 	}
+	directoryInfo, err := dir.Stat()
+	if err != nil {
+		return nil, fmt.Errorf("govba: inspect pinned transaction store directory: %w", err)
+	}
 	rootInfo, err := os.Stat(root)
 	if err != nil {
 		return nil, fmt.Errorf("govba: revalidate transaction store directory: %w", err)
 	}
-	if !rootInfo.IsDir() || !os.SameFile(dir, rootInfo) {
+	if !rootInfo.IsDir() || !os.SameFile(directoryInfo, rootInfo) {
 		return nil, fmt.Errorf("govba: transaction store directory identity changed during read")
 	}
 	if maxBytes > 0 {
