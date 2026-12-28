@@ -769,9 +769,11 @@ func persistVerifiedStaleRecoveryLeaseAudit(root string, expected os.FileInfo, r
 	if err := publishRecoveryLeaseMarkerAtRoot(root, expected, tempName, finalName, data); err != nil {
 		return fmt.Errorf("publish audit record without replacement: %w", err)
 	}
-	// The platform publisher syncs through its verified directory handle where
-	// supported. Retain the existing portability barrier for fallback targets.
-	if err := syncWALSnapshotDirectory(root); err != nil { return fmt.Errorf("sync audit directory: %w", err) }
+	// Persist the audit through the same verified root identity. Do not
+	// reopen the configured pathname for a second, potentially redirected sync.
+	if err := syncHostArgumentTransactionRecoveryLeaseDirectory(root, expected); err != nil {
+		return fmt.Errorf("sync audit directory: %w", err)
+	}
 	return nil
 }
 
