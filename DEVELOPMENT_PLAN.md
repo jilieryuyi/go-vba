@@ -20903,3 +20903,15 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [ ] If focused tests pass, run the full suite again and capture all 17 failure details (or the updated failure set), then isolate remaining failures. Do not close P001/P002/P003/P004 platform validation gates based on Windows-only tests.
 - Remote commits: `389f5ec1b42ae64ef5865873333e7416fb24ea36` (rollback directory-path guard); `1845864d55548ec33a18ac4241b5c76d88f4af5e`, `4c250d08b6b6694cb55476e88fc9b9dfceae940c`, and `0d6fa8acb0085e218faf3e2e5647974c59fca494` (Windows regression assertions/fixture corrections).
 - Validation boundary: all three pre-fix failures are user-reported and reproduced. Changes were reviewed in remote source; no local Go tests were run because the assistant environment cannot resolve GitHub for cloning. CI/Actions were not inspected.
+
+## 2026-12-29 — Harden Windows WAL marker handles and repair stale-lease fixtures
+
+- [x] Confirm the user's working tree is clean and local main exactly matches origin/main at `90fca62910aa99759770609341cc50460524ce6f`; the user-reported `git fetch origin main` completed successfully.
+- [x] Windows WAL marker opens now inspect the opened handle's native attributes and reject directories, reparse points, and multi-link files before returning the handle. This makes the open path enforce the same no-follow/regular-file boundary expected by release and stale-marker cleanup.
+- [x] Add a Windows file-identity comparison that requires both the file ID and creation timestamp to match. Use it in handle-relative marker removal so a quickly recycled file ID cannot authorize deletion of a replacement marker.
+- [x] Repair the WAL duplicate-path alias fixture by JSON-marshaling the Windows path before constructing the duplicate field.
+- [x] Replace the two invalid staging marker fixtures with complete, valid staging marker JSON and use a protocol-conforming 32-hex-character orphan temp name.
+- [ ] Run the focused Windows WAL/staging regression command recorded in the next assistant response. These remote commits have not yet been compiled or executed locally; do not mark the regressions passed until the user's test output confirms them.
+- [ ] Continue isolating `TestHostAdapterCloseRetriesCloneTokenAfterReentrantDependentRegistration`; do not change Close/token lifecycle until the dependency registry's in-flight edge semantics are verified.
+- Remote commits: `caff2caffe514c77d6a52c72410a2efba67cdfa0` (Windows file identity), `842f53543f92518008f4dfacb0bf8b97707abd1e` (Windows WAL marker open/removal), and `4fda1d60872227977186a1a53ff025154f7ecc2a` (WAL/staging test fixtures).
+- Validation boundary: the clean working-tree and test failure reports are user-reported. Source and test edits were made through the GitHub repository interface on the sole `main` branch; no Go tests or cross-compilation were run by the assistant. CI/Actions were not inspected.
