@@ -70,12 +70,20 @@ func removeRecoveryEntryAtRootWithOpenHook(root string, expected os.FileInfo, na
 	}
 	file := os.NewFile(uintptr(fd), name)
 	opened, statErr := file.Stat()
+	if statErr != nil {
+		closeErr := file.Close()
+		return fmt.Errorf("govba: inspect recovery entry before removal: %w", errors.Join(statErr, closeErr))
+	}
+	if !opened.Mode().IsRegular() || !os.SameFile(before, opened) {
+		closeErr := file.Close()
+		return fmt.Errorf("govba: recovery entry changed before removal: %w", closeErr)
+	}
 	data, readErr := io.ReadAll(io.LimitReader(file, 64*1024+1))
 	closeErr := file.Close()
-	if statErr != nil || readErr != nil || closeErr != nil {
-		return fmt.Errorf("govba: inspect recovery entry before removal: %w", errors.Join(statErr, readErr, closeErr))
+	if readErr != nil || closeErr != nil {
+		return fmt.Errorf("govba: inspect recovery entry before removal: %w", errors.Join(readErr, closeErr))
 	}
-	if !opened.Mode().IsRegular() || !os.SameFile(before, opened) || len(data) > 64*1024 || !bytes.Equal(data, expectedData) {
+	if len(data) > 64*1024 || !bytes.Equal(data, expectedData) {
 		return fmt.Errorf("govba: recovery entry changed before removal")
 	}
 
