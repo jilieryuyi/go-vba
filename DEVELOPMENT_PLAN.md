@@ -1,3 +1,21 @@
+## 2026-12-29 — Record compact-checkpoint baseline and recovery validation
+
+- [x] Record the user-reported Windows / Go 1.26.5 result for `go test . -run '^TestHostArgumentTransactionRegistryWALCompactCheckpointEmptyBaseline$' -count=1 -v -timeout=120s`: the empty-baseline compact checkpoint and reopen regression passed.
+- [x] Record the user-reported result for `go test . -run '^TestHostArgumentTransactionRegistryWALCompactCheckpoint(IsGatedByDefault|AndReopen|Recovers)' -count=1 -v -timeout=180s`: all six selected tests executed and passed, covering ordinary compact/reopen, prior-tail recovery, initial full-history overlap, default fail-closed gating, partial initial truncation, and partial repeated truncation.
+- [x] Confirm the production `compactCheckpointEnabled` default remains fail-closed; the empty-baseline test opts into the gated path explicitly. These focused passes do not qualify production enablement across supported platforms.
+- [x] Inspect the remaining compact-checkpoint failure/recovery tests. Existing coverage includes snapshot publication failure preserving live history, retry after publication failure, partial and full truncate failure recovery, WAL sync failure recovery, post-publication directory-sync failure, stale open-instance refresh, concurrent checkpoint serialization, and rejection of invalid overlap/history before tail repair.
+- [ ] Run the remaining compact-checkpoint fault-injection and multi-instance regressions on Windows / Go 1.26.5 using the next command below. Confirm every selected test has a `=== RUN` line and passes.
+- [ ] If this group passes, run the broader root-package suite; only then proceed to `go test ./...` in bounded batches if the outer runner permits. Keep production compact-checkpoint enablement disabled until the supported-platform crash/recovery matrix is explicitly qualified.
+- Next user-side Bash validation command:
+  ```bash
+git pull --ff-only
+
+go test . -run '^TestHostArgumentTransactionRegistryWALCompactCheckpoint(PublishFailurePreservesHistory|PartialTruncateFailureRecovers|SyncFailureRecovers|RefreshesOtherOpenInstances|PublishFailureIsRetryable|TruncateFailureRecoversSnapshot|DirectorySyncFailureKeepsWALRecoverable)$' -count=1 -v -timeout=240s
+```
+- Validation boundary: all three passing test commands above are user-reported. Source inspection was performed against current `main`; no assistant-local Go tests were run because the shell cannot resolve GitHub. CI/Actions were not inspected.
+
+---
+
 ## 2026-12-29 — Record complete SafeArray transfer regression pass
 
 - [x] Record user-reported Windows / Go 1.26.5 result: `go test ./internal/runtime -run '^TestNativeAutomationSafeArrayTransfer' -count=1 -v -timeout=180s` passed. All 10 matching tests passed, covering reentrant-transfer rejection, owned-scope enforcement, scope-close and active-lease rejection, pending VARIANT cleanup retry, destruction handoff to VariantClear, dependency-linked resource rejection, concurrent-close reservation, and reservation release after a post-read Disown failure.
