@@ -11,6 +11,7 @@ This section is the single active checklist. Dated entries below are retained as
 - [ ] Inspect the user's actual `git status` and current branch after the earlier timed-out pull before further local Git operations. The assistant execution container has no project checkout and cannot run the user's Windows tests.
 - [ ] Re-run `go test ./... -json -timeout=300s` under the confirmed Go 1.26.5 Windows environment. The duplicate test declaration was removed in commit `709cc75`, but the full-suite rerun has not yet been reported.
 - [ ] Run Linux and portable Unix reader regressions plus the AIX, Darwin, DragonFly, FreeBSD, NetBSD, OpenBSD, and Solaris cross-build matrix under Go 1.26.5. The Windows toolchain check does not validate those Unix targets.
+- [x] Source-check `golang.org/x/sys/unix` API availability before using descriptor-relative publication: `Linkat` exists for Darwin, DragonFly, FreeBSD, NetBSD, and OpenBSD in v0.28.0, but not AIX or Solaris; implementation build tags and fallbacks now reflect that distinction.
 
 ## Active task ledger
 
@@ -19,14 +20,14 @@ This section is the single active checklist. Dated entries below are retained as
 | P001 | P1 | Local toolchain / Git validation | 部分解除阻塞 | 40% |
 | P002 | P1 | Receipt Journal readers | 进行中 | 80% |
 | P003 | P1 | Recovery Epoch reader | 进行中 | 80% |
-| P004 | P1 | Recovery Lease Marker read/removal | 进行中 | 80% |
+| P004 | P1 | Recovery Lease Marker publish/read/removal | 进行中 | 85% |
 
 - **P001 — Restore a verifiable local Go 1.26 Bash environment.** Goal: inspect the post-timeout local branch/worktree without overwriting user changes and execute project validation. Acceptance: local branch is confirmed as `main`; worktree ownership is understood; Go 1.26.5 is available; relevant tests and builds report real Bash exit codes. Go 1.26.5 is confirmed on the user's Windows host, but the local branch/worktree and full-suite result remain unreported. The assistant execution container is not a repository checkout and has Go 1.23.2 only.
 - **P002 — Harden Receipt Journal reads on Unix.** Goal: reject symlink/special-file substitution without blocking while retaining bounded frame validation. Acceptance: Linux and portable Unix regular-file, symlink, FIFO, frame-boundary and corruption tests pass; Unix cross-builds pass. Implementation and regression tests are present; runtime validation remains outstanding.
 - **P003 — Harden Recovery Epoch reads on Unix.** Goal: open the epoch entry relative to a verified directory descriptor, reject final-component symlinks and special files without blocking, and retain the nine-byte corruption-detection bound. Acceptance: regular-file, symlink, FIFO, nine-byte-bound and epoch high-water tests pass on supported Unix targets; cross-builds pass. Implementation and targeted regression tests are present; runtime validation remains outstanding.
 - **P004 — Harden Recovery Lease Marker publication, reads, and removal on Unix.** Goal: reject symlink and special-file substitution without blocking, retain the 64 KiB size cap, use pinned-root operations where the target API supports them, and preserve no-replace publication semantics. Acceptance: direct/root-relative publish, read, and removal tests cover regular files, symlinks, FIFOs, size bounds, same-content entry replacement, root replacement, and existing-final-name collisions; full Windows suite and Unix cross-builds pass. Darwin, DragonFly, FreeBSD, NetBSD, and OpenBSD use descriptor-relative `Linkat` publication. AIX and Solaris do not expose `Linkat` in `x/sys/unix v0.28.0`, so their publication remains on the existing path-based no-replace fallback; this is an explicit platform security limitation, not equivalent root-replacement protection. Unix removal still has a final same-name race between identity recheck and `unlinkat`; runtime validation remains outstanding.
 
-Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progress 73%; most recent implementation iteration 2026-12-28. Progress is implementation-stage only; no task is marked complete until runtime acceptance tests pass.
+Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progress 71%; most recent implementation iteration 2026-12-28. Progress is implementation-stage only; no task is marked complete until runtime acceptance tests pass.
 
 ## 2026-12-28 — Make Recovery Lease Marker publication platform-API aware
 
