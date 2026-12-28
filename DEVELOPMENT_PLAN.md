@@ -16,6 +16,7 @@ This section is the single active checklist. Dated entries below are retained as
 - [ ] Run the isolated production Recovery Epoch reader close probe: `go test . -run '^TestWindowsPinnedDirectoryCloseStages/read-recovery-epoch-through-pinned-root$' -count=1 -v -timeout=60s`; preserve the final stage log.
 - [x] Harden the Windows Recovery Epoch reader's close-error handling: both child-file and parent-directory `Close()` failures are now joined into the returned error, matching adjacent pinned-root readers; close order remains child before parent.
 - [x] Harden the Unix Recovery Epoch reader and portable Unix Receipt Journal reader to join child-file close failures into their returned errors; the Unix Epoch reader also reports pinned-root directory close failures. Child-before-parent close ordering and bounded reads are preserved.
+- [x] Extend close-error propagation to the Unix transaction-store reader (child file and pinned directory), Recovery Lease Marker root reader (pinned directory), and descriptor-relative marker publisher (pinned directory).
 
 ## Active task ledger
 
@@ -647,3 +648,11 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [ ] Run Unix reader tests and cross-builds for AIX, Darwin, DragonFly, FreeBSD, NetBSD, OpenBSD, and Solaris with Go 1.26.5; no runtime or cross-build validation was available in the assistant environment.
 - [ ] Run the Windows pinned-root close probe to determine whether the reported native `CloseHandle` block reproduces after the close-error propagation change.
 - Validation: source changes committed; no Bash tests executed in the assistant environment. CI/Actions excluded.
+
+
+## 2026-12-28 — Complete close-error propagation across pinned Unix readers
+
+- [x] Continue the Unix descriptor-reader audit: the transaction-store reader silently discarded both child-file and pinned-directory close failures; the Recovery Lease Marker root reader discarded its pinned-directory close failure; the descriptor-relative marker publisher discarded its pinned-directory close failure.
+- [x] Join those close failures into named return errors with `errors.Join`, preserving existing read, validation, publication, and sync errors. The transaction-store reader retains child-before-parent close order.
+- [ ] Run the portable Unix reader and recovery-marker regression suites and the seven-target Go 1.26.5 cross-build matrix; execution remains pending in the user's environment.
+- Validation: source changes committed directly to `main`; no Bash tests or cross-builds executed in the assistant environment. CI/Actions excluded.
