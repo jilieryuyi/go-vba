@@ -20303,6 +20303,7 @@ func TestFileMutationReceiptStoreRejectsDuplicateJSONFields(t *testing.T) {
 
 // Source: host_argument_transaction_mutation_receipt_store_history_test.go
 func TestClassifyMutationReceiptFrameReadErrorPreservesOperationalFailures(t *testing.T) {
+	deviceIOErr := errors.New("device I/O failure")
 	for _, test := range []struct {
 		name string
 		err  error
@@ -20311,7 +20312,7 @@ func TestClassifyMutationReceiptFrameReadErrorPreservesOperationalFailures(t *te
 		{name: "root unavailable", err: ErrHostArgumentTransactionStoreRootUnavailable, want: ErrHostArgumentTransactionStoreRootUnavailable},
 		{name: "root replaced", err: ErrHostArgumentTransactionStoreRootReplaced, want: ErrHostArgumentTransactionStoreRootReplaced},
 		{name: "permission denied", err: os.ErrPermission, want: os.ErrPermission},
-		{name: "device I/O failure", err: &os.PathError{Op: "open", Path: "receipt", Err: errors.New("device I/O failure")}, want: nil},
+		{name: "device I/O failure", err: &os.PathError{Op: "open", Path: "receipt", Err: deviceIOErr}, want: deviceIOErr},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			got := classifyHostArgumentTransactionMutationReceiptFrameReadError(3, test.err)
