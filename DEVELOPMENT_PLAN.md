@@ -26,7 +26,7 @@ This section is the single active checklist. Dated entries below are retained as
 - **P003 — Harden Recovery Epoch reads on Unix.** Goal: open the epoch entry relative to a verified directory descriptor, reject final-component symlinks and special files without blocking, and retain the nine-byte corruption-detection bound. Acceptance: regular-file, symlink, FIFO, nine-byte-bound and epoch high-water tests pass on supported Unix targets; cross-builds pass. Implementation and targeted regression tests are present; runtime validation remains outstanding.
 - **P004 — Harden Recovery Lease Marker reads on Unix.** Goal: reject symlink and special-file substitution without blocking, retain the 64 KiB size cap and replacement-race hook, and pin the verified store root for root-relative reads. Acceptance: direct and root-relative regular-file, symlink, FIFO, exact-limit and over-limit tests pass on supported Unix targets; full Windows suite and Unix cross-builds pass. Implementation and targeted tests are present; runtime validation remains outstanding.
 
-Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progress 70%; most recent implementation iteration 2026-12-28. Progress is implementation-stage only; no task is marked complete until runtime acceptance tests pass.
+Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progress 68%; most recent implementation iteration 2026-12-28. Progress is implementation-stage only; no task is marked complete until runtime acceptance tests pass.
 
 ## 2026-12-28 — Pin the Unix Recovery Lease Marker root during reads
 
