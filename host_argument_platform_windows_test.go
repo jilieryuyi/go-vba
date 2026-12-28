@@ -1987,3 +1987,113 @@ func TestWindowsRecoveryLeaseCleanupHandleCanReadAndDeleteMarker(t *testing.T) {
 		t.Fatalf("marker still exists after cleanup: %v", err)
 	}
 }
+
+
+// TestWindowsPinnedDirectoryCloseStages isolates the parent-directory close
+// boundary from marker publication and recovery-lease orchestration. Run with
+// -v so the last emitted stage identifies the operation that stopped making
+// progress on the affected filesystem.
+func TestWindowsPinnedDirectoryCloseStages(t *testing.T) {
+	t.Run("idle-directory", func(t *testing.T) {
+		root := t.TempDir()
+		identity, err := os.Stat(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Log("stage: open idle pinned directory")
+		dir, err := openHostArgumentTransactionStoreDirectory(root, identity)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Log("stage: close idle pinned directory")
+		if err := dir.Close(); err != nil {
+			t.Fatalf("close idle pinned directory: %v", err)
+		}
+		t.Log("stage: idle directory close returned")
+	})
+
+	t.Run("read-child-then-close-directory", func(t *testing.T) {
+		root := t.TempDir()
+		identity, err := os.Stat(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		const name = "close-probe.txt"
+		if err := os.WriteFile(filepath.Join(root, name), []byte("probe"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		t.Log("stage: open pinned directory")
+		dir, err := openHostArgumentTransactionStoreDirectory(root, identity)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Log("stage: open child relative to pinned directory")
+		child, err := openHostArgumentTransactionStoreEntryAt(dir, name)
+		if err != nil {
+			_ = dir.Close()
+			t.Fatal(err)
+		}
+		t.Log("stage: read child")
+		data, readErr := io.ReadAll(child)
+		t.Log("stage: close read child")
+		childCloseErr := child.Close()
+		if readErr != nil || childCloseErr != nil {
+			_ = dir.Close()
+			t.Fatalf("read child=%v close child=%v", readErr, childCloseErr)
+		}
+		if string(data) != "probe" {
+			_ = dir.Close()
+			t.Fatalf("child data=%q, want probe", data)
+		}
+		t.Log("stage: close parent directory after child read")
+		if err := dir.Close(); err != nil {
+			t.Fatalf("close parent directory after child read: %v", err)
+		}
+		t.Log("stage: parent directory close returned")
+	})
+
+	t.Run("delete-child-then-close-directory", func(t *testing.T) {
+		root := t.TempDir()
+		identity, err := os.Stat(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		const name = "delete-probe.tmp"
+		path := filepath.Join(root, name)
+		if err := os.WriteFile(path, []byte("delete probe"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		t.Log("stage: open pinned directory")
+		dir, err := openHostArgumentTransactionStoreDirectory(root, identity)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Log("stage: open DELETE child relative to pinned directory")
+		child, err := openHostArgumentTransactionStoreEntryForCleanupAt(dir, name)
+		if err != nil {
+			_ = dir.Close()
+			t.Fatal(err)
+		}
+		t.Log("stage: mark child for deletion")
+		if err := unlinkHostArgumentTransactionStoreEntryAt(child); err != nil {
+			_ = child.Close()
+			_ = dir.Close()
+			t.Fatal(err)
+		}
+		t.Log("stage: close DELETE child")
+		if err := child.Close(); err != nil {
+			_ = dir.Close()
+			t.Fatalf("close DELETE child: %v", err)
+		}
+		t.Log("stage: verify child pathname is absent")
+		if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+			_ = dir.Close()
+			t.Fatalf("deleted child still resolves: %v", err)
+		}
+		t.Log("stage: close parent directory after child deletion")
+		if err := dir.Close(); err != nil {
+			t.Fatalf("close parent directory after child deletion: %v", err)
+		}
+		t.Log("stage: parent directory close returned")
+	})
+}
