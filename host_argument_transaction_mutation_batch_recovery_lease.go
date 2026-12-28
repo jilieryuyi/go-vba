@@ -638,10 +638,8 @@ func (l *fileHostArgumentTransactionMutationBatchRecoveryLease) Release() (retEr
 	}
 	if !bytes.Equal(current, l.data) {
 		// A successor may have acquired the operation after a verified stale
-		// cleanup. Never remove its marker on behalf of the old owner. A
-		// structurally valid same-operation marker with a strictly newer epoch
-		// proves this lease has already been superseded, so local Release is a
-		// safe no-op rather than an error that leaves the old handle live.
+		// cleanup. Never remove or silently accept its marker on behalf of the
+		// old owner: the newer epoch proves this lease has been superseded.
 		ownerRecord, ownerErr := decodeHostArgumentTransactionMutationBatchRecoveryLeaseRecord(l.data)
 		currentRecord, currentErr := decodeHostArgumentTransactionMutationBatchRecoveryLeaseRecord(current)
 		if ownerErr == nil && currentErr == nil &&
@@ -651,8 +649,7 @@ func (l *fileHostArgumentTransactionMutationBatchRecoveryLease) Release() (retEr
 			currentRecord.OperationID == ownerRecord.OperationID &&
 			currentRecord.Fingerprint == ownerRecord.Fingerprint &&
 			currentRecord.Token != "" && currentRecord.Epoch > l.epoch {
-			l.released = true
-			return nil
+			return fmt.Errorf("%w: recovery lease epoch %d was superseded by epoch %d", ErrHostArgumentTransactionMutationReceiptStaleEpoch, l.epoch, currentRecord.Epoch)
 		}
 		return fmt.Errorf("govba: recovery lease marker changed; refusing to remove %s", l.path)
 	}
