@@ -209,3 +209,12 @@ Progress snapshot: 4 active tasks; 0 completed, 4 in progress; mean task progres
 - [x] Review conclusion: no deterministic source-level deadlock was established. The reported stack's `0s` elapsed time remains consistent with the suite-wide timeout firing as this test began. Do not add an async goroutine wrapper around the native open: without a cancellable kernel operation that could leak a blocked goroutine and file/root handles.
 - [ ] Obtain isolated Go 1.26.5 Windows results for `TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover` and `TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary`; if the former still hangs, capture its own timeout stack and elapsed time before changing native gate behavior.
 - Validation: GitHub source review only. No local checkout, Windows runtime, Go 1.26.5 execution, or cross-build was available in this session. CI/Actions remain excluded.
+
+
+### 2026-12-28 — Verify ambiguous recovery-lease publication failure contract
+
+- [x] Re-read `TestRecoveryLeaseAcquireUsesInjectedDirectorySyncBoundary` and the `Acquire` publication sequence. The existing contract intentionally returns no lease when the post-publication directory sync fails, while retaining the visible marker: the sync result is ambiguous, so the store must fail closed rather than silently roll back ownership state.
+- [x] Confirm the regression test requires explicit, externally verified stale-owner cleanup before that marker can be reclaimed. This is deliberate crash-safety behavior, not an orphan that may be automatically deleted or a safe case for Acquire to return a lease alongside an error.
+- [x] Confirm the epoch sync-failure regression separately consumes the uncertain epoch and ensures the next acquisition advances to the next value instead of reusing it.
+- [ ] Keep native Go 1.26.5 execution of the lease publication, epoch high-water, and Windows takeover regressions as an open validation gate; source inspection does not establish runtime success.
+- Validation: existing test and production source reviewed on GitHub; no code changed and no test executed in this session. CI/Actions remain excluded.
