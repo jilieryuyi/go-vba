@@ -22253,3 +22253,19 @@ Next user-side Windows / Go 1.26.5 validation command (Go command only):
 ```bash
 go test ./internal/runtime -run '^(TestNativeAutomationMarshaledInterfaceSTAtoMTAOneShot|TestNativeAutomationMarshaledInterfaceUnmarshalFailureConsumesLease|TestNativeAutomationMarshaledInterfaceRetainsFailedUnexpectedOutputRelease|TestNativeAutomationMarshaledInterfacePreservesCustomIID)$' -count=1 -v -timeout=180s
 ```
+
+
+## 2026-12-29 — Validate marshaled-interface callback buffers under forced GC
+
+- [x] Read the latest root `debug.log` (blob SHA `bbc10a112c29e48dca1a6be1cecc9c4646ff0719`). The user fast-forwarded `main` from `9d40b9373` to `83b198e06`; the three alternate root debug logs are absent.
+- [x] Run-result evidence in the uploaded log confirms all four focused marshaled-interface regressions passed: `TestNativeAutomationMarshaledInterfaceSTAtoMTAOneShot`, `TestNativeAutomationMarshaledInterfaceUnmarshalFailureConsumesLease`, `TestNativeAutomationMarshaledInterfaceRetainsFailedUnexpectedOutputRelease`, and `TestNativeAutomationMarshaledInterfacePreservesCustomIID`. The runtime package passed in 0.771s and the command exited 0. The STA-to-MTA case exercises forced GC inside both mocked marshal and unmarshal callbacks.
+- [x] Recount the complete `go vet ./...` output: 197 `possible misuse of unsafe.Pointer` diagnostics (54 production / 143 test-only), command exit 1. Bare `go vet` exits 0 but is not an equivalent repository-wide check. No diagnostic reduction is established by this run.
+- [ ] Run the complete `^TestNativeAutomationMarshaledInterface` group to cover adjacent lease, failure, cleanup-retry, and IID behavior beyond the four focused cases.
+- [ ] Continue the test-only unsafe-pointer provenance audit after the broader marshaled-interface group passes; prioritize concrete Go-backed pointer lifetimes and keep native allocations distinct. Re-run `go vet ./...` after evidence-based fixes; do not suppress vet globally.
+- Validation boundary: all test and vet outcomes above are from the user-uploaded root log. The assistant inspected remote source and logs but did not execute Go tests or vet locally. CI/Actions were not inspected.
+
+Next user-side Windows / Go 1.26.5 validation command (Go command only):
+
+```bash
+go test ./internal/runtime -run '^TestNativeAutomationMarshaledInterface' -count=1 -v -timeout=240s
+```
