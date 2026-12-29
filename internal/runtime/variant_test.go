@@ -304,9 +304,15 @@ func TestVariantCleanupDrainRetainsOnlyPanickingLeafForRetry(t *testing.T) {
 	state.retain(firstOwned)
 	state.retain(secondOwned)
 
-	err = state.drainForClose()
-	if err == nil || !strings.Contains(err.Error(), panicValue.Error()) {
-		t.Fatalf("first drain error = %v, want wrapped Release panic", err)
+	var recoveredPanic any
+	func() {
+		defer func() {
+			recoveredPanic = recover()
+		}()
+		_ = state.drainForClose()
+	}()
+	if recovered, ok := recoveredPanic.(error); !ok || !strings.Contains(recovered.Error(), panicValue.Error()) {
+		t.Fatalf("first drain panic = %v, want propagated Release panic", recoveredPanic)
 	}
 	if got := first.closes.Load(); got != 1 {
 		t.Fatalf("first lease Close count after panic = %d, want 1", got)
