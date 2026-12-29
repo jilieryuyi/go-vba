@@ -21499,3 +21499,16 @@ printf 'GO_TEST_EXIT_CODE=%s\n' "$rc"
 exit "$rc"
 ```
 - Validation boundary: all test results above are user-run results recorded in `debug.log`. This assistant inspected repository contents and log text but did not execute Go tests. CI/Actions were not inspected.
+
+
+## 2026-12-29 — Re-isolate object-reference cleanup regressions
+
+- [x] Read the newest root `debug.log` at main HEAD `1ee66b5debe1bcb5c184ce3fd0973811cf690ced`. The previously proposed 19-test object-reference cleanup batch ran and failed; 19/19 selected cases failed, so the object-reference cluster is still unresolved. The earlier full runtime-package run also remains failed across multiple independent clusters; do not treat the focused Close/cleanup batch pass as package-wide validation.
+- [x] Confirm `DEVELOPMENT_WORKFLOW.md` now requires test-command code blocks to contain only the Go test command, with no shell status wrappers or setup commands.
+- [x] Inspect the owner-token nested-tree failure. `TestCloneOwnedObjectReferencesForPropagatesOneOwnerAcrossNestedVariantTree` configured its first test owner with `fail: true`, which makes its first Release return an injected error, while the test explicitly expects the close to succeed and each owner to be released exactly once. This is an inconsistent fixture, not evidence of an owner-token production defect. Corrected the fixture to use the normal successful-release state; no production code changed.
+- [ ] Validate the corrected nested-tree fixture on Windows / Go 1.26.5. Then continue separating the remaining failures into retry panic semantics, owner cleanup registry lifecycle, clone rollback fixtures/type constraints, and concurrent close behavior. Do not change production code until each remaining cluster has a minimal reproducible cause.
+- Next user-side Bash validation command (only the Go test invocation):
+  ```bash
+go test ./internal/runtime -run '^TestCloneOwnedObjectReferencesForPropagatesOneOwnerAcrossNestedVariantTree$' -count=1 -v -timeout=60s
+  ```
+- Validation boundary: the failed batch results are user-run and recorded in root `debug.log`; the fixture diagnosis is based on the current test body and lease implementation. The one-line fixture correction is committed to `main` but remains unverified because this assistant environment cannot execute the repository's Windows / Go 1.26.5 tests. CI/Actions were not inspected.
