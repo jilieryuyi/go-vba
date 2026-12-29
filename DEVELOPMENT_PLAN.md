@@ -21780,3 +21780,26 @@ Next user-side Windows / Go 1.26.5 Bash validation command (reproduce the curren
 ```bash
 go test ./internal/runtime -count=1 -timeout=300s
 ```
+
+
+## 2026-12-29 — Correct inconsistent runtime regression fixtures and assertions
+
+- [x] Reconcile Byte endpoint assertion with the public subtype contract: the Byte case now reads the result through `Uint64()`; signed integer cases continue to use `Int64()`.
+- [x] Reconcile Like negative coverage with the existing numeric/Empty coercion contract: the rejected operand is now a non-convertible Object Variant rather than `Long(1)`.
+- [x] Reconcile single-Error comparison coverage with the established Error-propagation behavior already asserted by the comparison suite: the four operand orderings now assert propagation of Error(5), not a contradictory type mismatch.
+- [x] Correct Windows VARIANTARG cleanup-order expectation to match the documented reverse-order clear contract.
+- [x] Replace null VT_DISPATCH failure fixtures with a non-native dispatch object. Null dispatch is a valid Nothing representation and is not a valid injected marshalling failure.
+- [x] Replace the VT_DECIMAL overlay test input with an in-range 96-bit coefficient while preserving its negative sign and scale-four assertions.
+- [x] Commit the three existing test-file updates directly to `main`:
+  - `fdd33b3655cb5c0d4bbfd43f3a15799726f31dfe` — Byte accessor assertion.
+  - `5396820dc0a48713ee7ad8c489943593417253f3` — Like/Error comparison contract assertions.
+  - `156d54a4a13623107860457857566d99a720d2f7` — Windows VARIANTARG fixtures, cleanup order, and Decimal input.
+- [ ] Run the focused eight-test batch below on Windows. No test outcome is inferred from these source/test edits; the assistant did not execute Go tests.
+- [ ] After the batch passes, return to the substantive ByRef snapshot/depth, concurrent object-close, nested UDT identity, and UDT field replacement failures.
+- Validation boundary: only remote source/test updates were performed; no local Go execution and no CI/Actions inspection.
+
+Next user-side Windows / Go 1.26.5 Bash validation command:
+
+```bash
+go test ./internal/runtime -run '^(TestLetCoerceNumericAcceptsDestinationEndpointsAndSingleUnderflow|TestLikeRejectsMalformedPatternsAndTypes|TestCompareValuesPropagatesSingleErrorOperand|TestNativeAutomationVariantArgBufferCleansPartialBuild|TestNativeAutomationVariantArgBufferRetriesOnlyFailedClear|TestNativeAutomationVariantArgBufferPartialBuildRetriesTransferredSafeArray|TestNativeAutomationVariantDecimalUsesOverlayLayout|TestBuildNativeAutomationVariantArgBufferReclaimsTransferredSafeArrayAfterLaterMarshalFailure|TestBuildNativeAutomationVariantArgBufferClearsTransferredSafeArraysInReverseOrderAndRetriesOnlyFailure)$' -count=1 -v -timeout=180s
+```
