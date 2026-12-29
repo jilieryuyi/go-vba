@@ -21681,3 +21681,16 @@ go test ./internal/runtime -run '^(TestObjectReferenceCloseStateRejectsReentrant
 go test ./internal/runtime -run '^TestVariantCleanupDrainRetainsOnlyPanickingLeafForRetry$' -count=1 -v -timeout=60s
   ```
 - Validation boundary: the 23 PASS / 1 FAIL outcomes are user-reported in root `debug.log`; this test correction is committed remotely, but no Go tests were executed by the assistant. CI/Actions were not inspected.
+
+## 2026-12-29 — Assert the actual detached-batch recovery contract
+
+- [x] Read the latest root `debug.log`. The 24-test lifecycle command was executed after pulling the prior two commits; 23 tests passed, while the corrected panic assertion exposed a second stale expectation: the pending queue contains two entries after panic, not one.
+- [x] Reconcile the test with `objectReferenceCleanupState.drainPending`: panic recovery prepends the entire detached batch to pending, because it must preserve unvisited entries as well as the panicking entry. Already released entries remain safe because their shared close state makes subsequent Close idempotent. The test's previous “only panicking leaf” name and pending-count assertion contradicted this intentional all-batch restoration behavior.
+- [x] Rename the regression to describe detached-batch restoration and assert both entries are restored; preserve the follow-up assertions that retry releases the panicking leaf successfully and does not release the already-closed sibling twice.
+- [ ] Run the renamed single regression. If it passes, rerun the 24-test owner/lifecycle batch.
+- [ ] Then proceed with remaining Clone rollback, array replacement, and partial Automation clone tests; continue tracking the separate Windows WAL Writer Lease marker-removal hang.
+- Next user-side Windows / Go 1.26.5 Bash validation command:
+  ```bash
+go test ./internal/runtime -run '^TestVariantCleanupDrainRestoresDetachedBatchAfterPanicForRetry$' -count=1 -v -timeout=60s
+  ```
+- Validation boundary: the 23 PASS / 1 FAIL results are user-reported in root `debug.log`; the test correction is committed remotely, but the assistant did not execute Go tests. CI/Actions were not inspected.
