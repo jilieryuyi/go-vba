@@ -1,0 +1,30 @@
+
+===== git checkout . =====
+Updated 0 paths from the index
+
+===== exit 0 =====
+
+===== git pull =====
+Already up to date.
+
+===== exit 0 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c go test . -count=1 -timeout=900s =====
+ok  	github.com/jilieryuyi/go-vba	378.998s
+
+===== exit 1 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c git pull --ff-only =====
+Already up to date.
+
+===== exit 0 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^(TestNativeAutomationValidateVariableMetadataValue|TestNativeAutomationVariableMapping)$' -count=1 -v -timeout=120s =====
+# github.com/jilieryuyi/go-vba/internal/runtime [github.com/jilieryuyi/go-vba/internal/runtime.test]
+internal\runtime\automation_typelib_native_windows_test.go:986:46: too few values in struct literal of type struct{name string; kind int32; want typelib.VariableKind; value *typelib.AutomationValue}
+internal\runtime\automation_typelib_native_windows_test.go:987:39: too few values in struct literal of type struct{name string; kind int32; want typelib.VariableKind; value *typelib.AutomationValue}
+internal\runtime\automation_typelib_native_windows_test.go:989:43: too few values in struct literal of type struct{name string; kind int32; want typelib.VariableKind; value *typelib.AutomationValue}
+FAIL	github.com/jilieryuyi/go-vba/internal/runtime [build failed]
+FAIL
+
+===== exit 1 =====
