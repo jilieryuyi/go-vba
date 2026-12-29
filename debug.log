@@ -212,7 +212,7 @@ internal\runtime\automation_typelib_native_windows_test.go:80:15: possible misus
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^TestNativeAutomationEventSource' -count=1 -v -timeout=300s =====
 === RUN   TestNativeAutomationEventSourceCleanupErrorSerializesConcurrentRetries
---- PASS: TestNativeAutomationEventSourceCleanupErrorSerializesConcurrentRetries (0.10s)
+--- PASS: TestNativeAutomationEventSourceCleanupErrorSerializesConcurrentRetries (0.11s)
 === RUN   TestNativeAutomationEventSourcesDetectsAmbiguousEventNames
 --- PASS: TestNativeAutomationEventSourcesDetectsAmbiguousEventNames (0.00s)
 === RUN   TestNativeAutomationEventSourcesRoutesUniqueNames
@@ -248,12 +248,12 @@ internal\runtime\automation_typelib_native_windows_test.go:80:15: possible misus
 === RUN   TestNativeAutomationEventSourceRecoversCookieFromJoinedAdviseError
 --- PASS: TestNativeAutomationEventSourceRecoversCookieFromJoinedAdviseError (0.00s)
 === RUN   TestNativeAutomationEventSourceCleanupRetryRetainsFailedAdviseCookie
---- PASS: TestNativeAutomationEventSourceCleanupRetryRetainsFailedAdviseCookie (0.01s)
+--- PASS: TestNativeAutomationEventSourceCleanupRetryRetainsFailedAdviseCookie (0.00s)
 === RUN   TestNativeAutomationEventSourceSubscribeAdviseFailureRetainsAndRetriesFullCleanup
 --- PASS: TestNativeAutomationEventSourceSubscribeAdviseFailureRetainsAndRetriesFullCleanup (0.01s)
 === RUN   TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle
 --- PASS: TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle (0.01s)
 PASS
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.570s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.958s
 
 ===== exit 0 =====
