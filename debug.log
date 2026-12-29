@@ -6,32 +6,32 @@ Updated 0 paths from the index
 
 ===== git pull =====
 From https://github.com/jilieryuyi/go-vba
-   728b19f00..2f737c7f8  main       -> origin/main
-Updating 728b19f00..2f737c7f8
+   5e75d3a51..7f69c7a6d  main       -> origin/main
+Updating 5e75d3a51..7f69c7a6d
 Fast-forward
- DEVELOPMENT_PLAN.md                                | 19 ++++++++++
- .../automation_dispatch_fixture_windows_test.go    | 44 +++++++++++++++++++---
- 2 files changed, 57 insertions(+), 6 deletions(-)
+ DEVELOPMENT_PLAN.md                                | 20 +++++++++++++++++++-
+ internal/runtime/automation_invoke_windows_test.go |  4 ++++
+ 2 files changed, 23 insertions(+), 1 deletion(-)
 
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test ./... -count=1 -timeout=900s =====
-ok  	github.com/jilieryuyi/go-vba	96.293s
-ok  	github.com/jilieryuyi/go-vba/internal/ast	0.189s
-ok  	github.com/jilieryuyi/go-vba/internal/interpreter	2.539s
-ok  	github.com/jilieryuyi/go-vba/internal/lexer	0.475s
-ok  	github.com/jilieryuyi/go-vba/internal/parser	0.554s
-ok  	github.com/jilieryuyi/go-vba/internal/project	0.534s
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	5.114s
-ok  	github.com/jilieryuyi/go-vba/internal/semantic	0.348s
-ok  	github.com/jilieryuyi/go-vba/internal/source	0.171s
-ok  	github.com/jilieryuyi/go-vba/internal/token	0.148s
-ok  	github.com/jilieryuyi/go-vba/internal/typelib	0.611s
+ok  	github.com/jilieryuyi/go-vba	195.187s
+ok  	github.com/jilieryuyi/go-vba/internal/ast	0.705s
+ok  	github.com/jilieryuyi/go-vba/internal/interpreter	11.176s
+ok  	github.com/jilieryuyi/go-vba/internal/lexer	0.443s
+ok  	github.com/jilieryuyi/go-vba/internal/parser	0.425s
+ok  	github.com/jilieryuyi/go-vba/internal/project	0.861s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	9.423s
+ok  	github.com/jilieryuyi/go-vba/internal/semantic	1.547s
+ok  	github.com/jilieryuyi/go-vba/internal/source	2.037s
+ok  	github.com/jilieryuyi/go-vba/internal/token	1.354s
+ok  	github.com/jilieryuyi/go-vba/internal/typelib	2.059s
 
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test ./ -count=1 -timeout=900s =====
-ok  	github.com/jilieryuyi/go-vba	132.581s
+ok  	github.com/jilieryuyi/go-vba	157.180s
 
 ===== exit 0 =====
 
@@ -177,44 +177,44 @@ internal\runtime\automation_event_sources_windows_test.go:466:14: possible misus
 internal\runtime\automation_event_sources_windows_test.go:593:15: possible misuse of unsafe.Pointer
 internal\runtime\automation_event_sources_windows_test.go:600:15: possible misuse of unsafe.Pointer
 internal\runtime\automation_event_sources_windows_test.go:612:14: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:97:20: possible misuse of unsafe.Pointer
 internal\runtime\automation_invoke_windows_test.go:98:20: possible misuse of unsafe.Pointer
 internal\runtime\automation_invoke_windows_test.go:99:20: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:223:21: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:224:26: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:225:23: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:558:41: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:561:26: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:562:31: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:563:28: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:565:14: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:618:52: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:622:43: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:626:40: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:1123:20: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:1124:25: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:1125:22: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:1194:43: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:1198:23: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:1203:42: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:1211:41: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:1213:26: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:1214:31: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:1215:14: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:1273:43: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:1277:34: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:1281:41: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:1285:32: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:1288:41: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:1290:31: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:1291:14: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:1341:21: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:1342:26: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:1343:23: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:1349:36: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:1399:21: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:1400:26: possible misuse of unsafe.Pointer
-internal\runtime\automation_invoke_windows_test.go:1405:36: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:100:20: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:224:21: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:225:26: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:226:23: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:562:41: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:565:26: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:566:31: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:567:28: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:569:14: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:622:52: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:626:43: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:630:40: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1127:20: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1128:25: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1129:22: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1198:43: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1202:23: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1207:42: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1215:41: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1217:26: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1218:31: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1219:14: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1277:43: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1281:34: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1285:41: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1289:32: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1292:41: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1294:31: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1295:14: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1345:21: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1346:26: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1347:23: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1353:36: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1403:21: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1404:26: possible misuse of unsafe.Pointer
+internal\runtime\automation_invoke_windows_test.go:1409:36: possible misuse of unsafe.Pointer
 internal\runtime\automation_marshaled_interface_windows_test.go:76:15: possible misuse of unsafe.Pointer
 internal\runtime\automation_marshaled_interface_windows_test.go:85:15: possible misuse of unsafe.Pointer
 internal\runtime\automation_marshaled_interface_windows_test.go:132:15: possible misuse of unsafe.Pointer
@@ -238,14 +238,14 @@ internal\runtime\automation_typelib_native_windows_test.go:80:15: possible misus
 
 ===== exit 0 =====
 
-===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^TestNativeAutomationDispatchFixturesRetainObjectsWithoutExplicitState$' -count=1 -v -timeout=120s =====
-=== RUN   TestNativeAutomationDispatchFixturesRetainObjectsWithoutExplicitState
-=== RUN   TestNativeAutomationDispatchFixturesRetainObjectsWithoutExplicitState/IDispatch
-=== RUN   TestNativeAutomationDispatchFixturesRetainObjectsWithoutExplicitState/IUnknown
---- PASS: TestNativeAutomationDispatchFixturesRetainObjectsWithoutExplicitState (0.00s)
-    --- PASS: TestNativeAutomationDispatchFixturesRetainObjectsWithoutExplicitState/IDispatch (0.00s)
-    --- PASS: TestNativeAutomationDispatchFixturesRetainObjectsWithoutExplicitState/IUnknown (0.00s)
+===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^(TestCloseAutomationValueReferencesReleasesNestedDispatchAndUnknown|TestCleanupDecodedAutomationValueRetainsFailedReleaseInScope|TestCleanupDecodedNestedGraphRetriesOnlyFailedCOMRelease)$' -count=1 -v -timeout=120s =====
+=== RUN   TestCloseAutomationValueReferencesReleasesNestedDispatchAndUnknown
+--- PASS: TestCloseAutomationValueReferencesReleasesNestedDispatchAndUnknown (0.00s)
+=== RUN   TestCleanupDecodedAutomationValueRetainsFailedReleaseInScope
+--- PASS: TestCleanupDecodedAutomationValueRetainsFailedReleaseInScope (0.00s)
+=== RUN   TestCleanupDecodedNestedGraphRetriesOnlyFailedCOMRelease
+--- PASS: TestCleanupDecodedNestedGraphRetriesOnlyFailedCOMRelease (0.00s)
 PASS
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.145s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.195s
 
 ===== exit 0 =====
