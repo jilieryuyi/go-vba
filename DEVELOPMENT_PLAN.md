@@ -21557,3 +21557,6 @@ go test ./internal/runtime -run '^(TestOwnerTokenPrunesCleanupCompletedByEnviron
 go test . -run '^(TestPublicHostTransactionAdapterRetriesCloneRollbackAfterReleasePanic|TestAdapterCloseRetainsPendingCloneCleanupAfterReleasePanic)$' -count=1 -v -timeout=90s
   ```
 - Validation boundary: these are source/fixture corrections based on the user's log and test bodies. The assistant cannot run the Windows Go tests in this environment. CI/Actions were not inspected.
+
+
+- [x] Follow-up review: owner registration diagnostics now use the same live-leaf count as `PendingObjectReferenceCleanup.Status`, so externally completed cleanup is not re-counted at registration or during pruning. Removed the obsolete top-level in-flight counter; the actual detached Variant batch is retained for accurate live-leaf accounting.
