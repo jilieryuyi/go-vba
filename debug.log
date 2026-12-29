@@ -14,16 +14,40 @@ Already up to date.
 
 ===== exit 0 =====
 
-===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^(TestSetFieldRejectsConcurrentMutationWhilePreviousReferenceIsReleasing|TestSetArrayAtRejectsConcurrentMutationWhilePreviousReferenceIsReleasing|TestSetObjectReferenceRejectsConcurrentMutationWhilePreviousReferenceIsReleasing|TestPendingCleanupCompletionNotifiesEveryRegisteredOwner)$' -count=1 -v -timeout=60s =====
-=== RUN   TestSetFieldRejectsConcurrentMutationWhilePreviousReferenceIsReleasing
---- PASS: TestSetFieldRejectsConcurrentMutationWhilePreviousReferenceIsReleasing (0.00s)
-=== RUN   TestSetArrayAtRejectsConcurrentMutationWhilePreviousReferenceIsReleasing
---- PASS: TestSetArrayAtRejectsConcurrentMutationWhilePreviousReferenceIsReleasing (0.00s)
-=== RUN   TestSetObjectReferenceRejectsConcurrentMutationWhilePreviousReferenceIsReleasing
---- PASS: TestSetObjectReferenceRejectsConcurrentMutationWhilePreviousReferenceIsReleasing (0.00s)
-=== RUN   TestPendingCleanupCompletionNotifiesEveryRegisteredOwner
---- PASS: TestPendingCleanupCompletionNotifiesEveryRegisteredOwner (0.00s)
-PASS
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.697s
+===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^(TestObjectReferenceCloseStateRejectsReentrantRelease|TestObjectReferenceCloseStateSerializesConcurrentReleaseAttempts|TestObjectReferenceCloseStateAllowsRetryAfterConcurrentReleaseError|TestObjectReferenceCloseStateRemainsRetryableAfterReleasePanic|TestObjectReferenceCloseStateConcurrentContendersNeverDoubleRelease|TestSetArrayAtRejectsMutationWhileOwnedArrayIsClosing|TestSetFieldRejectsMutationWhileOwnedUDTIsClosing|TestCloseOwnedObjectReferencesRejectsActiveAssignmentAcrossContainerKinds|TestSetObjectReferenceRejectsMutationWhileOwnedSlotIsClosing|TestCloseOwnedObjectReferencesRejectsReentrantCloseAndMutation|TestPendingObjectReferenceCleanupRejectsConcurrentRetryAndCompletesOnce|TestPendingCleanupRetryNotifiesOwnerRegisteredWhileRetryIsInFlight)$' -count=1 -v -timeout=120s =====
+=== RUN   TestSetArrayAtRejectsMutationWhileOwnedArrayIsClosing
+--- PASS: TestSetArrayAtRejectsMutationWhileOwnedArrayIsClosing (0.00s)
+=== RUN   TestSetFieldRejectsMutationWhileOwnedUDTIsClosing
+    object_reference_test.go:91: SetField during Close error = VBA error 13: Type mismatch: type mismatch, want ErrObjectReferenceReleaseInProgress
+--- FAIL: TestSetFieldRejectsMutationWhileOwnedUDTIsClosing (0.00s)
+=== RUN   TestCloseOwnedObjectReferencesRejectsActiveAssignmentAcrossContainerKinds
+=== RUN   TestCloseOwnedObjectReferencesRejectsActiveAssignmentAcrossContainerKinds/array_element
+=== RUN   TestCloseOwnedObjectReferencesRejectsActiveAssignmentAcrossContainerKinds/UDT_field
+=== RUN   TestCloseOwnedObjectReferencesRejectsActiveAssignmentAcrossContainerKinds/object_variable
+--- PASS: TestCloseOwnedObjectReferencesRejectsActiveAssignmentAcrossContainerKinds (0.00s)
+    --- PASS: TestCloseOwnedObjectReferencesRejectsActiveAssignmentAcrossContainerKinds/array_element (0.00s)
+    --- PASS: TestCloseOwnedObjectReferencesRejectsActiveAssignmentAcrossContainerKinds/UDT_field (0.00s)
+    --- PASS: TestCloseOwnedObjectReferencesRejectsActiveAssignmentAcrossContainerKinds/object_variable (0.00s)
+=== RUN   TestSetObjectReferenceRejectsMutationWhileOwnedSlotIsClosing
+--- PASS: TestSetObjectReferenceRejectsMutationWhileOwnedSlotIsClosing (0.00s)
+=== RUN   TestObjectReferenceCloseStateRejectsReentrantRelease
+--- PASS: TestObjectReferenceCloseStateRejectsReentrantRelease (0.00s)
+=== RUN   TestObjectReferenceCloseStateSerializesConcurrentReleaseAttempts
+--- PASS: TestObjectReferenceCloseStateSerializesConcurrentReleaseAttempts (0.00s)
+=== RUN   TestObjectReferenceCloseStateAllowsRetryAfterConcurrentReleaseError
+--- PASS: TestObjectReferenceCloseStateAllowsRetryAfterConcurrentReleaseError (0.00s)
+=== RUN   TestObjectReferenceCloseStateRemainsRetryableAfterReleasePanic
+--- PASS: TestObjectReferenceCloseStateRemainsRetryableAfterReleasePanic (0.00s)
+=== RUN   TestObjectReferenceCloseStateConcurrentContendersNeverDoubleRelease
+--- PASS: TestObjectReferenceCloseStateConcurrentContendersNeverDoubleRelease (0.00s)
+=== RUN   TestCloseOwnedObjectReferencesRejectsReentrantCloseAndMutation
+--- PASS: TestCloseOwnedObjectReferencesRejectsReentrantCloseAndMutation (0.00s)
+=== RUN   TestPendingObjectReferenceCleanupRejectsConcurrentRetryAndCompletesOnce
+--- PASS: TestPendingObjectReferenceCleanupRejectsConcurrentRetryAndCompletesOnce (0.00s)
+=== RUN   TestPendingCleanupRetryNotifiesOwnerRegisteredWhileRetryIsInFlight
+--- PASS: TestPendingCleanupRetryNotifiesOwnerRegisteredWhileRetryIsInFlight (0.00s)
+FAIL
+FAIL	github.com/jilieryuyi/go-vba/internal/runtime	0.243s
+FAIL
 
-===== exit 0 =====
+===== exit 1 =====
