@@ -6,11 +6,11 @@ Updated 0 paths from the index
 
 ===== git pull =====
 From https://github.com/jilieryuyi/go-vba
-   37e5afdba..3742fc9ef  main       -> origin/main
-Updating 37e5afdba..3742fc9ef
+   7a99be8e0..ebd5aa313  main       -> origin/main
+Updating 7a99be8e0..ebd5aa313
 Fast-forward
- DEVELOPMENT_PLAN.md | 26 ++++++++++++++++++++++++++
- 1 file changed, 26 insertions(+)
+ DEVELOPMENT_PLAN.md | 16 ++++++++++++++++
+ 1 file changed, 16 insertions(+)
 
 ===== exit 0 =====
 
@@ -18,7 +18,7 @@ Fast-forward
 === RUN   TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle
 --- PASS: TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle (0.05s)
 PASS
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.600s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.760s
 
 ===== exit 0 =====
 
