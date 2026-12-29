@@ -22485,3 +22485,22 @@ Request fresh focused Race evidence after the code fix:
 ```bash
 go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
 ```
+
+## 2026-12-30 — Focused Class Race rerun still fails (98/100)
+
+- [x] Refresh `main` at `de7781a445ba213dcae8eb7ba68cea84e4e8c1bf`. Compared with parent `978cab9511f93bd3faba317272816e3767654f14`, the upload commit changes only root `debug.log`; no source/test/plan files changed. The sole root `debug*.log` is `debug.log` (48,293 bytes; 680 lines; blob SHA `cefb7a941cd1f5831db355f455539fbaf7236919`).
+- [x] Log confirms `git checkout .` and `git pull` exit 0; pull fast-forwarded from `4ab3894ab` to `978cab951`.
+- [x] `go test -timeout=60s` passed: root package `ok github.com/jilieryuyi/go-vba 56.139s`.
+- [x] `go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s` failed (exit 1): 100 runs, 98 PASS, 2 FAIL, 7 `WARNING: DATA RACE` reports; package ended with `FAIL .../internal/interpreter 16.052s`.
+- [x] Race stacks still identify shared mutable state in `(*EvaluationContext).newClassInstanceDefinition`: reads at `class_runtime.go:1931`, writes at `:1932`, and deferred restoration at `:1935`; caller remains `project_execution.go:532`, concurrent test workers originate at `class_runtime_test.go:303-307`. This confirms the previously identified context-field swap/restore race is still present; 98 successful iterations do not satisfy the 100-run gate.
+- [x] `go vet ./...` still fails (exit 1) with 197 `possible misuse of unsafe.Pointer` diagnostics.
+- [ ] Keep Class-construction Race as a release blocker. Fix by isolating per-construction `Variables`/`Options` execution state rather than swapping fields on the shared context. Preserve resource registration/cleanup ownership, nested construction, rollback/retry, and host-callback reentrancy; do not solve by holding a coarse mutex across host callbacks.
+- [ ] After the fix, rerun the focused 100-iteration Race test until all 100 pass with zero Race reports, then run the full interpreter Race suite and the related nested/rollback/reentrancy regressions.
+- [ ] Separately triage the 197 unsafe-pointer vet findings by provenance and lifetime; no suppression or mechanical conversion rewrite.
+- Validation boundary: this report is based on the user's uploaded Windows log. No local Go commands or source modifications were performed in this environment. CI/Actions were not inspected.
+
+Next focused validation after the implementation change:
+
+```bash
+go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
+```
