@@ -209,8 +209,8 @@ func TestLikeRejectsMalformedPatternsAndTypes(t *testing.T) {
 	if _, err := Like(String("x"), String("[abc"), CompareBinary); err == nil {
 		t.Fatal("unterminated character class must fail")
 	}
-	if _, err := Like(Long(1), String("*"), CompareBinary); err == nil {
-		t.Fatal("non-string operands must fail")
+	if _, err := Like(ObjectValue(struct{}{}), String("*"), CompareBinary); err == nil {
+		t.Fatal("non-convertible operands must fail")
 	}
 }
 
@@ -367,15 +367,20 @@ func TestCompareValuesStandardErrorsByNumericCode(t *testing.T) {
 	}
 }
 
-func TestCompareValuesErrorAgainstNonErrorIsTypeMismatch(t *testing.T) {
+func TestCompareValuesPropagatesSingleErrorOperand(t *testing.T) {
 	for _, pair := range [][2]Variant{
 		{ErrorValue(5), Long(5)},
 		{Long(5), ErrorValue(5)},
 		{ErrorValue(5), Null()},
 		{Null(), ErrorValue(5)},
 	} {
-		if _, err := CompareValues(pair[0], pair[1], CompareEqual, CompareBinary); !errors.Is(err, ErrTypeMismatch) {
-			t.Errorf("CompareValues(%v, %v) error = %v, want ErrTypeMismatch", pair[0].Kind(), pair[1].Kind(), err)
+		got, err := CompareValues(pair[0], pair[1], CompareEqual, CompareBinary)
+		if err != nil {
+			t.Errorf("CompareValues(%v, %v) error = %v", pair[0].Kind(), pair[1].Kind(), err)
+			continue
+		}
+		if code, codeErr := got.ErrorCode(); got.Kind() != ErrorKind || codeErr != nil || code != 5 {
+			t.Errorf("CompareValues(%v, %v) = %v, want propagated Error(5)", pair[0].Kind(), pair[1].Kind(), got.Kind())
 		}
 	}
 }
