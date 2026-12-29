@@ -24,6 +24,6 @@ Already up to date.
 === RUN   TestPendingCleanupCompletionNotifiesEveryRegisteredOwner
 --- PASS: TestPendingCleanupCompletionNotifiesEveryRegisteredOwner (0.00s)
 PASS
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.457s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.697s
 
 ===== exit 0 =====
