@@ -14,3 +14,12 @@ This is a mandatory rule for all ongoing development work in this repository:
 A code-commit report is incomplete unless it contains the commit identifier, a concise change summary, the actual verification result (or blocker), and the next test command in a copyable code block.
 
 This rule applies to every subsequent commit on the `main` branch and is not optional.
+## Go Test Command Output Must Be Bare
+
+Whenever reporting a test command to the user, provide only the Go test command itself. Do not wrap it in shell bookkeeping or append any non-test shell commands.
+
+- Allowed: `go test ./internal/runtime -run '^TestExample$' -count=1 -v -timeout=60s`
+- Forbidden: `rc=$?`, `printf 'GO_TEST_EXIT_CODE=...'`, `exit "$rc"`, or similar status-capture/reporting wrappers.
+- Do not add `git pull`, directory changes, environment setup, or other shell commands to the test-command block unless the user explicitly asks for a complete shell script.
+- Report the test result separately in ordinary prose when it is available. The copyable command block must contain only the `go test` invocation.
+- This rule applies to every test command in every subsequent development update, including commands provided after documentation-only commits.
