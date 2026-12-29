@@ -6,11 +6,12 @@ Updated 0 paths from the index
 
 ===== git pull =====
 From https://github.com/jilieryuyi/go-vba
-   e020d669f..9bb3dc38a  main       -> origin/main
-Updating e020d669f..9bb3dc38a
+   0780f8b04..d559e3698  main       -> origin/main
+Updating 0780f8b04..d559e3698
 Fast-forward
- DEVELOPMENT_PLAN.md | 15 +++++++++++++++
- 1 file changed, 15 insertions(+)
+ DEVELOPMENT_PLAN.md              | 13 +++++++++++++
+ internal/runtime/variant_test.go | 12 +++++++++---
+ 2 files changed, 22 insertions(+), 3 deletions(-)
 
 ===== exit 0 =====
 
@@ -62,49 +63,10 @@ Fast-forward
 === RUN   TestVariantCleanupDrainPreservesReferencesRetainedDuringDrain
 --- PASS: TestVariantCleanupDrainPreservesReferencesRetainedDuringDrain (0.00s)
 === RUN   TestVariantCleanupDrainRetainsOnlyPanickingLeafForRetry
+    variant_test.go:327: state after panic: pending=2 draining=false, want 1/false
 --- FAIL: TestVariantCleanupDrainRetainsOnlyPanickingLeafForRetry (0.00s)
-panic: native Release panic [recovered, repanicked]
-
-goroutine 214 [running]:
-testing.tRunner.func1.2({0x7ff7167bffa0, 0x3c40bd006590})
-	C:/Program Files/Go/src/testing/testing.go:1974 +0x239
-testing.tRunner.func1()
-	C:/Program Files/Go/src/testing/testing.go:1977 +0x349
-panic({0x7ff7167bffa0?, 0x3c40bd006590?})
-	C:/Program Files/Go/src/runtime/panic.go:860 +0x13a
-github.com/jilieryuyi/go-vba/internal/runtime.(*objectReferenceCleanupState).drainPending.func1()
-	D:/github/go-vba/internal/runtime/variant.go:290 +0x125
-panic({0x7ff7167bffa0?, 0x3c40bd006590?})
-	C:/Program Files/Go/src/runtime/panic.go:860 +0x13a
-github.com/jilieryuyi/go-vba/internal/runtime.(*objectReferenceCloseState).close.func1()
-	D:/github/go-vba/internal/runtime/variant.go:97 +0x6f
-panic({0x7ff7167bffa0?, 0x3c40bd006590?})
-	C:/Program Files/Go/src/runtime/panic.go:860 +0x13a
-github.com/jilieryuyi/go-vba/internal/runtime.TestVariantCleanupDrainRetainsOnlyPanickingLeafForRetry.func1()
-	D:/github/go-vba/internal/runtime/variant_test.go:285 +0xb1
-github.com/jilieryuyi/go-vba/internal/runtime.(*cleanupReentrantLease).Close(0x3c40bcffcf00?)
-	D:/github/go-vba/internal/runtime/variant_test.go:30 +0x2a
-github.com/jilieryuyi/go-vba/internal/runtime.(*objectReferenceCloseState).close(0x3c40bd0180c0, 0x3c40bcffd278)
-	D:/github/go-vba/internal/runtime/variant.go:100 +0x128
-github.com/jilieryuyi/go-vba/internal/runtime.closeOwnedObjectReferencesInPlaceBody(0x3c40bcffd550, 0x3c40bcffd868)
-	D:/github/go-vba/internal/runtime/variant.go:1978 +0x4e9
-github.com/jilieryuyi/go-vba/internal/runtime.closeOwnedObjectReferencesInPlaceSeen(0x0?, 0x10?)
-	D:/github/go-vba/internal/runtime/variant.go:1956 +0x8b
-github.com/jilieryuyi/go-vba/internal/runtime.closeOwnedObjectReferencesInPlace(...)
-	D:/github/go-vba/internal/runtime/variant.go:1943
-github.com/jilieryuyi/go-vba/internal/runtime.CloseOwnedObjectReferences(...)
-	D:/github/go-vba/internal/runtime/variant.go:1925
-github.com/jilieryuyi/go-vba/internal/runtime.(*objectReferenceCleanupState).drainPending(0x3c40bd044120, 0x10?, 0x0?)
-	D:/github/go-vba/internal/runtime/variant.go:298 +0x3e5
-github.com/jilieryuyi/go-vba/internal/runtime.(*objectReferenceCleanupState).drainForClose(...)
-	D:/github/go-vba/internal/runtime/variant.go:253
-github.com/jilieryuyi/go-vba/internal/runtime.TestVariantCleanupDrainRetainsOnlyPanickingLeafForRetry(0x3c40bd042400)
-	D:/github/go-vba/internal/runtime/variant_test.go:307 +0x7ba
-testing.tRunner(0x3c40bd042400, 0x7ff7168c9350)
-	C:/Program Files/Go/src/testing/testing.go:2036 +0xc3
-created by testing.(*T).Run in goroutine 1
-	C:/Program Files/Go/src/testing/testing.go:2101 +0x4a9
-FAIL	github.com/jilieryuyi/go-vba/internal/runtime	0.244s
+FAIL
+FAIL	github.com/jilieryuyi/go-vba/internal/runtime	3.381s
 FAIL
 
 ===== exit 1 =====
