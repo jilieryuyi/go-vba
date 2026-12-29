@@ -95,13 +95,17 @@ var nativeAutomationUnknownFixtureVTable = [...]uintptr{
 }
 
 func newNativeAutomationUnknownFixture(state *nativeAutomationDispatchFixtureState) *nativeAutomationDispatchFixtureObject {
+	if state == nil {
+		state = &nativeAutomationDispatchFixtureState{}
+	}
 	object := &nativeAutomationDispatchFixtureObject{
 		vtable: uintptr(unsafe.Pointer(&nativeAutomationUnknownFixtureVTable[0])),
 		references: 1,
 	}
-	if state != nil {
-		state.fixtureObject = object
-	}
+	// The interface address is exported as uintptr, which is not a GC root.
+	// Keep every fixture object reachable from the registry state, including
+	// fixtures that do not need per-test callback configuration.
+	state.fixtureObject = object
 	nativeAutomationDispatchFixtureStates.Store(uintptr(unsafe.Pointer(object)), state)
 	return object
 }
@@ -383,14 +387,42 @@ var nativeAutomationDispatchFixtureVTable = [...]uintptr{
 	syscall.NewCallback(nativeFixtureInvoke),
 }
 
+func TestNativeAutomationDispatchFixturesRetainObjectsWithoutExplicitState(t *testing.T) {
+	constructors := []struct {
+		name string
+		new  func(*nativeAutomationDispatchFixtureState) *nativeAutomationDispatchFixtureObject
+	}{
+		{name: "IDispatch", new: newNativeAutomationDispatchFixture},
+		{name: "IUnknown", new: newNativeAutomationUnknownFixture},
+	}
+	for _, constructor := range constructors {
+		t.Run(constructor.name, func(t *testing.T) {
+			object := constructor.new(nil)
+			pointer := uintptr(unsafe.Pointer(object))
+			defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+
+			// The wrapper-facing address is uintptr, so after this point the
+			// registry must be the strong GC root for the fake COM object.
+			runtime.GC()
+			if got := nativeFixtureAddRef(pointer); got != 2 {
+				t.Fatalf("fixture AddRef after GC = %d, want 2", got)
+			}
+		})
+	}
+}
+
 func newNativeAutomationDispatchFixture(state *nativeAutomationDispatchFixtureState) *nativeAutomationDispatchFixtureObject {
+	if state == nil {
+		state = &nativeAutomationDispatchFixtureState{}
+	}
 	object := &nativeAutomationDispatchFixtureObject{
 		vtable: uintptr(unsafe.Pointer(&nativeAutomationDispatchFixtureVTable[0])),
 		references: 1,
 	}
-	if state != nil {
-		state.fixtureObject = object
-	}
+	// The interface address is exported as uintptr, which is not a GC root.
+	// Keep every fixture object reachable from the registry state, including
+	// fixtures that do not need per-test callback configuration.
+	state.fixtureObject = object
 	nativeAutomationDispatchFixtureStates.Store(uintptr(unsafe.Pointer(object)), state)
 	return object
 }
