@@ -6,12 +6,11 @@ Updated 0 paths from the index
 
 ===== git pull =====
 From https://github.com/jilieryuyi/go-vba
-   872127948..cdfa8e73e  main       -> origin/main
-Updating 872127948..cdfa8e73e
+   d0cdb4f08..07d4857b3  main       -> origin/main
+Updating d0cdb4f08..07d4857b3
 Fast-forward
- DEVELOPMENT_PLAN.md      | 15 +++++++++++++++
- internal/runtime/date.go |  2 +-
- 2 files changed, 16 insertions(+), 1 deletion(-)
+ DEVELOPMENT_PLAN.md | 15 +++++++++++++++
+ 1 file changed, 15 insertions(+)
 
 ===== exit 0 =====
 
@@ -51,7 +50,7 @@ Fast-forward
 --- FAIL: TestSetFieldReportsCommittedReplacementWhenOldReleaseFails (0.00s)
     variant_test.go:2316: old field object release failed
 FAIL
-FAIL	github.com/jilieryuyi/go-vba/internal/runtime	4.016s
+FAIL	github.com/jilieryuyi/go-vba/internal/runtime	5.712s
 FAIL
 
 ===== exit 1 =====
