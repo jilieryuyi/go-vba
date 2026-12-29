@@ -1,3 +1,32 @@
+## 2026-12-29 — Verify event-source fixture pinning and reconcile latest log
+
+### 最新 debug.log 结果
+
+- [x] 读取根目录 `debug.log`，当前 blob SHA：`8a8ebbbb8dea6e9f04b3c67b95b836971cd2f807`；`debug1.log`、`debug2.log`、`debug3.log` 均不存在。
+- [x] 日志显示用户已从 `77fea14` fast-forward 到 `c2221d2`，包含 failed-Advise fake COM fixture pinning 修改。
+- [x] 用户运行的仍是 `TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle`，该测试通过（0.06s，包 2.792s，exit 0）。
+- [ ] 上一轮指定的 `TestNativeAutomationEventSourceSubscribeAdviseFailureRetainsAndRetriesFullCleanup` 未出现在本轮日志中；因此该修复仍未获得用户本地验证。
+- [x] `go vet ./...` 仍 exit 1，报告 195 条 `possible misuse of unsafe.Pointer` 诊断；本轮日志没有新的 vet 结果或数量变化。
+
+### 本轮源码审查
+
+- [x] 复核 `internal/runtime/automation_event_sources_windows_test.go` 中 failed-Advise 测试（约第 402–558 行）：source、connection container、connection point 的接口单元及独立 vtable backing array 均由 `goruntime.Pinner` 固定，并在 teardown 中 Unpin 后 KeepAlive。
+- [x] 确认三个回调在强制 GC 后才使用这些 fake COM 地址；当前 pinning 覆盖了 QueryInterface、FindConnectionPoint 和 Advise 回调触发的 GC。
+- [x] 复核失败回滚断言覆盖首次 Unadvise 失败时保留 cookie/COM owner、RetryCleanup 成功后释放 point/container/sink owner，以及 source 引用最终释放。没有发现足以支持进一步改动生产代码的证据。
+- [ ] 先运行 failed-Advise 专项测试；通过后运行整个 `TestNativeAutomationEventSource` 测试组。不得将生命周期单测通过推断为整个组通过。
+- [ ] 后续继续按指针来源和生命周期审查 vet 诊断；不使用全局抑制或机械改写。
+
+### 验证边界与下一步
+
+- 测试结果来自用户 Windows / Go 1.26.5 的 `debug.log`；本环境只做远程源码审查，未执行 Go 测试。
+- 只允许提交到 `main`；不检查 CI/Actions。
+- Next user-side command:
+  ```bash
+go test ./internal/runtime -run '^TestNativeAutomationEventSourceSubscribeAdviseFailureRetainsAndRetriesFullCleanup$' -count=1 -v -timeout=180s
+  ```
+
+---
+
 ## 2026-12-29 — Confirm forced-GC event-source lifecycle fix
 
 ### 最新 debug.log 结果
