@@ -22553,3 +22553,28 @@ Focused Class Race gate remains:
 ```bash
 go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
 ```
+ 
+## 2026-12-30 — Latest log moves the root timeout to staging lease release; Class Race persists
+
+- [x] Refresh `main` at `0a227d635070fafd589fb4778a8ea90413ecdce9`. The upload commit compared with `6a4e923dc6c16db1e14bce4c6b910fc3574320ac` changes only root `debug.log` (324 additions, 175 deletions); root contains exactly one matching log, 63,748 bytes / 920 lines, blob SHA `071dadf380fc28e3b9a691dfe8d46e3af8d0b2b7`.
+- [x] `git checkout .` and `git pull` both exit 0; pull fast-forwards from `6cb9efcc8` to `6a4e923dc`.
+- [x] `go vet ./...` exits 1 with 197 `possible misuse of unsafe.Pointer` diagnostics.
+- [x] `go test -timeout=60s` exits 1 after 60.391s. Timed-out test is now `TestFileTransactionStagingStoreConcurrentIdenticalSave`, not the prior WAL checkpoint test. Goroutine stack evidence: 23 concurrent Save calls wait on the per-path stripe mutex at `host_argument_transaction_staging_store.go:142`; the active final releaser is in `Save` deferred cleanup -> `hostArgumentTransactionStagingWriterLease.release` -> `removeHostArgumentTransactionStagingWriterMarkerLocked` -> `verifyHostArgumentTransactionStagingWriterRoot` -> `verifyHostArgumentTransactionStagingRootIdentity` -> Windows `sameHostArgumentTransactionStagingRootIdentity` -> `os.SameFile` -> `os.(*fileStat).loadFileId` -> `syscall.CloseHandle`. This narrows the current stall to Windows directory identity verification during final staging writer-lease marker cleanup, with the other Save calls queued behind the stripe lock. It does not establish that CloseHandle itself is generally defective; reproduce and inspect this Windows identity/lease-release path. Do not remove directory identity checks or weaken marker ownership validation.
+- [x] Focused Class Race command exits 1 after 100 iterations: 99 PASS, 1 FAIL, 6 `WARNING: DATA RACE` reports. Race stacks continue to identify `(*EvaluationContext).newClassInstanceDefinition` at `class_runtime.go:1931/1932`, called from `project_execution.go:532`; shared context state swap/restore remains unresolved.
+- [ ] P1: isolate per-construction Class execution state while preserving Context resource ownership/cleanup, nested construction, rollback and cleanup retry, and Host callback reentrancy. Do not hold a coarse lock across callbacks. Require 100/100 focused Race passes with zero reports, then interpreter Race suite.
+- [ ] P1: reproduce `TestFileTransactionStagingStoreConcurrentIdenticalSave` alone and inspect Windows `os.SameFile`/file-ID acquisition and lease final-release ordering. Preserve root-generation identity checks, exact marker ownership, failed-release retry, and concurrent identical Save idempotence. Add focused regression before full root tests.
+- [ ] Prior WAL checkpoint snapshot-validation stall is not observed in this latest root test run; keep it in history, but prioritize the newly observed staging lease release stack until revalidated.
+- [ ] Continue triaging 197 unsafe-pointer vet diagnostics by provenance, lifetime, and API boundary; no suppressions or mechanical conversion rewrites.
+- Validation boundary: Windows / Go 1.26.5 uploaded log and remote source inspection only. No local Go test/vet execution and no production/test source modification this round. CI/Actions were not inspected.
+
+Next focused root timeout reproduction:
+
+```bash
+go test . -run '^TestFileTransactionStagingStoreConcurrentIdenticalSave$' -count=1 -v -timeout=180s
+```
+
+Focused Class Race gate:
+
+```bash
+go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
+```
