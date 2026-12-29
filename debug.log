@@ -5,60 +5,61 @@ Updated 0 paths from the index
 ===== exit 0 =====
 
 ===== git pull =====
-Already up to date.
+From https://github.com/jilieryuyi/go-vba
+   f73d5e3e8..612b3bb42  main       -> origin/main
+Updating f73d5e3e8..612b3bb42
+Fast-forward
+ DEVELOPMENT_PLAN.md | 16 ++++++++++++++++
+ 1 file changed, 16 insertions(+)
 
 ===== exit 0 =====
 
-===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^(TestObjectReferenceCloseStateRejectsReentrantRelease|TestObjectReferenceCloseStateAllowsRetryAfterConcurrentReleaseError|TestObjectReferenceCloseStateRemainsRetryableAfterReleasePanic|TestSetObjectReferenceRejectsConcurrentMutationWhilePreviousReferenceIsReleasing|TestOwnerTokenWaitsForInFlightRetainAcrossAdmissionClose|TestOwnerTokenPendingCleanupRegistryPreservesInFlightRetry|TestOwnerTokenPendingCleanupRegistryConcurrentObservationDuringRetry|TestOwnerTokenConcurrentRetryDoesNotDoubleReleasePendingCleanup|TestOwnerTokenConcurrentRetryPreservesPendingCleanupBatchOrder|TestOwnerTokenRetryRetainsCleanupRegisteredReentrantlyDuringBatch|TestOwnerTokenPendingCleanupRegistryDeduplicatesConcurrentRegistrationAfterAdmissionClose|TestOwnerTokenLeaseReleaseFailureRemainsRetryable|TestZeroValueObjectReferenceOwnerTokenSupportsDrainLifecycle|TestZeroValueObjectReferenceOwnerDoneIsStableUnderConcurrentInitialization|TestOwnerTokenLeaseRestoresRetryabilityAfterNilPanic|TestObjectReferenceOwnerDoneWaitsForEveryLease|TestObjectReferenceOwnerDoneRemainsOpenAfterReleaseFailure|TestObjectReferenceOwnerDoneDrainsWhenHandedOffCleanupRetriesExternally|TestPendingCleanupCompletionNotifiesEveryRegisteredOwner|TestPendingCleanupRetryNotifiesOwnerRegisteredWhileRetryIsInFlight|TestPendingCleanupConcurrentOwnerRegistrationDrainsEveryToken|TestVariantCleanupDrainRejectsReentrantDrain|TestVariantCleanupDrainPreservesReferencesRetainedDuringDrain|TestVariantCleanupDrainRestoresDetachedBatchAfterPanicForRetry)$' -count=1 -v -timeout=180s =====
-=== RUN   TestObjectReferenceCloseStateRejectsReentrantRelease
---- PASS: TestObjectReferenceCloseStateRejectsReentrantRelease (0.00s)
-=== RUN   TestObjectReferenceCloseStateAllowsRetryAfterConcurrentReleaseError
---- PASS: TestObjectReferenceCloseStateAllowsRetryAfterConcurrentReleaseError (0.00s)
-=== RUN   TestObjectReferenceCloseStateRemainsRetryableAfterReleasePanic
---- PASS: TestObjectReferenceCloseStateRemainsRetryableAfterReleasePanic (0.00s)
-=== RUN   TestSetObjectReferenceRejectsConcurrentMutationWhilePreviousReferenceIsReleasing
---- PASS: TestSetObjectReferenceRejectsConcurrentMutationWhilePreviousReferenceIsReleasing (0.00s)
-=== RUN   TestOwnerTokenWaitsForInFlightRetainAcrossAdmissionClose
---- PASS: TestOwnerTokenWaitsForInFlightRetainAcrossAdmissionClose (0.00s)
-=== RUN   TestOwnerTokenPendingCleanupRegistryPreservesInFlightRetry
---- PASS: TestOwnerTokenPendingCleanupRegistryPreservesInFlightRetry (0.00s)
-=== RUN   TestOwnerTokenPendingCleanupRegistryConcurrentObservationDuringRetry
---- PASS: TestOwnerTokenPendingCleanupRegistryConcurrentObservationDuringRetry (0.00s)
-=== RUN   TestOwnerTokenConcurrentRetryDoesNotDoubleReleasePendingCleanup
---- PASS: TestOwnerTokenConcurrentRetryDoesNotDoubleReleasePendingCleanup (0.00s)
-=== RUN   TestOwnerTokenConcurrentRetryPreservesPendingCleanupBatchOrder
---- PASS: TestOwnerTokenConcurrentRetryPreservesPendingCleanupBatchOrder (0.00s)
-=== RUN   TestOwnerTokenRetryRetainsCleanupRegisteredReentrantlyDuringBatch
---- PASS: TestOwnerTokenRetryRetainsCleanupRegisteredReentrantlyDuringBatch (0.00s)
-=== RUN   TestOwnerTokenPendingCleanupRegistryDeduplicatesConcurrentRegistrationAfterAdmissionClose
---- PASS: TestOwnerTokenPendingCleanupRegistryDeduplicatesConcurrentRegistrationAfterAdmissionClose (0.00s)
-=== RUN   TestOwnerTokenLeaseReleaseFailureRemainsRetryable
---- PASS: TestOwnerTokenLeaseReleaseFailureRemainsRetryable (0.00s)
-=== RUN   TestObjectReferenceOwnerDoneWaitsForEveryLease
---- PASS: TestObjectReferenceOwnerDoneWaitsForEveryLease (0.00s)
-=== RUN   TestObjectReferenceOwnerDoneRemainsOpenAfterReleaseFailure
---- PASS: TestObjectReferenceOwnerDoneRemainsOpenAfterReleaseFailure (0.00s)
-=== RUN   TestZeroValueObjectReferenceOwnerTokenSupportsDrainLifecycle
---- PASS: TestZeroValueObjectReferenceOwnerTokenSupportsDrainLifecycle (0.00s)
-=== RUN   TestZeroValueObjectReferenceOwnerDoneIsStableUnderConcurrentInitialization
---- PASS: TestZeroValueObjectReferenceOwnerDoneIsStableUnderConcurrentInitialization (0.00s)
-=== RUN   TestOwnerTokenLeaseRestoresRetryabilityAfterNilPanic
---- PASS: TestOwnerTokenLeaseRestoresRetryabilityAfterNilPanic (0.00s)
-=== RUN   TestObjectReferenceOwnerDoneDrainsWhenHandedOffCleanupRetriesExternally
---- PASS: TestObjectReferenceOwnerDoneDrainsWhenHandedOffCleanupRetriesExternally (0.00s)
-=== RUN   TestPendingCleanupCompletionNotifiesEveryRegisteredOwner
---- PASS: TestPendingCleanupCompletionNotifiesEveryRegisteredOwner (0.00s)
-=== RUN   TestPendingCleanupRetryNotifiesOwnerRegisteredWhileRetryIsInFlight
---- PASS: TestPendingCleanupRetryNotifiesOwnerRegisteredWhileRetryIsInFlight (0.00s)
-=== RUN   TestPendingCleanupConcurrentOwnerRegistrationDrainsEveryToken
---- PASS: TestPendingCleanupConcurrentOwnerRegistrationDrainsEveryToken (0.00s)
-=== RUN   TestVariantCleanupDrainRejectsReentrantDrain
---- PASS: TestVariantCleanupDrainRejectsReentrantDrain (0.00s)
-=== RUN   TestVariantCleanupDrainPreservesReferencesRetainedDuringDrain
---- PASS: TestVariantCleanupDrainPreservesReferencesRetainedDuringDrain (0.00s)
-=== RUN   TestVariantCleanupDrainRestoresDetachedBatchAfterPanicForRetry
---- PASS: TestVariantCleanupDrainRestoresDetachedBatchAfterPanicForRetry (0.00s)
+===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^(TestCloneOwnedObjectReferencesPreservesNestedCompositeOwnership|TestCloneOwnedObjectReferencesRollsBackEarlierArrayElementsOnFailure|TestCloneOwnedObjectReferencesReportsRollbackReleaseFailure|TestCloneOwnedObjectReferencesRollsBackAcrossNestedUDTArray|TestCloneOwnedObjectReferencesRollsBackInReverseAcquisitionOrder|TestCloneOwnedObjectReferencesRetainsUnallocatedArrayDefault|TestCloneOwnedObjectReferencesRollsBackArrayDefaultWhenElementFails|TestCloneOwnedObjectReferencesRejectsNilSuccessfulLease|TestCloneOwnedObjectReferencesRetriesLeaseReturnedWithRetainError|TestArrayReplacementRetriesPendingObjectCleanup|TestUDTFieldReplacementRetriesPendingObjectCleanupOnClose|TestNestedCompositeCleanupRetryDoesNotRecloseSuccessfulChildren|TestArrayAssignmentProgressesWhilePendingCleanupKeepsFailing|TestCloneRollbackReleasePanicIsRetainedForRetry|TestCloneOwnedObjectReferencesRetriesPartialCloneReturnedWithError|TestReDimPreserveRetainsFailedRollbackCleanupForRetry|TestReDimPreserveRollbackRetriesOnlyFailedDestinationLeases|TestCloneOwnedObjectReferencesRetainPanicPreservesRollbackCleanup|TestCloneOwnedObjectReferencesNestedUDTRetainPanicPreservesRollback|TestCloneOwnedObjectReferencesAutomationClonePanicRollsBackEarlierLeases|TestCloneOwnedObjectReferencesPartialAutomationCloneErrorRetainsFailedClose|TestCloneOwnedObjectReferencesPartialAutomationCloneClosePanicRemainsRetryable)$' -count=1 -v -timeout=180s =====
+=== RUN   TestCloneOwnedObjectReferencesRetainPanicPreservesRollbackCleanup
+--- PASS: TestCloneOwnedObjectReferencesRetainPanicPreservesRollbackCleanup (0.00s)
+=== RUN   TestCloneOwnedObjectReferencesNestedUDTRetainPanicPreservesRollback
+--- PASS: TestCloneOwnedObjectReferencesNestedUDTRetainPanicPreservesRollback (0.00s)
+=== RUN   TestCloneOwnedObjectReferencesAutomationClonePanicRollsBackEarlierLeases
+--- PASS: TestCloneOwnedObjectReferencesAutomationClonePanicRollsBackEarlierLeases (0.00s)
+=== RUN   TestCloneOwnedObjectReferencesPartialAutomationCloneErrorRetainsFailedClose
+--- PASS: TestCloneOwnedObjectReferencesPartialAutomationCloneErrorRetainsFailedClose (0.00s)
+=== RUN   TestCloneOwnedObjectReferencesPartialAutomationCloneClosePanicRemainsRetryable
+--- PASS: TestCloneOwnedObjectReferencesPartialAutomationCloneClosePanicRemainsRetryable (0.00s)
+=== RUN   TestCloneOwnedObjectReferencesPreservesNestedCompositeOwnership
+--- PASS: TestCloneOwnedObjectReferencesPreservesNestedCompositeOwnership (0.00s)
+=== RUN   TestCloneOwnedObjectReferencesRollsBackEarlierArrayElementsOnFailure
+--- PASS: TestCloneOwnedObjectReferencesRollsBackEarlierArrayElementsOnFailure (0.00s)
+=== RUN   TestCloneOwnedObjectReferencesReportsRollbackReleaseFailure
+--- PASS: TestCloneOwnedObjectReferencesReportsRollbackReleaseFailure (0.00s)
+=== RUN   TestCloneOwnedObjectReferencesRollsBackAcrossNestedUDTArray
+--- PASS: TestCloneOwnedObjectReferencesRollsBackAcrossNestedUDTArray (0.00s)
+=== RUN   TestCloneOwnedObjectReferencesRollsBackInReverseAcquisitionOrder
+--- PASS: TestCloneOwnedObjectReferencesRollsBackInReverseAcquisitionOrder (0.00s)
+=== RUN   TestCloneOwnedObjectReferencesRetainsUnallocatedArrayDefault
+--- PASS: TestCloneOwnedObjectReferencesRetainsUnallocatedArrayDefault (0.00s)
+=== RUN   TestCloneOwnedObjectReferencesRollsBackArrayDefaultWhenElementFails
+--- PASS: TestCloneOwnedObjectReferencesRollsBackArrayDefaultWhenElementFails (0.00s)
+=== RUN   TestCloneOwnedObjectReferencesRejectsNilSuccessfulLease
+--- PASS: TestCloneOwnedObjectReferencesRejectsNilSuccessfulLease (0.00s)
+=== RUN   TestCloneOwnedObjectReferencesRetriesLeaseReturnedWithRetainError
+--- PASS: TestCloneOwnedObjectReferencesRetriesLeaseReturnedWithRetainError (0.00s)
+=== RUN   TestArrayReplacementRetriesPendingObjectCleanup
+--- PASS: TestArrayReplacementRetriesPendingObjectCleanup (0.00s)
+=== RUN   TestUDTFieldReplacementRetriesPendingObjectCleanupOnClose
+--- PASS: TestUDTFieldReplacementRetriesPendingObjectCleanupOnClose (0.00s)
+=== RUN   TestNestedCompositeCleanupRetryDoesNotRecloseSuccessfulChildren
+--- PASS: TestNestedCompositeCleanupRetryDoesNotRecloseSuccessfulChildren (0.00s)
+=== RUN   TestArrayAssignmentProgressesWhilePendingCleanupKeepsFailing
+--- PASS: TestArrayAssignmentProgressesWhilePendingCleanupKeepsFailing (0.00s)
+=== RUN   TestCloneRollbackReleasePanicIsRetainedForRetry
+--- PASS: TestCloneRollbackReleasePanicIsRetainedForRetry (0.00s)
+=== RUN   TestCloneOwnedObjectReferencesRetriesPartialCloneReturnedWithError
+--- PASS: TestCloneOwnedObjectReferencesRetriesPartialCloneReturnedWithError (0.00s)
+=== RUN   TestReDimPreserveRetainsFailedRollbackCleanupForRetry
+--- PASS: TestReDimPreserveRetainsFailedRollbackCleanupForRetry (0.00s)
+=== RUN   TestReDimPreserveRollbackRetriesOnlyFailedDestinationLeases
+--- PASS: TestReDimPreserveRollbackRetriesOnlyFailedDestinationLeases (0.00s)
 PASS
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.574s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.183s
 
 ===== exit 0 =====
