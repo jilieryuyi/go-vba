@@ -434,16 +434,16 @@ func (lease *blockingMutationLease) Close() error {
 	return nil
 }
 
-func waitForMutationRelease(t *testing.T, entered <-chan struct{}) {
+func waitForMutationRelease(t *testing.T, entered <-chan struct{}, firstDone <-chan error) {
 	t.Helper()
 	select {
 	case <-entered:
 	case <-time.After(5 * time.Second):
 		select {
 		case err := <-firstDone:
-			t.Fatalf("first SetField returned before replaced reference Release began: %v", err)
+			t.Fatalf("first mutation returned before replaced reference Release began: %v", err)
 		default:
-			t.Fatal("timed out waiting for replaced reference Release; first SetField is still blocked")
+			t.Fatal("timed out waiting for replaced reference Release; first mutation is still blocked")
 		}
 	}
 }
@@ -457,7 +457,7 @@ func TestSetFieldRejectsConcurrentMutationWhilePreviousReferenceIsReleasing(t *t
 
 	firstDone := make(chan error, 1)
 	go func() { firstDone <- record.SetField("Value", Integer(10)) }()
-	waitForMutationRelease(t, state.entered)
+	waitForMutationRelease(t, state.entered, firstDone)
 
 	err := record.SetField("Value", Integer(20))
 	if !errors.Is(err, ErrObjectReferenceReleaseInProgress) {
@@ -499,7 +499,7 @@ func TestSetArrayAtRejectsConcurrentMutationWhilePreviousReferenceIsReleasing(t 
 
 	firstDone := make(chan error, 1)
 	go func() { firstDone <- array.SetArrayAt([]int64{0}, Integer(10)) }()
-	waitForMutationRelease(t, state.entered)
+	waitForMutationRelease(t, state.entered, firstDone)
 
 	overlapErr := array.SetArrayAt([]int64{0}, Integer(20))
 	if !errors.Is(overlapErr, ErrObjectReferenceReleaseInProgress) {
@@ -538,7 +538,7 @@ func TestSetObjectReferenceRejectsConcurrentMutationWhilePreviousReferenceIsRele
 
 	firstDone := make(chan error, 1)
 	go func() { firstDone <- slot.SetObjectReference(Nothing()) }()
-	waitForMutationRelease(t, state.entered)
+	waitForMutationRelease(t, state.entered, firstDone)
 
 	err := slot.SetObjectReference(Nothing())
 	if !errors.Is(err, ErrObjectReferenceReleaseInProgress) {

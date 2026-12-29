@@ -21369,3 +21369,17 @@ git pull --ff-only
 go test ./internal/runtime -run '^(TestSetFieldRejectsConcurrentMutationWhilePreviousReferenceIsReleasing|TestPendingCleanupCompletionNotifiesEveryRegisteredOwner)$' -count=1 -v -timeout=60s
   ```
 - Validation boundary: failures and prior passing cases are user-reported from root `debug.log`. The fixture/diagnostic changes below are not yet validated; no assistant-local Go tests were run. CI/Actions were not inspected.
+
+
+## 2026-12-29 — Repair mutation-test diagnostic build failure
+
+- [x] Read the newest root `debug.log`: the focused runtime test command did not compile because the diagnostic helper referenced `firstDone` outside its scope (`object_reference_test.go:443:17: undefined: firstDone`).
+- [x] Correct the test helper contract by passing the first mutation's completion channel explicitly; update all three callers (UDT field, array element, and object-reference slot) so the timeout diagnostic remains available without relying on an out-of-scope variable.
+- [ ] Re-run the focused object-reference mutation and shared pending-cleanup tests on Windows, then address the underlying UDT mutation behavior using the new diagnostic output.
+- Next user-side Bash validation command:
+  ```bash
+git pull --ff-only
+
+go test ./internal/runtime -run '^(TestSetFieldRejectsConcurrentMutationWhilePreviousReferenceIsReleasing|TestPendingCleanupCompletionNotifiesEveryRegisteredOwner)$' -count=1 -v -timeout=60s
+  ```
+- Validation boundary: the compile failure is user-reported from root `debug.log`; the correction is source-inspected and committed remotely. No Go tests were run in the assistant environment. CI/Actions were not inspected.
