@@ -6,11 +6,11 @@ Updated 0 paths from the index
 
 ===== git pull =====
 From https://github.com/jilieryuyi/go-vba
-   9d40b9373..83b198e06  main       -> origin/main
-Updating 9d40b9373..83b198e06
+   9b39eecee..80c19b22f  main       -> origin/main
+Updating 9b39eecee..80c19b22f
 Fast-forward
- DEVELOPMENT_PLAN.md | 19 +++++++++++++++++++
- 1 file changed, 19 insertions(+)
+ DEVELOPMENT_PLAN.md | 16 ++++++++++++++++
+ 1 file changed, 16 insertions(+)
 
 ===== exit 0 =====
 
@@ -221,14 +221,14 @@ internal\runtime\automation_typelib_native_windows_test.go:80:15: possible misus
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^(TestNativeAutomationMarshaledInterfaceSTAtoMTAOneShot|TestNativeAutomationMarshaledInterfaceUnmarshalFailureConsumesLease|TestNativeAutomationMarshaledInterfaceRetainsFailedUnexpectedOutputRelease|TestNativeAutomationMarshaledInterfacePreservesCustomIID)$' -count=1 -v -timeout=180s =====
 === RUN   TestNativeAutomationMarshaledInterfaceSTAtoMTAOneShot
---- PASS: TestNativeAutomationMarshaledInterfaceSTAtoMTAOneShot (0.17s)
+--- PASS: TestNativeAutomationMarshaledInterfaceSTAtoMTAOneShot (0.03s)
 === RUN   TestNativeAutomationMarshaledInterfaceUnmarshalFailureConsumesLease
 --- PASS: TestNativeAutomationMarshaledInterfaceUnmarshalFailureConsumesLease (0.00s)
 === RUN   TestNativeAutomationMarshaledInterfaceRetainsFailedUnexpectedOutputRelease
 --- PASS: TestNativeAutomationMarshaledInterfaceRetainsFailedUnexpectedOutputRelease (0.00s)
 === RUN   TestNativeAutomationMarshaledInterfacePreservesCustomIID
---- PASS: TestNativeAutomationMarshaledInterfacePreservesCustomIID (0.01s)
+--- PASS: TestNativeAutomationMarshaledInterfacePreservesCustomIID (0.00s)
 PASS
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.771s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.713s
 
 ===== exit 0 =====
