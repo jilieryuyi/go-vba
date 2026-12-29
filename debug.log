@@ -5,18 +5,12 @@ Updated 0 paths from the index
 ===== exit 0 =====
 
 ===== git pull =====
-From https://github.com/jilieryuyi/go-vba
-   091a6fe7e..9a995a34b  main       -> origin/main
-Updating 091a6fe7e..9a995a34b
-Fast-forward
- internal/runtime/automation_value_test.go |  2 +-
- internal/runtime/variant_test.go          | 11 +++++++----
- 2 files changed, 8 insertions(+), 5 deletions(-)
+Already up to date.
 
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -count=1 -timeout=300s =====
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	7.115s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	4.293s
 
 ===== exit 0 =====
 
@@ -34,6 +28,6 @@ ok  	github.com/jilieryuyi/go-vba/internal/runtime	7.115s
 === RUN   TestSetFieldReportsCommittedReplacementWhenOldReleaseFails
 --- PASS: TestSetFieldReportsCommittedReplacementWhenOldReleaseFails (0.00s)
 PASS
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.286s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.527s
 
 ===== exit 0 =====
