@@ -1,3 +1,22 @@
+## 2026-12-29 — Fix Windows TypeLib focused-test compile failure
+
+- [x] Read the user-provided root `debug.log` from the repository root. Confirm `git pull` and `git pull --ff-only` reported `Already up to date.`.
+- [x] Record user-reported root package output: `go test . -count=1 -timeout=900s` printed `ok github.com/jilieryuyi/go-vba 378.998s`, but the surrounding runner recorded exit 1. Treat the package output as passing evidence while leaving the wrapper/process result unresolved.
+- [x] Diagnose the focused Windows TypeLib test failure: three unkeyed literals in `TestNativeAutomationVariableMapping` no longer matched the four-field anonymous struct after adding the optional `value` field.
+- [x] Convert all four fixture entries to keyed literals, explicitly populating `value` for the constant case. Commit: `9db4b7baa033cedab3662fa1d1479346403f8a98`.
+- [ ] Run the focused Windows TypeLib regressions and verify both compile and pass.
+- [ ] If focused tests pass, rerun `go test ./...` with explicit Bash exit-code capture and a 900-second Go test timeout; investigate the earlier root-runner exit 1 separately if it recurs.
+- [ ] Keep compact WAL checkpointing production default fail-closed until supported-platform crash/recovery qualification is complete.
+- Next user-side Bash validation command:
+  ```bash
+git pull --ff-only
+
+go test ./internal/runtime -run '^(TestNativeAutomationValidateVariableMetadataValue|TestNativeAutomationVariableMapping)$' -count=1 -v -timeout=120s
+  ```
+- Validation boundary: all test outcomes above are user-reported from `debug.log`; the keyed-literal correction is committed on `main`, but no local Go test was run in this environment. CI/Actions were not inspected.
+
+---
+
 ## 2026-12-29 — Root package passes; repair two Windows TypeLib test defects
 
 - [x] Record user-reported Windows / Go 1.26.5 result: `git pull --ff-only` completed with `Already up to date.`.
