@@ -6,83 +6,89 @@ Updated 0 paths from the index
 
 ===== git pull =====
 From https://github.com/jilieryuyi/go-vba
-   08dafd4b8..db53861b7  main       -> origin/main
-Updating 08dafd4b8..db53861b7
+   721b099a7..70b1236c3  main       -> origin/main
+Updating 721b099a7..70b1236c3
 Fast-forward
- DEVELOPMENT_PLAN.md | 12 ++++++++++++
- 1 file changed, 12 insertions(+)
+ DEVELOPMENT_PLAN.md         | 14 ++++++++++++++
+ internal/runtime/variant.go |  4 ++--
+ 2 files changed, 16 insertions(+), 2 deletions(-)
 
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test -timeout=60s =====
+--- FAIL: TestPublicHostTransactionAdapterRetriesCloneRollbackAfterReleasePanic (0.00s)
+    host_argument_test.go:1694: first Close error = retry Host transaction clone rollback cleanup: pending clone cleanup Retry panicked: injected rollback Release panic, want clone rollback Release panic preserved as a retryable cleanup error
+--- FAIL: TestAdapterCloseRetainsPendingCloneCleanupAfterReleasePanic (0.00s)
+    host_argument_test.go:3477: first Close error = retry Host transaction clone rollback cleanup: pending clone cleanup Retry panicked: injected retry Release panic, want the Release panic converted to a retryable cleanup error
 panic: test timed out after 1m0s
 	running tests:
-		TestRemoveVerifiedStaleRecoveryLeaseAcceptsStrictlyValidMarker (0s)
+		TestPublishReceiptRejectsReplacementRootBeforeCreatingGate (0s)
 
-goroutine 1298 [running]:
+goroutine 1334 [running]:
 testing.(*M).startAlarm.func1()
 	C:/Program Files/Go/src/testing/testing.go:2802 +0x354
 created by time.goFunc
 	C:/Program Files/Go/src/time/sleep.go:215 +0x2d
 
 goroutine 1 [chan receive]:
-testing.(*T).Run(0x2d82a67b8000, {0x7ff7c1163e9c?, 0x7ff7c0862f4e?}, 0x7ff7c118b188)
+testing.(*T).Run(0x126507d9e200, {0x7ff6ced8a8c0?, 0x7ff6ce492f4e?}, 0x7ff6cedbae08)
 	C:/Program Files/Go/src/testing/testing.go:2109 +0x4c7
-testing.runTests.func1(0x2d82a67b8000)
+testing.runTests.func1(0x126507d9e200)
 	C:/Program Files/Go/src/testing/testing.go:2585 +0x3e
-testing.tRunner(0x2d82a67b8000, 0x2d82a65b3c58)
+testing.tRunner(0x126507d9e200, 0x126507bbdc58)
 	C:/Program Files/Go/src/testing/testing.go:2036 +0xc3
-testing.runTests({0x7ff7c1117577, 0x1c}, {0x7ff7c1117577, 0x1c}, 0x2d82a67b6000, {0x7ff7c16b5780, 0x3e0, 0x3e0}, {0xc2c4fbf5e1be4990, 0xe00af0d81, ...})
+testing.runTests({0x7ff6ced47577, 0x1c}, {0x7ff6ced47577, 0x1c}, 0x126507d84048, {0x7ff6cf2e5780, 0x3e0, 0x3e0}, {0xc2c4fc35572f0b18, 0xe15f26981, ...})
 	C:/Program Files/Go/src/testing/testing.go:2583 +0x4f0
-testing.(*M).Run(0x2d82a67b2000)
+testing.(*M).Run(0x126507dce000)
 	C:/Program Files/Go/src/testing/testing.go:2443 +0x6ac
 main.main()
 	_testmain.go:2032 +0x9b
 
-goroutine 1233 [syscall]:
-syscall.syscalln(0x0?, 0x0?, {0x2d82a681b9c8?, 0x2043f1cb698?, 0x0?})
+goroutine 1333 [syscall]:
+syscall.syscalln(0x0?, 0x0?, {0x126507bbd800?, 0x7ff6cecdd320?, 0x0?})
 	C:/Program Files/Go/src/runtime/syscall_windows.go:431 +0x4e
-syscall.SyscallN(0x2d82a681b9d8?, {0x2d82a681b9c8?, 0x10?, 0x7ff7c10ad320?})
+syscall.SyscallN(0x7ff6ce38f125?, {0x126507bbd800?, 0x7ff6cecdd320?, 0x1?})
 	C:/Program Files/Go/src/syscall/dll_windows.go:99 +0x1e
-internal/syscall/windows.NtCreateFile(0x2d82a702a7f0?, 0x120089, 0x0?, 0x2d82a681bb08?, 0x7ff7c0805559?, 0x1, 0x7, 0x1, 0x4021, 0x0, ...)
-	C:/Program Files/Go/src/internal/syscall/windows/zsyscall_windows.go:557 +0x165
-internal/syscall/windows.Openat(0x2d82a702a7f0?, {0x2d82a702a7f0?, 0x20404000000007?}, 0x2d82a681bbc8?, 0x0)
-	C:/Program Files/Go/src/internal/syscall/windows/at_windows.go:144 +0x315
-os.openat(0x7c4, {0x2d82a702a7f0, 0x48}, 0x2d82a681bbb8?, 0xc07e34de?)
-	C:/Program Files/Go/src/os/root_windows.go:147 +0x79
-os.rootOpenDir(0x2000002a?, {0x2d82a702a7f0?, 0x7ff7c16a39d0?})
-	C:/Program Files/Go/src/os/root_windows.go:190 +0x1f
-os.openDirAt(0x7ff7c1193438?, {0x2d82a702a7f0, 0x48})
-	C:/Program Files/Go/src/os/removeall_at.go:176 +0x1d
-os.removeAllFrom(0x7c4, {0x2d82a702a7f0, 0x48})
-	C:/Program Files/Go/src/os/removeall_at.go:91 +0x1f7
-os.removeAll({0x2d82a702a7e0, 0x58})
+internal/syscall/windows.NtOpenFile(0x126507bbd900?, 0x10080, 0x126507f6f3b0?, 0x126507bbd8c0?, 0x7, 0x204040)
+	C:/Program Files/Go/src/internal/syscall/windows/zsyscall_windows.go:565 +0xc9
+internal/syscall/windows.Deleteat(0x4e?, {0x126507f6f3b0?, 0x3ff?}, 0x40)
+	C:/Program Files/Go/src/internal/syscall/windows/at_windows.go:247 +0x105
+os.removefileat(...)
+	C:/Program Files/Go/src/os/root_windows.go:353
+os.removeAllFrom(0x7f4, {0x126507f6f3b0, 0x4f})
+	C:/Program Files/Go/src/os/removeall_at.go:68 +0x3d
+os.removeAllFrom(0x7c8, {0x126508115068, 0x6})
+	C:/Program Files/Go/src/os/removeall_at.go:123 +0x372
+os.removeAllFrom(0x7c4, {0x12650811504c, 0x3})
+	C:/Program Files/Go/src/os/removeall_at.go:123 +0x372
+os.removeAllFrom(0x854, {0x126507f382b0, 0x44})
+	C:/Program Files/Go/src/os/removeall_at.go:123 +0x372
+os.removeAll({0x126507f382a0, 0x54})
 	C:/Program Files/Go/src/os/removeall_at.go:56 +0x246
 os.RemoveAll(...)
 	C:/Program Files/Go/src/os/path.go:74
-testing.removeAll({0x2d82a702a7e0, 0x58})
+testing.removeAll({0x126507f382a0, 0x54})
 	C:/Program Files/Go/src/testing/testing.go:1503 +0x8b
 testing.(*common).makeTempDir.func1()
 	C:/Program Files/Go/src/testing/testing.go:1463 +0x2a
 testing.(*common).Cleanup.func1()
 	C:/Program Files/Go/src/testing/testing.go:1317 +0x109
-testing.(*common).runCleanup(0x2d82a67b9200, 0x2d82a6b2cce0?)
+testing.(*common).runCleanup(0x126507eca400, 0x126507d36db0?)
 	C:/Program Files/Go/src/testing/testing.go:1667 +0xea
 testing.tRunner.func2()
 	C:/Program Files/Go/src/testing/testing.go:2030 +0x25
-testing.tRunner(0x2d82a67b9200, 0x7ff7c118b188)
+testing.tRunner(0x126507eca400, 0x7ff6cedbae08)
 	C:/Program Files/Go/src/testing/testing.go:2042 +0xed
 created by testing.(*T).Run in goroutine 1
 	C:/Program Files/Go/src/testing/testing.go:2101 +0x4a9
 exit status 2
-FAIL	github.com/jilieryuyi/go-vba	60.417s
+FAIL	github.com/jilieryuyi/go-vba	63.988s
 
 ===== exit 1 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^(TestOwnerTokenRetryPendingCleanupsRestoresBatchAdmissionAfterPanic|TestCloneOwnedObjectReferencesForPropagatesOneOwnerAcrossNestedVariantTree|TestOwnerTokenPrunesCleanupCompletedByEnvironmentQueue|TestObjectReferenceOwnerDoneWaitsForNonOwnerLeaseRollbackCleanup|TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanic|TestPendingObjectReferenceCleanupRetryPanicPreservesMultiReferenceProgress|TestPendingObjectReferenceCleanupRetryPanicPreservesNestedArrayProgress|TestPendingObjectReferenceCleanupRetryPanicPreservesUDTFieldProgress|TestCloneOwnedObjectReferencesRetainPanicPreservesRollbackCleanup|TestCloneOwnedObjectReferencesNestedUDTRetainPanicPreservesRollback|TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanicNil|TestDetachOwnedObjectReferencesForTransfersNestedLeasesOutOfOwner|TestCloseOwnedObjectReferencesSerializesConcurrentLeafRelease|TestVariantCleanupStateRestoresDetachedBatchAfterReleasePanic|TestCloneOwnedObjectReferencesRollsBackEarlierArrayElementsOnFailure|TestCloneOwnedObjectReferencesReportsRollbackReleaseFailure|TestCloneOwnedObjectReferencesRollsBackAcrossNestedUDTArray|TestNestedCompositeCleanupRetryDoesNotRecloseSuccessfulChildren|TestPendingCloneCleanupRetryPreservesReverseAcquisitionOrder)$' -count=1 -v -timeout=180s =====
 === RUN   TestOwnerTokenRetryPendingCleanupsRestoresBatchAdmissionAfterPanic
-    object_reference_test.go:1100: RetryPendingCleanups did not propagate the injected Release panic
---- FAIL: TestOwnerTokenRetryPendingCleanupsRestoresBatchAdmissionAfterPanic (0.00s)
+--- PASS: TestOwnerTokenRetryPendingCleanupsRestoresBatchAdmissionAfterPanic (0.00s)
 === RUN   TestCloneOwnedObjectReferencesForPropagatesOneOwnerAcrossNestedVariantTree
 --- PASS: TestCloneOwnedObjectReferencesForPropagatesOneOwnerAcrossNestedVariantTree (0.00s)
 === RUN   TestOwnerTokenPrunesCleanupCompletedByEnvironmentQueue
@@ -92,53 +98,53 @@ FAIL	github.com/jilieryuyi/go-vba	60.417s
     object_reference_test.go:2044: first RetryPendingCleanups succeeded despite injected Release failure
 --- FAIL: TestObjectReferenceOwnerDoneWaitsForNonOwnerLeaseRollbackCleanup (0.00s)
 === RUN   TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanic
-    object_reference_test.go:2549: Retry did not propagate injected Release panic
---- FAIL: TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanic (0.00s)
+--- PASS: TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanic (0.00s)
 === RUN   TestPendingObjectReferenceCleanupRetryPanicPreservesMultiReferenceProgress
-    object_reference_test.go:2632: Retry did not propagate injected second-reference panic
---- FAIL: TestPendingObjectReferenceCleanupRetryPanicPreservesMultiReferenceProgress (0.00s)
+--- PASS: TestPendingObjectReferenceCleanupRetryPanicPreservesMultiReferenceProgress (0.00s)
 === RUN   TestPendingObjectReferenceCleanupRetryPanicPreservesNestedArrayProgress
-    object_reference_test.go:2704: nested Retry did not propagate injected Release panic
---- FAIL: TestPendingObjectReferenceCleanupRetryPanicPreservesNestedArrayProgress (0.00s)
+--- PASS: TestPendingObjectReferenceCleanupRetryPanicPreservesNestedArrayProgress (0.00s)
 === RUN   TestPendingObjectReferenceCleanupRetryPanicPreservesUDTFieldProgress
-    object_reference_test.go:2760: UDT Retry did not propagate injected field Release panic
---- FAIL: TestPendingObjectReferenceCleanupRetryPanicPreservesUDTFieldProgress (0.00s)
+--- PASS: TestPendingObjectReferenceCleanupRetryPanicPreservesUDTFieldProgress (0.00s)
 === RUN   TestCloneOwnedObjectReferencesRetainPanicPreservesRollbackCleanup
-    object_reference_test.go:2826: retry rollback cleanup: retry acquired object reference cleanup: COM object Release panicked during clone rollback: injected Release panic
 --- FAIL: TestCloneOwnedObjectReferencesRetainPanicPreservesRollbackCleanup (0.00s)
-=== RUN   TestCloneOwnedObjectReferencesNestedUDTRetainPanicPreservesRollback
-    object_reference_test.go:2871: nested rollback Retry: retry acquired object reference cleanup: COM object Release panicked during clone rollback: injected Release panic
-        retry acquired object reference cleanup: COM object Release panicked during clone rollback: injected Release panic
---- FAIL: TestCloneOwnedObjectReferencesNestedUDTRetainPanicPreservesRollback (0.00s)
-=== RUN   TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanicNil
-    object_reference_test.go:3091: Retry did not propagate panic(nil)
---- FAIL: TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanicNil (0.00s)
-=== RUN   TestDetachOwnedObjectReferencesForTransfersNestedLeasesOutOfOwner
-    object_reference_test.go:3283: first CloseOwnedObjectReferences after detach succeeded; want injected Release failure
---- FAIL: TestDetachOwnedObjectReferencesForTransfersNestedLeasesOutOfOwner (0.00s)
-=== RUN   TestCloseOwnedObjectReferencesSerializesConcurrentLeafRelease
-    udt_object_cleanup_test.go:67: concurrent close 1: VBA object reference release is already in progress
---- FAIL: TestCloseOwnedObjectReferencesSerializesConcurrentLeafRelease (0.00s)
-=== RUN   TestVariantCleanupStateRestoresDetachedBatchAfterReleasePanic
-    variant_test.go:374: CloseOwnedObjectReferences did not propagate nested Release panic
---- FAIL: TestVariantCleanupStateRestoresDetachedBatchAfterReleasePanic (0.00s)
-=== RUN   TestCloneOwnedObjectReferencesRollsBackEarlierArrayElementsOnFailure
-    variant_test.go:1965: retain assigned array element: clone owned VBA object reference: simulated COM AddRef failure
---- FAIL: TestCloneOwnedObjectReferencesRollsBackEarlierArrayElementsOnFailure (0.00s)
-=== RUN   TestCloneOwnedObjectReferencesReportsRollbackReleaseFailure
-    variant_test.go:2012: retain assigned array element: clone owned VBA object reference: simulated COM AddRef failure
---- FAIL: TestCloneOwnedObjectReferencesReportsRollbackReleaseFailure (0.00s)
-=== RUN   TestCloneOwnedObjectReferencesRollsBackAcrossNestedUDTArray
-    variant_test.go:2046: VBA error 13: Type mismatch: type mismatch
---- FAIL: TestCloneOwnedObjectReferencesRollsBackAcrossNestedUDTArray (0.00s)
-=== RUN   TestNestedCompositeCleanupRetryDoesNotRecloseSuccessfulChildren
-    variant_test.go:2401: VBA error 13: Type mismatch: type mismatch
---- FAIL: TestNestedCompositeCleanupRetryDoesNotRecloseSuccessfulChildren (0.00s)
-=== RUN   TestPendingCloneCleanupRetryPreservesReverseAcquisitionOrder
-    variant_test.go:2833: completed cleanup made additional Release attempts: [2 1]
---- FAIL: TestPendingCloneCleanupRetryPreservesReverseAcquisitionOrder (0.00s)
-FAIL
-FAIL	github.com/jilieryuyi/go-vba/internal/runtime	0.245s
+panic: injected Release panic [recovered, repanicked]
+
+goroutine 15 [running]:
+testing.tRunner.func1.2({0x7ff60b2396c0, 0x7ff60b362b40})
+	C:/Program Files/Go/src/testing/testing.go:1974 +0x239
+testing.tRunner.func1()
+	C:/Program Files/Go/src/testing/testing.go:1977 +0x349
+panic({0x7ff60b2396c0?, 0x7ff60b362b40?})
+	C:/Program Files/Go/src/runtime/panic.go:860 +0x13a
+github.com/jilieryuyi/go-vba/internal/runtime.(*PendingObjectReferenceCleanup).Retry.func1()
+	D:/github/go-vba/internal/runtime/variant.go:1420 +0x129
+panic({0x7ff60b2396c0?, 0x7ff60b362b40?})
+	C:/Program Files/Go/src/runtime/panic.go:860 +0x13a
+github.com/jilieryuyi/go-vba/internal/runtime.(*objectReferenceCloseState).close.func1()
+	D:/github/go-vba/internal/runtime/variant.go:97 +0x6f
+panic({0x7ff60b2396c0?, 0x7ff60b362b40?})
+	C:/Program Files/Go/src/runtime/panic.go:860 +0x13a
+github.com/jilieryuyi/go-vba/internal/runtime.(*panicRetryCleanupLease).Close(0x16737a7ecda8?)
+	D:/github/go-vba/internal/runtime/object_reference_test.go:2510 +0x71
+github.com/jilieryuyi/go-vba/internal/runtime.(*objectReferenceCloseState).close(0x16737a5809b0, 0x16737a7ed120)
+	D:/github/go-vba/internal/runtime/variant.go:100 +0x128
+github.com/jilieryuyi/go-vba/internal/runtime.closeOwnedObjectReferencesInPlaceBody(0x16737a7ed3e0, 0x16737a7ed720)
+	D:/github/go-vba/internal/runtime/variant.go:1932 +0x4e9
+github.com/jilieryuyi/go-vba/internal/runtime.closeOwnedObjectReferencesInPlaceSeen(0x0?, 0x0?)
+	D:/github/go-vba/internal/runtime/variant.go:1910 +0x8b
+github.com/jilieryuyi/go-vba/internal/runtime.closeOwnedObjectReferencesInPlace(...)
+	D:/github/go-vba/internal/runtime/variant.go:1897
+github.com/jilieryuyi/go-vba/internal/runtime.CloseOwnedObjectReferences(...)
+	D:/github/go-vba/internal/runtime/variant.go:1879
+github.com/jilieryuyi/go-vba/internal/runtime.(*PendingObjectReferenceCleanup).Retry(0x16737a6da640)
+	D:/github/go-vba/internal/runtime/variant.go:1427 +0x34a
+github.com/jilieryuyi/go-vba/internal/runtime.TestCloneOwnedObjectReferencesRetainPanicPreservesRollbackCleanup(0x16737a577400)
+	D:/github/go-vba/internal/runtime/object_reference_test.go:2825 +0x645
+testing.tRunner(0x16737a577400, 0x7ff60b3574d0)
+	C:/Program Files/Go/src/testing/testing.go:2036 +0xc3
+created by testing.(*T).Run in goroutine 1
+	C:/Program Files/Go/src/testing/testing.go:2101 +0x4a9
+FAIL	github.com/jilieryuyi/go-vba/internal/runtime	2.557s
 FAIL
 
 ===== exit 1 =====
