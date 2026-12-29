@@ -1958,12 +1958,10 @@ func TestCloneOwnedObjectReferencesRollsBackEarlierArrayElementsOnFailure(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := array.SetArrayAt([]int64{1}, ObjectValue(&ownedVariantObject{state: state})); err != nil {
-		t.Fatal(err)
-	}
-	if err := array.SetArrayAt([]int64{2}, ObjectValue(&failingCloneOwnedObject{state: state, err: retainErr})); err != nil {
-		t.Fatal(err)
-	}
+	// Populate source storage directly: SetArrayAt performs its own clone and
+	// would trigger the injected failure during fixture setup.
+	array.array[0] = ObjectValue(&ownedVariantObject{state: state})
+	array.array[1] = ObjectValue(&failingCloneOwnedObject{state: state, err: retainErr})
 
 	_, err = CloneOwnedObjectReferences(array)
 	if !errors.Is(err, retainErr) {
@@ -2005,12 +2003,10 @@ func TestCloneOwnedObjectReferencesReportsRollbackReleaseFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := array.SetArrayAt([]int64{1}, ObjectValue(&closeFailOwnedObject{state: state, closeErr: releaseErr})); err != nil {
-		t.Fatal(err)
-	}
-	if err := array.SetArrayAt([]int64{2}, ObjectValue(&failingCloneOwnedObject{state: state, err: retainErr})); err != nil {
-		t.Fatal(err)
-	}
+	// Populate source storage directly so the injected AddRef failure occurs
+	// during the clone transaction, not while constructing the fixture.
+	array.array[0] = ObjectValue(&closeFailOwnedObject{state: state, closeErr: releaseErr})
+	array.array[1] = ObjectValue(&failingCloneOwnedObject{state: state, err: retainErr})
 
 	_, err = CloneOwnedObjectReferences(array)
 	if !errors.Is(err, retainErr) {
@@ -2028,7 +2024,7 @@ func TestCloneOwnedObjectReferencesReportsRollbackReleaseFailure(t *testing.T) {
 func TestCloneOwnedObjectReferencesRollsBackAcrossNestedUDTArray(t *testing.T) {
 	state := &ownedVariantObjectState{}
 	retainErr := errors.New("nested COM AddRef failure")
-	array, err := ArrayWithBounds([]ArrayBound{{Lower: 1, Upper: 3}}, Nothing())
+	array, err := ArrayWithBounds([]ArrayBound{{Lower: 1, Upper: 3}}, Empty())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2041,10 +2037,10 @@ func TestCloneOwnedObjectReferencesRollsBackAcrossNestedUDTArray(t *testing.T) {
 	third := UserDefinedValue("ThirdRecord", map[string]Variant{
 		"Payload": ObjectValue(&failingCloneOwnedObject{state: state, err: retainErr}),
 	})
+	// Directly populate the Variant array so the deliberately failing third
+	// AddRef is reached only by the clone operation under test.
 	for index, item := range []Variant{first, second, third} {
-		if err := array.SetArrayAt([]int64{int64(index + 1)}, item); err != nil {
-			t.Fatal(err)
-		}
+		array.array[index] = item
 	}
 
 	_, err = CloneOwnedObjectReferences(array)
@@ -2396,7 +2392,7 @@ func TestNestedCompositeCleanupRetryDoesNotRecloseSuccessfulChildren(t *testing.
 	if err := inner.SetElement(1, ObjectValue(&retryCloseOwnedObject{state:succeeded})); err != nil { t.Fatal(err) }
 
 	record := UserDefinedValue("NestedRecord", map[string]Variant{"Items":inner})
-	outer, err := ArrayWithBounds([]ArrayBound{{Lower:0, Upper:0}}, Nothing())
+	outer, err := ArrayWithBounds([]ArrayBound{{Lower:0, Upper:0}}, Empty())
 	if err != nil { t.Fatal(err) }
 	if err := outer.SetElement(0, record); err != nil { t.Fatal(err) }
 
@@ -2826,6 +2822,7 @@ func TestPendingCloneCleanupRetryPreservesReverseAcquisitionOrder(t *testing.T) 
 			t.Fatalf("retry %d Release order = %v, want %v", attempt, state.attempts, want)
 		}
 	}
+	state.attempts = nil
 	if err := pending.Retry(); err != nil {
 		t.Fatalf("retry after completion: %v", err)
 	}
