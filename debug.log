@@ -6,24 +6,22 @@ Updated 0 paths from the index
 
 ===== git pull =====
 From https://github.com/jilieryuyi/go-vba
-   af6a7d743..06559c277  main       -> origin/main
-Updating af6a7d743..06559c277
+   8e87667ef..d51cf9e10  main       -> origin/main
+Updating 8e87667ef..d51cf9e10
 Fast-forward
- internal/runtime/automation_variant_windows_test.go | 14 ++++++++++----
- 1 file changed, 10 insertions(+), 4 deletions(-)
+ .../runtime/automation_variant_windows_test.go     | 48 ++++++++--------------
+ 1 file changed, 18 insertions(+), 30 deletions(-)
 
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^(TestNativeAutomationVariantArgBufferPartialBuildRetriesTransferredSafeArray|TestBuildNativeAutomationVariantArgBufferReclaimsTransferredSafeArrayAfterLaterMarshalFailure|TestBuildNativeAutomationVariantArgBufferClearsTransferredSafeArraysInReverseOrderAndRetriesOnlyFailure)$' -count=1 -v -timeout=180s =====
 === RUN   TestNativeAutomationVariantArgBufferPartialBuildRetriesTransferredSafeArray
-    automation_variant_windows_test.go:367: partial build did not attempt cleanup of the transferred SAFEARRAY slot
---- FAIL: TestNativeAutomationVariantArgBufferPartialBuildRetriesTransferredSafeArray (0.04s)
+--- PASS: TestNativeAutomationVariantArgBufferPartialBuildRetriesTransferredSafeArray (0.01s)
 === RUN   TestBuildNativeAutomationVariantArgBufferReclaimsTransferredSafeArrayAfterLaterMarshalFailure
 --- PASS: TestBuildNativeAutomationVariantArgBufferReclaimsTransferredSafeArrayAfterLaterMarshalFailure (0.00s)
 === RUN   TestBuildNativeAutomationVariantArgBufferClearsTransferredSafeArraysInReverseOrderAndRetriesOnlyFailure
 --- PASS: TestBuildNativeAutomationVariantArgBufferClearsTransferredSafeArraysInReverseOrderAndRetriesOnlyFailure (0.00s)
-FAIL
-FAIL	github.com/jilieryuyi/go-vba/internal/runtime	3.305s
-FAIL
+PASS
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	3.124s
 
-===== exit 1 =====
+===== exit 0 =====
