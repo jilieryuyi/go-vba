@@ -6,12 +6,11 @@ Updated 0 paths from the index
 
 ===== git pull =====
 From https://github.com/jilieryuyi/go-vba
-   f67a60e53..5d23763b9  main       -> origin/main
-Updating f67a60e53..5d23763b9
+   6e84e5606..cd2b0ef5f  main       -> origin/main
+Updating 6e84e5606..cd2b0ef5f
 Fast-forward
- DEVELOPMENT_PLAN.md                       | 16 ++++++++++++++++
- internal/runtime/object_reference_test.go | 16 ++++++----------
- 2 files changed, 22 insertions(+), 10 deletions(-)
+ DEVELOPMENT_PLAN.md | 16 ++++++++++++++++
+ 1 file changed, 16 insertions(+)
 
 ===== exit 0 =====
 
@@ -30,6 +29,6 @@ Already up to date.
 === RUN   TestPendingCleanupCompletionNotifiesEveryRegisteredOwner
 --- PASS: TestPendingCleanupCompletionNotifiesEveryRegisteredOwner (0.00s)
 PASS
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	2.540s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.168s
 
 ===== exit 0 =====
