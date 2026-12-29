@@ -2011,7 +2011,7 @@ func TestObjectReferenceOwnerConcurrentCloneAdmissionCloseDrainsEveryLease(t *te
 
 
 func TestObjectReferenceOwnerDoneWaitsForNonOwnerLeaseRollbackCleanup(t *testing.T) {
-	partial := &panicPartialAutomationCloneResult{failFirst: true}
+	partial := &panicPartialAutomationCloneResult{failuresRemaining: 2}
 	token := NewObjectReferenceOwnerToken()
 	_, cloneErr := CloneOwnedObjectReferencesFor(
 		ObjectValue(&panicPartialAutomationCloneObject{clone: partial}),
@@ -2497,6 +2497,26 @@ func TestPendingCleanupConcurrentOwnerRegistrationDrainsEveryToken(t *testing.T)
 }
 
 // Source: pending_object_reference_cleanup_panic_test.go
+type failOnceCleanupLease struct {
+	calls int
+}
+
+func (lease *failOnceCleanupLease) Close() error {
+	lease.calls++
+	if lease.calls == 1 {
+		return errors.New("initial rollback release failure")
+	}
+	return nil
+}
+
+type failOnceCleanupOwner struct {
+	lease *failOnceCleanupLease
+}
+
+func (owner *failOnceCleanupOwner) RetainObjectReference() (ObjectReferenceLease, error) {
+	return owner.lease, nil
+}
+
 type panicRetryCleanupLease struct {
 	calls int
 }
@@ -2791,9 +2811,9 @@ func (*panicRetainCleanupOwner) RetainObjectReference() (ObjectReferenceLease, e
 }
 
 func TestCloneOwnedObjectReferencesRetainPanicPreservesRollbackCleanup(t *testing.T) {
-	lease := &panicRetryCleanupLease{}
+	lease := &failOnceCleanupLease{}
 	value := Array([]Variant{
-		ObjectValue(&panicRetryCleanupOwner{lease: lease}),
+		ObjectValue(&failOnceCleanupOwner{lease: lease}),
 		ObjectValue(&panicRetainCleanupOwner{}),
 	})
 
@@ -2835,13 +2855,13 @@ func TestCloneOwnedObjectReferencesRetainPanicPreservesRollbackCleanup(t *testin
 
 
 func TestCloneOwnedObjectReferencesNestedUDTRetainPanicPreservesRollback(t *testing.T) {
-	leases := []*panicRetryCleanupLease{{}, {}}
+	leases := []*failOnceCleanupLease{{}, {}}
 	nested := UserDefinedValueWithIdentity("NestedRecord", "test:NestedRecord", map[string]Variant{
-		"Object": ObjectValue(&panicRetryCleanupOwner{lease: leases[1]}),
+		"Object": ObjectValue(&failOnceCleanupOwner{lease: leases[1]}),
 		"Trigger": ObjectValue(&panicRetainCleanupOwner{}),
 	})
 	value := UserDefinedValueWithIdentity("OuterRecord", "test:OuterRecord", map[string]Variant{
-		"A": ObjectValue(&panicRetryCleanupOwner{lease: leases[0]}),
+		"A": ObjectValue(&failOnceCleanupOwner{lease: leases[0]}),
 		"B": Array([]Variant{nested}),
 	})
 
