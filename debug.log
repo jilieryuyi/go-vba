@@ -13,6 +13,6 @@ Already up to date.
 === RUN   TestReferencedClassLookupSynchronizesWithRegistration
 --- PASS: TestReferencedClassLookupSynchronizesWithRegistration (0.02s)
 PASS
-ok  	github.com/jilieryuyi/go-vba/internal/interpreter	0.427s
+ok  	github.com/jilieryuyi/go-vba/internal/interpreter	0.766s
 
 ===== exit 0 =====
