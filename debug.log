@@ -6,10 +6,11 @@ Updated 0 paths from the index
 
 ===== git pull =====
 From https://github.com/jilieryuyi/go-vba
-   c346c09cb..e9a8b2b1f  main       -> origin/main
-Merge made by the 'ort' strategy.
- DEVELOPMENT_PLAN.md | 19 +++++++++++++++++++
- 1 file changed, 19 insertions(+)
+   dc0841707..85b48487c  main       -> origin/main
+Updating dc0841707..85b48487c
+Fast-forward
+ DEVELOPMENT_PLAN.md | 21 +++++++++++++++++++++
+ 1 file changed, 21 insertions(+)
 
 ===== exit 0 =====
 
@@ -215,55 +216,65 @@ internal\runtime\automation_typelib_native_windows_test.go:80:15: possible misus
 ===== C:\Program Files\Git\bin\bash.exe -c go test ./... -timeout=300s =====
 panic: test timed out after 5m0s
 	running tests:
-		TestWALWriterLeaseMarkerRemovalRejectsReplacedDirectory (0s)
+		TestHostArgumentTransactionRegistryWALCompactCheckpointPreservesCommitDecisionAcrossRestart (1s)
 
-goroutine 2173 [running]:
+goroutine 2055 [running]:
 testing.(*M).startAlarm.func1()
 	C:/Program Files/Go/src/testing/testing.go:2802 +0x354
 created by time.goFunc
 	C:/Program Files/Go/src/time/sleep.go:215 +0x2d
 
 goroutine 1 [chan receive]:
-testing.(*T).Run(0xa60ad3c2000, {0x7ff67d754933?, 0x3f?}, 0x7ff67d78c530)
+testing.(*T).Run(0x2b4a7a89e200, {0x7ff6963b589c?, 0x7ff695a92f4e?}, 0x7ff6963bb3e0)
 	C:/Program Files/Go/src/testing/testing.go:2109 +0x4c7
-testing.runTests.func1(0xa60ad3c2000)
+testing.runTests.func1(0x2b4a7a89e200)
 	C:/Program Files/Go/src/testing/testing.go:2585 +0x3e
-testing.tRunner(0xa60ad3c2000, 0xa60ad253c58)
+testing.tRunner(0x2b4a7a89e200, 0x2b4a7a673c58)
 	C:/Program Files/Go/src/testing/testing.go:2036 +0xc3
-testing.runTests({0x7ff67d718577, 0x1c}, {0x7ff67d718577, 0x1c}, 0xa60ad3c0000, {0x7ff67dcb6780, 0x3e0, 0x3e0}, {0xc2c50357e435fd30, 0x45ed77b66d, ...})
+testing.runTests({0x7ff696348577, 0x1c}, {0x7ff696348577, 0x1c}, 0x2b4a7a884048, {0x7ff6968e6780, 0x3e0, 0x3e0}, {0xc2c503e75a77c3b4, 0x45f063fef9, ...})
 	C:/Program Files/Go/src/testing/testing.go:2583 +0x4f0
-testing.(*M).Run(0xa60ad3b6000)
+testing.(*M).Run(0x2b4a7a8ce000)
 	C:/Program Files/Go/src/testing/testing.go:2443 +0x6ac
 main.main()
 	_testmain.go:2032 +0x9b
 
-goroutine 2172 [syscall]:
-syscall.syscalln(0x0?, 0x0?, {0xa60adab3d40?, 0xce?, 0x0?})
+goroutine 2073 [syscall]:
+syscall.syscalln(0x7ff695a39e77?, 0x7ff6959976c0?, {0x2b4a7f0d6f60?, 0x186e9373c00?, 0x186c3979338?})
 	C:/Program Files/Go/src/runtime/syscall_windows.go:431 +0x4e
-syscall.SyscallN(0x7ff67cde2f9e?, {0xa60adab3d40?, 0x66?, 0xa60ad212d00?})
+syscall.SyscallN(0x2b4a7f0d6f60?, {0x2b4a7f0d6f60?, 0x0?, 0x30?})
 	C:/Program Files/Go/src/syscall/dll_windows.go:99 +0x1e
-internal/syscall/windows.MoveFileEx(0xa60ad45d080?, 0x66?, 0x1)
-	C:/Program Files/Go/src/internal/syscall/windows/zsyscall_windows.go:455 +0x85
-internal/syscall/windows.Rename({0xa60ad742600?, 0xa60ad45d080?}, {0xa60ad45d080, 0x66})
-	C:/Program Files/Go/src/internal/syscall/windows/syscall_windows.go:366 +0x86
-os.rename({0xa60ad742600, 0x5d}, {0xa60ad45d080, 0x66})
-	C:/Program Files/Go/src/os/file_windows.go:260 +0x85
-os.Rename(...)
-	C:/Program Files/Go/src/os/file.go:438
-github.com/jilieryuyi/go-vba.TestWALWriterLeaseMarkerRemovalRejectsReplacedDirectory(0xa60ad22b400)
-	D:/github/go-vba/host_argument_test.go:30242 +0x2dd
-testing.tRunner(0xa60ad22b400, 0x7ff67d78c530)
+syscall.(*Proc).Call(0x7ff69598f125?, {0x2b4a7f0d6f60?, 0x7ff696279b00?, 0x2b4a7e917301?})
+	C:/Program Files/Go/src/syscall/dll_windows.go:256 +0x1c
+syscall.(*LazyProc).Call(0x7ff6968d93c0, {0x2b4a7f0d6f60, 0xb, 0xb})
+	C:/Program Files/Go/src/syscall/dll_windows.go:376 +0x4a
+github.com/jilieryuyi/go-vba.openHostArgumentTransactionStoreEntryAtWithAccess(0x2b4a7a637db8, {0x2b4a7f0fa0c0, 0x24}, 0x100081)
+	D:/github/go-vba/host_argument_transaction_store_directory_windows.go:250 +0x23b
+github.com/jilieryuyi/go-vba.openHostArgumentTransactionStoreEntryAt(...)
+	D:/github/go-vba/host_argument_transaction_store_directory_windows.go:228
+github.com/jilieryuyi/go-vba.openHostArgumentTransactionWALSnapshot(0x2b4a7a637db8, {0x2b4a7f05a300?, 0x100000000?})
+	D:/github/go-vba/host_argument_transaction_registry_wal_fs_windows.go:377 +0x68
+github.com/jilieryuyi/go-vba.statHostArgumentTransactionWALSnapshot(0x2b4a7a637db8?, {0x2b4a7f05a300?, 0x7a?})
+	D:/github/go-vba/host_argument_transaction_registry_wal_fs_windows.go:364 +0x34
+github.com/jilieryuyi/go-vba.(*HostArgumentTransactionRegistryWAL).refreshFromDiskIfChanged(0x2b4a7f0d06e0)
+	D:/github/go-vba/host_argument_transaction_registry_wal.go:338 +0x105
+github.com/jilieryuyi/go-vba.OpenHostArgumentTransactionRegistryWAL({0x2b4a7f05a000?, 0x2b4a7e917958?})
+	D:/github/go-vba/host_argument_transaction_registry_wal.go:131 +0x7e6
+github.com/jilieryuyi/go-vba.OpenWALHostArgumentTransactionOperationRegistry({0x2b4a7eff5800?, 0x7?})
+	D:/github/go-vba/host_argument_transaction_registry_wal_adapter.go:55 +0x134
+github.com/jilieryuyi/go-vba.TestHostArgumentTransactionRegistryWALCompactCheckpointPreservesCommitDecisionAcrossRestart(0x2b4a7ee56e00)
+	D:/github/go-vba/host_argument_test.go:27716 +0x89b
+testing.tRunner(0x2b4a7ee56e00, 0x7ff6963bb3e0)
 	C:/Program Files/Go/src/testing/testing.go:2036 +0xc3
 created by testing.(*T).Run in goroutine 1
 	C:/Program Files/Go/src/testing/testing.go:2101 +0x4a9
-FAIL	github.com/jilieryuyi/go-vba	301.343s
+FAIL	github.com/jilieryuyi/go-vba	304.770s
 ok  	github.com/jilieryuyi/go-vba/internal/ast	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/interpreter	3.798s
+ok  	github.com/jilieryuyi/go-vba/internal/interpreter	(cached)
 ok  	github.com/jilieryuyi/go-vba/internal/lexer	(cached)
 ok  	github.com/jilieryuyi/go-vba/internal/parser	(cached)
 ok  	github.com/jilieryuyi/go-vba/internal/project	(cached)
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	5.755s
-ok  	github.com/jilieryuyi/go-vba/internal/semantic	0.694s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	(cached)
+ok  	github.com/jilieryuyi/go-vba/internal/semantic	(cached)
 ok  	github.com/jilieryuyi/go-vba/internal/source	(cached)
 ok  	github.com/jilieryuyi/go-vba/internal/token	(cached)
 ok  	github.com/jilieryuyi/go-vba/internal/typelib	(cached)
