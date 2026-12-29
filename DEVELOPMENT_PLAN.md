@@ -21538,3 +21538,22 @@ go test ./internal/runtime -run '^(TestOwnerTokenRetryPendingCleanupsRestoresBat
 go test ./internal/runtime -run '^(TestOwnerTokenRetryPendingCleanupsRestoresBatchAdmissionAfterPanic|TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanic|TestPendingObjectReferenceCleanupRetryPanicPreservesMultiReferenceProgress|TestPendingObjectReferenceCleanupRetryPanicPreservesNestedArrayProgress|TestPendingObjectReferenceCleanupRetryPanicPreservesUDTFieldProgress|TestCloneOwnedObjectReferencesRetainPanicPreservesRollbackCleanup|TestCloneOwnedObjectReferencesNestedUDTRetainPanicPreservesRollback|TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanicNil|TestVariantCleanupStateRestoresDetachedBatchAfterReleasePanic|TestNestedCompositeCleanupRetryDoesNotRecloseSuccessfulChildren|TestPendingCloneCleanupRetryPreservesReverseAcquisitionOrder)$' -count=1 -v -timeout=120s
   ```
 - Validation boundary: all results above came from the user's Windows / Go run recorded in `debug.log`. The assistant inspected source and changed the two retry call sites, but cannot execute the Windows Go tests in this environment. CI/Actions were not inspected.
+
+
+## 2026-12-29 — Refine panic contracts and pending-cleanup completion accounting
+
+- [x] Read the new root `debug.log` at main HEAD `0f65009c5a0aecfa924b86ecb6de9b77119eb4e2`. The focused runtime batch confirms panic-state restoration tests pass, but two clone-retain tests expose an inconsistent fixture: they used a lease that intentionally panics on its second Release while asserting the first retry succeeds. Replaced those fixtures with a fail-once-then-succeed lease. The separate test specifically exercising panic-on-retry remains unchanged.
+- [x] Preserve the layer-specific panic contract. `PendingObjectReferenceCleanup.Retry` must restore its batch and propagate Release panics (runtime-level contract); the public Host transaction adapter must catch that panic and surface the established `COM object Release panicked during clone rollback` retryable error. Update the adapter's recovery message accordingly.
+- [x] Fix owner pending-cleanup pruning semantics. A cleanup handle may hold a copied Variant tree whose shared close states are released by an Environment queue. Counting top-level entries made the handle appear pending after the underlying leaves had already closed. Count distinct still-open owned object-reference leaves across pending and in-flight trees instead, retaining in-flight values while a retry pass is active.
+- [x] Correct the non-owner partial-Automation-clone test fixture to inject two close failures (initial rollback plus first owner retry), so its expected first retry failure and second retry success match the fixture.
+- [ ] Validate runtime panic retry, external queue pruning, non-owner cleanup retry, and both public Host adapter Release-panic regressions on Windows / Go 1.26.5.
+- [ ] Revisit the remaining test failures from the prior 19-test batch: detach fixture, array setup via `SetArrayAt`, nested composite array element type, reverse-order idempotence assertion, and concurrent close semantics.
+- Next user-side Bash validation command:
+  ```bash
+go test ./internal/runtime -run '^(TestOwnerTokenPrunesCleanupCompletedByEnvironmentQueue|TestObjectReferenceOwnerDoneWaitsForNonOwnerLeaseRollbackCleanup|TestCloneOwnedObjectReferencesRetainPanicPreservesRollbackCleanup|TestCloneOwnedObjectReferencesNestedUDTRetainPanicPreservesRollback|TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanic|TestPendingObjectReferenceCleanupRetryPanicPreservesMultiReferenceProgress|TestPendingObjectReferenceCleanupRetryPanicPreservesNestedArrayProgress|TestPendingObjectReferenceCleanupRetryPanicPreservesUDTFieldProgress|TestOwnerTokenRetryPendingCleanupsRestoresBatchAdmissionAfterPanic)$' -count=1 -v -timeout=120s
+  ```
+  Then run the public Host adapter regressions:
+  ```bash
+go test . -run '^(TestPublicHostTransactionAdapterRetriesCloneRollbackAfterReleasePanic|TestAdapterCloseRetainsPendingCloneCleanupAfterReleasePanic)$' -count=1 -v -timeout=90s
+  ```
+- Validation boundary: these are source/fixture corrections based on the user's log and test bodies. The assistant cannot run the Windows Go tests in this environment. CI/Actions were not inspected.
