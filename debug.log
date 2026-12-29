@@ -10,93 +10,99 @@ Already up to date.
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test ./... -count=1 -timeout=900s =====
-ok  	github.com/jilieryuyi/go-vba	363.201s
-ok  	github.com/jilieryuyi/go-vba/internal/ast	2.265s
-ok  	github.com/jilieryuyi/go-vba/internal/interpreter	4.412s
-ok  	github.com/jilieryuyi/go-vba/internal/lexer	1.784s
-ok  	github.com/jilieryuyi/go-vba/internal/parser	1.593s
-ok  	github.com/jilieryuyi/go-vba/internal/project	1.550s
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	5.645s
-ok  	github.com/jilieryuyi/go-vba/internal/semantic	2.010s
-ok  	github.com/jilieryuyi/go-vba/internal/source	2.313s
-ok  	github.com/jilieryuyi/go-vba/internal/token	1.765s
-ok  	github.com/jilieryuyi/go-vba/internal/typelib	2.513s
+ok  	github.com/jilieryuyi/go-vba	387.432s
+ok  	github.com/jilieryuyi/go-vba/internal/ast	2.867s
+ok  	github.com/jilieryuyi/go-vba/internal/interpreter	6.259s
+ok  	github.com/jilieryuyi/go-vba/internal/lexer	2.188s
+ok  	github.com/jilieryuyi/go-vba/internal/parser	2.521s
+ok  	github.com/jilieryuyi/go-vba/internal/project	2.415s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	8.310s
+ok  	github.com/jilieryuyi/go-vba/internal/semantic	2.773s
+ok  	github.com/jilieryuyi/go-vba/internal/source	2.502s
+ok  	github.com/jilieryuyi/go-vba/internal/token	2.158s
+ok  	github.com/jilieryuyi/go-vba/internal/typelib	3.410s
 
 ===== exit 1 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test ./ -timeout=60s =====
 panic: test timed out after 1m0s
 	running tests:
-		TestReceiptAndHostRecoveryConvergeAcrossStoreReopenAfterHostEffect (2s)
+		TestDelayedRecoveryWorkerCannotPublishAfterSuccessorConflict (1s)
 
-goroutine 980 [running]:
+goroutine 1138 [running]:
 testing.(*M).startAlarm.func1()
 	C:/Program Files/Go/src/testing/testing.go:2802 +0x354
 created by time.goFunc
 	C:/Program Files/Go/src/time/sleep.go:215 +0x2d
 
 goroutine 1 [chan receive]:
-testing.(*T).Run(0xdd52049c000, {0x7ff61919d8c9?, 0x7ff618892f4e?}, 0x7ff6191bbe00)
+testing.(*T).Run(0x122a5cfbe000, {0x7ff65c5b0562?, 0x7ff65bcb2f4e?}, 0x7ff65c5dae28)
 	C:/Program Files/Go/src/testing/testing.go:2109 +0x4c7
-testing.runTests.func1(0xdd52049c000)
+testing.runTests.func1(0x122a5cfbe000)
 	C:/Program Files/Go/src/testing/testing.go:2585 +0x3e
-testing.tRunner(0xdd52049c000, 0xdd5202c7c58)
+testing.tRunner(0x122a5cfbe000, 0x122a5cd5bc58)
 	C:/Program Files/Go/src/testing/testing.go:2036 +0xc3
-testing.runTests({0x7ff619148577, 0x1c}, {0x7ff619148577, 0x1c}, 0xdd520492000, {0x7ff6196e6780, 0x3e0, 0x3e0}, {0xc2c502569ec2e9bc, 0xe0c752cbd, ...})
+testing.runTests({0x7ff65c568577, 0x1c}, {0x7ff65c568577, 0x1c}, 0x122a5cfbc000, {0x7ff65cb06780, 0x3e0, 0x3e0}, {0xc2c502dfb11c83ac, 0xe0db49519, ...})
 	C:/Program Files/Go/src/testing/testing.go:2583 +0x4f0
-testing.(*M).Run(0xdd52044e000)
+testing.(*M).Run(0x122a5cf980a0)
 	C:/Program Files/Go/src/testing/testing.go:2443 +0x6ac
 main.main()
 	_testmain.go:2032 +0x9b
 
-goroutine 979 [syscall]:
-syscall.syscalln(0x0?, 0x0?, {0xdd5205d2118?, 0x7ff6187c8d96?, 0x0?})
+goroutine 1073 [syscall]:
+syscall.syscalln(0x0?, 0x0?, {0x122a5d112f10?, 0x1f8?, 0x0?})
 	C:/Program Files/Go/src/runtime/syscall_windows.go:431 +0x4e
-syscall.SyscallN(0x0?, {0xdd5205d2118?, 0xdd5204f2780?, 0xdd52039c008?})
+syscall.SyscallN(0x7ff65bc5fb50?, {0x122a5d112f10?, 0x7ff65c5526b3?, 0x4?})
 	C:/Program Files/Go/src/syscall/dll_windows.go:99 +0x1e
-syscall.readFile(0x6fc, {0xdd52050c600?, 0x9, 0x80deb1fe72be5d74?}, 0x7ff619062200?, 0x80deb1fe72be5d74?)
-	C:/Program Files/Go/src/syscall/zsyscall_windows.go:1030 +0xba
-syscall.ReadFile(...)
-	C:/Program Files/Go/src/syscall/syscall_windows.go:510
-internal/poll.(*FD).Read.func1(0x7ff6196dd300?)
-	C:/Program Files/Go/src/internal/poll/fd_windows.go:586 +0x4a
-internal/poll.(*FD).execIO(0xdd52050afc0, 0x72, 0xdd5205d2338)
-	C:/Program Files/Go/src/internal/poll/fd_windows.go:304 +0x2c9
-internal/poll.(*FD).Read(0xdd52050afc0, {0xdd52050c600, 0x9, 0x200})
-	C:/Program Files/Go/src/internal/poll/fd_windows.go:585 +0x290
-os.(*File).read(...)
-	C:/Program Files/Go/src/os/file_posix.go:30
-os.(*File).Read(0xdd5205bc348, {0xdd52050c600?, 0x7ff619073dc0?, 0x9000000000001?})
-	C:/Program Files/Go/src/os/file.go:144 +0x4f
-io.(*LimitedReader).Read(0xdd5204bf158, {0xdd52050c600?, 0xdd520491180?, 0xdd5205d2438?})
-	C:/Program Files/Go/src/io/io.go:479 +0x43
-io.ReadAll({0x7ff6191c43c8, 0xdd5204bf158})
-	C:/Program Files/Go/src/io/io.go:722 +0x10d
-github.com/jilieryuyi/go-vba.readRecoveryEpochFileAtRecoveryRootWithClose({0xdd5202bd030, 0x65}, {0x7ff6191cdf48, 0xdd521081110}, {0xdd5205513a6, 0x4f}, 0x7ff6191bd120, 0x7ff6191bd128)
-	D:/github/go-vba/host_argument_transaction_mutation_batch_recovery_epoch_read_windows.go:70 +0x373
-github.com/jilieryuyi/go-vba.readRecoveryEpochFileAtRecoveryRoot({0xdd5202bd030?, 0x20?}, {0x7ff6191cdf48?, 0xdd521081110?}, {0xdd5205513a6?, 0x19?})
-	D:/github/go-vba/host_argument_transaction_mutation_batch_recovery_epoch_read_windows.go:14 +0x35
-github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionMutationBatchRecoveryLeaseStore).CurrentFencingEpoch(0xdd520418a80, {0x7ff6191c8b38, 0x7ff6197355a0}, {{0x7ff6191501ad, 0x20}, {0x7ff619136161, 0xc}, {0x7ff6191439ae, 0x19}, {0x7ff619132ef7, ...}, ...})
-	D:/github/go-vba/host_argument_transaction_mutation_batch_recovery_lease.go:1006 +0x1dd
-github.com/jilieryuyi/go-vba.hostArgumentTransactionEpochGuardedReceiptStore.Save.func1()
-	D:/github/go-vba/host_argument_transaction_mutation_receipt_epoch_guard.go:57 +0xcf
-github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionMutationBatchRecoveryLeaseStore).PublishReceiptWithActiveRecoveryLease(0xdd520418a80, {0x7ff6191c8b38, 0x7ff6197355a0}, {{0x7ff6191501ad, 0x20}, {0x7ff619136161, 0xc}, {0x7ff6191439ae, 0x19}, {0x7ff619132ef7, ...}, ...}, ...)
-	D:/github/go-vba/host_argument_transaction_mutation_batch_recovery_lease.go:1071 +0x985
-github.com/jilieryuyi/go-vba.hostArgumentTransactionEpochGuardedReceiptStore.Save({{0x7ff6191c5f80, _}, {_, _}, {_, _}, {_, _}, _}, {0x7ff6191c8b38, ...}, ...)
-	D:/github/go-vba/host_argument_transaction_mutation_receipt_epoch_guard.go:55 +0x587
-github.com/jilieryuyi/go-vba.AdvanceHostArgumentTransactionMutationReceipt({0x7ff6191c8b38, 0x7ff6197355a0}, {0x7ff6191c60c0, _}, {{0x7ff6191501ad, 0x20}, {0x7ff619136161, 0xc}, {0x7ff6191439ae, 0x19}, ...}, ...)
-	D:/github/go-vba/host_argument_transaction_mutation_receipt.go:106 +0x9a2
-github.com/jilieryuyi/go-vba.persistMutationReceiptState({_, _}, {_, _}, {{0x7ff6191501ad, 0x20}, {0x7ff619136161, 0xc}, {0x7ff6191439ae, 0x19}, ...}, ...)
-	D:/github/go-vba/host_argument_transaction_mutation_executor.go:290 +0x1eb
-github.com/jilieryuyi/go-vba.ReconcileHostArgumentTransactionMutation({_, _}, {_, _}, {{0x7ff6191501ad, 0x20}, {0x7ff619136161, 0xc}, {0x7ff6191439ae, 0x19}, ...}, ...)
-	D:/github/go-vba/host_argument_transaction_mutation_executor.go:235 +0x2794
-github.com/jilieryuyi/go-vba.TestReceiptAndHostRecoveryConvergeAcrossStoreReopenAfterHostEffect(0xdd52051e000)
-	D:/github/go-vba/host_argument_test.go:10085 +0x119e
-testing.tRunner(0xdd52051e000, 0x7ff6191bbe00)
+syscall.CloseHandle(0x6c0)
+	C:/Program Files/Go/src/syscall/zsyscall_windows.go:482 +0x5b
+internal/poll.(*FD).destroy(0x122a5ced55c0)
+	C:/Program Files/Go/src/internal/poll/fd_windows.go:526 +0x6f
+internal/poll.(*FD).decref(0x7ff65bc12499?)
+	C:/Program Files/Go/src/internal/poll/fd_mutex.go:213 +0x53
+internal/poll.(*FD).Close(0x122a5ced55c0)
+	C:/Program Files/Go/src/internal/poll/fd_windows.go:545 +0x5e
+os.(*file).close(0x122a5ced55c0)
+	C:/Program Files/Go/src/os/file_windows.go:178 +0x90
+os.(*File).Close(...)
+	C:/Program Files/Go/src/os/file_posix.go:24
+github.com/jilieryuyi/go-vba.readRecoveryEpochFromWindowsDirectory.func1()
+	D:/github/go-vba/host_argument_transaction_mutation_batch_recovery_epoch_write_windows.go:159 +0x59
+github.com/jilieryuyi/go-vba.readRecoveryEpochFromWindowsDirectory(0x122a5cd3fb30?, {0x122a5cd3fb30, 0x4f})
+	D:/github/go-vba/host_argument_transaction_mutation_batch_recovery_epoch_write_windows.go:181 +0x2cd
+github.com/jilieryuyi/go-vba.incrementRecoveryEpochAtRoot({0x122a5d362380, 0x61}, {0x7ff65c5edf48, 0x122a5cfba770}, {{0x7ff65c5721d0, 0x21}, {0x7ff65c556161, 0xc}, {0x7ff65c5639ae, 0x19}, ...}, ...)
+	D:/github/go-vba/host_argument_transaction_mutation_batch_recovery_epoch_write_windows.go:95 +0x34b
+github.com/jilieryuyi/go-vba.incrementHostArgumentTransactionMutationBatchRecoveryEpochAtRoot(...)
+	D:/github/go-vba/host_argument_transaction_mutation_batch_recovery_lease.go:1019
+github.com/jilieryuyi/go-vba.(*FileHostArgumentTransactionMutationBatchRecoveryLeaseStore).Acquire(0x122a5d2bc9c0, {0x7ff65c5e8b38, 0x7ff65cb555a0}, {{0x7ff65c5721d0, 0x21}, {0x7ff65c556161, 0xc}, {0x7ff65c5639ae, 0x19}, {0x7ff65c552ef7, ...}, ...})
+	D:/github/go-vba/host_argument_transaction_mutation_batch_recovery_lease.go:546 +0x809
+github.com/jilieryuyi/go-vba.TestDelayedRecoveryWorkerCannotPublishAfterSuccessorConflict(0x122a5d0f8800)
+	D:/github/go-vba/host_argument_test.go:13787 +0xe28
+testing.tRunner(0x122a5d0f8800, 0x7ff65c5dae28)
 	C:/Program Files/Go/src/testing/testing.go:2036 +0xc3
 created by testing.(*T).Run in goroutine 1
 	C:/Program Files/Go/src/testing/testing.go:2101 +0x4a9
-FAIL	github.com/jilieryuyi/go-vba	61.501s
+
+goroutine 1123 [select]:
+github.com/jilieryuyi/go-vba.(*delayedWorkerLeaseFencedAdapter).ObserveMutation(0x122a5d0dc370, {_, _}, {{0x7ff65c5721d0, 0x21}, {0x7ff65c556161, 0xc}, {0x7ff65c5639ae, 0x19}, {0x7ff65c552ef7, ...}, ...}, ...)
+	D:/github/go-vba/host_argument_test.go:13708 +0x159
+github.com/jilieryuyi/go-vba.callHostArgumentTransactionMutationObserve({0x7ff65c5e62c8?, _}, {_, _}, {{0x7ff65c5721d0, 0x21}, {0x7ff65c556161, 0xc}, {0x7ff65c5639ae, 0x19}, ...}, ...)
+	D:/github/go-vba/host_argument_transaction_mutation_executor.go:333 +0x16c
+github.com/jilieryuyi/go-vba.ReconcileHostArgumentTransactionMutation({_, _}, {_, _}, {{0x7ff65c5721d0, 0x21}, {0x7ff65c556161, 0xc}, {0x7ff65c5639ae, 0x19}, ...}, ...)
+	D:/github/go-vba/host_argument_transaction_mutation_executor.go:161 +0x8cb
+github.com/jilieryuyi/go-vba.TestDelayedRecoveryWorkerCannotPublishAfterSuccessorConflict.func1()
+	D:/github/go-vba/host_argument_test.go:13770 +0x165
+created by github.com/jilieryuyi/go-vba.TestDelayedRecoveryWorkerCannotPublishAfterSuccessorConflict in goroutine 1073
+	D:/github/go-vba/host_argument_test.go:13769 +0xc45
+FAIL	github.com/jilieryuyi/go-vba	61.491s
 FAIL
 
 ===== exit 1 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c go test . -run '^TestReceiptAndHostRecoveryConvergeAcrossStoreReopenAfterHostEffect$' -count=1 -v -timeout=180s =====
+=== RUN   TestReceiptAndHostRecoveryConvergeAcrossStoreReopenAfterHostEffect
+--- PASS: TestReceiptAndHostRecoveryConvergeAcrossStoreReopenAfterHostEffect (0.66s)
+PASS
+ok  	github.com/jilieryuyi/go-vba	1.538s
+
+===== exit 0 =====
