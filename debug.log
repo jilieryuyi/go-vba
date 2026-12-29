@@ -5,64 +5,14 @@ Updated 0 paths from the index
 ===== exit 0 =====
 
 ===== git pull =====
-From https://github.com/jilieryuyi/go-vba
-   28adcceae..6b22c23db  main       -> origin/main
-Updating 28adcceae..6b22c23db
-Fast-forward
- DEVELOPMENT_PLAN.md              | 13 +++++++++++++
- internal/runtime/variant_test.go |  6 +++---
- 2 files changed, 16 insertions(+), 3 deletions(-)
+Already up to date.
 
 ===== exit 0 =====
 
-===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^(TestObjectReferenceCloseStateRejectsReentrantRelease|TestObjectReferenceCloseStateAllowsRetryAfterConcurrentReleaseError|TestObjectReferenceCloseStateRemainsRetryableAfterReleasePanic|TestSetObjectReferenceRejectsConcurrentMutationWhilePreviousReferenceIsReleasing|TestOwnerTokenWaitsForInFlightRetainAcrossAdmissionClose|TestOwnerTokenPendingCleanupRegistryPreservesInFlightRetry|TestOwnerTokenPendingCleanupRegistryConcurrentObservationDuringRetry|TestOwnerTokenConcurrentRetryDoesNotDoubleReleasePendingCleanup|TestOwnerTokenConcurrentRetryPreservesPendingCleanupBatchOrder|TestOwnerTokenRetryRetainsCleanupRegisteredReentrantlyDuringBatch|TestOwnerTokenPendingCleanupRegistryDeduplicatesConcurrentRegistrationAfterAdmissionClose|TestOwnerTokenLeaseReleaseFailureRemainsRetryable|TestZeroValueObjectReferenceOwnerTokenSupportsDrainLifecycle|TestZeroValueObjectReferenceOwnerDoneIsStableUnderConcurrentInitialization|TestOwnerTokenLeaseRestoresRetryabilityAfterNilPanic|TestObjectReferenceOwnerDoneWaitsForEveryLease|TestObjectReferenceOwnerDoneRemainsOpenAfterReleaseFailure|TestObjectReferenceOwnerDoneDrainsWhenHandedOffCleanupRetriesExternally|TestPendingCleanupCompletionNotifiesEveryRegisteredOwner|TestPendingCleanupRetryNotifiesOwnerRegisteredWhileRetryIsInFlight|TestPendingCleanupConcurrentOwnerRegistrationDrainsEveryToken|TestVariantCleanupDrainRejectsReentrantDrain|TestVariantCleanupDrainPreservesReferencesRetainedDuringDrain|TestVariantCleanupDrainRetainsOnlyPanickingLeafForRetry)$' -count=1 -v -timeout=180s =====
-=== RUN   TestObjectReferenceCloseStateRejectsReentrantRelease
---- PASS: TestObjectReferenceCloseStateRejectsReentrantRelease (0.00s)
-=== RUN   TestObjectReferenceCloseStateAllowsRetryAfterConcurrentReleaseError
---- PASS: TestObjectReferenceCloseStateAllowsRetryAfterConcurrentReleaseError (0.00s)
-=== RUN   TestObjectReferenceCloseStateRemainsRetryableAfterReleasePanic
---- PASS: TestObjectReferenceCloseStateRemainsRetryableAfterReleasePanic (0.00s)
-=== RUN   TestSetObjectReferenceRejectsConcurrentMutationWhilePreviousReferenceIsReleasing
---- PASS: TestSetObjectReferenceRejectsConcurrentMutationWhilePreviousReferenceIsReleasing (0.00s)
-=== RUN   TestOwnerTokenWaitsForInFlightRetainAcrossAdmissionClose
---- PASS: TestOwnerTokenWaitsForInFlightRetainAcrossAdmissionClose (0.00s)
-=== RUN   TestOwnerTokenPendingCleanupRegistryPreservesInFlightRetry
---- PASS: TestOwnerTokenPendingCleanupRegistryPreservesInFlightRetry (0.00s)
-=== RUN   TestOwnerTokenPendingCleanupRegistryConcurrentObservationDuringRetry
---- PASS: TestOwnerTokenPendingCleanupRegistryConcurrentObservationDuringRetry (0.00s)
-=== RUN   TestOwnerTokenConcurrentRetryDoesNotDoubleReleasePendingCleanup
---- PASS: TestOwnerTokenConcurrentRetryDoesNotDoubleReleasePendingCleanup (0.00s)
-=== RUN   TestOwnerTokenConcurrentRetryPreservesPendingCleanupBatchOrder
---- PASS: TestOwnerTokenConcurrentRetryPreservesPendingCleanupBatchOrder (0.00s)
-=== RUN   TestOwnerTokenRetryRetainsCleanupRegisteredReentrantlyDuringBatch
---- PASS: TestOwnerTokenRetryRetainsCleanupRegisteredReentrantlyDuringBatch (0.00s)
-=== RUN   TestOwnerTokenPendingCleanupRegistryDeduplicatesConcurrentRegistrationAfterAdmissionClose
---- PASS: TestOwnerTokenPendingCleanupRegistryDeduplicatesConcurrentRegistrationAfterAdmissionClose (0.00s)
-=== RUN   TestOwnerTokenLeaseReleaseFailureRemainsRetryable
---- PASS: TestOwnerTokenLeaseReleaseFailureRemainsRetryable (0.00s)
-=== RUN   TestObjectReferenceOwnerDoneWaitsForEveryLease
---- PASS: TestObjectReferenceOwnerDoneWaitsForEveryLease (0.00s)
-=== RUN   TestObjectReferenceOwnerDoneRemainsOpenAfterReleaseFailure
---- PASS: TestObjectReferenceOwnerDoneRemainsOpenAfterReleaseFailure (0.00s)
-=== RUN   TestZeroValueObjectReferenceOwnerTokenSupportsDrainLifecycle
---- PASS: TestZeroValueObjectReferenceOwnerTokenSupportsDrainLifecycle (0.00s)
-=== RUN   TestZeroValueObjectReferenceOwnerDoneIsStableUnderConcurrentInitialization
---- PASS: TestZeroValueObjectReferenceOwnerDoneIsStableUnderConcurrentInitialization (0.00s)
-=== RUN   TestOwnerTokenLeaseRestoresRetryabilityAfterNilPanic
---- PASS: TestOwnerTokenLeaseRestoresRetryabilityAfterNilPanic (0.00s)
-=== RUN   TestObjectReferenceOwnerDoneDrainsWhenHandedOffCleanupRetriesExternally
---- PASS: TestObjectReferenceOwnerDoneDrainsWhenHandedOffCleanupRetriesExternally (0.00s)
-=== RUN   TestPendingCleanupCompletionNotifiesEveryRegisteredOwner
---- PASS: TestPendingCleanupCompletionNotifiesEveryRegisteredOwner (0.00s)
-=== RUN   TestPendingCleanupRetryNotifiesOwnerRegisteredWhileRetryIsInFlight
---- PASS: TestPendingCleanupRetryNotifiesOwnerRegisteredWhileRetryIsInFlight (0.00s)
-=== RUN   TestPendingCleanupConcurrentOwnerRegistrationDrainsEveryToken
---- PASS: TestPendingCleanupConcurrentOwnerRegistrationDrainsEveryToken (0.00s)
-=== RUN   TestVariantCleanupDrainRejectsReentrantDrain
---- PASS: TestVariantCleanupDrainRejectsReentrantDrain (0.00s)
-=== RUN   TestVariantCleanupDrainPreservesReferencesRetainedDuringDrain
---- PASS: TestVariantCleanupDrainPreservesReferencesRetainedDuringDrain (0.00s)
+===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^TestVariantCleanupDrainRestoresDetachedBatchAfterPanicForRetry$' -count=1 -v -timeout=60s =====
+=== RUN   TestVariantCleanupDrainRestoresDetachedBatchAfterPanicForRetry
+--- PASS: TestVariantCleanupDrainRestoresDetachedBatchAfterPanicForRetry (0.00s)
 PASS
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	2.392s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.249s
 
 ===== exit 0 =====
