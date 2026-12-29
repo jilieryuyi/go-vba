@@ -1,3 +1,31 @@
+## 2026-12-29 — Reconcile runtime regressions from prior release-state change
+
+### 最新 debug.log 结果
+
+- 用户报告根包 `go test . -count=1 -timeout=900s` 通过（116.456s，exit 0）。
+- 用户报告全仓库测试失败：`internal/interpreter` 的 VBA 文件日期公历下界用例失败；`internal/runtime` 有多项失败。
+- 多项对象引用释放测试失败与上一轮把并发关闭改为立即报错直接相关：原有契约要求并发 Close 等待并串行化、只重试失败释放，上一轮修改破坏了这一契约。
+- Error 比较失败与上一轮把单边 Error 改成 Type mismatch 有关；现有测试和函数文档要求单边 Error 传播。
+- OLE DATE 下界改动使解释器的 year 0100 精确端点解码失败，说明下界行为必须结合 VBA 文件日期解码语义处理，不能直接改变通用转换函数。
+- ByRef 快照、VARIANTARG 构建和 Byte 转换等失败仍需独立诊断；本轮先撤销已证实引入回归的通用语义改动，避免扩大故障面。
+
+### 本轮处理
+
+- [x] 恢复对象引用关闭和 UDT SetField 实现到上一稳定提交版本，撤销未经验证的 fail-fast/门禁顺序修改。
+- [x] 恢复 CompareValues 的单边 Error 传播语义。
+- [x] 恢复 DateFromOADate 的原始下界判断；后续在 VBA 文件日期解码层针对精确公历端点修复并补测试。
+- [ ] 继续隔离 Automation ByRef 快照与 Windows VARIANTARG 失败。
+- [ ] 修复 Byte 目标端点转换和 Like 操作数类型校验。
+- [ ] 全仓库 Windows 测试通过后再结束本轮。
+
+### 验证
+
+- 上述回退尚未执行 Go 测试；等待用户运行定向测试。
+- CI/Actions 结果不纳入判断。
+
+### 下一步
+
+运行对象引用并发/重入、Error 比较和 OLE DATE 边界定向用例，确认回退恢复既有契约，再单独修复其余失败。
 ## 2026-12-29 — Runtime release reentrancy and scalar boundary corrections
 
 ### 本轮日志结论

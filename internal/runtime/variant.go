@@ -66,25 +66,36 @@ type objectReferenceCloseState struct {
 	mu      sync.Mutex
 	closed  bool
 	closing bool
+	done    chan struct{}
 }
 
 func (state *objectReferenceCloseState) close(release func() error) (result error) {
 	if state == nil {
 		return release()
 	}
-	state.mu.Lock()
-	if state.closed {
+	for {
+		state.mu.Lock()
+		if state.closed {
+			state.mu.Unlock()
+			return nil
+		}
+		if state.closing {
+			// Concurrent Close calls on the same owned leaf are serialized.
+			// A waiter observes the first attempt's result and retries only if
+			// that attempt failed or panicked; a successful close is idempotent.
+			done := state.done
+			state.mu.Unlock()
+			if done != nil {
+				<-done
+				continue
+			}
+			return ErrObjectReferenceReleaseInProgress
+		}
+		state.closing = true
+		state.done = make(chan struct{})
 		state.mu.Unlock()
-		return nil
+		break
 	}
-	if state.closing {
-		// A concurrent or reentrant release must fail fast. Waiting here can
-		// deadlock when a Release callback closes the same ownership edge.
-		state.mu.Unlock()
-		return ErrObjectReferenceReleaseInProgress
-	}
-	state.closing = true
-	state.mu.Unlock()
 
 	completed := false
 	defer func() {
@@ -92,6 +103,8 @@ func (state *objectReferenceCloseState) close(release func() error) (result erro
 			recovered := recover()
 			state.mu.Lock()
 			state.closing = false
+			close(state.done)
+			state.done = nil
 			state.mu.Unlock()
 			panic(recovered)
 		}
@@ -103,6 +116,8 @@ func (state *objectReferenceCloseState) close(release func() error) (result erro
 	if result == nil {
 		state.closed = true
 	}
+	close(state.done)
+	state.done = nil
 	state.mu.Unlock()
 	completed = true
 	return result
@@ -1054,17 +1069,18 @@ func (v *Variant) SetField(name string, value Variant) error {
 	}
 	for fieldName, expected := range v.fields {
 		if strings.EqualFold(fieldName, name) {
-			// Reserve the mutation before validating the replacement so a
-			// concurrent or reentrant Close takes precedence over type errors.
+			// Validate and coerce before acquiring ownership or mutating the
+			// record. The replacement becomes visible only after its complete
+			// object-reference tree has been retained successfully.
+			coerced, err := coerceDeclaredValue(expected, value)
+			if err != nil {
+				return err
+			}
 			state := v.cleanupState()
 			if err := state.beginMutation(); err != nil {
 				return err
 			}
 			defer state.endMutation()
-			coerced, err := coerceDeclaredValue(expected, value)
-			if err != nil {
-				return err
-			}
 			pendingErr := state.drainForMutation()
 			if errors.Is(pendingErr, ErrObjectReferenceReleaseInProgress) {
 				return pendingErr

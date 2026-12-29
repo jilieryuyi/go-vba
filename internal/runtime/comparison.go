@@ -41,7 +41,10 @@ func CompareValues(left, right Variant, op ComparisonOperator, mode CompareMode)
 		// the runtime's other binary operators. Only an Error/Error pair is
 		// compared by its standard VBA error code.
 		if left.kind != ErrorKind || right.kind != ErrorKind {
-			return Variant{}, conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
+			if left.kind == ErrorKind {
+				return left.Clone(), nil
+			}
+			return right.Clone(), nil
 		}
 		leftCode, leftErr := left.ErrorCode()
 		rightCode, rightErr := right.ErrorCode()
