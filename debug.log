@@ -5,12 +5,18 @@ Updated 0 paths from the index
 ===== exit 0 =====
 
 ===== git pull =====
-Already up to date.
+From https://github.com/jilieryuyi/go-vba
+   38cae715f..06c1344c9  main       -> origin/main
+Updating 38cae715f..06c1344c9
+Fast-forward
+ DEVELOPMENT_PLAN.md                                   | 19 +++++++++++++++++++
+ .../runtime/automation_typelib_native_windows_test.go |  8 ++++----
+ 2 files changed, 23 insertions(+), 4 deletions(-)
 
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test . -count=1 -timeout=900s =====
-ok  	github.com/jilieryuyi/go-vba	378.998s
+ok  	github.com/jilieryuyi/go-vba	394.467s
 
 ===== exit 1 =====
 
@@ -20,11 +26,960 @@ Already up to date.
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^(TestNativeAutomationValidateVariableMetadataValue|TestNativeAutomationVariableMapping)$' -count=1 -v -timeout=120s =====
-# github.com/jilieryuyi/go-vba/internal/runtime [github.com/jilieryuyi/go-vba/internal/runtime.test]
-internal\runtime\automation_typelib_native_windows_test.go:986:46: too few values in struct literal of type struct{name string; kind int32; want typelib.VariableKind; value *typelib.AutomationValue}
-internal\runtime\automation_typelib_native_windows_test.go:987:39: too few values in struct literal of type struct{name string; kind int32; want typelib.VariableKind; value *typelib.AutomationValue}
-internal\runtime\automation_typelib_native_windows_test.go:989:43: too few values in struct literal of type struct{name string; kind int32; want typelib.VariableKind; value *typelib.AutomationValue}
-FAIL	github.com/jilieryuyi/go-vba/internal/runtime [build failed]
+=== RUN   TestNativeAutomationValidateVariableMetadataValue
+=== RUN   TestNativeAutomationValidateVariableMetadataValue/constant_with_payload
+=== RUN   TestNativeAutomationValidateVariableMetadataValue/nonconstant_without_payload
+=== RUN   TestNativeAutomationValidateVariableMetadataValue/constant_missing_payload
+=== RUN   TestNativeAutomationValidateVariableMetadataValue/nonconstant_with_payload
+=== RUN   TestNativeAutomationValidateVariableMetadataValue/invalid_automation_payload
+--- PASS: TestNativeAutomationValidateVariableMetadataValue (0.00s)
+    --- PASS: TestNativeAutomationValidateVariableMetadataValue/constant_with_payload (0.00s)
+    --- PASS: TestNativeAutomationValidateVariableMetadataValue/nonconstant_without_payload (0.00s)
+    --- PASS: TestNativeAutomationValidateVariableMetadataValue/constant_missing_payload (0.00s)
+    --- PASS: TestNativeAutomationValidateVariableMetadataValue/nonconstant_with_payload (0.00s)
+    --- PASS: TestNativeAutomationValidateVariableMetadataValue/invalid_automation_payload (0.00s)
+=== RUN   TestNativeAutomationVariableMapping
+--- PASS: TestNativeAutomationVariableMapping (0.00s)
+PASS
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	3.212s
+
+===== exit 0 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c go test ./... -timeout=300s =====
+panic: test timed out after 5m0s
+	running tests:
+		TestWALRegistryFencingEpochIsDurableAndMonotonic (2s)
+
+goroutine 1500 [running]:
+testing.(*M).startAlarm.func1()
+	C:/Program Files/Go/src/testing/testing.go:2802 +0x354
+created by time.goFunc
+	C:/Program Files/Go/src/time/sleep.go:215 +0x2d
+
+goroutine 1 [chan receive]:
+testing.(*T).Run(0x27230d4c2000, {0x7ff733492a5c?, 0x29?}, 0x7ff7334db498)
+	C:/Program Files/Go/src/testing/testing.go:2109 +0x4c7
+testing.runTests.func1(0x27230d4c2000)
+	C:/Program Files/Go/src/testing/testing.go:2585 +0x3e
+testing.tRunner(0x27230d4c2000, 0x27230d331c58)
+	C:/Program Files/Go/src/testing/testing.go:2036 +0xc3
+testing.runTests({0x7ff733467577, 0x1c}, {0x7ff733467577, 0x1c}, 0x27230d4c0000, {0x7ff733a05780, 0x3e0, 0x3e0}, {0xc2c4f57794046424, 0x45e0a09559, ...})
+	C:/Program Files/Go/src/testing/testing.go:2583 +0x4f0
+testing.(*M).Run(0x27230d4b6000)
+	C:/Program Files/Go/src/testing/testing.go:2443 +0x6ac
+main.main()
+	_testmain.go:2032 +0x9b
+
+goroutine 1499 [syscall]:
+syscall.syscalln(0x0?, 0x0?, {0x27230d331ae0?, 0x7ff732b557b5?, 0x0?})
+	C:/Program Files/Go/src/runtime/syscall_windows.go:431 +0x4e
+syscall.SyscallN(0x10080?, {0x27230d331ae0?, 0x27230d331b60?, 0x27230d331b4c?})
+	C:/Program Files/Go/src/syscall/dll_windows.go:99 +0x1e
+syscall.CloseHandle(0x794)
+	C:/Program Files/Go/src/syscall/zsyscall_windows.go:482 +0x5b
+internal/syscall/windows.Deleteat(0x27230d7aa000?, {0x27230d4f81a0?, 0x3?}, 0x1)
+	C:/Program Files/Go/src/internal/syscall/windows/at_windows.go:310 +0x377
+os.removedirat(...)
+	C:/Program Files/Go/src/os/root_windows.go:357
+os.removeAllFrom(0x8a4, {0x27230d4f81a0, 0x3a})
+	C:/Program Files/Go/src/os/removeall_at.go:156 +0x659
+os.removeAll({0x27230d4f8190, 0x4a})
+	C:/Program Files/Go/src/os/removeall_at.go:56 +0x246
+os.RemoveAll(...)
+	C:/Program Files/Go/src/os/path.go:74
+testing.removeAll({0x27230d4f8190, 0x4a})
+	C:/Program Files/Go/src/testing/testing.go:1503 +0x8b
+testing.(*common).makeTempDir.func1()
+	C:/Program Files/Go/src/testing/testing.go:1463 +0x2a
+testing.(*common).Cleanup.func1()
+	C:/Program Files/Go/src/testing/testing.go:1317 +0x109
+testing.(*common).runCleanup(0x27230d78a000, 0x27230d331e70?)
+	C:/Program Files/Go/src/testing/testing.go:1667 +0xea
+testing.tRunner.func2()
+	C:/Program Files/Go/src/testing/testing.go:2030 +0x25
+testing.tRunner(0x27230d78a000, 0x7ff7334db498)
+	C:/Program Files/Go/src/testing/testing.go:2042 +0xed
+created by testing.(*T).Run in goroutine 1
+	C:/Program Files/Go/src/testing/testing.go:2101 +0x4a9
+FAIL	github.com/jilieryuyi/go-vba	307.396s
+ok  	github.com/jilieryuyi/go-vba/internal/ast	7.152s
+ok  	github.com/jilieryuyi/go-vba/internal/interpreter	23.893s
+ok  	github.com/jilieryuyi/go-vba/internal/lexer	3.988s
+ok  	github.com/jilieryuyi/go-vba/internal/parser	12.492s
+ok  	github.com/jilieryuyi/go-vba/internal/project	17.711s
+--- FAIL: TestNativeAutomationResolveTypeDescBoundsActualRecursiveTrees (0.00s)
+    automation_typelib_native_windows_test.go:1264: 32 nested CARRAY descriptors rejected: TYPEDESC: TypeInfo reference nesting exceeds 32 levels
+--- FAIL: TestNativeAutomationTypeLibMethodValidatesVTableEntry (0.00s)
+    automation_typelib_native_windows_test.go:1413: valid ITypeLib method = 0x0, ITypeLib vtable is nil; want 0x1
+--- FAIL: TestNativeAutomationTypeInfoMethodValidatesVTableEntry (0.00s)
+    automation_typelib_native_windows_test.go:1436: valid ITypeInfo method = 0x0, ITypeInfo vtable is nil; want 0x1
+--- FAIL: TestNativeAutomationResolveTypeDescMixedKindsShareDepthBudget (0.00s)
+    --- FAIL: TestNativeAutomationResolveTypeDescMixedKindsShareDepthBudget/exact_shared_limit (0.00s)
+        automation_typelib_native_windows_test.go:1749: mixed descriptor metadata = runtime.NativeAutomationTypeDescMetadata{VARTYPE:0x1a, Type:"Long[]*[][]*[][]*[][]*[][]*[][]*[][]*[][]*[][]*[][]*[][]*", TypeLibrary:(*typelib.Identity)(nil), ByPointer:true, ArrayDimensions:0x2}, want Type "Long[]*[][]*[][]*[][]*[][]*[][]*[][]*[][]*[][]*[][]*[][]*", ArrayDimensions 21, ByPointer true
+fatal error: runtime: cannot allocate memory
+
+runtime stack:
+runtime.throw({0x7ff697e171cf?, 0xbce85ff750?})
+	C:/Program Files/Go/src/runtime/panic.go:1229 +0x4d fp=0xbce85ff718 sp=0xbce85ff6e8 pc=0x7ff69781454d
+runtime.persistentalloc1(0x3fc0, 0xbce85ff7b8?, 0x7ff6982fb5a8)
+	C:/Program Files/Go/src/runtime/malloc.go:2379 +0x265 fp=0xbce85ff770 sp=0xbce85ff718 pc=0x7ff6977af585
+runtime.persistentalloc.func1()
+	C:/Program Files/Go/src/runtime/malloc.go:2332 +0x28 fp=0xbce85ff7a0 sp=0xbce85ff770 pc=0x7ff6977af308
+runtime.persistentalloc(0x0?, 0x0?, 0xffffffffffffffff?)
+	C:/Program Files/Go/src/runtime/malloc.go:2331 +0x45 fp=0xbce85ff7e8 sp=0xbce85ff7a0 pc=0x7ff6977af2a5
+runtime.(*fixalloc).alloc(0x7ff6982cfa78)
+	C:/Program Files/Go/src/runtime/mfixalloc.go:90 +0x77 fp=0xbce85ff820 sp=0xbce85ff7e8 pc=0x7ff6977b7857
+runtime.(*mheap).allocMSpanLocked(0x7ff6982b8fe0)
+	C:/Program Files/Go/src/runtime/mheap.go:1172 +0x9a fp=0xbce85ff848 sp=0xbce85ff820 pc=0x7ff6977ca33a
+runtime.(*mheap).allocSpan(0x7ff6982b8fe0, 0x1, 0x0, 0x28)
+	C:/Program Files/Go/src/runtime/mheap.go:1313 +0x225 fp=0xbce85ff8f8 sp=0xbce85ff848 pc=0x7ff6977ca5a5
+runtime.(*mheap).alloc.func1()
+	C:/Program Files/Go/src/runtime/mheap.go:1017 +0x5c fp=0xbce85ff940 sp=0xbce85ff8f8 pc=0x7ff6977c9fdc
+runtime.systemstack(0x20ce914901e0)
+	C:/Program Files/Go/src/runtime/asm_amd64.s:562 +0x49 fp=0xbce85ff950 sp=0xbce85ff940 pc=0x7ff69781a109
+
+goroutine 8869 gp=0x20ce9150a5a0 m=8 mp=0x20ce914ac008 [running]:
+runtime.systemstack_switch()
+	C:/Program Files/Go/src/runtime/asm_amd64.s:516 +0x8 fp=0x20cea2e87218 sp=0x20cea2e87208 pc=0x7ff69781a0a8
+runtime.(*mheap).alloc(0x0?, 0x1cf209?, 0x67?)
+	C:/Program Files/Go/src/runtime/mheap.go:1011 +0x57 fp=0x20cea2e87260 sp=0x20cea2e87218 pc=0x7ff6977c9f37
+runtime.(*mcentral).grow(0x2000?)
+	C:/Program Files/Go/src/runtime/mcentral.go:253 +0x36 fp=0x20cea2e87290 sp=0x20cea2e87260 pc=0x7ff6977b2356
+runtime.(*mcentral).cacheSpan(0x7ff6982cb278)
+	C:/Program Files/Go/src/runtime/mcentral.go:171 +0x454 fp=0x20cea2e87308 sp=0x20cea2e87290 pc=0x7ff6977b21d4
+runtime.(*mcache).refill(0x244e498c848, 0x28?)
+	C:/Program Files/Go/src/runtime/mcache.go:205 +0x16b fp=0x20cea2e87348 sp=0x20cea2e87308 pc=0x7ff6977b17ab
+runtime.(*mcache).nextFree(0x244e498c848, 0x28)
+	C:/Program Files/Go/src/runtime/malloc.go:1006 +0x7e fp=0x20cea2e87380 sp=0x20cea2e87348 pc=0x7ff6977adc7e
+runtime.mallocgcSmallScanNoHeader(0x128, 0x7ff697df8a00)
+	C:/Program Files/Go/src/runtime/malloc.go:1529 +0x145 fp=0x20cea2e873e0 sp=0x20cea2e87380 pc=0x7ff6977ae525
+runtime.mallocgc(0x128, 0x7ff697df8a00, 0x1)
+	C:/Program Files/Go/src/runtime/malloc.go:1150 +0xa5 fp=0x20cea2e87410 sp=0x20cea2e873e0 pc=0x7ff697812ac5
+runtime.makeslice(0x0?, 0x7?, 0x1?)
+	C:/Program Files/Go/src/runtime/slice.go:117 +0x49 fp=0x20cea2e87438 sp=0x20cea2e87410 pc=0x7ff697816369
+github.com/jilieryuyi/go-vba/internal/runtime.Variant.Clone({0x20d23048a330, 0x11, 0x0, 0x0, 0x0, 0x0, {0x0, 0x0}, {0x0, 0x0, ...}, ...})
+	D:/github/go-vba/internal/runtime/variant.go:2012 +0x1e8 fp=0x20cea2e879a8 sp=0x20cea2e87438 pc=0x7ff6979fefc8
+github.com/jilieryuyi/go-vba/internal/runtime.variantPointer(...)
+	D:/github/go-vba/internal/runtime/variant.go:427
+github.com/jilieryuyi/go-vba/internal/runtime.Variant.Clone({0x20d23048a2d0, 0x11, 0x0, 0x0, 0x0, 0x0, {0x0, 0x0}, {0x0, 0x0, ...}, ...})
+	D:/github/go-vba/internal/runtime/variant.go:2021 +0x5f0 fp=0x20cea2e87f18 sp=0x20cea2e879a8 pc=0x7ff6979ff3d0
+github.com/jilieryuyi/go-vba/internal/runtime.Variant.Clone({0x20d23048a2a0, 0x11, 0x0, 0x0, 0x0, 0x0, {0x0, 0x0}, {0x0, 0x0, ...}, ...})
+	D:/github/go-vba/internal/runtime/variant.go:2014 +0x385 fp=0x20cea2e88488 sp=0x20cea2e87f18 pc=0x7ff6979ff165
+github.com/jilieryuyi/go-vba/internal/runtime.Variant.Clone({0x20d23048a270, 0x11, 0x0, 0x0, 0x0, 0x0, {0x0, 0x0}, {0x0, 0x0, ...}, ...})
+	D:/github/go-vba/internal/runtime/variant.go:2014 +0x385 fp=0x20cea2e889f8 sp=0x20cea2e88488 pc=0x7ff6979ff165
+github.com/jilieryuyi/go-vba/internal/runtime.variantPointer(...)
+	D:/github/go-vba/internal/runtime/variant.go:427
+github.com/jilieryuyi/go-vba/internal/runtime.Variant.Clone({0x20d23046de60, 0x11, 0x0, 0x0, 0x0, 0x0, {0x0, 0x0}, {0x0, 0x0, ...}, ...})
+	D:/github/go-vba/internal/runtime/variant.go:2021 +0x5f0 fp=0x20cea2e88f68 sp=0x20cea2e889f8 pc=0x7ff6979ff3d0
+github.com/jilieryuyi/go-vba/internal/runtime.variantPointer(...)
+	D:/github/go-vba/internal/runtime/variant.go:427
+github.com/jilieryuyi/go-vba/internal/runtime.Variant.Clone({0x20d23046d860, 0x11, 0x0, 0x0, 0x0, 0x0, {0x0, 0x0}, {0x0, 0x0, ...}, ...})
+	D:/github/go-vba/internal/runtime/variant.go:2021 +0x5f0 fp=0x20cea2e894d8 sp=0x20cea2e88f68 pc=0x7ff6979ff3d0
+github.com/jilieryuyi/go-vba/internal/runtime.variantPointer(...)
+	D:/github/go-vba/internal/runtime/variant.go:427
+github.com/jilieryuyi/go-vba/internal/runtime.Variant.Clone({0x20d23046cc60, 0x11, 0x0, 0x0, 0x0, 0x0, {0x0, 0x0}, {0x0, 0x0, ...}, ...})
+	D:/github/go-vba/internal/runtime/variant.go:2021 +0x5f0 fp=0x20cea2e89a48 sp=0x20cea2e894d8 pc=0x7ff6979ff3d0
+github.com/jilieryuyi/go-vba/internal/runtime.variantPointer(...)
+	D:/github/go-vba/internal/runtime/variant.go:427
+github.com/jilieryuyi/go-vba/internal/runtime.Variant.Clone({0x20d23044f350, 0x11, 0x0, 0x0, 0x0, 0x0, {0x0, 0x0}, {0x0, 0x0, ...}, ...})
+	D:/github/go-vba/internal/runtime/variant.go:2021 +0x5f0 fp=0x20cea2e89fb8 sp=0x20cea2e89a48 pc=0x7ff6979ff3d0
+github.com/jilieryuyi/go-vba/internal/runtime.Variant.Clone({0x20d23044f320, 0x11, 0x0, 0x0, 0x0, 0x0, {0x0, 0x0}, {0x0, 0x0, ...}, ...})
+	D:/github/go-vba/internal/runtime/variant.go:2014 +0x385 fp=0x20cea2e8a528 sp=0x20cea2e89fb8 pc=0x7ff6979ff165
+github.com/jilieryuyi/go-vba/internal/runtime.Variant.Clone({0x20d23044f2f0, 0x11, 0x0, 0x0, 0x0, 0x0, {0x0, 0x0}, {0x0, 0x0, ...}, ...})
+	D:/github/go-vba/internal/runtime/variant.go:2014 +0x385 fp=0x20cea2e8aa98 sp=0x20cea2e8a528 pc=0x7ff6979ff165
+github.com/jilieryuyi/go-vba/internal/runtime.Variant.Clone({0x20d23044f2c0, 0x11, 0x0, 0x0, 0x0, 0x0, {0x0, 0x0}, {0x0, 0x0, ...}, ...})
+	D:/github/go-vba/internal/runtime/variant.go:2014 +0x385 fp=0x20cea2e8b008 sp=0x20cea2e8aa98 pc=0x7ff6979ff165
+github.com/jilieryuyi/go-vba/internal/runtime.variantPointer(...)
+	D:/github/go-vba/internal/runtime/variant.go:427
+github.com/jilieryuyi/go-vba/internal/runtime.Variant.Clone({0x20d2302e4600, 0x11, 0x0, 0x0, 0x0, 0x0, {0x0, 0x0}, {0x0, 0x0, ...}, ...})
+	D:/github/go-vba/internal/runtime/variant.go:2021 +0x5f0 fp=0x20cea2e8b578 sp=0x20cea2e8b008 pc=0x7ff6979ff3d0
+github.com/jilieryuyi/go-vba/internal/runtime.variantPointer(...)
+	D:/github/go-vba/internal/runtime/variant.go:427
+github.com/jilieryuyi/go-vba/internal/runtime.Variant.Clone({0x20d22f6f2b70, 0x11, 0x0, 0x0, 0x0, 0x0, {0x0, 0x0}, {0x0, 0x0, ...}, ...})
+	D:/github/go-vba/internal/runtime/variant.go:2021 +0x5f0 fp=0x20cea2e8bae8 sp=0x20cea2e8b578 pc=0x7ff6979ff3d0
+github.com/jilieryuyi/go-vba/internal/runtime.variantPointer(...)
+	D:/github/go-vba/internal/runtime/variant.go:427
+github.com/jilieryuyi/go-vba/internal/runtime.Variant.Clone({0x20d22f9bfb90, 0x11, 0x0, 0x0, 0x0, 0x0, {0x0, 0x0}, {0x0, 0x0, ...}, ...})
+	D:/github/go-vba/internal/runtime/variant.go:2021 +0x5f0 fp=0x20cea2e8c058 sp=0x20cea2e8bae8 pc=0x7ff6979ff3d0
+github.com/jilieryuyi/go-vba/internal/runtime.variantPointer(...)
+	D:/github/go-vba/internal/runtime/variant.go:427
+github.com/jilieryuyi/go-vba/internal/runtime.Variant.Clone({0x20d22ee3a6c0, 0x11, 0x0, 0x0, 0x0, 0x0, {0x0, 0x0}, {0x0, 0x0, ...}, ...})
+	D:/github/go-vba/internal/runtime/variant.go:2021 +0x5f0 fp=0x20cea2e8c5c8 sp=0x20cea2e8c058 pc=0x7ff6979ff3d0
+github.com/jilieryuyi/go-vba/internal/runtime.variantPointer(...)
+	D:/github/go-vba/internal/runtime/variant.go:427
+github.com/jilieryuyi/go-vba/internal/runtime.Variant.Clone({0x20d22d6d51a0, 0x11, 0x0, 0x0, 0x0, 0x0, {0x0, 0x0}, {0x0, 0x0, ...}, ...})
+	D:/github/go-vba/internal/runtime/variant.go:2021 +0x5f0 fp=0x20cea2e8cb38 sp=0x20cea2e8c5c8 pc=0x7ff6979ff3d0
+github.com/jilieryuyi/go-vba/internal/runtime.Variant.Clone({0x20d22d6d5170, 0x11, 0x0, 0x0, 0x0, 0x0, {0x0, 0x0}, {0x0, 0x0, ...}, ...})
+	D:/github/go-vba/internal/runtime/variant.go:2014 +0x385 fp=0x20cea2e8d0a8 sp=0x20cea2e8cb38 pc=0x7ff6979ff165
+github.com/jilieryuyi/go-vba/internal/runtime.Variant.Clone({0x20d22d6d5140, 0x11, 0x0, 0x0, 0x0, 0x0, {0x0, 0x0}, {0x0, 0x0, ...}, ...})
+	D:/github/go-vba/internal/runtime/variant.go:2014 +0x385 fp=0x20cea2e8d618 sp=0x20cea2e8d0a8 pc=0x7ff6979ff165
+github.com/jilieryuyi/go-vba/internal/runtime.variantPointer(...)
+	D:/github/go-vba/internal/runtime/variant.go:427
+github.com/jilieryuyi/go-vba/internal/runtime.Variant.Clone({0x20d221b54480, 0x11, 0x0, 0x0, 0x0, 0x0, {0x0, 0x0}, {0x0, 0x0, ...}, ...})
+	D:/github/go-vba/internal/runtime/variant.go:2021 +0x5f0 fp=0x20cea2e8db88 sp=0x20cea2e8d618 pc=0x7ff6979ff3d0
+github.com/jilieryuyi/go-vba/internal/runtime.variantPointer(...)
+	D:/github/go-vba/internal/runtime/variant.go:427
+github.com/jilieryuyi/go-vba/internal/runtime.Variant.Clone({0x20d20a547830, 0x11, 0x0, 0x0, 0x0, 0x0, {0x0, 0x0}, {0x0, 0x0, ...}, ...})
+	D:/github/go-vba/internal/runtime/variant.go:2021 +0x5f0 fp=0x20cea2e8e0f8 sp=0x20cea2e8db88 pc=0x7ff6979ff3d0
+github.com/jilieryuyi/go-vba/internal/runtime.variantPointer(...)
+	D:/github/go-vba/internal/runtime/variant.go:427
+github.com/jilieryuyi/go-vba/internal/runtime.Variant.Clone({0x20d1db87e390, 0x11, 0x0, 0x0, 0x0, 0x0, {0x0, 0x0}, {0x0, 0x0, ...}, ...})
+	D:/github/go-vba/internal/runtime/variant.go:2021 +0x5f0 fp=0x20cea2e8e668 sp=0x20cea2e8e0f8 pc=0x7ff6979ff3d0
+github.com/jilieryuyi/go-vba/internal/runtime.variantPointer(...)
+	D:/github/go-vba/internal/runtime/variant.go:427
+github.com/jilieryuyi/go-vba/internal/runtime.Variant.Clone({0x20d17df10f00, 0x11, 0x0, 0x0, 0x0, 0x0, {0x0, 0x0}, {0x0, 0x0, ...}, ...})
+	D:/github/go-vba/internal/runtime/variant.go:2021 +0x5f0 fp=0x20cea2e8ebd8 sp=0x20cea2e8e668 pc=0x7ff6979ff3d0
+github.com/jilieryuyi/go-vba/internal/runtime.variantPointer(...)
+	D:/github/go-vba/internal/runtime/variant.go:427
+github.com/jilieryuyi/go-vba/internal/runtime.Variant.Clone({0x20d0c2cdf380, 0x11, 0x0, 0x0, 0x0, 0x0, {0x0, 0x0}, {0x0, 0x0, ...}, ...})
+	D:/github/go-vba/internal/runtime/variant.go:2021 +0x5f0 fp=0x20cea2e8f148 sp=0x20cea2e8ebd8 pc=0x7ff6979ff3d0
+github.com/jilieryuyi/go-vba/internal/runtime.Variant.Clone({0x20d2f444d950, 0x11, 0x0, 0x0, 0x0, 0x0, {0x0, 0x0}, {0x0, 0x0, ...}, ...})
+	D:/github/go-vba/internal/runtime/variant.go:2014 +0x385 fp=0x20cea2e8f6b8 sp=0x20cea2e8f148 pc=0x7ff6979ff165
+github.com/jilieryuyi/go-vba/internal/runtime.variantPointer(...)
+	D:/github/go-vba/internal/runtime/variant.go:427
+github.com/jilieryuyi/go-vba/internal/runtime.ArrayWithBounds({_, _, _}, {0x20d2f444d950, 0x11, 0x0, 0x0, 0x0, 0x0, {0x0, ...}, ...})
+	D:/github/go-vba/internal/runtime/variant.go:501 +0x3c5 fp=0x20cea2e8fa80 sp=0x20cea2e8f6b8 pc=0x7ff6979e79a5
+github.com/jilieryuyi/go-vba/internal/runtime.TestVariantToAutomationValueRejectsExcessiveNestedArrayDepth(0x20ce915b6000)
+	D:/github/go-vba/internal/runtime/automation_value_test.go:877 +0x14e fp=0x20cea2e8ff70 sp=0x20cea2e8fa80 pc=0x7ff697c04a6e
+testing.tRunner(0x20ce915b6000, 0x7ff697e88128)
+	C:/Program Files/Go/src/testing/testing.go:2036 +0xc3 fp=0x20cea2e8ffc0 sp=0x20cea2e8ff70 pc=0x7ff69789c6e3
+testing.(*T).Run.gowrap1()
+	C:/Program Files/Go/src/testing/testing.go:2101 +0x1b fp=0x20cea2e8ffe0 sp=0x20cea2e8ffc0 pc=0x7ff69789d81b
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20cea2e8ffe8 sp=0x20cea2e8ffe0 pc=0x7ff69781bd41
+created by testing.(*T).Run in goroutine 1
+	C:/Program Files/Go/src/testing/testing.go:2101 +0x4a9
+
+goroutine 1 gp=0x20ce9126c000 m=nil [chan receive]:
+runtime.gopark(0x7ff69781b99f?, 0x300ce912739e8?, 0x88?, 0x2a?, 0x244e4962d40?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce912739a0 sp=0x20ce91273980 pc=0x7ff69781466e
+runtime.chanrecv(0x20ce91373100, 0x20ce91273a87, 0x1)
+	C:/Program Files/Go/src/runtime/chan.go:667 +0x4ae fp=0x20ce91273a18 sp=0x20ce912739a0 pc=0x7ff6977a636e
+runtime.chanrecv1(0x7ff6982aee60?, 0x7ff697eac6e0?)
+	C:/Program Files/Go/src/runtime/chan.go:509 +0x12 fp=0x20ce91273a40 sp=0x20ce91273a18 pc=0x7ff6977a5e92
+testing.(*T).Run(0x20ce91160200, {0x7ff697e5a1a1?, 0x7ff69789c64e?}, 0x7ff697e88128)
+	C:/Program Files/Go/src/testing/testing.go:2109 +0x4c7 fp=0x20ce91273b08 sp=0x20ce91273a40 pc=0x7ff69789d6a7
+testing.runTests.func1(0x20ce91160200)
+	C:/Program Files/Go/src/testing/testing.go:2585 +0x3e fp=0x20ce91273b50 sp=0x20ce91273b08 pc=0x7ff69789fa3e
+testing.tRunner(0x20ce91160200, 0x20ce91273c58)
+	C:/Program Files/Go/src/testing/testing.go:2036 +0xc3 fp=0x20ce91273ba0 sp=0x20ce91273b50 pc=0x7ff69789c6e3
+testing.runTests({0x7ff697e103aa, 0x1c}, {0x7ff697e33e0e, 0x2d}, 0x20ce911680c0, {0x7ff6982a55e0, 0x5cb, 0x5cb}, {0xc2c4f57bfae98e84, 0x45d98ec155, ...})
+	C:/Program Files/Go/src/testing/testing.go:2583 +0x4f0 fp=0x20ce91273c88 sp=0x20ce91273ba0 pc=0x7ff69789f8f0
+testing.(*M).Run(0x20ce91302140)
+	C:/Program Files/Go/src/testing/testing.go:2443 +0x6ac fp=0x20ce91273ec8 sp=0x20ce91273c88 pc=0x7ff69789e28c
+main.main()
+	_testmain.go:3010 +0x9b fp=0x20ce91273f48 sp=0x20ce91273ec8 pc=0x7ff697d2f85b
+runtime.main()
+	C:/Program Files/Go/src/runtime/proc.go:290 +0x2c7 fp=0x20ce91273fe0 sp=0x20ce91273f48 pc=0x7ff6977e01c7
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91273fe8 sp=0x20ce91273fe0 pc=0x7ff69781bd41
+
+goroutine 2 gp=0x20ce9126c780 m=nil [force gc (idle)]:
+runtime.gopark(0x0?, 0x0?, 0x0?, 0x0?, 0x0?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce9126ffa8 sp=0x20ce9126ff88 pc=0x7ff69781466e
+runtime.goparkunlock(...)
+	C:/Program Files/Go/src/runtime/proc.go:468
+runtime.forcegchelper()
+	C:/Program Files/Go/src/runtime/proc.go:375 +0xb8 fp=0x20ce9126ffe0 sp=0x20ce9126ffa8 pc=0x7ff6977e04b8
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce9126ffe8 sp=0x20ce9126ffe0 pc=0x7ff69781bd41
+created by runtime.init.7 in goroutine 1
+	C:/Program Files/Go/src/runtime/proc.go:363 +0x1a
+
+goroutine 3 gp=0x20ce9126cb40 m=nil [GC sweep wait]:
+runtime.gopark(0x7ff6982aec01?, 0x0?, 0x0?, 0x0?, 0x0?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91271f88 sp=0x20ce91271f68 pc=0x7ff69781466e
+runtime.goparkunlock(...)
+	C:/Program Files/Go/src/runtime/proc.go:468
+runtime.bgsweep(0x20ce9117a100)
+	C:/Program Files/Go/src/runtime/mgcsweep.go:324 +0x151 fp=0x20ce91271fc8 sp=0x20ce91271f88 pc=0x7ff6977c67f1
+runtime.gcenable.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:214 +0x17 fp=0x20ce91271fe0 sp=0x20ce91271fc8 pc=0x7ff6977b7af7
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91271fe8 sp=0x20ce91271fe0 pc=0x7ff69781bd41
+created by runtime.gcenable in goroutine 1
+	C:/Program Files/Go/src/runtime/mgc.go:214 +0x66
+
+goroutine 4 gp=0x20ce9126cd20 m=nil [GC scavenge wait]:
+runtime.gopark(0x10000?, 0x6ab516?, 0x0?, 0x0?, 0x0?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91285f78 sp=0x20ce91285f58 pc=0x7ff69781466e
+runtime.goparkunlock(...)
+	C:/Program Files/Go/src/runtime/proc.go:468
+runtime.(*scavengerState).park(0x7ff6982af200)
+	C:/Program Files/Go/src/runtime/mgcscavenge.go:425 +0x49 fp=0x20ce91285fa8 sp=0x20ce91285f78 pc=0x7ff6977c4269
+runtime.bgscavenge(0x20ce9117a100)
+	C:/Program Files/Go/src/runtime/mgcscavenge.go:658 +0x59 fp=0x20ce91285fc8 sp=0x20ce91285fa8 pc=0x7ff6977c47f9
+runtime.gcenable.gowrap2()
+	C:/Program Files/Go/src/runtime/mgc.go:215 +0x17 fp=0x20ce91285fe0 sp=0x20ce91285fc8 pc=0x7ff6977b7ab7
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91285fe8 sp=0x20ce91285fe0 pc=0x7ff69781bd41
+created by runtime.gcenable in goroutine 1
+	C:/Program Files/Go/src/runtime/mgc.go:215 +0xa5
+
+goroutine 5 gp=0x20ce9126d0e0 m=nil [GOMAXPROCS updater (idle)]:
+runtime.gopark(0x0?, 0x0?, 0x0?, 0x0?, 0x0?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91287f88 sp=0x20ce91287f68 pc=0x7ff69781466e
+runtime.goparkunlock(...)
+	C:/Program Files/Go/src/runtime/proc.go:468
+runtime.updateMaxProcsGoroutine()
+	C:/Program Files/Go/src/runtime/proc.go:7095 +0xe7 fp=0x20ce91287fe0 sp=0x20ce91287f88 pc=0x7ff6977eea67
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91287fe8 sp=0x20ce91287fe0 pc=0x7ff69781bd41
+created by runtime.defaultGOMAXPROCSUpdateEnable in goroutine 1
+	C:/Program Files/Go/src/runtime/proc.go:7083 +0x37
+
+goroutine 6 gp=0x20ce9126d2c0 m=nil [finalizer wait]:
+runtime.gopark(0x0?, 0x0?, 0x0?, 0x0?, 0x0?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91281e20 sp=0x20ce91281e00 pc=0x7ff69781466e
+runtime.runFinalizers()
+	C:/Program Files/Go/src/runtime/mfinal.go:210 +0x107 fp=0x20ce91281fe0 sp=0x20ce91281e20 pc=0x7ff6977b6aa7
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91281fe8 sp=0x20ce91281fe0 pc=0x7ff69781bd41
+created by runtime.createfing in goroutine 1
+	C:/Program Files/Go/src/runtime/mfinal.go:172 +0x3d
+
+goroutine 93 gp=0x20ce914081e0 m=nil [cleanup wait]:
+runtime.gopark(0x20ce91300360?, 0x7ff697916e20?, 0x70?, 0x75?, 0x7ff697e94360?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91375f68 sp=0x20ce91375f48 pc=0x7ff69781466e
+runtime.goparkunlock(...)
+	C:/Program Files/Go/src/runtime/proc.go:468
+runtime.(*cleanupQueue).dequeue(0x7ff6982af420)
+	C:/Program Files/Go/src/runtime/mcleanup.go:522 +0xd4 fp=0x20ce91375fa0 sp=0x20ce91375f68 pc=0x7ff6977b3994
+runtime.runCleanups()
+	C:/Program Files/Go/src/runtime/mcleanup.go:718 +0x45 fp=0x20ce91375fe0 sp=0x20ce91375fa0 pc=0x7ff6977b3fa5
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91375fe8 sp=0x20ce91375fe0 pc=0x7ff69781bd41
+created by runtime.(*cleanupQueue).createGs in goroutine 92
+	C:/Program Files/Go/src/runtime/mcleanup.go:672 +0xa5
+
+goroutine 497 gp=0x20ce9126dc20 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d10984b43cc?, 0x3?, 0x18?, 0x8e?, 0x7ff697a79233?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91417f40 sp=0x20ce91417f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce91417fc8 sp=0x20ce91417f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce91417fe0 sp=0x20ce91417fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91417fe8 sp=0x20ce91417fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 554 gp=0x20ce912912c0 m=nil [GC worker (idle)]:
+runtime.gopark(0x7ff6982f7f80?, 0x1?, 0x40?, 0x2b?, 0x7ff697a79233?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91411f40 sp=0x20ce91411f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce91411fc8 sp=0x20ce91411f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce91411fe0 sp=0x20ce91411fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91411fe8 sp=0x20ce91411fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 582 gp=0x20ce912914a0 m=nil [GC worker (idle)]:
+runtime.gopark(0x7ff6982f7f80?, 0x1?, 0x0?, 0x0?, 0x7ff697a78c1c?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce912c9f40 sp=0x20ce912c9f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce912c9fc8 sp=0x20ce912c9f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce912c9fe0 sp=0x20ce912c9fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce912c9fe8 sp=0x20ce912c9fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 581 gp=0x20ce91291860 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d1098626f0c?, 0x3?, 0x48?, 0x5d?, 0x7ff697a78c1c?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91527f40 sp=0x20ce91527f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce91527fc8 sp=0x20ce91527f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce91527fe0 sp=0x20ce91527fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91527fe8 sp=0x20ce91527fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 520 gp=0x20ce9152a780 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d1098626f0c?, 0x3?, 0xcc?, 0x3?, 0x7ff697a79233?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce9152ff40 sp=0x20ce9152ff20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce9152ffc8 sp=0x20ce9152ff40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce9152ffe0 sp=0x20ce9152ffc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce9152ffe8 sp=0x20ce9152ffe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 548 gp=0x20ce91610960 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d10984b43cc?, 0x3?, 0x84?, 0x4d?, 0x7ff697a79233?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91687f40 sp=0x20ce91687f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce91687fc8 sp=0x20ce91687f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce91687fe0 sp=0x20ce91687fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91687fe8 sp=0x20ce91687fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 580 gp=0x20ce91610d20 m=nil [GC worker (idle)]:
+runtime.gopark(0x7ff6982f7f80?, 0x1?, 0x98?, 0x4c?, 0x7ff697a78c1c?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91683f40 sp=0x20ce91683f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce91683fc8 sp=0x20ce91683f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce91683fe0 sp=0x20ce91683fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91683fe8 sp=0x20ce91683fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 584 gp=0x20ce916114a0 m=nil [GC worker (idle)]:
+runtime.gopark(0x7ff6982f7f80?, 0x1?, 0x3c?, 0x64?, 0x7ff697a78c1c?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce9168bf40 sp=0x20ce9168bf20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce9168bfc8 sp=0x20ce9168bf40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce9168bfe0 sp=0x20ce9168bfc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce9168bfe8 sp=0x20ce9168bfe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 583 gp=0x20ce91611680 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d10984b43cc?, 0x3?, 0x64?, 0xc?, 0x7ff697a78c1c?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91695f40 sp=0x20ce91695f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce91695fc8 sp=0x20ce91695f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce91695fe0 sp=0x20ce91695fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91695fe8 sp=0x20ce91695fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 585 gp=0x20ce91611860 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d1098626f0c?, 0x3?, 0x0?, 0x0?, 0x7ff697a78c1c?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91697f40 sp=0x20ce91697f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce91697fc8 sp=0x20ce91697f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce91697fe0 sp=0x20ce91697fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91697fe8 sp=0x20ce91697fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 546 gp=0x20ce91611a40 m=nil [GC worker (idle)]:
+runtime.gopark(0x7ff6982f7f80?, 0x1?, 0x0?, 0x0?, 0x7ff697a79233?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91691f40 sp=0x20ce91691f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce91691fc8 sp=0x20ce91691f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce91691fe0 sp=0x20ce91691fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91691fe8 sp=0x20ce91691fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 547 gp=0x20ce916b2000 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d109871d348?, 0x3?, 0x14?, 0xff?, 0x7ff697a79233?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce916b9f40 sp=0x20ce916b9f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce916b9fc8 sp=0x20ce916b9f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce916b9fe0 sp=0x20ce916b9fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce916b9fe8 sp=0x20ce916b9fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 555 gp=0x20ce916b21e0 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d1098626f0c?, 0x1?, 0x58?, 0x21?, 0x7ff697a79233?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce916bbf40 sp=0x20ce916bbf20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce916bbfc8 sp=0x20ce916bbf40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce916bbfe0 sp=0x20ce916bbfc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce916bbfe8 sp=0x20ce916bbfe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 579 gp=0x20ce916b23c0 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d10984b43cc?, 0x3?, 0xc?, 0x8a?, 0x7ff697a78c1c?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce916b5f40 sp=0x20ce916b5f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce916b5fc8 sp=0x20ce916b5f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce916b5fe0 sp=0x20ce916b5fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce916b5fe8 sp=0x20ce916b5fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 559 gp=0x20ce916b25a0 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d1098626f0c?, 0x3?, 0x20?, 0xff?, 0x7ff697a79233?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce916b7f40 sp=0x20ce916b7f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce916b7fc8 sp=0x20ce916b7f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce916b7fe0 sp=0x20ce916b7fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce916b7fe8 sp=0x20ce916b7fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 553 gp=0x20ce916b2780 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d1098626f0c?, 0x1?, 0x0?, 0x0?, 0x7ff697a79233?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce916c1f40 sp=0x20ce916c1f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce916c1fc8 sp=0x20ce916c1f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce916c1fe0 sp=0x20ce916c1fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce916c1fe8 sp=0x20ce916c1fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 556 gp=0x20ce9152ad20 m=nil [GC worker (idle)]:
+runtime.gopark(0x7ff6982f7f80?, 0x1?, 0x40?, 0x2b?, 0x7ff697a79233?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91591f40 sp=0x20ce91591f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce91591fc8 sp=0x20ce91591f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce91591fe0 sp=0x20ce91591fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91591fe8 sp=0x20ce91591fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 521 gp=0x20ce9152af00 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d1098626f0c?, 0x3?, 0x20?, 0x6c?, 0x7ff697a79233?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce9158ff40 sp=0x20ce9158ff20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce9158ffc8 sp=0x20ce9158ff40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce9158ffe0 sp=0x20ce9158ffc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce9158ffe8 sp=0x20ce9158ffe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 551 gp=0x20ce9152b0e0 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d10984b43cc?, 0x1?, 0xcc?, 0x95?, 0x7ff697a79233?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce916bdf40 sp=0x20ce916bdf20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce916bdfc8 sp=0x20ce916bdf40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce916bdfe0 sp=0x20ce916bdfc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce916bdfe8 sp=0x20ce916bdfe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 522 gp=0x20ce9152b2c0 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d1098626f0c?, 0x3?, 0xc?, 0x2b?, 0x7ff697a79233?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce916bff40 sp=0x20ce916bff20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce916bffc8 sp=0x20ce916bff40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce916bffe0 sp=0x20ce916bffc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce916bffe8 sp=0x20ce916bffe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 550 gp=0x20ce9152b4a0 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d1098626f0c?, 0x1?, 0x0?, 0x6e?, 0x7ff697a79233?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91539f40 sp=0x20ce91539f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce91539fc8 sp=0x20ce91539f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce91539fe0 sp=0x20ce91539fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91539fe8 sp=0x20ce91539fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 549 gp=0x20ce9152b680 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d1098626f0c?, 0x3?, 0xc4?, 0x8a?, 0x7ff697a79233?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce9153bf40 sp=0x20ce9153bf20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce9153bfc8 sp=0x20ce9153bf40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce9153bfe0 sp=0x20ce9153bfc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce9153bfe8 sp=0x20ce9153bfe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 552 gp=0x20ce9152b860 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d10984b43cc?, 0x1?, 0xcc?, 0x95?, 0x7ff697a79233?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91535f40 sp=0x20ce91535f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce91535fc8 sp=0x20ce91535f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce91535fe0 sp=0x20ce91535fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91535fe8 sp=0x20ce91535fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 529 gp=0x20ce9152ba40 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d10984b43cc?, 0x3?, 0x3c?, 0x93?, 0x7ff697a79233?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91537f40 sp=0x20ce91537f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce91537fc8 sp=0x20ce91537f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce91537fe0 sp=0x20ce91537fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91537fe8 sp=0x20ce91537fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 530 gp=0x20ce9152bc20 m=nil [GC worker (idle)]:
+runtime.gopark(0x20ce9158be28?, 0xffffffffffffffff?, 0x60?, 0x55?, 0x20ce9158bdc0?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91543f40 sp=0x20ce91543f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce91543fc8 sp=0x20ce91543f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce91543fe0 sp=0x20ce91543fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91543fe8 sp=0x20ce91543fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 523 gp=0x20ce915461e0 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d10984b43cc?, 0x1?, 0x58?, 0x21?, 0x7ff697a79233?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce9153ff40 sp=0x20ce9153ff20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce9153ffc8 sp=0x20ce9153ff40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce9153ffe0 sp=0x20ce9153ffc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce9153ffe8 sp=0x20ce9153ffe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 524 gp=0x20ce91546960 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d109871d348?, 0x3?, 0x40?, 0x2b?, 0x7ff697a79233?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91549f40 sp=0x20ce91549f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce91549fc8 sp=0x20ce91549f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce91549fe0 sp=0x20ce91549fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91549fe8 sp=0x20ce91549fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 525 gp=0x20ce91546b40 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d10984b43cc?, 0x3?, 0xb0?, 0x7?, 0x7ff697a79233?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce9154bf40 sp=0x20ce9154bf20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce9154bfc8 sp=0x20ce9154bf40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce9154bfe0 sp=0x20ce9154bfc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce9154bfe8 sp=0x20ce9154bfe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 526 gp=0x20ce91546d20 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d1098626f0c?, 0x3?, 0x14?, 0xf2?, 0x7ff697a79233?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91555f40 sp=0x20ce91555f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce91555fc8 sp=0x20ce91555f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce91555fe0 sp=0x20ce91555fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91555fe8 sp=0x20ce91555fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 527 gp=0x20ce91546f00 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d10984b43cc?, 0x3?, 0x60?, 0xb8?, 0x7ff697a79233?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91557f40 sp=0x20ce91557f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce91557fc8 sp=0x20ce91557f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce91557fe0 sp=0x20ce91557fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91557fe8 sp=0x20ce91557fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 528 gp=0x20ce915470e0 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d10984b43cc?, 0x3?, 0x68?, 0xc1?, 0x7ff697a79233?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91551f40 sp=0x20ce91551f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce91551fc8 sp=0x20ce91551f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce91551fe0 sp=0x20ce91551fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91551fe8 sp=0x20ce91551fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 557 gp=0x20ce915472c0 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d109871d348?, 0x1?, 0x98?, 0x4c?, 0x7ff697a79233?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91553f40 sp=0x20ce91553f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce91553fc8 sp=0x20ce91553f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce91553fe0 sp=0x20ce91553fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91553fe8 sp=0x20ce91553fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 558 gp=0x20ce915474a0 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d1098626f0c?, 0x3?, 0x24?, 0xcb?, 0x7ff697a79233?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce9155df40 sp=0x20ce9155df20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce9155dfc8 sp=0x20ce9155df40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce9155dfe0 sp=0x20ce9155dfc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce9155dfe8 sp=0x20ce9155dfe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 578 gp=0x20ce91547680 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d109871d348?, 0x1?, 0xd4?, 0xb0?, 0x0?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce9155ff40 sp=0x20ce9155ff20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce9155ffc8 sp=0x20ce9155ff40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce9155ffe0 sp=0x20ce9155ffc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce9155ffe8 sp=0x20ce9155ffe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 560 gp=0x20ce91547a40 m=nil [GC worker (idle)]:
+runtime.gopark(0x7ff6982f7f80?, 0x1?, 0xd4?, 0xb0?, 0x0?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce9155bf40 sp=0x20ce9155bf20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce9155bfc8 sp=0x20ce9155bf40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce9155bfe0 sp=0x20ce9155bfc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce9155bfe8 sp=0x20ce9155bfe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 561 gp=0x20ce91547c20 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d1098626f0c?, 0x3?, 0x98?, 0xdf?, 0x20ce915a4640?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91633f40 sp=0x20ce91633f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce91633fc8 sp=0x20ce91633f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce91633fe0 sp=0x20ce91633fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91633fe8 sp=0x20ce91633fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 562 gp=0x20ce91564000 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d1098626f0c?, 0x3?, 0x18?, 0x89?, 0x20ce913d1f28?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce913d1f40 sp=0x20ce913d1f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce913d1fc8 sp=0x20ce913d1f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce913d1fe0 sp=0x20ce913d1fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce913d1fe8 sp=0x20ce913d1fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 563 gp=0x20ce915641e0 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d1098626f0c?, 0x3?, 0x0?, 0x6e?, 0x0?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce9156bf40 sp=0x20ce9156bf20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce9156bfc8 sp=0x20ce9156bf40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce9156bfe0 sp=0x20ce9156bfc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce9156bfe8 sp=0x20ce9156bfe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 564 gp=0x20ce915643c0 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d1098626f0c?, 0x3?, 0x40?, 0xc2?, 0x0?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce9156df40 sp=0x20ce9156df20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce9156dfc8 sp=0x20ce9156df40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce9156dfe0 sp=0x20ce9156dfc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce9156dfe8 sp=0x20ce9156dfe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 565 gp=0x20ce915645a0 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d10984b43cc?, 0x1?, 0x58?, 0x21?, 0x0?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91567f40 sp=0x20ce91567f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce91567fc8 sp=0x20ce91567f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce91567fe0 sp=0x20ce91567fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91567fe8 sp=0x20ce91567fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 566 gp=0x20ce91564780 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d10984b43cc?, 0x3?, 0x68?, 0xf8?, 0x0?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91569f40 sp=0x20ce91569f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce91569fc8 sp=0x20ce91569f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce91569fe0 sp=0x20ce91569fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91569fe8 sp=0x20ce91569fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 567 gp=0x20ce91564960 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d1098626f0c?, 0x3?, 0x3c?, 0xa6?, 0x0?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91573f40 sp=0x20ce91573f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce91573fc8 sp=0x20ce91573f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce91573fe0 sp=0x20ce91573fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91573fe8 sp=0x20ce91573fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 568 gp=0x20ce91564b40 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d1098626f0c?, 0x3?, 0x30?, 0xa5?, 0x0?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91575f40 sp=0x20ce91575f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce91575fc8 sp=0x20ce91575f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce91575fe0 sp=0x20ce91575fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91575fe8 sp=0x20ce91575fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 569 gp=0x20ce91564d20 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d1098626f0c?, 0x3?, 0xf8?, 0xee?, 0x0?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce9156ff40 sp=0x20ce9156ff20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce9156ffc8 sp=0x20ce9156ff40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce9156ffe0 sp=0x20ce9156ffc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce9156ffe8 sp=0x20ce9156ffe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 570 gp=0x20ce91564f00 m=nil [GC worker (idle)]:
+runtime.gopark(0x7ff6982f7f80?, 0x1?, 0x40?, 0x2b?, 0x0?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91571f40 sp=0x20ce91571f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce91571fc8 sp=0x20ce91571f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce91571fe0 sp=0x20ce91571fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91571fe8 sp=0x20ce91571fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 571 gp=0x20ce915650e0 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d10984b43cc?, 0x3?, 0xd8?, 0xcd?, 0x0?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce9157bf40 sp=0x20ce9157bf20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce9157bfc8 sp=0x20ce9157bf40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce9157bfe0 sp=0x20ce9157bfc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce9157bfe8 sp=0x20ce9157bfe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 572 gp=0x20ce915652c0 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d1098626f0c?, 0x3?, 0x0?, 0x0?, 0x0?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce9157df40 sp=0x20ce9157df20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce9157dfc8 sp=0x20ce9157df40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce9157dfe0 sp=0x20ce9157dfc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce9157dfe8 sp=0x20ce9157dfe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 573 gp=0x20ce915654a0 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d1098626f0c?, 0x3?, 0xa4?, 0x5b?, 0x0?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91577f40 sp=0x20ce91577f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce91577fc8 sp=0x20ce91577f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce91577fe0 sp=0x20ce91577fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91577fe8 sp=0x20ce91577fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 574 gp=0x20ce91565680 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d1098626f0c?, 0x3?, 0xe8?, 0x77?, 0x0?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91579f40 sp=0x20ce91579f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce91579fc8 sp=0x20ce91579f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce91579fe0 sp=0x20ce91579fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91579fe8 sp=0x20ce91579fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 575 gp=0x20ce91565860 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d1098626f0c?, 0x1?, 0x98?, 0x4c?, 0x0?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91705f40 sp=0x20ce91705f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce91705fc8 sp=0x20ce91705f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce91705fe0 sp=0x20ce91705fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91705fe8 sp=0x20ce91705fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 576 gp=0x20ce91565a40 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d1098626f0c?, 0x3?, 0x4c?, 0xa7?, 0x0?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91707f40 sp=0x20ce91707f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce91707fc8 sp=0x20ce91707f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce91707fe0 sp=0x20ce91707fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91707fe8 sp=0x20ce91707fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+
+goroutine 577 gp=0x20ce91565c20 m=nil [GC worker (idle)]:
+runtime.gopark(0x44d10984b43cc?, 0x3?, 0x8?, 0xa2?, 0x0?)
+	C:/Program Files/Go/src/runtime/proc.go:462 +0xce fp=0x20ce91701f40 sp=0x20ce91701f20 pc=0x7ff69781466e
+runtime.gcBgMarkWorker(0x20ce9148ea80)
+	C:/Program Files/Go/src/runtime/mgc.go:1791 +0xeb fp=0x20ce91701fc8 sp=0x20ce91701f40 pc=0x7ff6977ba62b
+runtime.gcBgMarkStartWorkers.gowrap1()
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x17 fp=0x20ce91701fe0 sp=0x20ce91701fc8 pc=0x7ff6977ba517
+runtime.goexit({})
+	C:/Program Files/Go/src/runtime/asm_amd64.s:1771 +0x1 fp=0x20ce91701fe8 sp=0x20ce91701fe0 pc=0x7ff69781bd41
+created by runtime.gcBgMarkStartWorkers in goroutine 161
+	C:/Program Files/Go/src/runtime/mgc.go:1695 +0x105
+FAIL	github.com/jilieryuyi/go-vba/internal/runtime	78.481s
+ok  	github.com/jilieryuyi/go-vba/internal/semantic	24.542s
+ok  	github.com/jilieryuyi/go-vba/internal/source	24.423s
+ok  	github.com/jilieryuyi/go-vba/internal/token	3.969s
+ok  	github.com/jilieryuyi/go-vba/internal/typelib	15.871s
 FAIL
 
 ===== exit 1 =====
