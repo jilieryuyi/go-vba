@@ -5,12 +5,7 @@ Updated 0 paths from the index
 ===== exit 0 =====
 
 ===== git pull =====
-From https://github.com/jilieryuyi/go-vba
-   4dfc5daba..f9092f035  main       -> origin/main
-Updating 4dfc5daba..f9092f035
-Fast-forward
- DEVELOPMENT_PLAN.md | 16 ++++++++++++++++
- 1 file changed, 16 insertions(+)
+Already up to date.
 
 ===== exit 0 =====
 
@@ -217,7 +212,7 @@ internal\runtime\automation_typelib_native_windows_test.go:80:15: possible misus
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^TestNativeAutomationMarshaledInterface' -count=1 -v -timeout=240s =====
 === RUN   TestNativeAutomationMarshaledInterfaceSTAtoMTAOneShot
---- PASS: TestNativeAutomationMarshaledInterfaceSTAtoMTAOneShot (0.04s)
+--- PASS: TestNativeAutomationMarshaledInterfaceSTAtoMTAOneShot (0.08s)
 === RUN   TestNativeAutomationMarshaledInterfaceUnmarshalFailureConsumesLease
 --- PASS: TestNativeAutomationMarshaledInterfaceUnmarshalFailureConsumesLease (0.00s)
 === RUN   TestNativeAutomationMarshaledInterfaceRetainsFailedUnexpectedOutputRelease
@@ -231,6 +226,138 @@ internal\runtime\automation_typelib_native_windows_test.go:80:15: possible misus
 === RUN   TestNativeAutomationMarshaledInterfaceCloseDoesNotRepeatMarshalDataRelease
 --- PASS: TestNativeAutomationMarshaledInterfaceCloseDoesNotRepeatMarshalDataRelease (0.00s)
 PASS
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.280s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.357s
+
+===== exit 0 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^(TestNativeAutomationBSTR|TestNativeAutomationByRef|TestNativeAutomationConnectionPoint|TestNativeAutomationDispatchReference)' -count=1 -v -timeout=240s =====
+=== RUN   TestNativeAutomationBSTRAllocReadAndFree
+--- PASS: TestNativeAutomationBSTRAllocReadAndFree (0.01s)
+=== RUN   TestNativeAutomationBSTRScopeOwnsAllocation
+--- PASS: TestNativeAutomationBSTRScopeOwnsAllocation (0.00s)
+=== RUN   TestNativeAutomationBSTRCloseRetainsOwnershipWhenFreeFails
+--- PASS: TestNativeAutomationBSTRCloseRetainsOwnershipWhenFreeFails (0.00s)
+=== RUN   TestNativeAutomationByRefArgumentRoundTrip
+--- PASS: TestNativeAutomationByRefArgumentRoundTrip (0.01s)
+=== RUN   TestNativeAutomationByRefSyncRejectsReentrantClose
+--- PASS: TestNativeAutomationByRefSyncRejectsReentrantClose (0.00s)
+=== RUN   TestNativeAutomationByRefRejectsUnsupportedTypes
+--- PASS: TestNativeAutomationByRefRejectsUnsupportedTypes (0.00s)
+=== RUN   TestNativeAutomationByRefNilGuards
+--- PASS: TestNativeAutomationByRefNilGuards (0.00s)
+=== RUN   TestNativeAutomationBSTRByRefReplacesPointerAndWritesBack
+--- PASS: TestNativeAutomationBSTRByRefReplacesPointerAndWritesBack (0.00s)
+=== RUN   TestNativeAutomationByRefInitializeOutputRetainsBSTRWhenFreeFails
+--- PASS: TestNativeAutomationByRefInitializeOutputRetainsBSTRWhenFreeFails (0.00s)
+=== RUN   TestNativeAutomationByRefInitializeOutputRetainsDispatchWhenReleaseFails
+--- PASS: TestNativeAutomationByRefInitializeOutputRetainsDispatchWhenReleaseFails (0.00s)
+=== RUN   TestNativeAutomationByRefInitializeOutputRetainsSafeArrayWhenDestroyFails
+--- PASS: TestNativeAutomationByRefInitializeOutputRetainsSafeArrayWhenDestroyFails (0.00s)
+=== RUN   TestNativeAutomationByRefSyncRetainsRejectedDispatchUntilReleaseSucceeds
+--- PASS: TestNativeAutomationByRefSyncRetainsRejectedDispatchUntilReleaseSucceeds (0.00s)
+=== RUN   TestNativeAutomationByRefCloseRetainsBSTRWhenFreeFails
+--- PASS: TestNativeAutomationByRefCloseRetainsBSTRWhenFreeFails (0.00s)
+=== RUN   TestNativeAutomationByRefDispatchSyncRetriesWritebackWithoutLosingReference
+--- PASS: TestNativeAutomationByRefDispatchSyncRetriesWritebackWithoutLosingReference (0.00s)
+=== RUN   TestNativeAutomationByRefCloseDisposesPendingDispatchAfterWritebackFailure
+--- PASS: TestNativeAutomationByRefCloseDisposesPendingDispatchAfterWritebackFailure (0.00s)
+=== RUN   TestNativeAutomationByRefCloseRetainsSafeArrayWhenDestroyFails
+--- PASS: TestNativeAutomationByRefCloseRetainsSafeArrayWhenDestroyFails (0.00s)
+=== RUN   TestNativeAutomationByRefCloseRetriesMixedArrayInterfaceCleanup
+--- PASS: TestNativeAutomationByRefCloseRetriesMixedArrayInterfaceCleanup (0.00s)
+=== RUN   TestNativeAutomationByRefVariantMarshalsInitialSafeArray
+--- PASS: TestNativeAutomationByRefVariantMarshalsInitialSafeArray (0.00s)
+=== RUN   TestNativeAutomationByRefVariantMarshalsMixedCOMArray
+--- PASS: TestNativeAutomationByRefVariantMarshalsMixedCOMArray (0.00s)
+=== RUN   TestNativeAutomationByRefVariantArrayReplacementIsTransactional
+--- PASS: TestNativeAutomationByRefVariantArrayReplacementIsTransactional (0.00s)
+=== RUN   TestNativeAutomationByRefSyncIsIdempotentAfterSuccessfulWriteback
+--- PASS: TestNativeAutomationByRefSyncIsIdempotentAfterSuccessfulWriteback (0.00s)
+=== RUN   TestNativeAutomationByRefUnsignedAndI1ScalarRoundTrips
+=== RUN   TestNativeAutomationByRefUnsignedAndI1ScalarRoundTrips/I1
+=== RUN   TestNativeAutomationByRefUnsignedAndI1ScalarRoundTrips/UI2
+=== RUN   TestNativeAutomationByRefUnsignedAndI1ScalarRoundTrips/UI4
+=== RUN   TestNativeAutomationByRefUnsignedAndI1ScalarRoundTrips/UI8
+--- PASS: TestNativeAutomationByRefUnsignedAndI1ScalarRoundTrips (0.00s)
+    --- PASS: TestNativeAutomationByRefUnsignedAndI1ScalarRoundTrips/I1 (0.00s)
+    --- PASS: TestNativeAutomationByRefUnsignedAndI1ScalarRoundTrips/UI2 (0.00s)
+    --- PASS: TestNativeAutomationByRefUnsignedAndI1ScalarRoundTrips/UI4 (0.00s)
+    --- PASS: TestNativeAutomationByRefUnsignedAndI1ScalarRoundTrips/UI8 (0.00s)
+=== RUN   TestNativeAutomationByRefErrorCodeRoundTrip
+--- PASS: TestNativeAutomationByRefErrorCodeRoundTrip (0.00s)
+=== RUN   TestNativeAutomationByRefDecimalRoundTripAndLayout
+--- PASS: TestNativeAutomationByRefDecimalRoundTripAndLayout (0.00s)
+=== RUN   TestNativeAutomationByRefDecimalRejectsUnrepresentableScale
+--- PASS: TestNativeAutomationByRefDecimalRejectsUnrepresentableScale (0.00s)
+=== RUN   TestNativeAutomationByRefCloseRetriesDispatchRelease
+--- PASS: TestNativeAutomationByRefCloseRetriesDispatchRelease (0.00s)
+=== RUN   TestNativeAutomationByRefBuilderRetainsFailedOwnedSnapshotCleanup
+--- PASS: TestNativeAutomationByRefBuilderRetainsFailedOwnedSnapshotCleanup (0.00s)
+=== RUN   TestNativeAutomationByRefBuilderRetainsFailedInitialVariantClear
+--- PASS: TestNativeAutomationByRefBuilderRetainsFailedInitialVariantClear (0.00s)
+=== RUN   TestNativeAutomationByRefCloseRetainsVARIANTAfterClearPanic
+--- PASS: TestNativeAutomationByRefCloseRetainsVARIANTAfterClearPanic (0.00s)
+=== RUN   TestNativeAutomationByRefInitializeOutputRetainsSafeArrayAfterDestroyPanic
+--- PASS: TestNativeAutomationByRefInitializeOutputRetainsSafeArrayAfterDestroyPanic (0.00s)
+=== RUN   TestNativeAutomationByRefPreflightsDescriptorBeforeReadingCaller
+=== RUN   TestNativeAutomationByRefPreflightsDescriptorBeforeReadingCaller/missing_VT_BYREF
+=== RUN   TestNativeAutomationByRefPreflightsDescriptorBeforeReadingCaller/unsupported_typed_array
+=== RUN   TestNativeAutomationByRefPreflightsDescriptorBeforeReadingCaller/payload_stored_outside_reference_cell
+--- PASS: TestNativeAutomationByRefPreflightsDescriptorBeforeReadingCaller (0.00s)
+    --- PASS: TestNativeAutomationByRefPreflightsDescriptorBeforeReadingCaller/missing_VT_BYREF (0.00s)
+    --- PASS: TestNativeAutomationByRefPreflightsDescriptorBeforeReadingCaller/unsupported_typed_array (0.00s)
+    --- PASS: TestNativeAutomationByRefPreflightsDescriptorBeforeReadingCaller/payload_stored_outside_reference_cell (0.00s)
+=== RUN   TestNativeAutomationByRefSyncContainsDirectWritebackPanic
+--- PASS: TestNativeAutomationByRefSyncContainsDirectWritebackPanic (0.00s)
+=== RUN   TestNativeAutomationByRefCoordinatorContainsDirectWritebackPanic
+--- PASS: TestNativeAutomationByRefCoordinatorContainsDirectWritebackPanic (0.00s)
+=== RUN   TestNativeAutomationByRefBuilderRejectsScopeClosingBeforeAllocation
+--- PASS: TestNativeAutomationByRefBuilderRejectsScopeClosingBeforeAllocation (0.00s)
+=== RUN   TestNativeAutomationByRefSyncReleasesOperationBeforeScopeLease
+--- PASS: TestNativeAutomationByRefSyncReleasesOperationBeforeScopeLease (0.00s)
+=== RUN   TestNativeAutomationByRefOperationsRejectClosingScope
+--- PASS: TestNativeAutomationByRefOperationsRejectClosingScope (0.00s)
+=== RUN   TestNativeAutomationConnectionPointLifecycleOnSTA
+--- PASS: TestNativeAutomationConnectionPointLifecycleOnSTA (0.05s)
+=== RUN   TestNativeAutomationConnectionPointAdviseFailureRetainsCookieForCleanup
+--- PASS: TestNativeAutomationConnectionPointAdviseFailureRetainsCookieForCleanup (0.00s)
+=== RUN   TestNativeAutomationConnectionPointAdvisePanicRetainsReturnedCookie
+--- PASS: TestNativeAutomationConnectionPointAdvisePanicRetainsReturnedCookie (0.00s)
+=== RUN   TestNativeAutomationConnectionPointAdvisePanicNilRetainsCookie
+--- PASS: TestNativeAutomationConnectionPointAdvisePanicNilRetainsCookie (0.00s)
+=== RUN   TestNativeAutomationConnectionPointUnadvisePanicRetainsCookieForRetry
+--- PASS: TestNativeAutomationConnectionPointUnadvisePanicRetainsCookieForRetry (0.00s)
+=== RUN   TestNativeAutomationConnectionPointUnadviseDuringInvokeRetainsSinkUntilCallbackReturns
+--- PASS: TestNativeAutomationConnectionPointUnadviseDuringInvokeRetainsSinkUntilCallbackReturns (0.00s)
+=== RUN   TestNativeAutomationConnectionPointLifecycleDuringSTAEventCallback
+--- PASS: TestNativeAutomationConnectionPointLifecycleDuringSTAEventCallback (0.00s)
+=== RUN   TestNativeAutomationConnectionPointUnadviseDuringInvokeReleasesLeaseAfterHandlerFailure
+=== RUN   TestNativeAutomationConnectionPointUnadviseDuringInvokeReleasesLeaseAfterHandlerFailure/handler_error
+=== RUN   TestNativeAutomationConnectionPointUnadviseDuringInvokeReleasesLeaseAfterHandlerFailure/handler_panic
+--- PASS: TestNativeAutomationConnectionPointUnadviseDuringInvokeReleasesLeaseAfterHandlerFailure (0.00s)
+    --- PASS: TestNativeAutomationConnectionPointUnadviseDuringInvokeReleasesLeaseAfterHandlerFailure/handler_error (0.00s)
+    --- PASS: TestNativeAutomationConnectionPointUnadviseDuringInvokeReleasesLeaseAfterHandlerFailure/handler_panic (0.00s)
+=== RUN   TestNativeAutomationConnectionPointCloseWaitsForInFlightAdvise
+--- PASS: TestNativeAutomationConnectionPointCloseWaitsForInFlightAdvise (0.00s)
+=== RUN   TestNativeAutomationConnectionPointCloseRejectsConcurrentRelease
+--- PASS: TestNativeAutomationConnectionPointCloseRejectsConcurrentRelease (0.00s)
+=== RUN   TestNativeAutomationConnectionPointCloseReleasePanicRetainsReferenceForRetry
+--- PASS: TestNativeAutomationConnectionPointCloseReleasePanicRetainsReferenceForRetry (0.00s)
+=== RUN   TestNativeAutomationConnectionPointCloseMissingReleaseEntryRetainsReferenceForRetry
+--- PASS: TestNativeAutomationConnectionPointCloseMissingReleaseEntryRetainsReferenceForRetry (0.00s)
+=== RUN   TestNativeAutomationConnectionPointFailedAdviseCleanupRetainsCloseGuardUntilRetry
+--- PASS: TestNativeAutomationConnectionPointFailedAdviseCleanupRetainsCloseGuardUntilRetry (0.00s)
+=== RUN   TestNativeAutomationConnectionPointAdviseRejectsNullVTableEntryAndRollsBack
+--- PASS: TestNativeAutomationConnectionPointAdviseRejectsNullVTableEntryAndRollsBack (0.00s)
+=== RUN   TestNativeAutomationDispatchReferenceAddRefFailureDoesNotTransferOwnership
+--- PASS: TestNativeAutomationDispatchReferenceAddRefFailureDoesNotTransferOwnership (0.00s)
+=== RUN   TestNativeAutomationDispatchReferenceRejectsNullPointers
+--- PASS: TestNativeAutomationDispatchReferenceRejectsNullPointers (0.00s)
+=== RUN   TestNativeAutomationDispatchReferenceRequiresScopeForRegistration
+--- PASS: TestNativeAutomationDispatchReferenceRequiresScopeForRegistration (0.00s)
+=== RUN   TestNativeAutomationByRefSyncStatusTracksRetryableCallerWriteback
+--- PASS: TestNativeAutomationByRefSyncStatusTracksRetryableCallerWriteback (0.00s)
+PASS
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.410s
 
 ===== exit 0 =====
