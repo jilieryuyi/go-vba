@@ -133,8 +133,14 @@ func findNativeAutomationConnectionPoint(source nativeAutomationConnectionPointS
 	iid := nativeCOMGUID(outgoingIID)
 	var result uintptr
 	var hr uintptr
-	// iid and result are Go-owned call-frame values; their addresses are
-	// passed only synchronously through the syscall ABI and remain live here.
+	// FindConnectionPoint may synchronously re-enter Go through a COM callback.
+	// Pin both Go-backed ABI buffers until the native call has returned.
+	var pinner runtime.Pinner
+	pinner.Pin(&iid)
+	pinner.Pin(&result)
+	defer pinner.Unpin()
+	// iid and result remain Go-owned; pinning prevents stack relocation while
+	// their addresses are exposed through uintptr to the native call.
 	callErr := runNativeAutomationCallback("IConnectionPointContainer::FindConnectionPoint", func() error {
 		hr = nativeCOMFindConnectionPointCall(find, pointer, uintptr(unsafe.Pointer(&iid)), uintptr(unsafe.Pointer(&result)))
 		return nil
@@ -230,8 +236,11 @@ func (point *NativeAutomationConnectionPoint) Advise(sink uintptr) (*NativeAutom
 	if methodErr != nil { rollbackReservation(); return nil, methodErr }
 	var cookie uint32
 	var hr uintptr
-	// cookie is Go-owned synchronous output storage; keep its address within
-	// this call frame rather than retaining it in COM state.
+	// Advise may synchronously re-enter Go. Pin the Go-backed cookie output
+	// until the native call returns; COM must not retain this address.
+	var pinner runtime.Pinner
+	pinner.Pin(&cookie)
+	defer pinner.Unpin()
 	callErr := runNativeAutomationCallback("IConnectionPoint::Advise", func() error {
 		hr = nativeCOMAdviseCall(advise, pointer, sink, uintptr(unsafe.Pointer(&cookie)))
 		return nil
