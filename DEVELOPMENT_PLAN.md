@@ -22763,3 +22763,26 @@ go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronize
 go test . -run '^TestMutationExecutorRetainsApplyingAfterDefinitiveNoEffectAndRetries$' -count=1 -v -timeout=180s
 ```
 
+
+
+## 2026-12-30 — Recheck repository-root debug logs and deepen Class construction race audit
+
+### Latest log discovery
+
+- [x] Enumerated the current remote `main` root: only `debug.log` matches `debug*.log`; no newer `debug-*.log` or additional debug log is present.
+- [x] Re-read `debug.log`; its blob SHA remains `fc4dec6bfc2c3496894a6152a21fd7cfc34318b7`, exactly the same artifact analyzed in the preceding entry. No new test run, exit code, or stack trace has been published since that analysis. Do not treat this as fresh validation.
+- [x] Confirmed remote `main` still contains the previous plan-only commit `d2b0595dffb7bf182d6d683bf9f2a1771c07add2`; no intervening source or test commit is present. Branch search returns only `main`.
+
+### Additional Class-construction race findings
+
+- [x] Re-read the complete `newClassInstanceDefinition` implementation in `internal/interpreter/class_runtime.go`. The constructor calls `beginOperation`, registers the instance and cleanup dependency, then swaps the shared `c.Variables` and `c.Options` fields to instance-specific values before declaring fields and invoking `Class_Initialize`; a defer restores the prior values and performs rollback cleanup.
+- [x] The critical shared-state window is broader than a simple field-default lookup: field declaration can evaluate array bounds and resolve declared Enum/object/UDT identities through the same `EvaluationContext`; `Class_Initialize` invokes ordinary instance procedures and can cross Host callback/reentrancy boundaries while the temporary context fields are installed.
+- [x] `EvaluationContext` contains many additional mutable execution cursors and registries (including `currentModule`, `declarationScope`, `currentObject`, error/call state, and execution-frame cursors). A safe fix must not shallow-copy the entire struct: it contains mutexes, atomics, lifecycle admission counters, resource registries, and ownership state that must remain unique to the owning Context.
+- [x] Existing interpreter tests already centralize Class coverage in `internal/interpreter/class_runtime_test.go`; the race gate `TestReferencedClassLookupSynchronizesWithRegistration` is present there. Prefer extending the existing test organization rather than creating a one-test file.
+- [ ] P1 Class-construction Race remains open and unmodified. Next implementation design must trace all reads/writes of `Variables` and `Options` during constructor field evaluation and initializer invocation, then introduce a narrowly scoped per-construction execution-frame mechanism (or an equivalent explicit frame parameter) that does not mutate shared Context cursors across Host callbacks. Preserve Context-owned cleanup/resource registration and constructor rollback; do not solve this by holding a Context-wide mutex across VBA/Host code.
+- [ ] New debug output is required before claiming any test progress: publish the newly generated root `debug.log` to `main` (or attach the current log) so that it has a different blob/revision from the previously analyzed artifact.
+
+### Validation boundary and next step
+
+- This round performed remote source and plan inspection only. No local checkout or Bash execution environment is exposed through the available repository connection; no Go tests, Race Detector, or vet command was run. No production/test source change is claimed.
+- Next, obtain the new test log and then implement the isolated construction-frame design with regression coverage in the existing Class runtime test file. Keep the independent WAL, Staging, Windows cleanup, and unsafe.Pointer investigations open; this unchanged log supplies no new evidence about them.
