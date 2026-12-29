@@ -1328,7 +1328,7 @@ func TestVBAFileDateDecoderAcceptsExactCivilYearEndpoints(t *testing.T) {
 		serial float64
 		want   time.Time
 	}{
-		{"year 0100 lower endpoint", -657435, time.Date(100, time.January, 1, 0, 0, 0, 0, time.UTC)},
+		{"year 0100 lower endpoint", -657434, time.Date(100, time.January, 1, 0, 0, 0, 0, time.UTC)},
 		{"year 9999 final day", 2958465, time.Date(9999, time.December, 31, 0, 0, 0, 0, time.UTC)},
 	}
 	for _, test := range tests {
