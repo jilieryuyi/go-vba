@@ -1,3 +1,29 @@
+## 2026-12-29 — Confirm forced-GC event-source lifecycle fix
+
+### 最新 debug.log 结果
+
+- [x] 读取仓库根目录最新 `debug.log`（SHA `bae637ece0899f46b9735722d4fb8643fddda018`）；确认用户已 fast-forward 同步至本轮前的 `main`。
+- [x] 用户在 Windows 环境运行 `TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle`，测试实际执行并通过（测试 0.03s，包 2.253s，exit 0）。原先 `IUnknown::Release vtable entry is NULL` 不再复现；回调、重入 Unsubscribe 和 COM 资源释放断言均通过。
+- [x] 读取完整 `go vet ./...` 输出：命令 exit 1，共 195 条 `possible misuse of unsafe.Pointer` 诊断，涉及多个 Windows Automation 生产文件及测试文件。不能将其等同为 195 个独立缺陷；需要按指针来源、ABI 边界和生命周期逐组审查。
+
+### 本轮结论
+
+- [x] 将 fake COM 对象和 vtable 的 pinning 修复标记为已由用户 Windows 定向测试验证。
+- [ ] 运行整个 `TestNativeAutomationEventSource` 测试组，检查其他订阅、失败回滚和清理路径。
+- [ ] 在事件源组通过后，分批处理 vet 诊断：先审查生产代码中由整数地址/uintptr 转换回指针的边界，再审查测试 fixture；区分合法 Windows ABI 指针桥接与不合法的指针运算/生命周期用法。
+- [ ] 每一批修正后运行对应定向测试及 `go vet ./...`，记录诊断数量变化；不得使用全局忽略、禁用 vet 或只为消除告警而改写语义。
+
+### 验证边界与下一步
+
+- 上述测试结果来自用户本轮 `debug.log`；本环境未执行 Go 测试。
+- 所有变更仍仅允许提交到 `main`；CI/Actions 结果不纳入判断。
+- Next user-side command:
+  ```bash
+go test ./internal/runtime -run '^TestNativeAutomationEventSource' -count=1 -v -timeout=240s
+  ```
+
+---
+
 ## 2026-12-29 — Correct fake COM pinning placement in event lifecycle regression
 
 ### 最新日志核对
