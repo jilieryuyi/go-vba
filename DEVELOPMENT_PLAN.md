@@ -21740,3 +21740,18 @@ go test ./internal/runtime -count=1 -timeout=300s
 ```bash
 go test ./internal/runtime -run '^TestDateFromOADateCivilRangeBoundaries$' -count=1 -v -timeout=60s
 ```
+
+
+## 2026-12-29 持续迭代记录：OLE DATE 修复验证及运行时失败复核
+
+- 最新 `debug.log` 实际执行的是整包命令 `go test ./internal/runtime -count=1 -timeout=300s`，不是上一轮建议的单项边界命令；`debug1.log` 至 `debug5.log` 均不存在。
+- 整包运行约 4.0 秒，退出码 1。此前报告的 OLE DATE 下界失败已不再出现，因此 `DateFromOADate` 下界修复已被本轮整包执行间接验证。
+- 当前日志明确报告 15 项失败，集中于 Automation ByRef 快照/深度限制（3）、Windows VARIANTARG 构建与清理（6）、数值 Byte 访问断言（1）、Like 类型规则（1）、Error 比较规则（1）、对象引用并发释放（1）、嵌套 UDT 身份校验（1）、UDT 字段替换释放（1）。
+- 逐项对照测试和实现时发现存在需要澄清的契约冲突（例如 Like 对可转换数值的现有测试与“非字符串必须失败”的测试、Error 单边传播注释与类型不匹配断言）。本轮不通过放宽安全清理或随意改写断言来消除失败；继续先确认规范与既有 API 契约，再分别修复。
+- 本轮未提交新的生产代码改动。下一阶段先用一条聚焦命令复现全部 15 项失败，以便后续按子系统分批修复。Windows WAL Writer Lease marker-removal hang 仍是独立待调查问题。
+
+下一条测试命令：
+
+```bash
+go test ./internal/runtime -run '^(TestAutomationValueValidatePropagatesOwnedByRefSnapshotReleaseFailure|TestAutomationValueToVariantRetainsNestedByRefRollbackFailure|TestAutomationValueConversionBoundsChangingByRefSnapshots|TestNativeAutomationVariantArgBufferCleansPartialBuild|TestNativeAutomationVariantArgBufferRetriesOnlyFailedClear|TestNativeAutomationVariantArgBufferPartialBuildRetriesTransferredSafeArray|TestNativeAutomationVariantDecimalUsesOverlayLayout|TestBuildNativeAutomationVariantArgBufferReclaimsTransferredSafeArraysAfterLaterMarshalFailure|TestBuildNativeAutomationVariantArgBufferClearsTransferredSafeArraysInReverseOrderAndRetriesOnlyFailure|TestLetCoerceNumericAcceptsDestinationEndpointsAndSingleUnderflow|TestLikeRejectsMalformedPatternsAndTypes|TestCompareValuesErrorAgainstNonErrorIsTypeMismatch|TestCloseOwnedObjectReferencesSerializesConcurrentLeafRelease|TestSetArrayAtRejectsForeignUDTThroughNestedArrayFields|TestSetFieldReportsCommittedReplacementWhenOldReleaseFails)$' -count=1 -v -timeout=180s
+```
