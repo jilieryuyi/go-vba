@@ -7,6 +7,7 @@
 - [x] Fix the ITypeLib and ITypeInfo vtable tests: they passed the address of the vtable array as the COM object pointer, rather than a pointer to an object whose first field is the vtable pointer. Use the proper two-level object/vtable layout and keep backing storage alive.
 - [x] Fix the excessive nested Variant test builder: repeated `ArrayWithBounds` defensively cloned the entire previously nested value on every iteration, causing exponential recursive cloning and runtime memory exhaustion before the conversion-depth guard was reached. Build the test graph by explicit ownership transfer with `ArrayWithLowerBoundOwned`.
 - [x] Commit implementation and test corrections to `main`: `161bfa07615223ad70c693507263bc0a5da689d9`.
+- [x] Simplify the ownership-transfer depth-test loop by removing a redundant, never-assigned error variable. Follow-up test cleanup commit: `ed76fea5c31cc4c124db541a7f0f0868b6c62351`.
 - [ ] Run the focused five regressions below on Windows / Go 1.26.5; confirm every named test actually runs and passes.
 - [ ] If focused tests pass, rerun the full repository suite with a 900-second per-package timeout and explicit Bash exit-code capture. The root package has taken approximately 394 seconds, so a 300-second Go timeout is insufficient.
 - [ ] Investigate the remaining discrepancy where a successful root-package `ok` line is followed by outer runner `exit 1`; capture Go's process exit code separately from the command wrapper's result.
