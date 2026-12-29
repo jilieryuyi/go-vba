@@ -1,3 +1,29 @@
+## 2026-12-29 — Runtime release reentrancy and scalar boundary corrections
+
+### 本轮日志结论
+
+- 已读取根目录 `debug.log`。用户报告的根包 `go test . -count=1 -timeout=900s` 通过（206.471s，exit 0）。
+- 用户报告的 `go test ./... -timeout=300s` 失败：`internal/runtime` 存在多项失败，且 `TestObjectReferenceCloseStateRejectsReentrantRelease` 因同一释放状态重入等待自身完成而触发 5 分钟超时。
+- 日志还暴露了 UDT 字段关闭期间赋值错误优先级、单边 Error 比较、OLE DATE 下界等独立问题。其余 Automation ByRef 快照与 Windows VARIANT 失败仍需分项核对，不能据此宣称已修复。
+
+### 本轮实现
+
+- [x] 将对象引用释放状态的并发/重入检测改为快速返回 `ErrObjectReferenceReleaseInProgress`，不再等待正在执行的释放回调；避免同一 goroutine 重入时永久等待。
+- [x] UDT `SetField` 在类型转换前先申请 mutation gate，使关闭期间的写入稳定返回释放进行中错误。
+- [x] `CompareValues` 对单边 Error 操作数返回 Type mismatch，与已有测试契约一致；Error/Error 仍走错误码比较。
+- [x] `DateFromOADate` 拒绝开区间下界 `-657435` 本身。
+
+### 验证状态
+
+- 本轮修改尚未在本地执行 Go 测试；以上仅依据用户提交的 `debug.log` 和远程源码审查。
+- 尚待 Windows 环境定向验证对象引用重入/并发释放、UDT SetField 关闭竞争、Error 比较和 OLE DATE 边界。
+- 尚待继续诊断 ByRef 快照清理、SAFEARRAY/VARIANTARG 失败注入、Decimal 测试数据、Like 操作数类型及 Byte 转换问题。
+- CI/Actions 结果不纳入判断。
+
+### 下一步
+
+先运行本轮四项定向测试；通过后再按失败域拆分其余 `internal/runtime` 用例，避免再次由一个死锁遮蔽后续结果。
+
 ## 2026-12-29 — Repair TypeLib recursive metadata and runtime depth-test failures
 
 - [x] Read the latest root `debug.log`. The two focused TypeLib validation tests now compile and pass, including every subtest of `TestNativeAutomationValidateVariableMetadataValue` and `TestNativeAutomationVariableMapping`.
