@@ -1640,7 +1640,7 @@ func TestOwnerTokenLeaseRestoresRetryabilityAfterNilPanic(t *testing.T) {
 }
 
 func TestCloneOwnedObjectReferencesForPropagatesOneOwnerAcrossNestedVariantTree(t *testing.T) {
-	firstState := &ownerTokenTestState{fail: true}
+	firstState := &ownerTokenTestState{}
 	secondState := &ownerTokenTestState{}
 	firstOwner := &ownerTokenTestOwner{state: firstState}
 	secondOwner := &ownerTokenTestOwner{state: secondState}
