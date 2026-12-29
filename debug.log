@@ -6,52 +6,11 @@ Updated 0 paths from the index
 
 ===== git pull =====
 From https://github.com/jilieryuyi/go-vba
-   293e24757..8b54f34c7  main       -> origin/main
-Updating 293e24757..8b54f34c7
+   5903112ac..1ba5e7c98  main       -> origin/main
+Updating 5903112ac..1ba5e7c98
 Fast-forward
  DEVELOPMENT_PLAN.md | 18 ++++++++++++++++++
  1 file changed, 18 insertions(+)
-
-===== exit 0 =====
-
-===== C:\Program Files\Git\bin\bash.exe -c git pull --ff-only =====
-Already up to date.
-
-===== exit 0 =====
-
-===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^(TestObjectReferenceCloseStateRejectsReentrantRelease|TestObjectReferenceCloseStateSerializesConcurrentReleaseAttempts|TestObjectReferenceCloseStateAllowsRetryAfterConcurrentReleaseError|TestObjectReferenceCloseStateRemainsRetryableAfterReleasePanic|TestObjectReferenceCloseStateConcurrentContendersNeverDoubleRelease|TestSetArrayAtRejectsMutationWhileOwnedArrayIsClosing|TestSetFieldRejectsMutationWhileOwnedUDTIsClosing|TestCloseOwnedObjectReferencesRejectsActiveAssignmentAcrossContainerKinds|TestSetObjectReferenceRejectsMutationWhileOwnedSlotIsClosing|TestCloseOwnedObjectReferencesRejectsReentrantCloseAndMutation|TestPendingObjectReferenceCleanupRejectsConcurrentRetryAndCompletesOnce|TestPendingCleanupRetryNotifiesOwnerRegisteredWhileRetryIsInFlight)$' -count=1 -v -timeout=120s =====
-=== RUN   TestSetArrayAtRejectsMutationWhileOwnedArrayIsClosing
---- PASS: TestSetArrayAtRejectsMutationWhileOwnedArrayIsClosing (0.00s)
-=== RUN   TestSetFieldRejectsMutationWhileOwnedUDTIsClosing
---- PASS: TestSetFieldRejectsMutationWhileOwnedUDTIsClosing (0.00s)
-=== RUN   TestCloseOwnedObjectReferencesRejectsActiveAssignmentAcrossContainerKinds
-=== RUN   TestCloseOwnedObjectReferencesRejectsActiveAssignmentAcrossContainerKinds/array_element
-=== RUN   TestCloseOwnedObjectReferencesRejectsActiveAssignmentAcrossContainerKinds/UDT_field
-=== RUN   TestCloseOwnedObjectReferencesRejectsActiveAssignmentAcrossContainerKinds/object_variable
---- PASS: TestCloseOwnedObjectReferencesRejectsActiveAssignmentAcrossContainerKinds (0.00s)
-    --- PASS: TestCloseOwnedObjectReferencesRejectsActiveAssignmentAcrossContainerKinds/array_element (0.00s)
-    --- PASS: TestCloseOwnedObjectReferencesRejectsActiveAssignmentAcrossContainerKinds/UDT_field (0.00s)
-    --- PASS: TestCloseOwnedObjectReferencesRejectsActiveAssignmentAcrossContainerKinds/object_variable (0.00s)
-=== RUN   TestSetObjectReferenceRejectsMutationWhileOwnedSlotIsClosing
---- PASS: TestSetObjectReferenceRejectsMutationWhileOwnedSlotIsClosing (0.00s)
-=== RUN   TestObjectReferenceCloseStateRejectsReentrantRelease
---- PASS: TestObjectReferenceCloseStateRejectsReentrantRelease (0.00s)
-=== RUN   TestObjectReferenceCloseStateSerializesConcurrentReleaseAttempts
---- PASS: TestObjectReferenceCloseStateSerializesConcurrentReleaseAttempts (0.00s)
-=== RUN   TestObjectReferenceCloseStateAllowsRetryAfterConcurrentReleaseError
---- PASS: TestObjectReferenceCloseStateAllowsRetryAfterConcurrentReleaseError (0.00s)
-=== RUN   TestObjectReferenceCloseStateRemainsRetryableAfterReleasePanic
---- PASS: TestObjectReferenceCloseStateRemainsRetryableAfterReleasePanic (0.00s)
-=== RUN   TestObjectReferenceCloseStateConcurrentContendersNeverDoubleRelease
---- PASS: TestObjectReferenceCloseStateConcurrentContendersNeverDoubleRelease (0.00s)
-=== RUN   TestCloseOwnedObjectReferencesRejectsReentrantCloseAndMutation
---- PASS: TestCloseOwnedObjectReferencesRejectsReentrantCloseAndMutation (0.00s)
-=== RUN   TestPendingObjectReferenceCleanupRejectsConcurrentRetryAndCompletesOnce
---- PASS: TestPendingObjectReferenceCleanupRejectsConcurrentRetryAndCompletesOnce (0.00s)
-=== RUN   TestPendingCleanupRetryNotifiesOwnerRegisteredWhileRetryIsInFlight
---- PASS: TestPendingCleanupRetryNotifiesOwnerRegisteredWhileRetryIsInFlight (0.00s)
-PASS
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.209s
 
 ===== exit 0 =====
 
@@ -111,7 +70,7 @@ ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.209s
     object_reference_test.go:3091: Retry did not propagate panic(nil)
 --- FAIL: TestDetachOwnedObjectReferencesForTransfersNestedLeasesOutOfOwner (0.00s)
     object_reference_test.go:3283: first CloseOwnedObjectReferences after detach succeeded; want injected Release failure
---- FAIL: TestPendingCleanupPanicNilWithGODEBUG (0.12s)
+--- FAIL: TestPendingCleanupPanicNilWithGODEBUG (0.50s)
     panicnil_lifecycle_subprocess_test.go:14: TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanicNil under GODEBUG=panicnil=1 failed: exit status 1
         --- FAIL: TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanicNil (0.00s)
             object_reference_test.go:3091: Retry did not propagate panic(nil)
@@ -135,7 +94,82 @@ ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.209s
 --- FAIL: TestPendingCloneCleanupRetryPreservesReverseAcquisitionOrder (0.00s)
     variant_test.go:2833: completed cleanup made additional Release attempts: [2 1]
 FAIL
-FAIL	github.com/jilieryuyi/go-vba/internal/runtime	2.776s
+FAIL	github.com/jilieryuyi/go-vba/internal/runtime	4.649s
+FAIL
+
+===== exit 1 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c git pull --ff-only =====
+From https://github.com/jilieryuyi/go-vba
+   1ba5e7c98..fda564441  main       -> origin/main
+Updating 1ba5e7c98..fda564441
+Fast-forward
+ DEVELOPMENT_WORKFLOW.md | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+===== exit 0 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^(TestOwnerTokenRetryPendingCleanupsRestoresBatchAdmissionAfterPanic|TestCloneOwnedObjectReferencesForPropagatesOneOwnerAcrossNestedVariantTree|TestOwnerTokenPrunesCleanupCompletedByEnvironmentQueue|TestObjectReferenceOwnerDoneWaitsForNonOwnerLeaseRollbackCleanup|TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanic|TestPendingObjectReferenceCleanupRetryPanicPreservesMultiReferenceProgress|TestPendingObjectReferenceCleanupRetryPanicPreservesNestedArrayProgress|TestPendingObjectReferenceCleanupRetryPanicPreservesUDTFieldProgress|TestCloneOwnedObjectReferencesRetainPanicPreservesRollbackCleanup|TestCloneOwnedObjectReferencesNestedUDTRetainPanicPreservesRollback|TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanicNil|TestDetachOwnedObjectReferencesForTransfersNestedLeasesOutOfOwner|TestCloseOwnedObjectReferencesSerializesConcurrentLeafRelease|TestVariantCleanupStateRestoresDetachedBatchAfterReleasePanic|TestCloneOwnedObjectReferencesRollsBackEarlierArrayElementsOnFailure|TestCloneOwnedObjectReferencesReportsRollbackReleaseFailure|TestCloneOwnedObjectReferencesRollsBackAcrossNestedUDTArray|TestNestedCompositeCleanupRetryDoesNotRecloseSuccessfulChildren|TestPendingCloneCleanupRetryPreservesReverseAcquisitionOrder)$' -count=1 -v -timeout=180s =====
+=== RUN   TestOwnerTokenRetryPendingCleanupsRestoresBatchAdmissionAfterPanic
+    object_reference_test.go:1100: RetryPendingCleanups did not propagate the injected Release panic
+--- FAIL: TestOwnerTokenRetryPendingCleanupsRestoresBatchAdmissionAfterPanic (0.00s)
+=== RUN   TestCloneOwnedObjectReferencesForPropagatesOneOwnerAcrossNestedVariantTree
+    object_reference_test.go:1671: CloseOwnedObjectReferences nested tree: close array element 0: injected release failure
+--- FAIL: TestCloneOwnedObjectReferencesForPropagatesOneOwnerAcrossNestedVariantTree (0.00s)
+=== RUN   TestOwnerTokenPrunesCleanupCompletedByEnvironmentQueue
+    object_reference_test.go:1839: pruned handles = 0, want 1
+--- FAIL: TestOwnerTokenPrunesCleanupCompletedByEnvironmentQueue (0.00s)
+=== RUN   TestObjectReferenceOwnerDoneWaitsForNonOwnerLeaseRollbackCleanup
+    object_reference_test.go:2044: first RetryPendingCleanups succeeded despite injected Release failure
+--- FAIL: TestObjectReferenceOwnerDoneWaitsForNonOwnerLeaseRollbackCleanup (0.00s)
+=== RUN   TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanic
+    object_reference_test.go:2549: Retry did not propagate injected Release panic
+--- FAIL: TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanic (0.00s)
+=== RUN   TestPendingObjectReferenceCleanupRetryPanicPreservesMultiReferenceProgress
+    object_reference_test.go:2632: Retry did not propagate injected second-reference panic
+--- FAIL: TestPendingObjectReferenceCleanupRetryPanicPreservesMultiReferenceProgress (0.00s)
+=== RUN   TestPendingObjectReferenceCleanupRetryPanicPreservesNestedArrayProgress
+    object_reference_test.go:2704: nested Retry did not propagate injected Release panic
+--- FAIL: TestPendingObjectReferenceCleanupRetryPanicPreservesNestedArrayProgress (0.00s)
+=== RUN   TestPendingObjectReferenceCleanupRetryPanicPreservesUDTFieldProgress
+    object_reference_test.go:2760: UDT Retry did not propagate injected field Release panic
+--- FAIL: TestPendingObjectReferenceCleanupRetryPanicPreservesUDTFieldProgress (0.00s)
+=== RUN   TestCloneOwnedObjectReferencesRetainPanicPreservesRollbackCleanup
+    object_reference_test.go:2826: retry rollback cleanup: retry acquired object reference cleanup: COM object Release panicked during clone rollback: injected Release panic
+--- FAIL: TestCloneOwnedObjectReferencesRetainPanicPreservesRollbackCleanup (0.00s)
+=== RUN   TestCloneOwnedObjectReferencesNestedUDTRetainPanicPreservesRollback
+    object_reference_test.go:2871: nested rollback Retry: retry acquired object reference cleanup: COM object Release panicked during clone rollback: injected Release panic
+        retry acquired object reference cleanup: COM object Release panicked during clone rollback: injected Release panic
+--- FAIL: TestCloneOwnedObjectReferencesNestedUDTRetainPanicPreservesRollback (0.00s)
+=== RUN   TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanicNil
+    object_reference_test.go:3091: Retry did not propagate panic(nil)
+--- FAIL: TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanicNil (0.00s)
+=== RUN   TestDetachOwnedObjectReferencesForTransfersNestedLeasesOutOfOwner
+    object_reference_test.go:3283: first CloseOwnedObjectReferences after detach succeeded; want injected Release failure
+--- FAIL: TestDetachOwnedObjectReferencesForTransfersNestedLeasesOutOfOwner (0.00s)
+=== RUN   TestCloseOwnedObjectReferencesSerializesConcurrentLeafRelease
+    udt_object_cleanup_test.go:67: concurrent close 1: VBA object reference release is already in progress
+--- FAIL: TestCloseOwnedObjectReferencesSerializesConcurrentLeafRelease (0.00s)
+=== RUN   TestVariantCleanupStateRestoresDetachedBatchAfterReleasePanic
+    variant_test.go:374: CloseOwnedObjectReferences did not propagate nested Release panic
+--- FAIL: TestVariantCleanupStateRestoresDetachedBatchAfterReleasePanic (0.00s)
+=== RUN   TestCloneOwnedObjectReferencesRollsBackEarlierArrayElementsOnFailure
+    variant_test.go:1965: retain assigned array element: clone owned VBA object reference: simulated COM AddRef failure
+--- FAIL: TestCloneOwnedObjectReferencesRollsBackEarlierArrayElementsOnFailure (0.00s)
+=== RUN   TestCloneOwnedObjectReferencesReportsRollbackReleaseFailure
+    variant_test.go:2012: retain assigned array element: clone owned VBA object reference: simulated COM AddRef failure
+--- FAIL: TestCloneOwnedObjectReferencesReportsRollbackReleaseFailure (0.00s)
+=== RUN   TestCloneOwnedObjectReferencesRollsBackAcrossNestedUDTArray
+    variant_test.go:2046: VBA error 13: Type mismatch: type mismatch
+--- FAIL: TestCloneOwnedObjectReferencesRollsBackAcrossNestedUDTArray (0.00s)
+=== RUN   TestNestedCompositeCleanupRetryDoesNotRecloseSuccessfulChildren
+    variant_test.go:2401: VBA error 13: Type mismatch: type mismatch
+--- FAIL: TestNestedCompositeCleanupRetryDoesNotRecloseSuccessfulChildren (0.00s)
+=== RUN   TestPendingCloneCleanupRetryPreservesReverseAcquisitionOrder
+    variant_test.go:2833: completed cleanup made additional Release attempts: [2 1]
+--- FAIL: TestPendingCloneCleanupRetryPreservesReverseAcquisitionOrder (0.00s)
+FAIL
+FAIL	github.com/jilieryuyi/go-vba/internal/runtime	0.274s
 FAIL
 
 ===== exit 1 =====
