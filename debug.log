@@ -5,31 +5,113 @@ Updated 0 paths from the index
 ===== exit 0 =====
 
 ===== git pull =====
-Already up to date.
+From https://github.com/jilieryuyi/go-vba
+   828d7aec0..9bc7af149  main       -> origin/main
+Updating 828d7aec0..9bc7af149
+Fast-forward
+ internal/interpreter/vba_binary_codec_test.go | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
 
 ===== exit 0 =====
 
-===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -count=1 -timeout=300s =====
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	8.708s
+===== C:\Program Files\Git\bin\bash.exe -c go test ./ -timeout=60s =====
+panic: test timed out after 1m0s
+	running tests:
+		TestRecoveryGateRootOpenerRejectsReplacementRoot (0s)
+
+goroutine 1188 [running]:
+testing.(*M).startAlarm.func1()
+	C:/Program Files/Go/src/testing/testing.go:2802 +0x354
+created by time.goFunc
+	C:/Program Files/Go/src/time/sleep.go:215 +0x2d
+
+goroutine 1 [chan receive]:
+testing.(*T).Run(0xb9086984000, {0x7ff6ddc438ec?, 0x7ff6dd362f4e?}, 0x7ff6ddc8c000)
+	C:/Program Files/Go/src/testing/testing.go:2109 +0x4c7
+testing.runTests.func1(0xb9086984000)
+	C:/Program Files/Go/src/testing/testing.go:2585 +0x3e
+testing.tRunner(0xb9086984000, 0xb9086713c58)
+	C:/Program Files/Go/src/testing/testing.go:2036 +0xc3
+testing.runTests({0x7ff6ddc18577, 0x1c}, {0x7ff6ddc18577, 0x1c}, 0xb908681c0a8, {0x7ff6de1b6780, 0x3e0, 0x3e0}, {0xc2c5015f940708b4, 0xe08ae2625, ...})
+	C:/Program Files/Go/src/testing/testing.go:2583 +0x4f0
+testing.(*M).Run(0xb9086818140)
+	C:/Program Files/Go/src/testing/testing.go:2443 +0x6ac
+main.main()
+	_testmain.go:2032 +0x9b
+
+goroutine 1187 [syscall]:
+syscall.syscalln(0x0?, 0x0?, {0xb9086919be0?, 0x0?, 0x0?})
+	C:/Program Files/Go/src/runtime/syscall_windows.go:431 +0x4e
+syscall.SyscallN(0x40c?, {0xb9086919be0?, 0x0?, 0x0?})
+	C:/Program Files/Go/src/syscall/dll_windows.go:99 +0x1e
+syscall.CloseHandle(0x40c)
+	C:/Program Files/Go/src/syscall/zsyscall_windows.go:482 +0x5b
+internal/poll.(*FD).destroy(0xb90869bc9c0)
+	C:/Program Files/Go/src/internal/poll/fd_windows.go:526 +0x6f
+internal/poll.(*FD).decref(0x7ff6dd2c2499?)
+	C:/Program Files/Go/src/internal/poll/fd_mutex.go:213 +0x53
+internal/poll.(*FD).Close(0xb90869bc9c0)
+	C:/Program Files/Go/src/internal/poll/fd_windows.go:545 +0x5e
+os.(*file).close(0xb90869bc9c0)
+	C:/Program Files/Go/src/os/file_windows.go:178 +0x90
+os.(*File).Close(...)
+	C:/Program Files/Go/src/os/file_posix.go:24
+os.removeAll({0xb90869c0910, 0x49})
+	C:/Program Files/Go/src/os/removeall_at.go:63 +0x303
+os.RemoveAll(...)
+	C:/Program Files/Go/src/os/path.go:74
+testing.removeAll({0xb90869c0910, 0x49})
+	C:/Program Files/Go/src/testing/testing.go:1503 +0x8b
+testing.(*common).makeTempDir.func1()
+	C:/Program Files/Go/src/testing/testing.go:1463 +0x2a
+testing.(*common).Cleanup.func1()
+	C:/Program Files/Go/src/testing/testing.go:1317 +0x109
+testing.(*common).runCleanup(0xb9086a02000, 0xb9086919f18?)
+	C:/Program Files/Go/src/testing/testing.go:1667 +0xea
+testing.tRunner.func2()
+	C:/Program Files/Go/src/testing/testing.go:2030 +0x25
+testing.tRunner(0xb9086a02000, 0x7ff6ddc8c000)
+	C:/Program Files/Go/src/testing/testing.go:2042 +0xed
+created by testing.(*T).Run in goroutine 1
+	C:/Program Files/Go/src/testing/testing.go:2101 +0x4a9
+FAIL	github.com/jilieryuyi/go-vba	60.783s
+FAIL
+
+===== exit 1 =====
+
+===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/interpreter ./internal/runtime -run '^(TestVBAFileDateDecoderAcceptsExactCivilYearEndpoints|TestDateFromOADateCivilRangeBoundaries)$' -count=1 -v -timeout=120s =====
+=== RUN   TestVBAFileDateDecoderAcceptsExactCivilYearEndpoints
+=== RUN   TestVBAFileDateDecoderAcceptsExactCivilYearEndpoints/year_0100_lower_endpoint
+=== RUN   TestVBAFileDateDecoderAcceptsExactCivilYearEndpoints/year_9999_final_day
+--- PASS: TestVBAFileDateDecoderAcceptsExactCivilYearEndpoints (0.00s)
+    --- PASS: TestVBAFileDateDecoderAcceptsExactCivilYearEndpoints/year_0100_lower_endpoint (0.00s)
+    --- PASS: TestVBAFileDateDecoderAcceptsExactCivilYearEndpoints/year_9999_final_day (0.00s)
+PASS
+ok  	github.com/jilieryuyi/go-vba/internal/interpreter	3.114s
+=== RUN   TestDateFromOADateCivilRangeBoundaries
+=== RUN   TestDateFromOADateCivilRangeBoundaries/minimum_civil_date
+=== RUN   TestDateFromOADateCivilRangeBoundaries/just_above_lower_OA_limit
+=== RUN   TestDateFromOADateCivilRangeBoundaries/last_supported_millisecond
+--- PASS: TestDateFromOADateCivilRangeBoundaries (0.00s)
+    --- PASS: TestDateFromOADateCivilRangeBoundaries/minimum_civil_date (0.00s)
+    --- PASS: TestDateFromOADateCivilRangeBoundaries/just_above_lower_OA_limit (0.00s)
+    --- PASS: TestDateFromOADateCivilRangeBoundaries/last_supported_millisecond (0.00s)
+PASS
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	2.736s
 
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test ./... -count=1 -timeout=900s =====
-ok  	github.com/jilieryuyi/go-vba	234.641s
-ok  	github.com/jilieryuyi/go-vba/internal/ast	0.272s
---- FAIL: TestVBAFileDateDecoderAcceptsExactCivilYearEndpoints (0.00s)
-    --- FAIL: TestVBAFileDateDecoderAcceptsExactCivilYearEndpoints/year_0100_lower_endpoint (0.00s)
-        vba_binary_codec_test.go:1340: VBA error 6: Overflow: overflow
-FAIL
-FAIL	github.com/jilieryuyi/go-vba/internal/interpreter	4.048s
-ok  	github.com/jilieryuyi/go-vba/internal/lexer	0.462s
-ok  	github.com/jilieryuyi/go-vba/internal/parser	0.411s
-ok  	github.com/jilieryuyi/go-vba/internal/project	0.462s
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	4.410s
-ok  	github.com/jilieryuyi/go-vba/internal/semantic	0.706s
-ok  	github.com/jilieryuyi/go-vba/internal/source	0.481s
-ok  	github.com/jilieryuyi/go-vba/internal/token	0.518s
-ok  	github.com/jilieryuyi/go-vba/internal/typelib	1.015s
-FAIL
+ok  	github.com/jilieryuyi/go-vba	308.700s
+ok  	github.com/jilieryuyi/go-vba/internal/ast	0.450s
+ok  	github.com/jilieryuyi/go-vba/internal/interpreter	3.868s
+ok  	github.com/jilieryuyi/go-vba/internal/lexer	0.622s
+ok  	github.com/jilieryuyi/go-vba/internal/parser	0.714s
+ok  	github.com/jilieryuyi/go-vba/internal/project	0.604s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	4.844s
+ok  	github.com/jilieryuyi/go-vba/internal/semantic	1.506s
+ok  	github.com/jilieryuyi/go-vba/internal/source	0.359s
+ok  	github.com/jilieryuyi/go-vba/internal/token	0.691s
+ok  	github.com/jilieryuyi/go-vba/internal/typelib	0.911s
 
 ===== exit 1 =====
