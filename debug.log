@@ -6,19 +6,20 @@ Updated 0 paths from the index
 
 ===== git pull =====
 From https://github.com/jilieryuyi/go-vba
-   7a99be8e0..ebd5aa313  main       -> origin/main
-Updating 7a99be8e0..ebd5aa313
+   77fea14ea..c2221d252  main       -> origin/main
+Updating 77fea14ea..c2221d252
 Fast-forward
- DEVELOPMENT_PLAN.md | 16 ++++++++++++++++
- 1 file changed, 16 insertions(+)
+ DEVELOPMENT_PLAN.md                                    | 18 ++++++++++++++++++
+ .../runtime/automation_event_sources_windows_test.go   | 11 +++++++++++
+ 2 files changed, 29 insertions(+)
 
 ===== exit 0 =====
 
 ===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle$' -count=1 -v -timeout=180s =====
 === RUN   TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle
---- PASS: TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle (0.05s)
+--- PASS: TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle (0.06s)
 PASS
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.760s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	2.792s
 
 ===== exit 0 =====
 
@@ -158,12 +159,12 @@ internal\runtime\automation_event_sink_windows_test.go:1405:54: possible misuse 
 internal\runtime\automation_event_sink_windows_test.go:1958:38: possible misuse of unsafe.Pointer
 internal\runtime\automation_event_sink_windows_test.go:2461:14: possible misuse of unsafe.Pointer
 internal\runtime\automation_event_sink_windows_test.go:2705:14: possible misuse of unsafe.Pointer
-internal\runtime\automation_event_sources_windows_test.go:449:15: possible misuse of unsafe.Pointer
-internal\runtime\automation_event_sources_windows_test.go:457:15: possible misuse of unsafe.Pointer
-internal\runtime\automation_event_sources_windows_test.go:469:14: possible misuse of unsafe.Pointer
-internal\runtime\automation_event_sources_windows_test.go:608:15: possible misuse of unsafe.Pointer
-internal\runtime\automation_event_sources_windows_test.go:616:15: possible misuse of unsafe.Pointer
-internal\runtime\automation_event_sources_windows_test.go:629:14: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sources_windows_test.go:460:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sources_windows_test.go:468:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sources_windows_test.go:480:14: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sources_windows_test.go:619:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sources_windows_test.go:627:15: possible misuse of unsafe.Pointer
+internal\runtime\automation_event_sources_windows_test.go:640:14: possible misuse of unsafe.Pointer
 internal\runtime\automation_invoke_windows_test.go:98:20: possible misuse of unsafe.Pointer
 internal\runtime\automation_invoke_windows_test.go:99:20: possible misuse of unsafe.Pointer
 internal\runtime\automation_invoke_windows_test.go:100:20: possible misuse of unsafe.Pointer
