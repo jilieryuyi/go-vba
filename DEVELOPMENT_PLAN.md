@@ -22688,3 +22688,38 @@ Focused Class Race gate:
 ```bash
 go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
 ```
+
+
+## 2026-12-30 — Staging cross-process writer test stalls during hard-link publication; WAL mixed-concurrency focused run passes
+
+- [x] Refresh remote `main` at `e66dfe3aab34e30e699a9606cba13193fa546af2` (parent `cedd8923f28170dfb91081ce91fce0c5c16a0fd1`). Upload commit changes only root `debug.log` (169 additions, 236 deletions); root has exactly one matching file, `debug.log`, 49,648 bytes / 708 lines, blob SHA `412afb5f071245b1f27edd0d6242650cdc4a50e3`.
+- [x] Log records `git checkout .` and `git pull` exit 0; pull fast-forwards from `30aebdd93` to `cedd8923f` and brings only the preceding 28-line plan update.
+- [x] `go vet ./...` exits 1 with 197 `possible misuse of unsafe.Pointer` diagnostics. A separate bare `go vet` exits 0; keep the package-tree failure as the relevant broader check.
+- [x] Full root `go test -timeout=60s` exits 1 after 60.248s in `TestFileStagingStoreRejectsConcurrentProcessWriter`. Stack is synchronous in Windows `syscall.CreateHardLink` -> `os.Link` -> `publishHostArgumentTransactionStagingFileAtRoot` (`host_argument_transaction_staging_marker_other.go:39`) -> `FileHostArgumentTransactionStagingStore.Save` (`host_argument_transaction_staging_store.go:196`) -> test (`host_argument_test.go:32686`). The test helper first acquires the cross-process writer lease and signals ready; the parent Save while the helper owns the lease is expected to return `ErrHostArgumentTransactionStagingWriterOwned`; after helper release, the final Save should publish the payload. The timeout stack is at that final Save's atomic no-replace hard-link publication, not in child-process wait or lease acquisition. Thus the observed block is in the Windows filesystem hard-link syscall; the exact OS/filter/filesystem cause is unknown. Do not weaken lease ownership or replace atomic no-replace publication with overwrite-prone rename/copy.
+- [x] Focused WAL mixed-concurrency test `go test . -run '^TestHostArgumentTransactionRegistryWALConcurrentAppendAndCompactCheckpointConverge$' -count=1 -v -timeout=180s` passes (1.15s; package 1.448s). The previous full-suite mutex-wait timeout did not reproduce in isolation; no evidence yet of a code fix or full-suite stability.
+- [x] Focused partial-initial-truncation WAL recovery test also passes (0.16s; package 0.384s).
+- [x] Class Race gate still exits 1: 99 PASS and 1 FAIL among 100 runs, with 6 `WARNING: DATA RACE` reports. Reports continue to point to concurrent access and deferred restore in `(*EvaluationContext).newClassInstanceDefinition` at `class_runtime.go:1931-1935`; the shared Context state race remains unresolved.
+- [ ] P1 staging publication stall: reproduce `TestFileStagingStoreRejectsConcurrentProcessWriter` alone. Capture the exact root filesystem type/location and compare a minimal `os.Link` on the same directory with a hard-link operation outside the test; determine whether the hang is tied to endpoint/security filter, temp filesystem, or path/handle lifecycle. Keep the atomic no-replace contract, payload integrity, directory identity checks, and cross-process lease behavior intact. Do not use a non-atomic fallback or simply extend timeout.
+- [ ] WAL mixed Append/CompactCheckpoint timeout remains intermittent: focused test passes, but the full root suite previously timed out with two Append goroutines waiting on a shared mutex while CompactCheckpoint was unwinding. Continue full-suite-order reproduction and lock-order instrumentation; preserve history/durability/convergence assertions.
+- [ ] P1 Class-construction Race remains open. Isolate per-construction execution state rather than swapping shared `EvaluationContext.Variables/Options`; preserve Context resource ownership/cleanup, nested construction, rollback/retry, and Host callback reentrancy. Do not hold a coarse lock across callbacks. Require 100/100 focused Race passes with zero warnings, then run interpreter package Race suite.
+- [ ] Continue triaging all 197 unsafe-pointer diagnostics by provenance, lifetime, and API boundary; no suppressions or mechanical rewrites.
+- [ ] Preserve distinct intermittent signatures: WAL JSON snapshot scanner, staging Save release via `os.SameFile/CloseHandle`, WAL lease cleanup via `os.Stat/GetFileAttributesEx`, crash helper wait via `WaitForSingleObject`, WAL directory open via `CreateFile`, WAL mixed Append mutex wait, and current staging hard-link publication via `CreateHardLink`.
+- Validation boundary: evidence is from the uploaded Windows / Go 1.26.5 `debug.log` and remote GitHub source inspection. No local Go tests/vet were executed and no production/test source was modified in this environment. CI/Actions were not inspected.
+
+Next focused staging reproduction:
+
+```bash
+go test . -run '^TestFileStagingStoreRejectsConcurrentProcessWriter$' -count=1 -v -timeout=180s
+```
+
+Focused WAL mixed-concurrency regression:
+
+```bash
+go test . -run '^TestHostArgumentTransactionRegistryWALConcurrentAppendAndCompactCheckpointConverge$' -count=1 -v -timeout=180s
+```
+
+Focused Class Race gate:
+
+```bash
+go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
+```
