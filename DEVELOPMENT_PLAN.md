@@ -21901,3 +21901,23 @@ Next user-side Windows / Go 1.26.5 validation command (Go command only; run dire
 ```bash
 go test ./ -count=1 -timeout=900s
 ```
+
+
+## 2026-12-29 — Root test exit confirmed; classify Windows unsafe.Pointer vet findings
+
+- [x] Read the latest root-level `debug*.log` files from remote `main`. Only `debug.log` exists (blob `0f53ffaf3cbad8302b5c18a532d37979132c2981`, 19,719 bytes).
+- [x] Record the root-only uncached test result: `go test ./ -count=1 -timeout=900s` printed `ok github.com/jilieryuyi/go-vba 186.206s` and the runner recorded `exit 0`. This resolves the previously ambiguous root-only process status for this run.
+- [x] Record `go vet ./...` exit 1 with 195 `possible misuse of unsafe.Pointer` diagnostics in `internal/runtime`: 54 in production files and 141 in test files. Production findings are concentrated in Windows COM/Automation FFI boundaries, especially `automation_event_sink_windows.go` (20) and `automation_typelib_native_windows.go` (18); the remaining production findings span BSTR, ByRef, connection-point, dispatch/interface reference, Invoke, marshaled-interface, and IUnknown wrappers.
+- [x] Inspect representative production conversion sites in `automation_bstr_windows.go`, `automation_byref_windows.go`, `automation_connection_point_windows.go`, `automation_dispatch_reference_windows.go`, `automation_event_sink_windows.go`, `automation_interface_reference_windows.go`, `automation_invoke_windows.go`, `automation_marshaled_interface_windows.go`, and `automation_typelib_native_windows.go`.
+- [x] Classify the inspected patterns as native FFI pointer boundaries rather than automatically treating every warning as a proven lifetime bug: COM callback parameters and vtable/object addresses arrive as uintptr; BSTR/CoTaskMem/VirtualAlloc/COM allocations are native-owned addresses; syscall calls require uintptr arguments. The current code often retains the owning wrapper/Go backing slices with locks or `runtime.KeepAlive`, but each site still needs a specific provenance, bounds, alignment, and lifetime proof.
+- [x] Identify a particularly important boundary in event-sink callbacks: caller-owned COM output pointers and DISPPARAMS/VARIANTARG buffers are converted to typed views. Their validity and size are guaranteed by the COM call contract, not by Go allocation metadata; validation of NULL/count/slot bounds must remain in place. Do not blindly replace these with Go pointers or alter the ABI.
+- [ ] Continue the vet audit in small, coherent groups. For each production site, document pointer origin, allocation owner, permitted lifetime, bounds/alignment checks, and the required `runtime.KeepAlive` scope. Fix genuine Go-pointer escape/lifetime or arithmetic defects; where the conversion is an unavoidable native ABI boundary, isolate and document the narrow boundary rather than weakening checks globally.
+- [ ] Audit test-only unsafe conversions separately (141 findings), beginning with shared COM fixture helpers; avoid changing test behavior or hiding findings before confirming whether the test pointer is Go-backed or native-backed.
+- [ ] Run the complete Windows suite after any meaningful FFI changes, then rerun `go vet ./...` to measure only the remaining diagnostics. The latest root-only success does not yet establish that all packages pass uncached.
+- Validation boundary: test/vet outputs and source were inspected from remote `main`; the assistant did not execute Go tests or vet locally. CI/Actions were not inspected.
+
+Next user-side Windows / Go 1.26.5 validation command (Go command only):
+
+```bash
+go test ./... -count=1 -timeout=900s
+```
