@@ -22136,3 +22136,21 @@ Next user-side Windows / Go 1.26.5 validation command (Go command only):
 ```bash
 go test ./internal/runtime -run '^TestNativeAutomationEventSource' -count=1 -v -timeout=240s
 ```
+
+
+## 2026-12-29 — Recheck event-source log; pin failed-Advise fake COM fixtures
+
+- [x] Refresh remote `main` and read root `debug.log` (blob SHA `ed6d4752a45984c57c89ea61f3694037599b7a0b`). It is the only confirmed matching log; `debug1.log` and `debug2.log` are absent, and the `debug3.log` lookup failed without yielding a file.
+- [x] The log shows the user synced plan commit `ebd5aa31393eb101b1a5076e8da8e0c6dcb43a7b`, but reran the previous single lifecycle test rather than the requested full `^TestNativeAutomationEventSource` group. The lifecycle test passed again (package `0.760s`, runner exit 0). The full group remains unverified.
+- [x] Recount the complete `go vet ./...` output: 195 `possible misuse of unsafe.Pointer` diagnostics (54 production / 141 test-only), runner exit 1. No reduction is recorded in this log.
+- [x] Audit the other forced-GC event-source setup rollback test, `TestNativeAutomationEventSourceSubscribeAdviseFailureRetainsAndRetriesFullCleanup`. Its QueryInterface, FindConnectionPoint, and Advise fake callbacks explicitly call `runtime.GC()` and dereference uintptr-held fake COM addresses, but unlike the lifecycle test it only kept the three Go fixture owners alive; it did not pin the inline IUnknown cells and their separately allocated vtable backing arrays.
+- [x] Pin the source, container, and connection-point object cells plus each vtable backing array with a `runtime.Pinner` for the entire failed-Advise rollback and retry lifecycle. Unpin only at test teardown, then retain explicit KeepAlive calls. No production COM behavior was changed.
+- [ ] Run the focused failed-Advise rollback regression on Windows / Go 1.26.5. If it passes, run the full `^TestNativeAutomationEventSource` group before marking the event-source suite validated.
+- [ ] Continue the remaining test-only pointer-provenance audit after event-source group validation. Re-run `go vet ./...` after concrete fixes and compare the complete diagnostic set; do not suppress vet globally.
+- Validation boundary: test/vet outcomes are from the uploaded remote log; the fixture change was committed directly to `main` as `26cc29b6b8bbbf6e97ac7903fdf7dcad54aff1fd`. The assistant did not execute Go tests or vet locally. CI/Actions were not inspected.
+
+Next user-side Windows / Go 1.26.5 validation command (Go command only):
+
+```bash
+go test ./internal/runtime -run '^TestNativeAutomationEventSourceSubscribeAdviseFailureRetainsAndRetriesFullCleanup$' -count=1 -v -timeout=180s
+```
