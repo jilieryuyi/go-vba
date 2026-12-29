@@ -22301,3 +22301,24 @@ Next user-side Windows / Go 1.26.5 validation command (Go command only):
 ```bash
 go test ./internal/runtime -run '^TestNativeAutomationMarshaledInterface' -count=1 -v -timeout=240s
 ```
+
+
+## 2026-12-30 — Recheck referenced Class construction race
+
+- [x] Refresh remote `main` at `df346cbb131dd21e3489a693f82d0c030f12b4e6`. The latest `debug test` commit changes only root `debug.log`; compared with `8b4551e62ede8daa08e7fb8d2615373c99d1bc0e`, no source, test, or plan file changed. The uploaded log blob is `98003eb83bbff4d27d222b6321d8c1bf688adbc2` (25,323,846 bytes; 305,963 lines). `debug.log` is the only root-level debug log found.
+- [x] Confirm the log's `git checkout .` and `git pull` both exited 0; pull reported `Already up to date.`
+- [x] Re-run evidence for `go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=1 -v -timeout=600s`: failed (package 0.773s, exit 1) with 6 DATA RACE warnings.
+- [x] Re-run evidence for the 100-iteration race command: 98 iterations passed and 2 failed; 7 DATA RACE warnings were emitted, package failed (20.446s, exit 1). Passing iterations do not offset the race failures; this regression remains open.
+- [x] The broad command recorded as `go test ... -count=100 -timeout=60s` exited 1 after numerous 60-second timeouts and failures in Go standard-library packages (including archive/tar, archive/zip, cmd/addr2line, cmd/api, go/build, go/doc, go/types, internal/abi, runtime/trace, sort, and others). The `...` package pattern exercised a broad Go package set; this is not a clean or attributable go-vba regression result and must not be used as evidence about this change.
+- [x] Recount the complete `go vet ./...` output: 197 `possible misuse of unsafe.Pointer` diagnostics; command exit 1. Bare `go vet` exited 0 but is not equivalent to the repository-wide command.
+- [x] Re-inspect the unchanged implementation: `newClassInstanceDefinition` temporarily replaces shared `EvaluationContext.Variables` and `Options`, then restores them in a defer (`class_runtime.go` around lines 1931–1935). Concurrent referenced-class construction on the same target context races on these fields and the deferred restoration. `newReferencedClassInstanceInTarget` releases `classRegistrationMu` before calling the constructor, so the registration lock does not serialize execution-state mutation.
+- [ ] Design and implement an isolated per-construction execution frame/state that preserves the target context's resource ownership and cleanup semantics. Do not solve this by holding a coarse context-wide mutex across constructor callbacks: host callbacks can re-enter the same context, so such serialization risks deadlock. Audit interactions with module execution, procedure invocation, nested construction, and callback reentrancy before choosing the isolation boundary.
+- [ ] Add/extend focused regression coverage for concurrent referenced-class construction, constructor failure rollback, nested construction, callback reentrancy, and cleanup retry. Run the focused race test repeatedly, then the interpreter package race suite.
+- [ ] Revisit `go vet ./...` only after evidence-based unsafe-pointer fixes; do not suppress diagnostics globally.
+- Validation boundary: all test and vet results above are from the user's uploaded Windows / Go 1.26.5 `debug.log`. The assistant inspected the remote log and source but did not execute Go tests or vet. No source/test change was made in this round because no local Bash/workspace editing tool is available in this session; the current source remains unchanged. CI/Actions were not inspected.
+
+Next user-side Windows / Go 1.26.5 validation command after the race fix is implemented:
+
+```bash
+go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
+```
