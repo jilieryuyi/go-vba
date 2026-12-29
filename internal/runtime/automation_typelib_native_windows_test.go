@@ -1248,10 +1248,10 @@ func TestNativeAutomationResolveTypeDescBoundsActualRecursiveTrees(t *testing.T)
 	}
 	runtime.KeepAlive(excessiveSafeArrays)
 
-	var cArrays [33]nativeAutomationArrayDescLayout
-	cArrays[32].Dimensions = 1
-	cArrays[32].Element = nativeAutomationTypeDescLayout{VARTYPE: 3}
-	for i := 31; i >= 0; i-- {
+	var cArrays [32]nativeAutomationArrayDescLayout
+	cArrays[31].Dimensions = 1
+	cArrays[31].Element = nativeAutomationTypeDescLayout{VARTYPE: 3}
+	for i := 30; i >= 0; i-- {
 		cArrays[i].Dimensions = 1
 		cArrays[i].Element = nativeAutomationTypeDescLayout{
 			VARTYPE: 28, Union: uintptr(unsafe.Pointer(&cArrays[i+1])),
@@ -1265,10 +1265,10 @@ func TestNativeAutomationResolveTypeDescBoundsActualRecursiveTrees(t *testing.T)
 	}
 	runtime.KeepAlive(cArrays)
 
-	var excessiveCArrays [34]nativeAutomationArrayDescLayout
-	excessiveCArrays[33].Dimensions = 1
-	excessiveCArrays[33].Element = nativeAutomationTypeDescLayout{VARTYPE: 3}
-	for i := 32; i >= 0; i-- {
+	var excessiveCArrays [33]nativeAutomationArrayDescLayout
+	excessiveCArrays[32].Dimensions = 1
+	excessiveCArrays[32].Element = nativeAutomationTypeDescLayout{VARTYPE: 3}
+	for i := 31; i >= 0; i-- {
 		excessiveCArrays[i].Dimensions = 1
 		excessiveCArrays[i].Element = nativeAutomationTypeDescLayout{
 			VARTYPE: 28, Union: uintptr(unsafe.Pointer(&excessiveCArrays[i+1])),
@@ -1408,7 +1408,8 @@ func TestNativeAutomationTypeLibMethodValidatesVTableEntry(t *testing.T) {
 
 	method := uintptr(1)
 	vtable := []uintptr{0, 0, 0, method, method}
-	objectPointer := uintptr(unsafe.Pointer(&vtable[0]))
+	vtablePointer := uintptr(unsafe.Pointer(&vtable[0]))
+	objectPointer := uintptr(unsafe.Pointer(&vtablePointer))
 	if got, err := nativeAutomationTypeLibMethod(objectPointer, 3, "GetTypeInfoCount"); err != nil || got != method {
 		t.Fatalf("valid ITypeLib method = 0x%X, %v; want 0x%X", got, err, method)
 	}
@@ -1418,6 +1419,8 @@ func TestNativeAutomationTypeLibMethodValidatesVTableEntry(t *testing.T) {
 	if _, err := nativeAutomationTypeLibMethod(objectPointer, ^uintptr(0), "overflow"); err == nil {
 		t.Fatal("overflowing ITypeLib vtable slot unexpectedly accepted")
 	}
+	runtime.KeepAlive(vtable)
+	runtime.KeepAlive(&vtablePointer)
 }
 
 func TestNativeAutomationTypeInfoMethodValidatesVTableEntry(t *testing.T) {
@@ -1431,7 +1434,8 @@ func TestNativeAutomationTypeInfoMethodValidatesVTableEntry(t *testing.T) {
 	}
 	method := uintptr(1)
 	vtable := []uintptr{0, 0, 0, method, method}
-	objectPointer := uintptr(unsafe.Pointer(&vtable[0]))
+	vtablePointer := uintptr(unsafe.Pointer(&vtable[0]))
+	objectPointer := uintptr(unsafe.Pointer(&vtablePointer))
 	if got, err := nativeAutomationTypeInfoMethod(objectPointer, 3, "GetTypeAttr"); err != nil || got != method {
 		t.Fatalf("valid ITypeInfo method = 0x%X, %v; want 0x%X", got, err, method)
 	}
@@ -1441,6 +1445,8 @@ func TestNativeAutomationTypeInfoMethodValidatesVTableEntry(t *testing.T) {
 	if _, err := nativeAutomationTypeInfoMethod(objectPointer, ^uintptr(0), "overflow"); err == nil {
 		t.Fatal("overflowing ITypeInfo vtable slot unexpectedly accepted")
 	}
+	runtime.KeepAlive(vtable)
+	runtime.KeepAlive(&vtablePointer)
 	maxVTable := ^uintptr(0) - 3
 	objectWithOverflowingVTable := []uintptr{maxVTable}
 	if _, err := nativeAutomationTypeInfoMethod(uintptr(unsafe.Pointer(&objectWithOverflowingVTable[0])), 1, "address overflow"); err == nil {

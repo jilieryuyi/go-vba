@@ -874,7 +874,7 @@ func TestVariantToAutomationValueRejectsExcessiveNestedArrayDepth(t *testing.T) 
 	value := Long(1)
 	for i := 0; i < maxAutomationVariantDepth+2; i++ {
 		var err error
-		value, err = ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, value)
+		value = ArrayWithLowerBoundOwned([]Variant{value}, 0)
 		if err != nil {
 			t.Fatal(err)
 		}

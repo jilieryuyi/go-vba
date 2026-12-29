@@ -691,7 +691,7 @@ func nativeAutomationResolveTypeDesc(pointer uintptr, descriptor nativeAutomatio
 		if err != nil { return result, err }
 		result = resolved
 		result.VARTYPE = descriptor.VARTYPE
-		result.ArrayDimensions = array.Dimensions
+		result.ArrayDimensions += array.Dimensions
 		for i := uint16(0); i < array.Dimensions; i++ { result.Type += "[]" }
 		return result, nil
 	case vtUserDefined:
