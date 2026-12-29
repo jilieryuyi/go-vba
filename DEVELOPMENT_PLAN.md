@@ -21383,3 +21383,18 @@ git pull --ff-only
 go test ./internal/runtime -run '^(TestSetFieldRejectsConcurrentMutationWhilePreviousReferenceIsReleasing|TestPendingCleanupCompletionNotifiesEveryRegisteredOwner)$' -count=1 -v -timeout=60s
   ```
 - Validation boundary: the compile failure is user-reported from root `debug.log`; the correction is source-inspected and committed remotely. No Go tests were run in the assistant environment. CI/Actions were not inspected.
+
+## 2026-12-29 — Improve concurrent array-mutation regression diagnostics
+
+- [x] Reconcile the root `debug.log` with current `main`: the log records a compile failure at commit `3220295e` caused by the mutation helper's out-of-scope `firstDone`; current `main` at `bbf04d28` contains the corrected helper signature and all three callers pass their completion channels.
+- [x] Inspect the current focused regression tests and runtime mutation gates. `SetField`, `SetArrayAt`, and `SetObjectReferenceAs` all acquire the shared cleanup state's mutation gate before draining/replacing owned references.
+- [x] Fix a test-diagnostic defect in `TestSetArrayAtRejectsConcurrentMutationWhilePreviousReferenceIsReleasing`: its failure message printed the stale array-construction `err` instead of `overlapErr`, hiding the actual concurrent-mutation result.
+- [ ] Run the focused UDT/array/object-slot mutation tests and shared pending-cleanup owner-notification test on Windows / Go 1.26.5. Do not mark the runtime behavior validated until all selected tests actually execute and pass.
+- [ ] If those tests pass, continue with the broader object-reference close/cleanup regression group; then isolate remaining full-suite failures by package and test name.
+- Validation boundary: the current root `debug.log` is stale relative to `main` and only records the earlier compile failure; no Go tests were run in this environment. A shallow clone attempt was blocked because this environment could not resolve `github.com`. CI/Actions were not inspected.
+- Next user-side Bash validation command:
+  ```bash
+git pull --ff-only
+
+go test ./internal/runtime -run '^(TestSetFieldRejectsConcurrentMutationWhilePreviousReferenceIsReleasing|TestSetArrayAtRejectsConcurrentMutationWhilePreviousReferenceIsReleasing|TestSetObjectReferenceRejectsConcurrentMutationWhilePreviousReferenceIsReleasing|TestPendingCleanupCompletionNotifiesEveryRegisteredOwner)$' -count=1 -v -timeout=60s
+  ```

@@ -503,7 +503,7 @@ func TestSetArrayAtRejectsConcurrentMutationWhilePreviousReferenceIsReleasing(t 
 
 	overlapErr := array.SetArrayAt([]int64{0}, Integer(20))
 	if !errors.Is(overlapErr, ErrObjectReferenceReleaseInProgress) {
-		t.Fatalf("overlapping SetArrayAt error = %v, want ErrObjectReferenceReleaseInProgress", err)
+		t.Fatalf("overlapping SetArrayAt error = %v, want ErrObjectReferenceReleaseInProgress", overlapErr)
 	}
 
 	close(state.release)
