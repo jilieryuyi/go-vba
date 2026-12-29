@@ -6,28 +6,50 @@ Updated 0 paths from the index
 
 ===== git pull =====
 From https://github.com/jilieryuyi/go-vba
-   4b11b5558..23be9e902  main       -> origin/main
-Updating 4b11b5558..23be9e902
+   ab4cb7e92..c1dddad64  main       -> origin/main
+Updating ab4cb7e92..c1dddad64
 Fast-forward
  DEVELOPMENT_PLAN.md | 15 +++++++++++++++
  1 file changed, 15 insertions(+)
 
 ===== exit 0 =====
 
-===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^(TestDetachOwnedObjectReferencesForTransfersNestedLeasesOutOfOwner|TestCloneOwnedObjectReferencesRollsBackEarlierArrayElementsOnFailure|TestCloneOwnedObjectReferencesReportsRollbackReleaseFailure|TestCloneOwnedObjectReferencesRollsBackAcrossNestedUDTArray|TestNestedCompositeCleanupRetryDoesNotRecloseSuccessfulChildren|TestPendingCloneCleanupRetryPreservesReverseAcquisitionOrder)$' -count=1 -v -timeout=120s =====
-=== RUN   TestDetachOwnedObjectReferencesForTransfersNestedLeasesOutOfOwner
---- PASS: TestDetachOwnedObjectReferencesForTransfersNestedLeasesOutOfOwner (0.00s)
-=== RUN   TestCloneOwnedObjectReferencesRollsBackEarlierArrayElementsOnFailure
---- PASS: TestCloneOwnedObjectReferencesRollsBackEarlierArrayElementsOnFailure (0.00s)
-=== RUN   TestCloneOwnedObjectReferencesReportsRollbackReleaseFailure
---- PASS: TestCloneOwnedObjectReferencesReportsRollbackReleaseFailure (0.00s)
-=== RUN   TestCloneOwnedObjectReferencesRollsBackAcrossNestedUDTArray
---- PASS: TestCloneOwnedObjectReferencesRollsBackAcrossNestedUDTArray (0.00s)
-=== RUN   TestNestedCompositeCleanupRetryDoesNotRecloseSuccessfulChildren
---- PASS: TestNestedCompositeCleanupRetryDoesNotRecloseSuccessfulChildren (0.00s)
-=== RUN   TestPendingCloneCleanupRetryPreservesReverseAcquisitionOrder
---- PASS: TestPendingCloneCleanupRetryPreservesReverseAcquisitionOrder (0.00s)
+===== C:\Program Files\Git\bin\bash.exe -c go test ./internal/runtime -run '^(TestOwnerTokenRetryPendingCleanupsRestoresBatchAdmissionAfterPanic|TestCloneOwnedObjectReferencesForPropagatesOneOwnerAcrossNestedVariantTree|TestOwnerTokenPrunesCleanupCompletedByEnvironmentQueue|TestObjectReferenceOwnerDoneWaitsForNonOwnerLeaseRollbackCleanup|TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanic|TestPendingObjectReferenceCleanupRetryPanicPreservesMultiReferenceProgress|TestPendingObjectReferenceCleanupRetryPanicPreservesNestedArrayProgress|TestPendingObjectReferenceCleanupRetryPanicPreservesUDTFieldProgress|TestCloneOwnedObjectReferencesRetainPanicPreservesRollbackCleanup|TestCloneOwnedObjectReferencesNestedUDTRetainPanicPreservesRollback|TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanicNil|TestVariantCleanupStateRestoresDetachedBatchAfterReleasePanic|TestObjectReferenceCloseStateSerializesConcurrentReleaseAttempts|TestObjectReferenceCloseStateConcurrentContendersNeverDoubleRelease|TestVariantCleanupDrainSerializesConcurrentDrains|TestPendingObjectReferenceCleanupRejectsConcurrentRetryAndCompletesOnce|TestOwnerTokenConcurrentPruneAndRetryPreservesDoneNotification)$' -count=1 -v -timeout=180s =====
+=== RUN   TestObjectReferenceCloseStateSerializesConcurrentReleaseAttempts
+--- PASS: TestObjectReferenceCloseStateSerializesConcurrentReleaseAttempts (0.00s)
+=== RUN   TestObjectReferenceCloseStateConcurrentContendersNeverDoubleRelease
+--- PASS: TestObjectReferenceCloseStateConcurrentContendersNeverDoubleRelease (0.00s)
+=== RUN   TestOwnerTokenRetryPendingCleanupsRestoresBatchAdmissionAfterPanic
+--- PASS: TestOwnerTokenRetryPendingCleanupsRestoresBatchAdmissionAfterPanic (0.00s)
+=== RUN   TestCloneOwnedObjectReferencesForPropagatesOneOwnerAcrossNestedVariantTree
+--- PASS: TestCloneOwnedObjectReferencesForPropagatesOneOwnerAcrossNestedVariantTree (0.00s)
+=== RUN   TestOwnerTokenPrunesCleanupCompletedByEnvironmentQueue
+--- PASS: TestOwnerTokenPrunesCleanupCompletedByEnvironmentQueue (0.00s)
+=== RUN   TestObjectReferenceOwnerDoneWaitsForNonOwnerLeaseRollbackCleanup
+--- PASS: TestObjectReferenceOwnerDoneWaitsForNonOwnerLeaseRollbackCleanup (0.00s)
+=== RUN   TestPendingObjectReferenceCleanupRejectsConcurrentRetryAndCompletesOnce
+--- PASS: TestPendingObjectReferenceCleanupRejectsConcurrentRetryAndCompletesOnce (0.00s)
+=== RUN   TestOwnerTokenConcurrentPruneAndRetryPreservesDoneNotification
+--- PASS: TestOwnerTokenConcurrentPruneAndRetryPreservesDoneNotification (0.00s)
+=== RUN   TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanic
+--- PASS: TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanic (0.00s)
+=== RUN   TestPendingObjectReferenceCleanupRetryPanicPreservesMultiReferenceProgress
+--- PASS: TestPendingObjectReferenceCleanupRetryPanicPreservesMultiReferenceProgress (0.00s)
+=== RUN   TestPendingObjectReferenceCleanupRetryPanicPreservesNestedArrayProgress
+--- PASS: TestPendingObjectReferenceCleanupRetryPanicPreservesNestedArrayProgress (0.00s)
+=== RUN   TestPendingObjectReferenceCleanupRetryPanicPreservesUDTFieldProgress
+--- PASS: TestPendingObjectReferenceCleanupRetryPanicPreservesUDTFieldProgress (0.00s)
+=== RUN   TestCloneOwnedObjectReferencesRetainPanicPreservesRollbackCleanup
+--- PASS: TestCloneOwnedObjectReferencesRetainPanicPreservesRollbackCleanup (0.00s)
+=== RUN   TestCloneOwnedObjectReferencesNestedUDTRetainPanicPreservesRollback
+--- PASS: TestCloneOwnedObjectReferencesNestedUDTRetainPanicPreservesRollback (0.00s)
+=== RUN   TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanicNil
+--- PASS: TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanicNil (0.00s)
+=== RUN   TestVariantCleanupDrainSerializesConcurrentDrains
+--- PASS: TestVariantCleanupDrainSerializesConcurrentDrains (0.00s)
+=== RUN   TestVariantCleanupStateRestoresDetachedBatchAfterReleasePanic
+--- PASS: TestVariantCleanupStateRestoresDetachedBatchAfterReleasePanic (0.00s)
 PASS
-ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.375s
+ok  	github.com/jilieryuyi/go-vba/internal/runtime	0.176s
 
 ===== exit 0 =====
