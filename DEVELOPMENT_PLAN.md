@@ -1,3 +1,26 @@
+## 2026-12-29 — Repair TypeLib recursive metadata and runtime depth-test failures
+
+- [x] Read the latest root `debug.log`. The two focused TypeLib validation tests now compile and pass, including every subtest of `TestNativeAutomationValidateVariableMetadataValue` and `TestNativeAutomationVariableMapping`.
+- [x] Record the latest full-suite outcomes: root `go test . -count=1 -timeout=900s` printed `ok ... 394.467s` but the outer runner still reported exit 1; `go test ./... -timeout=300s` timed out the root package at 5 minutes while `TestWALRegistryFencingEpochIsDurableAndMonotonic` was running. Other packages shown in the log passed except `internal/runtime`.
+- [x] Diagnose the nested CARRAY exact-depth fixture as one level too deep: its standalone root CARRAY plus 32 nested CARRAY nodes produced 33 recursive descriptor edges. Reduce the accepted fixture to exactly 32 and retain a 33-level rejection fixture.
+- [x] Fix a production metadata aggregation defect: nested CARRAY resolution overwrote child `ArrayDimensions` with the outer dimension count. Accumulate dimensions instead, matching nested SAFEARRAY behavior and the shared-depth test's expected total.
+- [x] Fix the ITypeLib and ITypeInfo vtable tests: they passed the address of the vtable array as the COM object pointer, rather than a pointer to an object whose first field is the vtable pointer. Use the proper two-level object/vtable layout and keep backing storage alive.
+- [x] Fix the excessive nested Variant test builder: repeated `ArrayWithBounds` defensively cloned the entire previously nested value on every iteration, causing exponential recursive cloning and runtime memory exhaustion before the conversion-depth guard was reached. Build the test graph by explicit ownership transfer with `ArrayWithLowerBoundOwned`.
+- [x] Commit implementation and test corrections to `main`: `161bfa07615223ad70c693507263bc0a5da689d9`.
+- [ ] Run the focused five regressions below on Windows / Go 1.26.5; confirm every named test actually runs and passes.
+- [ ] If focused tests pass, rerun the full repository suite with a 900-second per-package timeout and explicit Bash exit-code capture. The root package has taken approximately 394 seconds, so a 300-second Go timeout is insufficient.
+- [ ] Investigate the remaining discrepancy where a successful root-package `ok` line is followed by outer runner `exit 1`; capture Go's process exit code separately from the command wrapper's result.
+- [ ] Keep compact WAL checkpointing production default fail-closed until supported-platform crash/recovery qualification is complete.
+- Next user-side Bash validation command:
+  ```bash
+git pull --ff-only
+
+go test ./internal/runtime -run '^(TestNativeAutomationResolveTypeDescBoundsActualRecursiveTrees|TestNativeAutomationTypeLibMethodValidatesVTableEntry|TestNativeAutomationTypeInfoMethodValidatesVTableEntry|TestNativeAutomationResolveTypeDescMixedKindsShareDepthBudget|TestVariantToAutomationValueRejectsExcessiveNestedArrayDepth)$' -count=1 -v -timeout=120s
+  ```
+- Validation boundary: test outcomes and stack traces are user-reported from `debug.log`; fixes were made by current-main source/test inspection and committed remotely. No local Go tests were run in this environment. CI/Actions were not inspected.
+
+---
+
 ## 2026-12-29 — Fix Windows TypeLib focused-test compile failure
 
 - [x] Read the user-provided root `debug.log` from the repository root. Confirm `git pull` and `git pull --ff-only` reported `Already up to date.`.
