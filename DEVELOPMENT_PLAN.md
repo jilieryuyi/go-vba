@@ -22451,3 +22451,20 @@ Next user-side Windows / Go 1.26.5 validation command for the active Race blocke
 ```bash
 go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
 ```
+
+## 2026-12-30 — Another vet-only upload; Class Race remains unverified
+
+- [x] Refresh remote `main` at `3b15fa3483106f3dd50818918708959fdda736c1`. Compared with parent `1d510bc3650de825959b9fd20d3c4a136431d496`, this upload changes only root `debug.log`; no source, test, or plan files changed. The only root `debug*.log` is `debug.log` (19,782 bytes; 217 lines; blob SHA `6fc0f740e5da4e05fbe6095d549ef74abb6fb4b6`).
+- [x] Log confirms `git checkout .` and `git pull` exit 0; pull fast-forwarded from `cce89ebda` to `1d510bc36`.
+- [x] The only recorded Go command is `go vet ./...`; it exits 1 and reports 197 `possible misuse of unsafe.Pointer` diagnostics.
+- [x] No `go test` invocation, test result markers, or Race report appears in this upload. Do not interpret missing Race output as a pass.
+- [ ] Keep the shared Class-construction state race open. No new evidence supersedes the earlier focused 100-run Race result (98 passes, 2 failures, 7 Race reports).
+- [ ] Prioritize the per-construction execution-state isolation fix and regression tests for concurrent/nested construction, constructor rollback/cleanup retry, and host-callback reentrancy. Avoid a coarse lock across host callbacks.
+- [ ] Triage all 197 unsafe-pointer vet findings by source and lifetime; do not suppress the analyzer or perform mechanical conversion changes.
+- Validation boundary: remote repository metadata and the uploaded Windows log were inspected; no local Go tests or vet were executed in this environment, and no production/test source was changed. CI/Actions were not inspected.
+
+Next focused validation to obtain fresh evidence for the active Race blocker:
+
+```bash
+go test ./internal/interpreter -race -run '^TestReferencedClassLookupSynchronizesWithRegistration$' -count=100 -v -timeout=600s
+```
